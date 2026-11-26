@@ -232,67 +232,6 @@ fn strict_leaves_stray_records_alone() {
     assert_eq!(lax["stray_records"], strict["stray_records"]);
 }
 
-// C1-06 rot guard: the flagship example's traceability loop must keep
-// working — collect from the committed runner report, analyze, and trace.
-#[test]
-fn todo_app_traceability_loop_stays_wired() {
-    let example = specforge_repo_root::repo_root().join("examples/todo-app");
-    // Copy the project (spec + config + committed fixture) so collect writes
-    // its report into the copy, not the repo.
-    let tmp = TestProject::copy_of(&example);
-
-    // collect the committed fixture report
-    let out = Cli::on(&tmp)
-        .command(&[
-            "collect",
-            "--report",
-            example.join("runner-report.fixture.json").to_str().unwrap(),
-        ])
-        .output()
-        .unwrap();
-    assert!(
-        out.status.success(),
-        "collect: {}",
-        String::from_utf8_lossy(&out.stderr)
-    );
-
-    // analyze proves the recorded entities
-    let out = Cli::on(&tmp)
-        .command(&[
-            "analyze",
-            "coverage",
-            "--test-results",
-            tmp.root().join("specforge-report.json").to_str().unwrap(),
-        ])
-        .output()
-        .unwrap();
-    assert!(
-        out.status.success(),
-        "analyze: {}",
-        String::from_utf8_lossy(&out.stderr)
-    );
-    let stdout = String::from_utf8_lossy(&out.stdout);
-    // Two entities have every obligation named by a passing test; the
-    // others' untested obligations are listed as A015.
-    assert!(
-        stdout.contains("discharge_funnel.entities_proven: 2"),
-        "the fixture proves 2 entities: {stdout}"
-    );
-    assert!(
-        stdout.contains("[A015]"),
-        "unproven obligations listed: {stdout}"
-    );
-
-    // trace surfaces provenance for a proven behavior
-    let out = Cli::on(&tmp)
-        .command(&["trace", "create_task"])
-        .output()
-        .unwrap();
-    assert!(out.status.success(), "trace failed");
-    let stdout = String::from_utf8_lossy(&out.stdout);
-    assert!(stdout.contains("create_task"), "trace names the entity");
-}
-
 /// `analyze <pass> --min 50 --json` over `path`, with the report it holds.
 fn analyze_min_json(project: &TestProject, pass: &str) -> std::process::Output {
     let report = project.root().join("specforge-report.json");
@@ -343,31 +282,4 @@ fn a_gate_without_the_coverage_pass_is_refused_before_the_analysis() {
     assert_eq!(doc["code"], "E068", "{doc}");
     assert!(doc.get("passes").is_none(), "{doc}");
     assert!(stderr.is_empty(), "{stderr}");
-}
-
-// ADR 0069: the committed example report is what `collect` writes from the
-// committed runner fixture (and `schemas_test` holds it to its schema).
-#[test]
-fn the_example_report_is_what_collect_writes() {
-    let example = specforge_repo_root::repo_root().join("examples/todo-app");
-    let tmp = TestProject::copy_of(&example);
-    let committed = std::fs::read_to_string(tmp.root().join("specforge-report.json")).unwrap();
-    tmp.remove("specforge-report.json");
-
-    let fixture = tmp.root().join("runner-report.fixture.json");
-    let out = Cli::on(&tmp)
-        .command(&["collect", "--report", fixture.to_str().unwrap()])
-        .output()
-        .unwrap();
-    assert!(
-        out.status.success(),
-        "collect: {}",
-        String::from_utf8_lossy(&out.stderr)
-    );
-    let written = std::fs::read_to_string(tmp.root().join("specforge-report.json")).unwrap();
-    assert_eq!(
-        serde_json::from_str::<serde_json::Value>(&written).unwrap(),
-        serde_json::from_str::<serde_json::Value>(&committed).unwrap(),
-        "examples/todo-app/specforge-report.json is not what collect writes"
-    );
 }

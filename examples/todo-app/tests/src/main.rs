@@ -1,7 +1,6 @@
-//! Test-reporting binary: the verify tests live in specforge_report.rs.
-//! Each test tags its spec entity, and the specforge-test integration
-//! records results for `specforge collect`.
+//! The todo-app's tests live in tasks.rs. Each names the requirement it
+//! proves; `specforge collect --runner rust-test` reads their nextest run.
 
-mod specforge_report;
+mod tasks;
 
 fn main() {}

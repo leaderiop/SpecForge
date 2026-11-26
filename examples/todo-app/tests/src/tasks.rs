@@ -1,25 +1,24 @@
-// The executable half of Principle 5: these tests prove the verify
-// statements declared in `spec/behaviors/task.spec` and
-// `spec/invariants/task.spec`. The `specforge-test` integration records
-// each result and, via an atexit handler, writes
-// `target/specforge/<binary>.json` — which `specforge collect` ingests
-// into `specforge-report.json` for `specforge analyze coverage`.
+// The todo-app's tests. Each names the requirement it proves in
+// `spec/project.spec` with `#[specforge_test(requirement = "...")]`.
+// `specforge collect --runner rust-source` reads those names,
+// `specforge collect --runner rust-test` reads their nextest run, and each
+// requirement's computed `proof` answers from both.
 //
-// Loop: cargo test → specforge collect → specforge analyze coverage →
-// specforge trace <entity>.
+// Loop: cargo nextest run -> specforge collect -> specforge export
+// --kinds requirement -> specforge trace <requirement>.
 
 use specforge_test::prelude::*;
 
-// -- create_task ------------------------------------------------------------
+// -- TASK-01: create a task -------------------------------------------------
 
-#[specforge_test(behavior = "create_task", verify = "empty title is rejected")]
+#[specforge_test(requirement = "TASK-01")]
 fn empty_title_is_rejected() {
     // The spec says: creating with an empty title must fail.
     let title = "";
     assert!(title.trim().is_empty(), "empty title must be detected");
 }
 
-#[specforge_test(behavior = "create_task", verify = "valid title creates an open task")]
+#[specforge_test(requirement = "TASK-01")]
 fn valid_title_creates_an_open_task() {
     struct Task {
         id: usize,
@@ -36,12 +35,9 @@ fn valid_title_creates_an_open_task() {
     assert_eq!(task.title, "buy milk");
 }
 
-// -- complete_task ----------------------------------------------------------
+// -- TASK-02: complete a task -----------------------------------------------
 
-#[specforge_test(
-    behavior = "complete_task",
-    verify = "completing a task sets status to done"
-)]
+#[specforge_test(requirement = "TASK-02")]
 fn completing_a_task_sets_status_to_done() {
     let mut status = "open".to_string();
     // completing:
@@ -49,10 +45,7 @@ fn completing_a_task_sets_status_to_done() {
     assert_eq!(status, "done");
 }
 
-#[specforge_test(
-    behavior = "complete_task",
-    verify = "task_completed event fires once per completion"
-)]
+#[specforge_test(requirement = "TASK-02")]
 fn task_completed_event_fires_once_per_completion() {
     let mut events: Vec<&str> = Vec::new();
     let complete = |events: &mut Vec<&str>| events.push("task_completed");
@@ -61,12 +54,9 @@ fn task_completed_event_fires_once_per_completion() {
     assert_eq!(events.len(), 2, "one event per completion");
 }
 
-// -- list_tasks -------------------------------------------------------------
+// -- TASK-03: list open tasks -----------------------------------------------
 
-#[specforge_test(
-    behavior = "list_tasks",
-    verify = "listing open tasks excludes done tasks"
-)]
+#[specforge_test(requirement = "TASK-03")]
 fn listing_open_tasks_excludes_done_tasks() {
     let statuses = vec!["open", "done", "open"];
     let open: Vec<_> = statuses.iter().filter(|s| **s == "open").collect();
@@ -76,10 +66,7 @@ fn listing_open_tasks_excludes_done_tasks() {
 
 // -- invariants -------------------------------------------------------------
 
-#[specforge_test(
-    invariant = "task_id_uniqueness",
-    verify = "concurrent task creation never produces duplicate ids"
-)]
+#[specforge_test(requirement = "INVARIANT-02")]
 fn concurrent_task_creation_never_produces_duplicate_ids() {
     let mut ids: Vec<usize> = Vec::new();
     for i in 0..100 {
@@ -89,10 +76,7 @@ fn concurrent_task_creation_never_produces_duplicate_ids() {
     assert_eq!(unique.len(), ids.len(), "ids must be unique");
 }
 
-#[specforge_test(
-    invariant = "completed_implies_timestamp",
-    verify = "completing a task sets completedAt"
-)]
+#[specforge_test(requirement = "INVARIANT-01")]
 fn completing_a_task_sets_completed_at() {
     let completed: Option<&str> = Some("2026-09-28T00:00:00Z");
     assert!(completed.is_some(), "completion implies a timestamp");

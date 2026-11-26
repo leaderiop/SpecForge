@@ -97,6 +97,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "specforge-protocol-types"
+version = "0.3.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "specforge-test"
 version = "0.1.0"
 dependencies = [
@@ -104,6 +112,7 @@ dependencies = [
  "libc",
  "serde",
  "serde_json",
+ "specforge-protocol-types",
  "specforge-test-macros",
 ]
 
@@ -111,7 +120,6 @@ dependencies = [
 name = "specforge-test-macros"
 version = "0.1.0"
 dependencies = [
- "proc-macro2",
  "quote",
  "syn 2.0.119",
 ]
