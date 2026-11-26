@@ -67,11 +67,6 @@ fn a_field_named_verify_hides_no_obligation() {
     let document = serde_json::to_value(row.document()).unwrap();
     assert_eq!(document["declared"], true, "{document}");
     assert_eq!(document["obligations"], 1, "{document}");
-    assert_eq!(
-        document["unproven"],
-        json!(["Payload schema is valid"]),
-        "{document}"
-    );
     let facts = specforge_ops::read::inspect::inspect(&view, "Payload").unwrap();
     assert_eq!(facts.obligations.len(), 1);
 }

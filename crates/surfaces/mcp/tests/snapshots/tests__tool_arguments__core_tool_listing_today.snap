@@ -2620,20 +2620,10 @@ expression: listing
               "entity_id": {
                 "type": "string"
               },
-              "evidence_collected": {
-                "type": "boolean"
-              },
               "kind": {
                 "type": "string"
               },
-              "linked": {
-                "type": "boolean"
-              },
               "obligations": {
-                "minimum": 0,
-                "type": "integer"
-              },
-              "proven": {
                 "minimum": 0,
                 "type": "integer"
               },
@@ -2646,12 +2636,6 @@ expression: listing
                   "not_testable"
                 ],
                 "type": "string"
-              },
-              "unproven": {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
               }
             },
             "required": [
@@ -2659,11 +2643,7 @@ expression: listing
               "kind",
               "status",
               "declared",
-              "linked",
-              "evidence_collected",
-              "obligations",
-              "proven",
-              "unproven"
+              "obligations"
             ],
             "type": "object"
           },

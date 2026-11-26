@@ -11,15 +11,9 @@ expression: "shape(&reply, dir.path())"
       {
         "declared": true,
         "entity_id": "alpha",
-        "evidence_collected": false,
         "kind": "behavior",
-        "linked": false,
         "obligations": 1,
-        "proven": 0,
-        "status": "uncovered",
-        "unproven": [
-          "alpha works"
-        ]
+        "status": "uncovered"
       }
     ],
     "entity_id": "alpha",

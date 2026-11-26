@@ -8,7 +8,7 @@ specforge.trace 4606
 specforge.search 481
 specforge.explain 786
 specforge.schema 2437
-specforge.coverage 683
+specforge.coverage 471
 specforge.stats 918
 specforge.list 290
 specforge.inspect 6230
@@ -38,4 +38,4 @@ specforge.find_implementation 581
 specforge.find_spec_for_source 735
 specforge.prompt 283
 specforge.diff 1905
-total 79987
+total 79775

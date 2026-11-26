@@ -7,48 +7,30 @@ expression: "normalized(&result, root)"
     {
       "declared": true,
       "entity_id": "Payload",
-      "evidence_collected": true,
       "kind": "type",
-      "linked": true,
       "obligations": 1,
-      "proven": 1,
-      "status": "covered",
-      "unproven": []
+      "status": "covered"
     },
     {
       "declared": true,
       "entity_id": "login",
-      "evidence_collected": true,
       "kind": "behavior",
-      "linked": true,
       "obligations": 1,
-      "proven": 1,
-      "status": "covered",
-      "unproven": []
+      "status": "covered"
     },
     {
       "declared": false,
       "entity_id": "logout",
-      "evidence_collected": true,
       "kind": "behavior",
-      "linked": true,
       "obligations": 0,
-      "proven": 0,
-      "status": "uncovered",
-      "unproven": []
+      "status": "uncovered"
     },
     {
       "declared": true,
       "entity_id": "reset_password",
-      "evidence_collected": true,
       "kind": "behavior",
-      "linked": true,
       "obligations": 1,
-      "proven": 0,
-      "status": "uncovered",
-      "unproven": [
-        "Reset link expires after one hour"
-      ]
+      "status": "uncovered"
     }
   ]
 }

@@ -803,11 +803,7 @@ fn contract_coverage() {
             "kind": "behavior",
             "status": "uncovered",
             "declared": true,
-            "linked": false,
-            "evidence_collected": false,
             "obligations": 1,
-            "proven": 0,
-            "unproven": ["works"],
         }])
     );
 
@@ -822,9 +818,6 @@ fn contract_coverage() {
     let coverage = tool(&mut server, "specforge.coverage", json!({}))["entities"].clone();
     let alpha = find(&coverage, "entity_id", "alpha");
     assert_eq!(alpha["status"], "covered");
-    assert_eq!(alpha["proven"], 1);
-    assert_eq!(alpha["linked"], true);
-    assert_eq!(alpha["unproven"], json!([]));
 
     // testability_respected: the registry, not the kind name, decides. A
     // testable feature no rule obliges to declare obligations owes none:
@@ -964,11 +957,8 @@ fn contract_review_prompt() {
     assert_eq!(covered, ["alpha", "gamma"]);
     let alpha = find(&review["coverage_summary"], "entity_id", "alpha");
     assert_eq!(alpha["status"], "uncovered");
-    // gaps_identified: the uncovered verify text and the missing evidence.
-    assert_eq!(alpha["unproven"], json!(["works"]));
-    assert_eq!(alpha["linked"], false);
-    assert_eq!(alpha["evidence_collected"], false);
-    // ...and missing verification coverage.
+    assert_eq!(alpha["declared"], true);
+    // gaps_identified: missing verification coverage.
     let findings = review["findings"].as_array().unwrap();
     assert!(
         findings.iter().any(|f| f["entity_id"] == "gamma"

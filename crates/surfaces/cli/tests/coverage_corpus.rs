@@ -94,8 +94,8 @@ pub(crate) fn stats(project: &TestProject) -> Value {
     })
 }
 
-/// `specforge.coverage` rows as `id -> (status, obligations, proven)`.
-pub(crate) fn coverage_rows(content: &Value) -> BTreeMap<String, (String, u64, u64)> {
+/// `specforge.coverage` rows as `id -> (status, obligations)`.
+pub(crate) fn coverage_rows(content: &Value) -> BTreeMap<String, (String, u64)> {
     content["entities"]
         .as_array()
         .unwrap_or_else(|| panic!("coverage is not an array: {content}"))
@@ -106,7 +106,6 @@ pub(crate) fn coverage_rows(content: &Value) -> BTreeMap<String, (String, u64, u
                 (
                     row["status"].as_str().unwrap().to_string(),
                     row["obligations"].as_u64().unwrap(),
-                    row["proven"].as_u64().unwrap(),
                 ),
             )
         })
@@ -186,16 +185,15 @@ fn fx1_mcp_coverage_today() {
     );
 
     let rows = coverage_rows(&results[0]);
-    let row =
-        |status: &str, obligations: u64, proven: u64| (status.to_string(), obligations, proven);
+    let row = |status: &str, obligations: u64| (status.to_string(), obligations);
     // The union Status owes nothing: it does not count toward coverage, so
     // the unfiltered view leaves it out, as stats does.
-    let expected: BTreeMap<String, (String, u64, u64)> = [
+    let expected: BTreeMap<String, (String, u64)> = [
         // Payload's statement sits behind its `verify` struct field (S2).
-        ("Payload", row("covered", 1, 1)),
-        ("login", row("covered", 1, 1)),
-        ("logout", row("uncovered", 0, 0)),
-        ("reset_password", row("uncovered", 1, 0)),
+        ("Payload", row("covered", 1)),
+        ("login", row("covered", 1)),
+        ("logout", row("uncovered", 0)),
+        ("reset_password", row("uncovered", 1)),
     ]
     .into_iter()
     .map(|(id, r)| (id.to_string(), r))
@@ -271,13 +269,13 @@ fn assert_mcp_coverage_matches_analyze(served: &mut Served) {
         summary["testable_total"].as_u64().unwrap(),
         "MCP lists the testable entities analyze counts"
     );
-    let covered = rows.values().filter(|(status, _, _)| status == "covered");
+    let covered = rows.values().filter(|(status, _)| status == "covered");
     assert_eq!(
         covered.count() as u64,
         summary["testable_proven"].as_u64().unwrap(),
         "MCP covers exactly as many as analyze proves"
     );
-    for (id, (status, obligations, _)) in &rows {
+    for (id, (status, obligations)) in &rows {
         let proven = *obligations > 0 && !a014.contains(id) && !a015.contains(id);
         assert_eq!(
             status == "covered",

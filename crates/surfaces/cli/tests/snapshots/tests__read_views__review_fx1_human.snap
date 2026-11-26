@@ -3,10 +3,10 @@ source: crates/surfaces/cli/tests/read_views.rs
 expression: "normalized_text(&run.stdout, root)"
 ---
 Review of the whole project
-Payload  type  covered  1/1 proven
-login  behavior  covered  1/1 proven
-logout  behavior  uncovered  0/0 proven
-reset_password  behavior  uncovered  0/1 proven
+Payload  type  covered  1 declared
+login  behavior  covered  1 declared
+logout  behavior  uncovered  0 declared
+reset_password  behavior  uncovered  1 declared
 Findings:
 info  Payload  Entity 'Payload' is unconnected: no edge links it to another entity
 warning  logout  Entity 'logout' has no verify declarations

@@ -66,12 +66,11 @@ fn print_human(review: &Review, terminal: &Terminal) {
     for row in &review.rows {
         outln!(
             terminal,
-            "{}  {}  {}  {}/{} proven",
+            "{}  {}  {}  {} declared",
             row.entity_id,
             row.kind,
             STATUS.name_of(row.status),
-            row.verdict.proven,
-            row.verdict.obligations
+            row.obligations
         );
     }
     outln!(terminal, "Findings:");

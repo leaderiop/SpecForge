@@ -8,7 +8,7 @@
 
 use serde::Serialize;
 use specforge_common::shape::Shape;
-use specforge_project::coverage::{Status, Summary, Verdict};
+use specforge_project::coverage::{Status, Verdict};
 use specforge_registry::{EntityRecord, Standing};
 
 use crate::options::{Choice, OptionTable};
@@ -28,7 +28,7 @@ pub struct CoverageQuery<'q> {
     pub status: Option<Status>,
 }
 
-/// One entity's coverage.
+/// One entity's coverage row: its status and its declared intent.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CoverageRow {
     pub entity_id: String,
@@ -36,7 +36,8 @@ pub struct CoverageRow {
     /// Its coverage status (ADR 0216): whether it counts and, when it does,
     /// how it is proven.
     pub status: Status,
-    pub verdict: Verdict,
+    /// How many obligations (`verify` statements) it declares: its standing's.
+    pub obligations: usize,
 }
 
 impl CoverageRow {
@@ -45,35 +46,25 @@ impl CoverageRow {
             entity_id: record.id.clone(),
             kind: record.kind.clone(),
             status: standing.status(verdict),
-            verdict: verdict.clone(),
+            obligations: standing.declared,
         }
     }
 
     /// One row as every surface writes it (`McpCoverageResult`):
-    /// `entity_id`, `kind`, `status`, `declared`,
-    /// `linked`, `evidence_collected`, `obligations`, `proven`, `unproven`.
+    /// `entity_id`, `kind`, `status`, `declared`, `obligations`.
     pub fn document(&self) -> CoverageRowDocument {
         CoverageRowDocument {
             entity_id: self.entity_id.clone(),
             kind: self.kind.clone(),
             status: self.status,
             declared: self.declared(),
-            linked: self.linked(),
-            evidence_collected: self.linked(),
-            obligations: self.verdict.obligations,
-            proven: self.verdict.proven,
-            unproven: self.verdict.unproven.clone(),
+            obligations: self.obligations,
         }
     }
 
     /// It declares at least one obligation.
     pub fn declared(&self) -> bool {
-        self.verdict.obligations > 0
-    }
-
-    /// Tests are recorded for it.
-    pub fn linked(&self) -> bool {
-        self.verdict.tests > 0
+        self.obligations > 0
     }
 }
 
@@ -84,24 +75,18 @@ pub struct CoverageRowDocument {
     pub kind: String,
     pub status: Status,
     pub declared: bool,
-    pub linked: bool,
-    /// Always equals `linked`.
-    pub evidence_collected: bool,
     pub obligations: usize,
-    pub proven: usize,
-    pub unproven: Vec<String>,
 }
 
-/// The rows a query selects, and the project's coverage summary.
+/// The rows a query selects.
 #[derive(Debug, Clone)]
 pub struct CoverageOutcome {
     pub rows: Vec<CoverageRow>,
-    pub summary: Summary,
 }
 
 /// The coverage view. With no `entity_id` and no `status`: the entities that
-/// count toward coverage ([`Status::counts`]), so `rows.len() ==
-/// summary.testable_total`. With `status`: the selected entities of that
+/// count toward coverage ([`Status::counts`]), the ones stats counts as
+/// testable. With `status`: the selected entities of that
 /// status, named or not, so `exempt` and `not_testable` reach the entities
 /// that do not count. With `entity_id` alone: that entity, whatever its
 /// status. Narrowed by kind, in entity id order; one the graph lacks is
@@ -136,11 +121,10 @@ pub fn coverage(
             None => selection.entity.is_some() || row.status.counts(),
         })
         .collect();
-    let outcome = CoverageOutcome {
-        rows,
-        summary: coverage.summary.clone(),
-    };
-    Ok(Noticed::new(outcome, selection.into_notices()))
+    Ok(Noticed::new(
+        CoverageOutcome { rows },
+        selection.into_notices(),
+    ))
 }
 
 /// `specforge.coverage`'s `status_filter`: a coverage status as the

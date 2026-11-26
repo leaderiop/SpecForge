@@ -66,7 +66,9 @@ fn standing_is_the_coverage_views() {
     for id in IDS {
         let standing = standing(&view, id);
         let row = row(&view, id);
-        assert_eq!(standing.status(&row.verdict), row.status, "{id}");
+        let verdicts = view.coverage().unwrap();
+        let verdict = verdicts.verdict(id).unwrap();
+        assert_eq!(standing.status(verdict), row.status, "{id}");
         assert_eq!(standing.counts(), row.status.counts(), "{id}");
     }
     assert_eq!(shape(&view, "ob"), (true, true, true));

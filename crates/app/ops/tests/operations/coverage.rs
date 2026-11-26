@@ -64,10 +64,7 @@ fn the_view_lists_what_counts_toward_coverage() {
     // The union, the abstract behavior and the constraint that declares
     // nothing owe nothing; the feature's kind is not testable.
     assert_eq!(ids(&outcome.rows), ["login", "logout", "uptime"]);
-    assert_eq!(outcome.rows.len(), outcome.summary.testable_total);
     assert!(outcome.rows.iter().all(|r| r.status.counts()));
-    let proven = outcome.rows.iter().filter(|r| r.status == Status::Covered);
-    assert_eq!(proven.count(), outcome.summary.testable_proven);
 
     // Narrowed by kind and by status.
     let behaviors = CoverageQuery {
@@ -91,26 +88,24 @@ fn coverage_rows_and_stats_read_one_standing() {
     let project = project();
     let view = project.view();
     let outcome = answered(coverage(&view, &CoverageQuery::default()));
+    let verdicts = view.coverage().unwrap();
     let entities = view.entities();
     // Every listed row is its entity's standing, and only those that count
     // are listed.
     for row in &outcome.rows {
         let standing = entities.standing(&row.entity_id).unwrap();
-        assert_eq!(
-            row.status,
-            standing.status(&row.verdict),
-            "{}",
-            row.entity_id
-        );
+        let verdict = verdicts.verdict(&row.entity_id).unwrap();
+        assert_eq!(row.status, standing.status(verdict), "{}", row.entity_id);
+        assert_eq!(row.obligations, standing.declared, "{}", row.entity_id);
         assert!(standing.counts(), "{}", row.entity_id);
     }
     let counted = entities.iter().filter(|(_, s)| s.counts()).count();
     assert_eq!(outcome.rows.len(), counted);
-    assert_eq!(outcome.rows.len(), outcome.summary.testable_total);
     // A row named by id is its standing too, counted or not.
     for (record, standing) in entities.iter() {
         let row = row(&view, &record.id);
-        assert_eq!(row.status, standing.status(&row.verdict));
+        let verdict = verdicts.verdict(&record.id).unwrap();
+        assert_eq!(row.status, standing.status(verdict));
     }
     // Stats count the same entities.
     let stats = specforge_ops::read::stats::stats(&view);
@@ -191,11 +186,7 @@ fn a_coverage_row_is_one_document() {
             "kind": "behavior",
             "status": "covered",
             "declared": true,
-            "linked": true,
-            "evidence_collected": true,
             "obligations": 1,
-            "proven": 1,
-            "unproven": [],
         })
     );
 
@@ -203,7 +194,7 @@ fn a_coverage_row_is_one_document() {
     assert_eq!(base["status"], "exempt");
     assert_eq!(base["declared"], false);
     assert_eq!(base["obligations"], 0);
-    assert_eq!(base.as_object().unwrap().len(), 9);
+    assert_eq!(base.as_object().unwrap().len(), 5);
 }
 
 /// `two`, a behavior of obligations "a" and "b", with `tests` (verify text, status) recorded for it.
@@ -232,10 +223,9 @@ fn an_unproven_obligation_leaves_the_row_partial() {
     let project = two_with(&[("a", "passed")]);
     let row = two(&project);
     assert_eq!(
-        (&row["status"], &row["obligations"], &row["proven"]),
-        (&json!("partial"), &json!(2), &json!(1))
+        (&row["status"], &row["obligations"]),
+        (&json!("partial"), &json!(2))
     );
-    assert_eq!(row["unproven"], json!(["b"]));
     let partial = CoverageQuery {
         status: Some(Status::Partial),
         ..Default::default()
@@ -246,7 +236,6 @@ fn an_unproven_obligation_leaves_the_row_partial() {
     );
     let both = two_with(&[("a", "passed"), ("b", "passed")]);
     assert_eq!(two(&both)["status"], "covered");
-    assert_eq!(two(&both)["unproven"], json!([]));
 }
 
 #[specforge_test(requirement = "FEATURE-025")]
@@ -258,14 +247,8 @@ fn a_failing_test_keeps_the_row_from_covered() {
         ("b", "passed"),
         ("a", "failed"),
     ]));
-    assert_eq!(
-        (&row["status"], &row["proven"]),
-        (&json!("partial"), &json!(2))
-    );
+    assert_eq!(row["status"], "partial");
     // A failing test proves nothing, even when it names an obligation.
     let row = two(&two_with(&[("a", "failed")]));
-    assert_eq!(
-        (&row["status"], &row["unproven"]),
-        (&json!("partial"), &json!(["a", "b"]))
-    );
+    assert_eq!(row["status"], "partial");
 }

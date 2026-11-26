@@ -11,52 +11,30 @@ expression: "shape(&reply, dir.path())"
       {
         "declared": true,
         "entity_id": "alpha",
-        "evidence_collected": false,
         "kind": "behavior",
-        "linked": false,
         "obligations": 1,
-        "proven": 0,
-        "status": "uncovered",
-        "unproven": [
-          "alpha works"
-        ]
+        "status": "uncovered"
       },
       {
         "declared": true,
         "entity_id": "beta",
-        "evidence_collected": false,
         "kind": "behavior",
-        "linked": false,
         "obligations": 1,
-        "proven": 0,
-        "status": "uncovered",
-        "unproven": [
-          "beta works"
-        ]
+        "status": "uncovered"
       },
       {
         "declared": false,
         "entity_id": "delta",
-        "evidence_collected": false,
         "kind": "behavior",
-        "linked": false,
         "obligations": 0,
-        "proven": 0,
-        "status": "uncovered",
-        "unproven": []
+        "status": "uncovered"
       },
       {
         "declared": true,
         "entity_id": "inv_session",
-        "evidence_collected": false,
         "kind": "invariant",
-        "linked": false,
         "obligations": 1,
-        "proven": 0,
-        "status": "uncovered",
-        "unproven": [
-          "sessions expire"
-        ]
+        "status": "uncovered"
       }
     ],
     "entity_id": "*",
