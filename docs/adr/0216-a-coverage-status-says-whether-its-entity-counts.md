@@ -2,9 +2,9 @@
 
 **Status:** accepted (2026-10-22, architecture round 24, plan 04). Extends [ADR 0015](0015-read-views-are-operations-over-the-project-view.md) D3; amends [ADR 0007](0007-emitter-is-export-formats.md) (round-9 amendment: `EmitOptions::coverage` carries statuses) and [ADR 0019](0019-one-entity-snapshot-per-compile.md) (the counting bullet: `Standing::status`, no `Standing::exempt`); ADR 0015 I5's `exempt` field is gone.
 
-Amended by [ADR 0394](0394-the-starter-set-retires-and-every-project-that-loads-it-has-one-fate.md): `Status`,
-`Counting` and `Verdict` move from `specforge-coverage` into `specforge-common`, the coverage row's summary retires with
-the coverage pass, and `coverage_status` keeps its values (D5).
+Amended by [ADR 0394](0394-the-starter-set-retires-and-every-project-that-loads-it-has-one-fate.md): only
+`Status` moves into `specforge-common`, `Counting` folds into `Standing`, the coverage row's summary retires with the
+coverage pass, and `coverage_status` keeps its values (D5).
 
 ## Context
 
