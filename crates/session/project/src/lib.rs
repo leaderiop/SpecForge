@@ -648,7 +648,8 @@ fn structural_only_notice(
     } else if configured.is_empty() {
         (
             "no extensions configured — operating in structural-only mode".to_string(),
-            "enable kind-specific checks with: specforge add @specforge/software".to_string(),
+            "enable kind-specific checks with: specforge add @gsd/core, and a code pack (@code/core with @rust/* or @javascript/*)"
+                .to_string(),
         )
     } else {
         let which = match configured.len() {

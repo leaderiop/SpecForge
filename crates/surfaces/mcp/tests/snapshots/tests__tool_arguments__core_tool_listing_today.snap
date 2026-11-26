@@ -5572,7 +5572,7 @@ expression: listing
       "additionalProperties": false,
       "properties": {
         "extensions": {
-          "description": "Builtin extensions to enable (e.g. @specforge/software) and local .wasm files to install",
+          "description": "Builtin extensions to enable (e.g. @gsd/core, @code/core, @rust/test) and local .wasm files to install",
           "items": {
             "type": "string"
           },

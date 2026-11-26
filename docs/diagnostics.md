@@ -801,7 +801,7 @@ network call. Add a `registries` array, for example `"registries": [{"alias":
 `"scope_filter": "@acme"` serves only that scope, and the entry marked
 `default_registry` serves the rest. For `login`, `--registry <alias>` must name
 one of the entries, or one must be the default. Builtin extensions (`specforge
-add @specforge/product`) and local `.wasm` files need no registry.
+add @gsd/core`) and local `.wasm` files need no registry.
 
 Owner: core
 Level: error
@@ -1748,8 +1748,8 @@ I002: Structural-only mode
 
 Emitted when no extensions are installed, or when every installed extension
 failed to load, so the compiler falls back to structural-only validation.
-Install an extension (for example `specforge add @specforge/software`) to enable
-kind-specific checks.
+Install an extension to enable kind-specific checks: for example `specforge add
+@gsd/core`, and a code pack (`@code/core` with `@rust/*` or `@javascript/*`).
 
 Owner: core
 Level: info
@@ -4233,8 +4233,9 @@ An entity declares `verify` statements, but its kind accepts none: no extension
 made the kind testable (`supports_verify`). `verify` is reserved syntax; what an
 obligation means comes from an extension, so a kind takes statements only once
 one enables them (ADR 0002, ADR 0094). The statements are not fields, so this is
-not W020. Enable an extension that makes the kind testable (for software kinds,
-`specforge add @specforge/testing`), or remove the statements.
+not W020. Remove the statements: under `@gsd/core` a test names the requirement
+it proves, and a runner pack (`@rust/test`, `@javascript/vitest`) records the
+run.
 
 Owner: core
 Level: warning
