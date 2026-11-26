@@ -14,6 +14,8 @@ pub const DESIGN: &str = "@test/design";
 /// Planned work: `feature`, `journey`, `module` and `milestone`, a feature nothing references, and the
 /// dependency cycles between features and between modules.
 pub const PLANNING: &str = "@test/planning";
+/// Verify obligations: `behavior` made testable, and a behavior that declares none reported.
+pub const TESTING: &str = "@test/testing";
 
 /// An in-process runtime serving the fakes `names` names.
 pub fn runtime(names: &[&str]) -> InProcessRuntime {
@@ -24,6 +26,7 @@ pub fn runtime(names: &[&str]) -> InProcessRuntime {
             FORMAL => runtime.with(formal),
             DESIGN => runtime.with(design),
             PLANNING => runtime.with(planning),
+            TESTING => runtime.with(testing),
             other => panic!("no fake is named {other}"),
         })
 }
@@ -376,5 +379,24 @@ fn planning() -> ContributionsBuilder {
         "feature",
         "FeatureDependsOn",
     );
+    c
+}
+
+fn testing() -> ContributionsBuilder {
+    let mut c = ContributionsBuilder::new(ExtensionMeta::new(TESTING, "1.0.0"));
+    c.optional_peer(DESIGN, "^1.0");
+    c.enhance("behavior", |e| {
+        e.verify_kinds(&["unit", "contract", "integration", "property", "performance"]);
+    });
+    let message = "behavior '{id}' declares no verify obligations";
+    c.code("W004", |d| {
+        d.title(message).explanation(message);
+    });
+    c.rule("W004", |r| {
+        r.check(CheckKind::NoVerifyStatements)
+            .target_kind("behavior")
+            .field("verify")
+            .message_template(message);
+    });
     c
 }

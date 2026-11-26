@@ -2,6 +2,7 @@ use std::fs;
 use std::path::Path;
 use std::sync::Arc;
 
+use crate::fakes::{self, DESIGN, GOVERNANCE, TESTING};
 use specforge_common::Diagnostic;
 use specforge_graph::Graph;
 use specforge_project::testing::{TestProject, disk_changed, disk_changed_under};
@@ -9,10 +10,12 @@ use specforge_project::{Buffer, CheckMode, ProjectSession, RuntimeSource, Update
 use specforge_test::prelude::*;
 use tempfile::TempDir;
 
-const CONFIG: &str = r#"{"name":"s","version":"0.1.0","extensions":["@specforge/software","@specforge/governance","@specforge/testing"]}"#;
+const SERVED: [&str; 3] = [DESIGN, GOVERNANCE, TESTING];
+const CONFIG: &str = r#"{"name":"s","version":"0.1.0","extensions":["@test/design","@test/governance","@test/testing"]}"#;
 
 fn project(config: &str, files: &[(&str, &str)]) -> TestProject {
-    TestProject::new().raw_config(config).files(files)
+    let dir = TestProject::new().serving(fakes::runtime(&SERVED));
+    dir.raw_config(config).installing(&SERVED).files(files)
 }
 
 fn write(root: &Path, path: &str, text: &str) {
@@ -448,7 +451,7 @@ fn resolve_imports_on_update_contract() {
 #[specforge_test(requirement = "FEATURE-109")]
 fn excluded_files_stay_out_of_the_compile_and_the_session() {
     let dir = project(
-        r#"{"name":"s","version":"0.1.0","extensions":["@specforge/software","@specforge/governance"],"spec_root":"spec","exclude":["drafts/"]}"#,
+        r#"{"name":"s","version":"0.1.0","extensions":["@test/design","@test/governance"],"spec_root":"spec","exclude":["drafts/"]}"#,
         &[
             ("spec/main.spec", "term alpha \"Alpha\" {\n}\n"),
             (
@@ -491,7 +494,6 @@ fn a_nested_projects_files_are_not_compiled() {
         ],
     );
     let root = dir.root();
-    let project_root = dir.project_root();
 
     let compiled = dir.compile_bare();
     let mut keys: Vec<String> = compiled.source_texts().into_keys().collect();
@@ -503,7 +505,7 @@ fn a_nested_projects_files_are_not_compiled() {
         assert!(!codes.contains(&code), "{code} in {codes:?}");
     }
 
-    let mut session = ProjectSession::open_from(&project_root, RuntimeSource::project());
+    let mut session = dir.session();
     let held = root.join("sub/b.spec");
     let update = session.hold(&[Buffer::new(
         held.to_str().unwrap(),
@@ -522,7 +524,7 @@ fn a_nested_projects_files_are_not_compiled() {
 /// the session, and its removal puts them back.
 #[specforge_test(requirement = "FEATURE-050")]
 fn a_nested_project_appearing_takes_its_files_out_and_its_removal_puts_them_back() {
-    let bare = r#"{"name":"s","version":"0.1.0","extensions":["@specforge/software","@specforge/governance"]}"#;
+    let bare = r#"{"name":"s","version":"0.1.0","extensions":["@test/design","@test/governance"]}"#;
     let dir = project(
         bare,
         &[
@@ -574,7 +576,7 @@ fn a_reload_reads_the_environment_again() {
 
     fs::write(
         root.join("specforge.json"),
-        r#"{"name":"s","version":"0.1.0","extensions":["@specforge/software","@specforge/governance","@specforge/no-such-extension"]}"#,
+        r#"{"name":"s","version":"0.1.0","extensions":["@test/design","@test/governance","@specforge/no-such-extension"]}"#,
     )
     .unwrap();
     let update = session.reload_environment();
@@ -589,10 +591,9 @@ fn a_reload_reads_the_environment_again() {
 #[test]
 fn a_wasm_file_entry_loads_in_a_session_and_reloads_with_its_file() {
     let greet = fs::read(specforge_component::committed::GREET.path()).unwrap();
-    let dir = project(
-        r#"{"name":"s","version":"0.1.0","extensions":["@specforge/software","ext/greet.wasm"]}"#,
-        &[("a.spec", "greeting hello \"Hello\" {\n  style warm\n}\n")],
-    );
+    let dir = TestProject::new()
+        .raw_config(r#"{"name":"s","extensions":["@specforge/checks","ext/greet.wasm"]}"#)
+        .files(&[("a.spec", "greeting hello \"Hello\" {\n  style warm\n}\n")]);
     let root = dir.root();
     fs::create_dir_all(root.join("ext")).unwrap();
     fs::write(root.join("ext/greet.wasm"), &greet).unwrap();
@@ -1320,7 +1321,7 @@ fn random_updates_leave_what_a_fresh_compile_builds() {
         "drafts/d.spec",
         "build/f.spec",
     ];
-    let config = r#"{"name":"s","version":"0.1.0","extensions":["@specforge/software","@specforge/governance","@specforge/testing"],"spec_root":"spec","exclude":["drafts/"]}"#;
+    let config = r#"{"name":"s","version":"0.1.0","extensions":["@test/design","@test/governance","@test/testing"],"spec_root":"spec","exclude":["drafts/"]}"#;
     for seed in [
         0x9E37_79B9_7F4A_7C15_u64,
         0xD1B5_4A32_D192_ED03,
@@ -1478,7 +1479,7 @@ const CYCLE: &str = "behavior alpha \"A\" {\n  depends_on [beta]\n}\nbehavior be
 #[specforge_test(requirement = "FEATURE-050")]
 fn a_diagnostic_about_entities_moves_with_its_first_entity() {
     let dir = project(
-        r#"{"name":"c","extensions":["@specforge/software","@specforge/governance"]}"#,
+        r#"{"name":"c","extensions":["@test/design","@test/governance"]}"#,
         &[("cycle.spec", CYCLE)],
     );
     let root = dir.root();
@@ -1548,7 +1549,7 @@ fn a_session_reports_what_a_fresh_compile_reports_in_order() {
         };
         serde_json::json!({
             "name": "s", "version": "0.1.0",
-            "extensions": ["@specforge/software", "@specforge/governance", "@specforge/testing"],
+            "extensions": SERVED,
             "spec_root": "spec", "exclude": exclude,
         })
         .to_string()
@@ -1723,9 +1724,8 @@ fn every_update_kind_leaves_what_a_fresh_compile_builds() {
     assert!(session.project().graph().node("gamma").is_some());
     assert!(session.project().graph().node("beta").is_none());
 
-    // The config enables an extension that is not installed: E028, no
-    // lock entry.
-    let config = r#"{"name":"s","version":"0.1.0","extensions":["@specforge/software","@specforge/governance","@specforge/testing","@acme/missing"]}"#;
+    // The config enables only an extension that is not installed: E028, no lock entry.
+    let config = r#"{"name":"s","version":"0.1.0","extensions":["@acme/missing"]}"#;
     fs::write(root.join("specforge.json"), config).unwrap();
     bring_up_to_date(&mut session);
     assert_matches_a_fresh_compile(&session, &dir);
@@ -1882,7 +1882,7 @@ fn a_racy_rewrite_is_still_seen() {
 
 #[specforge_test(requirement = "FEATURE-050")]
 fn a_lock_change_reloads_the_environment() {
-    let config = r#"{"name":"s","version":"0.1.0","extensions":["@specforge/software","@specforge/governance","@acme/missing"]}"#;
+    let config = r#"{"name":"s","version":"0.1.0","extensions":["@acme/missing"]}"#;
     let dir = project(config, &[("a.spec", "behavior alpha \"A\" {\n}\n")]);
     let root = dir.root();
     let mut session = dir.session();
@@ -2718,7 +2718,7 @@ fn a_batch_naming_every_changed_path_changes_what_is_stale() {
             ""
         };
         format!(
-            r#"{{"name":"s","version":"0.1.0","extensions":["@specforge/software","@specforge/governance","@specforge/testing"],"spec_root":"spec"{exclude}}}"#
+            r#"{{"name":"s","version":"0.1.0","extensions":["@test/design","@test/governance","@test/testing"],"spec_root":"spec"{exclude}}}"#
         )
     };
     for seed in [
