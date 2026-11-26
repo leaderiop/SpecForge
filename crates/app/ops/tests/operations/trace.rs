@@ -295,15 +295,16 @@ fn reach_lists_what_the_chains_reach_and_what_is_unverified() {
 
     let affected = specforge_ops::read::trace::affected(&project.view(), ["beta"]).unwrap();
     assert_eq!(affected.entities, ["alpha", "beta"]);
-    // alpha is testable and unproven; beta, a feature, is not obligated.
+    // alpha's standing counts; beta, a feature, is not testable.
     assert_eq!(affected.unverified, ["alpha"]);
 
+    // The list is the standing's: a passing recorded test changes nothing.
     let project = {
         project.record_passing(&[("alpha", "test alpha")]);
         project
     };
     let affected = specforge_ops::read::trace::affected(&project.view(), ["beta"]).unwrap();
-    assert_eq!(affected.unverified, Vec::<String>::new());
+    assert_eq!(affected.unverified, ["alpha"]);
 
     let refused = specforge_ops::read::trace::affected(&project.view(), ["nope"]).unwrap_err();
     assert_eq!(refused.code, "E003", "{refused:?}");

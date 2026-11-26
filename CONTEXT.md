@@ -1193,8 +1193,8 @@ Terms the code, the specs and the docs use with one meaning. Architecture decisi
 - **Declared**: an entity that declares at least one obligation (ADR 0004 D2-c): stats' `declared_count`, the
   coverage summary's `testable_declared`. It says nothing of proof; an invariant tally's `without_obligations` counts
   those that declare none.
-- **Unverified**: an entity that counts toward coverage and is not proven
-  (its standing counts and its verdict is not proven; `ProjectCoverage::is_unverified`). Stats reports no "verified" count and no proof figure (ADR 0394 D5); the coverage summary names no count verified.
+- **Unverified**: an entity whose standing counts toward coverage (`Standing::counts`), so it owes proof: the
+  trace prompt's unverified list, read from the standing alone (ADR 0394 D5). Stats reports no "verified" count and no proof figure (ADR 0394 D5); the coverage summary names no count verified.
 - **Delivery evidence**: what the recorded test report proves of a feature, beside the `status`
   its author declares (a claim): the behaviors that implement it (name it in `features`), how many
   the coverage rule counts proven, their obligations and failing tests. A feature is **proven** when

@@ -512,16 +512,16 @@ pub fn chain(
 pub struct Affected {
     /// The seeds and every entity their chains reach, sorted by ID.
     pub entities: Vec<String>,
-    /// The affected entities that count toward coverage and are not
-    /// proven (`ProjectCoverage::is_unverified`), sorted by ID.
+    /// The affected entities whose standing counts toward coverage
+    /// ([`Standing::counts`](specforge_registry::Standing::counts)): they
+    /// owe proof. Sorted by ID.
     pub unverified: Vec<String>,
 }
 
 /// The entities affected by `seeds` over `view`: each seed's chain as
 /// `trace(view, Target::Entity(seed), Follow::Reach)` computes it. A seed the graph lacks
 /// is `view::not_found` (E003, with its
-/// did-you-mean); a recorded report that cannot be used is the coverage
-/// view's (E045).
+/// did-you-mean). It reads no test report.
 pub fn affected<'s>(
     view: &ProjectView,
     seeds: impl IntoIterator<Item = &'s str>,
@@ -538,10 +538,10 @@ pub fn affected<'s>(
         let chain = traced(graph, forms, node, &expectations);
         entities.extend(chain.reached().map(str::to_string));
     }
-    let coverage = view.coverage()?;
+    let standings = view.entities();
     let unverified = entities
         .iter()
-        .filter(|id| coverage.is_unverified(id))
+        .filter(|id| standings.standing(id).is_some_and(|s| s.counts()))
         .cloned()
         .collect();
     Ok(Affected {

@@ -83,19 +83,12 @@ fn an_unparsable_report_refuses_every_view() {
             "{tool}"
         );
     }
-    for (prompt, arguments) in [
-        ("review", json!({})),
-        ("trace", json!({"plan": agent_plan(&["alpha"])})),
-    ] {
-        let reply = get_prompt(
-            &mut served,
-            &format!("specforge://prompts/{prompt}"),
-            arguments,
-        );
-        let data = &reply["error"]["data"];
-        assert_eq!(data["code"], "schema_mismatch", "{prompt}: {reply}");
-        assert_eq!(data["diagnostic"]["code"], "E045", "{prompt}: {reply}");
-    }
+    // The review prompt reads the coverage view; the trace prompt reads the
+    // standings, not the report.
+    let reply = get_prompt(&mut served, "specforge://prompts/review", json!({}));
+    let data = &reply["error"]["data"];
+    assert_eq!(data["code"], "schema_mismatch", "{reply}");
+    assert_eq!(data["diagnostic"]["code"], "E045", "{reply}");
 }
 
 #[cfg(unix)]

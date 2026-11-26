@@ -194,14 +194,14 @@ fn trace_unverified_is_counted_and_not_proven() {
     assert_eq!(t["affected_entities"], json!(["alpha", "beta"]));
     assert_eq!(t["unverified_entities"], json!(["alpha"]));
 
-    // A recorded test proving alpha's obligation, written since: nothing
-    // is unverified.
+    // A recorded test proving alpha's obligation, written since: the list
+    // is the standings that count, so alpha stays.
     server.write(
         "specforge-report.json",
         r#"{"results":{"alpha":{"tests":[{"name":"t","verify":"test alpha","status":"passed"}]}}}"#,
     );
     let t = trace_plan(&mut server, agent_plan(&["beta"]));
-    assert_eq!(t["unverified_entities"], json!([]), "{t}");
+    assert_eq!(t["unverified_entities"], json!(["alpha"]), "{t}");
 }
 
 #[specforge_test(requirement = "FEATURE-071")]
