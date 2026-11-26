@@ -55,6 +55,19 @@ fn macro_accepts_custom_entity_kind() {
 }
 
 #[test]
+fn a_keyword_entity_kind_is_accepted() {
+    let _lock = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    registry::drain();
+
+    annotated_keyword_kind();
+
+    let entries = registry::drain();
+    assert_eq!(entries.len(), 1);
+    assert_eq!(entries[0].entity_kind, "struct");
+    assert_eq!(entries[0].entity_id, "TestGuard");
+}
+
+#[test]
 fn multiple_attributes_produce_multiple_guards() {
     let _lock = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
     registry::drain();
@@ -112,6 +125,10 @@ fn annotated_invariant_test() {}
 
 #[specforge_test_macros::test(constraint = "naming_convention", __guard_only)]
 fn annotated_custom_kind_test() {}
+
+// Entity kinds that are Rust keywords are accepted as written.
+#[specforge_test_macros::test(struct = "TestGuard", __guard_only)]
+fn annotated_keyword_kind() {}
 
 #[specforge_test_macros::test(behavior = "create_user", __guard_only)]
 #[specforge_test_macros::test(invariant = "unique_ids", __guard_only)]

@@ -40,9 +40,5 @@
     "crates/surfaces/mcp/tests/tools_core.rs": 1911,
     "crates/surfaces/registry-server/tests/server_contracts.rs": 1108
   },
-  "specs": {
-    "integrations/rust/spec": {
-      "W004": 7
-    }
-  }
+  "specs": {}
 }
