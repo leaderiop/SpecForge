@@ -1,6 +1,5 @@
 ---
 source: crates/pipeline/emitter/tests/model.rs
-assertion_line: 897
 expression: output
 ---
 digraph model {
@@ -8,8 +7,8 @@ digraph model {
   node [shape=none, fontname="Helvetica"];
   edge [fontname="Helvetica", fontsize=10];
 
-  subgraph cluster_software {
-    label="@specforge/software";
+  subgraph cluster_test_software {
+    label="@test/software";
     style=dashed;
     color="#4a90d9";
 
@@ -30,8 +29,8 @@ digraph model {
     >];
   }
 
-  subgraph cluster_product {
-    label="@specforge/product";
+  subgraph cluster_test_product {
+    label="@test/product";
     style=dashed;
     color="#2ecc71";
 

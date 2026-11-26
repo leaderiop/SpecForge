@@ -160,12 +160,8 @@ fn dot_kind_filter_drops_nodes_and_edges() {
 fn dot_cluster_by_extension_groups_nodes() {
     use crate::support::{declaration, kind};
     let registries = specforge_registry::build_registries(vec![
-        declaration(
-            "@specforge/software",
-            vec![kind("behavior", vec![])],
-            vec![],
-        ),
-        declaration("@specforge/product", vec![kind("term", vec![])], vec![]),
+        declaration("@test/software", vec![kind("behavior", vec![])], vec![]),
+        declaration("@test/product", vec![kind("term", vec![])], vec![]),
     ]);
     let mut graph = Graph::new();
     graph.add_node(node("beh_b", "behavior", None));
@@ -180,16 +176,16 @@ fn dot_cluster_by_extension_groups_nodes() {
         },
     );
     assert!(
-        dot.contains("subgraph cluster_specforge_software"),
+        dot.contains("subgraph cluster_test_software"),
         "software cluster present: {dot}"
     );
     assert!(
-        dot.contains("subgraph cluster_specforge_product"),
+        dot.contains("subgraph cluster_test_product"),
         "product cluster present: {dot}"
     );
-    // Clusters iterate in extension-name order: @specforge/product first.
-    let product = dot.find("cluster_specforge_product").unwrap();
-    let software = dot.find("cluster_specforge_software").unwrap();
+    // Clusters iterate in extension-name order: @test/product first.
+    let product = dot.find("cluster_test_product").unwrap();
+    let software = dot.find("cluster_test_software").unwrap();
     let term = dot.find("\"term_t\"").unwrap();
     let beh = dot.find("\"beh_b\"").unwrap();
     assert!(product < software, "clusters sorted by extension: {dot}");

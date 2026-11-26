@@ -54,11 +54,10 @@ fn declaration(name: &str) -> ExtensionDeclaration {
     declaration
 }
 
-/// The schema of the software and product extensions: `behavior` declares
-/// `contract` and `status` as headline fields (`contract` normative), as
-/// `@specforge/software` does.
+/// The schema of two fakes, `@test/software` and `@test/product`: `behavior`
+/// declares `contract` and `status` as headline fields (`contract` normative).
 fn schema() -> GraphProtocolSchema {
-    let mut software = declaration("@specforge/software");
+    let mut software = declaration("@test/software");
     let mut behavior = kind("behavior", true);
     behavior.fields = ["contract", "status"]
         .map(|field| FieldDescriptor {
@@ -70,7 +69,7 @@ fn schema() -> GraphProtocolSchema {
         })
         .to_vec();
     software.entities = vec![behavior];
-    let mut product = declaration("@specforge/product");
+    let mut product = declaration("@test/product");
     product.entities = vec![kind("feature", false)];
     product.edges = vec![EdgeTypeDescriptor {
         label: "features".to_string(),

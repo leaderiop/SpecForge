@@ -124,7 +124,7 @@ fn declaration(
 fn software_and_product() -> RegistryBuild {
     build_registries(vec![
         declaration(
-            "@specforge/software",
+            "@test/software",
             vec![kind_decl(
                 "behavior",
                 true,
@@ -136,7 +136,7 @@ fn software_and_product() -> RegistryBuild {
             vec![edge_decl("implements", Some("behavior"), Some("feature"))],
         ),
         declaration(
-            "@specforge/product",
+            "@test/product",
             vec![kind_decl("feature", false, vec![])],
             vec![],
         ),
@@ -147,13 +147,13 @@ fn sample_schema() -> GraphProtocolSchema {
     GraphProtocolSchema {
         schema_version: SchemaVersion::new(1, 2, 3),
         extensions: vec![SchemaExtensionInfo {
-            name: "@specforge/software".to_string(),
+            name: "@test/software".to_string(),
             version: "1.0.0".to_string(),
         }],
         entity_kinds: vec![
             SchemaEntityKind {
                 name: "behavior".to_string(),
-                source_extension: "@specforge/software".to_string(),
+                source_extension: "@test/software".to_string(),
                 testable: true,
                 dot_color: None,
                 fields: vec![SchemaField {
@@ -164,13 +164,13 @@ fn sample_schema() -> GraphProtocolSchema {
                     edge: None,
                     target_kind: None,
                     description: None,
-                    source_extension: "@specforge/software".to_string(),
+                    source_extension: "@test/software".to_string(),
                     ..Default::default()
                 }],
             },
             SchemaEntityKind {
                 name: "feature".to_string(),
-                source_extension: "@specforge/product".to_string(),
+                source_extension: "@test/product".to_string(),
                 testable: false,
                 dot_color: None,
                 fields: vec![],
@@ -178,7 +178,7 @@ fn sample_schema() -> GraphProtocolSchema {
         ],
         edge_types: vec![SchemaEdgeType {
             label: "implements".to_string(),
-            source_extension: "@specforge/software".to_string(),
+            source_extension: "@test/software".to_string(),
             source_kinds: Some(vec!["behavior".to_string()]),
             target_kinds: Some(vec!["feature".to_string()]),
         }],
@@ -285,10 +285,7 @@ fn generate_schema_includes_kinds_edges_fields() {
         .collect();
     assert_eq!(
         loaded,
-        [
-            ("@specforge/software", "1.0.0"),
-            ("@specforge/product", "1.0.0")
-        ]
+        [("@test/software", "1.0.0"), ("@test/product", "1.0.0")]
     );
     assert_eq!(listed, loaded);
 }
@@ -309,7 +306,7 @@ fn generate_schema_empty_registries() {
 #[specforge_test(requirement = "FEATURE-120")]
 fn generate_schema_field_type_mapping() {
     let build = build_registries(vec![declaration(
-        "@specforge/software",
+        "@test/software",
         vec![kind_decl(
             "behavior",
             true,
@@ -348,7 +345,7 @@ fn generate_schema_field_type_mapping() {
 #[specforge_test(requirement = "FEATURE-120")]
 fn generate_schema_deterministic_sort() {
     let build = build_registries(vec![declaration(
-        "@specforge/software",
+        "@test/software",
         vec![
             kind_decl("type", false, vec![]),
             kind_decl("behavior", true, vec![]),
@@ -520,7 +517,7 @@ fn publish_json_schema_edge_labels_in_enum() {
         edge: Some("implements".to_string()),
         target_kind: Some("feature".to_string()),
         description: None,
-        source_extension: "@specforge/software".to_string(),
+        source_extension: "@test/software".to_string(),
         ..Default::default()
     });
     let parsed = publish(&schema, EmitFormat::Json).unwrap();
@@ -674,7 +671,7 @@ fn a_graph_export_with_a_schema_keeps_the_edges() {
 #[specforge_test(requirement = "FEATURE-120")]
 fn generate_schema_edge_no_source_target() {
     let build = build_registries(vec![declaration(
-        "@specforge/software",
+        "@test/software",
         vec![],
         vec![edge_decl("custom_rel", None, None)],
     )]);
@@ -731,21 +728,21 @@ fn schema_reflects_current_state() {
     let dir = specforge_project::testing::TestProject::new()
         .config(|c| c["spec_root"] = "spec".into())
         .file("spec/main.spec", "")
-        .enabling(&["@specforge/software"]);
+        .enabling(&["@specforge/checks"]);
     let before = names(&serve(&dir)["entity_kinds"], "name");
-    assert!(before.contains(&"behavior".to_string()), "{before:?}");
-    assert!(!before.contains(&"feature".to_string()), "{before:?}");
+    assert!(before.contains(&"check_outcome".to_string()), "{before:?}");
+    assert!(!before.contains(&"item".to_string()), "{before:?}");
 
-    // The project now also uses the product extension, which declares
-    // `feature`: the next serve reports it.
-    let dir = dir.enabling(&["@specforge/software", "@specforge/product"]);
+    // The project now also uses @code/core, which declares `item`: the
+    // next serve reports it.
+    let dir = dir.enabling(&["@specforge/checks", "@code/core"]);
     let after = serve(&dir);
     let kinds = names(&after["entity_kinds"], "name");
-    assert!(kinds.contains(&"feature".to_string()), "{kinds:?}");
-    assert!(kinds.contains(&"behavior".to_string()), "{kinds:?}");
+    assert!(kinds.contains(&"item".to_string()), "{kinds:?}");
+    assert!(kinds.contains(&"check_outcome".to_string()), "{kinds:?}");
     let extensions = names(&after["extensions"], "name");
     assert!(
-        extensions.contains(&"@specforge/product".to_string()),
+        extensions.contains(&"@code/core".to_string()),
         "{extensions:?}"
     );
 }
@@ -1216,7 +1213,7 @@ fn the_schema_carries_a_declared_default_value() {
 #[specforge_test(requirement = "FEATURE-120")]
 fn an_open_edge_type_takes_the_kinds_of_the_fields_writing_it() {
     let build = build_registries(vec![declaration(
-        "@specforge/software",
+        "@test/software",
         vec![
             kind_decl(
                 "a",
@@ -1268,7 +1265,7 @@ fn an_open_edge_type_takes_the_kinds_of_the_fields_writing_it() {
     assert_eq!(
         w021,
         [
-            "extension '@specforge/software': field 'w' on kind 'b' writes edge type 'owns', whose declared source_kind is 'a' — its edges are not of that type"
+            "extension '@test/software': field 'w' on kind 'b' writes edge type 'owns', whose declared source_kind is 'a' — its edges are not of that type"
         ]
     );
 }

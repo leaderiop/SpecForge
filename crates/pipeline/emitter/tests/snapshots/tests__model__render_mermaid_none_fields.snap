@@ -4,14 +4,14 @@ expression: output
 ---
 erDiagram
 
-    %% @specforge/software
+    %% @test/software
 
     behavior {
     }
     event {
     }
 
-    %% @specforge/product
+    %% @test/product
 
     feature {
     }

@@ -17,10 +17,10 @@ N:M (many-to-many).
 
 | Extension | Version | Entity Kinds | Edge Types |
 |-----------|---------|-------------|------------|
-| @specforge/software | 1.0.0 | 2 | 2 |
-| @specforge/product | 1.0.0 | 2 | 1 |
+| @test/software | 1.0.0 | 2 | 2 |
+| @test/product | 1.0.0 | 2 | 1 |
 
-## @specforge/software
+## @test/software
 
 ### behavior
 
@@ -33,7 +33,7 @@ N:M (many-to-many).
 **Relationships:**
 - event <--(Triggers)-- behavior [N:M]
 
-## @specforge/product
+## @test/product
 
 ### feature
 

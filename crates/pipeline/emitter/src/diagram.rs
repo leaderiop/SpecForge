@@ -230,8 +230,8 @@ mod tests {
     #[test]
     fn extension_ids_are_bare_identifiers() {
         assert_eq!(
-            extension_id("@specforge/cargo-test"),
-            "specforge_cargo_test"
+            extension_id("@javascript/node-test"),
+            "javascript_node_test"
         );
         assert_eq!(extension_id("@a/b.c d"), "a_b_c_d");
     }

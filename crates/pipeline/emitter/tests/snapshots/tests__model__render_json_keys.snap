@@ -6,13 +6,13 @@ expression: output
   "schema_version": "1.0.0",
   "extensions": [
     {
-      "name": "@specforge/software",
+      "name": "@test/software",
       "version": "1.0.0",
       "entity_count": 2,
       "edge_count": 2
     },
     {
-      "name": "@specforge/product",
+      "name": "@test/product",
       "version": "1.0.0",
       "entity_count": 2,
       "edge_count": 1
@@ -21,7 +21,7 @@ expression: output
   "entities": [
     {
       "name": "behavior",
-      "extension": "@specforge/software",
+      "extension": "@test/software",
       "fields": [
         {
           "name": "id",
@@ -48,7 +48,7 @@ expression: output
     },
     {
       "name": "event",
-      "extension": "@specforge/software",
+      "extension": "@test/software",
       "fields": [
         {
           "name": "id",
@@ -60,7 +60,7 @@ expression: output
     },
     {
       "name": "feature",
-      "extension": "@specforge/product",
+      "extension": "@test/product",
       "fields": [
         {
           "name": "id",
@@ -72,7 +72,7 @@ expression: output
     },
     {
       "name": "journey",
-      "extension": "@specforge/product",
+      "extension": "@test/product",
       "fields": [
         {
           "name": "id",
