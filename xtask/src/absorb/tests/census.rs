@@ -196,18 +196,43 @@ fn the_fixture_census_holds_per_old_kind() {
 /// The convert and hand-author allowlist (ADR 0394 D2, D21): each project, its frozen pre-migration copy (from the
 /// repository root, byte-identical to the project before it moved to `@gsd/core`) and the census absorb's pre-checks
 /// give it (ADR 0394 D1).
-const ALLOWLIST: [(&str, &str, Count); 1] = [(
-    "examples/todo-app",
-    "fixtures/todo-app",
-    Count {
-        entities: 29,
-        converted: 5,
-        dropped: 24,
-    },
-)];
+const ALLOWLIST: [(&str, &str, Count); 3] = [
+    (
+        "examples/shop",
+        "fixtures/shop",
+        Count {
+            entities: 3,
+            converted: 1,
+            dropped: 2,
+        },
+    ),
+    (
+        "examples/todo-app",
+        "fixtures/todo-app",
+        Count {
+            entities: 29,
+            converted: 5,
+            dropped: 24,
+        },
+    ),
+    (
+        "integrations/rust/spec",
+        "fixtures/rust-spec",
+        Count {
+            entities: 31,
+            converted: 13,
+            dropped: 18,
+        },
+    ),
+];
 
 #[test]
 fn every_allowlisted_project_converts_with_no_stop() {
+    assert_eq!(
+        ALLOWLIST.len(),
+        3,
+        "the allowlist is ADR 0394 D21's convert and hand-author rows"
+    );
     for (project, frozen, pinned) in ALLOWLIST {
         let old = read::compile(
             &Path::new(env!("CARGO_MANIFEST_DIR"))

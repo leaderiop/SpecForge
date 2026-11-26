@@ -542,6 +542,8 @@ const READ_FROM_OUTSIDE: &[(&str, &[&str])] = &[
             "tree-sitter-specforge",
         ],
     ),
+    ("fixtures/rust-spec/**", &["xtask"]),
+    ("fixtures/shop/**", &["xtask"]),
     ("fixtures/todo-app/**", &["xtask"]),
     (
         "gsd/core/tests/golden/kinds.json",
