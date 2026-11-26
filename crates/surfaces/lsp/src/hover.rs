@@ -75,7 +75,7 @@ pub fn diagnostics(shown: &[&Diagnostic], codes: &Codebook) -> Option<String> {
 /// - its kind, ID and title; its kind's description, declaring extension
 ///   and badges (`testable` is the standing inspect reports); the
 ///   statement its extension declares headline, quoted whole;
-/// - **Coverage**: its coverage, or why it does not count, or that the
+/// - **Coverage**: its coverage status and why it does not count, or that the
 ///   recorded report cannot be read. While the project rebuilds it is the
 ///   last complete compile's. None for an entity of a
 ///   kind that is not testable and that declares no obligations;
@@ -273,9 +273,9 @@ pub fn entity(
 }
 
 /// The Coverage line after `**Coverage** · `: the status `specforge.inspect`
-/// reports (ADR 0216), why an entity that does not count does not, then its
-/// proof when it counts or declares obligations; the report's error, for
-/// every entity, when the recorded report cannot be read.
+/// reports (ADR 0216) and why an entity that does not count does not; no
+/// proof figure (ADR 0394 D5). The report's error, for every entity, when the
+/// recorded report cannot be read.
 fn coverage_line(facts: &EntityFacts, coverage: &Result<EntityCoverage, OpError>) -> String {
     let coverage = match coverage {
         Ok(coverage) => coverage,
@@ -294,22 +294,6 @@ fn coverage_line(facts: &EntityFacts, coverage: &Result<EntityCoverage, OpError>
         Status::Exempt => line.push_str(" · its kind need not declare obligations"),
         Status::NotTestable => line.push_str(" · its kind is not testable, so it does not count"),
         Status::Covered | Status::Partial | Status::Uncovered => {}
-    }
-    let verdict = &coverage.verdict;
-    if coverage.status.counts() || verdict.obligations > 0 {
-        line.push_str(&format!(
-            " · {}/{} obligations proven",
-            verdict.proven, verdict.obligations
-        ));
-        if coverage.recorded {
-            let plural = if verdict.tests == 1 { "" } else { "s" };
-            line.push_str(&format!(" · {} test{plural}", verdict.tests));
-            if verdict.failing > 0 {
-                line.push_str(&format!(" · {} failing", verdict.failing));
-            }
-        } else {
-            line.push_str(" · no test report recorded");
-        }
     }
     line
 }

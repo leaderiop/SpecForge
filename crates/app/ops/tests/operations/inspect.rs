@@ -78,31 +78,26 @@ fn standing_is_the_coverage_views() {
 }
 
 #[specforge_test(requirement = "FEATURE-064")]
-fn coverage_is_the_coverage_rows_verdict() {
+fn coverage_is_the_coverage_rows_status() {
     let project = standings();
     project.record_passing(&[("done", "first")]);
     let view = project.view();
     let facts = inspect(&view, "done").unwrap();
     let coverage = specforge_ops::read::inspect::coverage(&view, &facts).unwrap();
     let row = row(&view, "done");
-    assert_eq!(coverage.verdict, row.verdict);
-    assert_eq!(coverage.verdict.obligations, 2);
-    assert_eq!(coverage.verdict.proven, 1);
+    assert_eq!(coverage.status, row.status);
     assert_eq!(coverage.status, Status::Partial);
     assert!(facts.standing.declares_obligations());
     assert_eq!(facts.standing.declares_obligations(), row.declared());
-    assert!(coverage.recorded);
 }
 
 #[test]
-fn without_a_report_the_coverage_is_unrecorded() {
+fn without_a_report_the_status_is_uncovered() {
     let project = standings();
     let view = project.view();
     let facts = inspect(&view, "done").unwrap();
     let coverage = specforge_ops::read::inspect::coverage(&view, &facts).unwrap();
-    assert!(!coverage.recorded);
     assert_eq!(coverage.status, Status::Uncovered);
-    assert_eq!(coverage.verdict.tests, 0);
     assert!(facts.standing.declares_obligations());
     assert!(
         !inspect(&view, "ob")

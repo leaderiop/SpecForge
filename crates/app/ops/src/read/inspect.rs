@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use specforge_common::Diagnostic;
 use specforge_emitter::context::Headline;
 use specforge_graph::{Members, Node, Obligation};
-use specforge_project::coverage::{Status, Verdict};
+use specforge_project::coverage::Status;
 use specforge_project::values::ValueRow;
 use specforge_protocol_types::Judgement;
 use specforge_registry::{KindRegistryEntry, Standing};
@@ -62,14 +62,13 @@ pub struct EntityFacts<'v> {
     pub checks: Vec<ValueCheckJson>,
 }
 
-/// An entity's coverage: its verdict, and whether a recorded report was
-/// read at the view's root (without one every verdict has no tests).
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// An entity's coverage: its coverage status (ADR 0216), and nothing of
+/// proof (ADR 0394 D5). No verdict, test count or failing count is kept.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct EntityCoverage {
-    pub verdict: Verdict,
-    /// Its coverage status (ADR 0216), its standing's for the verdict.
+    /// Its coverage status: its standing's for the verdict the view's
+    /// recorded report gives it (an empty one without a report).
     pub status: Status,
-    pub recorded: bool,
 }
 
 /// The coverage of an entity `inspect` answered, under the one rule, over the
@@ -79,16 +78,13 @@ pub struct EntityCoverage {
 /// cannot be used is its E045 (ADR 0029 D1): MCP inspect fails on it (ADR 0004
 /// D2-e), the hover shows it (ADR 0015 I3).
 pub fn coverage(view: &ProjectView, facts: &EntityFacts) -> Result<EntityCoverage, OpError> {
-    view.recorded().map(|recorded| {
-        let verdict: Verdict = recorded
-            .coverage
+    view.coverage().map(|coverage| {
+        let verdict = coverage
             .verdict(facts.node.id.raw.as_str())
             .cloned()
             .unwrap_or_default();
         EntityCoverage {
             status: facts.standing.status(&verdict),
-            verdict,
-            recorded: recorded.report.is_some(),
         }
     })
 }

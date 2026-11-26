@@ -88,8 +88,7 @@ pub struct Reply {
     /// Its references in a fact scheme that name no fact (ADR 0327 D6): why they have no edge; absent when none.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     unheld: Vec<UnheldJson>,
-    /// Whether it counts and, when it does, how it is proven (ADR 0216), as
-    /// `specforge.coverage`'s row says.
+    /// Its coverage status (ADR 0216), as `specforge.coverage`'s row says.
     coverage_status: specforge_project::coverage::Status,
     /// The diagnostics about the entity, in the shape `specforge.validate`
     /// reports them.

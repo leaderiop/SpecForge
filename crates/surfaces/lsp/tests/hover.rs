@@ -301,10 +301,7 @@ fn hover_shows_each_coverage_case() {
     let line = |id: &str| coverage(&project.hover_on("main.spec", id).unwrap());
 
     // No report recorded.
-    assert_eq!(
-        line("done").as_deref(),
-        Some("**Coverage** · `uncovered` · 0/1 obligations proven · no test report recorded")
-    );
+    assert_eq!(line("done").as_deref(), Some("**Coverage** · `uncovered`"));
 
     project.write(
         "specforge-report.json",
@@ -317,14 +314,8 @@ fn hover_shows_each_coverage_case() {
         }}"#,
     );
     let rows = [
-        (
-            "done",
-            Some("**Coverage** · `covered` · 1/1 obligations proven · 1 test"),
-        ),
-        (
-            "half",
-            Some("**Coverage** · `partial` · 1/2 obligations proven · 2 tests · 1 failing"),
-        ),
+        ("done", Some("**Coverage** · `covered`")),
+        ("half", Some("**Coverage** · `partial`")),
         (
             "U",
             Some("**Coverage** · `exempt` · it owes none (a union or an exempting field)"),
@@ -335,10 +326,7 @@ fn hover_shows_each_coverage_case() {
         ),
         (
             "doc",
-            Some(
-                "**Coverage** · `not_testable` · its kind is not testable, so it does not count \
-                 · 0/1 obligations proven · 0 tests",
-            ),
+            Some("**Coverage** · `not_testable` · its kind is not testable, so it does not count"),
         ),
         (
             "plain",
