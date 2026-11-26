@@ -758,8 +758,8 @@ Terms the code, the specs and the docs use with one meaning. Architecture decisi
   - what exempts it, if anything (a union body, an exempting flag, a kind that accepts no `verify`).
 
   The registry checks and the rules read the records (`specforge_registry::entity::EntityRecord`).
-  The pass input and a custom validator's context are adapters over it; the coverage rule reads the pass
-  input's entities (`specforge_coverage::Entity::from`), on the host as in every extension pass.
+  The pass input and a custom validator's context are adapters over it; a pass entity's `testable` and
+  `owes_none` are written from the record's standing (ADR 0269).
   Never read a graph node to answer what an entity says or owes.
 - **Field text**: the one string a field value is to a rule, a custom validator, a compiler pass
   and every read view that asks what a field says (search, the headline; ADR 0019, ADR 0228): scalars as written; lists of strings or references and mixed lists joined by `", "`;
@@ -854,9 +854,9 @@ Terms the code, the specs and the docs use with one meaning. Architecture decisi
   - how many obligations it declares.
 
   It **declares** obligations when it has at least one (`Standing::declares_obligations`). It **owes** obligations when a rule applies and nothing exempts it. It **counts** toward coverage
-  when testable and owing or declaring, and is **exempt** when testable and neither (its **Coverage status** says so): the coverage
-  rule's one counting rule (`specforge_coverage::Counting`), read with the standing's facts
-  (`Standing::counting`). W004, stats, plan validation and the verify-stub fix read it, and every pass, through `specforge_coverage::Entity::from` (ADR 0269). The pass
+  when testable and owing or declaring (`Standing::counts`), and is **exempt** when testable and neither (its
+  **Coverage status** says so; ADR 0394 D5). W004, stats, plan validation and the verify-stub fix read the standing,
+  and every pass reads the same facts from its pass entity (ADR 0269). The pass
   input's `owes_none` is not this word: it says the entity owes none, and such an entity still counts
   when it declares obligations.
 - **Opening a registry**: what an operation does once before it asks a registry anything it will ask: the adapter
@@ -1190,11 +1190,10 @@ Terms the code, the specs and the docs use with one meaning. Architecture decisi
   its kind's (`KindRegistryEntry::allowed_verify_kinds`: declared, or an enhancement's; the testing extension's for
   software and governance kinds); W009 reports another. The CLI's `--verify kind:text` takes the prefix as the kind
   only when it is one of them, and names the obligation an entity already writes in either reading (ADR 0237).
-- **Declared**: an entity that declares at least one obligation (ADR 0004 D2-c): stats' `declared_count`, the
-  coverage summary's `testable_declared`. It says nothing of proof; an invariant tally's `without_obligations` counts
+- **Declared**: an entity that declares at least one obligation (ADR 0004 D2-c): stats' `declared_count`. It says nothing of proof; an invariant tally's `without_obligations` counts
   those that declare none.
 - **Unverified**: an entity whose standing counts toward coverage (`Standing::counts`), so it owes proof: the
-  trace prompt's unverified list, read from the standing alone (ADR 0394 D5). Stats reports no "verified" count and no proof figure (ADR 0394 D5); the coverage summary names no count verified.
+  trace prompt's unverified list, read from the standing alone (ADR 0394 D5). Stats reports no "verified" count and no proof figure (ADR 0394 D5).
 - **Delivery evidence**: what the recorded test report proves of a feature, beside the `status`
   its author declares (a claim): the behaviors that implement it (name it in `features`), how many
   the coverage rule counts proven, their obligations and failing tests. A feature is **proven** when
@@ -1232,12 +1231,10 @@ Terms the code, the specs and the docs use with one meaning. Architecture decisi
   edge to an entity that does not exist is neither: it is E003. Written as an `McpTraceGap`
   (`source_entity`, `target_entity`, `missing_link_type`, `gap_context`). A missing entry is a warning; an
   unresolved or misordered entry fails the plan.
-- **Verdict**: an entity's obligations, the proven ones, and the tests that bear on them. It gives
-  "proven" (the gate) and, for an entity that counts, the covered/partial/uncovered of its **Coverage status**
-  (`specforge_coverage::Verdict`).
-- **Coverage status**: an entity's coverage at a glance, one of `covered`, `partial`, `uncovered` (it counts; how its
-  verdict proves it), `exempt` (testable, owing and declaring none) or `not_testable` (its kind is not testable): the
-  coverage rule's `Counting::status`, asked through `Standing::status`. The coverage view, inspect, the hover and a
+- **Coverage status**: an entity's coverage at a glance, the standing's (`Standing::status`, ADR 0394 D5): the host
+  answers `not_testable` (its kind is not testable), `exempt` (testable, owing and declaring none) or `uncovered` (it
+  counts). `covered` and `partial` stay in the schema for collected proof the host never writes
+  (`specforge_common::coverage::Status`). The coverage view, inspect, the hover and a
   query with coverage write it (ADR 0216).
 - **Coverage item**: formal's word (W035, I008) for an entity that counts toward coverage, read from the pass entity as the
   host sent it (ADR 0269); no kind is one by kind alone.
@@ -1384,7 +1381,7 @@ Terms the code, the specs and the docs use with one meaning. Architecture decisi
   command ends with); MCP returns it as `ok`
   (`specforge.validate`: `_meta["specforge/check"].ok`) and keeps `isError` for refusals and failed runs
   (ADR 0004 D4-a, ADR 0170). A refusal (`OpError`) is not a verdict; a measuring command's (stats, analyze)
-  refusal exits 2. Not to be confused with an entity's coverage **Verdict** (ADR 0029).
+  refusal exits 2.
 - **Failed run**: a run of a writing operation that did not do all it was asked: a file it could not read,
   write or migrate (a migration's write failure is its project change's error, ADR 0171), or a change it undid (a
   rollback). Its outcome answers it (`format::Outcome::failed`,
