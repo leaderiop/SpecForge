@@ -19,11 +19,6 @@ mod tests {
     use super::*;
     use specforge_test::prelude::*;
 
-    #[test]
-    fn starts_empty() {
-        assert!(Vec::<String>::new().is_empty());
-    }
-
     #[specforge_test(requirement = "CART-01")]
     fn adds_the_item() {
         let mut cart = Vec::new();
@@ -41,5 +36,6 @@ mod tests {
         let mut cart = Vec::new();
         add(&mut cart, "apple").unwrap();
         assert!(add(&mut cart, "apple").is_err());
+        assert_eq!(cart, ["apple"]);
     }
 }

@@ -5,7 +5,7 @@ spec "shop" {
 }
 
 requirement INVARIANT-01 "An item is in the cart at most once" {
-  text     "every item name appears at most once in cart.items"
+  text     "Adding a name already in the cart is refused: every item name is in the cart at most once"
   category "Invariant"
   tier     v1
 }
