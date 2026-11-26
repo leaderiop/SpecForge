@@ -392,12 +392,12 @@ fn a_field_outside_a_declared_end_does_not_write_the_edge_type() {
     );
 }
 
-// REGRESSION: the builtins' edge rules keep their meaning on a fixture project.
+// REGRESSION: the six old builtins' edge rules keep their meaning on the frozen pre-migration todo-app.
 // This repository's own spec is the check list's `specs` check: no errors, and
 // warnings at gate/baseline.json; its info counts are pinned nowhere. Never flipped.
 #[test]
 fn the_builtins_edge_rules_keep_their_meaning() {
-    let root = specforge_repo_root::repo_root().join("examples/todo-app");
+    let root = specforge_repo_root::repo_root().join("fixtures/todo-app");
     let runtime = specforge_component::ComponentRuntime::new();
     let names: Vec<String> = [
         "@specforge/software",
