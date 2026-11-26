@@ -11,11 +11,14 @@ use specforge_project::{ProjectSession, RuntimeSource};
 use specforge_registry::{Disk, PlainDisk};
 use specforge_test::prelude::*;
 
+use crate::fakes::{self, DESIGN};
+
 const A: &str = "behavior alpha \"A\" {\n  contract \"\"\"\n    A MUST work.\n  \"\"\"\n}\n";
 
 fn project() -> TestProject {
     TestProject::new()
-        .enabling(&["@specforge/software", "@specforge/product"])
+        .enabling(&[DESIGN])
+        .serving(fakes::runtime(&[DESIGN]))
         .files(&[("alpha.spec", A)])
 }
 
@@ -40,7 +43,7 @@ fn an_edited_text_replaces_the_compiled_one() {
     let dir = project();
     let compiled = dir.compile();
     assert!(errors(&compiled).is_empty());
-    let dangling = A.replace("}\n", "  features [nope_feature]\n}\n");
+    let dangling = A.replace("}\n", "  produces [nope_event]\n}\n");
     let edited = compiled.edited(&texts(&[("alpha.spec", &dangling)]));
     assert_eq!(errors(&edited).len(), 1, "{:?}", edited.diagnostics());
     assert!(
@@ -53,7 +56,7 @@ fn an_edited_text_replaces_the_compiled_one() {
 fn a_new_source_key_is_compiled() {
     let dir = project();
     let compiled = dir.compile();
-    let edited = compiled.edited(&texts(&[("new.spec", "term fresh_one \"Fresh\" {\n}\n")]));
+    let edited = compiled.edited(&texts(&[("new.spec", "event fresh_one \"Fresh\" {\n}\n")]));
     assert!(
         edited
             .graph()
@@ -74,9 +77,9 @@ fn a_new_source_key_is_compiled() {
 fn a_key_outside_the_sources_is_not_compiled() {
     let dir = project();
     let edited = dir.compile().edited(&texts(&[
-        ("../x.spec", "term x1 \"X\" {\n}\n"),
-        ("notes.txt", "term x2 \"X\" {\n}\n"),
-        ("target/y.spec", "term x3 \"X\" {\n}\n"),
+        ("../x.spec", "event x1 \"X\" {\n}\n"),
+        ("notes.txt", "event x2 \"X\" {\n}\n"),
+        ("target/y.spec", "event x3 \"X\" {\n}\n"),
     ]));
     assert!(
         !edited
@@ -93,7 +96,7 @@ fn edited_reads_no_disk_for_unedited_sources() {
     let dir = project();
     let compiled = dir.compile();
     dir.write("alpha.spec", "this is not a spec {{{");
-    let edited = compiled.edited(&texts(&[("b.spec", "term bee \"Bee\" {\n}\n")]));
+    let edited = compiled.edited(&texts(&[("b.spec", "event bee \"Bee\" {\n}\n")]));
     assert_eq!(
         edited.source_text("alpha.spec").as_deref(),
         Some(A),
@@ -105,13 +108,13 @@ fn edited_reads_no_disk_for_unedited_sources() {
 fn edited_reports_what_check_reports_after_the_write() {
     let dir = project();
     let compiled = dir.compile();
-    let dangling = A.replace("}\n", "  features [nope_feature]\n}\n");
+    let dangling = A.replace("}\n", "  produces [nope_event]\n}\n");
     let edited = compiled.edited(&texts(&[
         ("alpha.spec", &dangling),
-        ("b.spec", "term bee \"Bee\" {\n}\n"),
+        ("b.spec", "event bee \"Bee\" {\n}\n"),
     ]));
     dir.write("alpha.spec", &dangling);
-    dir.write("b.spec", "term bee \"Bee\" {\n}\n");
+    dir.write("b.spec", "event bee \"Bee\" {\n}\n");
     assert_eq!(edited.diagnostics(), dir.compile().diagnostics());
 }
 
@@ -167,8 +170,8 @@ fn an_edited_compile_reports_what_holding_its_texts_reports() {
         "behavior bee \"B\" {\n  contract \"\"\"\n    B MUST work.\n  \"\"\"\n}\n",
     )]);
     let mut session = dir.session_in(dir.runtime());
-    let dangling = A.replace("}\n", "  features [nope_feature]\n}\n");
-    let fresh = "term bee_term \"Bee\" {\n}\n";
+    let dangling = A.replace("}\n", "  produces [nope_event]\n}\n");
+    let fresh = "event bee_event \"Bee\" {\n}\n";
     let edited = session
         .project()
         .edited(&texts(&[("alpha.spec", &dangling), ("b.spec", fresh)]));

@@ -160,7 +160,7 @@ impl TestProject {
         self
     }
 
-    /// Enable `extensions`, in load order: builtins by name (`@specforge/software`), or what [`Self::serving`]
+    /// Enable `extensions`, in load order: builtins by name (`@gsd/core`), or what [`Self::serving`]
     /// serves.
     pub fn enabling(mut self, extensions: &[&str]) -> Self {
         self.extensions = Some(extensions.iter().map(|e| e.to_string()).collect());

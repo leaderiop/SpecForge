@@ -75,25 +75,26 @@ fn skipping_the_checks_reports_none_and_scores_the_graph_on_first_use() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(
         dir.path().join("specforge.json"),
-        r#"{"name":"s","version":"0.1.0","extensions":["@specforge/software"]}"#,
+        r#"{"name":"s","version":"0.1.0","extensions":["@specforge/checks","@gsd/core"]}"#,
     )
     .unwrap();
-    std::fs::write(dir.path().join("a.spec"), "behavior alpha \"A\" {\n}\n").unwrap();
+    // No text, category or tier: the checks report each required field missing (E006).
+    std::fs::write(dir.path().join("a.spec"), "requirement R-01 \"R\" {\n}\n").unwrap();
     let runtime = specforge_component::ComponentRuntime::with_user_cache();
     let mut project = CompiledProject::compile(
         &specforge_common::ProjectRoot::of(dir.path()).unwrap(),
         Some(Arc::new(runtime)),
     );
     let checked = project.diagnostics();
-    assert!(checked.iter().any(|d| d.code == "W006"), "{checked:?}");
+    assert!(checked.iter().any(|d| d.code == "E006"), "{checked:?}");
     assert!(!project.checks_skipped());
 
     project.skip_checks();
     assert!(project.checks_skipped());
     assert!(
-        project.diagnostics().iter().all(|d| d.code != "W006"),
+        project.diagnostics().iter().all(|d| d.code != "E006"),
         "{:?}",
         project.diagnostics()
     );
-    assert_eq!(project.entities().kind_of("alpha"), Some("behavior"));
+    assert_eq!(project.entities().kind_of("R-01"), Some("requirement"));
 }
