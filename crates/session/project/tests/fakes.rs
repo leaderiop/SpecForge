@@ -9,13 +9,19 @@ use specforge_wasm::testing::InProcessRuntime;
 pub const GOVERNANCE: &str = "@test/governance";
 /// Formal kinds (`property`, `process`, `protocol`) and the fields it adds to the other two fakes' kinds.
 pub const FORMAL: &str = "@test/formal";
-/// Steps, records and interfaces: `behavior`, `event`, `type` and `port`.
+/// Steps, records and interfaces: `behavior`, `event`, `type` and `port`, and a type or an event nothing references.
 pub const DESIGN: &str = "@test/design";
-/// Planned work: `feature`, `journey`, `module` and `milestone`, a feature nothing references, and the
-/// dependency cycles between features and between modules.
+/// Planned work: `feature` (with an `owner` and `refs` a check can read), `journey`, `module` and `milestone`, a
+/// feature nothing references, and the dependency cycles between features and between modules.
 pub const PLANNING: &str = "@test/planning";
 /// Verify obligations: `behavior` made testable, and a behavior that declares none reported.
 pub const TESTING: &str = "@test/testing";
+
+/// [`runtime`], with the builtins' component beside it: for a test that enables a builtin too
+/// (`@specforge/checks`).
+pub fn beside_builtins(names: &[&str]) -> InProcessRuntime {
+    runtime(names).beside(specforge_project::testing::component_runtime())
+}
 
 /// An in-process runtime serving the fakes `names` names.
 pub fn runtime(names: &[&str]) -> InProcessRuntime {
@@ -297,6 +303,13 @@ fn design() -> ContributionsBuilder {
     edge(&mut c, "BehaviorConsumesEvent", "behavior", "event");
     unreferenced(
         &mut c,
+        "W002",
+        "type",
+        None,
+        "type '{id}' is not referenced by any behavior, port, or type",
+    );
+    unreferenced(
+        &mut c,
         "W007",
         "event",
         None,
@@ -311,6 +324,10 @@ fn planning() -> ContributionsBuilder {
     c.kind("feature", |k| {
         k.field("problem", |f| {
             f.field_type(FieldType::String).required();
+        });
+        string(k, &["solution", "owner"]);
+        k.field("refs", |f| {
+            f.field_type(FieldType::StringList);
         });
         k.field("status", |f| {
             f.vocabulary(&Vocabulary::new(&[

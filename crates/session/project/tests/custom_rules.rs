@@ -91,32 +91,33 @@ fn rules_extension() -> InProcessRuntime {
     InProcessRuntime::new().with_handler(build, present)
 }
 
-/// The builtin software extension's custom rules come out of the load
-/// registered with their `wasm_function` and origin, beside its
-/// declarative rules, and every name resolves against its real module.
+/// A real module's custom rules come out of the load registered with
+/// their `wasm_function` and origin, beside its declarative rules, and
+/// every name resolves against the module: the marketing example's
+/// extension, enabled as a `.wasm` file.
 #[specforge_test(requirement = "FEATURE-016")]
-fn a_builtin_custom_rule_is_registered_with_its_wasm_function() {
-    let dir = project(&["@specforge/software"], "");
+fn a_modules_custom_rule_is_registered_with_its_wasm_function() {
+    let dir = project(&["@example/marketing=ext/marketing.wasm"], "");
+    let module = specforge_component::committed::MARKETING.path();
+    dir.write("ext/marketing.wasm", std::fs::read(module).unwrap());
 
     let env = Environment::load(&dir.project_root(), Some(dir.runtime()));
 
-    let w010 = env
+    let e903 = env
         .registries()
         .rules()
         .iter()
-        .find(|rule| rule.code() == "W010")
-        .expect("W010 is registered");
-    assert_eq!(w010.check_kind(), CheckKind::Custom);
-    assert_eq!(
-        w010.describe()["wasm_function"],
-        "validate__type_field_annotations"
-    );
-    assert_eq!(w010.origin().name(), "@specforge/software");
+        .find(|rule| rule.code() == "example.marketing/E903")
+        .expect("E903 is registered");
+    assert_eq!(e903.check_kind(), CheckKind::Custom);
+    assert_eq!(e903.describe()["wasm_function"], "validate__e903");
+    assert_eq!(e903.origin().name(), "@example/marketing");
     assert!(
         env.registries()
             .rules()
             .iter()
-            .any(|rule| rule.check_kind() != CheckKind::Custom),
+            .any(|rule| rule.origin().name() == "@example/marketing"
+                && rule.check_kind() != CheckKind::Custom),
         "declarative rules are registered beside the custom ones"
     );
     let diagnostics: Vec<Diagnostic> = env.diagnostics().cloned().collect();

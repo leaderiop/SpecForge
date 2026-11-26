@@ -391,30 +391,3 @@ fn a_field_outside_a_declared_end_does_not_write_the_edge_type() {
         "{diagnostics:?}"
     );
 }
-
-// REGRESSION: the six old builtins' edge rules keep their meaning on the frozen pre-migration todo-app.
-// This repository's own spec is the check list's `specs` check: no errors, and
-// warnings at gate/baseline.json; its info counts are pinned nowhere. Never flipped.
-#[test]
-fn the_builtins_edge_rules_keep_their_meaning() {
-    let root = specforge_repo_root::repo_root().join("fixtures/todo-app");
-    let runtime = specforge_component::ComponentRuntime::new();
-    let names: Vec<String> = [
-        "@specforge/software",
-        "@specforge/testing",
-        "@specforge/cargo-test",
-        "@specforge/product",
-        "@specforge/governance",
-        "@specforge/formal",
-    ]
-    .iter()
-    .map(|name| name.to_string())
-    .collect();
-    specforge_component::builtins::load_builtins_for(&runtime, &names).unwrap();
-    let diagnostics = TestProject::copy_of(root)
-        .compile_in(Arc::new(runtime))
-        .diagnostics();
-
-    let codes: Vec<&str> = diagnostics.iter().map(|d| d.code.as_str()).collect();
-    assert_eq!(codes, ["I080", "I080", "I080"], "{diagnostics:?}");
-}

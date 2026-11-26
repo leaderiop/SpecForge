@@ -11,6 +11,8 @@ use specforge_test::prelude::*;
 use specforge_wasm::testing::InProcessRuntime;
 use std::sync::Arc;
 
+use crate::fakes::{self, DESIGN};
+
 const EXTENSION: &str = "@test/shapes";
 
 /// An extension, in process, with two kinds: `shape`, whose `parts` field
@@ -112,22 +114,23 @@ iface Garage {
     );
 }
 
-/// `spec` compiled with the builtin @specforge/software.
-fn compile_with_software(spec: &str) -> CompiledProject {
+/// `spec` compiled with the design fake, whose `type` and `port` derive their type references from field types and
+/// method signatures.
+fn compile_with_design(spec: &str) -> CompiledProject {
     TestProject::new()
         .config(|c| c["name"] = "p".into())
-        .enabling(&["@specforge/software"])
-        .installing_enabled()
+        .enabling(&[DESIGN])
+        .serving(fakes::runtime(&[DESIGN]))
         .file("a.spec", spec)
         .compile()
 }
 
-/// The W002 messages, sorted.
+/// The design fake's W002 messages, sorted.
 fn w002(compiled: &CompiledProject) -> Vec<String> {
     let mut messages: Vec<String> = compiled
         .diagnostics()
         .into_iter()
-        .filter(|d| d.code == "W002")
+        .filter(|d| d.code == "test.design/W002")
         .map(|d| d.message)
         .collect();
     messages.sort();
@@ -136,7 +139,7 @@ fn w002(compiled: &CompiledProject) -> Vec<String> {
 
 #[specforge_test(requirement = "FEATURE-119")]
 fn a_type_named_in_a_field_type_is_referenced() {
-    let compiled = compile_with_software(
+    let compiled = compile_with_design(
         r#"
 type Member {
   name string
@@ -158,7 +161,7 @@ type Holder {
 
 #[specforge_test(requirement = "FEATURE-119")]
 fn a_type_named_in_a_port_method_signature_is_referenced() {
-    let compiled = compile_with_software(
+    let compiled = compile_with_design(
         r#"
 type ScanConfig {
   root string
@@ -181,7 +184,7 @@ port Scanner {
 
 #[specforge_test(requirement = "FEATURE-119")]
 fn a_primitive_or_generic_wrapper_references_no_type() {
-    let compiled = compile_with_software(
+    let compiled = compile_with_design(
         r#"
 type Counter {
   count Option<number>[]
