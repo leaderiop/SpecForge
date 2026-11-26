@@ -86,7 +86,7 @@ fn create_of(node: &Node) -> Option<Vec<Edit>> {
 
 #[specforge_test_macros::test(requirement = "FEATURE-131")]
 fn the_todo_app_replays_through_typed_edits() {
-    let todo = TestProject::copy_of(specforge_repo_root::repo_root().join("examples/todo-app"));
+    let todo = TestProject::copy_of(specforge_repo_root::repo_root().join("fixtures/todo-app"));
     let original = todo.compile();
     let nodes = original.graph().nodes();
     let total = nodes.len();

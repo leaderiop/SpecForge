@@ -546,7 +546,12 @@ const READ_FROM_OUTSIDE: &[(&str, &[&str])] = &[
     ("fixtures/shop/**", &["specforge-cli", "xtask"]),
     (
         "fixtures/todo-app/**",
-        &["specforge-cli", "specforge-project", "xtask"],
+        &[
+            "specforge-cli",
+            "specforge-ops",
+            "specforge-project",
+            "xtask",
+        ],
     ),
     (
         "gsd/core/tests/golden/kinds.json",

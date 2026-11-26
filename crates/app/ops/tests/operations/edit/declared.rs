@@ -71,7 +71,7 @@ fn every_verb_over_the_tasks_project_is_accepted() {
 
 #[test]
 fn every_block_of_the_todo_app_is_retitled_and_given_a_verify_line_without_a_stray_change() {
-    let todo = TestProject::copy_of(specforge_repo_root::repo_root().join("examples/todo-app"));
+    let todo = TestProject::copy_of(specforge_repo_root::repo_root().join("fixtures/todo-app"));
     let compiled = todo.compile();
     let view = ProjectView::of(&compiled);
     for node in compiled.graph().nodes() {
