@@ -35,11 +35,11 @@ fn protocol_version_constant() {
 fn handshake_response_round_trip() {
     let resp = HandshakeResponse {
         protocol_version: "1.0".to_string(),
-        name: "@specforge/software".to_string(),
+        name: "@test/declarer".to_string(),
         version: "1.0.0".to_string(),
         providers: true,
         peer_dependencies: vec![PeerDependency {
-            name: "@specforge/governance".to_string(),
+            name: "@test/peer".to_string(),
             version: ">=1.0.0".to_string(),
             optional: false,
         }],
@@ -104,7 +104,7 @@ fn handshake_with_all_fields() -> serde_json::Value {
 
 #[test]
 fn peer_dependency_optional_defaults_false() {
-    let json = r#"{"name": "@specforge/formal", "version": "^1.0"}"#;
+    let json = r#"{"name": "@test/peer", "version": "^1.0"}"#;
     let dep: PeerDependency = serde_json::from_str(json).unwrap();
     assert!(!dep.optional);
 }

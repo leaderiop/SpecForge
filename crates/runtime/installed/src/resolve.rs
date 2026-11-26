@@ -383,9 +383,9 @@ mod tests {
     #[specforge_test(requirement = "FEATURE-028")]
     fn an_entry_resolves_as_the_load_tries_it() {
         let installed = Installed::with_lock(Path::new("/p"), lock_of(&["@acme/tool"]));
-        let builtins = Builtins(&[("@specforge/product", b"\0asm")]);
+        let builtins = Builtins(&[("@specforge/checks", b"\0asm")]);
         let entries = strings(&[
-            "@specforge/product",
+            "@specforge/checks",
             "@acme/tool",
             "@acme/tool@1.0.0",
             "Bad Name",
@@ -401,7 +401,7 @@ mod tests {
         assert!(matches!(
             resolved[0],
             Resolved::Builtin {
-                name: "@specforge/product",
+                name: "@specforge/checks",
                 ..
             }
         ));
@@ -456,8 +456,8 @@ mod tests {
         );
 
         // A lock entry named like a builtin never wins over the builtin.
-        let shadowed = Installed::with_lock(Path::new("/p"), lock_of(&["@specforge/product"]));
-        let entries = strings(&["@specforge/product"]);
+        let shadowed = Installed::with_lock(Path::new("/p"), lock_of(&["@specforge/checks"]));
+        let entries = strings(&["@specforge/checks"]);
         assert!(matches!(
             shadowed.resolve(&entries, &builtins).entries()[0],
             Resolved::Builtin { .. }
@@ -525,9 +525,9 @@ mod tests {
     #[test]
     fn each_entry_has_the_origin_the_load_takes_it_from() {
         let installed = Installed::with_lock(Path::new("/p"), lock_of(&["@acme/tool"]));
-        let builtins = Builtins(&[("@specforge/product", b"\0asm")]);
+        let builtins = Builtins(&[("@specforge/checks", b"\0asm")]);
         let entries = strings(&[
-            "@specforge/product",
+            "@specforge/checks",
             "@acme/tool",
             "@acme/tool@1.0.0",
             "Bad Name",
@@ -557,8 +557,8 @@ mod tests {
                 file("x.wasm"),
             ]
         );
-        let stray = Installed::with_lock(Path::new("/p"), lock_of(&["@specforge/product"]));
-        let entries = strings(&["@specforge/product"]);
+        let stray = Installed::with_lock(Path::new("/p"), lock_of(&["@specforge/checks"]));
+        let entries = strings(&["@specforge/checks"]);
         assert_eq!(
             stray.resolve(&entries, &builtins).origin(0),
             Origin::Builtin

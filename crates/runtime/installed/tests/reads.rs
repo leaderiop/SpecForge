@@ -44,10 +44,10 @@ fn the_load_reads_the_lock_then_each_module_through_its_disk() {
         .with_file(lock_path(), &lock_bytes())
         .with_file(module_path(), b"module")
         .with_file("/p/tools/x.wasm", b"x");
-    let builtins = Builtins(&[("@specforge/product", b"\0asm")]);
+    let builtins = Builtins(&[("@specforge/checks", b"\0asm")]);
     let installed = Installed::read(Path::new(ROOT), &disk);
     installed.load(
-        &entries(&["@specforge/product", "tools/x.wasm", "@acme/a", "@acme/a"]),
+        &entries(&["@specforge/checks", "tools/x.wasm", "@acme/a", "@acme/a"]),
         &builtins,
         &InProcessRuntime::new(),
         &disk,

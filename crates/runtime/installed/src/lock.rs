@@ -418,7 +418,7 @@ mod tests {
         let lock = LockFile {
             lockfile_version: 1,
             entries: vec![LockFileEntry {
-                name: specforge_package::PackageName::parse("@specforge/software").unwrap(),
+                name: specforge_package::PackageName::parse("@acme/a").unwrap(),
                 version: "1.0.0".parse().unwrap(),
                 source: crate::LockSource::Registry,
                 wasm_hash: hex_sha256(b"abc123"),
@@ -431,7 +431,7 @@ mod tests {
         assert!(path.exists());
 
         let content = std::fs::read_to_string(&path).unwrap();
-        assert!(content.contains("@specforge/software"));
+        assert!(content.contains("@acme/a"));
         assert!(content.contains(hex_sha256(b"abc123").as_str()));
     }
 
@@ -460,7 +460,7 @@ mod tests {
             lockfile_version: 1,
             entries: vec![
                 LockFileEntry {
-                    name: specforge_package::PackageName::parse("@specforge/software").unwrap(),
+                    name: specforge_package::PackageName::parse("@acme/a").unwrap(),
                     version: "1.0.0".parse().unwrap(),
                     source: crate::LockSource::Registry,
                     wasm_hash: hex_sha256(b"abc123"),
@@ -468,7 +468,7 @@ mod tests {
                     peer_dependencies: Vec::new(),
                 },
                 LockFileEntry {
-                    name: specforge_package::PackageName::parse("@specforge/governance").unwrap(),
+                    name: specforge_package::PackageName::parse("@acme/b").unwrap(),
                     version: "1.0.0".parse().unwrap(),
                     source: crate::LockSource::Registry,
                     wasm_hash: hex_sha256(b"def456"),
