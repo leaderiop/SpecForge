@@ -270,10 +270,8 @@ fn digest(env: &Environment) -> Value {
 #[specforge_test_macros::test(requirement = "FEATURE-028")]
 fn registry_build_of_the_builtins_matches_its_snapshot() {
     let runtime = std::sync::Arc::new(runtime());
-    // Each set loads together into its own registry (ADR 0369 D3): two declarers of one keyword never
-    // load into one. `all_builtins` pins the old set's twenty-six, `all_builtins_gsd` the gsd set's twenty-one.
-    let old: Vec<&str> = Family::Old.builtins().map(|builtin| builtin.name).collect();
-    insta::assert_json_snapshot!("all_builtins", digest(&load(&runtime, &old)));
+    // The set loads together into one registry (ADR 0369 D3): `all_builtins_gsd` pins its twenty-one. Each
+    // builtin alone follows, the retired ones' too until their rows go (ADR 0394).
     let gsd: Vec<&str> = Family::Gsd.builtins().map(|builtin| builtin.name).collect();
     insta::assert_json_snapshot!("all_builtins_gsd", digest(&load(&runtime, &gsd)));
     let all: Vec<&str> = BUILTIN_EXTENSIONS.iter().map(|(name, _)| *name).collect();

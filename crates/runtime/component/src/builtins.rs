@@ -121,56 +121,22 @@ pub fn load_builtins(runtime: &dyn WasmRuntime) -> Result<(), LoadError> {
     Ok(())
 }
 
-/// One of the two sets of builtins that load into one registry (ADR 0369 D3). Two builtins that declare
-/// one kind keyword are E026 in a registry build, so a test that builds a registry from builtins
-/// builds it from one set.
+/// The set of builtins that load into one registry (ADR 0369 D3). Two builtins that declare one kind keyword
+/// are E026 in a registry build, so a test that builds a registry from builtins builds it from this set; the
+/// old `@specforge/*` starter set is retired (ADR 0394).
 #[cfg(feature = "testing")]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Family {
-    /// The twenty-six builtins of the `@specforge/*` starter set and what they load with.
-    Old,
     /// `@gsd/core` with its peers and the collectors that need `@code/core`.
     Gsd,
 }
 
 #[cfg(feature = "testing")]
 impl Family {
-    /// Both sets.
-    pub const ALL: [Family; 2] = [Family::Old, Family::Gsd];
-
-    /// The names of the set, as ADR 0369 D3 lists them. The old set is in [`BUILTINS`] order; the gsd
-    /// set names `@gsd/core` and `@gsd/import` first, then the nineteen builtins it shares with the old set
-    /// (`@specforge/vitest` stays in the old set only).
+    /// The names of the set, as ADR 0369 D3 lists them: `@gsd/core` and `@gsd/import` first, then the
+    /// nineteen builtins it shares with the retired set.
     pub const fn names(self) -> &'static [&'static str] {
         match self {
-            Family::Old => &[
-                "@specforge/product",
-                "@specforge/software",
-                "@specforge/governance",
-                "@specforge/formal",
-                "@specforge/testing",
-                "@specforge/cargo-test",
-                "@specforge/vitest",
-                "@code/core",
-                "@javascript/node-test",
-                "@specforge/checks",
-                "@rust/cargo",
-                "@rust/source",
-                "@rust/test",
-                "@javascript/source",
-                "@rust/coverage",
-                "@rust/lint",
-                "@rust/deps",
-                "@rust/api",
-                "@rust/proof",
-                "@javascript/coverage",
-                "@javascript/lint",
-                "@javascript/deps",
-                "@javascript/api",
-                "@javascript/vitest",
-                "@javascript/jest",
-                "@javascript/playwright",
-            ],
             Family::Gsd => &[
                 "@gsd/core",
                 "@gsd/import",
