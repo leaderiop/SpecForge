@@ -1580,6 +1580,42 @@ expression: ledger
       }
     },
     {
+      "kind": "property",
+      "id": "no_lost_entry",
+      "field": "expression",
+      "value": "Once an entry is saved, it stays readable by its path until it is\ndeleted by an explicit command.",
+      "why": {
+        "dropped": "@specforge/formal retires and no @gsd/core kind holds a formal kind: the entity is dropped whole with its reason (ADR 0394 D2)"
+      }
+    },
+    {
+      "kind": "property",
+      "id": "no_lost_entry",
+      "field": "property_type",
+      "value": "safety",
+      "why": {
+        "dropped": "@specforge/formal retires and no @gsd/core kind holds a formal kind: the entity is dropped whole with its reason (ADR 0394 D2)"
+      }
+    },
+    {
+      "kind": "property",
+      "id": "no_lost_entry",
+      "field": "scope",
+      "value": "entry store",
+      "why": {
+        "dropped": "@specforge/formal retires and no @gsd/core kind holds a formal kind: the entity is dropped whole with its reason (ADR 0394 D2)"
+      }
+    },
+    {
+      "kind": "property",
+      "id": "no_lost_entry",
+      "field": "title",
+      "value": "An entry is never lost",
+      "why": {
+        "dropped": "@specforge/formal retires and no @gsd/core kind holds a formal kind: the entity is dropped whole with its reason (ADR 0394 D2)"
+      }
+    },
+    {
       "kind": "ref",
       "id": "gh.issue:42",
       "field": "identifier",

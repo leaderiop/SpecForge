@@ -66,11 +66,11 @@ fn spec_tree(root: &Path) -> BTreeMap<String, String> {
         .collect()
 }
 
-/// Every one of the 17 old kinds the fixture holds converts or is dropped whole (ADR 0372 D1): the target checks with
+/// Every old kind the fixture holds converts or is dropped whole (ADR 0372 D1, ADR 0394 D2): the target checks with
 /// no error and no warning, nothing waits, and an entity dropped whole leaves its methods and field annotations in the
 /// ledger (ADR 0372 D2), as its `ref` declaration leaves its title and metadata.
 #[test]
-fn all_seventeen_old_kinds_convert_or_drop_with_no_error_and_no_warning() {
+fn every_old_kind_converts_or_drops_with_no_error_and_no_warning() {
     let dir = tempfile::tempdir().unwrap();
     let (a, b) = (dir.path().join("a"), dir.path().join("b"));
     let run = absorb(&["--from", OLD, "--to", path(&a)]);
@@ -97,6 +97,7 @@ fn all_seventeen_old_kinds_convert_or_drop_with_no_error_and_no_warning() {
         "spec/product/modules.spec",
         "spec/behaviors",
         "spec/software",
+        "spec/formal",
     ] {
         assert!(
             !a.join(dropped_whole).exists(),

@@ -28,7 +28,7 @@ fn every_old_kind_has_one_fate() {
     let kinds: BTreeSet<&str> = FATES.iter().map(|(kind, _)| *kind).collect();
     assert_eq!(
         (FATES.len(), kinds.len()),
-        (17, 17),
+        (18, 18),
         "one entry per old kind"
     );
     let converting: Vec<(&str, &str)> = FATES
@@ -71,6 +71,7 @@ fn every_old_kind_has_one_fate() {
     for kind in ["behavior", "event", "type", "port"] {
         assert!(reason(kind).contains("ADR 0364"), "{kind}");
     }
+    assert!(reason("property").contains("ADR 0394 D2"));
 }
 
 #[test]

@@ -6,16 +6,19 @@
 //!
 //! Pure: it scaffolds no target, so it runs in the unit slice and the gate's `tests` check. It once also read this
 //! repository's own spec as an old project; that half last held on the spec before the swap and retired with it
-//! (ADR 0374 D2, D7). The fixture holds every old kind, so it is what keeps the census.
+//! (ADR 0374 D2, D7). The fixture holds every old kind, so it is what keeps the census. It also reads the convert and
+//! hand-author allowlist (ADR 0394 D2, D21) through each project's frozen pre-migration copy under `fixtures/`, so the
+//! census holds while the examples themselves move to `@gsd/core`; it goes with absorb (ADR 0394 D20).
 
 use regex::Regex;
 use serde_json::{Value, json};
 use specforge_ops::authoring::edit::{Edit, Input};
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
 
 use super::super::ledger::Why;
 use super::super::plan::{self, Planned, Stop};
-use super::super::read::OldEntity;
+use super::super::read::{self, OldEntity};
 use super::super::table::FATES;
 use super::{fixture, old};
 
@@ -171,6 +174,7 @@ fn the_fixture_census_holds_per_old_kind() {
             ("event", 0, 1),
             ("type", 0, 1),
             ("port", 0, 1),
+            ("property", 0, 1),
             ("ref", 0, 1),
         ]),
         "the fixture's fates, as ADR 0372 D1 gives them"
@@ -178,11 +182,52 @@ fn the_fixture_census_holds_per_old_kind() {
     assert_eq!(
         total(&counts),
         Count {
-            entities: 40,
+            entities: 41,
             converted: 17,
-            dropped: 23
+            dropped: 24
         }
     );
+}
+
+/// The convert and hand-author allowlist (ADR 0394 D2, D21): each project, its frozen pre-migration copy (from the
+/// repository root, byte-identical to the project before it moved to `@gsd/core`) and the census absorb's pre-checks
+/// give it (ADR 0394 D1).
+const ALLOWLIST: [(&str, &str, Count); 1] = [(
+    "examples/todo-app",
+    "fixtures/todo-app",
+    Count {
+        entities: 29,
+        converted: 5,
+        dropped: 24,
+    },
+)];
+
+#[test]
+fn every_allowlisted_project_converts_with_no_stop() {
+    for (project, frozen, pinned) in ALLOWLIST {
+        let old = read::compile(
+            &Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("..")
+                .join(frozen),
+        )
+        .unwrap_or_else(|why| panic!("{project} ({frozen}) compiles clean: {why}"));
+        let entities = old.entities();
+        assert!(!entities.is_empty(), "{project} ({frozen}): no entity");
+        let (_, counts) = census(&entities)
+            .unwrap_or_else(|stops| panic!("{project} ({frozen}) stops: {stops:?}"));
+        assert_eq!(total(&counts), pinned, "{project} ({frozen})");
+        if project == "examples/todo-app" {
+            assert_eq!(
+                counts["property"],
+                Count {
+                    entities: 1,
+                    converted: 0,
+                    dropped: 1
+                },
+                "todo-app's property is dropped whole (ADR 0394 D2)"
+            );
+        }
+    }
 }
 
 #[test]

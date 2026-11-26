@@ -124,6 +124,9 @@ const FAILURE_MODE: &str = "gsd-core has no risk kind (ADR 0370 D2), and a threa
                             (ADR 0372 D1)";
 /// Why a module is dropped whole, and why a milestone's modules are dropped (ADR 0365).
 const MODULE: &str = "a module is dropped and no @gsd/core kind holds it (ADR 0365)";
+/// Why a formal kind is dropped whole (ADR 0394 D2).
+const FORMAL: &str = "@specforge/formal retires and no @gsd/core kind holds a formal kind: the entity is dropped whole \
+                      with its reason (ADR 0394 D2)";
 
 /// `no_kind!("journey")`: gsd-core has no kind for it (ADR 0370 D2).
 macro_rules! no_kind {
@@ -154,7 +157,7 @@ pub const REF_FATE: (&str, Fate) = ("ref", Fate::Dropped(REF));
 
 /// Every old kind and its fate (ADR 0372 D1): governance's four, product's nine, software's four. One lookup
 /// ([`fate`]) answers what a kind, or a `ref` declaration ([`REF_FATE`]), becomes.
-pub const FATES: [(&str, Fate); 17] = [
+pub const FATES: [(&str, Fate); 18] = [
     // A decision in force becomes a decision (ADR 0372 D5).
     ("decision", Fate::To(DECISION)),
     // A constraint becomes a requirement whose text holds its bound (ADR 0372 D6).
@@ -186,6 +189,8 @@ pub const FATES: [(&str, Fate); 17] = [
     ("event", Fate::Dropped(software!("event"))),
     ("type", Fate::Dropped(software!("type"))),
     ("port", Fate::Dropped(software!("port"))),
+    // The formal kinds retire with @specforge/formal (ADR 0394 D2).
+    ("property", Fate::Dropped(FORMAL)),
 ];
 
 /// The fate of the old kind `kind`, or of a `ref` declaration; none for a kind the table does not know, which stops a
