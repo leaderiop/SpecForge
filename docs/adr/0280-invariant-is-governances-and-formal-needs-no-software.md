@@ -3,6 +3,10 @@
 **Status:** accepted (2026-10-26, architecture round 29, plan 04). Amends [ADR 0002](0002-test-runner-extensions.md)
 (invariant's owner is governance; `init` enables governance with software).
 
+D1 and D3 amended by [ADR 0394](0394-the-starter-set-retires-and-every-project-that-loads-it-has-one-fate.md):
+governance and formal retire (an invariant converts to a `requirement`), and init enables the detected packs plus a test
+runner, accompanying nothing (D10, D20).
+
 `invariant`, a rule that must always hold, was declared by `@specforge/software`, so a product, marketing or regulated
 project that wanted rules had to load the software extension (`E024 … install it with: specforge add
 @specforge/software`). `@specforge/formal` declared software a required peer (E027), so a project of rules, limits and

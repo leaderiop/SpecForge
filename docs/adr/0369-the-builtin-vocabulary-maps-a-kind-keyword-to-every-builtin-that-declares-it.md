@@ -10,6 +10,9 @@ needs it). No protocol change comes with this decision. D2 amended by
 [ADR 0373](0373-gsd-core-is-vendored-on-a-pinned-rustc-with-its-load-and-size-measured.md) D4: a suggestion offers the
 declarers that collide with nothing loaded.
 
+D3 amended by [ADR 0394](0394-the-starter-set-retires-and-every-project-that-loads-it-has-one-fate.md): with the seven
+deleted the builtins are one set, and `Family` and `load_family` fold into `load_builtins` (D20).
+
 ## Context
 
 `crates/pipeline/registry/src/compilation/candidates.rs` builds the candidate vocabulary: `CandidateVocabulary::of`

@@ -13,6 +13,9 @@ refused), [ADR 0122](0122-the-builtins-vocabulary-is-generated-beside-them.md) (
 read) and [ADR 0292](0292-an-extension-contributes-agents-skills-commands-and-hooks.md) (what a builtin contributes to a
 host: D7). No protocol, SDK or host-rule change comes with this decision.
 
+D7 amended by [ADR 0394](0394-the-starter-set-retires-and-every-project-that-loads-it-has-one-fate.md): its starter-set
+rules end with `Family::Old` at phase 20 (D20).
+
 ## Context
 
 **What ADR 0366 left to the vendoring change.** It decided that `@gsd/core` is a committed builtin with a size
