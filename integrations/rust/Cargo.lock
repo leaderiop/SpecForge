@@ -255,11 +255,15 @@ dependencies = [
 
 [[package]]
 name = "specforge-protocol-types"
-version = "0.1.0"
+version = "0.3.0"
 dependencies = [
  "serde",
  "serde_json",
 ]
+
+[[package]]
+name = "specforge-repo-root"
+version = "0.3.0"
 
 [[package]]
 name = "specforge-test"
@@ -270,6 +274,7 @@ dependencies = [
  "serde",
  "serde_json",
  "specforge-protocol-types",
+ "specforge-repo-root",
  "specforge-test-macros",
  "tempfile",
 ]

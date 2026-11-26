@@ -14,10 +14,7 @@ use std::process::Command;
 /// which the exit handler read for its coverage table.
 const BUILD_SCRIPT_GRAPH: &str = r#"{"entities":[{"id":"record_test_via_drop_guard","kind":"behavior","verify":[{"kind":"unit","description":"an obligation","slug":"an_obligation"}],"testable":true}]}"#;
 
-#[specforge_test(
-    behavior = "record_test_via_drop_guard",
-    verify = "the exit handler prints no coverage, even beside a graph export"
-)]
+#[specforge_test(requirement = "REPORT-01")]
 fn the_exit_handler_prints_no_coverage() {
     let reports = tempfile::tempdir().unwrap();
     std::fs::write(reports.path().join("graph.json"), BUILD_SCRIPT_GRAPH).unwrap();
@@ -26,10 +23,7 @@ fn the_exit_handler_prints_no_coverage() {
     assert_eq!(stderr, "", "the exit handler printed: {stderr}");
 }
 
-#[specforge_test(
-    behavior = "record_test_via_drop_guard",
-    verify = "the exit handler writes the report and nothing else"
-)]
+#[specforge_test(requirement = "REPORT-01")]
 fn the_exit_handler_writes_the_report_and_nothing_else() {
     let reports = tempfile::tempdir().unwrap();
     support::run_fixture(&["--include-ignored"], reports.path());
@@ -76,10 +70,7 @@ fn files_under(dir: &Path) -> Vec<PathBuf> {
     files
 }
 
-#[specforge_test(
-    behavior = "record_test_via_drop_guard",
-    verify = "without SPECFORGE_REPORT the report goes to the binary's cargo target directory, never the working directory"
-)]
+#[specforge_test(requirement = "REPORT-01")]
 fn the_report_goes_to_the_binarys_target_directory() {
     let tmp = tempfile::tempdir().unwrap();
     let target = tmp.path().join("build"); // a target directory with no `target` component
@@ -104,10 +95,7 @@ fn the_report_goes_to_the_binarys_target_directory() {
     );
 }
 
-#[specforge_test(
-    behavior = "record_test_via_drop_guard",
-    verify = "a binary outside any cargo target directory writes no report and says so"
-)]
+#[specforge_test(requirement = "REPORT-01")]
 fn a_binary_outside_a_target_directory_writes_no_report() {
     let tmp = tempfile::tempdir().unwrap();
     let project = tmp.path().join("project");

@@ -22,22 +22,9 @@ fn macro_injects_guard_that_records_to_registry() {
         1,
         "expected 1 entry from macro-annotated function"
     );
-    assert_eq!(entries[0].entity_kind, "behavior");
-    assert_eq!(entries[0].entity_id, "create_user");
+    assert_eq!(entries[0].entity_kind, "requirement");
+    assert_eq!(entries[0].entity_id, "USER-01");
     assert_eq!(entries[0].status, TestStatus::Passed);
-}
-
-#[test]
-fn macro_supports_invariant_kind() {
-    let _lock = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
-    registry::drain();
-
-    annotated_invariant_test();
-
-    let entries = registry::drain();
-    assert_eq!(entries.len(), 1);
-    assert_eq!(entries[0].entity_kind, "invariant");
-    assert_eq!(entries[0].entity_id, "unique_ids");
 }
 
 #[test]
@@ -80,9 +67,10 @@ fn multiple_attributes_produce_multiple_guards() {
         2,
         "expected 2 entries from double-annotated function"
     );
-    let kinds: Vec<&str> = entries.iter().map(|e| e.entity_kind.as_str()).collect();
-    assert!(kinds.contains(&"behavior"));
-    assert!(kinds.contains(&"invariant"));
+    assert!(entries.iter().all(|e| e.entity_kind == "requirement"));
+    let mut ids: Vec<&str> = entries.iter().map(|e| e.entity_id.as_str()).collect();
+    ids.sort_unstable();
+    assert_eq!(ids, ["USER-01", "USER-02"]);
 }
 
 #[test]
@@ -117,12 +105,10 @@ fn a_test_registered_twice_fails_its_second_run() {
 
 // Helper functions with the macro attribute, called directly: `__guard_only`
 // records the guard without registering them as tests.
-#[specforge_test_macros::test(behavior = "create_user", __guard_only)]
+#[specforge_test_macros::test(requirement = "USER-01", __guard_only)]
 fn annotated_passing_test() {}
 
-#[specforge_test_macros::test(invariant = "unique_ids", __guard_only)]
-fn annotated_invariant_test() {}
-
+// A custom kind word passes through the macro unchanged.
 #[specforge_test_macros::test(constraint = "naming_convention", __guard_only)]
 fn annotated_custom_kind_test() {}
 
@@ -130,11 +116,11 @@ fn annotated_custom_kind_test() {}
 #[specforge_test_macros::test(struct = "TestGuard", __guard_only)]
 fn annotated_keyword_kind() {}
 
-#[specforge_test_macros::test(behavior = "create_user", __guard_only)]
-#[specforge_test_macros::test(invariant = "unique_ids", __guard_only)]
+#[specforge_test_macros::test(requirement = "USER-01", __guard_only)]
+#[specforge_test_macros::test(requirement = "USER-02", __guard_only)]
 fn annotated_multi_entity() {}
 
-#[specforge_test_macros::test(behavior = "delete_user", __guard_only)]
+#[specforge_test_macros::test(requirement = "USER-03", __guard_only)]
 fn annotated_panicking() {
     panic!("simulated failure");
 }

@@ -1,6 +1,6 @@
-//! `#[specforge_test(behavior = "id", verify = "...")]` — links a test to
-//! the spec entity (and optionally the `verify` obligation) it proves, and
-//! registers it as a test (ADR 0002): no separate `#[test]` is needed.
+//! `#[specforge_test(requirement = "ID")]` links a test to the requirement it
+//! proves and registers it as a test (ADR 0002, ADR 0374 D3).
+//! The grammar takes any `<kind> = "<id>"` and an optional `verify` text.
 //!
 //! The attribute defers registration when another attribute on the same
 //! function registers the test: a stacked specforge attribute below it, or

@@ -47,10 +47,7 @@ fn build_hash_is_stripped_from_report_names() {
     assert_eq!(strip_build_hash("plain"), "plain");
 }
 
-#[specforge_test_macros::test(
-    behavior = "record_test_via_drop_guard",
-    verify = "under nextest each test writes its own report and reports of other runs are pruned"
-)]
+#[specforge_test_macros::test(requirement = "REPORT-01")]
 fn nextest_reports_are_per_test_and_prune_other_runs() {
     use specforge_test::atexit::{prune_superseded, report_name};
     assert_eq!(report_name("pkg--tests", None), "pkg--tests");

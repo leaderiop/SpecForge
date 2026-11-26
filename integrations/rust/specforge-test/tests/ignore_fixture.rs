@@ -8,13 +8,13 @@
 
 use specforge_test_macros::test as specforge_test;
 
-#[specforge_test(behavior = "record_test_via_drop_guard")]
+#[specforge_test(requirement = "GUARD-01")]
 #[ignore]
 fn ignored_by_default() {
     assert_eq!(1 + 1, 2);
 }
 
-#[specforge_test(behavior = "record_test_via_drop_guard")]
+#[specforge_test(requirement = "GUARD-01")]
 #[ignore]
 #[should_panic(expected = "the expected panic")]
 fn ignored_should_panic() {

@@ -27,10 +27,7 @@ fn run(args: &[&str]) -> (String, Vec<serde_json::Value>) {
     (String::from_utf8(out.stdout).unwrap(), entries)
 }
 
-#[specforge_test(
-    behavior = "record_test_via_drop_guard",
-    verify = "an ignored test runs and is recorded only when libtest is asked to run it"
-)]
+#[specforge_test(requirement = "GUARD-01")]
 fn an_ignored_test_is_recorded_only_when_it_runs() {
     let (listed, _) = run(&["--list", "--ignored"]);
     assert!(listed.contains("ignored_by_default: test"), "{listed}");

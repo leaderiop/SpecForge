@@ -172,10 +172,7 @@ fn binary_report_conforms_to_published_schema() {
     assert_eq!(skipped["status"], "skipped");
 }
 
-#[specforge_test_macros::test(
-    behavior = "record_test_via_drop_guard",
-    verify = "a recorded entry conforms to the published binary report schema"
-)]
+#[specforge_test_macros::test(requirement = "REPORT-01")]
 fn a_recorded_report_conforms_to_the_published_schema() {
     let reports = tempfile::tempdir().unwrap();
     support::run_fixture(&["--include-ignored"], reports.path());
