@@ -88,7 +88,7 @@ pub struct Reply {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     unheld: Vec<UnheldJson>,
     /// Its coverage status (ADR 0216), as `specforge.coverage`'s row says.
-    coverage_status: specforge_project::coverage::Status,
+    coverage_status: specforge_common::coverage::Status,
     /// The diagnostics about the entity, in the shape `specforge.validate`
     /// reports them.
     diagnostics: DiagnosticList,

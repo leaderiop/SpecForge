@@ -7,9 +7,9 @@
 use std::collections::BTreeMap;
 
 use specforge_common::Diagnostic;
+use specforge_common::coverage::Status;
 use specforge_emitter::context::Headline;
 use specforge_graph::{Members, Node, Obligation};
-use specforge_project::coverage::Status;
 use specforge_project::values::ValueRow;
 use specforge_protocol_types::Judgement;
 use specforge_registry::{KindRegistryEntry, Standing};

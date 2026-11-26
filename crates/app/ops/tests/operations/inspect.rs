@@ -2,13 +2,13 @@
 //! the project view, as MCP inspect, the context prompt and the LSP hover
 //! render them (ADR 0015, section "Inspect").
 
+use specforge_common::coverage::Status;
 use specforge_common::{Diagnostic, DiagnosticData, Severity, SourceSpan, Sym};
 use specforge_emitter::context::Headline;
 use specforge_extension_sdk::prelude::FieldType;
 use specforge_ops::read::inspect::inspect;
 use specforge_ops::read::navigate::Reference;
 use specforge_ops::view::ProjectView;
-use specforge_project::coverage::Status;
 use specforge_registry::Standing;
 use specforge_test::prelude::*;
 

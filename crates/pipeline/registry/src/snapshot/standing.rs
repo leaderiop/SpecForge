@@ -2,6 +2,7 @@
 
 use crate::compilation::RegistryBuild;
 use crate::entity::{EntityRecord, Exemption};
+use specforge_common::coverage::Status;
 
 /// How the obligation rule sees one entity (ADR 0019): whether its kind is
 /// testable, which rule requires its kind to declare obligations, what
@@ -65,13 +66,13 @@ impl Standing {
     /// Its coverage status (ADR 0394 D5): not testable when its kind is not,
     /// exempt when it is testable and does not count, uncovered otherwise.
     /// The host proves nothing, so it never answers covered or partial.
-    pub fn status(&self) -> specforge_coverage::Status {
+    pub fn status(&self) -> Status {
         if !self.testable {
-            specforge_coverage::Status::NotTestable
+            Status::NotTestable
         } else if !self.counts() {
-            specforge_coverage::Status::Exempt
+            Status::Exempt
         } else {
-            specforge_coverage::Status::Uncovered
+            Status::Uncovered
         }
     }
 

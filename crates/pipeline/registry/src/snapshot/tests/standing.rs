@@ -4,7 +4,7 @@ use super::{declared, snapshot, w004, w004_ids};
 use crate::entity::{EntityRecord, Exemption};
 use crate::snapshot::Standing;
 use crate::snapshot::wire::pass_entity;
-use specforge_coverage::Status;
+use specforge_common::coverage::Status;
 use specforge_protocol_types::ValidationRuleDescriptor;
 
 #[specforge_test(requirement = "FEATURE-127")]

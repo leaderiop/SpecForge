@@ -537,13 +537,13 @@ fn every_core_tool_lists_its_typed_arguments() {
 
 mod derived {
     use super::*;
+    use specforge_common::coverage::Status;
     use specforge_mcp::args::{
         Arg, Argument, Arguments, EntityIds, choice_schema, input_schema, read,
     };
     use specforge_mcp::target::TargetSpec;
     use specforge_ops::read::model::ModelFormat;
     use specforge_ops::read::plan::AgentPlan;
-    use specforge_project::coverage::Status;
     use specforge_protocol_types::command_args::normalize_arg;
     use specforge_protocol_types::{CommandArgDescriptor, CommandArgType};
 

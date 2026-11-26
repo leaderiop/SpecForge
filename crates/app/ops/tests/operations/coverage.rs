@@ -1,7 +1,7 @@
 use serde_json::json;
+use specforge_common::coverage::Status;
 use specforge_extension_sdk::prelude::FieldType;
 use specforge_ops::read::coverage::{CoverageQuery, CoverageRow, coverage};
-use specforge_project::coverage::Status;
 use specforge_test::prelude::*;
 
 use crate::view_support::{Assembled, Viewed, answered, registries, registries_with, row};

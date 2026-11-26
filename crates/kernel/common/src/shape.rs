@@ -434,9 +434,9 @@ impl Shape for specforge_protocol_types::FieldType {
 
 /// A coverage status as serde writes it (`covered`, `partial`, `uncovered`,
 /// `exempt`, `not_testable`): the `coverage_status` an export node carries.
-impl Shape for specforge_coverage::Status {
+impl Shape for crate::coverage::Status {
     fn body(_defs: &mut Definitions) -> Value {
-        use specforge_coverage::Status;
+        use crate::coverage::Status;
         // Every variant, in declaration order; the match stops compiling when
         // one is added, so the list cannot fall behind.
         let every = |status: Status| match status {

@@ -1,9 +1,9 @@
 use crate::target::View;
 use crate::tool::{CoreTool, Effect, ReplySpec, ToolGroup};
 use serde::Serialize;
+use specforge_common::coverage::Status;
 use specforge_common::shape::Shape;
 use specforge_ops::read::coverage::{CoverageQuery, CoverageRowDocument};
-use specforge_project::coverage::Status;
 
 use crate::args::Arguments;
 use crate::refusal::ArgumentOf;

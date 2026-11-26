@@ -1,7 +1,7 @@
 use serde::Serialize;
 use specforge_common::SourceSpan;
+use specforge_common::coverage::Status;
 use specforge_common::shape::Shape;
-use specforge_coverage::Status;
 use specforge_graph::field_form::FieldJson;
 use specforge_graph::{
     AnnotationJson, Computed, Graph, Members, MethodJson, Node, Obligation, VerdictJson,

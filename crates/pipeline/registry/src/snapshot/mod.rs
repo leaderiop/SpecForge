@@ -219,7 +219,7 @@ impl EntitySnapshot {
     }
 
     /// Every entity's coverage status ([`Standing::status`]), by id.
-    pub fn statuses(&self) -> BTreeMap<String, specforge_coverage::Status> {
+    pub fn statuses(&self) -> BTreeMap<String, specforge_common::coverage::Status> {
         self.iter()
             .map(|(record, standing)| (record.id.clone(), standing.status()))
             .collect()

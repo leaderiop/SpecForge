@@ -776,7 +776,7 @@ fn unchecked_keywords_names_what_violations_ignores() {
 
 #[test]
 fn a_coverage_status_is_one_of_the_names_serde_writes() {
-    use specforge_coverage::Status;
+    use specforge_common::coverage::Status;
     let expected = json!({"type": "string", "enum": ["covered", "partial", "uncovered", "exempt", "not_testable"]});
     assert_eq!(
         <Status as Shape>::schema(&mut Definitions::default()),

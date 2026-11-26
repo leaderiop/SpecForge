@@ -46,8 +46,6 @@ pub struct ReportedTest {
     pub runner: Option<String>,
 }
 
-pub use specforge_coverage::Status;
-
 impl TestReport {
     /// The report as a pass receives it and the coverage rule reads it (`PassInput::test_results`): each test's
     /// result without its runner, each entity keyed by its path. A key that is a path, a rooted path or a unique

@@ -1,7 +1,7 @@
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 
-use specforge_coverage::Status;
+use specforge_common::coverage::Status;
 use specforge_graph::{Computed, Graph, Members, Node, Selected};
 use specforge_protocol_types::Judgement;
 use specforge_registry::{FieldRegistry, RegistryBuild};

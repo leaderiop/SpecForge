@@ -1,6 +1,6 @@
 use serde::Serialize;
+use specforge_common::coverage::Status;
 use specforge_common::shape::Shape;
-use specforge_coverage::Status;
 use specforge_graph::Node;
 
 #[derive(Serialize, Shape)]

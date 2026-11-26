@@ -3,12 +3,12 @@
 //! help. Rendering only: the facts come from the read view, so the hover
 //! and MCP `specforge.inspect` cannot disagree (ADR 0015, "Inspect").
 
+use specforge_common::coverage::Status;
 use specforge_common::{Codebook, Diagnostic, SourceSpan};
 use specforge_ops::read::coverage::STATUS;
 use specforge_ops::read::inspect::{EntityCoverage, EntityFacts, obligations_table, quote};
 use specforge_ops::read::trace::RouteTrace;
 use specforge_parser::{FieldValue, ListItem, TypeMember, Written};
-use specforge_project::coverage::Status;
 use specforge_project::values::{CheckStatus, ValueRow};
 use specforge_protocol_types::OwnerState;
 use specforge_registry::{CheckCall, FieldRegistry, ResolvedCheck};

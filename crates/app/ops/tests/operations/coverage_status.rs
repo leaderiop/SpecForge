@@ -3,10 +3,10 @@
 //! write the one status the standing answers.
 
 use serde_json::Value;
+use specforge_common::coverage::Status;
 use specforge_ops::read::coverage::{CoverageQuery, coverage};
 use specforge_ops::read::inspect::inspect;
 use specforge_ops::read::query::{QueryRequest, query};
-use specforge_project::coverage::Status;
 use specforge_test::prelude::*;
 
 use crate::view_support::{Assembled, Viewed, answered, registries_with, row};

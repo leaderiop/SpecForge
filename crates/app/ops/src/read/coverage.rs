@@ -7,8 +7,8 @@
 //! testable, so its rows and stats' numbers cannot disagree.
 
 use serde::Serialize;
+use specforge_common::coverage::Status;
 use specforge_common::shape::Shape;
-use specforge_project::coverage::Status;
 use specforge_registry::{EntityRecord, Standing};
 
 use crate::options::{Choice, OptionTable};
