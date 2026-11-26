@@ -11,7 +11,6 @@
     "crates/pipeline/emitter/tests/schema.rs": 1473,
     "crates/pipeline/graph/tests/graph.rs": 1448,
     "crates/session/project/tests/compile.rs": 1105,
-    "crates/session/project/tests/e2e_pipeline.rs": 962,
     "crates/session/project/tests/session.rs": 2843,
     "crates/surfaces/cli/tests/analyze.rs": 1081,
     "crates/surfaces/cli/tests/cli.rs": 1087,

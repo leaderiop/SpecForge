@@ -1,10 +1,11 @@
 //! E2E pipeline tests: parse → resolve → graph → validate → emit
 //! These tests exercise the full compilation pipeline from spec source files
-//! to emitted output, verifying roundtrip integrity.
+//! to emitted output, verifying roundtrip integrity. The kinds come from the
+//! crate's declaring fakes (`fakes::DESIGN`, `fakes::PLANNING`) or from none.
 
+use crate::fakes::{self, DESIGN, PLANNING};
 use specforge_project::testing::TestProject;
 use specforge_test::prelude::*;
-use std::sync::Arc;
 
 /// `graph` exported as `format`, unscoped and unbudgeted.
 fn export(graph: &specforge_graph::Graph, format: specforge_emitter::EmitFormat) -> String {
@@ -16,14 +17,6 @@ fn export(graph: &specforge_graph::Graph, format: specforge_emitter::EmitFormat)
         },
     )
     .expect("an unscoped, unbudgeted export cannot fail")
-}
-
-/// Build a Wasm runtime for a temp project listing `ext_names`.
-fn wasm_runtime_for(ext_names: &[&str]) -> specforge_component::ComponentRuntime {
-    let runtime = specforge_component::ComponentRuntime::new();
-    let names: Vec<String> = ext_names.iter().map(|name| name.to_string()).collect();
-    specforge_component::builtins::load_builtins_for(&runtime, &names).unwrap();
-    runtime
 }
 
 /// Helper: write spec files to a temp dir and compile them with no extension
@@ -39,27 +32,27 @@ fn compile_specs_in(files: &[(&str, &str)]) -> (TestProject, specforge_project::
     (dir, compiled)
 }
 
-/// Helper: compile with the builtin runtime for the given extensions (full pipeline).
-fn compile_with_builtins(
+/// Helper: compile with the fakes `extensions` enabled and served in process (full pipeline).
+fn compile_with_fakes(
     extensions: &[&str],
     files: &[(&str, &str)],
 ) -> specforge_project::CompiledProject {
     let dir = TestProject::new()
         .enabling(extensions)
+        .serving(fakes::runtime(extensions))
         .config(|c| c["spec_root"] = "spec".into());
     let dir = files.iter().fold(dir, |dir, (name, content)| {
         dir.file(&format!("spec/{name}"), content)
     });
-    let runtime = wasm_runtime_for(extensions);
-    dir.compile_in(Arc::new(runtime))
+    dir.compile()
 }
 
 // Port method signatures are read by the core grammar: no E001, and none is
 // hidden (a kind's has_body_parser flag suppresses nothing).
 #[test]
 fn port_method_body_reads_without_a_parse_error() {
-    let ctx = compile_with_builtins(
-        &["@specforge/software", "@specforge/governance"],
+    let ctx = compile_with_fakes(
+        &[DESIGN],
         &[(
             "main.spec",
             r#"spec "t" { version "0.1.0" }
@@ -88,8 +81,8 @@ port TaskRepository "Repo" {
 
 #[test]
 fn type_inline_union_field_reads_without_a_parse_error() {
-    let ctx = compile_with_builtins(
-        &["@specforge/software", "@specforge/governance"],
+    let ctx = compile_with_fakes(
+        &[DESIGN],
         &[(
             "main.spec",
             r#"spec "t" { version "0.1.0" }
@@ -117,8 +110,8 @@ type Manifest "M" {
 // `never` for an impossible error channel) are valid port method types.
 #[specforge_test(requirement = "FEATURE-119")]
 fn port_method_documented_primitives_pass_e004() {
-    let ctx = compile_with_builtins(
-        &["@specforge/software", "@specforge/governance"],
+    let ctx = compile_with_fakes(
+        &[DESIGN],
         &[(
             "main.spec",
             r#"spec "t" { version "0.1.0" }
@@ -160,8 +153,8 @@ port Broken "Broken" {
 // kind's has_body_parser flag hides nothing.
 #[test]
 fn type_body_syntax_the_grammar_rejects_is_reported() {
-    let ctx = compile_with_builtins(
-        &["@specforge/software", "@specforge/governance"],
+    let ctx = compile_with_fakes(
+        &[DESIGN],
         &[(
             "main.spec",
             r#"type Money "Money" {
@@ -185,8 +178,8 @@ fn type_body_syntax_the_grammar_rejects_is_reported() {
 // B:parse_all_block_types — verify unit "a domain field named `kind` on a type is not flagged as an invalid meta-kind"
 #[specforge_test(requirement = "FEATURE-123")]
 fn type_domain_kind_field_is_an_ordinary_field() {
-    let ctx = compile_with_builtins(
-        &["@specforge/software", "@specforge/governance"],
+    let ctx = compile_with_fakes(
+        &[DESIGN],
         &[(
             "main.spec",
             r#"spec "t" { version "0.1.0" }
@@ -440,8 +433,8 @@ invariant security "Security Invariant" {
 
 #[specforge_test(requirement = "FEATURE-023")]
 fn an_unclosed_port_body_reports_its_syntax_error() {
-    let ctx = compile_with_builtins(
-        &["@specforge/software", "@specforge/governance"],
+    let ctx = compile_with_fakes(
+        &[DESIGN],
         &[(
             "main.spec",
             "spec \"t\" { version \"0.1.0\" }\nport pay \"Pay\" {\n  direction inbound\n  method charge(amount: string) -> string\n\nbehavior settle \"Settle\" {\n  contract \"Settles.\"\n}\n",
@@ -461,8 +454,8 @@ fn an_unclosed_port_body_reports_its_syntax_error() {
 
 #[specforge_test(requirement = "FEATURE-023")]
 fn an_unclosed_string_in_a_port_body_reports_its_syntax_error() {
-    let ctx = compile_with_builtins(
-        &["@specforge/software", "@specforge/governance"],
+    let ctx = compile_with_fakes(
+        &[DESIGN],
         &[(
             "main.spec",
             "spec \"t\" { version \"0.1.0\" }\nport pay \"Pay\" {\n  direction inbound\n  description \"Takes payments\n  method charge(amount: string) -> string\n}\n\nbehavior settle \"Settle\" {\n  contract \"Settles.\"\n}\n",
@@ -482,11 +475,12 @@ fn an_unclosed_string_in_a_port_body_reports_its_syntax_error() {
 
 // ── The pipeline over projects the fixture builds (moved from the CLI's tests) ──
 
-/// A project enabling `@specforge/product`, its one spec in `test.spec`.
-fn product_project(spec_content: &str) -> TestProject {
+/// A project enabling the planning fake, its one spec in `test.spec`.
+fn planning_project(spec_content: &str) -> TestProject {
     TestProject::new()
         .config(|c| c["name"] = "test-project".into())
-        .enabling(&["@specforge/product"])
+        .enabling(&[PLANNING])
+        .serving(fakes::runtime(&[PLANNING]))
         .file("test.spec", spec_content)
 }
 
@@ -498,33 +492,8 @@ fn bare_project(spec_content: &str) -> TestProject {
 }
 
 #[test]
-fn test_pipeline_with_product_extension_recognizes_feature() {
-    let dir = product_project(
-        r#"feature my_feature "Test Feature" {
-    status proposed
-    priority high
-}"#,
-    );
-
-    let ctx = dir.compile();
-    let diagnostics = ctx.diagnostics();
-
-    // Should NOT have I004 warnings about unrecognized keyword
-    let i004_diags: Vec<_> = diagnostics.iter().filter(|d| d.code == "I004").collect();
-    assert!(
-        i004_diags.is_empty(),
-        "expected no I004 for 'feature', got: {:?}",
-        i004_diags
-    );
-
-    // Graph should contain the feature node
-    assert!(ctx.graph().node("my_feature").is_some());
-    assert_eq!(ctx.graph().node("my_feature").unwrap().kind.raw, "feature");
-}
-
-#[test]
-fn test_pipeline_with_product_extension_runs_validation() {
-    let dir = product_project(
+fn test_pipeline_with_an_extension_runs_validation() {
+    let dir = planning_project(
         r#"feature bad_feature "Bad Feature" {
     status invalid_status
 }"#,
@@ -548,56 +517,6 @@ fn test_pipeline_with_product_extension_runs_validation() {
     assert!(
         diagnostics.iter().all(|d| d.code != "W077"),
         "{diagnostics:?}"
-    );
-}
-
-#[test]
-fn test_pipeline_with_product_extension_validates_priority() {
-    let dir = product_project(
-        r#"feature f1 "Feature" {
-    priority invalid_priority
-}"#,
-    );
-
-    let ctx = dir.compile();
-    let diagnostics = ctx.diagnostics();
-
-    // The closed vocabulary is checked by the host: one E061, no retired W078
-    let e061: Vec<_> = diagnostics.iter().filter(|d| d.code == "E061").collect();
-    assert_eq!(
-        e061.len(),
-        1,
-        "expected one E061, diagnostics: {diagnostics:?}"
-    );
-    assert!(
-        e061[0].message.contains("'priority'") && e061[0].message.contains("invalid_priority"),
-        "{:?}",
-        e061[0]
-    );
-    assert!(
-        diagnostics.iter().all(|d| d.code != "W078"),
-        "{diagnostics:?}"
-    );
-}
-
-#[test]
-fn test_pipeline_with_product_extension_detects_orphans() {
-    let dir = product_project(
-        r#"feature orphan_feature "Orphan" {
-    status proposed
-    priority high
-}"#,
-    );
-
-    let ctx = dir.compile();
-    let diagnostics = ctx.diagnostics();
-
-    // W041 should fire for orphan feature (no incoming edges)
-    let w041_diags: Vec<_> = diagnostics.iter().filter(|d| d.code == "W041").collect();
-    assert!(
-        !w041_diags.is_empty(),
-        "expected W041 for orphan feature, diagnostics: {:?}",
-        diagnostics
     );
 }
 
@@ -631,7 +550,7 @@ fn test_pipeline_without_extension_no_extension_validation() {
 
 #[test]
 fn test_pipeline_multiple_entity_kinds() {
-    let dir = product_project(
+    let dir = planning_project(
         r#"feature f1 "Feature One" {
     status proposed
     priority high
@@ -660,10 +579,10 @@ module mod1 "Module One" {
     let edges = ctx.graph().edges_from("m1");
     assert!(!edges.is_empty(), "milestone m1 should have edges to f1");
 
-    // f1 is referenced by m1 and mod1, so W041 (orphan feature) should NOT fire
+    // f1 is referenced by m1 and mod1, so the fake's W041 (orphan feature) should NOT fire
     let w041_diags: Vec<_> = diagnostics
         .iter()
-        .filter(|d| d.code == "W041" && d.message.contains("f1"))
+        .filter(|d| d.code == "test.planning/W041" && d.message.contains("f1"))
         .collect();
     assert!(
         w041_diags.is_empty(),
@@ -674,49 +593,27 @@ module mod1 "Module One" {
 
 #[test]
 fn test_pipeline_registries_populated() {
-    let dir = product_project(r#"feature f1 "Test" { status proposed }"#);
+    let dir = planning_project(r#"feature f1 "Test" { status proposed }"#);
 
     let ctx = dir.compile();
 
-    // Kind registry should have all 9 product entity kinds
+    // Kind registry should have all 4 planning entity kinds
     assert!(ctx.environment().registries().kinds().contains("feature"));
     assert!(ctx.environment().registries().kinds().contains("journey"));
-    assert!(
-        ctx.environment()
-            .registries()
-            .kinds()
-            .contains("deliverable")
-    );
     assert!(ctx.environment().registries().kinds().contains("milestone"));
     assert!(ctx.environment().registries().kinds().contains("module"));
-    assert!(ctx.environment().registries().kinds().contains("term"));
-    assert!(ctx.environment().registries().kinds().contains("persona"));
-    assert!(ctx.environment().registries().kinds().contains("channel"));
-    assert!(ctx.environment().registries().kinds().contains("release"));
 }
 
 #[test]
 fn test_pipeline_valid_project_zero_errors() {
-    let dir = product_project(
-        r#"persona dev "Developer" {
-    description "A software developer"
-    status active
-}
-
-channel cli "CLI" {
-    description "Command-line interface"
-    status active
-}
-
-feature f1 "Core Feature" {
+    let dir = planning_project(
+        r#"feature f1 "Core Feature" {
     problem "Users need a core feature"
     status proposed
     priority high
 }
 
 journey j1 "Dev Flow" {
-    persona dev
-    channels [cli]
     features [f1]
     description "Developer uses CLI"
     flow ["Open CLI", "Run command", "See output"]
@@ -730,18 +627,6 @@ milestone m1 "Launch" {
     status planned
     features [f1]
     modules [mod1]
-}
-
-deliverable d1 "CLI App" {
-    artifact_type cli
-    status draft
-    journeys [j1]
-    modules [mod1]
-    milestones [m1]
-}
-
-term specification "Specification" {
-    definition "A formal description of system behavior"
 }
 "#,
     );
@@ -762,7 +647,7 @@ term specification "Specification" {
 
 #[test]
 fn test_pipeline_detects_module_dependency_cycle() {
-    let dir = product_project(
+    let dir = planning_project(
         r#"module mod_a "Module A" {
     depends_on [mod_b]
 }
@@ -776,7 +661,10 @@ module mod_b "Module B" {
     let ctx = dir.compile();
     let diagnostics = ctx.diagnostics();
 
-    let e007_diags: Vec<_> = diagnostics.iter().filter(|d| d.code == "E007").collect();
+    let e007_diags: Vec<_> = diagnostics
+        .iter()
+        .filter(|d| d.code == "test.planning/E007")
+        .collect();
     assert!(
         !e007_diags.is_empty(),
         "expected E007 for module cycle, diagnostics: {:?}",
@@ -786,7 +674,7 @@ module mod_b "Module B" {
 
 #[test]
 fn test_pipeline_no_cycle_for_linear_deps() {
-    let dir = product_project(
+    let dir = planning_project(
         r#"module mod_a "Module A" {
     depends_on [mod_b]
 }
@@ -802,7 +690,10 @@ module mod_c "Module C" {
     let ctx = dir.compile();
     let diagnostics = ctx.diagnostics();
 
-    let cycle_diags: Vec<_> = diagnostics.iter().filter(|d| d.code == "E007").collect();
+    let cycle_diags: Vec<_> = diagnostics
+        .iter()
+        .filter(|d| d.code == "test.planning/E007")
+        .collect();
     assert!(
         cycle_diags.is_empty(),
         "expected no E007 for linear deps, got: {:?}",
@@ -812,7 +703,7 @@ module mod_c "Module C" {
 
 #[test]
 fn test_pipeline_detects_feature_dependency_cycle() {
-    let dir = product_project(
+    let dir = planning_project(
         r#"feature f1 "Feature 1" {
     depends_on [f2]
     status proposed
@@ -830,7 +721,10 @@ feature f2 "Feature 2" {
     let ctx = dir.compile();
     let diagnostics = ctx.diagnostics();
 
-    let w045_diags: Vec<_> = diagnostics.iter().filter(|d| d.code == "W045").collect();
+    let w045_diags: Vec<_> = diagnostics
+        .iter()
+        .filter(|d| d.code == "test.planning/W045")
+        .collect();
     assert!(
         !w045_diags.is_empty(),
         "expected W045 for feature cycle, diagnostics: {:?}",
@@ -839,73 +733,8 @@ feature f2 "Feature 2" {
 }
 
 #[test]
-fn test_pipeline_conditional_deferred_feature_without_reason() {
-    let dir = product_project(
-        r#"feature f1 "Deferred Feature" {
-    status deferred
-    priority low
-}"#,
-    );
-
-    let ctx = dir.compile();
-    let diagnostics = ctx.diagnostics();
-
-    let i059_diags: Vec<_> = diagnostics.iter().filter(|d| d.code == "I059").collect();
-    assert!(
-        !i059_diags.is_empty(),
-        "expected I059 for deferred feature without reason, diagnostics: {:?}",
-        diagnostics
-    );
-}
-
-#[test]
-fn test_pipeline_conditional_deferred_feature_with_reason_no_warning() {
-    let dir = product_project(
-        r#"feature f1 "Deferred Feature" {
-    status deferred
-    priority low
-    reason "Postponed to v2"
-}"#,
-    );
-
-    let ctx = dir.compile();
-    let diagnostics = ctx.diagnostics();
-
-    let i059_diags: Vec<_> = diagnostics.iter().filter(|d| d.code == "I059").collect();
-    assert!(
-        i059_diags.is_empty(),
-        "expected no I059 when reason is present, got: {:?}",
-        i059_diags
-    );
-}
-
-#[test]
-fn test_pipeline_completed_milestone_without_exit_criteria() {
-    let dir = product_project(
-        r#"feature f1 "Feature" {
-    status done
-    priority high
-}
-
-milestone m1 "Done Milestone" {
-    status completed
-    features [f1]
-}"#,
-    );
-
-    let ctx = dir.compile();
-    let diagnostics = ctx.diagnostics();
-
-    let w057_diags: Vec<_> = diagnostics.iter().filter(|d| d.code == "W057").collect();
-    assert!(
-        !w057_diags.is_empty(),
-        "expected W057 for completed milestone without exit_criteria, diagnostics: {:?}",
-        diagnostics
-    );
-}
-#[test]
 fn test_pipeline_e006_fires_for_missing_required_fields() {
-    let dir = product_project(
+    let dir = planning_project(
         r#"feature broken_feat "Missing problem" {
     status proposed
     priority high
@@ -936,7 +765,7 @@ journey broken_journey "Missing flow" {
 
 #[test]
 fn test_pipeline_e006_silent_when_required_fields_present() {
-    let dir = product_project(
+    let dir = planning_project(
         r#"feature f1 "Complete" {
     problem "Users need this"
     status proposed

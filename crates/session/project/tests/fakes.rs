@@ -9,8 +9,11 @@ use specforge_wasm::testing::InProcessRuntime;
 pub const GOVERNANCE: &str = "@test/governance";
 /// Formal kinds (`property`, `process`, `protocol`) and the fields it adds to the other two fakes' kinds.
 pub const FORMAL: &str = "@test/formal";
-/// Steps and records: `behavior` and `event`.
+/// Steps, records and interfaces: `behavior`, `event`, `type` and `port`.
 pub const DESIGN: &str = "@test/design";
+/// Planned work: `feature`, `journey`, `module` and `milestone`, a feature nothing references, and the
+/// dependency cycles between features and between modules.
+pub const PLANNING: &str = "@test/planning";
 
 /// An in-process runtime serving the fakes `names` names.
 pub fn runtime(names: &[&str]) -> InProcessRuntime {
@@ -20,6 +23,7 @@ pub fn runtime(names: &[&str]) -> InProcessRuntime {
             GOVERNANCE => runtime.with(governance),
             FORMAL => runtime.with(formal),
             DESIGN => runtime.with(design),
+            PLANNING => runtime.with(planning),
             other => panic!("no fake is named {other}"),
         })
 }
@@ -62,6 +66,27 @@ fn unreferenced(
         if let Some(edge_type) = edge_type {
             r.edge_type(edge_type);
         }
+    });
+}
+
+/// A `cycle_detection` rule `code` of `severity` over `kind`'s `edge_type` edges, catalogued as the fake's own.
+fn cycle(
+    c: &mut ContributionsBuilder,
+    code: &str,
+    severity: ValidationSeverity,
+    kind: &str,
+    edge_type: &str,
+) {
+    let message = format!("{kind} dependency cycle detected involving '{{id}}'");
+    c.code(code, |d| {
+        d.title(&message).explanation(&message);
+    });
+    c.rule(code, |r| {
+        r.check(CheckKind::CycleDetection)
+            .target_kind(kind)
+            .edge_type(edge_type)
+            .severity(severity)
+            .message_template(&message);
     });
 }
 
@@ -237,6 +262,33 @@ fn design() -> ContributionsBuilder {
             f.field_type(FieldType::Identifier);
         });
     });
+    // Their bodies carry method signatures and type expressions: the core grammar reads them, the flag
+    // hides none of its parse errors.
+    c.kind("type", |k| {
+        k.has_body_parser().declares_types().open_fields(true);
+        k.field("composed_types", |f| {
+            references(f, "TypeComposesType", "type");
+            f.derived_from("type_expressions");
+        });
+        string(k, &["description"]);
+    });
+    c.kind("port", |k| {
+        k.has_body_parser().open_fields(true);
+        k.field("direction", |f| {
+            f.vocabulary(&Vocabulary::new(&["inbound", "outbound", "bidirectional"]))
+                .required();
+        });
+        string(k, &["category", "description"]);
+        k.field("methods", |f| {
+            f.field_type(FieldType::Block);
+        });
+        k.field("types", |f| {
+            references(f, "PortReferencesType", "type");
+            f.derived_from("method_signatures");
+        });
+    });
+    edge(&mut c, "TypeComposesType", "type", "type");
+    edge(&mut c, "PortReferencesType", "port", "type");
     edge(&mut c, "BehaviorEnforcesInvariant", "behavior", "invariant");
     edge(&mut c, "BehaviorProducesEvent", "behavior", "event");
     edge(&mut c, "BehaviorConsumesEvent", "behavior", "event");
@@ -246,6 +298,83 @@ fn design() -> ContributionsBuilder {
         "event",
         None,
         "event '{id}' is not produced by any behavior",
+    );
+    c
+}
+
+fn planning() -> ContributionsBuilder {
+    let priority = Vocabulary::new(&["critical", "high", "medium", "low"]);
+    let mut c = ContributionsBuilder::new(ExtensionMeta::new(PLANNING, "1.0.0"));
+    c.kind("feature", |k| {
+        k.field("problem", |f| {
+            f.field_type(FieldType::String).required();
+        });
+        k.field("status", |f| {
+            f.vocabulary(&Vocabulary::new(&[
+                "proposed", "accepted", "done", "deferred",
+            ]));
+        });
+        k.field("priority", |f| {
+            f.vocabulary(&priority);
+        });
+        k.field("depends_on", |f| {
+            references(f, "FeatureDependsOn", "feature");
+        });
+    });
+    c.kind("journey", |k| {
+        k.field("flow", |f| {
+            f.field_type(FieldType::StringList).required();
+        });
+        string(k, &["description"]);
+        k.field("features", |f| {
+            references(f, "JourneyExercisesFeature", "feature");
+        });
+    });
+    c.kind("module", |k| {
+        k.field("features", |f| {
+            references(f, "ModuleContainsFeature", "feature");
+        });
+        k.field("depends_on", |f| {
+            references(f, "ModuleDependsOn", "module");
+        });
+    });
+    c.kind("milestone", |k| {
+        k.field("status", |f| {
+            f.vocabulary(&Vocabulary::new(&["planned", "in_progress", "completed"]));
+        });
+        k.field("features", |f| {
+            references(f, "MilestoneDeliversFeature", "feature");
+        });
+        k.field("modules", |f| {
+            references(f, "MilestoneScopesModule", "module");
+        });
+    });
+    edge(&mut c, "FeatureDependsOn", "feature", "feature");
+    edge(&mut c, "JourneyExercisesFeature", "journey", "feature");
+    edge(&mut c, "ModuleContainsFeature", "module", "feature");
+    edge(&mut c, "ModuleDependsOn", "module", "module");
+    edge(&mut c, "MilestoneDeliversFeature", "milestone", "feature");
+    edge(&mut c, "MilestoneScopesModule", "milestone", "module");
+    unreferenced(
+        &mut c,
+        "W041",
+        "feature",
+        None,
+        "feature '{id}' has no incoming edges",
+    );
+    cycle(
+        &mut c,
+        "E007",
+        ValidationSeverity::Error,
+        "module",
+        "ModuleDependsOn",
+    );
+    cycle(
+        &mut c,
+        "W045",
+        ValidationSeverity::Warning,
+        "feature",
+        "FeatureDependsOn",
     );
     c
 }
