@@ -1,5 +1,5 @@
-//! The typed-edit verbs (`new`, `set`, `unset`, `link`, `unlink`, `delete`) on a copy of `examples/todo-app`: each
-//! writes the canonical form, a refused edit writes nothing, and every file written is format-clean (ADR 0151).
+//! The typed-edit verbs (`new`, `set`, `unset`, `link`, `unlink`, `delete`) on a copy of `fixtures/todo-app`, the
+//! frozen todo-app: each writes the canonical form, a refused edit writes nothing, all it writes is format-clean (ADR 0151).
 
 use crate::support::{Cli, Run, TestProject};
 use specforge_test_macros::test as specforge_test;
@@ -7,7 +7,7 @@ use specforge_test_macros::test as specforge_test;
 const TASKS: &str = "spec/behaviors/task.spec";
 
 fn todo() -> TestProject {
-    TestProject::copy_of(specforge_repo_root::repo_root().join("examples/todo-app"))
+    TestProject::copy_of(specforge_repo_root::repo_root().join("fixtures/todo-app"))
 }
 
 fn sf(project: &TestProject, args: &[&str]) -> Run {

@@ -6,7 +6,7 @@ use crate::support::{Cli, Run, TestProject};
 const TASKS: &str = "spec/behaviors/task.spec";
 
 fn todo() -> TestProject {
-    TestProject::copy_of(specforge_repo_root::repo_root().join("examples/todo-app"))
+    TestProject::copy_of(specforge_repo_root::repo_root().join("fixtures/todo-app"))
 }
 
 fn sf(project: &TestProject, args: &[&str]) -> Run {

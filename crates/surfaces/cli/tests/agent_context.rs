@@ -69,7 +69,7 @@ fn assert_one_agent_context(project: TestProject) {
 #[specforge_test(requirement = "FEATURE-001")]
 fn the_context_export_and_prompt_carry_the_same_members() {
     assert_one_agent_context(TestProject::copy_of(
-        specforge_repo_root::repo_root().join("examples/todo-app"),
+        specforge_repo_root::repo_root().join("fixtures/todo-app"),
     ));
     let project = TestProject::new().raw_config(
         r#"{"name":"t","version":"0.1.0","extensions":["@specforge/software","@specforge/formal"]}"#,

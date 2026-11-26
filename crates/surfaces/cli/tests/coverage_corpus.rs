@@ -1,8 +1,8 @@
 //! Coverage characterization corpus.
 //!
 //! Pins what `analyze coverage`, `stats` and the MCP coverage views report
-//! today on one small project (`fixtures/coverage/fx1`) and on the shipped
-//! `examples/todo-app`. The surfaces disagree; each disagreement is marked
+//! today on one small project (`fixtures/coverage/fx1`) and on the frozen
+//! pre-migration todo-app, `fixtures/todo-app`. The surfaces disagree; each disagreement is marked
 //! with the step that removes it, and that step turns the assertion red on
 //! purpose and rewrites it.
 //!
@@ -39,9 +39,9 @@ pub(crate) fn project(name: &str) -> TestProject {
     TestProject::copy_of(fixture_dir(name))
 }
 
-/// A scratch copy of the shipped `examples/todo-app`.
+/// A scratch copy of the frozen pre-migration todo-app, `fixtures/todo-app`.
 fn todo_app() -> TestProject {
-    TestProject::copy_of(specforge_repo_root::repo_root().join("examples/todo-app"))
+    TestProject::copy_of(specforge_repo_root::repo_root().join("fixtures/todo-app"))
 }
 
 /// The `@specforge/testing:coverage` pass of `analyze coverage --json`.

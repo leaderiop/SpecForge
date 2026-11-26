@@ -13,7 +13,7 @@ fn json_of(project: &TestProject, args: &[&str]) -> Value {
 
 #[specforge_test(requirement = "FEATURE-006")]
 fn a_run_that_changes_nothing_lists_no_file() {
-    let project = TestProject::copy_of(specforge_repo_root::repo_root().join("examples/todo-app"));
+    let project = TestProject::copy_of(specforge_repo_root::repo_root().join("fixtures/todo-app"));
     let link = [
         "link",
         "complete_task",

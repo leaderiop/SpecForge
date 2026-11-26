@@ -2,11 +2,11 @@ use crate::support::{Cli, TestProject};
 use specforge_test_macros::test as specforge_test;
 
 fn todo_app() -> TestProject {
-    TestProject::copy_of(specforge_repo_root::repo_root().join("examples/todo-app"))
+    TestProject::copy_of(specforge_repo_root::repo_root().join("fixtures/todo-app"))
 }
 
 fn shop() -> TestProject {
-    TestProject::copy_of(specforge_repo_root::repo_root().join("examples/shop"))
+    TestProject::copy_of(specforge_repo_root::repo_root().join("fixtures/shop"))
 }
 
 #[specforge_test(requirement = "FEATURE-112")]
