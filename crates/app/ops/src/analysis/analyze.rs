@@ -16,7 +16,7 @@ use serde::Serialize;
 use serde_json::Value;
 use specforge_common::shape::Shape;
 
-use crate::analysis::builtin_passes::{COVERAGE_PASS, PASS_NAMES};
+use crate::analysis::builtin_passes::PASS_NAMES;
 use specforge_common::{Codebook, Diagnostic, DiagnosticList, Severity};
 use specforge_graph::Graph;
 use specforge_project::coverage::TestReport;
@@ -56,7 +56,7 @@ pub const UNKNOWN_PASS: &str = "unknown_pass";
 /// What to run. `Default` is a plain `analyze all`.
 #[derive(Clone)]
 pub struct AnalyzeOptions<'s> {
-    /// `all`, `coverage`, a built-in pass, or a declared `<extension>:<pass>`.
+    /// `all`, a built-in pass, or a declared `<extension>:<pass>`.
     pub pass: String,
     pub strict: bool,
     pub report: ReportSource,
@@ -350,13 +350,6 @@ fn select(view: &ProjectView, requested: &str) -> Result<Selection, Refusal<Anal
             extensions: ExtensionPasses::Every,
         });
     }
-    // Coverage is an extension pass (ADR 0002).
-    if requested == "coverage" {
-        return Ok(Selection {
-            builtins: Vec::new(),
-            extensions: ExtensionPasses::One(COVERAGE_PASS.to_string()),
-        });
-    }
     if let Some(name) = PASS_NAMES.iter().find(|n| **n == requested) {
         return Ok(Selection {
             builtins: vec![name],
@@ -370,7 +363,7 @@ fn select(view: &ProjectView, requested: &str) -> Result<Selection, Refusal<Anal
             extensions: ExtensionPasses::One(requested.to_string()),
         });
     }
-    let mut available: Vec<String> = [EVERY_PASS, "coverage"].map(String::from).to_vec();
+    let mut available = vec![EVERY_PASS.to_string()];
     available.extend(PASS_NAMES.iter().map(|n| n.to_string()));
     available.extend(declared);
     let error = OpError::new(

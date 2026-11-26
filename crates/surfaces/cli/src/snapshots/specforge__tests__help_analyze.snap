@@ -8,7 +8,7 @@ Usage: specforge analyze [OPTIONS] [PASS]
 
 Arguments:
   [PASS]
-          Analysis pass to run: all (default), coverage, contracts, or a pass an extension declares (`<extension>:<pass>`)
+          Analysis pass to run: all (default), contracts, or a pass an extension declares (`<extension>:<pass>`)
 
 Options:
       --path <PATH>

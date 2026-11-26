@@ -222,7 +222,7 @@ fn analyze_reads_a_relative_test_results_from_the_working_directory() {
 
     let found = Cli::on(&project).in_dir(elsewhere.path()).bare(&[
         "analyze",
-        "coverage",
+        "@specforge/testing:coverage",
         "--path",
         &root,
         "--format",
@@ -241,7 +241,7 @@ fn analyze_reads_a_relative_test_results_from_the_working_directory() {
         .in_dir(project.root())
         .bare(&[
             "analyze",
-            "coverage",
+            "@specforge/testing:coverage",
             "--path",
             &root,
             "--format",

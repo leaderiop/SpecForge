@@ -989,7 +989,7 @@ expression: listing
       "properties": {
         "pass": {
           "default": "all",
-          "description": "Analysis pass to run: all, coverage, contracts, or a pass an extension declares (`<extension>:<pass>`)",
+          "description": "Analysis pass to run: all, contracts, or a pass an extension declares (`<extension>:<pass>`)",
           "type": "string"
         },
         "path": {

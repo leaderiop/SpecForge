@@ -46,7 +46,7 @@ fn analyze_writes_a_stray_record_only_in_its_document() {
             r#"{"runner":"r","results":{"widget":{"tests":[{"name":"w","status":"passed"}]},"wodget":{"tests":[{"name":"x","status":"passed"}]}}}"#,
         );
 
-    let doc = Cli::on(&p).document(&["analyze", "coverage"]);
+    let doc = Cli::on(&p).document(&["analyze", "@specforge/testing:coverage"]);
 
     assert_eq!(
         doc.json["stray_records"],

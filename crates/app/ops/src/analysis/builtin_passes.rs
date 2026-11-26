@@ -1,6 +1,6 @@
 //! The analysis passes the host runs itself under `specforge analyze`.
-//! Every other pass is an extension's (`specforge_project::passes`);
-//! coverage is `@specforge/testing`'s (ADR 0002).
+//! Every other pass is an extension's (`specforge_project::passes`), named in
+//! full as `<extension>:<pass>` (ADR 0002, as amended by ADR 0394).
 
 use std::collections::HashMap;
 
@@ -16,12 +16,9 @@ pub struct PassReport {
     pub summary: serde_json::Value,
 }
 
-/// Built-in passes. Coverage is owned by `@specforge/testing`
-/// (`@specforge/testing:coverage`, ADR 0002).
+/// Built-in passes: the host runs `contracts`; every other pass is an
+/// extension's.
 pub const PASS_NAMES: &[&str] = &["contracts"];
-
-/// The extension pass that owns proof coverage (and the `--min` gate).
-pub const COVERAGE_PASS: &str = "@specforge/testing:coverage";
 
 // ── contracts ───────────────────────────────────────────────────────────────
 

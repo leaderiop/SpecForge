@@ -14,7 +14,7 @@ type Reply = specforge_ops::analysis::analyze::AnalyzeDocument;
 /// `specforge.analyze`'s arguments.
 #[derive(Debug, Arguments)]
 pub struct Args {
-    /// Analysis pass to run: all, coverage, contracts, or a pass an extension declares (`<extension>:<pass>`)
+    /// Analysis pass to run: all, contracts, or a pass an extension declares (`<extension>:<pass>`)
     #[arg(default = specforge_ops::analysis::analyze::EVERY_PASS.to_string())]
     pass: String,
     /// Promote warnings to errors

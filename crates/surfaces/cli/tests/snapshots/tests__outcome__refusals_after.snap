@@ -33,7 +33,7 @@ C4 | specforge analyze nope
 exit 2
 -- stdout:
 -- stderr:
-error[unknown_pass]: Unknown analysis pass 'nope' (available: all, coverage, contracts, @specforge/testing:coverage)
+error[unknown_pass]: Unknown analysis pass 'nope' (available: all, contracts, @specforge/testing:coverage)
 
 C5 | specforge trace nope --format json
 exit 1

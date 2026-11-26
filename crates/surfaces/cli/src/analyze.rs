@@ -20,8 +20,8 @@ use std::path::PathBuf;
 // `specforge analyze`'s command line.
 #[derive(clap::Args)]
 pub(crate) struct Args {
-    /// Analysis pass to run: all (default), coverage, contracts, or a pass
-    /// an extension declares (`<extension>:<pass>`)
+    /// Analysis pass to run: all (default), contracts, or a pass an
+    /// extension declares (`<extension>:<pass>`)
     pass: Option<String>,
 
     #[command(flatten)]
@@ -230,14 +230,14 @@ mod summary_tests {
         assert!(plain.prove.is_none() && !plain.strict);
 
         let asked_args = args(&[
-            "coverage",
+            "contracts",
             "--test-results",
             "r.json",
             "--prove",
             "--strict",
         ]);
         let asked = asked_args.options(&z3, caller);
-        assert_eq!(asked.pass, "coverage");
+        assert_eq!(asked.pass, "contracts");
         assert!(
             matches!(&asked.report, ReportSource::Named { path, .. } if path == std::path::Path::new("r.json"))
         );

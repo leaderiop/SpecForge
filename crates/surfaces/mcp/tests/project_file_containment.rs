@@ -284,7 +284,7 @@ fn analyze_test_results_outside_the_project_is_refused_before_it_is_read() {
         let reply = call_tool(
             &mut server,
             "specforge.analyze",
-            json!({"pass": "coverage", "test_results": name}),
+            json!({"test_results": name}),
         );
         let refused = reply["result"]["isError"] == true
             && serde_json::from_str::<Value>(

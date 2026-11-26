@@ -184,7 +184,7 @@ fn collect_then_analyze_scores_the_recorded_tests() {
     .assert()
     .success();
     let out = Cli::on(&fx.project)
-        .command(&["analyze", "coverage", "--format", "json"])
+        .command(&["analyze", "@specforge/testing:coverage", "--format", "json"])
         .assert()
         .success()
         .get_output()
@@ -242,7 +242,7 @@ mod tests {
         .stdout(predicate::str::contains("2 linked by naming convention"));
 
     let out = Cli::on(&project)
-        .command(&["analyze", "coverage", "--format", "json"])
+        .command(&["analyze", "@specforge/testing:coverage", "--format", "json"])
         .assert()
         .get_output()
         .stdout

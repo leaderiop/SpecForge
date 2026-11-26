@@ -34,7 +34,7 @@ fn analyze_refusals_are_pinned_field_by_field() {
         |project: &Project, options: AnalyzeOptions| line(&project.run(&options).unwrap_err());
     let project = Project::new();
     let root = project.assembled.root().to_path_buf();
-    let available = "all, coverage, contracts, @t/x:scan";
+    let available = "all, contracts, @t/x:scan";
     let missing = root.join("absent.json");
     let missing_line = format!(
         "FileNotFound E045 | cannot read test results {}: No such file or directory (os error 2) | check the path: the named test report does not exist | - | Some(Report)",

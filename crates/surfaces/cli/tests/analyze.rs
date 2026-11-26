@@ -128,7 +128,7 @@ fn analyze_single_pass_selection() {
         "invariant only \"Only coverage\" {\n  guarantee \"g\"\n  risk low\n  verify unit \"u1\"\n}\n",
     );
     let output = Cli::on(&dir)
-        .command(&["analyze", "coverage", "--format", "json"])
+        .command(&["analyze", "@specforge/testing:coverage", "--format", "json"])
         .output()
         .unwrap();
     assert_eq!(output.status.code(), Some(0));
@@ -210,7 +210,7 @@ fn analyze_discharge_intent_and_proof() {
         let output = Cli::on(&dir)
             .command(&[
                 "analyze",
-                "coverage",
+                "@specforge/testing:coverage",
                 "--format",
                 "json",
                 "--test-results",
@@ -778,7 +778,7 @@ fn analyze_coverage_leaves_out_kinds_not_declared_testable() {
         "specforge.json",
         r#"{"extensions": ["@specforge/software", "@specforge/governance", "@specforge/formal", "@specforge/testing"]}"#,
     );
-    let (doc, _) = json_body(&dir, &["coverage"]);
+    let (doc, _) = json_body(&dir, &["@specforge/testing:coverage"]);
     let coverage = coverage(&doc);
     assert_eq!(coverage["summary"]["testable_total"], 1, "{coverage}");
     assert_eq!(coverage["summary"]["testable_declared"], 1, "{coverage}");
@@ -835,8 +835,8 @@ fn the_cli_runs_a_pass_an_extension_declares() {
     let stderr = String::from_utf8_lossy(&refused.stderr);
     assert_eq!(
         stderr.trim_end(),
-        "error[unknown_pass]: Unknown analysis pass 'nosuch' (available: all, coverage, \
-         contracts, @specforge/testing:coverage)"
+        "error[unknown_pass]: Unknown analysis pass 'nosuch' (available: all, contracts, \
+         @specforge/testing:coverage)"
     );
 
     // MCP lists the same passes for the same project.

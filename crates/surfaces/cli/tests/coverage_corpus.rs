@@ -47,7 +47,7 @@ fn todo_app() -> TestProject {
 /// The `@specforge/testing:coverage` pass of `analyze coverage --json`.
 pub(crate) fn analyze_coverage(project: &TestProject) -> Value {
     let out = Cli::on(project)
-        .command(&["analyze", "coverage", "--format", "json"])
+        .command(&["analyze", "@specforge/testing:coverage", "--format", "json"])
         .output()
         .unwrap();
     let stdout = String::from_utf8_lossy(&out.stdout);
@@ -384,7 +384,7 @@ fn fx1_malformed_report_is_an_error_on_every_surface() {
     let tmp = fx1_with_a_malformed_report();
 
     // CLI: exit 2, naming the file.
-    let out = Cli::on(&tmp).run(&["analyze", "coverage"]);
+    let out = Cli::on(&tmp).run(&["analyze", "@specforge/testing:coverage"]);
     assert_eq!(out.code, 2);
     let stderr = out.stderr;
     assert!(
@@ -400,7 +400,7 @@ fn fx1_malformed_report_is_an_error_on_every_surface() {
             json!({"name": "specforge.inspect", "arguments": {"entity_id": "login"}}),
             json!({"name": "specforge.query",
                    "arguments": {"entity_id": "login", "include_coverage": true}}),
-            json!({"name": "specforge.analyze", "arguments": {"pass": "coverage"}}),
+            json!({"name": "specforge.analyze", "arguments": {"pass": "@specforge/testing:coverage"}}),
             json!({"method": "prompts/get",
                    "params": {"name": "specforge://prompts/review", "arguments": {}}}),
         ],

@@ -657,7 +657,7 @@ fn analyze_reads_the_project_report_by_default() {
     let resp = call_tool(
         &mut server,
         "specforge.analyze",
-        json!({"path": root.to_str().unwrap(), "pass": "coverage"}),
+        json!({"path": root.to_str().unwrap(), "pass": "@specforge/testing:coverage"}),
     );
     let parsed: Value = serde_json::from_str(&tool_text(&resp)).unwrap();
     let coverage = parsed["passes"]
@@ -767,7 +767,7 @@ fn analyze_refuses_a_malformed_report() {
     let error = mcp_error(&call_tool(
         &mut server,
         "specforge.analyze",
-        json!({"path": root.to_str().unwrap(), "pass": "coverage"}),
+        json!({"path": root.to_str().unwrap(), "pass": "@specforge/testing:coverage"}),
     ));
     assert_eq!(error["code"], "schema_mismatch", "{error}");
     assert_eq!(error["diagnostic"]["code"], "E045", "{error}");
@@ -778,7 +778,7 @@ fn analyze_refuses_a_malformed_report() {
         "specforge.analyze",
         json!({
             "path": root.to_str().unwrap(),
-            "pass": "coverage",
+            "pass": "@specforge/testing:coverage",
             "test_results": root.join("specforge-report.json").to_str().unwrap(),
         }),
     ));
@@ -825,13 +825,13 @@ fn analyze_refuses_an_undeclared_pass() {
         assert_eq!(error["code"], "invalid_input", "{error}");
         assert_eq!(error["argument"], "pass", "{error}");
         let message = error["message"].as_str().unwrap();
-        for available in ["all", "coverage", "contracts", "@test/cmds:audit"] {
+        for available in ["all", "contracts", "@test/cmds:audit"] {
             assert!(message.contains(available), "{available} in {message}");
         }
     }
 
-    // A manifest-declared pass and the `coverage` alias are accepted.
-    for requested in ["@test/cmds:audit", "coverage", "contracts", "all"] {
+    // A manifest-declared pass, the host's and `all` are accepted.
+    for requested in ["@test/cmds:audit", "contracts", "all"] {
         let resp = call_tool(&mut server, "specforge.analyze", json!({"pass": requested}));
         assert_ne!(resp["result"]["isError"], true, "{requested}: {resp}");
     }

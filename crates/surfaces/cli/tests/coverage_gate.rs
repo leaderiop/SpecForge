@@ -39,7 +39,7 @@ fn stray_test_records_warn_with_suggestion() {
     let out = Cli::on(&tmp)
         .command(&[
             "analyze",
-            "coverage",
+            "@specforge/testing:coverage",
             "--test-results",
             tmp.root().join("specforge-report.json").to_str().unwrap(),
         ])
@@ -71,7 +71,7 @@ fn write_report(path: &Path, ids: &[&str]) {
 }
 
 fn analyze_json(project: &TestProject, strict: bool) -> (Option<i32>, serde_json::Value) {
-    let mut args = vec!["analyze", "coverage", "--format", "json"];
+    let mut args = vec!["analyze", "@specforge/testing:coverage", "--format", "json"];
     if strict {
         args.push("--strict");
     }
