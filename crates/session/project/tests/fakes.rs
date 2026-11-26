@@ -1,0 +1,251 @@
+//! The project crate's declaring fakes, served in process (`TestProject::serving`). A fake stands in for no
+//! builtin: it declares the kinds, fields, edges and rules a test's specs use, and nothing else. Each is a third
+//! party under `@test/`, so its codes are its own and are reported qualified (`test.governance/W003`).
+
+use specforge_extension_sdk::prelude::*;
+use specforge_wasm::testing::InProcessRuntime;
+
+/// Rules a project keeps: `invariant` and `constraint`, and a rule naming an invariant nothing references.
+pub const GOVERNANCE: &str = "@test/governance";
+/// Formal kinds (`property`, `process`, `protocol`) and the fields it adds to the other two fakes' kinds.
+pub const FORMAL: &str = "@test/formal";
+/// Steps and records: `behavior` and `event`.
+pub const DESIGN: &str = "@test/design";
+
+/// An in-process runtime serving the fakes `names` names.
+pub fn runtime(names: &[&str]) -> InProcessRuntime {
+    names
+        .iter()
+        .fold(InProcessRuntime::new(), |runtime, name| match *name {
+            GOVERNANCE => runtime.with(governance),
+            FORMAL => runtime.with(formal),
+            DESIGN => runtime.with(design),
+            other => panic!("no fake is named {other}"),
+        })
+}
+
+fn string(k: &mut KindBuilder, names: &[&str]) {
+    for name in names {
+        k.field(name, |f| {
+            f.field_type(FieldType::String);
+        });
+    }
+}
+
+fn references(f: &mut FieldBuilder, edge: &str, target: &str) {
+    f.field_type(FieldType::ReferenceList)
+        .edge(edge)
+        .target_kind(target);
+}
+
+fn edge(c: &mut ContributionsBuilder, label: &str, source: &str, target: &str) {
+    c.edge(label, |e| {
+        e.source_kind(source).target_kind(target);
+    });
+}
+
+/// A `no_incoming_edges` warning `code` on `kind` (through `edge_type`, if any), catalogued as the fake's own.
+fn unreferenced(
+    c: &mut ContributionsBuilder,
+    code: &str,
+    kind: &str,
+    edge_type: Option<&str>,
+    message: &str,
+) {
+    c.code(code, |d| {
+        d.title(message).explanation(message);
+    });
+    c.rule(code, |r| {
+        r.check(CheckKind::NoIncomingEdges)
+            .target_kind(kind)
+            .message_template(message);
+        if let Some(edge_type) = edge_type {
+            r.edge_type(edge_type);
+        }
+    });
+}
+
+fn governance() -> ContributionsBuilder {
+    let levels = Vocabulary::new(&["critical", "high", "medium", "low"]);
+    let mut c = ContributionsBuilder::new(ExtensionMeta::new(GOVERNANCE, "1.0.0"));
+    c.kind("invariant", |k| {
+        k.field("guarantee", |f| {
+            f.field_type(FieldType::String).required().normative();
+        });
+        k.field("risk", |f| {
+            f.vocabulary(&levels);
+        });
+        string(k, &["description"]);
+    });
+    c.kind("constraint", |k| {
+        k.field("category", |f| {
+            f.field_type(FieldType::Identifier);
+        });
+        k.field("priority", |f| {
+            f.vocabulary(&levels);
+        });
+        k.field("metric", |f| {
+            f.field_type(FieldType::String)
+                .normative()
+                .proof_role("bound");
+        });
+        k.field("description", |f| {
+            f.field_type(FieldType::String).required();
+        });
+        k.field("protects", |f| {
+            references(f, "ConstraintProtectsInvariant", "invariant");
+        });
+    });
+    edge(
+        &mut c,
+        "ConstraintProtectsInvariant",
+        "constraint",
+        "invariant",
+    );
+    unreferenced(
+        &mut c,
+        "W003",
+        "invariant",
+        None,
+        "invariant '{id}' is not referenced by any entity",
+    );
+    c
+}
+
+fn formal() -> ContributionsBuilder {
+    let mut c = ContributionsBuilder::new(ExtensionMeta::new(FORMAL, "1.0.0"));
+    c.optional_peer(GOVERNANCE, "^1.0")
+        .optional_peer(DESIGN, "^1.0");
+    c.kind("property", |k| {
+        k.field("expression", |f| {
+            f.field_type(FieldType::String)
+                .required()
+                .normative()
+                .proof_role("claim");
+        });
+        k.field("property_type", |f| {
+            f.vocabulary(&Vocabulary::new(&["safety", "liveness", "fairness"]))
+                .required();
+        });
+        string(k, &["scope", "description"]);
+    });
+    for kind in ["process", "protocol"] {
+        c.kind(kind, |k| {
+            k.field("alphabet", |f| {
+                f.field_type(FieldType::StringList).required();
+            });
+            k.field("states", |f| {
+                f.field_type(FieldType::StringList);
+            });
+            k.field("initial_state", |f| {
+                f.field_type(FieldType::String).required();
+            });
+            string(k, &["description"]);
+            if kind == "process" {
+                string(k, &["composition"]);
+                k.field("sub_processes", |f| {
+                    references(f, "ProcessComposesProcess", "process");
+                });
+            } else {
+                k.field("transitions", |f| {
+                    f.field_type(FieldType::StringList);
+                });
+            }
+        });
+    }
+    edge(&mut c, "ProcessComposesProcess", "process", "process");
+    edge(&mut c, "BehaviorSatisfiesProperty", "behavior", "property");
+    edge(&mut c, "EventFollowsProtocol", "event", "protocol");
+    edge(&mut c, "EventParticipatesInProcess", "event", "process");
+    c.enhance("invariant", |e| {
+        e.field("expression", |f| {
+            f.field_type(FieldType::String)
+                .normative()
+                .proof_role("claim");
+        });
+    });
+    c.enhance("behavior", |e| {
+        for block in ["requires", "ensures"] {
+            e.field(block, |f| {
+                f.field_type(FieldType::Block);
+            });
+        }
+        e.field("satisfies", |f| {
+            references(f, "BehaviorSatisfiesProperty", "property");
+        });
+    });
+    c.enhance("event", |e| {
+        e.field("follows_protocol", |f| {
+            references(f, "EventFollowsProtocol", "protocol");
+        });
+        e.field("participates_in", |f| {
+            references(f, "EventParticipatesInProcess", "process");
+        });
+        e.field("sync", |f| {
+            f.field_type(FieldType::Block);
+        });
+    });
+    unreferenced(
+        &mut c,
+        "W123",
+        "property",
+        Some("BehaviorSatisfiesProperty"),
+        "property '{id}' is not referenced by any behavior",
+    );
+    unreferenced(
+        &mut c,
+        "W128",
+        "protocol",
+        Some("EventFollowsProtocol"),
+        "protocol '{id}' is not referenced by any event",
+    );
+    unreferenced(
+        &mut c,
+        "W134",
+        "process",
+        None,
+        "process '{id}' is not referenced by any entity",
+    );
+    c
+}
+
+fn design() -> ContributionsBuilder {
+    let mut c = ContributionsBuilder::new(ExtensionMeta::new(DESIGN, "1.0.0"));
+    c.optional_peer(GOVERNANCE, "^1.0");
+    c.kind("behavior", |k| {
+        k.field("contract", |f| {
+            f.field_type(FieldType::String)
+                .required()
+                .headline()
+                .normative();
+        });
+        k.field("category", |f| {
+            f.field_type(FieldType::Identifier);
+        });
+        k.field("invariants", |f| {
+            references(f, "BehaviorEnforcesInvariant", "invariant");
+        });
+        k.field("produces", |f| {
+            references(f, "BehaviorProducesEvent", "event");
+        });
+        k.field("consumes", |f| {
+            references(f, "BehaviorConsumesEvent", "event");
+        });
+    });
+    c.kind("event", |k| {
+        k.field("category", |f| {
+            f.field_type(FieldType::Identifier);
+        });
+    });
+    edge(&mut c, "BehaviorEnforcesInvariant", "behavior", "invariant");
+    edge(&mut c, "BehaviorProducesEvent", "behavior", "event");
+    edge(&mut c, "BehaviorConsumesEvent", "behavior", "event");
+    unreferenced(
+        &mut c,
+        "W007",
+        "event",
+        None,
+        "event '{id}' is not produced by any behavior",
+    );
+    c
+}

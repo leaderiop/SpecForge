@@ -38,6 +38,7 @@ mod environment;
 mod environment_reads;
 mod extension_calls;
 mod facts;
+mod fakes;
 mod field_types;
 mod file_reads;
 mod fixture;

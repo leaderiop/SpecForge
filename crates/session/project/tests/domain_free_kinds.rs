@@ -1,12 +1,13 @@
-//! A project that loads no software extension still states its rules
-//! (`invariant`, governance's) and checks its formal kinds (ADR 0280).
+//! A project that loads no software kind still states its rules (`invariant`)
+//! and checks its formal kinds (ADR 0280). The kinds are declared by the
+//! crate's fakes (`fakes::GOVERNANCE`, `fakes::FORMAL`, `fakes::DESIGN`).
 
+use crate::fakes::{self, DESIGN, FORMAL, GOVERNANCE};
 use specforge_common::Severity;
 use specforge_project::testing::TestProject;
 
 // The regulated-process example retired (ADR 0394 D1); its three files are kept
-// here as they were at 231d88863, so FEATURE-044 stays proven until this test
-// retires with governance and formal.
+// here as they were at 231d88863 (two comments aside), checked on the fakes.
 const RULES: &str = r#"// The rules no batch may break, and the limits the quality lab works to.
 
 invariant no_release_without_certification "No release without QP certification" {
@@ -78,7 +79,7 @@ property every_batch_decided "Every batch is eventually decided" {
   scope         "batch lifecycle"
 }
 "#;
-const LIFECYCLE: &str = r#"// The batch lifecycle as a state machine (@specforge/formal).
+const LIFECYCLE: &str = r#"// The batch lifecycle as a state machine (the formal kinds).
 
 process batch_lifecycle "Batch lifecycle" {
   description   "The states a batch moves through from manufacture to market or destruction."
@@ -110,8 +111,8 @@ protocol qa_qp_handover "QA to QP handover" {
 "#;
 const PROCEDURE: &str = r#"// The steps of the procedure, and the records each one leaves behind.
 //
-// The kinds come from @specforge/software, but nothing here is code: a
-// `behavior` is a step with a contract, an `event` is a record the step
+// The kinds come from a software design extension, but nothing here is code:
+// a `behavior` is a step with a contract, an `event` is a record the step
 // produces.
 
 use "lifecycle"
@@ -252,7 +253,8 @@ fn reported(project: TestProject) -> Vec<(String, String)> {
 fn governance_alone_declares_invariant() {
     let pairs = reported(
         TestProject::new()
-            .enabling(&["@specforge/product", "@specforge/governance"])
+            .enabling(&[GOVERNANCE])
+            .serving(fakes::runtime(&[GOVERNANCE]))
             .file(
                 "main.spec",
                 concat!(
@@ -267,9 +269,10 @@ fn governance_alone_declares_invariant() {
             ),
     );
     assert!(pairs.iter().all(|(code, _)| code != "E024"), "{pairs:?}");
+    // The governance fake's unreferenced-invariant rule, reported qualified.
     let w003: Vec<&str> = pairs
         .iter()
-        .filter(|(code, _)| code == "W003")
+        .filter(|(code, _)| code == "test.governance/W003")
         .map(|(_, message)| message.as_str())
         .collect();
     assert_eq!(w003.len(), 1, "{pairs:?}");
@@ -281,24 +284,23 @@ fn governance_alone_declares_invariant() {
 fn rules_and_lifecycles_check_without_software() {
     let pairs = reported(
         TestProject::new()
-            .enabling(&["@specforge/governance", "@specforge/formal"])
+            .enabling(&[GOVERNANCE, FORMAL])
+            .serving(fakes::runtime(&[GOVERNANCE, FORMAL]))
             .file("rules.spec", RULES)
             .file("lifecycle.spec", LIFECYCLE),
     );
-    // What is left: a root process no event joins is W134.
+    // What is left: a root process no event joins, the formal fake's W134.
+    // Its rules through the design kinds' edges are not built without them.
     let codes: Vec<&str> = pairs.iter().map(|(code, _)| code.as_str()).collect();
-    assert_eq!(codes, ["W134"], "{pairs:?}");
+    assert_eq!(codes, ["test.formal/W134"], "{pairs:?}");
     assert!(pairs[0].1.contains("'batch_lifecycle'"), "{pairs:?}");
 }
 
 #[specforge_test_macros::test(requirement = "FEATURE-044")]
 fn a_software_project_with_governance_keeps_its_rules() {
     let compiled = TestProject::new()
-        .enabling(&[
-            "@specforge/software",
-            "@specforge/governance",
-            "@specforge/formal",
-        ])
+        .enabling(&[DESIGN, GOVERNANCE, FORMAL])
+        .serving(fakes::runtime(&[DESIGN, GOVERNANCE, FORMAL]))
         .file("rules.spec", RULES)
         .file("lifecycle.spec", LIFECYCLE)
         .file("procedure.spec", PROCEDURE)
