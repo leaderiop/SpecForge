@@ -3,7 +3,7 @@ use std::fmt::{self, Write};
 use crate::text;
 
 use super::{GroupBy, ModelIntermediate, ModelOptions};
-use crate::diagram::{escape_dot, escape_html};
+use crate::diagram::{escape_dot, escape_html, extension_id};
 
 pub(super) fn render_dot(model: &ModelIntermediate, options: &ModelOptions) -> String {
     text::written(|out| {
@@ -47,7 +47,8 @@ fn render_grouped(model: &ModelIntermediate, out: &mut String) -> fmt::Result {
         }
 
         let ext_color = model.extension_color(&ext.name);
-        let cluster_id = ext.name.replace("@specforge/", "").replace('/', "_");
+        // A bare DOT identifier for any name: `@gsd/core` is `gsd_core`, a first-party name its short one.
+        let cluster_id = extension_id(&ext.name.replace("@specforge/", ""));
 
         writeln!(out)?;
         writeln!(out, "  subgraph cluster_{} {{", cluster_id)?;
