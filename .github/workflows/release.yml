@@ -76,7 +76,7 @@ jobs:
           lsp=specforge-lsp; [ "${{ matrix.ext }}" = zip ] && lsp=specforge-lsp.exe
           "$name/$lsp" </dev/null
           dir=$(mktemp -d); cd "$dir"
-          "$GITHUB_WORKSPACE/$name/$bin" init --extensions @specforge/software
+          "$GITHUB_WORKSPACE/$name/$bin" init --extensions @gsd/core
           "$GITHUB_WORKSPACE/$name/$bin" check
 
       - uses: actions/upload-artifact@v4

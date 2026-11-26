@@ -8,7 +8,7 @@
 //!     "<title>",
 //!     "<explanation>";
 //! R_RES_005 = "R-RES-005": Error core, ...;   // `-` is spelled `_` in the constant
-//! W077: Warning product, ...;                 // owner `@specforge/product`
+//! W176: Warning checks, ...;                  // owner `@specforge/checks`
 //! ```
 //!
 //! `catalog!` turns the table into [`CATALOG`](crate::CATALOG) (what

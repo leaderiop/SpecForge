@@ -1,7 +1,7 @@
 //! `specforge collect` — run the project's test runners and record which
 //! entities their tests prove in `specforge-report.json` (ADR 0002).
 //!
-//! Runners are extensions (`@specforge/cargo-test`, …). Each declares a
+//! Runners are extensions (`@rust/test`, `@javascript/vitest`). Each declares a
 //! collector: the files that select it, the command that runs it, where
 //! the report lands, and a pure export that maps the report to entities.
 //! This command runs the declared command after the user approves it for

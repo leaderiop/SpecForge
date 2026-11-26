@@ -129,9 +129,9 @@ impl CandidateVocabulary {
     ///
     /// A declarer is offered when no keyword the vocabulary credits to it is registered: adding
     /// one that declares a loaded kind again is E026, so a suggestion that names it breaks the
-    /// project it means to fix. With `@gsd/core` beside the starter builtins, a project loading
-    /// `@specforge/product` that wrote a `decision` was told to add `@gsd/core` first, which
-    /// declares `deliverable` and `milestone` too. When every declarer collides, all of them are
+    /// project it means to fix. A project loading an extension that declares `deliverable` and
+    /// `milestone` and wrote a `decision` was told to add `@gsd/core` first, which declares both
+    /// again. When every declarer collides, all of them are
     /// offered and [`Offered::colliding`] says so, so a suggestion never goes silent. The order
     /// stays the vocabulary's. E024, W151, I004, E022 and I210 all read this one rule.
     pub fn offered_declarers(

@@ -2,7 +2,7 @@
 //! contribute (ADR 0008).
 //!
 //! Any first argument that is not a built-in command names an extension by
-//! its short name (`product` for `@specforge/product`); `ext:command` is the
+//! its short name (`test` for `@rust/test`); `ext:command` is the
 //! same as `ext command`. The project is the one at `--path` (default `.`),
 //! and the output the one `--format` asks for (`human`, the default, or
 //! `json`): options every extension command has, the host's, which no

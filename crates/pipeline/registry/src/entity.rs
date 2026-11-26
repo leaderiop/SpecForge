@@ -161,7 +161,7 @@ pub enum Exemption {
     /// A union (`type X = A | B`): no body to hold them.
     Union,
     /// It sets `field`, which its kind's registry entry declares
-    /// `exempts_obligations` (`@specforge/formal`'s `abstract true`).
+    /// `exempts_obligations` (an `abstract true` flag).
     Flag { field: String },
     /// Its kind accepts no `verify` statements (`supports_verify` unset), so
     /// it has nowhere to declare them. Exempts it from statement obligations

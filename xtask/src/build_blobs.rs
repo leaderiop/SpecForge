@@ -174,7 +174,7 @@ fn build(root: &Path, committed: &CommittedBlob, force: bool) -> Option<PathBuf>
 struct Stage {
     /// Canonical.
     root: PathBuf,
-    /// The crate directory from the repository root: `extensions/product`, `fixtures/greet-extension`.
+    /// The crate directory from the repository root: `extensions/rust/source`, `fixtures/greet-extension`.
     crate_dir: &'static str,
     /// The crate's package name, from `cargo metadata`.
     package: String,

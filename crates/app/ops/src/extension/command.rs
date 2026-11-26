@@ -55,9 +55,9 @@ pub use specforge_protocol_types::command_args::HOST_OPTIONS;
 /// One command an extension declares, derived once for every surface.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ExtensionCommand {
-    /// The declaring extension's name (`@specforge/product`).
+    /// The declaring extension's name (`@rust/test`).
     extension: String,
-    /// The extension's short name (`product`): its declared `ext_short`,
+    /// The extension's short name (`test`): its declared `ext_short`,
     /// else its name's last segment.
     short: String,
     /// The command as declared.

@@ -48,7 +48,7 @@ pub struct CodeEntry {
     /// Short human-readable name.
     pub title: &'static str,
     /// `"core"` for the compiler/CLI, or the emitting extension
-    /// (`"@specforge/formal"`, ...).
+    /// (`"@gsd/core"`, ...).
     pub owner: &'static str,
     /// The severity a diagnostic of this code has when it is reported. An
     /// `E`/`W`/`I` prefix states it (the table does not compile otherwise);

@@ -36,7 +36,7 @@ impl<'a> Builtins<'a> {
         self.0.iter().map(|(name, _)| *name)
     }
 
-    /// The embedded bytes of the builtin `name` (`@specforge/product`).
+    /// The embedded bytes of the builtin `name` (`@gsd/core`).
     pub fn get(&self, name: &str) -> Option<&'a [u8]> {
         self.0
             .iter()
