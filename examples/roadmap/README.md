@@ -25,6 +25,10 @@ specforge query SALES-01 --depth 1    # the requirement and the phase that holds
 specforge trace SALES-01 --partial    # SALES-01 (not_run) → no plan → no deliverable
 ```
 
+`trace` also prints two `I210` infos on stderr, each with a hint to `specforge add @code/core`: the
+requirement thread reads tests and code items, the kinds of `@code/core`, and this example loads no code pack.
+They are expected; `2>/dev/null` hides them.
+
 ## Plans appear when gsd runs
 
 There is no plan, task, research or UAT entity here. Plans and tasks appear when gsd runs on this project:

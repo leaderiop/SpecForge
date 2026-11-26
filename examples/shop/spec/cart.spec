@@ -1,4 +1,4 @@
-// A shopping cart: the demo project of docs/demo.md.
+// A shopping cart: two requirements and the tests in src/lib.rs that name them.
 
 spec "shop" {
   version "0.1.0"
