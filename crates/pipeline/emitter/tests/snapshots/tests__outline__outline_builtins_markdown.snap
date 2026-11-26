@@ -8,404 +8,1005 @@ expression: "drawn(&manifests, opts)"
 
 | Extension | Version | Entities | Edges | Rules | Enhances |
 |-----------|---------|----------|-------|-------|----------|
-| @specforge/product | 1.0.0 | 9 | 20 | 46 | — |
-| @specforge/software | 1.0.0 | 4 | 15 | 8 | module (+2), milestone (+1) |
-| @specforge/governance | 1.0.0 | 4 | 11 | 1 | — |
-| @specforge/formal | 1.0.0 | 5 | 10 | 12 | behavior (+7), event (+3), invariant (+1) |
+| @gsd/core | 1.1.0 | 61 | 117 | 25 | — |
+| @specforge/checks | 1.0.0 | 1 | 0 | 0 | — |
+| @code/core | 1.4.0 | 9 | 11 | 0 | — |
+| @rust/test | 1.0.0 | 0 | 0 | 0 | — |
+| @rust/source | 1.0.0 | 0 | 0 | 0 | — |
+| @rust/cargo | 1.0.0 | 0 | 0 | 0 | — |
 
 ## Dependencies
 
-- @specforge/software → @specforge/product (^1.0, optional)
-- @specforge/software → @specforge/governance (^1.0, optional)
-- @specforge/governance → @specforge/software (^1.0, optional)
-- @specforge/governance → @specforge/product (^1.0, optional)
-- @specforge/formal → @specforge/software (^1.0, optional)
-- @specforge/formal → @specforge/governance (^1.0, optional)
-- @specforge/formal → @specforge/product (^1.0, optional, transitive, unused)
-
-## Enhancements
-
-- @specforge/software enhances @specforge/product/module: +2 fields (ports, ports_defined)
-- @specforge/software enhances @specforge/product/milestone: +1 fields (behaviors)
-- @specforge/formal enhances @specforge/software/behavior: +7 fields (requires, ensures, maintains, satisfies, sync, abstract, refines)
-- @specforge/formal enhances @specforge/software/event: +3 fields (follows_protocol, participates_in, sync)
-- @specforge/formal enhances @specforge/governance/invariant: +1 fields (expression)
+- @gsd/core → @code/core (^1.0, optional)
+- @gsd/core → @specforge/checks (^1.0)
+- @rust/test → @code/core (^1.1)
+- @rust/test → @rust/source (^1.0)
+- @rust/source → @code/core (^1.1)
+- @rust/source → @rust/cargo (^1.0)
+- @rust/cargo → @code/core (^1.1)
+- @rust/test → @rust/cargo (^1.0, transitive, unused)
 
 ## Cross-Extension Edges
 
-- BehaviorImplementsFeature (@specforge/software.behavior → @specforge/product.feature)
-- BehaviorEnforcesInvariant (@specforge/software.behavior → @specforge/governance.invariant)
-- ConstraintEnforcedByBehavior (@specforge/governance.constraint → @specforge/software.behavior)
-- ConstraintConstrainsBehavior (@specforge/governance.constraint → @specforge/software.behavior)
-- ConstraintGovernsFeature (@specforge/governance.constraint → @specforge/product.feature)
-- DecisionAffectsFeature (@specforge/governance.decision → @specforge/product.feature)
-- FailureModeThreatensFeature (@specforge/governance.failure_mode → @specforge/product.feature)
-- FailureModeAffectsBehavior (@specforge/governance.failure_mode → @specforge/software.behavior)
-- AxiomAssumesInvariant (@specforge/formal.axiom → @specforge/governance.invariant)
-- PropertyDependsOnInvariant (@specforge/formal.property → @specforge/governance.invariant)
-- BehaviorRefinesBehavior (@specforge/formal.behavior → @specforge/software.behavior)
-- RefinementRefinesAbstract (@specforge/formal.refinement → @specforge/software.behavior)
-- RefinementRefinesConcrete (@specforge/formal.refinement → @specforge/software.behavior)
+- RequirementSatisfiedBy (@gsd/core.requirement → @code/core.item)
+- CommitItemsChanged (@gsd/core.commit → @code/core.item)
 
 ## Extensions
 
-### @specforge/product (9 entities, 20 edges, 46 rules)
+### @gsd/core (61 entities, 117 edges, 25 rules)
 
-**Entity kinds**: feature, journey, deliverable, milestone, module, term, persona, channel, release
+**Entity kinds**: project, requirement, milestone, phase, workstream, retrospective, lesson, methodology, context, decision, deferred_idea, phase_spec, locked_req, interview, edge, spec_prohibition, discussion, research, finding, stack_choice, pattern, pitfall, dont_hand_roll, open_question, source, package_audit, plan, task, checkpoint, truth, artifact, key_link, prohibition, disposition, review, review_concern, revision_conflict, user_setup, plan_start, summary, deliverable, deviation, commit, pause, handoff, blocker, quick_batch, verification, verify_gap, override, human_item, uat_session, uat_test, uat_gap, validation, validation_row, wave0_item, manual_check, milestone_audit, broken_window, refactor_proposal
 
-**Contributes**: entities, edges, shared_fields, validation_rules, surfaces, passes
+**Contributes**: entities, edges, validation_rules, surfaces, collectors, passes, codes, settings, routes, capabilities, contexts
 
-**Validation rules**: W041, W042, W044, I010, I046, I047, E007, E015, E052, W045, W092, W093, I048, I061, I050, I068, I068, I068, I068, I068, I068, I068, I068, I068, W049, I059, W057, I060, I066, I069, I070, I057, I089, W043, W046, I067, I055, I082, I083, I048, I054, I080, I080, I080, I080, I081 (46 total)
-  Severity breakdown: 3 errors, 10 warnings, 33 info
+**Validation rules**: gsd/E107, gsd/E107, gsd/E107, gsd/E105, gsd/E402, gsd/E201, gsd/E201, gsd/E307, gsd/E307, gsd/E307, gsd/E307, gsd/E307, gsd/E307, gsd/E307, gsd/E319, gsd/W311, gsd/W313, gsd/W315, gsd/W316, gsd/E501, gsd/W525, gsd/E518, gsd/E202, gsd/W203, gsd/W205 (25 total)
+  Severity breakdown: 18 errors, 7 warnings
 
-**Surfaces**: 40 CLI commands, 0 MCP tools, 0 MCP resources
+**Surfaces**: 51 CLI commands, 0 MCP tools, 0 MCP resources
 
-**Shared fields** (applied to all entities): tags
-
-#### feature (Feature)
+#### project (project)
 
 | Field | Type | Required | Source | Edge | Target |
 |-------|------|----------|--------|------|--------|
-| description | string | no | @specforge/product | — | — |
-| problem | string | yes | @specforge/product | — | — |
-| solution | string | no | @specforge/product | — | — |
-| priority | enum | no | @specforge/product | — | — |
-| status | enum | no | @specforge/product | — | — |
-| acceptance | string_list | no | @specforge/product | — | — |
-| depends_on | reference_list | no | @specforge/product | FeatureDependsOn | feature |
-| features | reference_list | no | @specforge/product | FeatureRelatesTo | feature |
-| refs | string_list | no | @specforge/product | — | — |
-| reason | string | no | @specforge/product | — | — |
-| owner | string | no | @specforge/product | — | — |
-| contributors | string_list | no | @specforge/product | — | — |
-| effort | enum | no | @specforge/product | — | — |
-| tests | string_list | no | @specforge/product | — | — |
+| name | string | yes | @gsd/core | — | — |
+| what | string | yes | @gsd/core | — | — |
+| core_value | string | yes | @gsd/core | — | — |
+| customer | string | no | @gsd/core | — | — |
+| revenue_model | string | no | @gsd/core | — | — |
+| success_metric | string | no | @gsd/core | — | — |
+| context | string | yes | @gsd/core | — | — |
+| constraints | block_list | yes | @gsd/core | — | — |
+| out_of_scope | block_list | no | @gsd/core | — | — |
+| key_decisions | reference_list | no | @gsd/core | ProjectKeyDecisions | decision |
+| project_code | string | no | @gsd/core | — | — |
+| validated | reference_list | no | @gsd/core | ProjectValidated | requirement |
+| active | reference_list | no | @gsd/core | ProjectActive | requirement |
+| updated | string | no | @gsd/core | — | — |
+| windows_open | integer | no | @gsd/core | — | — |
+| windows_waived | integer | no | @gsd/core | — | — |
+| windows_fixed | integer | no | @gsd/core | — | — |
+| windows_total | integer | no | @gsd/core | — | — |
 
-#### journey (Journey)
-
-| Field | Type | Required | Source | Edge | Target |
-|-------|------|----------|--------|------|--------|
-| persona | reference | no | @specforge/product | JourneyTargetsPersona | persona |
-| description | string | no | @specforge/product | — | — |
-| channels | reference_list | no | @specforge/product | JourneyUsesChannel | channel |
-| features | reference_list | no | @specforge/product | JourneyExercisesFeature | feature |
-| flow | string_list | yes | @specforge/product | — | — |
-| priority | enum | no | @specforge/product | — | — |
-
-#### deliverable (Deliverable)
+#### requirement (requirement)
 
 | Field | Type | Required | Source | Edge | Target |
 |-------|------|----------|--------|------|--------|
-| description | string | no | @specforge/product | — | — |
-| artifact_type | identifier | yes | @specforge/product | — | — |
-| status | enum | no | @specforge/product | — | — |
-| journeys | reference_list | no | @specforge/product | DeliverableSupportsJourney | journey |
-| modules | reference_list | no | @specforge/product | DeliverableContainsModule | module |
-| version | string | no | @specforge/product | — | — |
-| milestones | reference_list | no | @specforge/product | DeliverableTrackedByMilestone | milestone |
-| depends_on | reference_list | no | @specforge/product | DeliverableDependsOn | deliverable |
-| reason | string | no | @specforge/product | — | — |
-| owner | string | no | @specforge/product | — | — |
-| contributors | string_list | no | @specforge/product | — | — |
+| text | string | yes | @gsd/core | — | — |
+| category | string | yes | @gsd/core | — | — |
+| tier | enum | yes | @gsd/core | — | — |
+| reason | string | no | @gsd/core | — | — |
+| defined | date | no | @gsd/core | — | — |
+| status | enum | no | @gsd/core | — | — |
+| satisfied_by | reference_list | no | @gsd/core | RequirementSatisfiedBy | item |
+| proof | enum | no | @gsd/core | — | — |
+| shapes | enum_list | no | @gsd/core | — | — |
+| text_en | string | no | @gsd/core | — | — |
 
-#### milestone (Milestone)
-
-| Field | Type | Required | Source | Edge | Target |
-|-------|------|----------|--------|------|--------|
-| description | string | no | @specforge/product | — | — |
-| status | enum | no | @specforge/product | — | — |
-| features | reference_list | no | @specforge/product | MilestoneDeliversFeature | feature |
-| exit_criteria | string_list | no | @specforge/product | — | — |
-| target_date | date | no | @specforge/product | — | — |
-| start_date | date | no | @specforge/product | — | — |
-| modules | reference_list | no | @specforge/product | MilestoneScopesModule | module |
-| depends_on | reference_list | no | @specforge/product | MilestoneDependsOn | milestone |
-| blockers | string_list | no | @specforge/product | — | — |
-| priority | enum | no | @specforge/product | — | — |
-| reason | string | no | @specforge/product | — | — |
-| owner | string | no | @specforge/product | — | — |
-| contributors | string_list | no | @specforge/product | — | — |
-| refs | string_list | no | @specforge/product | — | — |
-
-*Enhanced by @specforge/software*: +1 fields (behaviors)
-
-#### module (Module)
+#### milestone (milestone)
 
 | Field | Type | Required | Source | Edge | Target |
 |-------|------|----------|--------|------|--------|
-| family | identifier | no | @specforge/product | — | — |
-| description | string | no | @specforge/product | — | — |
-| features | reference_list | no | @specforge/product | ModuleContainsFeature | feature |
-| depends_on | reference_list | no | @specforge/product | ModuleDependsOn | module |
-| reason | string | no | @specforge/product | — | — |
+| delivered | string | no | @gsd/core | — | — |
+| accomplishments | string_list | no | @gsd/core | — | — |
+| whats_next | string | no | @gsd/core | — | — |
+| goal | string | no | @gsd/core | — | — |
+| target_features | string_list | no | @gsd/core | — | — |
+| abandoned | block | no | @gsd/core | — | — |
+| workstream | reference | no | @gsd/core | MilestoneWorkstream | workstream |
+| completion | block | no | @gsd/core | — | — |
+| state | enum | no | @gsd/core | — | — |
+| first_commit | string | no | @gsd/core | — | — |
+| shipped | date | no | @gsd/core | — | — |
+| stats | block | no | @gsd/core | — | — |
+| git_range | string | no | @gsd/core | — | — |
+| progress | block | no | @gsd/core | — | — |
+| branch | string | no | @gsd/core | — | — |
+| api_breaks | string_list | no | @gsd/core | — | — |
+| release | block | no | @gsd/core | — | — |
+| tag | block | no | @gsd/core | — | — |
 
-*Enhanced by @specforge/software*: +2 fields (ports, ports_defined)
-
-#### term (Term)
-
-| Field | Type | Required | Source | Edge | Target |
-|-------|------|----------|--------|------|--------|
-| definition | string | yes | @specforge/product | — | — |
-| context | string | no | @specforge/product | — | — |
-| aliases | string_list | no | @specforge/product | — | — |
-| see_also | reference_list | no | @specforge/product | TermReferencesRelatedTerm | term |
-| module | reference | no | @specforge/product | TermBelongsToModule | module |
-
-#### persona (Persona)
-
-| Field | Type | Required | Source | Edge | Target |
-|-------|------|----------|--------|------|--------|
-| description | string | yes | @specforge/product | — | — |
-| technical_level | enum | no | @specforge/product | — | — |
-| goals | string_list | no | @specforge/product | — | — |
-| pain_points | string_list | no | @specforge/product | — | — |
-| status | enum | no | @specforge/product | — | — |
-| reason | string | no | @specforge/product | — | — |
-| key_features | reference_list | no | @specforge/product | PersonaPrioritizesFeature | feature |
-
-#### channel (Channel)
+#### phase (phase)
 
 | Field | Type | Required | Source | Edge | Target |
 |-------|------|----------|--------|------|--------|
-| description | string | yes | @specforge/product | — | — |
-| interaction_model | identifier | no | @specforge/product | — | — |
-| url | string | no | @specforge/product | — | — |
-| status | enum | no | @specforge/product | — | — |
-| reason | string | no | @specforge/product | — | — |
+| milestone | reference | yes | @gsd/core | PhaseMilestone | milestone |
+| slug | string | yes | @gsd/core | — | — |
+| goal | string | yes | @gsd/core | — | — |
+| depends_on | reference_list | no | @gsd/core | PhaseDependsOn | phase |
+| requirements | reference_list | no | @gsd/core | PhaseRequirements | requirement |
+| success_criteria | string_list | yes | @gsd/core | — | — |
+| mode | enum | no | @gsd/core | — | — |
+| inserted | bool | no | @gsd/core | — | — |
+| backlog | bool | no | @gsd/core | — | — |
+| branch | string | no | @gsd/core | — | — |
+| frontend | bool | no | @gsd/core | — | — |
+| status | enum | no | @gsd/core | — | — |
+| plans_complete | string | no | @gsd/core | — | — |
+| completed | date | no | @gsd/core | — | — |
+| critical_path | string_list | no | @gsd/core | — | — |
+| critical_weight | integer | no | @gsd/core | — | — |
 
-#### release (Release)
-
-| Field | Type | Required | Source | Edge | Target |
-|-------|------|----------|--------|------|--------|
-| description | string | no | @specforge/product | — | — |
-| version | string | yes | @specforge/product | — | — |
-| status | enum | no | @specforge/product | — | — |
-| deliverables | reference_list | no | @specforge/product | ReleaseIncludesDeliverable | deliverable |
-| milestones | reference_list | no | @specforge/product | ReleaseCompletesMilestone | milestone |
-| target_date | date | no | @specforge/product | — | — |
-| release_date | date | no | @specforge/product | — | — |
-| changelog | string | no | @specforge/product | — | — |
-| depends_on | reference_list | no | @specforge/product | ReleaseDependsOn | release |
-| owner | string | no | @specforge/product | — | — |
-| contributors | string_list | no | @specforge/product | — | — |
-| reason | string | no | @specforge/product | — | — |
-| refs | string_list | no | @specforge/product | — | — |
-
-### @specforge/software (4 entities, 15 edges, 8 rules)
-
-**Entity kinds**: behavior, event, type, port
-
-**Contributes**: entities, edges, enhancements, validation_rules
-
-**Validation rules**: W001, W002, W005, W006, W007, W008, W010, E010 (8 total)
-  Severity breakdown: 1 errors, 7 warnings
-
-**Enhances**:
-- @specforge/product/module: +2 fields (ports, ports_defined)
-- @specforge/product/milestone: +1 fields (behaviors)
-
-#### behavior (Behavior)
+#### workstream (workstream)
 
 | Field | Type | Required | Source | Edge | Target |
 |-------|------|----------|--------|------|--------|
-| contract | string | yes | @specforge/software | — | — |
-| invariants | reference_list | no | @specforge/software | BehaviorEnforcesInvariant | invariant |
-| types | reference_list | no | @specforge/software | BehaviorReferencesType | type |
-| ports | reference_list | no | @specforge/software | BehaviorUsesPort | port |
-| produces | reference_list | no | @specforge/software | BehaviorProducesEvent | event |
-| consumes | reference_list | no | @specforge/software | BehaviorConsumesEvent | event |
-| category | identifier | no | @specforge/software | — | — |
-| features | reference_list | no | @specforge/software | BehaviorImplementsFeature | feature |
-| description | string | no | @specforge/software | — | — |
-| status | identifier | no | @specforge/software | — | — |
-| refs | string_list | no | @specforge/software | — | — |
-| severity | identifier | no | @specforge/software | — | — |
-| diagnostic | identifier | no | @specforge/software | — | — |
+| purpose | string | yes | @gsd/core | — | — |
+| status | enum | no | @gsd/core | — | — |
 
-*Enhanced by @specforge/formal*: +7 fields (requires, ensures, maintains, satisfies, sync, abstract, refines)
-
-#### event (Event)
+#### retrospective (retrospective)
 
 | Field | Type | Required | Source | Edge | Target |
 |-------|------|----------|--------|------|--------|
-| channel | string | no | @specforge/software | — | — |
-| channel_type | identifier | no | @specforge/software | — | — |
-| category | identifier | no | @specforge/software | — | — |
-| payload | reference | no | @specforge/software | EventCarriesPayloadType | type |
-| description | string | no | @specforge/software | — | — |
-| refs | string_list | no | @specforge/software | — | — |
-| contract | string | no | @specforge/software | — | — |
+| milestone | reference | yes | @gsd/core | RetrospectiveMilestone | milestone |
+| built | string_list | no | @gsd/core | — | — |
+| worked | string_list | no | @gsd/core | — | — |
+| inefficient | string_list | no | @gsd/core | — | — |
+| patterns | string_list | no | @gsd/core | — | — |
+| cost | block | no | @gsd/core | — | — |
+| phases | integer | no | @gsd/core | — | — |
+| plans | integer | no | @gsd/core | — | — |
+| sessions | integer | no | @gsd/core | — | — |
 
-*Enhanced by @specforge/formal*: +3 fields (follows_protocol, participates_in, sync)
-
-#### type (Type)
-
-| Field | Type | Required | Source | Edge | Target |
-|-------|------|----------|--------|------|--------|
-| composed_types | reference_list | no | @specforge/software | TypeComposesType | type |
-| extends | reference | no | @specforge/software | TypeExtendsType | type |
-| description | string | no | @specforge/software | — | — |
-| refs | string_list | no | @specforge/software | — | — |
-
-#### port (Port)
+#### lesson (lesson)
 
 | Field | Type | Required | Source | Edge | Target |
 |-------|------|----------|--------|------|--------|
-| direction | enum | yes | @specforge/software | — | — |
-| category | string | no | @specforge/software | — | — |
-| methods | block | no | @specforge/software | — | — |
-| types | reference_list | no | @specforge/software | PortReferencesType | type |
-| description | string | no | @specforge/software | — | — |
-| refs | string_list | no | @specforge/software | — | — |
+| retrospective | reference | no | @gsd/core | LessonRetrospective | retrospective |
+| text | string | yes | @gsd/core | — | — |
+| top | bool | no | @gsd/core | — | — |
+| kind | enum | no | @gsd/core | — | — |
+| graduated | block | no | @gsd/core | — | — |
+| status | enum | no | @gsd/core | — | — |
 
-### @specforge/governance (4 entities, 11 edges, 1 rules)
-
-**Entity kinds**: decision, constraint, failure_mode, invariant
-
-**Contributes**: entities, edges, validation_rules
-
-**Validation rules**: W003 (1 total)
-  Severity breakdown: 1 warnings
-
-#### decision (Decision)
+#### methodology (methodology)
 
 | Field | Type | Required | Source | Edge | Target |
 |-------|------|----------|--------|------|--------|
-| status | enum | yes | @specforge/governance | — | — |
-| context | string | yes | @specforge/governance | — | — |
-| decision | string | yes | @specforge/governance | — | — |
-| consequences | string_list | no | @specforge/governance | — | — |
-| superseded_by | reference | no | @specforge/governance | DecisionSupersedesDecision | decision |
-| invariants | reference_list | no | @specforge/governance | DecisionProtectsInvariant | invariant |
-| refs | string_list | no | @specforge/governance | — | — |
-| description | string | no | @specforge/governance | — | — |
-| date | date | no | @specforge/governance | — | — |
-| authors | string_list | no | @specforge/governance | — | — |
-| tags | string_list | no | @specforge/governance | — | — |
-| alternatives | string_list | no | @specforge/governance | — | — |
-| reason | string | no | @specforge/governance | — | — |
-| deciders | string_list | no | @specforge/governance | — | — |
-| affects_features | reference_list | no | @specforge/governance | DecisionAffectsFeature | feature |
-| constraints | reference_list | no | @specforge/governance | DecisionImposesConstraint | constraint |
+| name | string | yes | @gsd/core | — | — |
+| diagnoses | string | no | @gsd/core | — | — |
+| recommends | string | no | @gsd/core | — | — |
+| apply_when | string | no | @gsd/core | — | — |
 
-#### constraint (Constraint)
+#### context (context)
 
 | Field | Type | Required | Source | Edge | Target |
 |-------|------|----------|--------|------|--------|
-| category | identifier | no | @specforge/governance | — | — |
-| priority | enum | no | @specforge/governance | — | — |
-| metric | string | no | @specforge/governance | — | — |
-| threshold | string | no | @specforge/governance | — | — |
-| description | string | yes | @specforge/governance | — | — |
-| refs | string_list | no | @specforge/governance | — | — |
-| enforced_by | reference_list | no | @specforge/governance | ConstraintEnforcedByBehavior | behavior |
-| scope | string | no | @specforge/governance | — | — |
-| constrains | reference_list | no | @specforge/governance | ConstraintConstrainsBehavior | behavior |
-| protects | reference_list | no | @specforge/governance | ConstraintProtectsInvariant | invariant |
-| governs_features | reference_list | no | @specforge/governance | ConstraintGovernsFeature | feature |
+| phase | reference | no | @gsd/core | ContextPhase | phase |
+| plan | reference | no | @gsd/core | ContextPlan | plan |
+| gathered | date | no | @gsd/core | — | — |
+| boundary | string | yes | @gsd/core | — | — |
+| discretion | string_list | no | @gsd/core | — | — |
+| specifics | string | no | @gsd/core | — | — |
+| canonical_refs | block_list | no | @gsd/core | — | — |
+| reusable_assets | string_list | no | @gsd/core | — | — |
+| patterns | string_list | no | @gsd/core | — | — |
+| integration_points | string_list | no | @gsd/core | — | — |
+| status | enum | no | @gsd/core | — | — |
 
-#### failure_mode (FailureMode)
-
-| Field | Type | Required | Source | Edge | Target |
-|-------|------|----------|--------|------|--------|
-| severity | enum | yes | @specforge/governance | — | — |
-| occurrence | enum | no | @specforge/governance | — | — |
-| detection | enum | no | @specforge/governance | — | — |
-| cause | string | yes | @specforge/governance | — | — |
-| effect | string | yes | @specforge/governance | — | — |
-| mitigation | string | no | @specforge/governance | — | — |
-| post_severity | enum | no | @specforge/governance | — | — |
-| post_occurrence | enum | no | @specforge/governance | — | — |
-| post_detection | enum | no | @specforge/governance | — | — |
-| invariant | reference | no | @specforge/governance | FailureModeTargetsInvariant | invariant |
-| refs | string_list | no | @specforge/governance | — | — |
-| description | string | no | @specforge/governance | — | — |
-| risk | string | no | @specforge/governance | — | — |
-| rpn | integer | no | @specforge/governance | — | — |
-| post_mitigation | block | no | @specforge/governance | — | — |
-| threatens_features | reference_list | no | @specforge/governance | FailureModeThreatensFeature | feature |
-| affected_behaviors | reference_list | no | @specforge/governance | FailureModeAffectsBehavior | behavior |
-
-#### invariant (Invariant)
+#### decision (decision)
 
 | Field | Type | Required | Source | Edge | Target |
 |-------|------|----------|--------|------|--------|
-| guarantee | string | yes | @specforge/governance | — | — |
-| risk | enum | no | @specforge/governance | — | — |
-| description | string | no | @specforge/governance | — | — |
-| refs | string_list | no | @specforge/governance | — | — |
+| phase | reference | no | @gsd/core | DecisionPhase | phase |
+| plan | reference | no | @gsd/core | DecisionPlan | plan |
+| area | string | no | @gsd/core | — | — |
+| text | string | yes | @gsd/core | — | — |
+| rationale | string | no | @gsd/core | — | — |
+| outcome | enum | no | @gsd/core | — | — |
+| reversibility | enum | no | @gsd/core | — | — |
+| settled | bool | no | @gsd/core | — | — |
+| origin | enum | yes | @gsd/core | — | — |
 
-*Enhanced by @specforge/formal*: +1 fields (expression)
-
-### @specforge/formal (5 entities, 10 edges, 12 rules)
-
-**Entity kinds**: property, axiom, protocol, refinement, process
-
-**Contributes**: entities, edges, enhancements, validation_rules, passes
-
-**Validation rules**: W123, W126, W128, W131, W134, W124, W127, W129, W132, W135, W136, W133 (12 total)
-  Severity breakdown: 12 warnings
-
-**Enhances**:
-- @specforge/software/behavior: +7 fields (requires, ensures, maintains, satisfies, sync, abstract, refines)
-- @specforge/software/event: +3 fields (follows_protocol, participates_in, sync)
-- @specforge/governance/invariant: +1 fields (expression)
-
-#### property (Property)
+#### deferred_idea (deferred_idea)
 
 | Field | Type | Required | Source | Edge | Target |
 |-------|------|----------|--------|------|--------|
-| expression | string | yes | @specforge/formal | — | — |
-| property_type | enum | yes | @specforge/formal | — | — |
-| scope | string | no | @specforge/formal | — | — |
-| description | string | no | @specforge/formal | — | — |
-| refs | string_list | no | @specforge/formal | — | — |
+| text | string | yes | @gsd/core | — | — |
+| phase | reference | yes | @gsd/core | DeferredIdeaPhase | phase |
+| why | string | no | @gsd/core | — | — |
+| origin | enum | yes | @gsd/core | — | — |
+| status | enum | no | @gsd/core | — | — |
 
-#### axiom (Axiom)
-
-| Field | Type | Required | Source | Edge | Target |
-|-------|------|----------|--------|------|--------|
-| expression | string | yes | @specforge/formal | — | — |
-| assumes | reference_list | no | @specforge/formal | AxiomAssumesInvariant | invariant |
-| justification | string | no | @specforge/formal | — | — |
-| description | string | no | @specforge/formal | — | — |
-| refs | string_list | no | @specforge/formal | — | — |
-
-#### protocol (Protocol)
+#### phase_spec (phase_spec)
 
 | Field | Type | Required | Source | Edge | Target |
 |-------|------|----------|--------|------|--------|
-| alphabet | string_list | yes | @specforge/formal | — | — |
-| states | string_list | no | @specforge/formal | — | — |
-| transitions | string_list | no | @specforge/formal | — | — |
-| initial_state | string | yes | @specforge/formal | — | — |
-| description | string | no | @specforge/formal | — | — |
-| refs | string_list | no | @specforge/formal | — | — |
+| phase | reference | yes | @gsd/core | PhaseSpecPhase | phase |
+| context_pack | block | no | @gsd/core | — | — |
+| created | date | no | @gsd/core | — | — |
+| goal | string | yes | @gsd/core | — | — |
+| background | string | no | @gsd/core | — | — |
+| in_scope | string_list | no | @gsd/core | — | — |
+| out_of_scope | string_list | no | @gsd/core | — | — |
+| constraints | string_list | no | @gsd/core | — | — |
+| acceptance | string_list | no | @gsd/core | — | — |
+| scores | block | no | @gsd/core | — | — |
 
-#### refinement (Refinement)
-
-| Field | Type | Required | Source | Edge | Target |
-|-------|------|----------|--------|------|--------|
-| abstract_entity | reference | yes | @specforge/formal | RefinementRefinesAbstract | behavior |
-| concrete_entity | reference | yes | @specforge/formal | RefinementRefinesConcrete | behavior |
-| invariant_deltas | string_list | no | @specforge/formal | — | — |
-| chains_to | reference | no | @specforge/formal | RefinementChainsToRefinement | refinement |
-| description | string | no | @specforge/formal | — | — |
-| refs | string_list | no | @specforge/formal | — | — |
-
-#### process (Process)
+#### locked_req (locked_req)
 
 | Field | Type | Required | Source | Edge | Target |
 |-------|------|----------|--------|------|--------|
-| alphabet | string_list | yes | @specforge/formal | — | — |
-| states | string_list | no | @specforge/formal | — | — |
-| initial_state | string | yes | @specforge/formal | — | — |
-| composition | string | no | @specforge/formal | — | — |
-| sub_processes | reference_list | no | @specforge/formal | ProcessComposesProcess | process |
-| description | string | no | @specforge/formal | — | — |
-| refs | string_list | no | @specforge/formal | — | — |
+| spec | reference | yes | @gsd/core | LockedReqSpec | phase_spec |
+| title | string | yes | @gsd/core | — | — |
+| current | string | yes | @gsd/core | — | — |
+| target | string | yes | @gsd/core | — | — |
+| acceptance | string | yes | @gsd/core | — | — |
+| traces | reference_list | no | @gsd/core | LockedReqTraces | requirement |
+| shapes | enum_list | no | @gsd/core | — | — |
+| text_en | string | no | @gsd/core | — | — |
+
+#### interview (interview)
+
+| Field | Type | Required | Source | Edge | Target |
+|-------|------|----------|--------|------|--------|
+| spec | reference | yes | @gsd/core | InterviewSpec | phase_spec |
+| round | integer | yes | @gsd/core | — | — |
+| perspective | enum | yes | @gsd/core | — | — |
+| question | string | yes | @gsd/core | — | — |
+| answer | string | no | @gsd/core | — | — |
+| locked | string | no | @gsd/core | — | — |
+
+#### edge (edge)
+
+| Field | Type | Required | Source | Edge | Target |
+|-------|------|----------|--------|------|--------|
+| spec | reference | yes | @gsd/core | EdgeSpec | phase_spec |
+| requirement | reference | yes | @gsd/core | EdgeRequirement | locked_req |
+| category | enum | yes | @gsd/core | — | — |
+| status | enum | yes | @gsd/core | — | — |
+| verification | enum | no | @gsd/core | — | — |
+| resolution | string | no | @gsd/core | — | — |
+| reason | string | no | @gsd/core | — | — |
+
+#### spec_prohibition (spec_prohibition)
+
+| Field | Type | Required | Source | Edge | Target |
+|-------|------|----------|--------|------|--------|
+| spec | reference | yes | @gsd/core | SpecProhibitionSpec | phase_spec |
+| requirement | reference | yes | @gsd/core | SpecProhibitionRequirement | locked_req |
+| statement | string | yes | @gsd/core | — | — |
+| status | enum | yes | @gsd/core | — | — |
+| verification | enum | no | @gsd/core | — | — |
+| reason | string | no | @gsd/core | — | — |
+| check_kind | enum | no | @gsd/core | — | — |
+| check_target | string | no | @gsd/core | — | — |
+| check_rule | string | no | @gsd/core | — | — |
+| check_violation_fixture | string | no | @gsd/core | — | — |
+| check_clean_fixture | string | no | @gsd/core | — | — |
+
+#### discussion (discussion)
+
+| Field | Type | Required | Source | Edge | Target |
+|-------|------|----------|--------|------|--------|
+| phase | reference | yes | @gsd/core | DiscussionPhase | phase |
+| entries | block_list | no | @gsd/core | — | — |
+| checkpoint | block | no | @gsd/core | — | — |
+
+#### research (research)
+
+| Field | Type | Required | Source | Edge | Target |
+|-------|------|----------|--------|------|--------|
+| phase | reference | no | @gsd/core | ResearchPhase | phase |
+| plan | reference | no | @gsd/core | ResearchPlan | plan |
+| context_pack | block | no | @gsd/core | — | — |
+| domain | string | no | @gsd/core | — | — |
+| researched | date | no | @gsd/core | — | — |
+| confidence | enum | yes | @gsd/core | — | — |
+| summary | string | yes | @gsd/core | — | — |
+| user_constraints | reference_list | no | @gsd/core | ResearchUserConstraints | decision |
+| responsibility_map | block_list | no | @gsd/core | — | — |
+
+#### finding (finding)
+
+| Field | Type | Required | Source | Edge | Target |
+|-------|------|----------|--------|------|--------|
+| research | reference | yes | @gsd/core | FindingResearch | research |
+| topic | enum | no | @gsd/core | — | — |
+| text | string | yes | @gsd/core | — | — |
+| confidence | enum | yes | @gsd/core | — | — |
+| sources | reference_list | no | @gsd/core | FindingSources | source |
+
+#### stack_choice (stack_choice)
+
+| Field | Type | Required | Source | Edge | Target |
+|-------|------|----------|--------|------|--------|
+| research | reference | yes | @gsd/core | StackChoiceResearch | research |
+| name | string | yes | @gsd/core | — | — |
+| version | string | no | @gsd/core | — | — |
+| purpose | string | yes | @gsd/core | — | — |
+| tier | enum | no | @gsd/core | — | — |
+| rejected_because | string | no | @gsd/core | — | — |
+
+#### pattern (pattern)
+
+| Field | Type | Required | Source | Edge | Target |
+|-------|------|----------|--------|------|--------|
+| research | reference | yes | @gsd/core | PatternResearch | research |
+| name | string | yes | @gsd/core | — | — |
+| what | string | yes | @gsd/core | — | — |
+| when | string | no | @gsd/core | — | — |
+| example | string | no | @gsd/core | — | — |
+| anti | bool | no | @gsd/core | — | — |
+
+#### pitfall (pitfall)
+
+| Field | Type | Required | Source | Edge | Target |
+|-------|------|----------|--------|------|--------|
+| research | reference | yes | @gsd/core | PitfallResearch | research |
+| name | string | yes | @gsd/core | — | — |
+| goes_wrong | string | yes | @gsd/core | — | — |
+| why | string | yes | @gsd/core | — | — |
+| avoid | string | yes | @gsd/core | — | — |
+| warning_signs | string | no | @gsd/core | — | — |
+
+#### dont_hand_roll (dont_hand_roll)
+
+| Field | Type | Required | Source | Edge | Target |
+|-------|------|----------|--------|------|--------|
+| research | reference | yes | @gsd/core | DontHandRollResearch | research |
+| problem | string | yes | @gsd/core | — | — |
+| instead | string | yes | @gsd/core | — | — |
+| why | string | yes | @gsd/core | — | — |
+
+#### open_question (open_question)
+
+| Field | Type | Required | Source | Edge | Target |
+|-------|------|----------|--------|------|--------|
+| research | reference | yes | @gsd/core | OpenQuestionResearch | research |
+| question | string | yes | @gsd/core | — | — |
+| known | string | no | @gsd/core | — | — |
+| unclear | string | yes | @gsd/core | — | — |
+| recommendation | string | no | @gsd/core | — | — |
+| resolved_by | reference | no | @gsd/core | OpenQuestionResolvedBy | decision |
+
+#### source (source)
+
+| Field | Type | Required | Source | Edge | Target |
+|-------|------|----------|--------|------|--------|
+| research | reference | yes | @gsd/core | SourceResearch | research |
+| url | string | yes | @gsd/core | — | — |
+| tier | enum | yes | @gsd/core | — | — |
+| checked | string | no | @gsd/core | — | — |
+
+#### package_audit (package_audit)
+
+| Field | Type | Required | Source | Edge | Target |
+|-------|------|----------|--------|------|--------|
+| research | reference | yes | @gsd/core | PackageAuditResearch | research |
+| package | string | yes | @gsd/core | — | — |
+| registry | string | yes | @gsd/core | — | — |
+| legitimacy | enum | no | @gsd/core | — | — |
+
+#### plan (plan)
+
+| Field | Type | Required | Source | Edge | Target |
+|-------|------|----------|--------|------|--------|
+| phase | reference | no | @gsd/core | PlanPhase | phase |
+| type | enum | yes | @gsd/core | — | — |
+| depends_on | reference_list | no | @gsd/core | PlanDependsOn | plan |
+| files_modified | string_list | yes | @gsd/core | — | — |
+| files_deleted | string_list | no | @gsd/core | — | — |
+| coupling_justified | block_list | no | @gsd/core | — | — |
+| gap_closure | reference_list | no | @gsd/core | PlanGapClosure | — |
+| requirements | reference_list | no | @gsd/core | PlanRequirements | requirement |
+| wave0 | bool | no | @gsd/core | — | — |
+| agent_hint | string | no | @gsd/core | — | — |
+| estimate | block | no | @gsd/core | — | — |
+| objective | string | yes | @gsd/core | — | — |
+| purpose | string | no | @gsd/core | — | — |
+| output | string | no | @gsd/core | — | — |
+| context_refs | string_list | no | @gsd/core | — | — |
+| verification | string_list | no | @gsd/core | — | — |
+| success_criteria | string_list | no | @gsd/core | — | — |
+| slug | string | no | @gsd/core | — | — |
+| wave | integer | no | @gsd/core | — | — |
+| strict_wave | integer | no | @gsd/core | — | — |
+| autonomous | bool | no | @gsd/core | — | — |
+| status | enum | no | @gsd/core | — | — |
+| quick | bool | no | @gsd/core | — | — |
+| files_touched | string_list | no | @gsd/core | — | — |
+| estimate_slices | integer | no | @gsd/core | — | — |
+| estimate_error | block | no | @gsd/core | — | — |
+| context_pack | block | no | @gsd/core | — | — |
+
+#### task (task)
+
+| Field | Type | Required | Source | Edge | Target |
+|-------|------|----------|--------|------|--------|
+| plan | reference | yes | @gsd/core | TaskPlan | plan |
+| type | enum | yes | @gsd/core | — | — |
+| files | string_list | no | @gsd/core | — | — |
+| read_first | string_list | no | @gsd/core | — | — |
+| precondition | string | no | @gsd/core | — | — |
+| reversibility | block | no | @gsd/core | — | — |
+| action | string | yes | @gsd/core | — | — |
+| verify | block_list | no | @gsd/core | — | — |
+| verify_text | string | no | @gsd/core | — | — |
+| verify_human | string | no | @gsd/core | — | — |
+| acceptance | string_list | no | @gsd/core | — | — |
+| done | string | yes | @gsd/core | — | — |
+| verify_paths | string_list | no | @gsd/core | — | — |
+| status | enum | no | @gsd/core | — | — |
+
+#### checkpoint (checkpoint)
+
+| Field | Type | Required | Source | Edge | Target |
+|-------|------|----------|--------|------|--------|
+| plan | reference | yes | @gsd/core | CheckpointPlan | plan |
+| after | reference | no | @gsd/core | CheckpointAfter | task |
+| kind | enum | yes | @gsd/core | — | — |
+| gate | enum | no | @gsd/core | — | — |
+| what_built | string | no | @gsd/core | — | — |
+| how_to_verify | string | no | @gsd/core | — | — |
+| decision | string | no | @gsd/core | — | — |
+| options | block_list | no | @gsd/core | — | — |
+| auto_select | string | no | @gsd/core | — | — |
+| instructions | string | no | @gsd/core | — | — |
+| action | string | no | @gsd/core | — | — |
+| verification | string | no | @gsd/core | — | — |
+| resume_signal | string | yes | @gsd/core | — | — |
+| answer | block | no | @gsd/core | — | — |
+
+#### truth (truth)
+
+| Field | Type | Required | Source | Edge | Target |
+|-------|------|----------|--------|------|--------|
+| plan | reference | yes | @gsd/core | TruthPlan | plan |
+| text | string | yes | @gsd/core | — | — |
+| verification | enum | no | @gsd/core | — | — |
+
+#### artifact (artifact)
+
+| Field | Type | Required | Source | Edge | Target |
+|-------|------|----------|--------|------|--------|
+| plan | reference | yes | @gsd/core | ArtifactPlan | plan |
+| path | string | yes | @gsd/core | — | — |
+| provides | string | yes | @gsd/core | — | — |
+| min_lines | integer | no | @gsd/core | — | — |
+| exports | string_list | no | @gsd/core | — | — |
+| contains | string | no | @gsd/core | — | — |
+| state | enum | no | @gsd/core | — | — |
+
+#### key_link (key_link)
+
+| Field | Type | Required | Source | Edge | Target |
+|-------|------|----------|--------|------|--------|
+| plan | reference | yes | @gsd/core | KeyLinkPlan | plan |
+| from | string | yes | @gsd/core | — | — |
+| to | string | yes | @gsd/core | — | — |
+| via | string | yes | @gsd/core | — | — |
+| pattern | string | no | @gsd/core | — | — |
+| state | enum | no | @gsd/core | — | — |
+
+#### prohibition (prohibition)
+
+| Field | Type | Required | Source | Edge | Target |
+|-------|------|----------|--------|------|--------|
+| plan | reference | yes | @gsd/core | ProhibitionPlan | plan |
+| statement | string | yes | @gsd/core | — | — |
+| verification | enum | yes | @gsd/core | — | — |
+| test | string | no | @gsd/core | — | — |
+
+#### disposition (disposition)
+
+| Field | Type | Required | Source | Edge | Target |
+|-------|------|----------|--------|------|--------|
+| plan | reference | yes | @gsd/core | DispositionPlan | plan |
+| round | integer | yes | @gsd/core | — | — |
+| feedback | string | yes | @gsd/core | — | — |
+| outcome | enum | yes | @gsd/core | — | — |
+| reason | string | no | @gsd/core | — | — |
+| concern | reference | no | @gsd/core | DispositionConcern | review_concern |
+
+#### review (review)
+
+| Field | Type | Required | Source | Edge | Target |
+|-------|------|----------|--------|------|--------|
+| phase | reference | yes | @gsd/core | ReviewPhase | phase |
+| plans | reference_list | yes | @gsd/core | ReviewPlans | plan |
+| reviewers | block_list | no | @gsd/core | — | — |
+| lanes | block_list | no | @gsd/core | — | — |
+| coverage | block_list | no | @gsd/core | — | — |
+| consensus | string | no | @gsd/core | — | — |
+| strengths | string_list | no | @gsd/core | — | — |
+| divergent | string_list | no | @gsd/core | — | — |
+| reviewed_at | string | no | @gsd/core | — | — |
+| unchecked | block_list | no | @gsd/core | — | — |
+| open | block | no | @gsd/core | — | — |
+
+#### review_concern (review_concern)
+
+| Field | Type | Required | Source | Edge | Target |
+|-------|------|----------|--------|------|--------|
+| review | reference | yes | @gsd/core | ReviewConcernReview | review |
+| plan | reference | no | @gsd/core | ReviewConcernPlan | plan |
+| reviewers | string_list | no | @gsd/core | — | — |
+| severity | enum | yes | @gsd/core | — | — |
+| text | string | yes | @gsd/core | — | — |
+| actionable | bool | no | @gsd/core | — | — |
+| drift | bool | no | @gsd/core | — | — |
+| evidence | string_list | no | @gsd/core | — | — |
+| status | enum | no | @gsd/core | — | — |
+
+#### revision_conflict (revision_conflict)
+
+| Field | Type | Required | Source | Edge | Target |
+|-------|------|----------|--------|------|--------|
+| phase | reference | yes | @gsd/core | RevisionConflictPhase | phase |
+| plan | reference | yes | @gsd/core | RevisionConflictPlan | plan |
+| dimension | string | yes | @gsd/core | — | — |
+| property | string | yes | @gsd/core | — | — |
+| conflicts_with | string | yes | @gsd/core | — | — |
+| alternatives | string | no | @gsd/core | — | — |
+| raised | string | no | @gsd/core | — | — |
+| resolved | block | no | @gsd/core | — | — |
+| status | enum | no | @gsd/core | — | — |
+
+#### user_setup (user_setup)
+
+| Field | Type | Required | Source | Edge | Target |
+|-------|------|----------|--------|------|--------|
+| plan | reference | yes | @gsd/core | UserSetupPlan | plan |
+| service | string | yes | @gsd/core | — | — |
+| why | string | yes | @gsd/core | — | — |
+| env_vars | block_list | no | @gsd/core | — | — |
+| dashboard | block_list | no | @gsd/core | — | — |
+| local_dev | string_list | no | @gsd/core | — | — |
+| done | block | no | @gsd/core | — | — |
+
+#### plan_start (plan_start)
+
+| Field | Type | Required | Source | Edge | Target |
+|-------|------|----------|--------|------|--------|
+| plan | reference | yes | @gsd/core | PlanStartPlan | plan |
+| at | string | no | @gsd/core | — | — |
+| head | string | no | @gsd/core | — | — |
+
+#### summary (summary)
+
+| Field | Type | Required | Source | Edge | Target |
+|-------|------|----------|--------|------|--------|
+| plan | reference | yes | @gsd/core | SummaryPlan | plan |
+| status | enum | yes | @gsd/core | — | — |
+| one_liner | string | yes | @gsd/core | — | — |
+| subsystem | string | yes | @gsd/core | — | — |
+| tags | string_list | no | @gsd/core | — | — |
+| requires | block_list | no | @gsd/core | — | — |
+| provides | string_list | no | @gsd/core | — | — |
+| affects | string_list | no | @gsd/core | — | — |
+| tech_added | string_list | no | @gsd/core | — | — |
+| tech_patterns | string_list | no | @gsd/core | — | — |
+| key_decisions | reference_list | no | @gsd/core | SummaryKeyDecisions | decision |
+| patterns_established | string_list | no | @gsd/core | — | — |
+| requirements_completed | reference_list | yes | @gsd/core | SummaryRequirementsCompleted | requirement |
+| threat_flags | string_list | no | @gsd/core | — | — |
+| next_readiness | string | no | @gsd/core | — | — |
+| halted_because | string | no | @gsd/core | — | — |
+| started | string | no | @gsd/core | — | — |
+| completed | string | no | @gsd/core | — | — |
+| duration | string | no | @gsd/core | — | — |
+| actuals | block | no | @gsd/core | — | — |
+| files_created | string_list | no | @gsd/core | — | — |
+| files_modified | string_list | no | @gsd/core | — | — |
+
+#### deliverable (deliverable)
+
+| Field | Type | Required | Source | Edge | Target |
+|-------|------|----------|--------|------|--------|
+| summary | reference | yes | @gsd/core | DeliverableSummary | summary |
+| description | string | yes | @gsd/core | — | — |
+| requirement | reference | no | @gsd/core | DeliverableRequirement | requirement |
+| human_judgment | bool | yes | @gsd/core | — | — |
+| rationale | string | no | @gsd/core | — | — |
+| checks | block_list | no | @gsd/core | — | — |
+
+#### deviation (deviation)
+
+| Field | Type | Required | Source | Edge | Target |
+|-------|------|----------|--------|------|--------|
+| summary | reference | yes | @gsd/core | DeviationSummary | summary |
+| kind | enum | yes | @gsd/core | — | — |
+| rule | string | no | @gsd/core | — | — |
+| text | string | yes | @gsd/core | — | — |
+| files | string_list | no | @gsd/core | — | — |
+
+#### commit (commit)
+
+| Field | Type | Required | Source | Edge | Target |
+|-------|------|----------|--------|------|--------|
+| hash | string | no | @gsd/core | — | — |
+| task | reference | no | @gsd/core | CommitTask | task |
+| plan | reference | no | @gsd/core | CommitPlan | plan |
+| linked_by | enum | no | @gsd/core | — | — |
+| type | string | no | @gsd/core | — | — |
+| subject | string | no | @gsd/core | — | — |
+| at | string | no | @gsd/core | — | — |
+| files | string_list | no | @gsd/core | — | — |
+| created | string_list | no | @gsd/core | — | — |
+| insertions | integer | no | @gsd/core | — | — |
+| deletions | integer | no | @gsd/core | — | — |
+| descends_from | reference_list | no | @gsd/core | CommitDescendsFrom | commit |
+| items_changed | reference_list | no | @gsd/core | CommitItemsChanged | item |
+| waiver | block | no | @gsd/core | — | — |
+
+#### pause (pause)
+
+| Field | Type | Required | Source | Edge | Target |
+|-------|------|----------|--------|------|--------|
+| phase | reference | no | @gsd/core | PausePhase | phase |
+| plan | reference | no | @gsd/core | PausePlan | plan |
+| at | string | no | @gsd/core | — | — |
+| by | string | no | @gsd/core | — | — |
+| reason | string | yes | @gsd/core | — | — |
+| handoff | reference | no | @gsd/core | PauseHandoff | handoff |
+
+#### handoff (handoff)
+
+| Field | Type | Required | Source | Edge | Target |
+|-------|------|----------|--------|------|--------|
+| phase | reference | no | @gsd/core | HandoffPhase | phase |
+| task | reference | no | @gsd/core | HandoffTask | task |
+| state | enum | yes | @gsd/core | — | — |
+| current_state | string | yes | @gsd/core | — | — |
+| completed_work | block_list | no | @gsd/core | — | — |
+| remaining_work | string_list | no | @gsd/core | — | — |
+| decisions_made | reference_list | no | @gsd/core | HandoffDecisionsMade | decision |
+| blockers | reference_list | no | @gsd/core | HandoffBlockers | blocker |
+| context | string | no | @gsd/core | — | — |
+| next_action | string | yes | @gsd/core | — | — |
+
+#### blocker (blocker)
+
+| Field | Type | Required | Source | Edge | Target |
+|-------|------|----------|--------|------|--------|
+| text | string | yes | @gsd/core | — | — |
+| phase | reference | no | @gsd/core | BlockerPhase | phase |
+| plan | reference | no | @gsd/core | BlockerPlan | plan |
+| gate | reference | no | @gsd/core | BlockerGate | task |
+| raised | string | no | @gsd/core | — | — |
+| resolved | block | no | @gsd/core | — | — |
+
+#### quick_batch (quick_batch)
+
+| Field | Type | Required | Source | Edge | Target |
+|-------|------|----------|--------|------|--------|
+| items | reference_list | yes | @gsd/core | QuickBatchItems | plan |
+| base | string | no | @gsd/core | — | — |
+| created | string | no | @gsd/core | — | — |
+| status | enum | no | @gsd/core | — | — |
+| eligible | string_list | no | @gsd/core | — | — |
+
+#### verification (verification)
+
+| Field | Type | Required | Source | Edge | Target |
+|-------|------|----------|--------|------|--------|
+| phase | reference | yes | @gsd/core | VerificationPhase | phase |
+| deferred | block_list | no | @gsd/core | — | — |
+| status | enum | no | @gsd/core | — | — |
+| score | string | no | @gsd/core | — | — |
+| verified | string | no | @gsd/core | — | — |
+| covered_files | string_list | no | @gsd/core | — | — |
+| covered_digest | string | no | @gsd/core | — | — |
+| re_verification | block | no | @gsd/core | — | — |
+| anti_patterns | block_list | no | @gsd/core | — | — |
+| scan_partial | bool | no | @gsd/core | — | — |
+
+#### verify_gap (verify_gap)
+
+| Field | Type | Required | Source | Edge | Target |
+|-------|------|----------|--------|------|--------|
+| verification | reference | yes | @gsd/core | VerifyGapVerification | verification |
+| truth | reference | yes | @gsd/core | VerifyGapTruth | truth |
+| reason | string | yes | @gsd/core | — | — |
+| artifacts | block_list | no | @gsd/core | — | — |
+| missing | string_list | no | @gsd/core | — | — |
+| status | enum | no | @gsd/core | — | — |
+| closed_by | reference | no | @gsd/core | VerifyGapClosedBy | plan |
+
+#### override (override)
+
+| Field | Type | Required | Source | Edge | Target |
+|-------|------|----------|--------|------|--------|
+| verification | reference | yes | @gsd/core | OverrideVerification | verification |
+| truth | reference | yes | @gsd/core | OverrideTruth | truth |
+| accepts | string | no | @gsd/core | — | — |
+| reason | string | yes | @gsd/core | — | — |
+| by | string | no | @gsd/core | — | — |
+| at | date | no | @gsd/core | — | — |
+
+#### human_item (human_item)
+
+| Field | Type | Required | Source | Edge | Target |
+|-------|------|----------|--------|------|--------|
+| verification | reference | yes | @gsd/core | HumanItemVerification | verification |
+| test | string | yes | @gsd/core | — | — |
+| expected | string | yes | @gsd/core | — | — |
+| why_human | string | yes | @gsd/core | — | — |
+| uat | reference | no | @gsd/core | HumanItemUat | uat_test |
+
+#### uat_session (uat_session)
+
+| Field | Type | Required | Source | Edge | Target |
+|-------|------|----------|--------|------|--------|
+| phase | reference | yes | @gsd/core | UatSessionPhase | phase |
+| source | reference_list | yes | @gsd/core | UatSessionSource | summary |
+| started | string | no | @gsd/core | — | — |
+| status | enum | no | @gsd/core | — | — |
+| follow_ups | block_list | no | @gsd/core | — | — |
+| totals | block | no | @gsd/core | — | — |
+
+#### uat_test (uat_test)
+
+| Field | Type | Required | Source | Edge | Target |
+|-------|------|----------|--------|------|--------|
+| session | reference | yes | @gsd/core | UatTestSession | uat_session |
+| expected | string | yes | @gsd/core | — | — |
+| result | enum | no | @gsd/core | — | — |
+| source | enum | no | @gsd/core | — | — |
+| reported | string | no | @gsd/core | — | — |
+| severity | enum | no | @gsd/core | — | — |
+| reason | string | no | @gsd/core | — | — |
+| blocked_by | enum | no | @gsd/core | — | — |
+
+#### uat_gap (uat_gap)
+
+| Field | Type | Required | Source | Edge | Target |
+|-------|------|----------|--------|------|--------|
+| test | reference | yes | @gsd/core | UatGapTest | uat_test |
+| truth | string | yes | @gsd/core | — | — |
+| reason | string | no | @gsd/core | — | — |
+| severity | enum | no | @gsd/core | — | — |
+| root_cause | string | no | @gsd/core | — | — |
+| artifacts | block_list | no | @gsd/core | — | — |
+| missing | string_list | no | @gsd/core | — | — |
+| status | enum | no | @gsd/core | — | — |
+| resolved_by | reference | no | @gsd/core | UatGapResolvedBy | plan |
+| resolved_at | string | no | @gsd/core | — | — |
+
+#### validation (validation)
+
+| Field | Type | Required | Source | Edge | Target |
+|-------|------|----------|--------|------|--------|
+| phase | reference | yes | @gsd/core | ValidationPhase | phase |
+| context_pack | block | no | @gsd/core | — | — |
+| framework | string | no | @gsd/core | — | — |
+| config_file | string | no | @gsd/core | — | — |
+| quick_cmd | string | no | @gsd/core | — | — |
+| full_cmd | string | no | @gsd/core | — | — |
+| max_latency_s | integer | no | @gsd/core | — | — |
+| approval | block | no | @gsd/core | — | — |
+| status | enum | no | @gsd/core | — | — |
+| nyquist_compliant | bool | no | @gsd/core | — | — |
+| wave_0_complete | bool | no | @gsd/core | — | — |
+
+#### validation_row (validation_row)
+
+| Field | Type | Required | Source | Edge | Target |
+|-------|------|----------|--------|------|--------|
+| validation | reference | yes | @gsd/core | ValidationRowValidation | validation |
+| task | reference | yes | @gsd/core | ValidationRowTask | task |
+| requirement | reference | no | @gsd/core | ValidationRowRequirement | requirement |
+| test_type | enum | yes | @gsd/core | — | — |
+| command | string | no | @gsd/core | — | — |
+| file | string | no | @gsd/core | — | — |
+| wave | integer | no | @gsd/core | — | — |
+| file_exists | bool | no | @gsd/core | — | — |
+| status | enum | no | @gsd/core | — | — |
+
+#### wave0_item (wave0_item)
+
+| Field | Type | Required | Source | Edge | Target |
+|-------|------|----------|--------|------|--------|
+| validation | reference | yes | @gsd/core | Wave0ItemValidation | validation |
+| path | string | yes | @gsd/core | — | — |
+| for | reference | no | @gsd/core | Wave0ItemFor | requirement |
+| kind | enum | yes | @gsd/core | — | — |
+| done | bool | no | @gsd/core | — | — |
+
+#### manual_check (manual_check)
+
+| Field | Type | Required | Source | Edge | Target |
+|-------|------|----------|--------|------|--------|
+| validation | reference | yes | @gsd/core | ManualCheckValidation | validation |
+| behavior | string | yes | @gsd/core | — | — |
+| requirement | reference | no | @gsd/core | ManualCheckRequirement | requirement |
+| why_manual | string | yes | @gsd/core | — | — |
+| instructions | string | yes | @gsd/core | — | — |
+
+#### milestone_audit (milestone_audit)
+
+| Field | Type | Required | Source | Edge | Target |
+|-------|------|----------|--------|------|--------|
+| milestone | reference | yes | @gsd/core | MilestoneAuditMilestone | milestone |
+| tech_debt | block_list | no | @gsd/core | — | — |
+| integration | enum | no | @gsd/core | — | — |
+| debt_accepted | block | no | @gsd/core | — | — |
+| gaps | block_list | no | @gsd/core | — | — |
+| nyquist | block | no | @gsd/core | — | — |
+| status | enum | no | @gsd/core | — | — |
+
+#### broken_window (broken_window)
+
+| Field | Type | Required | Source | Edge | Target |
+|-------|------|----------|--------|------|--------|
+| kind | enum | yes | @gsd/core | — | — |
+| phase | reference | yes | @gsd/core | BrokenWindowPhase | phase |
+| file | string | no | @gsd/core | — | — |
+| line | integer | no | @gsd/core | — | — |
+| description | string | yes | @gsd/core | — | — |
+| waiver | block | no | @gsd/core | — | — |
+| fixed_at | string | no | @gsd/core | — | — |
+| refactor | reference | no | @gsd/core | BrokenWindowRefactor | refactor_proposal |
+| status | enum | no | @gsd/core | — | — |
+| milestone | reference | no | @gsd/core | BrokenWindowMilestone | milestone |
+| recorded_at | string | no | @gsd/core | — | — |
+
+#### refactor_proposal (refactor_proposal)
+
+| Field | Type | Required | Source | Edge | Target |
+|-------|------|----------|--------|------|--------|
+| phase | reference | yes | @gsd/core | RefactorProposalPhase | phase |
+| target_file | string | yes | @gsd/core | — | — |
+| target_function | string | yes | @gsd/core | — | — |
+| score | integer | no | @gsd/core | — | — |
+| baseline | integer | no | @gsd/core | — | — |
+| delta | integer | no | @gsd/core | — | — |
+| reasons | enum_list | no | @gsd/core | — | — |
+| candidates | block_list | no | @gsd/core | — | — |
+| disposition | block | no | @gsd/core | — | — |
+| status | enum | no | @gsd/core | — | — |
+
+### @specforge/checks (1 entities, 0 edges, 0 rules)
+
+**Entity kinds**: check_outcome
+
+**Contributes**: entities, collectors, settings, capabilities, checkers
+
+#### check_outcome (check_outcome)
+
+| Field | Type | Required | Source | Edge | Target |
+|-------|------|----------|--------|------|--------|
+| entity | string | no | @specforge/checks | — | — |
+| field | string | no | @specforge/checks | — | — |
+| item | integer | no | @specforge/checks | — | — |
+| checker | string | no | @specforge/checks | — | — |
+| status | enum | no | @specforge/checks | — | — |
+| outcome | string | no | @specforge/checks | — | — |
+| codes | string_list | no | @specforge/checks | — | — |
+| observed_at | string | no | @specforge/checks | — | — |
+| digest | string | no | @specforge/checks | — | — |
+
+### @code/core (9 entities, 11 edges, 0 rules)
+
+**Entity kinds**: test, test_run, item, package, coverage, api_item, static_finding, dependency, vulnerability
+
+**Contributes**: entities, edges, passes, codes
+
+#### test (test)
+
+| Field | Type | Required | Source | Edge | Target |
+|-------|------|----------|--------|------|--------|
+| package | string | no | @code/core | — | — |
+| file | string | no | @code/core | — | — |
+| suite | string_list | no | @code/core | — | — |
+| name | string | no | @code/core | — | — |
+| binary | string | no | @code/core | — | — |
+| status | enum | no | @code/core | — | — |
+| names | reference_list | no | @code/core | names | — |
+
+#### test_run (test_run)
+
+| Field | Type | Required | Source | Edge | Target |
+|-------|------|----------|--------|------|--------|
+| test | reference | no | @code/core | run_of | test |
+| status | enum | no | @code/core | — | — |
+| duration_ms | integer | no | @code/core | — | — |
+
+#### item (item)
+
+| Field | Type | Required | Source | Edge | Target |
+|-------|------|----------|--------|------|--------|
+| package | reference | no | @code/core | in_package | package |
+| file | string | no | @code/core | — | — |
+| kind | enum_list | no | @code/core | — | — |
+| visibility | enum | no | @code/core | — | — |
+| signature | string | no | @code/core | — | — |
+| doc | string | no | @code/core | — | — |
+| attrs | string_list | no | @code/core | — | — |
+| names | reference_list | no | @code/core | names | — |
+| test_id | reference | no | @code/core | runs_as | test |
+
+#### package (package)
+
+| Field | Type | Required | Source | Edge | Target |
+|-------|------|----------|--------|------|--------|
+| name | string | no | @code/core | — | — |
+| version | string | no | @code/core | — | — |
+| edition | string | no | @code/core | — | — |
+| rust_version | string | no | @code/core | — | — |
+| engines | string_list | no | @code/core | — | — |
+| features | string_list | no | @code/core | — | — |
+| targets | string_list | no | @code/core | — | — |
+| path | string | no | @code/core | — | — |
+| depends_on | reference_list | no | @code/core | uses_package | package |
+
+#### coverage (coverage)
+
+| Field | Type | Required | Source | Edge | Target |
+|-------|------|----------|--------|------|--------|
+| item | reference | no | @code/core | covers | item |
+| file | string | no | @code/core | — | — |
+| functions_found | integer | no | @code/core | — | — |
+| functions_hit | integer | no | @code/core | — | — |
+| lines_found | integer | no | @code/core | — | — |
+| lines_hit | integer | no | @code/core | — | — |
+| branches_found | integer | no | @code/core | — | — |
+| branches_hit | integer | no | @code/core | — | — |
+
+#### api_item (api_item)
+
+| Field | Type | Required | Source | Edge | Target |
+|-------|------|----------|--------|------|--------|
+| item | reference | no | @code/core | api_of | item |
+| path | string | no | @code/core | — | — |
+| kind | enum | no | @code/core | — | — |
+| visibility | enum | no | @code/core | — | — |
+| signature | string | no | @code/core | — | — |
+| tag | string | no | @code/core | — | — |
+| change | enum | no | @code/core | — | — |
+| accepted_signature | string | no | @code/core | — | — |
+| accepted_tag | string | no | @code/core | — | — |
+| accepted_visibility | enum | no | @code/core | — | — |
+
+#### static_finding (static_finding)
+
+| Field | Type | Required | Source | Edge | Target |
+|-------|------|----------|--------|------|--------|
+| tool | string | no | @code/core | — | — |
+| rule | string | no | @code/core | — | — |
+| level | enum | no | @code/core | — | — |
+| message | string | no | @code/core | — | — |
+| file | string | no | @code/core | — | — |
+| line | integer | no | @code/core | — | — |
+| item | reference | no | @code/core | found_in | item |
+| package | reference | no | @code/core | found_in_package | package |
+
+#### dependency (dependency)
+
+| Field | Type | Required | Source | Edge | Target |
+|-------|------|----------|--------|------|--------|
+| package | reference | no | @code/core | dependency_of | package |
+| purl | string | no | @code/core | — | — |
+| name | string | no | @code/core | — | — |
+| version | string | no | @code/core | — | — |
+| scope | enum | no | @code/core | — | — |
+| direct | bool | no | @code/core | — | — |
+
+#### vulnerability (vulnerability)
+
+| Field | Type | Required | Source | Edge | Target |
+|-------|------|----------|--------|------|--------|
+| package | reference | no | @code/core | affects | package |
+| osv_id | string | no | @code/core | — | — |
+| aliases | string_list | no | @code/core | — | — |
+| summary | string | no | @code/core | — | — |
+| purl | string_list | no | @code/core | — | — |
+| version | string_list | no | @code/core | — | — |
+| severity | enum | no | @code/core | — | — |
+
+### @rust/test (0 entities, 0 edges, 0 rules)
+
+**Contributes**: collectors, capabilities
+
+### @rust/source (0 entities, 0 edges, 0 rules)
+
+**Contributes**: collectors, capabilities
+
+### @rust/cargo (0 entities, 0 edges, 0 rules)
+
+**Contributes**: collectors, settings
 
 ## Summary
 
-- **4** extensions, **22** entity kinds, **56** edge types
-- **67** validation rules, **13** cross-extension edges, **5** enhancements
+- **6** extensions, **71** entity kinds, **128** edge types
+- **25** validation rules, **2** cross-extension edges, **0** enhancements

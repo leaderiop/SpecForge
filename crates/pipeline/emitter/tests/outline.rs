@@ -3,16 +3,18 @@ use specforge_emitter::outline::{
     DependencyDepth, OutlineDetail, OutlineFormat, OutlineOptions, export,
 };
 use specforge_protocol_types::ExtensionDeclaration;
+
+use crate::outline_owner::enhancer;
 use specforge_wasm::protocol::load_declaration;
 
 fn load_manifest(name: &str) -> ExtensionDeclaration {
     let ext_name = match name {
-        "product" => "@specforge/product",
-        "software" => "@specforge/software",
-        "governance" => "@specforge/governance",
-        "formal" => "@specforge/formal",
-        "testing" => "@specforge/testing",
-        "cargo-test" => "@specforge/cargo-test",
+        "gsd-core" => "@gsd/core",
+        "code-core" => "@code/core",
+        "checks" => "@specforge/checks",
+        "rust-test" => "@rust/test",
+        "rust-source" => "@rust/source",
+        "rust-cargo" => "@rust/cargo",
         _ => panic!("unknown extension: {}", name),
     };
     let runtime = wasm_runtime_for(&[ext_name]);
@@ -70,32 +72,29 @@ fn dependency<'a>(outline: &'a Value, from: &str, to: &str) -> Option<&'a Value>
         .find(|d| d["from"] == from && d["to"] == to)
 }
 
+/// `@gsd/core` and its peers: `@specforge/checks`, which it requires, and
+/// `@code/core`, which it may use and whose `item` kind its edges reach.
 fn load_all_manifests() -> Vec<ExtensionDeclaration> {
-    vec![
-        load_manifest("product"),
-        load_manifest("software"),
-        load_manifest("governance"),
-        load_manifest("formal"),
-    ]
+    ["gsd-core", "checks", "code-core"]
+        .map(load_manifest)
+        .to_vec()
 }
 
-/// The four builtins, whose peers are all optional (ADR 0280), and cargo-test, which requires testing.
+/// The three of [`load_all_manifests`] and `@rust/test` with its required
+/// peers: `@rust/source`, which requires `@rust/cargo`, so `@rust/test`
+/// reaches `@rust/cargo` only transitively.
 fn manifests_with_a_required_peer() -> Vec<ExtensionDeclaration> {
     let mut manifests = load_all_manifests();
-    manifests.extend([load_manifest("testing"), load_manifest("cargo-test")]);
+    manifests.extend(["rust-test", "rust-source", "rust-cargo"].map(load_manifest));
     manifests
 }
 
-/// The optional peers among the four builtins, `from -> to`.
-const OPTIONAL_PEERS: [&str; 7] = [
-    "@specforge/formal -> @specforge/governance",
-    "@specforge/formal -> @specforge/product",
-    "@specforge/formal -> @specforge/software",
-    "@specforge/governance -> @specforge/product",
-    "@specforge/governance -> @specforge/software",
-    "@specforge/software -> @specforge/governance",
-    "@specforge/software -> @specforge/product",
-];
+/// [`load_all_manifests`] and a fake that enhances `@gsd/core`'s `phase` and `requirement`.
+fn manifests_with_an_enhancer() -> Vec<ExtensionDeclaration> {
+    let mut manifests = load_all_manifests();
+    manifests.push(enhancer(&["phase", "requirement"]));
+    manifests
+}
 
 // --- Tracer bullet: empty manifests ---
 
@@ -111,24 +110,29 @@ fn empty_manifests_produce_empty_outline() {
 
 #[test]
 fn single_extension_maps_basic_metadata() {
-    let product = load_manifest("product");
-    let outline = outline_json(&[product]);
+    let gsd = load_manifest("gsd-core");
+    let outline = outline_json(&[gsd]);
 
     assert_eq!(outline["extensions"].as_array().unwrap().len(), 1);
     let ext = &outline["extensions"][0];
-    assert_eq!(ext["name"], "@specforge/product");
-    assert_eq!(ext["version"], "1.0.0");
-    assert_eq!(ext["entity_kinds"].as_array().unwrap().len(), 9);
-    assert_eq!(ext["edge_types"].as_array().unwrap().len(), 20);
+    assert_eq!(ext["name"], "@gsd/core");
+    assert_eq!(ext["version"], "1.1.0");
+    assert_eq!(ext["entity_kinds"].as_array().unwrap().len(), 61);
+    assert_eq!(ext["edge_types"].as_array().unwrap().len(), 117);
     assert_eq!(
         ext["contributes"],
         json!([
             "entities",
             "edges",
-            "shared_fields",
             "validation_rules",
             "surfaces",
-            "passes"
+            "collectors",
+            "passes",
+            "codes",
+            "settings",
+            "routes",
+            "capabilities",
+            "contexts"
         ])
     );
 }
@@ -139,21 +143,24 @@ fn an_outline_card_names_the_categories_its_extension_declares() {
     provider.handshake.name = "@acme/provider".to_string();
     provider.handshake.version = "1.0.0".to_string();
     provider.handshake.providers = true;
-    let outline = outline_json(&[load_manifest("testing"), load_manifest("product"), provider]);
+    let outline = outline_json(&[
+        load_manifest("checks"),
+        load_manifest("code-core"),
+        provider,
+    ]);
     assert_eq!(
-        card(&outline, "@specforge/testing")["contributes"],
-        json!(["enhancements", "validation_rules", "passes"])
-    );
-    assert_eq!(
-        card(&outline, "@specforge/product")["contributes"],
+        card(&outline, "@specforge/checks")["contributes"],
         json!([
             "entities",
-            "edges",
-            "shared_fields",
-            "validation_rules",
-            "surfaces",
-            "passes"
+            "collectors",
+            "settings",
+            "capabilities",
+            "checkers"
         ])
+    );
+    assert_eq!(
+        card(&outline, "@code/core")["contributes"],
+        json!(["entities", "edges", "passes", "codes"])
     );
     assert_eq!(
         card(&outline, "@acme/provider")["contributes"],
@@ -168,38 +175,38 @@ fn peer_dependencies_mapped_to_outline_dependencies() {
     let manifests = load_all_manifests();
     let outline = outline_json(&manifests);
 
-    // software→product, governance→software, formal→software (3 direct deps, no reverse)
-    assert!(outline["dependencies"].as_array().unwrap().len() >= 3);
+    // gsd→checks and gsd→code (2 direct deps, no reverse)
+    assert!(outline["dependencies"].as_array().unwrap().len() >= 2);
 
-    let sw_to_prod = dependency(&outline, "@specforge/software", "@specforge/product");
-    assert!(sw_to_prod.is_some(), "software→product dependency expected");
-    assert_eq!(sw_to_prod.unwrap()["version"], "^1.0");
+    let gsd_to_checks = dependency(&outline, "@gsd/core", "@specforge/checks");
+    assert!(gsd_to_checks.is_some(), "gsd→checks dependency expected");
+    assert_eq!(gsd_to_checks.unwrap()["version"], "^1.0");
 }
 
 // --- Entity enhancements ---
 
 #[test]
 fn entity_enhancements_detected() {
-    let manifests = load_all_manifests();
+    let manifests = manifests_with_an_enhancer();
     let outline = outline_json(&manifests);
 
-    // software enhances product's module and milestone
-    let sw_enhances: Vec<_> = outline["enhancements"]
+    // the enhancer enhances gsd's phase and requirement
+    let enhances: Vec<_> = outline["enhancements"]
         .as_array()
         .unwrap()
         .iter()
-        .filter(|e| e["enhancer"] == "@specforge/software")
+        .filter(|e| e["enhancer"] == "@test/enhancer")
         .collect();
     assert!(
-        sw_enhances.len() >= 2,
-        "software should enhance at least 2 kinds, got: {:?}",
-        sw_enhances
+        enhances.len() >= 2,
+        "the enhancer should enhance at least 2 kinds, got: {:?}",
+        enhances
     );
 
-    let module_enh = sw_enhances.iter().find(|e| e["target_kind"] == "module");
-    assert!(module_enh.is_some(), "software should enhance module");
-    assert_eq!(module_enh.unwrap()["owner"], "@specforge/product");
-    assert!(module_enh.unwrap()["field_count"].as_u64().unwrap() > 0);
+    let phase_enh = enhances.iter().find(|e| e["target_kind"] == "phase");
+    assert!(phase_enh.is_some(), "the enhancer should enhance phase");
+    assert_eq!(phase_enh.unwrap()["owner"], "@gsd/core");
+    assert!(phase_enh.unwrap()["field_count"].as_u64().unwrap() > 0);
 }
 
 // --- Cross-extension edges ---
@@ -209,16 +216,16 @@ fn cross_extension_edges_detected() {
     let manifests = load_all_manifests();
     let outline = outline_json(&manifests);
 
-    // governance has edges targeting product kinds (e.g., DecisionAffectsFeature)
-    let gov_cross: Vec<_> = outline["cross_edges"]
+    // gsd has edges targeting code's item kind (e.g., RequirementSatisfiedBy)
+    let gsd_cross: Vec<_> = outline["cross_edges"]
         .as_array()
         .unwrap()
         .iter()
-        .filter(|e| e["owner_extension"] == "@specforge/governance")
+        .filter(|e| e["owner_extension"] == "@gsd/core" && e["target_extension"] == "@code/core")
         .collect();
     assert!(
-        !gov_cross.is_empty(),
-        "governance should have cross-extension edges to product"
+        !gsd_cross.is_empty(),
+        "gsd should have cross-extension edges to code"
     );
 }
 
@@ -226,15 +233,15 @@ fn cross_extension_edges_detected() {
 
 #[test]
 fn validation_rules_mapped() {
-    let product = load_manifest("product");
-    let outline = outline_json(&[product]);
+    let gsd = load_manifest("gsd-core");
+    let outline = outline_json(&[gsd]);
 
     let rules = outline["extensions"][0]["validation_rules"]
         .as_array()
         .unwrap();
     assert!(
-        rules.len() >= 17,
-        "product should have at least 17 validation rules, got {}",
+        rules.len() >= 25,
+        "gsd should have at least 25 validation rules, got {}",
         rules.len()
     );
 }
@@ -243,8 +250,8 @@ fn validation_rules_mapped() {
 
 #[test]
 fn surface_counts_mapped() {
-    let product = load_manifest("product");
-    let outline = outline_json(&[product]);
+    let gsd = load_manifest("gsd-core");
+    let outline = outline_json(&[gsd]);
 
     // Surface counts are populated from the manifest and serialized.
     let counts = &outline["extensions"][0]["surface_counts"];
@@ -257,23 +264,23 @@ fn surface_counts_mapped() {
 
 #[test]
 fn entity_kind_enhanced_by_populated() {
-    let manifests = load_all_manifests();
+    let manifests = manifests_with_an_enhancer();
     let outline = outline_json(&manifests);
 
-    // product's module entity should show enhanced_by software
-    let product_ext = card(&outline, "@specforge/product");
-    let module_kind = product_ext["entity_kinds"]
+    // gsd's phase entity should show enhanced_by the enhancer
+    let gsd_ext = card(&outline, "@gsd/core");
+    let phase_kind = gsd_ext["entity_kinds"]
         .as_array()
         .unwrap()
         .iter()
-        .find(|k| k["keyword"] == "module")
+        .find(|k| k["keyword"] == "phase")
         .unwrap();
-    let enhanced_by = module_kind["enhanced_by"].as_array().unwrap();
+    let enhanced_by = phase_kind["enhanced_by"].as_array().unwrap();
     assert!(
         !enhanced_by.is_empty(),
-        "module should be enhanced by software"
+        "phase should be enhanced by the enhancer"
     );
-    assert_eq!(enhanced_by[0]["source_extension"], "@specforge/software");
+    assert_eq!(enhanced_by[0]["source_extension"], "@test/enhancer");
 }
 
 // ==========================================================================
@@ -295,8 +302,8 @@ fn markdown_keys_contains_overview_and_extensions() {
     assert!(output.contains("## Overview"));
     assert!(output.contains("## Dependencies"));
     assert!(output.contains("## Extensions"));
-    assert!(output.contains("@specforge/product"));
-    assert!(output.contains("@specforge/software"));
+    assert!(output.contains("@gsd/core"));
+    assert!(output.contains("@code/core"));
     assert!(output.contains("**Entity kinds**:"));
     assert!(output.contains("**Contributes**:"));
 }
@@ -331,7 +338,7 @@ fn markdown_all_contains_field_tables() {
 
 #[test]
 fn markdown_shows_enhancements() {
-    let manifests = load_all_manifests();
+    let manifests = manifests_with_an_enhancer();
     let opts = OutlineOptions {
         format: OutlineFormat::Markdown,
         detail: OutlineDetail::Keys,
@@ -360,10 +367,7 @@ fn mermaid_produces_flowchart_tb_with_subgraphs() {
     );
     assert!(output.contains("subgraph"), "should use subgraph cards");
     assert!(output.contains("end"), "subgraphs should be closed");
-    assert!(
-        output.contains("@specforge/product"),
-        "should show extension names"
-    );
+    assert!(output.contains("@gsd/core"), "should show extension names");
     assert!(output.contains("-->|"), "should have dependency edges");
     assert!(
         output.contains("classDef"),
@@ -381,8 +385,8 @@ fn mermaid_all_includes_entity_names() {
     };
     let output = drawn(&manifests, opts);
     // detail=all should include entity keyword names in labels
-    assert!(output.contains("feature"));
-    assert!(output.contains("behavior"));
+    assert!(output.contains("requirement"));
+    assert!(output.contains("milestone"));
 }
 
 // --- DOT ---
@@ -398,9 +402,9 @@ fn dot_produces_digraph() {
     let output = drawn(&manifests, opts);
     assert!(output.contains("digraph extensions"));
     assert!(output.contains("rankdir=TB"));
-    assert!(output.contains("specforge_product"));
-    assert!(output.contains("#2ecc71")); // product color
-    assert!(output.contains("#4a90d9")); // software color
+    assert!(output.contains("gsd_core"));
+    // No builtin declares a theme_color: every card takes the fallback grey.
+    assert!(output.contains("fillcolor=\"#95a5a6\""));
     assert!(output.contains("-> ")); // edge
 }
 
@@ -435,7 +439,7 @@ fn json_keys_valid_and_contains_extensions() {
     let output = drawn(&manifests, opts);
     let parsed: serde_json::Value = serde_json::from_str(&output).expect("JSON should be valid");
     let extensions = parsed["extensions"].as_array().unwrap();
-    assert_eq!(extensions.len(), 4);
+    assert_eq!(extensions.len(), 3);
     // Keys level should have entity_kinds with names but no field details
     assert!(extensions[0]["entity_kinds"].is_array());
 }
@@ -468,8 +472,8 @@ fn json_all_contains_full_field_detail() {
     let parsed: serde_json::Value = serde_json::from_str(&output).expect("JSON should be valid");
     let extensions = parsed["extensions"].as_array().unwrap();
     // All level should have full entity_kinds with fields
-    let product = &extensions[0];
-    let first_kind = &product["entity_kinds"][0];
+    let gsd = &extensions[0];
+    let first_kind = &gsd["entity_kinds"][0];
     assert!(first_kind["fields"].is_array());
 }
 
@@ -540,7 +544,7 @@ fn field_required_flag_populated_from_manifest() {
     let outline = outline_json(&manifests);
 
     // Find an extension with entity kinds that have fields with required=true
-    // (product's feature entity has "name" which is required in the manifest)
+    // (gsd's requirement entity has "text" which is required in the manifest)
     let has_required_field = outline["extensions"].as_array().unwrap().iter().any(|ext| {
         ext["entity_kinds"].as_array().unwrap().iter().any(|kind| {
             kind["fields"]
@@ -560,8 +564,8 @@ fn field_required_flag_populated_from_manifest() {
 
 #[test]
 fn validation_rule_check_category_populated() {
-    let product = load_manifest("product");
-    let outline = outline_json(&[product]);
+    let gsd = load_manifest("gsd-core");
+    let outline = outline_json(&[gsd]);
 
     let rules = outline["extensions"][0]["validation_rules"]
         .as_array()
@@ -573,7 +577,7 @@ fn validation_rule_check_category_populated() {
             .all(|r| !r["check"].as_str().unwrap().is_empty()),
         "all validation rules should have a check category"
     );
-    // Product manifest has rules with different check types
+    // gsd's manifest has rules with different check types
     assert!(
         rules.len() >= 2,
         "should have multiple check categories, got: {:?}",
@@ -585,7 +589,8 @@ fn validation_rule_check_category_populated() {
 
 #[test]
 fn shared_fields_mapped_from_manifest() {
-    let manifests = load_all_manifests();
+    // No builtin declares a shared field: the enhancer fake declares one.
+    let manifests = manifests_with_an_enhancer();
     let outline = outline_json(&manifests);
 
     // Each extension serializes its shared fields (possibly none), each
@@ -596,6 +601,10 @@ fn shared_fields_mapped_from_manifest() {
             assert!(!sf["field_type"].as_str().unwrap().is_empty());
         }
     }
+    assert_eq!(
+        card(&outline, "@test/enhancer")["shared_fields"],
+        json!([{"name": "owner", "field_type": "string", "required": true}])
+    );
 }
 
 // --- 6.6: collector counts ---
@@ -643,7 +652,7 @@ fn markdown_keys_shows_validation_rule_codes() {
         ..Default::default()
     };
     let output = drawn(&manifests, opts);
-    // Should show rule codes at keys level, e.g., "E007" or "W041"
+    // Should show rule codes at keys level, e.g., "gsd/E107"
     assert!(
         output.contains("**Validation rules**:"),
         "keys level should show validation rule details"
@@ -692,14 +701,15 @@ fn markdown_keys_has_summary_footer() {
 
 #[test]
 fn mermaid_differentiates_required_and_enhancement_edges() {
-    let manifests = manifests_with_a_required_peer();
+    let mut manifests = manifests_with_a_required_peer();
+    manifests.push(enhancer(&["phase", "requirement"]));
     let opts = OutlineOptions {
         format: OutlineFormat::Mermaid,
         detail: OutlineDetail::Keys,
         ..Default::default()
     };
     let output = drawn(&manifests, opts);
-    // Two distinct edge types rendered: cargo-test's required peer and the enhancements.
+    // Two distinct edge types rendered: the required peers and the enhancements.
     assert!(
         output.contains("-->|"),
         "should have solid dependency edges"
@@ -720,112 +730,102 @@ fn mermaid_differentiates_required_and_enhancement_edges() {
 // ==========================================================================
 
 #[test]
-fn product_is_standalone_root_with_zero_deps() {
+fn checks_is_a_standalone_root_with_zero_deps() {
     let manifests = load_all_manifests();
     let outline = outline_json(&manifests);
 
-    let product_deps: Vec<_> = outline["dependencies"]
+    let checks_deps: Vec<_> = outline["dependencies"]
         .as_array()
         .unwrap()
         .iter()
-        .filter(|d| d["from"] == "@specforge/product")
+        .filter(|d| d["from"] == "@specforge/checks")
         .collect();
     assert!(
-        product_deps.is_empty(),
-        "product is the root — zero deps, got: {:?}",
-        product_deps.iter().map(|d| &d["to"]).collect::<Vec<_>>()
+        checks_deps.is_empty(),
+        "checks is a root — zero deps, got: {:?}",
+        checks_deps.iter().map(|d| &d["to"]).collect::<Vec<_>>()
     );
 }
 
 #[test]
-fn governance_has_two_direct_deps() {
+fn gsd_has_two_direct_deps() {
     let manifests = load_all_manifests();
     let outline = outline_json(&manifests);
 
-    let gov_direct: Vec<_> = outline["dependencies"]
+    let gsd_direct: Vec<_> = outline["dependencies"]
         .as_array()
         .unwrap()
         .iter()
-        .filter(|d| d["from"] == "@specforge/governance" && d["kind"] == "direct")
+        .filter(|d| d["from"] == "@gsd/core" && d["kind"] == "direct")
         .collect();
     assert_eq!(
-        gov_direct.len(),
+        gsd_direct.len(),
         2,
-        "governance should have two direct deps, both optional"
+        "gsd should have two direct deps, one required and one optional"
     );
-    let sw = gov_direct
+    let checks = gsd_direct
         .iter()
-        .find(|d| d["to"] == "@specforge/software")
+        .find(|d| d["to"] == "@specforge/checks")
         .unwrap();
-    // Governance works without software; its behavior links are optional.
-    assert_eq!(
-        sw["optional"], true,
-        "governance→software should be optional"
-    );
-    let prod = gov_direct
-        .iter()
-        .find(|d| d["to"] == "@specforge/product")
-        .unwrap();
-    assert_eq!(
-        prod["optional"], true,
-        "governance→product should be optional"
-    );
+    assert_eq!(checks["optional"], false, "gsd→checks should be required");
+    let code = gsd_direct.iter().find(|d| d["to"] == "@code/core").unwrap();
+    assert_eq!(code["optional"], true, "gsd→code should be optional");
 }
 
 #[test]
-fn governance_to_product_is_direct_optional() {
+fn gsd_to_code_is_direct_optional() {
     let manifests = load_all_manifests();
     let outline = outline_json(&manifests);
 
-    let gov_to_prod = dependency(&outline, "@specforge/governance", "@specforge/product");
+    let gsd_to_code = dependency(&outline, "@gsd/core", "@code/core");
     assert!(
-        gov_to_prod.is_some(),
-        "governance → product should exist as direct dep"
+        gsd_to_code.is_some(),
+        "gsd → code should exist as direct dep"
     );
     assert_eq!(
-        gov_to_prod.unwrap()["kind"],
+        gsd_to_code.unwrap()["kind"],
         "direct",
-        "governance → product should be direct (optional peer dep)"
+        "gsd → code should be direct (optional peer dep)"
     );
 }
 
 #[test]
-fn governance_product_direct_is_optional() {
+fn gsd_code_direct_is_optional() {
     let manifests = load_all_manifests();
     let outline = outline_json(&manifests);
 
-    let gov_to_prod = dependency(&outline, "@specforge/governance", "@specforge/product")
-        .expect("governance → product dep should exist");
+    let gsd_to_code =
+        dependency(&outline, "@gsd/core", "@code/core").expect("gsd → code dep should exist");
     assert_eq!(
-        gov_to_prod["kind"], "direct",
-        "governance → product is a direct optional peer dependency"
+        gsd_to_code["kind"], "direct",
+        "gsd → code is a direct optional peer dependency"
     );
     assert_eq!(
-        gov_to_prod["optional"], true,
-        "governance → product should be optional"
+        gsd_to_code["optional"], true,
+        "gsd → code should be optional"
     );
 }
 
 #[test]
-fn formal_to_product_transitive_computed() {
-    let manifests = load_all_manifests();
+fn rust_test_to_cargo_transitive_computed() {
+    let manifests = manifests_with_a_required_peer();
     let outline = outline_json(&manifests);
 
-    let formal_to_prod = dependency(&outline, "@specforge/formal", "@specforge/product");
+    let test_to_cargo = dependency(&outline, "@rust/test", "@rust/cargo");
     assert!(
-        formal_to_prod.is_some(),
-        "formal → product should exist as transitive dep (via formal → software → product)"
+        test_to_cargo.is_some(),
+        "rust/test → rust/cargo should exist as transitive dep (via rust/test → rust/source → rust/cargo)"
     );
     assert_ne!(
-        formal_to_prod.unwrap()["kind"],
+        test_to_cargo.unwrap()["kind"],
         "direct",
-        "formal → product should be transitive"
+        "rust/test → rust/cargo should be transitive"
     );
 }
 
 #[test]
 fn no_reverse_dependencies_in_dag() {
-    let manifests = load_all_manifests();
+    let manifests = manifests_with_a_required_peer();
     let outline = outline_json(&manifests);
 
     // Optional peers may close a cycle; only a required one is E027.
@@ -842,7 +842,7 @@ fn no_reverse_dependencies_in_dag() {
 
 #[test]
 fn deps_direct_filters_out_transitive() {
-    let manifests = load_all_manifests();
+    let manifests = manifests_with_a_required_peer();
 
     let filtered = json_with(&manifests, DependencyDepth::Direct);
     let filtered = filtered["dependencies"].as_array().unwrap();
@@ -850,27 +850,27 @@ fn deps_direct_filters_out_transitive() {
         filtered.iter().all(|d| d["kind"] == "direct"),
         "direct mode should only contain direct deps"
     );
-    // governance → product SHOULD appear in direct mode (it's an optional direct dep now)
+    // gsd → code SHOULD appear in direct mode (it's an optional direct dep)
     assert!(
         filtered
             .iter()
-            .any(|d| d["from"] == "@specforge/governance" && d["to"] == "@specforge/product"),
-        "direct governance→product should appear in direct mode"
+            .any(|d| d["from"] == "@gsd/core" && d["to"] == "@code/core"),
+        "direct gsd→code should appear in direct mode"
     );
 }
 
 #[test]
 fn deps_effective_shows_used_transitive() {
-    let manifests = load_all_manifests();
+    let manifests = manifests_with_a_required_peer();
 
     let filtered = json_with(&manifests, DependencyDepth::Effective);
     let filtered = filtered["dependencies"].as_array().unwrap();
-    // governance → product SHOULD appear (effective)
+    // gsd → code SHOULD appear (effective)
     assert!(
         filtered
             .iter()
-            .any(|d| d["from"] == "@specforge/governance" && d["to"] == "@specforge/product"),
-        "effective governance→product should appear in effective mode"
+            .any(|d| d["from"] == "@gsd/core" && d["to"] == "@code/core"),
+        "effective gsd→code should appear in effective mode"
     );
     // No pure transitive deps should appear
     assert!(
@@ -881,7 +881,7 @@ fn deps_effective_shows_used_transitive() {
 
 #[test]
 fn deps_full_shows_everything() {
-    let manifests = load_all_manifests();
+    let manifests = manifests_with_a_required_peer();
 
     let filtered = json_with(&manifests, DependencyDepth::Full);
     let filtered = filtered["dependencies"].as_array().unwrap();
@@ -895,7 +895,7 @@ fn deps_full_shows_everything() {
 
 #[specforge_test_macros::test(requirement = "FEATURE-027")]
 fn the_json_outline_lists_the_dependencies_deps_selects() {
-    let manifests = load_all_manifests();
+    let manifests = manifests_with_a_required_peer();
     let kinds = |deps| -> Vec<String> {
         json_with(&manifests, deps)["dependencies"]
             .as_array()
@@ -929,9 +929,9 @@ fn mermaid_card_has_stats_divider_keywords() {
         output.contains("\u{2500}\u{2500}\u{2500}"),
         "card should have unicode divider"
     );
-    // Entity keywords (product has "journey")
+    // Entity keywords (gsd has "milestone")
     assert!(
-        output.contains("journey"),
+        output.contains("milestone"),
         "card should contain entity keywords"
     );
     // Italic extras
@@ -979,12 +979,12 @@ fn json_dependencies_include_optional_field() {
         })
         .collect();
     optional_deps.sort();
-    assert_eq!(optional_deps, OPTIONAL_PEERS);
+    assert_eq!(optional_deps, ["@gsd/core -> @code/core"]);
 }
 
 #[test]
 fn mermaid_renders_enhancement_edges() {
-    let manifests = load_all_manifests();
+    let manifests = manifests_with_an_enhancer();
     let opts = OutlineOptions {
         format: OutlineFormat::Mermaid,
         detail: OutlineDetail::Keys,
@@ -999,7 +999,7 @@ fn mermaid_renders_enhancement_edges() {
 
 #[specforge_test_macros::test(requirement = "FEATURE-006")]
 fn transitive_dependencies_are_the_same_on_every_run() {
-    let manifests = load_all_manifests();
+    let manifests = manifests_with_a_required_peer();
     let options = OutlineOptions {
         format: OutlineFormat::Json,
         detail: OutlineDetail::Keys,
@@ -1065,7 +1065,7 @@ fn a_pipe_in_a_version_stays_in_its_markdown_cell() {
 
 #[specforge_test_macros::test(requirement = "FEATURE-027")]
 fn outline_of_the_builtins_in_every_format() {
-    let manifests = load_all_manifests();
+    let manifests = manifests_with_a_required_peer();
     for (format, name) in [
         (OutlineFormat::Markdown, "markdown"),
         (OutlineFormat::Mermaid, "mermaid"),
@@ -1082,9 +1082,9 @@ fn outline_of_the_builtins_in_every_format() {
 
 #[specforge_test_macros::test(requirement = "FEATURE-027")]
 fn outline_rendering_contract() {
-    // declarations_loaded: the four builtins load.
+    // declarations_loaded: the three builtins load.
     let manifests = load_all_manifests();
-    assert_eq!(manifests.len(), 4);
+    assert_eq!(manifests.len(), 3);
     let render_as = |declarations: &[ExtensionDeclaration], format, deps| {
         drawn(
             declarations,
