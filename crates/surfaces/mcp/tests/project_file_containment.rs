@@ -217,14 +217,17 @@ fn read_views_read_no_report_through_a_symlink_that_leaves_the_project() {
     link(&report, &project.path().join("specforge-report.json"));
     let mut server = serve(project.path());
 
+    let reply = call_tool(&mut server, "specforge.analyze", json!({}));
+    assert_refused(&reply, None);
+    assert!(reply.to_string().contains("E045"), "{reply}");
+    // The coverage view, inspect and the review prompt read the standings, not
+    // the report (ADR 0394 D5): they answer, and nothing of the outside shows.
     for (name, arguments) in [
         ("specforge.coverage", json!({})),
         ("specforge.inspect", json!({"entity_id": "alpha"})),
-        ("specforge.analyze", json!({})),
     ] {
         let reply = call_tool(&mut server, name, arguments);
-        assert_refused(&reply, None);
-        assert!(reply.to_string().contains("E045"), "{name}: {reply}");
+        assert_ne!(reply["result"]["isError"], true, "{name}: {reply}");
         assert!(
             !reply.to_string().contains("OUTSIDE-TEST"),
             "{name}: {reply}"
@@ -235,11 +238,8 @@ fn read_views_read_no_report_through_a_symlink_that_leaves_the_project() {
         "prompts/get",
         json!({"name": "specforge://prompts/review", "arguments": {}}),
     );
-    assert_eq!(reply["error"]["data"]["code"], "invalid_input", "{reply}");
-    assert_eq!(
-        reply["error"]["data"]["diagnostic"]["code"], "E045",
-        "{reply}"
-    );
+    assert!(reply.get("error").is_none(), "{reply}");
+    assert!(!reply.to_string().contains("OUTSIDE-TEST"), "{reply}");
 }
 
 /// R3: a `test_results` that resolves outside the project, in every spelling.

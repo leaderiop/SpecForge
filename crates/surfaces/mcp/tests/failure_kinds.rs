@@ -56,18 +56,11 @@ fn refusal(served: &mut Served, tool: &str, arguments: Value) -> (String, String
 
 /// Every tool that reads the recorded report, with arguments that reach it.
 fn report_readers() -> Vec<(&'static str, Value)> {
-    // `specforge.stats` counts from the standings and reads no report (ADR 0394 D5).
-    vec![
-        ("specforge.coverage", json!({})),
-        ("specforge.inspect", json!({"entity_id": "alpha"})),
-        (
-            "specforge.query",
-            json!({"entity_id": "alpha", "include_coverage": true}),
-        ),
-        // `specforge.trace`'s plan check reads no report: tools_core
-        // `a_report_the_plan_check_does_not_read_fails_no_plan`.
-        ("specforge.analyze", json!({})),
-    ]
+    // `specforge.stats`, `specforge.coverage`, `specforge.inspect` and
+    // `specforge.query` read the standings and no report (ADR 0394 D5);
+    // `specforge.trace`'s plan check reads none either: tools_core
+    // `a_report_the_plan_check_does_not_read_fails_no_plan`.
+    vec![("specforge.analyze", json!({}))]
 }
 
 #[test]
@@ -83,12 +76,9 @@ fn an_unparsable_report_refuses_every_view() {
             "{tool}"
         );
     }
-    // The review prompt reads the coverage view; the trace prompt reads the
-    // standings, not the report.
+    // The review and trace prompts read the standings, not the report.
     let reply = get_prompt(&mut served, "specforge://prompts/review", json!({}));
-    let data = &reply["error"]["data"];
-    assert_eq!(data["code"], "schema_mismatch", "{reply}");
-    assert_eq!(data["diagnostic"]["code"], "E045", "{reply}");
+    assert!(reply.get("error").is_none(), "{reply}");
 }
 
 #[cfg(unix)]

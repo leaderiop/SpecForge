@@ -44,9 +44,8 @@ fn a_detached_project_asks_no_disk_for_its_report() {
     let disk = MemoryDisk::new().with_file("/specforge-report.json", b"{");
     assert!(
         CompiledProject::detached()
-            .recorded(&disk)
+            .test_report(&disk)
             .unwrap()
-            .report
             .is_none()
     );
     assert!(disk.asked().is_empty());

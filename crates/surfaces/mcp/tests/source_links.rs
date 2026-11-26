@@ -233,7 +233,7 @@ fn a_hard_linked_source_that_is_a_valid_spec_enters_no_graph() {
 /// A hard-linked recorded report steers no coverage verdict.
 #[cfg(unix)]
 #[specforge_test_macros::test(requirement = "INVARIANT-066")]
-fn a_hard_linked_recorded_report_steers_no_coverage_verdict() {
+fn a_hard_linked_recorded_report_is_refused() {
     let (_scene, project, outside) = scene();
     fs::write(
         outside.join("r.json"),
@@ -246,7 +246,7 @@ fn a_hard_linked_recorded_report_steers_no_coverage_verdict() {
     )
     .unwrap();
     let mut server = serve(&project);
-    let reply = call_tool(&mut server, "specforge.coverage", json!({})).to_string();
+    let reply = call_tool(&mut server, "specforge.analyze", json!({})).to_string();
     assert!(reply.contains("E045"), "{reply}");
     assert_nothing_of(&reply, &["OUTSIDE-TEST"]);
 }

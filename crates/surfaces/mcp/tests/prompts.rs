@@ -519,7 +519,7 @@ fn review_coverage_matches_the_coverage_tool() {
     );
     let parsed: Value = serde_json::from_str(&prompt_text(&resp)).unwrap();
     let alpha = &parsed["coverage_summary"][0];
-    assert_eq!(alpha["status"], "covered", "{parsed}");
+    assert_eq!(alpha["status"], "uncovered", "{parsed}"); // ADR 0394 D5
 }
 
 // --- The Prompt spec pipeline (serve_mcp_prompt) ---

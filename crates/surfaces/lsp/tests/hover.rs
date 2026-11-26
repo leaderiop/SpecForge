@@ -313,9 +313,10 @@ fn hover_shows_each_coverage_case() {
             "doc": {"tests": []}
         }}"#,
     );
+    // A passing or failing test proves nothing on the host (ADR 0394 D5).
     let rows = [
-        ("done", Some("**Coverage** · `covered`")),
-        ("half", Some("**Coverage** · `partial`")),
+        ("done", Some("**Coverage** · `uncovered`")),
+        ("half", Some("**Coverage** · `uncovered`")),
         (
             "U",
             Some("**Coverage** · `exempt` · it owes none (a union or an exempting field)"),
@@ -339,29 +340,18 @@ fn hover_shows_each_coverage_case() {
         let state = project.state();
         let facts = specforge_ops::read::inspect::inspect(&state.view(), id).unwrap();
         if let Some(expected) = expected {
-            let status = specforge_ops::read::coverage::STATUS.name_of(
-                specforge_ops::read::inspect::coverage(&state.view(), &facts)
-                    .unwrap()
-                    .status,
-            );
+            let status = specforge_ops::read::coverage::STATUS
+                .name_of(specforge_ops::read::inspect::coverage(&facts).status);
             assert!(expected.contains(&format!("`{status}`")), "{id}");
         }
     }
 
-    // A report that cannot be read is shown, not a failed hover.
+    // The host proves nothing from the report (ADR 0394 D5): one that
+    // cannot be read changes no line.
     project.write("specforge-report.json", "{not json");
-    let unreadable = line("done").unwrap();
-    assert!(
-        unreadable.starts_with("**Coverage** · the recorded test report cannot be read (E045): "),
-        "{unreadable}"
-    );
-    // Every entity's coverage is the report's error, as MCP inspect fails
-    // (ADR 0004 D2-e); the header's badge still shows the standing.
-    assert!(
-        line("U")
-            .unwrap()
-            .starts_with("**Coverage** · the recorded test report cannot be read (E045): ")
-    );
+    for (id, expected) in rows {
+        assert_eq!(line(id).as_deref(), expected, "{id}");
+    }
 }
 
 #[spec(requirement = "FEATURE-026")]
@@ -451,7 +441,7 @@ fn hover_lists_the_diagnostics_not_already_shown() {
     let view = ProjectView::of(project.detached()).reporting(&reported);
     let facts = specforge_ops::read::inspect::inspect(&view, "beta").unwrap();
 
-    let coverage = specforge_ops::read::inspect::coverage(&view, &facts);
+    let coverage = specforge_ops::read::inspect::coverage(&facts);
     let text =
         specforge_lsp::hover::entity(&facts, &coverage, None, &[], &Codebook::default(), &|_| {
             None

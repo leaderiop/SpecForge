@@ -104,7 +104,7 @@ pub fn hover(state: &LspState, uri: &Url, position: Position) -> Option<Hover> {
             specforge_ops::read::inspect::inspect(&view, id.as_str())
                 .ok()
                 .map(|facts| {
-                    let coverage = specforge_ops::read::inspect::coverage(&view, &facts);
+                    let coverage = specforge_ops::read::inspect::coverage(&facts);
                     // The word a one-line span holds in the buffer, where the buffer is the compiled text.
                     let written = |span: &specforge_common::SourceSpan| {
                         compiled.range(span)?;

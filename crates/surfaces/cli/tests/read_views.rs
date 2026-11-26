@@ -744,8 +744,8 @@ fn contract_read_views() {
         mcp[1]
     );
 
-    // one_coverage_per_state: within one MCP session the coverage follows
-    // the report's content, read again as soon as it changes.
+    // one_coverage_per_state: within one MCP session the status is the
+    // standing's, whatever the report says (ADR 0394 D5).
     let mut server = mcp_on(root);
     let mut alpha_status = || {
         let rows = rpc::tool(
@@ -757,20 +757,20 @@ fn contract_read_views() {
     };
     assert_eq!(alpha_status(), "uncovered");
     record_alpha(root, "failed");
-    assert_eq!(alpha_status(), "partial");
-    assert_eq!(alpha_status(), "partial");
+    assert_eq!(alpha_status(), "uncovered");
     record_alpha(root, "passed");
-    assert_eq!(alpha_status(), "covered");
+    assert_eq!(alpha_status(), "uncovered");
 
     // one_report_rule: a report at the root that cannot be read is an
-    // error on every view that reads it, from its root or from a sub-path.
+    // error on analyze, which reads it, from its root or from a sub-path;
+    // the coverage view reads no report (ADR 0394 D5).
     std::fs::write(root.join("specforge-report.json"), "{not json").unwrap();
-    let refused = mcp_calls(
+    let answered = mcp_calls(
         &mut tmp,
         &[json!({"name": "specforge.coverage", "arguments": {}})],
     );
-    for result in &refused {
-        assert_eq!(result["isError"]["diagnostic"]["code"], "E045", "{result}");
+    for result in &answered {
+        assert!(result.get("isError").is_none(), "{result}");
     }
     let sub = root.join("spec");
     assert_eq!(
@@ -1106,11 +1106,11 @@ fn cli_and_prompt_review_are_one_document() {
 
 #[specforge_test_macros::test(requirement = "FEATURE-001")]
 #[specforge_test_macros::test(requirement = "FEATURE-025")]
-fn review_refuses_an_unreadable_report() {
+fn review_reads_no_report_and_refuses_an_unknown_entity() {
+    // The review reads the standings, not the report (ADR 0394 D5).
     let tmp = served(rv1_with_a_malformed_report());
     let run = cli(&tmp, &["review", "--path", s(tmp.root())]);
-    assert_eq!(run.code, Some(1), "{}", run.stderr);
-    assert!(run.stderr.starts_with("error[E045]"), "{}", run.stderr);
+    assert_eq!(run.code, Some(0), "{}", run.stderr);
 
     let clean = served(rv1());
     let ghost = cli(&clean, &["review", "ghost", "--path", s(clean.root())]);

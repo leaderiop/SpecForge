@@ -4,7 +4,7 @@ expression: "normalized(result, root)"
 ---
 {
   "contract": "The system MUST let a known user log in",
-  "coverage_status": "covered",
+  "coverage_status": "uncovered",
   "declared": true,
   "diagnostics": [
     {

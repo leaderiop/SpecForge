@@ -10,7 +10,7 @@ expression: "normalized(&result, root)"
       }
     ]
   },
-  "coverage_status": "covered",
+  "coverage_status": "uncovered",
   "declared": true,
   "diagnostics": [
     {

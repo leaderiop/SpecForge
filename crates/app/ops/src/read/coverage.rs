@@ -1,5 +1,5 @@
-//! The coverage view: each entity's coverage under the one rule
-//! `analyze coverage` applies, over the project view (ADR 0015).
+//! The coverage view: each entity's coverage status and declared intent,
+//! read from its standing over the project view (ADR 0015, ADR 0394 D5).
 //!
 //! The MCP coverage tool, inspect's coverage, query and the review prompt read
 //! it;
@@ -8,7 +8,7 @@
 
 use serde::Serialize;
 use specforge_common::shape::Shape;
-use specforge_project::coverage::{Status, Verdict};
+use specforge_project::coverage::Status;
 use specforge_registry::{EntityRecord, Standing};
 
 use crate::options::{Choice, OptionTable};
@@ -33,19 +33,18 @@ pub struct CoverageQuery<'q> {
 pub struct CoverageRow {
     pub entity_id: String,
     pub kind: String,
-    /// Its coverage status (ADR 0216): whether it counts and, when it does,
-    /// how it is proven.
+    /// Its coverage status ([`Standing::status`]).
     pub status: Status,
     /// How many obligations (`verify` statements) it declares: its standing's.
     pub obligations: usize,
 }
 
 impl CoverageRow {
-    fn of(record: &EntityRecord, standing: &Standing, verdict: &Verdict) -> Self {
+    fn of(record: &EntityRecord, standing: &Standing) -> Self {
         CoverageRow {
             entity_id: record.id.clone(),
             kind: record.kind.clone(),
-            status: standing.status(verdict),
+            status: standing.status(),
             obligations: standing.declared,
         }
     }
@@ -90,8 +89,7 @@ pub struct CoverageOutcome {
 /// status, named or not, so `exempt` and `not_testable` reach the entities
 /// that do not count. With `entity_id` alone: that entity, whatever its
 /// status. Narrowed by kind, in entity id order; one the graph lacks is
-/// [`crate::view::not_found`] (E003), refused before the recorded report is
-/// read. A recorded report that cannot be read is the error.
+/// [`crate::view::not_found`] (E003). It reads no test report.
 pub fn coverage(
     view: &ProjectView,
     query: &CoverageQuery,
@@ -104,18 +102,11 @@ pub fn coverage(
     })?;
     // The entity alone, its selection at no hops: the request gave no depth.
     let selected = selection.selected(Some(0));
-    let coverage = view.coverage()?;
     let rows = view
         .entities()
         .iter()
         .filter(|(record, _)| selected.contains(&record.id))
-        .filter_map(|(record, standing)| {
-            Some(CoverageRow::of(
-                record,
-                standing,
-                coverage.verdict(&record.id)?,
-            ))
-        })
+        .map(|(record, standing)| CoverageRow::of(record, standing))
         .filter(|row| match query.status {
             Some(status) => row.status == status,
             None => selection.entity.is_some() || row.status.counts(),

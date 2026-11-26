@@ -600,8 +600,10 @@ behavior b2 "B2" {
     assert_eq!(output.status.code(), Some(0), "{output:?}");
     let mc: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(mc["done_count"], 2);
-    assert_eq!(mc["proven_features"], serde_json::json!(["f1"]), "{mc}");
-    assert_eq!(mc["feature_evidence"][1]["proven_obligations"], 1);
+    // The host sends the recorded tests but proves nothing (ADR 0394 D5):
+    // every evidence row carries `proven: 0`.
+    assert_eq!(mc["proven_features"], serde_json::json!([]), "{mc}");
+    assert_eq!(mc["feature_evidence"][1]["proven_obligations"], 0);
 }
 
 /// A project enabling product, software and testing, whose `f_proven` is

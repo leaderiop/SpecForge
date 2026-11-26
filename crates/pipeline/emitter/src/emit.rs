@@ -54,7 +54,7 @@ pub struct EmitOptions<'a> {
     /// edge types DOT styles, the fields context and markdown keep, the forms markdown links by.
     /// Default: the empty build, a project with no extension.
     pub registries: &'a RegistryBuild,
-    /// Each entity's coverage status, by id (`ProjectCoverage::statuses`,
+    /// Each entity's coverage status, by id (`EntitySnapshot::statuses`,
     /// ADR 0216). With it, every node whose entity has one carries it as
     /// `coverage_status` (graph, context and brief; DOT draws none), and a
     /// token budget counts the key. Default: None — no node carries one.

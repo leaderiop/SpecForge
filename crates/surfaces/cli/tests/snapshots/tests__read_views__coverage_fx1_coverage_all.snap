@@ -9,14 +9,14 @@ expression: "normalized(&result, root)"
       "entity_id": "Payload",
       "kind": "type",
       "obligations": 1,
-      "status": "covered"
+      "status": "uncovered"
     },
     {
       "declared": true,
       "entity_id": "login",
       "kind": "behavior",
       "obligations": 1,
-      "status": "covered"
+      "status": "uncovered"
     },
     {
       "declared": false,

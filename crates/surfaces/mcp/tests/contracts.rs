@@ -807,7 +807,7 @@ fn contract_coverage() {
         }])
     );
 
-    // Recorded evidence: a passing test that names the obligation.
+    // Recorded evidence: a passing test naming the obligation proves nothing (ADR 0394 D5).
     server.write(
         "specforge-report.json",
         &json!({"results": {"alpha": {"tests": [
@@ -817,7 +817,7 @@ fn contract_coverage() {
     );
     let coverage = tool(&mut server, "specforge.coverage", json!({}))["entities"].clone();
     let alpha = find(&coverage, "entity_id", "alpha");
-    assert_eq!(alpha["status"], "covered");
+    assert_eq!(alpha["status"], "uncovered");
 
     // testability_respected: the registry, not the kind name, decides. A
     // testable feature no rule obliges to declare obligations owes none:

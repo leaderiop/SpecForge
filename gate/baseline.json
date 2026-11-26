@@ -13,7 +13,7 @@
     "crates/session/project/tests/compile.rs": 1106,
     "crates/session/project/tests/e2e_pipeline.rs": 962,
     "crates/session/project/tests/product_rules.rs": 920,
-    "crates/session/project/tests/session.rs": 2848,
+    "crates/session/project/tests/session.rs": 2843,
     "crates/surfaces/cli/tests/analyze.rs": 1081,
     "crates/surfaces/cli/tests/cli.rs": 1087,
     "crates/surfaces/cli/tests/extensions.rs": 2051,
@@ -37,7 +37,7 @@
     "crates/surfaces/mcp/tests/surface_call.rs": 921,
     "crates/surfaces/mcp/tests/surface_wiring.rs": 1485,
     "crates/surfaces/mcp/tests/tool_arguments.rs": 852,
-    "crates/surfaces/mcp/tests/tools_core.rs": 1838,
+    "crates/surfaces/mcp/tests/tools_core.rs": 1829,
     "crates/surfaces/registry-server/tests/server_contracts.rs": 1108
   },
   "specs": {}

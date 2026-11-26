@@ -466,24 +466,13 @@ fn a_refusal_of_the_project_names_no_argument() {
         Some("E063"),
     );
 
-    // An unusable recorded report is a refusal of the project, and a prompt's
-    // refusal no argument fixes is -32603 with the operation's message.
+    // An unusable recorded report is a refusal of the project (analyze
+    // reads it; the read views read the standings, ADR 0394 D5).
     let mut server = TestProject::new()
         .enabling(&["@specforge/software"])
         .file("app.spec", "behavior login \"Log in\" {\n}\n")
         .file("specforge-report.json", "{\"not\":\"a report\"}")
         .serve_components();
-    let reply = call_tool(&mut server, "specforge.coverage", json!({}));
+    let reply = call_tool(&mut server, "specforge.analyze", json!({}));
     assert_refused(&reply, "schema_mismatch", None, Some("E045"));
-    let reply = get_prompt(&mut server, "specforge://prompts/review", json!({}));
-    assert_rpc_refused(&reply, -32603, "schema_mismatch", None);
-    assert_eq!(
-        reply["error"]["data"]["diagnostic"]["code"], "E045",
-        "{reply}"
-    );
-    assert_eq!(
-        reply["error"]["message"], reply["error"]["data"]["message"],
-        "{reply}"
-    );
-    assert_ne!(reply["error"]["message"], "Internal error", "{reply}");
 }

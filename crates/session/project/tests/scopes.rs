@@ -670,10 +670,12 @@ fn a_test_report_names_an_entity_by_its_short_form() {
                   plan 03-02 \"Plan\" {\n  phase v1.0/03\n  verify unit \"works\"\n}\n";
     let project = Assembled::scoped().sources(&[("a.spec", source)]);
     project.record_passing(&[("03-02", "works")]);
-    let recorded = project.compiled().recorded(&PlainDisk).unwrap();
-    let verdict = recorded
-        .coverage
-        .verdict("v1.0/03/03-02")
-        .expect("a verdict");
-    assert!(verdict.is_proven(), "{verdict:?}");
+    let compiled = project.compiled();
+    let report = compiled.test_report(&PlainDisk).unwrap().expect("a report");
+    let results = report.results(compiled.entities());
+    assert!(
+        results.results.contains_key("v1.0/03/03-02"),
+        "{:?}",
+        results.results.keys().collect::<Vec<_>>()
+    );
 }

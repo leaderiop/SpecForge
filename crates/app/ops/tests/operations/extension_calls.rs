@@ -311,16 +311,16 @@ mod evidence {
                           behavior half \"Half\" {\n  verify unit \"a\"\n  verify unit \"b\"\n}\n";
 
     #[specforge_test(requirement = "FEATURE-125")]
-    fn the_input_carries_each_counted_entitys_proof() {
+    fn the_input_carries_each_counted_entitys_recorded_tests() {
         let runtime = probe_runtime();
         let project =
             Assembled::over_in(registries(&["behavior"], &[]), runtime.clone()).source(SOURCE);
-        let pass = |verify: &str| serde_json::json!({"name": verify, "status": "passed", "verify": verify});
+        let test = |verify: &str, status: &str| serde_json::json!({"name": verify, "status": status, "verify": verify});
         std::fs::write(
             project.root().join("specforge-report.json"),
             serde_json::json!({"runner": "fixture", "results": {
-                "proven": {"tests": [pass("a"), pass("b")]},
-                "half": {"tests": [pass("a")]},
+                "proven": {"tests": [test("a", "passed"), test("b", "passed")]},
+                "half": {"tests": [test("a", "passed"), test("b", "failed")]},
             }})
             .to_string(),
         )
@@ -328,24 +328,23 @@ mod evidence {
         let CommandEvidence::Recorded { entities } = sent(&project, &runtime) else {
             panic!("a recorded report is evidence");
         };
+        // The host proves nothing (ADR 0394 D5): `proven` stays 0.
         assert_eq!(
             entities.get("proven"),
             Some(&EntityEvidence {
                 obligations: 2,
-                proven: 2,
+                proven: 0,
                 failing: 0
             })
         );
-        assert!(entities["proven"].is_proven());
         assert_eq!(
             entities.get("half"),
             Some(&EntityEvidence {
                 obligations: 2,
-                proven: 1,
-                failing: 0
+                proven: 0,
+                failing: 1
             })
         );
-        assert!(!entities["half"].is_proven());
         assert_eq!(entities.len(), 2, "only what counts toward coverage");
     }
 

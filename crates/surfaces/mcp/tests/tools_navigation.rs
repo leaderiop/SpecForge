@@ -225,7 +225,8 @@ fn inspect_coverage_matches_the_coverage_tool() {
         r#"{"name":"t","status":"passed","verify":"test alpha"}"#,
     );
     let (inspect, coverage) = statuses(&mut server);
-    assert_eq!(inspect, "covered");
+    // A test naming the obligation proves nothing on the host (ADR 0394 D5).
+    assert_eq!(inspect, "uncovered");
     assert_eq!(inspect, coverage);
 }
 

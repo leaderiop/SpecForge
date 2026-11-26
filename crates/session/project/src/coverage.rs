@@ -1,23 +1,18 @@
-//! The host's coverage: how the recorded test report is read and what it
-//! proves of the entity snapshot's entities (ADR 0019, ADR 0004 D2-f).
-//!
-//! Every surface that asks what an entity's recorded tests prove (stats,
-//! the coverage view, inspect's coverage, an entity's coverage status
-//! (`statuses`), query with coverage, the review,
-//! the trace prompt's unverified entities, an extension command's
-//! evidence) reads it here, so they cannot disagree. Who is testable and
-//! what an entity declares are the snapshot's standing
-//! (`ProjectView::entities`), which reads no report.
+//! The recorded test report: how `specforge-report.json` is read and
+//! memoized (ADR 0019). The host proves nothing from it (ADR 0394 D5): an
+//! entity's coverage status is its standing's (`Standing::status`), which
+//! reads no report. A judged rule's `test(..)` input, a pass's `tests`
+//! input, `analyze` and an extension command's evidence read it here.
 
 use crate::Environment;
 use serde::Deserialize;
 use specforge_graph::{Found, GraphBuild};
 use specforge_protocol_types::{EntityTests, TestResult, TestResults};
-use specforge_registry::{Disk, EntitySnapshot, Standing};
+use specforge_registry::{Disk, EntitySnapshot};
 use std::collections::BTreeMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Mutex};
 
 /// The recorded test report, at the project root: `collect` writes it,
 /// `analyze` and the coverage views read it.
@@ -51,7 +46,7 @@ pub struct ReportedTest {
     pub runner: Option<String>,
 }
 
-pub use specforge_coverage::{Status, Summary, Verdict};
+pub use specforge_coverage::Status;
 
 impl TestReport {
     /// The report as a pass receives it and the coverage rule reads it (`PassInput::test_results`): each test's
@@ -184,77 +179,14 @@ pub(crate) fn read_report(root: &Path, entities: &EntitySnapshot, disk: &dyn Dis
     }
 }
 
-/// A project's coverage, computed by the one rule the `coverage` pass
-/// applies (ADR 0004, D2-f). Per-entity views and stats read its verdicts
-/// and summary; standings are the snapshot's.
-///
-/// Formal discharge needs the prove pass, which a per-entity view does not
-/// run: as `analyze coverage` without `--prove`, a `verify property`
-/// obligation is proven only by a passing test. The host grades no kind by
-/// risk (ADR 0009, B): its summary has no risk tallies and its findings no
-/// A002; the risk grading is `@specforge/testing`'s.
-#[derive(Debug, Clone, Default)]
-pub struct ProjectCoverage {
-    /// The snapshot it was computed from.
-    entities: Arc<EntitySnapshot>,
-    /// Per entity id, for every entity in the graph.
-    pub verdicts: BTreeMap<String, Verdict>,
-    /// The summary the `coverage` pass reports for the same inputs, less
-    /// what its risk grading adds (the risk tallies and enforcement counts).
-    pub summary: Summary,
-}
-
-impl ProjectCoverage {
-    /// Score the snapshot's entities against their recorded tests (`None`
-    /// without a report). Callers read it through a [`RecordedCoverage`],
-    /// which computes it once per compile and report content.
-    pub(crate) fn compute(entities: &Arc<EntitySnapshot>, report: Option<&TestReport>) -> Self {
-        let rule_entities = entities.coverage_entities();
-        let results = report.map(|r| r.results(entities));
-        let assessment = specforge_coverage::assess(&rule_entities, results.as_ref(), None, None);
-        ProjectCoverage {
-            entities: Arc::clone(entities),
-            verdicts: assessment.verdicts,
-            summary: assessment.summary,
-        }
-    }
-
-    /// The entity's verdict, if the graph has it.
-    pub fn verdict(&self, id: &str) -> Option<&Verdict> {
-        self.verdicts.get(id)
-    }
-
-    /// Each entity's coverage status (ADR 0216), by id: its standing's status
-    /// for its verdict. What a query's export nodes carry as `coverage_status`.
-    pub fn statuses(&self) -> BTreeMap<String, Status> {
-        self.entities
-            .iter()
-            .filter_map(|(record, standing)| {
-                Some((
-                    record.id.clone(),
-                    standing.status(self.verdict(&record.id)?),
-                ))
-            })
-            .collect()
-    }
-
-    /// Whether the entity counts toward coverage (ADR 0004 D2-b) and is not
-    /// proven (D2-a): the one definition of "unverified". An entity the
-    /// graph doesn't have is not.
-    pub fn is_unverified(&self, id: &str) -> bool {
-        self.entities.standing(id).is_some_and(Standing::counts)
-            && !self.verdict(id).is_some_and(Verdict::is_proven)
-    }
-}
-
-/// The entity snapshot of a graph, the recorded test report at a root and
-/// the coverage computed from both, memoized. Owned by whoever owns the
-/// graph it scores: made only by the [`crate::CompiledProject`] that owns it, one-shot or a session's (ADR 0108; the session ([`crate::ProjectSession`]) starts a fresh one on every update and
+/// The entity snapshot of a graph and the recorded test report at a root,
+/// memoized. Owned by whoever owns the
+/// graph it reads: made only by the [`crate::CompiledProject`] that owns it, one-shot or a session's (ADR 0108; the session ([`crate::ProjectSession`]) starts a fresh one on every update and
 /// reload), so "once per compile" holds by construction. The memo is bound
 /// to its snapshot when it is made: seeded with the one the owner's checks
 /// read ([`Self::of`]), or with one taken from the graph and environment it
 /// is made over ([`Self::over`]). Nothing asks it for a snapshot with
-/// inputs of its own, so it cannot score a graph other than its owner's.
+/// inputs of its own, so it cannot read a graph other than its owner's.
 /// Within one, the report is keyed on its path and content, so a rewritten
 /// report is read again.
 #[derive(Debug)]
@@ -269,18 +201,9 @@ struct Memo {
     /// A hash of the report's bytes; `None` without a report.
     content: Option<u64>,
     report: Option<Arc<TestReport>>,
-    /// Computed on first use: a report read for its own sake needs none.
-    coverage: OnceLock<Arc<ProjectCoverage>>,
 }
 
-/// The recorded report, and the coverage computed from it.
-#[derive(Debug, Clone)]
-pub struct Recorded {
-    pub report: Option<Arc<TestReport>>,
-    pub coverage: Arc<ProjectCoverage>,
-}
-
-/// A copy starts with the coverage already computed, and re-reads the report
+/// A copy starts with the report already read, and re-reads it
 /// on its own when the report's bytes change (the memo is keyed on content).
 impl Clone for RecordedCoverage {
     fn clone(&self) -> Self {
@@ -308,7 +231,7 @@ impl RecordedCoverage {
         Self::of(Arc::new(env.entity_snapshot(graph)))
     }
 
-    /// The entity snapshot of the graph this memo scores.
+    /// The entity snapshot of the graph this memo reads.
     pub(crate) fn entities(&self) -> &Arc<EntitySnapshot> {
         &self.entities
     }
@@ -322,25 +245,6 @@ impl RecordedCoverage {
         disk: &dyn Disk,
     ) -> Result<Option<Arc<TestReport>>, ReportError> {
         Ok(self.memo(file, disk)?.report.clone())
-    }
-
-    /// The recorded report `file` names and the coverage of the memo's entity snapshot against
-    /// it, computed once per report content.
-    pub(crate) fn at(&self, file: Option<&Path>, disk: &dyn Disk) -> Result<Recorded, ReportError> {
-        let memo = self.memo(file, disk)?;
-        let coverage = memo
-            .coverage
-            .get_or_init(|| {
-                Arc::new(ProjectCoverage::compute(
-                    &self.entities,
-                    memo.report.as_deref(),
-                ))
-            })
-            .clone();
-        Ok(Recorded {
-            report: memo.report.clone(),
-            coverage,
-        })
     }
 
     /// The memo for the report `file` names as `disk` has it now: one read.
@@ -374,7 +278,6 @@ impl RecordedCoverage {
             path,
             content,
             report,
-            coverage: OnceLock::new(),
         });
         *slot = Some(Arc::clone(&memo));
         Ok(memo)
@@ -384,9 +287,7 @@ impl RecordedCoverage {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use specforge_protocol_types::{
-        EntityKindDescriptor, ExtensionDeclaration, ValidationRuleDescriptor, ValidationSeverity,
-    };
+    use specforge_protocol_types::{EntityKindDescriptor, ExtensionDeclaration, TestStatus};
     use specforge_registry::{MemoryDisk, RegistryBuild, build_registries};
     use specforge_test_macros::test as specforge_test;
 
@@ -398,9 +299,8 @@ mod tests {
         )
     }
 
-    /// The registry build of one extension declaring the testable `behavior`
-    /// kind and one W004 rule on it.
-    fn w004_registries() -> RegistryBuild {
+    /// The registry build of one extension declaring the testable `behavior` kind.
+    fn behavior_registries() -> RegistryBuild {
         let mut declaration = ExtensionDeclaration {
             entities: vec![EntityKindDescriptor {
                 name: "behavior".into(),
@@ -409,19 +309,9 @@ mod tests {
                 supports_verify: true,
                 ..Default::default()
             }],
-            validation_rules: vec![ValidationRuleDescriptor {
-                code: "W004".into(),
-                severity: ValidationSeverity::Warning,
-                message_template: "{kind} '{id}' is testable but declares no verify obligations"
-                    .into(),
-                check: "no_verify_statements".into(),
-                target_kind: Some("behavior".into()),
-                field: Some("verify".into()),
-                ..Default::default()
-            }],
             ..Default::default()
         };
-        declaration.handshake.name = "@specforge/testing".into();
+        declaration.handshake.name = "@test/behaviors".into();
         declaration.handshake.version = "1.0.0".into();
         let build = build_registries(vec![declaration]);
         assert!(
@@ -432,8 +322,8 @@ mod tests {
         build
     }
 
-    /// A project whose `behavior` kind is testable and must declare
-    /// obligations, with `login` (one obligation) and `logout` (none).
+    /// A project whose `behavior` kind is testable, with `login` (one
+    /// obligation) and `logout` (none).
     struct Scored {
         graph: GraphBuild,
         registries: RegistryBuild,
@@ -441,7 +331,7 @@ mod tests {
 
     impl Scored {
         fn new() -> Self {
-            let registries = w004_registries();
+            let registries = behavior_registries();
             Scored {
                 graph: graph_of(
                     "behavior login \"Login\" {\n  verify unit \"logs in\"\n}\n\n\
@@ -468,44 +358,33 @@ mod tests {
     #[specforge_test(requirement = "FEATURE-025")]
     #[specforge_test(requirement = "FEATURE-064")]
     #[specforge_test(requirement = "FEATURE-130")]
-    fn recorded_coverage_is_memoized_per_report_content() {
+    fn the_recorded_report_is_memoized_per_content() {
         const FILE: &str = "/p/specforge-report.json";
         let project = Scored::new();
         let entities = project.entities();
         let recorded = RecordedCoverage::of(Arc::clone(&entities));
         let with = |text: &str| MemoryDisk::new().with_file(FILE, text.as_bytes());
-        let at = |disk: &MemoryDisk| recorded.at(Some(Path::new(FILE)), disk);
+        let at = |disk: &MemoryDisk| recorded.report(Some(Path::new(FILE)), disk);
 
-        // No report: nothing recorded, nothing proven.
-        let none = at(&MemoryDisk::new()).unwrap();
-        assert!(none.report.is_none());
-        // The coverage scores the seeded snapshot, not one of its own.
-        assert!(Arc::ptr_eq(&none.coverage.entities, &entities));
-        assert!(!none.coverage.verdict("login").unwrap().is_proven());
+        // No report: nothing recorded.
+        assert!(at(&MemoryDisk::new()).unwrap().is_none());
+        // The memo hands out the seeded snapshot, not one of its own.
+        assert!(Arc::ptr_eq(recorded.entities(), &entities));
 
         let disk = with(&report("passed"));
-        let first = at(&disk).unwrap();
-        let second = at(&disk).unwrap();
-        // One read of the file per call.
+        let first = at(&disk).unwrap().unwrap();
+        let second = at(&disk).unwrap().unwrap();
+        // One read of the file per call, parsed once.
         assert_eq!(disk.asked().len(), 2);
-        assert!(Arc::ptr_eq(&first.coverage, &second.coverage));
-        assert!(Arc::ptr_eq(
-            first.report.as_ref().unwrap(),
-            second.report.as_ref().unwrap()
-        ));
-        assert!(first.coverage.verdict("login").unwrap().is_proven());
-        assert!(Arc::ptr_eq(
-            &recorded
-                .report(Some(Path::new(FILE)), &disk)
-                .unwrap()
-                .unwrap(),
-            first.report.as_ref().unwrap()
-        ));
+        assert!(Arc::ptr_eq(&first, &second));
 
         // Other bytes, read again at once (no mtime to wait for).
-        let rewritten = at(&with(&report("failed"))).unwrap();
-        assert!(!Arc::ptr_eq(&first.coverage, &rewritten.coverage));
-        assert_eq!(rewritten.coverage.verdict("login").unwrap().failing, 1);
+        let rewritten = at(&with(&report("failed"))).unwrap().unwrap();
+        assert!(!Arc::ptr_eq(&first, &rewritten));
+        assert_eq!(
+            rewritten.results["login"].tests[0].result.status,
+            TestStatus::Failed
+        );
 
         // A malformed report is an error every time: never memoized.
         let malformed = with("{not json");
@@ -514,12 +393,10 @@ mod tests {
 
         // Without a file there is no report to read, and the disk is not asked.
         let unasked = MemoryDisk::new();
-        let rootless = recorded.at(None, &unasked).unwrap();
-        assert!(rootless.report.is_none());
+        assert!(recorded.report(None, &unasked).unwrap().is_none());
         assert!(unasked.asked().is_empty());
 
-        // A memo is made with its snapshot and hands that one out: its
-        // coverage scores it, not one taken later from other inputs.
+        // A memo made over a graph takes its snapshot then and hands that one out.
         let root = Path::new("/p");
         let env = Environment::assemble(
             specforge_common::parse_project_config(
@@ -530,25 +407,19 @@ mod tests {
             crate::ExtensionLoad::NoRuntime,
         );
         let over = RecordedCoverage::over(&env.graph_of([]), &env);
-        assert!(Arc::ptr_eq(
-            &over.at(None, &unasked).unwrap().coverage.entities,
-            over.entities()
-        ));
+        assert!(Arc::ptr_eq(over.entities(), over.entities()));
+        assert!(over.entities().is_empty());
     }
 
     #[specforge_test(requirement = "FEATURE-128")]
     fn the_report_speaks_the_collect_vocabulary() {
-        let project = Scored::new();
-        let verdict_of = |status: &str| {
+        let status_of = |status: &str| {
             let tests: TestReport = serde_json::from_str(&report(status)).unwrap();
-            let coverage = ProjectCoverage::compute(&project.entities(), Some(&tests));
-            coverage.verdict("login").unwrap().clone()
+            tests.results["login"].tests[0].result.status
         };
-        assert!(verdict_of("passed").is_proven());
-        assert_eq!(verdict_of("failed").failing, 1);
-        let skipped = verdict_of("skipped");
-        assert_eq!((skipped.tests, skipped.failing), (1, 0));
-        assert!(!skipped.is_proven());
+        assert_eq!(status_of("passed"), TestStatus::Passed);
+        assert_eq!(status_of("failed"), TestStatus::Failed);
+        assert_eq!(status_of("skipped"), TestStatus::Skipped);
 
         let path = Path::new("specforge-report.json");
         let Err(ReportError::Malformed { detail, .. }) =
@@ -565,33 +436,5 @@ mod tests {
             panic!("a test without a name must be malformed");
         };
         assert!(detail.contains("missing field `name`"), "{detail}");
-    }
-
-    #[specforge_test(requirement = "FEATURE-025")]
-    #[specforge_test(requirement = "FEATURE-064")]
-    #[specforge_test(requirement = "FEATURE-130")]
-    fn every_entity_has_a_standing_and_unverified_reads_it() {
-        let project = Scored::new();
-        let tests: TestReport = serde_json::from_str(&report("passed")).unwrap();
-        let coverage = ProjectCoverage::compute(&project.entities(), Some(&tests));
-        let login = project.entities().standing("login").unwrap().clone();
-        assert!(login.testable && login.counts() && !login.counting().exempt());
-        assert!(!coverage.is_unverified("login"), "proven");
-        assert!(
-            coverage.is_unverified("logout"),
-            "counts and owes an obligation"
-        );
-        assert!(!coverage.is_unverified("nobody"));
-    }
-
-    #[test]
-    fn statuses_are_each_standings_status_for_its_verdict() {
-        let project = Scored::new();
-        let tests: TestReport = serde_json::from_str(&report("passed")).unwrap();
-        let coverage = ProjectCoverage::compute(&project.entities(), Some(&tests));
-        let statuses = coverage.statuses();
-        assert_eq!(statuses["login"], Status::Covered);
-        assert_eq!(statuses["logout"], Status::Uncovered);
-        assert_eq!(statuses.len(), coverage.verdicts.len());
     }
 }

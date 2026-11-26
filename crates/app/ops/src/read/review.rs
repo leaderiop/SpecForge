@@ -120,8 +120,7 @@ pub struct FindingDocument {
 
 /// The review `request` asks for. An `entity_id` the graph lacks is
 /// `view::not_found` (E003), and a `depth` without one
-/// the selection's `depth_without_entity`; a recorded report that cannot be read is
-/// its E045 failure (`ProjectView::coverage`).
+/// the selection's `depth_without_entity`. It reads no test report.
 pub fn review(view: &ProjectView, request: &ReviewRequest) -> Result<Review, Refusal<EntityField>> {
     let selection = view.select(&Select {
         entity: request.entity_id,

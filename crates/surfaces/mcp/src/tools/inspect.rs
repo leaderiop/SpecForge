@@ -15,7 +15,6 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::args::Arguments;
 use crate::refusal::ArgumentOf;
 use crate::reply::Answered;
-use crate::tool::McpError;
 use specforge_ops::view::EntityField;
 use specforge_ops::view::ProjectView;
 
@@ -129,9 +128,7 @@ impl CoreTool for Tool {
     fn call(view: ProjectView<'_>, args: Args) -> Answered<Reply> {
         let facts =
             specforge_ops::read::inspect::inspect(&view, &args.entity_id).map_err(Self::refused)?;
-        // A recorded report that cannot be read fails the call (ADR 0004 D2-e).
-        let coverage =
-            specforge_ops::read::inspect::coverage(&view, &facts).map_err(McpError::from)?;
+        let coverage = specforge_ops::read::inspect::coverage(&facts);
         Ok(Reply::of(&facts, &coverage, &view).into())
     }
 }

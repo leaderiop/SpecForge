@@ -14,9 +14,9 @@ use specforge_project::values::ValueRow;
 use specforge_protocol_types::Judgement;
 use specforge_registry::{KindRegistryEntry, Standing};
 
+use crate::Refusal;
 use crate::read::navigate::{References, is_about};
 use crate::view::{Entity, EntityField, ProjectView};
-use crate::{OpError, Refusal};
 
 /// How the hover and the review document quote a statement (ADR 0152 D6) and list obligations
 /// (ADR 0273).
@@ -66,27 +66,17 @@ pub struct EntityFacts<'v> {
 /// proof (ADR 0394 D5). No verdict, test count or failing count is kept.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct EntityCoverage {
-    /// Its coverage status: its standing's for the verdict the view's
-    /// recorded report gives it (an empty one without a report).
+    /// Its coverage status: its standing's ([`Standing::status`]).
     pub status: Status,
 }
 
-/// The coverage of an entity `inspect` answered, under the one rule, over the
-/// view's recorded report: what MCP inspect reports (`coverage_status`) and
-/// the hover's Coverage line. A surface that shows no coverage (the context
-/// prompt) does not call it, so it reads no report. A recorded report that
-/// cannot be used is its E045 (ADR 0029 D1): MCP inspect fails on it (ADR 0004
-/// D2-e), the hover shows it (ADR 0015 I3).
-pub fn coverage(view: &ProjectView, facts: &EntityFacts) -> Result<EntityCoverage, OpError> {
-    view.coverage().map(|coverage| {
-        let verdict = coverage
-            .verdict(facts.node.id.raw.as_str())
-            .cloned()
-            .unwrap_or_default();
-        EntityCoverage {
-            status: facts.standing.status(&verdict),
-        }
-    })
+/// The coverage of an entity `inspect` answered, read from its standing:
+/// what MCP inspect reports (`coverage_status`) and the hover's Coverage
+/// line. It reads no test report, so it cannot fail.
+pub fn coverage(facts: &EntityFacts) -> EntityCoverage {
+    EntityCoverage {
+        status: facts.standing.status(),
+    }
 }
 
 /// The facts of the entity `entity_id`, with the diagnostics the view

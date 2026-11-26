@@ -13,7 +13,7 @@ expression: "normalized(&result, root)"
   "format_version": "2.0",
   "nodes": [
     {
-      "coverage_status": "covered",
+      "coverage_status": "uncovered",
       "fields": {
         "contract": "The system MUST let a known user log in",
         "features": [

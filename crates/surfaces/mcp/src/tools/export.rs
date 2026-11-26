@@ -70,7 +70,7 @@ impl CoreTool for Tool {
             max_tokens: args.max_tokens,
             schema,
             schema_version: args.schema_version.as_deref(),
-            coverage: None,
+            coverage: false,
             with_checks: args.with_checks,
         };
 

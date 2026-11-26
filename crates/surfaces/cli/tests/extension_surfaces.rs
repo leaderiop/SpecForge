@@ -363,12 +363,9 @@ fn the_cli_and_mcp_send_a_command_the_same_evidence() {
     assert_eq!(response["result"]["isError"], false, "{response}");
     assert_eq!(response["result"]["structuredContent"], cli);
     assert_eq!(cli["evidence"]["state"], "recorded", "{cli}");
-    assert_eq!(cli["proven_count"], 1, "{cli}");
-    assert_eq!(
-        cli["proven_features"],
-        serde_json::json!(["f_proven"]),
-        "{cli}"
-    );
+    // The host proves nothing (ADR 0394 D5): the evidence carries `proven: 0`.
+    assert_eq!(cli["proven_count"], 0, "{cli}");
+    assert_eq!(cli["proven_features"], serde_json::json!([]), "{cli}");
 }
 
 #[specforge_test(requirement = "FEATURE-131")]

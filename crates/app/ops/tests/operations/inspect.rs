@@ -66,9 +66,7 @@ fn standing_is_the_coverage_views() {
     for id in IDS {
         let standing = standing(&view, id);
         let row = row(&view, id);
-        let verdicts = view.coverage().unwrap();
-        let verdict = verdicts.verdict(id).unwrap();
-        assert_eq!(standing.status(verdict), row.status, "{id}");
+        assert_eq!(standing.status(), row.status, "{id}");
         assert_eq!(standing.counts(), row.status.counts(), "{id}");
     }
     assert_eq!(shape(&view, "ob"), (true, true, true));
@@ -85,10 +83,11 @@ fn coverage_is_the_coverage_rows_status() {
     project.record_passing(&[("done", "first")]);
     let view = project.view();
     let facts = inspect(&view, "done").unwrap();
-    let coverage = specforge_ops::read::inspect::coverage(&view, &facts).unwrap();
+    let coverage = specforge_ops::read::inspect::coverage(&facts);
     let row = row(&view, "done");
     assert_eq!(coverage.status, row.status);
-    assert_eq!(coverage.status, Status::Partial);
+    // A passing test proves nothing on the host (ADR 0394 D5).
+    assert_eq!(coverage.status, Status::Uncovered);
     assert!(facts.standing.declares_obligations());
     assert_eq!(facts.standing.declares_obligations(), row.declared());
 }
@@ -98,7 +97,7 @@ fn without_a_report_the_status_is_uncovered() {
     let project = standings();
     let view = project.view();
     let facts = inspect(&view, "done").unwrap();
-    let coverage = specforge_ops::read::inspect::coverage(&view, &facts).unwrap();
+    let coverage = specforge_ops::read::inspect::coverage(&facts);
     assert_eq!(coverage.status, Status::Uncovered);
     assert!(facts.standing.declares_obligations());
     assert!(
@@ -112,16 +111,15 @@ fn without_a_report_the_status_is_uncovered() {
 #[specforge_test(requirement = "FEATURE-025")]
 #[specforge_test(requirement = "FEATURE-064")]
 #[specforge_test(requirement = "FEATURE-130")]
-fn an_unreadable_report_is_the_coverage_error_not_the_inspects() {
+fn an_unreadable_report_changes_no_inspect() {
     let project = standings();
     let readable: Vec<Standing> = IDS.iter().map(|id| standing(&project.view(), id)).collect();
     std::fs::write(project.root().join("specforge-report.json"), "{not json").unwrap();
     let view = project.view();
     for (id, readable) in IDS.iter().zip(readable) {
         let facts = inspect(&view, id).expect("inspect does not fail on the report");
-        let error = specforge_ops::read::inspect::coverage(&view, &facts)
-            .expect_err("the coverage is the report's error");
-        assert_eq!(error.code, "E045", "{id}");
+        let coverage = specforge_ops::read::inspect::coverage(&facts);
+        assert_eq!(coverage.status, readable.status(), "{id}");
         assert_eq!(facts.standing, &readable, "{id}");
     }
 }

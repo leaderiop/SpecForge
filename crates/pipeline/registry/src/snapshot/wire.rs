@@ -131,17 +131,6 @@ impl EntitySnapshot {
             primitives: primitives(),
         }
     }
-
-    /// The coverage rule's entities, in id order. They are the pass
-    /// entities of a pass that declares no fact, read as the `@specforge/testing:coverage` pass reads them
-    /// (`specforge_coverage::Entity::from`), so a per-entity view and the
-    /// pass cannot disagree.
-    pub fn coverage_entities(&self) -> Vec<specforge_coverage::Entity> {
-        self.pass_entities(&[])
-            .iter()
-            .map(specforge_coverage::Entity::from)
-            .collect()
-    }
 }
 
 /// One entity as a pass receives it:

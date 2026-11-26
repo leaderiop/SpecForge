@@ -28,7 +28,7 @@ use specforge_protocol_types::Operation;
 use specforge_protocol_types::command_args::{self, ArgError, normalize_arg, option_name};
 use specforge_protocol_types::{
     CommandArgDescriptor, CommandArgType, CommandDescriptor, CommandError, CommandEvidence,
-    CommandInput, CommandOutput, EntityEvidence, RawGraph,
+    CommandInput, CommandOutput, EntityEvidence, RawGraph, TestStatus,
 };
 use specforge_registry::{CommandRoute, RegistryBuild};
 use specforge_wasm::{CallError, CallFailure, ExtensionCalls, PortCall};
@@ -378,33 +378,39 @@ impl ExtensionCommands {
     }
 }
 
-/// What the view's recorded test report proves, as a command's input
-/// carries it: `none` without a report, `unreadable` (with why) when the
-/// report is there and cannot be used, else every entity that counts toward
-/// coverage (its standing, ADR 0004 D2-b) scored by the one coverage rule
-/// (`ProjectView::coverage`, the numbers `specforge stats` reports).
+/// What the view's recorded test report holds, as a command's input carries
+/// it: `none` without a report, `unreadable` (with why) when the report is
+/// there and cannot be used, else every entity that counts toward coverage
+/// (its standing, ADR 0004 D2-b) with the obligations it declares and its
+/// recorded failing tests. The host proves nothing (ADR 0394 D5), so
+/// `proven` is 0 until the protocol drops it.
 fn evidence(view: &ProjectView<'_>) -> CommandEvidence {
-    let recorded = match view.recorded() {
-        Ok(recorded) => recorded,
+    let report = match view.test_report() {
+        Ok(Some(report)) => report,
+        Ok(None) => return CommandEvidence::None,
         Err(error) => {
             return CommandEvidence::Unreadable {
                 reason: error.to_string(),
             };
         }
     };
-    if recorded.report.is_none() {
-        return CommandEvidence::None;
-    }
+    let results = report.results(view.entities());
     let entities = view
         .entities()
         .iter()
         .filter(|(_, standing)| standing.counts())
-        .map(|(record, _)| {
-            let verdict = recorded.coverage.verdict(&record.id);
+        .map(|(record, standing)| {
+            let failing = results.results.get(&record.id).map_or(0, |entity| {
+                entity
+                    .tests
+                    .iter()
+                    .filter(|t| t.status == TestStatus::Failed)
+                    .count()
+            });
             let evidence = EntityEvidence {
-                obligations: verdict.map_or(0, |v| v.obligations),
-                proven: verdict.map_or(0, |v| v.proven),
-                failing: verdict.map_or(0, |v| v.failing),
+                obligations: standing.declared,
+                proven: 0,
+                failing,
             };
             (record.id.clone(), evidence)
         })

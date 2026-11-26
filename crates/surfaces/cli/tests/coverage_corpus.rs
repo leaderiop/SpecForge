@@ -190,8 +190,9 @@ fn fx1_mcp_coverage_today() {
     // the unfiltered view leaves it out, as stats does.
     let expected: BTreeMap<String, (String, u64)> = [
         // Payload's statement sits behind its `verify` struct field (S2).
-        ("Payload", row("covered", 1)),
-        ("login", row("covered", 1)),
+        // Their passing tests prove nothing on the host (ADR 0394 D5).
+        ("Payload", row("uncovered", 1)),
+        ("login", row("uncovered", 1)),
         ("logout", row("uncovered", 0)),
         ("reset_password", row("uncovered", 1)),
     ]
@@ -209,7 +210,7 @@ fn fx1_mcp_coverage_today() {
         json!([{"kind": "unit", "text": "Payload schema is valid"}]),
         "{inspect}"
     );
-    assert_eq!(inspect["coverage_status"], "covered", "{inspect}");
+    assert_eq!(inspect["coverage_status"], "uncovered", "{inspect}");
 
     assert_eq!(results[2]["declared_pct"], 75.0, "{}", results[2]);
 }
@@ -235,26 +236,14 @@ fn todo_app_analyze_and_stats_today() {
     assert_eq!(stats["declared_count"], 16, "{stats}");
 }
 
-/// The ids of the entities a finding with `code` names (`kind 'id' ...`).
-fn named_by(pass: &Value, code: &str) -> std::collections::BTreeSet<String> {
-    findings(pass)
-        .into_iter()
-        .filter(|(c, _)| c == code)
-        .filter_map(|(_, message)| message.split('\'').nth(1).map(str::to_string))
-        .collect()
-}
-
-/// MCP `specforge.coverage` and `analyze coverage` read one rule: an
-/// entity is covered exactly when analyze proves it: it declares
-/// obligations, and against the recorded tests analyze reports neither an
-/// unproven obligation (A015) nor a failing test (A014) for it.
+/// MCP `specforge.coverage` lists the entities `analyze coverage` counts,
+/// and covers none: the host proves nothing from recorded tests (ADR 0394 D5).
 fn assert_mcp_coverage_matches_analyze(served: &mut Served) {
     let pass = analyze_coverage(served.project());
     let report: Value = std::fs::read_to_string(served.root().join("specforge-report.json"))
         .map(|raw| serde_json::from_str(&raw).unwrap())
         .unwrap_or(Value::Null);
     assert!(report.is_object(), "the corpus records tests");
-    let (a014, a015) = (named_by(&pass, "A014"), named_by(&pass, "A015"));
     let rows = coverage_rows(
         &mcp_calls(
             served,
@@ -269,20 +258,10 @@ fn assert_mcp_coverage_matches_analyze(served: &mut Served) {
         summary["testable_total"].as_u64().unwrap(),
         "MCP lists the testable entities analyze counts"
     );
-    let covered = rows.values().filter(|(status, _)| status == "covered");
-    assert_eq!(
-        covered.count() as u64,
-        summary["testable_proven"].as_u64().unwrap(),
-        "MCP covers exactly as many as analyze proves"
+    assert!(
+        rows.values().all(|(status, _)| status == "uncovered"),
+        "{rows:?}"
     );
-    for (id, (status, obligations)) in &rows {
-        let proven = *obligations > 0 && !a014.contains(id) && !a015.contains(id);
-        assert_eq!(
-            status == "covered",
-            proven,
-            "{id}: MCP says {status}, analyze proven = {proven}"
-        );
-    }
 }
 
 #[specforge_test(requirement = "FEATURE-064")]
@@ -292,7 +271,7 @@ fn mcp_coverage_matches_analyze_coverage() {
 }
 
 /// `specforge.coverage {}` lists exactly the entities `specforge stats`
-/// counts as testable, and covers exactly as many as analyze proves.
+/// counts as testable, and covers none (ADR 0394 D5).
 fn assert_mcp_coverage_rows_are_what_stats_counts(served: &mut Served) {
     let results = mcp_calls(
         served,
@@ -315,13 +294,7 @@ fn assert_mcp_coverage_rows_are_what_stats_counts(served: &mut Served) {
             .iter()
             .all(|row| row["status"] != "exempt" && row["status"] != "not_testable")
     );
-    let proven = analyze_coverage(served.project())["summary"]["testable_proven"].clone();
-    assert_eq!(
-        json!(results[1]["entities"].as_array().unwrap().len()),
-        proven,
-        "{}",
-        results[1]
-    );
+    assert_eq!(results[1]["entities"], json!([]), "{}", results[1]);
 }
 
 #[specforge_test(requirement = "FEATURE-064")]
@@ -371,7 +344,7 @@ fn fx1_with_a_malformed_report() -> TestProject {
 }
 
 #[test]
-fn fx1_malformed_report_is_an_error_on_every_surface() {
+fn fx1_malformed_report_is_an_error_on_analyze_only() {
     let tmp = fx1_with_a_malformed_report();
 
     // CLI: exit 2, naming the file.
@@ -383,7 +356,8 @@ fn fx1_malformed_report_is_an_error_on_every_surface() {
         "{stderr}"
     );
 
-    // MCP tools: an isError result carrying the McpError (S5, D2-e).
+    // MCP: analyze is an isError result carrying the McpError (S5, D2-e);
+    // the read views and the review prompt read no report (ADR 0394 D5).
     let results = mcp_calls(
         &mut served(tmp),
         &[
@@ -396,22 +370,12 @@ fn fx1_malformed_report_is_an_error_on_every_surface() {
                    "params": {"name": "specforge://prompts/review", "arguments": {}}}),
         ],
     );
-    for (tool, result) in [
-        "specforge.coverage",
-        "specforge.inspect",
-        "specforge.query",
-        "specforge.analyze",
-    ]
-    .iter()
-    .zip(&results)
-    {
-        let error = &result["isError"];
-        assert_eq!(error["code"], "schema_mismatch", "{tool}: {result}");
-        assert_eq!(error["tool"], *tool, "{result}");
-        assert_eq!(error["diagnostic"]["code"], "E045", "{tool}: {result}");
+    for result in &results[..3] {
+        assert!(result.get("isError").is_none(), "{result}");
     }
-    // A prompt has no error result: a JSON-RPC error with the McpError.
-    let review = &results[4]["error"];
-    assert_eq!(review["code"], -32603, "{}", results[4]);
-    assert_eq!(review["data"]["code"], "schema_mismatch", "{}", results[4]);
+    let error = &results[3]["isError"];
+    assert_eq!(error["code"], "schema_mismatch", "{}", results[3]);
+    assert_eq!(error["tool"], "specforge.analyze", "{}", results[3]);
+    assert_eq!(error["diagnostic"]["code"], "E045", "{}", results[3]);
+    assert!(results[4].get("error").is_none(), "{}", results[4]);
 }

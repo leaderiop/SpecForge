@@ -6,7 +6,6 @@ use specforge_common::Diagnostic;
 use specforge_graph::Graph;
 use specforge_project::testing::{TestProject, disk_changed, disk_changed_under};
 use specforge_project::{Buffer, CheckMode, ProjectSession, RuntimeSource, UpdateKind};
-use specforge_registry::PlainDisk;
 use specforge_test::prelude::*;
 use tempfile::TempDir;
 
@@ -1955,7 +1954,7 @@ fn measure_ensure_fresh_on_a_thousand_files() {
 #[specforge_test(requirement = "FEATURE-025")]
 #[specforge_test(requirement = "FEATURE-064")]
 #[specforge_test(requirement = "FEATURE-130")]
-fn an_update_starts_a_fresh_coverage_memo() {
+fn an_update_starts_a_fresh_snapshot_memo() {
     let dir = project(
         CONFIG,
         &[(
@@ -1965,22 +1964,21 @@ fn an_update_starts_a_fresh_coverage_memo() {
     );
     let root = dir.root();
     let mut session = dir.session();
-    let coverage =
-        |session: &ProjectSession| session.project().recorded(&PlainDisk).unwrap().coverage;
-    let first = coverage(&session);
-    assert!(std::sync::Arc::ptr_eq(&first, &coverage(&session)));
+    let snapshot = |session: &ProjectSession| session.project().shared_entities();
+    let first = snapshot(&session);
+    assert!(std::sync::Arc::ptr_eq(&first, &snapshot(&session)));
     assert!(session.project().entities().standing("a").unwrap().counts());
 
-    // A source update: the memo scores the new graph.
+    // A source update: the memo reads the new graph.
     write(
         root,
         "b.spec",
         "behavior b \"B\" {\n  contract \"The system MUST b\"\n}\n",
     );
     disk_changed(&mut session, &["b.spec"]).unwrap();
-    let updated = coverage(&session);
+    let updated = snapshot(&session);
     assert!(!std::sync::Arc::ptr_eq(&first, &updated));
-    assert!(updated.is_unverified("b"));
+    assert!(updated.standing("b").unwrap().counts());
 
     // Brought up to date with disk, without a watcher, likewise.
     write(
@@ -1989,7 +1987,7 @@ fn an_update_starts_a_fresh_coverage_memo() {
         "behavior c \"C\" {\n  contract \"The system MUST c\"\n}\n",
     );
     assert!(session.ensure_fresh().is_some());
-    assert!(coverage(&session).verdict("c").is_some());
+    assert!(snapshot(&session).standing("c").is_some());
 }
 
 /// `item` (testable, accepts verify), `P300` obliging it, and a check pass
@@ -2051,7 +2049,7 @@ fn a_sessions_snapshot_follows_every_update() {
         serde_json::json!([])
     );
 
-    // The update adds an obligation: the snapshot, the coverage and the
+    // The update adds an obligation: the snapshot, its statuses and the
     // check pass all see it.
     write(
         root,
@@ -2062,16 +2060,14 @@ fn a_sessions_snapshot_follows_every_update() {
     let standing = session.project().entities().standing("gizmo").unwrap();
     assert_eq!(standing.declared, 1);
     assert!(standing.counts() && standing.reported_by().is_none());
-    let coverage = session.project().recorded(&PlainDisk).unwrap().coverage;
+    let statuses = session.project().entities().statuses();
     assert!(
-        coverage
-            .verdicts
+        statuses
             .keys()
             .eq(session.project().entities().records().iter().map(|r| &r.id)),
-        "the coverage scores the session's snapshot"
+        "the statuses read the session's snapshot"
     );
-    assert_eq!(coverage.verdict("gizmo").unwrap().obligations, 1);
-    assert_eq!(coverage.summary.testable_total, 1);
+    assert!(statuses["gizmo"].counts());
     assert_eq!(
         last_pass_input()["entities"][0]["verify_texts"],
         serde_json::json!(["x"])
@@ -2119,13 +2115,12 @@ fn an_update_that_skips_the_checks_still_scores_its_own_graph() {
             node.id.raw
         );
     }
-    let coverage = session.project().recorded(&PlainDisk).unwrap().coverage;
     assert!(
-        coverage
-            .verdicts
+        entities
+            .statuses()
             .keys()
             .eq(entities.records().iter().map(|r| &r.id)),
-        "the coverage scores the session's snapshot"
+        "the statuses read the session's snapshot"
     );
 }
 

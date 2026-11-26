@@ -4,6 +4,7 @@ use super::{declared, snapshot, w004, w004_ids};
 use crate::entity::{EntityRecord, Exemption};
 use crate::snapshot::Standing;
 use crate::snapshot::wire::pass_entity;
+use specforge_coverage::Status;
 use specforge_protocol_types::ValidationRuleDescriptor;
 
 #[specforge_test(requirement = "FEATURE-127")]
@@ -147,7 +148,7 @@ fn an_entity_owes_obligations_when_a_rule_applies_and_nothing_exempts_it() {
 }
 
 #[specforge_test(requirement = "FEATURE-016")]
-fn standing_counts_as_the_coverage_rule_does() {
+fn standing_counts_and_answers_its_status() {
     let span = specforge_common::SourceSpan {
         file: specforge_common::Sym::new("t.spec"),
         start_line: 1,
@@ -179,11 +180,18 @@ fn standing_counts_as_the_coverage_rule_does() {
                         exemption: exemption.clone(),
                         declared,
                     };
-                    let entity =
-                        specforge_coverage::Entity::from(&pass_entity(&record, &standing, false));
-                    assert_eq!(standing.counting(), entity.counting(), "{standing:?}");
-                    assert_eq!(entity.owes_none, !standing.owes_obligations());
-                    assert_eq!(standing.counting().exempt(), testable && !standing.counts());
+                    let pass = pass_entity(&record, &standing, false);
+                    assert_eq!(pass.owes_none, !standing.owes_obligations(), "{standing:?}");
+                    let counts =
+                        testable && ((rule.is_some() && exemption.is_none()) || declared > 0);
+                    assert_eq!(standing.counts(), counts, "{standing:?}");
+                    let status = match (testable, counts) {
+                        (false, _) => Status::NotTestable,
+                        (true, false) => Status::Exempt,
+                        (true, true) => Status::Uncovered,
+                    };
+                    assert_eq!(standing.status(), status, "{standing:?}");
+                    assert_eq!(standing.status().counts(), counts, "{standing:?}");
                     combinations += 1;
                 }
             }
@@ -193,7 +201,7 @@ fn standing_counts_as_the_coverage_rule_does() {
 }
 
 #[specforge_test(requirement = "FEATURE-016")]
-fn coverage_entities_are_the_pass_entities_as_the_rule_reads_them() {
+fn statuses_are_every_entitys_standing_status_by_id() {
     let registries = declared(
         &[
             ("behavior", true, true),
@@ -209,33 +217,20 @@ fn coverage_entities_are_the_pass_entities_as_the_rule_reads_them() {
                       type Status = active | inactive\n\ntype Plain \"Plain\" {\n  id string\n}\n\n\
                       memo note \"Note\" {\n}\n";
     let snapshot = snapshot(source, &registries);
-    let passed = snapshot.pass_entities(&[]);
-    let covered = snapshot.coverage_entities();
-    assert_eq!(passed.len(), 6);
-    assert_eq!(covered.len(), passed.len());
-    // The reading the rule makes of a pass entity, written out.
-    for (entity, pass) in covered.iter().zip(&passed) {
-        assert_eq!(entity.id, pass.id);
-        assert_eq!(entity.kind, pass.kind);
-        assert_eq!(entity.testable, pass.testable, "{}", pass.id);
-        assert_eq!(entity.owes_none, pass.owes_none, "{}", pass.id);
-        assert_eq!(entity.verify_kinds, pass.verify_kinds, "{}", pass.id);
-        assert_eq!(entity.verify_texts, pass.verify_texts, "{}", pass.id);
-        assert_eq!(entity.risk, None, "{}", pass.id);
+    let statuses = snapshot.statuses();
+    let ids: Vec<&str> = statuses.keys().map(String::as_str).collect();
+    let expected: Vec<&str> = snapshot.records().iter().map(|r| r.id.as_str()).collect();
+    assert_eq!(ids, expected);
+    for (id, status) in &statuses {
         assert_eq!(
-            entity.referenced,
-            pass.incoming_edge_count > 0,
-            "{}",
-            pass.id
+            Some(*status),
+            snapshot.standing(id).map(Standing::status),
+            "{id}"
         );
     }
-    // The cases are all there: a testable entity that owes, one that is
-    // exempt, one nothing refers to and one that something does.
-    let by_id = |id: &str| covered.iter().find(|e| e.id == id).unwrap();
-    assert!(by_id("open").testable && !by_id("open").owes_none);
-    assert!(by_id("base").owes_none);
-    assert!(by_id("Status").owes_none);
-    assert!(!by_id("note").testable && by_id("note").owes_none);
-    assert!(by_id("base").referenced);
-    assert!(!by_id("open").referenced);
+    assert_eq!(statuses["open"], Status::Uncovered);
+    assert_eq!(statuses["other"], Status::Uncovered);
+    assert_eq!(statuses["base"], Status::Exempt);
+    assert_eq!(statuses["Status"], Status::Exempt);
+    assert_eq!(statuses["note"], Status::NotTestable);
 }

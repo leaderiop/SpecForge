@@ -722,28 +722,17 @@ fn mcp_error(resp: &Value) -> Value {
 }
 
 #[specforge_test(requirement = "FEATURE-064")]
-fn coverage_refuses_a_malformed_report() {
+fn coverage_reads_no_report() {
     let mut server = test_server();
+    let before = tool_text(&call_tool(&mut server, "specforge.coverage", json!({})));
+    // A malformed report is never read: the rows are the standings' (ADR 0394 D5).
     server.write(
         "specforge-report.json",
         r#"{"results": {"alpha": {"tests": ["#,
     );
-
-    let error = mcp_error(&call_tool(&mut server, "specforge.coverage", json!({})));
-    assert_eq!(error["code"], "schema_mismatch", "{error}");
-    assert!(
-        error["message"]
-            .as_str()
-            .unwrap()
-            .contains("specforge-report.json"),
-        "names the file: {error}"
-    );
-    assert_eq!(error["diagnostic"]["code"], "E045", "{error}");
-
-    // Without a report, nothing is recorded: not an error.
-    server.remove("specforge-report.json");
     let resp = call_tool(&mut server, "specforge.coverage", json!({}));
     assert_ne!(resp["result"]["isError"], true, "{resp}");
+    assert_eq!(tool_text(&resp), before);
 }
 
 #[specforge_test(requirement = "FEATURE-064")]
@@ -1443,7 +1432,8 @@ fn coverage_kind_filter() {
 // B:provide_mcp_coverage_tool — verify unit "status_filter restricts to matching status"
 #[specforge_test(requirement = "FEATURE-064")]
 fn coverage_status_filter_restricts_status() {
-    // `two` has one of its two obligations proven; alpha has none.
+    // `two` has a passing test for one of its two obligations; alpha has
+    // none. The host proves nothing (ADR 0394 D5): both are uncovered.
     let mut server = server_with_report(&[("a", "passed")]);
     let ids = |server: &mut McpServer, status: &str| {
         let resp = call_tool(
@@ -1460,9 +1450,9 @@ fn coverage_status_filter_restricts_status() {
             .map(|r| r["entity_id"].as_str().unwrap().to_string())
             .collect::<Vec<_>>()
     };
-    assert_eq!(ids(&mut server, "partial"), vec!["two"]);
+    assert!(ids(&mut server, "partial").is_empty());
     assert!(ids(&mut server, "uncovered").contains(&"alpha".to_string()));
-    assert!(!ids(&mut server, "uncovered").contains(&"two".to_string()));
+    assert!(ids(&mut server, "uncovered").contains(&"two".to_string()));
     assert!(ids(&mut server, "covered").is_empty());
 }
 
@@ -1572,7 +1562,8 @@ fn query_include_coverage() {
         .find(|n| n["id"] == "two")
         .unwrap()
         .clone();
-    assert_eq!(two["coverage_status"], "covered");
+    // Passing tests prove nothing on the host (ADR 0394 D5).
+    assert_eq!(two["coverage_status"], "uncovered");
 }
 
 // B:provide_mcp_search_tool — verify unit "field and value filter matches entity fields"

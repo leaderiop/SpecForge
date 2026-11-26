@@ -21,7 +21,7 @@ mod run;
 pub use checked::{CheckedValue, CheckedValues, ValueOutcome};
 pub(crate) use delta_base::DeltaBasis;
 
-use crate::coverage::{REPORT_FILE, Recorded, RecordedCoverage, ReportError, TestReport};
+use crate::coverage::{REPORT_FILE, RecordedCoverage, ReportError, TestReport};
 use crate::ledger::{Reads, Unrecorded};
 use crate::sources::{Read, SourceCache};
 use crate::{Environment, SharedRuntime, SourceBuild};
@@ -29,7 +29,7 @@ use specforge_registry::{Disk, EntitySnapshot, PlainDisk};
 
 /// A compiled project: an environment, the sources read in it, their graph
 /// build, what resolving their imports and running the checks reported, and
-/// the memo of the graph's entity snapshot and coverage (ADR 0019).
+/// the memo of the graph's entity snapshot and recorded report (ADR 0019).
 ///
 /// [`Self::diagnostics`] is, by definition, what `specforge check` reports,
 /// in the one report order. A one-shot compile is one ([`Self::compile`]:
@@ -71,7 +71,7 @@ pub struct CompiledProject {
     digests: Arc<crate::judged::DigestMemo>,
     /// What checkers answered, kept across this project's later states (ADR 0336).
     check_cache: Arc<crate::values::CheckCache>,
-    /// The graph's entity snapshot, the recorded test report and the coverage: seeded with the snapshot the checks
+    /// The graph's entity snapshot and the recorded test report: seeded with the snapshot the checks
     /// read; made over the graph on first use after an update that skipped them.
     recorded: OnceLock<RecordedCoverage>,
     /// What it reports ([`Self::diagnostics`]), in the one report order, made on first use after a change and
@@ -394,19 +394,12 @@ impl CompiledProject {
         self.memo().report(self.report_file().as_deref(), disk)
     }
 
-    /// [`Self::test_report`] and the coverage of this project's entity snapshot against it,
-    /// computed once per report content: what every coverage view reads.
-    pub fn recorded(&self, disk: &dyn Disk) -> Result<Recorded, ReportError> {
-        self.memo().at(self.report_file().as_deref(), disk)
-    }
-
     /// Where its report is: none for a detached project.
     fn report_file(&self) -> Option<PathBuf> {
         self.root().map(|root| root.join(REPORT_FILE))
     }
 
-    /// The memo of the entity snapshot, the report and the coverage, for this state of the
-    /// project.
+    /// The memo of the entity snapshot and the report, for this state of the project.
     fn memo(&self) -> &RecordedCoverage {
         self.recorded
             .get_or_init(|| RecordedCoverage::over(&self.graph, &self.env))

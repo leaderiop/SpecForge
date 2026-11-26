@@ -136,11 +136,12 @@ fn a_review_of_nothing_testable_is_empty() {
 #[specforge_test(requirement = "FEATURE-001")]
 #[specforge_test(requirement = "FEATURE-025")]
 #[specforge_test(requirement = "FEATURE-071")]
-fn an_unreadable_report_is_e045() {
+fn an_unreadable_report_changes_no_review() {
     let project = project();
+    let before = review(&project.view(), &ReviewRequest::default()).unwrap();
     std::fs::write(project.root().join("specforge-report.json"), "{not json").unwrap();
-    let error = review(&project.view(), &ReviewRequest::default()).unwrap_err();
-    assert_eq!(error.error.code, "E045");
+    let after = review(&project.view(), &ReviewRequest::default()).unwrap();
+    assert_eq!(after.rows, before.rows);
 }
 
 #[specforge_test(requirement = "FEATURE-001")]

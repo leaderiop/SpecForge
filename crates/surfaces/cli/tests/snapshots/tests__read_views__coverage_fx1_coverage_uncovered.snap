@@ -5,6 +5,20 @@ expression: "normalized(&result, root)"
 {
   "entities": [
     {
+      "declared": true,
+      "entity_id": "Payload",
+      "kind": "type",
+      "obligations": 1,
+      "status": "uncovered"
+    },
+    {
+      "declared": true,
+      "entity_id": "login",
+      "kind": "behavior",
+      "obligations": 1,
+      "status": "uncovered"
+    },
+    {
       "declared": false,
       "entity_id": "logout",
       "kind": "behavior",

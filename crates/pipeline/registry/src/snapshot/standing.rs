@@ -44,8 +44,7 @@ impl Standing {
     }
 
     /// It owes obligations of its own: obligated, and nothing exempts it.
-    /// `PassEntity::owes_none` and `specforge_coverage::Entity::owes_none` are its
-    /// negation.
+    /// `PassEntity::owes_none` is its negation.
     pub fn owes_obligations(&self) -> bool {
         self.rule.is_some() && self.exemption.is_none()
     }
@@ -56,28 +55,24 @@ impl Standing {
         self.declared > 0
     }
 
-    /// The facts the coverage rule counts it by.
-    pub fn counting(&self) -> specforge_coverage::Counting {
-        specforge_coverage::Counting {
-            testable: self.testable,
-            owes_obligations: self.owes_obligations(),
-            declared: self.declared,
-        }
-    }
-
-    /// It counts toward coverage: the coverage rule's
-    /// [`Counting::counts`](specforge_coverage::Counting::counts) over its
-    /// facts. Every reader (inspect, the coverage view, its status, stats, the plan check) asks this.
+    /// It counts toward coverage: its kind is testable, and it owes
+    /// obligations or declares some. Every reader (inspect, the coverage
+    /// view, its status, stats, the plan check) asks this.
     pub fn counts(&self) -> bool {
-        self.counting().counts()
+        self.testable && (self.owes_obligations() || self.declared > 0)
     }
 
-    /// Its coverage status for `verdict` (ADR 0216): the coverage rule's
-    /// [`Counting::status`](specforge_coverage::Counting::status) over its
-    /// facts. The coverage row, inspect's coverage and
-    /// `ProjectCoverage::statuses` ask this.
-    pub fn status(&self, verdict: &specforge_coverage::Verdict) -> specforge_coverage::Status {
-        self.counting().status(verdict)
+    /// Its coverage status (ADR 0394 D5): not testable when its kind is not,
+    /// exempt when it is testable and does not count, uncovered otherwise.
+    /// The host proves nothing, so it never answers covered or partial.
+    pub fn status(&self) -> specforge_coverage::Status {
+        if !self.testable {
+            specforge_coverage::Status::NotTestable
+        } else if !self.counts() {
+            specforge_coverage::Status::Exempt
+        } else {
+            specforge_coverage::Status::Uncovered
+        }
     }
 
     /// The rule that reports it now: it owes obligations and declares none.

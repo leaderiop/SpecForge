@@ -62,9 +62,7 @@ pub struct QueryRequest<'a> {
 /// by the export. Its notices are what versioning the schema reported
 /// (ADR 0111), then I020 for each kind of the filter the project does not
 /// know (the export's). An entity the graph lacks is
-/// [`crate::view::not_found`] (E003, did-you-mean), refused before the
-/// recorded report is read; a recorded report that cannot be read, when
-/// coverage is asked for, is its E045 failure.
+/// [`crate::view::not_found`] (E003, did-you-mean). It reads no test report.
 pub fn query(
     view: &ProjectView,
     request: &QueryRequest,
@@ -80,11 +78,6 @@ pub fn query(
             .about(QueryField::Format));
     }
     view.entity(request.entity_id, QueryField::EntityId)?;
-    let coverage = request
-        .include_coverage
-        .then(|| view.coverage())
-        .transpose()
-        .map_err(Refusal::from)?;
     let exported = export::export(
         view,
         &export::Request {
@@ -93,7 +86,7 @@ pub fn query(
             depth: Some(request.depth.unwrap_or(DEFAULT_DEPTH)),
             kinds: request.kinds.clone(),
             schema: Schema::Default,
-            coverage: coverage.as_deref(),
+            coverage: request.include_coverage,
             ..export::Request::default()
         },
     )

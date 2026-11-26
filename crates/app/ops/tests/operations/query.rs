@@ -241,14 +241,15 @@ fn query_with_coverage_marks_each_node() {
         let document: Value = serde_json::from_str(&outcome.into_value_and_notices().0).unwrap();
         document["nodes"][0]["coverage_status"].clone()
     };
-    assert_eq!(status("login", true), "covered");
+    // A passing test proves nothing on the host (ADR 0394 D5).
+    assert_eq!(status("login", true), "uncovered");
     assert_eq!(status("logout", true), "uncovered");
     assert_eq!(status("login", false), Value::Null);
 }
 
 const COVERED_SOURCE: &str = "behavior login \"Login\" {\n  verify unit \"logs in\"\n}\n\nbehavior logout \"Logout\" {\n  verify unit \"logs out\"\n}\n";
 
-/// The `login`/`logout` project with `login`'s obligation proven.
+/// The `login`/`logout` project with a passing test recorded for `login`.
 fn covered() -> Assembled {
     let project = Assembled::over(registries(&["behavior"], &[])).source(COVERED_SOURCE);
     project.record_passing(&[("login", "logs in")]);
@@ -286,7 +287,7 @@ fn a_query_with_coverage_conforms_to_the_published_schema() {
             "{format:?}"
         );
         assert_eq!(
-            document["nodes"][0]["coverage_status"], "covered",
+            document["nodes"][0]["coverage_status"], "uncovered",
             "{format:?}"
         );
     }
@@ -296,7 +297,7 @@ fn a_query_with_coverage_conforms_to_the_published_schema() {
 fn a_query_with_coverage_is_the_export_with_one_key_per_node() {
     let project = covered();
     for format in [Format::Graph, Format::Context, Format::Brief] {
-        for (entity, status) in [("login", "covered"), ("logout", "uncovered")] {
+        for (entity, status) in [("login", "uncovered"), ("logout", "uncovered")] {
             let without = queried(&project, entity, format, false);
             let with = queried(&project, entity, format, true)
                 .replace(&format!(",\"coverage_status\":\"{status}\""), "");
@@ -306,7 +307,7 @@ fn a_query_with_coverage_is_the_export_with_one_key_per_node() {
 }
 
 #[specforge_test(requirement = "FEATURE-001")]
-fn an_unknown_entity_is_refused_before_the_report_is_read() {
+fn a_query_with_coverage_reads_no_report() {
     let project = Assembled::over(registries(&["behavior"], &[])).source(COVERED_SOURCE);
     std::fs::write(project.root().join("specforge-report.json"), "{").unwrap();
     let ask = |entity_id| {
@@ -318,15 +319,14 @@ fn an_unknown_entity_is_refused_before_the_report_is_read() {
                 ..QueryRequest::default()
             },
         )
-        .unwrap_err()
     };
-    let unknown = ask("logn");
+    let unknown = ask("logn").unwrap_err();
     assert_eq!(unknown.error.code, "E003");
     assert_eq!(
         unknown.error.suggestion.as_deref(),
         Some("did you mean 'login'?")
     );
-    assert_eq!(ask("login").error.code, "E045");
+    assert!(ask("login").is_ok(), "the unusable report is never read");
 }
 
 #[specforge_test(requirement = "FEATURE-001")]

@@ -82,7 +82,7 @@ impl Args {
             // out unless asked for it (the policy lives in specforge-ops).
             schema: export::Schema::of_flags(self.with_schema, self.no_schema)?,
             schema_version: self.schema_version.as_deref(),
-            coverage: None,
+            coverage: false,
             with_checks: self.with_checks,
         })
     }

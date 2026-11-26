@@ -9,7 +9,7 @@ expression: "normalized(&result, root)"
       "entity_id": "login",
       "kind": "behavior",
       "obligations": 1,
-      "status": "covered"
+      "status": "uncovered"
     },
     {
       "declared": false,

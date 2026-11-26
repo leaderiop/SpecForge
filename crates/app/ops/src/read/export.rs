@@ -17,7 +17,6 @@ use crate::view::{ProjectView, Select};
 use crate::{Caller, Noticed, OpError, OpErrorKind, Refusal};
 use specforge_common::ProjectPath;
 use specforge_emitter::{EmitFormat, EmitOptions, EmitterError, SchemaVersion, emit};
-use specforge_project::coverage::ProjectCoverage;
 use std::path::{Path, PathBuf};
 
 /// An export format.
@@ -159,9 +158,9 @@ pub struct Request<'a> {
     /// format; never applied (the export carries the schema's own version).
     pub schema_version: Option<&'a str>,
     /// Give every exported node its entity's coverage status
-    /// (`coverage_status`, `ProjectCoverage::statuses`). `None`, the default: no node carries one.
+    /// (`coverage_status`, `EntitySnapshot::statuses`). `false`, the default: no node carries one.
     /// Query's `include_coverage` sets it; `specforge export` never does.
-    pub coverage: Option<&'a ProjectCoverage>,
+    pub coverage: bool,
     /// Give every exported node its checked values' outcomes as `checks` (graph and context); plain values otherwise
     /// (`--with-checks`, ADR 0336).
     pub with_checks: bool,
@@ -325,7 +324,7 @@ fn export_versioned(
         })?;
     }
     let selected = selection.selected(None);
-    let statuses = request.coverage.map(ProjectCoverage::statuses);
+    let statuses = request.coverage.then(|| view.entities().statuses());
     let judgements = view.project().judgements().listed();
     let checks = request
         .with_checks

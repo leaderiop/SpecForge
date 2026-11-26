@@ -4,7 +4,6 @@
 //! and MCP `specforge.inspect` cannot disagree (ADR 0015, "Inspect").
 
 use specforge_common::{Codebook, Diagnostic, SourceSpan};
-use specforge_ops::OpError;
 use specforge_ops::read::coverage::STATUS;
 use specforge_ops::read::inspect::{EntityCoverage, EntityFacts, obligations_table, quote};
 use specforge_ops::read::trace::RouteTrace;
@@ -75,8 +74,8 @@ pub fn diagnostics(shown: &[&Diagnostic], codes: &Codebook) -> Option<String> {
 /// - its kind, ID and title; its kind's description, declaring extension
 ///   and badges (`testable` is the standing inspect reports); the
 ///   statement its extension declares headline, quoted whole;
-/// - **Coverage**: its coverage status and why it does not count, or that the
-///   recorded report cannot be read. While the project rebuilds it is the
+/// - **Coverage**: its coverage status and why it does not count. While the
+///   project rebuilds it is the
 ///   last complete compile's. None for an entity of a
 ///   kind that is not testable and that declares no obligations;
 /// - **Refers to**: its references, grouped by field;
@@ -92,7 +91,7 @@ pub fn diagnostics(shown: &[&Diagnostic], codes: &Codebook) -> Option<String> {
 ///   `shown` for the cursor, each code linked to its docs page.
 pub fn entity(
     facts: &EntityFacts,
-    coverage: &Result<EntityCoverage, OpError>,
+    coverage: &EntityCoverage,
     thread: Option<&RouteTrace>,
     shown: &[&Diagnostic],
     codes: &Codebook,
@@ -274,18 +273,8 @@ pub fn entity(
 
 /// The Coverage line after `**Coverage** · `: the status `specforge.inspect`
 /// reports (ADR 0216) and why an entity that does not count does not; no
-/// proof figure (ADR 0394 D5). The report's error, for every entity, when the
-/// recorded report cannot be read.
-fn coverage_line(facts: &EntityFacts, coverage: &Result<EntityCoverage, OpError>) -> String {
-    let coverage = match coverage {
-        Ok(coverage) => coverage,
-        Err(error) => {
-            return format!(
-                "the recorded test report cannot be read ({}): {error}",
-                error.code
-            );
-        }
-    };
+/// proof figure (ADR 0394 D5).
+fn coverage_line(facts: &EntityFacts, coverage: &EntityCoverage) -> String {
     let mut line = format!("`{}`", STATUS.name_of(coverage.status));
     match coverage.status {
         Status::Exempt if facts.standing.obligated() => {

@@ -3,8 +3,8 @@ source: crates/surfaces/cli/tests/read_views.rs
 expression: "normalized_text(&run.stdout, root)"
 ---
 Review of the whole project
-Payload  type  covered  1 declared
-login  behavior  covered  1 declared
+Payload  type  uncovered  1 declared
+login  behavior  uncovered  1 declared
 logout  behavior  uncovered  0 declared
 reset_password  behavior  uncovered  1 declared
 Findings:
