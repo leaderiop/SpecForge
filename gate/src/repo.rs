@@ -61,7 +61,7 @@ pub enum DependencyKind {
 /// The one list of projects the spec checks judge (was `ci.yml:62`, `gate.sh:36` and `:37`).
 pub const PROJECTS: &[&str] = &[
     ".",
-    "integrations/rust/spec",
+    "integrations/rust",
     "examples/todo-app",
     "examples/shop",
     "examples/roadmap",
@@ -214,7 +214,7 @@ impl Repo {
     }
 
     /// The projects the spec checks judge, each with its spec directory read from its `specforge.json`'s
-    /// `spec_root`: `.` is `spec`, `integrations/rust/spec` itself, `examples/*` their `spec`.
+    /// `spec_root`: `.` is `spec`, `integrations/rust` and `examples/*` their `spec`.
     /// Every directory `specforge format` judges: each project's spec directory, then the fixture directories.
     pub fn spec_dirs(&self) -> Result<Vec<String>, String> {
         let mut dirs: Vec<String> = self.projects()?.into_iter().map(|p| p.spec_dir).collect();
@@ -440,7 +440,7 @@ mod tests {
             dirs,
             [
                 (".", "spec"),
-                ("integrations/rust/spec", "integrations/rust/spec"),
+                ("integrations/rust", "integrations/rust/spec"),
                 ("examples/todo-app", "examples/todo-app/spec"),
                 ("examples/shop", "examples/shop/spec"),
                 ("examples/roadmap", "examples/roadmap/spec"),

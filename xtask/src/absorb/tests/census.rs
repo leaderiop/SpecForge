@@ -216,7 +216,7 @@ const ALLOWLIST: [(&str, &str, Count); 3] = [
         },
     ),
     (
-        "integrations/rust/spec",
+        "integrations/rust",
         "fixtures/rust-spec",
         Count {
             entities: 31,

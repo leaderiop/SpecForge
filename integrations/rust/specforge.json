@@ -1,8 +1,8 @@
 {
-  "$schema": "../../../schema/specforge.schema.json",
+  "$schema": "../../schema/specforge.schema.json",
   "name": "specforge-test",
   "version": "0.1.0",
-  "spec_root": ".",
+  "spec_root": "spec",
   "extensions": [
     "@specforge/checks",
     "@code/core",

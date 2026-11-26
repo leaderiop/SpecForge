@@ -940,7 +940,7 @@ behavior gamma "G" { contract "first" features [alpha] }
     /// The projects whose exports must validate against what they publish.
     const PUBLISHED_PROJECTS: [&str; 9] = [
         ".",
-        "integrations/rust/spec",
+        "integrations/rust",
         "examples/todo-app",
         "examples/shop",
         "crates/surfaces/cli/tests/fixtures/parity/clean",

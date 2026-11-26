@@ -61,7 +61,10 @@ comes with this decision; the protocol's coverage wire fields stay until a later
   is completed by hand on `@gsd/core` and `@code/core`.
 - `examples/todo-app` is kept and hand-authored. At 231d88863 absorb stops on it (a `property`, a kind with no fate
   yet); with D2's formal fates it keeps 5 of 29 entities (17%), so it is never called converted by script.
-- `integrations/rust/spec` is converted (absorb keeps 13 of 31 entities).
+- `integrations/rust/spec` is converted (absorb keeps 13 of 31 entities). Its manifest then moves up to
+  `integrations/rust/specforge.json` with `spec_root` `spec`, beside the Cargo workspace it describes, as the root
+  project's `specforge.json` sits beside `spec/`: `@rust/cargo` finds a project's packages from its root, and has
+  no setting that points elsewhere, so from `spec/` its tests could prove no requirement.
 - `examples/regulated-process` is deleted: its point, limits an SMT solver checks, retires with formal.
 - `examples/product-launch` and `examples/spec-driven-method` are replaced by one real `@gsd/core` roadmap example,
   built like `gsd/parity/fixtures/taskboard`, and both originals are deleted.
@@ -78,8 +81,9 @@ whole and ledgered with its reason (formal retires and no `@gsd/core` kind holds
 The host `prove` pass stays dormant. A redesign of the z3 route is out of scope (`todos/0001`).
 
 The census test (MIG-01) reads D21's convert and hand-author allowlist: `examples/shop`, `examples/todo-app` and
-`integrations/rust/spec`. `examples/product-launch`, the CLI fixtures that hold errors by design and `fixtures/old-spec`
-still stop the run, as intended: their rows in D21 are delete, re-base and text-only, and none of them is converted.
+`integrations/rust/spec` (now the project `integrations/rust`, D1). `examples/product-launch`, the CLI fixtures that
+hold errors by design and `fixtures/old-spec` still stop the run, as intended: their rows in D21 are delete, re-base
+and text-only, and none of them is converted.
 
 **Amends** ADR 0364 D2. It read: "Each is ledgered with its reason. absorb reads the four kinds so that none is skipped
 unrecorded: it reads 17 old kinds, where it read 13 at the baseline." It now reads: absorb reads 22 old kinds; the
@@ -434,7 +438,8 @@ one atomic commit, and everything that can land earlier does.
 ## D21. Every tracked old-kind manifest has one fate
 
 The dispositions come from real absorb runs at 231d88863; the convert and hand-author rows are D2's census-test
-allowlist.
+allowlist. The table names each manifest where it was at 231d88863; the converted Rust integration's now sits at
+`integrations/rust/specforge.json` (D1).
 
 | Manifest | Retired extensions named | absorb at 231d88863 | Disposition |
 |---|---|---|---|
