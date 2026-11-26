@@ -28,7 +28,7 @@ fn checked(project: &TestProject) -> Value {
 }
 
 #[test]
-fn every_example_checks_byte_identically() {
+fn every_example_checks_as_its_golden_records() {
     for name in ["marketing", "roadmap", "shop", "todo-app"] {
         let project =
             TestProject::copy_of(specforge_repo_root::repo_root().join("examples").join(name));
