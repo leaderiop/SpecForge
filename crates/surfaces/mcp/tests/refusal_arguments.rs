@@ -138,12 +138,6 @@ fn named_today() -> Vec<Refusal> {
 fn unnamed_today() -> Vec<Refusal> {
     vec![
         (
-            "specforge.analyze",
-            json!({"min": 150}),
-            "invalid_input",
-            Some("min"),
-        ),
-        (
             "specforge.export",
             json!({"depth": 2}),
             "invalid_input",
@@ -217,6 +211,15 @@ fn every_invalid_input_refusal_names_its_argument() {
             "{tool} {arguments}: the argument is on the wire once: {error}"
         );
     }
+}
+
+/// The proof-coverage gate is gone, not ignored: `min` is refused as any argument the tool lacks.
+#[test]
+fn an_analyze_min_is_an_unknown_argument() {
+    let error = refused("specforge.analyze", &json!({"min": 50}));
+    assert_eq!(error["code"], "invalid_input", "{error}");
+    assert_eq!(error["argument"], "min", "{error}");
+    assert_eq!(error["message"], "unknown argument 'min'", "{error}");
 }
 
 #[specforge_test(requirement = "FEATURE-064")]

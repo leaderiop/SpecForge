@@ -3,7 +3,7 @@ source: crates/surfaces/mcp/tests/output_schemas.rs
 expression: "lines.join(\"\\n\")"
 ---
 specforge.query 8841
-specforge.analyze 3759
+specforge.analyze 2961
 specforge.trace 4606
 specforge.search 481
 specforge.explain 786
@@ -38,4 +38,4 @@ specforge.find_implementation 581
 specforge.find_spec_for_source 735
 specforge.prompt 283
 specforge.diff 1905
-total 80815
+total 80017

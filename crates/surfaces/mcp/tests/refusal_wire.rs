@@ -89,8 +89,6 @@ fn validate_analyze_and_trace_refusals_answer_as_pinned() {
         "specforge.analyze",
         json!({"pass": "zzzzzz"}),
     );
-    tool(&mut p, &mut out, "specforge.analyze", json!({"min": 150}));
-    tool(&mut p, &mut out, "specforge.analyze", json!({"min": 50}));
     tool(
         &mut p,
         &mut out,
@@ -127,29 +125,13 @@ fn validate_analyze_and_trace_refusals_answer_as_pinned() {
         "specforge.analyze",
         json!({"test_results": "../r/specforge-report.json"}),
     );
-    tool(
-        &mut p,
-        &mut out,
-        "specforge.analyze",
-        json!({"pass": "contrakts", "min": 150}),
-    );
-    tool(
-        &mut p,
-        &mut out,
-        "specforge.analyze",
-        json!({"min": 150, "test_results": "none.json"}),
-    );
-
-    // No coverage pass: the gate cannot be answered (E068).
-    let mut q = served_with(&["@specforge/software"], &[]);
-    tool(&mut q, &mut out, "specforge.analyze", json!({"min": 50}));
 
     // An unusable recorded report (E045).
     let mut r = served_with(
         &["@specforge/software", "@specforge/testing"],
         &[("specforge-report.json", "{not json")],
     );
-    tool(&mut r, &mut out, "specforge.analyze", json!({"min": 50}));
+    tool(&mut r, &mut out, "specforge.analyze", json!({}));
 
     insta::assert_snapshot!("validate_analyze_and_trace_refusals", out);
 }

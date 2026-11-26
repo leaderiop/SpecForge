@@ -47,7 +47,6 @@ fn printed(project: &TestProject, args: &[&str]) -> String {
 fn analyze_and_trace_refusals_print_as_pinned() {
     let both = ["@specforge/software", "@specforge/testing"];
     let p = project(&both).file("bad.json", "{not json");
-    let q = project(&["@specforge/software"]);
     let r = project(&both).file("specforge-report.json", "{not json");
 
     let mut out = String::new();
@@ -55,20 +54,6 @@ fn analyze_and_trace_refusals_print_as_pinned() {
         &["analyze", "contrakts"][..],
         &["analyze", "contrakts", "--format", "json"],
         &["analyze", "zzzzzz", "--format", "json"],
-        &["analyze", "--min", "150"],
-        &["analyze", "--min", "150", "--format", "json"],
-    ] {
-        out.push_str(&printed(&p, args));
-    }
-    for args in [
-        &["analyze", "--min", "50"][..],
-        &["analyze", "--min", "50", "--format", "json"],
-    ] {
-        out.push_str(&printed(&q, args));
-    }
-    for args in [
-        &["analyze", "--min", "50"][..],
-        &["analyze", "--min", "50", "--format", "json"],
         &["analyze", "--test-results", "none.json"],
         &["analyze", "--test-results", "none.json", "--format", "json"],
         &["analyze", "--test-results", "bad.json", "--format", "json"],
@@ -78,10 +63,6 @@ fn analyze_and_trace_refusals_print_as_pinned() {
     for args in [&["analyze"][..], &["analyze", "--format", "json"]] {
         out.push_str(&printed(&r, args));
     }
-    out.push_str(&printed(
-        &p,
-        &["analyze", "contrakts", "--min", "150", "--format", "json"],
-    ));
     insta::assert_snapshot!("analyze_refusals", out);
 
     let mut out = String::new();

@@ -94,8 +94,7 @@ fn specforge_json_with_inference_and_registries_loads() {
 }
 
 /// Nothing reads a `coverage` key, in specforge.json or in the `spec`
-/// block: the proof gate is `specforge analyze coverage --min N`, and the
-/// report path is the project's specforge-report.json (or
+/// block: the report path is the project's specforge-report.json (or
 /// `--test-results`). The schema and the docs must not offer one.
 #[test]
 fn no_unread_coverage_config_is_documented() {

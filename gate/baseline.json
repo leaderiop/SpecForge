@@ -22,7 +22,7 @@
     "crates/surfaces/cli/tests/installed_extensions.rs": 1024,
     "crates/surfaces/cli/tests/migrate.rs": 1527,
     "crates/surfaces/cli/tests/navigation_parity.rs": 1277,
-    "crates/surfaces/cli/tests/parity.rs": 1098,
+    "crates/surfaces/cli/tests/parity.rs": 1085,
     "crates/surfaces/cli/tests/read_views.rs": 1257,
     "crates/surfaces/cli/tests/registry.rs": 1523,
     "crates/surfaces/cli/tests/watch.rs": 911,
@@ -37,7 +37,7 @@
     "crates/surfaces/mcp/tests/surface_call.rs": 921,
     "crates/surfaces/mcp/tests/surface_wiring.rs": 1485,
     "crates/surfaces/mcp/tests/tool_arguments.rs": 852,
-    "crates/surfaces/mcp/tests/tools_core.rs": 1911,
+    "crates/surfaces/mcp/tests/tools_core.rs": 1838,
     "crates/surfaces/registry-server/tests/server_contracts.rs": 1108
   },
   "specs": {}

@@ -28,53 +28,6 @@ $ specforge analyze zzzzzz --format json
 }
 [stderr]
 
-$ specforge analyze --min 150
-[exit 2]
-[stdout]
-[stderr]
-error[invalid_min]: min must be a percentage between 0 and 100, got 150
-
-$ specforge analyze --min 150 --format json
-[exit 2]
-[stdout]
-{
-  "error": "min must be a percentage between 0 and 100, got 150",
-  "code": "invalid_min"
-}
-[stderr]
-
-$ specforge analyze --min 50
-[exit 2]
-[stdout]
-[stderr]
-error[E068]: a proof-coverage minimum needs the coverage pass of @specforge/testing (pass coverage or all)
-  hint: enable it with `specforge add @specforge/testing`
-
-$ specforge analyze --min 50 --format json
-[exit 2]
-[stdout]
-{
-  "error": "a proof-coverage minimum needs the coverage pass of @specforge/testing (pass coverage or all)",
-  "code": "E068",
-  "suggestion": "enable it with `specforge add @specforge/testing`"
-}
-[stderr]
-
-$ specforge analyze --min 50
-[exit 2]
-[stdout]
-[stderr]
-error[no_test_results]: a proof-coverage minimum needs test results: run `specforge collect`, or name a test results file
-
-$ specforge analyze --min 50 --format json
-[exit 2]
-[stdout]
-{
-  "error": "a proof-coverage minimum needs test results: run `specforge collect`, or name a test results file",
-  "code": "no_test_results"
-}
-[stderr]
-
 $ specforge analyze --test-results none.json
 [exit 2]
 [stdout]
@@ -116,15 +69,5 @@ $ specforge analyze --format json
   "error": "invalid test results <root>/specforge-report.json: key must be a string at line 1 column 2 (expected the RES-15 specforge-report.json shape)",
   "code": "E045",
   "suggestion": "run `specforge collect` again to rewrite the report, or fix or remove the file"
-}
-[stderr]
-
-$ specforge analyze contrakts --min 150 --format json
-[exit 2]
-[stdout]
-{
-  "error": "Unknown analysis pass 'contrakts' (available: all, coverage, contracts, @specforge/testing:coverage)",
-  "code": "unknown_pass",
-  "suggestion": "did you mean 'contracts'?"
 }
 [stderr]

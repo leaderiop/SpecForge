@@ -1,5 +1,5 @@
-//! C11-01 + C11-02 acceptance: `analyze coverage --min` gates the exit code,
-//! and orphaned test records surface a W097 instead of dropping silently.
+//! C11-02 acceptance: orphaned test records surface a W097 instead of dropping
+//! silently. `analyze` has no proof-coverage gate (ADR 0394): `--min` is refused.
 
 use crate::support::{Cli, TestProject};
 use specforge_test_macros::test as specforge_test;
@@ -17,141 +17,17 @@ fn seeded() -> TestProject {
         )
 }
 
-fn report(path: &Path, proven: bool, extra: Option<&str>) -> String {
-    let status = if proven { "passed" } else { "failed" };
-    let mut json = format!(
-        r#"{{"runner":"specforge-test","results":{{"widget":{{"tests":[{{"name":"w test","status":"{status}","verify":"widget valid"}}]}}}}}}"#
-    );
-    if let Some(orphan) = extra {
-        json = json.trim_end_matches('}').to_string();
-        json.push_str(
-            format!(
-                r#", "{orphan}": {{"tests":[{{"name":"orphan test","status":"passed"}}]}}}}}}"#
-            )
-            .as_str(),
-        );
-    }
-    std::fs::write(path.join("specforge-report.json"), &json).unwrap();
-    json
-}
-
-#[specforge_test(requirement = "FEATURE-126")]
-fn min_gate_passes_when_coverage_meets_threshold() {
-    let tmp = seeded();
-    report(tmp.root(), true, None);
-    let out = Cli::on(&tmp)
-        .command(&[
-            "analyze",
-            "coverage",
-            "--test-results",
-            tmp.root().join("specforge-report.json").to_str().unwrap(),
-            "--min",
-            "50",
-        ])
-        .output()
-        .unwrap();
-    assert!(
-        out.status.success(),
-        "{}",
-        String::from_utf8_lossy(&out.stderr)
-    );
-}
-
-#[specforge_test(requirement = "FEATURE-126")]
-fn min_gate_fails_when_coverage_below_threshold() {
-    let tmp = seeded();
-    // 1 of 1 entities proven = 100%; make it fail by NOT proving: failing test
-    let report =
-        r#"{"runner":"r","results":{"widget":{"tests":[{"name":"w","status":"failed"}]}}}"#;
-    tmp.write("specforge-report.json", report);
-    let out = Cli::on(&tmp)
-        .command(&[
-            "analyze",
-            "coverage",
-            "--test-results",
-            tmp.root().join("specforge-report.json").to_str().unwrap(),
-            "--min",
-            "50",
-        ])
-        .output()
-        .unwrap();
-    assert_eq!(out.status.code(), Some(1), "gate must fail below threshold");
-    let stderr = String::from_utf8_lossy(&out.stderr);
-    assert!(stderr.contains("E048"), "gate names E048: {stderr}");
-    assert!(stderr.contains("below the required minimum"), "{stderr}");
-}
-
-#[specforge_test(requirement = "FEATURE-126")]
-fn a_feature_with_a_passing_test_does_not_raise_the_gate() {
-    let tmp = TestProject::new().without_config();
-    std::fs::create_dir_all(tmp.root().join("src")).unwrap();
-    tmp.write("specforge.json", r#"{"name":"cov","spec_root":"src","extensions":["@specforge/software","@specforge/testing","@specforge/product"]}"#);
-    tmp.write("src/a.spec", "type widget \"Widget\" {\n  id string @unique\n  verify unit \"widget valid\"\n}\n\n\
-         feature signin \"Sign in\" {\n  problem \"Users cannot reach their data\"\n  solution \"Let them log in\"\n}\n");
-    // The only testable entity's test fails; the feature's passes.
-    tmp.write(
-        "specforge-report.json",
-        r#"{"runner":"r","results":{
-            "widget":{"tests":[{"name":"w","status":"failed","verify":"widget valid"}]},
-            "signin":{"tests":[{"name":"s","status":"passed"}]}}}"#,
-    );
-    let out = Cli::on(&tmp)
-        .command(&["analyze", "coverage", "--min", "50"])
-        .output()
-        .unwrap();
-    let stderr = String::from_utf8_lossy(&out.stderr);
-    assert_eq!(out.status.code(), Some(1), "{stderr}");
-    assert!(
-        stderr.contains("proof coverage 0.0%") && stderr.contains("(0/1 testable entities proven)"),
-        "{stderr}"
-    );
-}
-
-#[specforge_test(requirement = "FEATURE-126")]
-fn min_requires_test_results() {
+/// The gate is gone, not ignored: a CI job still passing `--min` fails loudly (clap, exit 2).
+#[test]
+fn min_is_an_unknown_argument() {
     let tmp = seeded();
     let out = Cli::on(&tmp)
-        .command(&["analyze", "coverage", "--min", "50"])
-        .output()
-        .unwrap();
-    assert_eq!(out.status.code(), Some(2));
-    let stderr = String::from_utf8_lossy(&out.stderr);
-    assert!(
-        stderr.contains("a proof-coverage minimum needs test results"),
-        "{stderr}"
-    );
-}
-
-#[specforge_test(requirement = "FEATURE-126")]
-fn min_without_the_coverage_pass_exits_2_with_e068() {
-    let tmp = TestProject::new().without_config();
-    std::fs::create_dir_all(tmp.root().join("src")).unwrap();
-    tmp.write(
-        "specforge.json",
-        r#"{"name":"cov","spec_root":"src","extensions":["@specforge/software"]}"#,
-    );
-    tmp.write(
-        "src/a.spec",
-        "type widget \"Widget\" {\n  id string @unique\n}\n",
-    );
-    report(tmp.root(), true, None);
-    let out = Cli::on(&tmp)
-        .command(&[
-            "analyze",
-            "all",
-            "--test-results",
-            tmp.root().join("specforge-report.json").to_str().unwrap(),
-            "--min",
-            "50",
-        ])
+        .command(&["analyze", "--min", "50"])
         .output()
         .unwrap();
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert_eq!(out.status.code(), Some(2), "{stderr}");
-    assert!(
-        stderr.contains("error[E068]: a proof-coverage minimum needs the coverage pass"),
-        "{stderr}"
-    );
+    assert!(stderr.contains("unexpected argument '--min'"), "{stderr}");
 }
 
 #[specforge_test(requirement = "FEATURE-126")]
@@ -230,56 +106,4 @@ fn strict_leaves_stray_records_alone() {
     assert_eq!(lax_code, strict_code);
     assert_eq!(lax["ok"], strict["ok"]);
     assert_eq!(lax["stray_records"], strict["stray_records"]);
-}
-
-/// `analyze <pass> --min 50 --json` over `path`, with the report it holds.
-fn analyze_min_json(project: &TestProject, pass: &str) -> std::process::Output {
-    let report = project.root().join("specforge-report.json");
-    Cli::on(project)
-        .command(&[
-            "analyze",
-            pass,
-            "--test-results",
-            report.to_str().unwrap(),
-            "--min",
-            "50",
-            "--format",
-            "json",
-        ])
-        .output()
-        .unwrap()
-}
-
-#[specforge_test(requirement = "FEATURE-126")]
-fn the_json_verdict_is_the_exit_verdict() {
-    let tmp = seeded();
-    tmp.write("specforge-report.json", r#"{"runner":"r","results":{}}"#);
-
-    let out = analyze_min_json(&tmp, "coverage");
-
-    let stderr = String::from_utf8_lossy(&out.stderr);
-    assert_eq!(out.status.code(), Some(1), "{stderr}");
-    let doc: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
-    assert_eq!(doc["ok"], false, "{doc}");
-    assert_eq!(
-        doc["gate"],
-        serde_json::json!({"status": "below", "min": 50.0, "pct": 0.0, "proven": 0, "total": 1}),
-        "{doc}"
-    );
-    assert!(stderr.is_empty(), "{stderr}");
-}
-
-#[specforge_test(requirement = "FEATURE-126")]
-fn a_gate_without_the_coverage_pass_is_refused_before_the_analysis() {
-    let tmp = seeded();
-    tmp.write("specforge-report.json", r#"{"runner":"r","results":{}}"#);
-
-    let out = analyze_min_json(&tmp, "contracts");
-
-    let stderr = String::from_utf8_lossy(&out.stderr);
-    assert_eq!(out.status.code(), Some(2), "{stderr}");
-    let doc: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
-    assert_eq!(doc["code"], "E068", "{doc}");
-    assert!(doc.get("passes").is_none(), "{doc}");
-    assert!(stderr.is_empty(), "{stderr}");
 }

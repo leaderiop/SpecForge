@@ -300,29 +300,6 @@ pub(super) const SCENARIOS: &[Scenario] = &[
         mcp_rooted: true,
     },
     Scenario {
-        name: "analyze_gate_below",
-        setup: project_with_a_coverage_gate,
-        cli: |root| {
-            args(&[
-                "analyze",
-                "coverage",
-                "--min",
-                "50",
-                "--format",
-                "json",
-                "--path",
-                &s(root),
-            ])
-        },
-        mcp: |root| {
-            (
-                "specforge.analyze",
-                json!({"pass": "coverage", "min": 50, "path": s(root)}),
-            )
-        },
-        mcp_rooted: true,
-    },
-    Scenario {
         name: "explain",
         setup: project,
         cli: |_| args(&["explain", "w018", "--format", "json"]),
@@ -371,14 +348,6 @@ pub(super) const EXPECTED_DIVERGENCES: &[(&str, Aspect, &str)] = &[
         "format_check",
         Aspect::Outcome,
         "a format check that finds a change is a successful MCP call (ADR 0004 D4-a); the CLI exits 1",
-    ),
-    // analyze --min: a gate below its minimum fails `specforge analyze`
-    // (exit 1); over MCP it is a successful call whose verdict is `ok`
-    // (false) and whose `gate` says where it landed (ADR 0004 D4-a, 0029 D3a).
-    (
-        "analyze_gate_below",
-        Aspect::Outcome,
-        "an analysis whose gate is below its minimum is a successful MCP call (ADR 0004 D4-a); the CLI exits 1",
     ),
     // A run that goes around a problem in specforge.json fails its verdict (exit 1, ok false) but is no failed run:
     // a successful MCP call (ADR 0004 D4-a, ADR 0170).
@@ -492,11 +461,6 @@ fn parity_export() {
 #[test]
 fn parity_analyze() {
     parity("analyze");
-}
-
-#[test]
-fn parity_analyze_gate_below() {
-    parity("analyze_gate_below");
 }
 
 #[test]

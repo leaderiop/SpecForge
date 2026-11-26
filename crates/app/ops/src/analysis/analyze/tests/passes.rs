@@ -226,11 +226,6 @@ fn analyze_states_which_field_a_refusal_is_about() {
     let project = Project::new();
     let subject = |options: AnalyzeOptions| project.run(&options).unwrap_err().subject;
     assert_eq!(subject(pass("nope")), Some(AnalyzeField::Pass));
-    let min = AnalyzeOptions {
-        min: Some(150.0),
-        ..Default::default()
-    };
-    assert_eq!(subject(min), Some(AnalyzeField::Min));
     // A named results file that is not there is about the report; one that is unusable is a
     // refusal of the file, and so is an unusable recorded report.
     let report = |path: std::path::PathBuf| AnalyzeOptions {
@@ -251,12 +246,4 @@ fn analyze_states_which_field_a_refusal_is_about() {
     )
     .unwrap();
     assert_eq!(subject(AnalyzeOptions::default()), None);
-    // A refusal of the project is about no field.
-    let no_report = AnalyzeOptions {
-        min: Some(50.0),
-        report: ReportSource::None,
-        ..Default::default()
-    };
-    let refusal = project.run(&no_report).unwrap_err();
-    assert_eq!(refusal.subject, None, "{refusal:?}");
 }

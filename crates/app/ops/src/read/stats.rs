@@ -31,10 +31,8 @@ pub struct Stats {
     /// `declared_count` over `testable_count`, in percent (0 when nothing
     /// is testable): declared intent.
     pub declared_pct: f64,
-    /// The share of testable entities proven, in percent: the
-    /// `analyze coverage --min` gate's figure, except that it is 0 when
-    /// nothing is testable, as `declared_pct` (the gate passes such a
-    /// project). Absent without recorded test results.
+    /// The share of testable entities proven, in percent (0 when nothing
+    /// is testable, as `declared_pct`). Absent without recorded test results.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub proof_pct: Option<f64>,
     /// What the view's surface reports for the project, by severity

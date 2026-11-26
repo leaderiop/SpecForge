@@ -618,20 +618,6 @@ Owner: core
 Level: error
 ```
 
-## E048
-
-```
-E048: Proof coverage below the minimum
-
-`specforge analyze coverage --min N` found that fewer than N% of testable
-entities are proven, where an entity is proven when a passing test names each of
-its `verify` obligations or a formal claim discharges it. Prove more
-obligations, or lower the threshold. The run exits 1.
-
-Owner: core
-Level: error
-```
-
 ## E052
 
 ```
@@ -874,24 +860,6 @@ adds the protocol's `/v1`), or has a `scope_filter` that isn't a scope (`@acme`:
 `@` and one name part; the message names the scope to write). No registry is
 asked while an entry can't be read, so a package whose scope that entry serves
 never goes to another registry. Fix the reported entry.
-
-Owner: core
-Level: error
-```
-
-## E068
-
-```
-E068: Coverage gate without a coverage figure
-
-`specforge analyze --min N` (and `specforge.analyze`'s `min`) gates on proof
-coverage, which the `coverage` pass of `@specforge/testing` computes. Either
-that pass will not run (the extension isn't enabled, or the run selects a
-different pass), and the analysis is refused before any pass runs; or it ran and
-gave no figure this specforge reads (it failed, or `@specforge/testing` is a
-different version), and the run is unjudged. Enable it with `specforge add
-@specforge/testing`, run the `coverage` (or `all`) pass, and keep the extension
-at the version this specforge ships. The run exits 2.
 
 Owner: core
 Level: error
@@ -4912,9 +4880,11 @@ These codes are no longer emitted, and are never reused for another meaning.
 | E037 | (nothing) |
 | E038 | (nothing) |
 | E047 | [W139](#w139) |
+| E048 | (nothing) |
 | E051 | [E079](#e079) |
 | E053 | (nothing) |
 | E060 | (nothing) |
+| E068 | (nothing) |
 | I006 | (nothing) |
 | I062 | (nothing) |
 | I053 | [E061](#e061) |

@@ -502,7 +502,6 @@ fn verdicts_agree() {
         "check",
         "check_failing",
         "analyze",
-        "analyze_gate_below",
         "format",
         "format_check",
         "format_preview",
@@ -750,18 +749,6 @@ fn mcp_init_writes_what_cli_init_writes() {
 }
 
 // ── analyze: one payload on both surfaces (wayfinder #41) ───────────────────
-
-/// The analyze project with a recorded report that proves nothing: a
-/// `coverage --min 50` gate lands below (0 of 1).
-fn project_with_a_coverage_gate(proj: &TestProject) {
-    let root = proj.root();
-    analyze_project(proj);
-    std::fs::write(
-        root.join("specforge-report.json"),
-        r#"{"runner":"r","results":{}}"#,
-    )
-    .unwrap();
-}
 
 /// A project with the testing extension and a `widget` the report can prove.
 fn analyze_project(proj: &TestProject) {

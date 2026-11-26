@@ -52,11 +52,6 @@ pub(crate) struct Args {
         value_parser = clap::value_parser!(u64).range(1..)
     )]
     prove_timeout: u64,
-
-    /// Fail with a non-zero exit when proof coverage falls below this
-    /// percentage (needs test results)
-    #[arg(long)]
-    min: Option<f64>,
 }
 
 impl Args {
@@ -86,7 +81,6 @@ impl Args {
                 },
                 None => ReportSource::Recorded,
             },
-            min: self.min,
             prove: self.prove.then_some(solver),
         }
     }
@@ -117,14 +111,6 @@ impl Args {
         match format {
             OutputFormat::Json => terminal.json(&outcome.document()),
             OutputFormat::Human => human(&outcome, &project, terminal),
-        }
-
-        // The gate comes after the reports print, so the operator still
-        // sees the full analysis. Under `--format json` the document carries where
-        // it landed and nothing goes to stderr.
-        if let Some(failure) = outcome.gate_failure() {
-            let lines = crate::outcome::error_lines(&failure, None);
-            notes.person(format_args!("{}", lines.trim_end()));
         }
         Exit::of(outcome.verdict())
     }
@@ -241,15 +227,13 @@ mod summary_tests {
         let plain = plain_args.options(&z3, caller);
         assert_eq!(plain.pass, specforge_ops::analysis::analyze::EVERY_PASS);
         assert!(matches!(plain.report, ReportSource::Recorded));
-        assert!(plain.prove.is_none() && plain.min.is_none() && !plain.strict);
+        assert!(plain.prove.is_none() && !plain.strict);
 
         let asked_args = args(&[
             "coverage",
             "--test-results",
             "r.json",
             "--prove",
-            "--min",
-            "80",
             "--strict",
         ]);
         let asked = asked_args.options(&z3, caller);
@@ -258,7 +242,6 @@ mod summary_tests {
             matches!(&asked.report, ReportSource::Named { path, .. } if path == std::path::Path::new("r.json"))
         );
         assert!(asked.prove.is_some() && asked.strict);
-        assert_eq!(asked.min, Some(80.0));
     }
 
     #[test]

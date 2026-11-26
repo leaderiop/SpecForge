@@ -21,8 +21,6 @@ pub struct Args {
     strict: bool,
     /// Path to a specforge-report.json for proof-level verdicts
     test_results: Option<String>,
-    /// Proof-coverage minimum, in percent (0 to 100): below it the run fails (E048); it needs test results and the coverage pass
-    min: Option<f64>,
 }
 
 /// `specforge.analyze` — run the analysis passes (coverage, contracts) plus
@@ -38,7 +36,6 @@ impl ArgumentOf<AnalyzeField> for Tool {
     fn argument(field: AnalyzeField) -> Option<&'static str> {
         match field {
             AnalyzeField::Pass => Some("pass"),
-            AnalyzeField::Min => Some("min"),
             AnalyzeField::Report => Some("test_results"),
         }
     }
@@ -73,7 +70,6 @@ impl CoreTool for Tool {
                 },
                 None => ReportSource::Recorded,
             },
-            min: args.min,
             prove: None,
         };
         let outcome = analyze(&view, &options).map_err(Self::refused)?;

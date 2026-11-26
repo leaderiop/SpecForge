@@ -22,13 +22,13 @@ pub(crate) enum Exit {
     /// has one, passed.
     Passed,
     /// 1: the run's verdict failed (check found an error, format --check a
-    /// change, migrate rolled back, analyze an error finding or E048), or
+    /// change, migrate rolled back, analyze an error finding), or
     /// the operation refused.
     Failed,
     /// 2: the command could not judge the project: the command line was
     /// refused (clap, an extension command's arg rule), or a measuring
     /// command (`stats`, `analyze`) refused, since it cannot read what it
-    /// measures against (its report, its passes, its gate's inputs).
+    /// measures against (its report, its passes).
     Unjudged,
 }
 
