@@ -18,9 +18,9 @@ fn no_findings(_: &PassInput) -> Vec<PassDiagnostic> {
 #[spec(requirement = "FEATURE-136")]
 fn a_required_peer_in_range_passes() {
     let product = versioned(
-        "@specforge/product",
+        "@test/product",
         "1.0.0",
-        vec![peer("@specforge/software", ">=1.0.0")],
+        vec![peer("@test/software", ">=1.0.0")],
     );
     let build = build([software(), product]);
     assert!(diagnostics(&build).is_empty(), "{:?}", diagnostics(&build));
@@ -205,10 +205,10 @@ fn peer_dependency_checking_holds() {
     // peers' diagnostics among the declaration diagnostics.
     let mut checked = extension("@test/checked");
     checked.meta.peer_dependencies = vec![
-        peer("@specforge/software", "^1.0.0"),
-        peer("@specforge/software", "^2.0.0"),
+        peer("@test/software", "^1.0.0"),
+        peer("@test/software", "^2.0.0"),
         peer("@test/missing", "^1"),
-        peer("@specforge/software", "one-ish"),
+        peer("@test/software", "one-ish"),
     ];
     checked.pass("a", |p| {
         p.after("b").run(no_findings);

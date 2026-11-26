@@ -40,7 +40,7 @@ fn every_kinds_fields_and_shared_fields_are_registered() {
             .get("behavior", "contract")
             .unwrap()
             .source_extension(),
-        "@specforge/software"
+        "@test/software"
     );
     // `invariant` declares no field.
     assert!(build.fields().fields_for_kind("invariant").is_empty());

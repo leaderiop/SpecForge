@@ -159,7 +159,7 @@ fn an_enhancement_field_never_overwrites_a_kind_field() {
     assert!(diagnostics(&build).is_empty(), "{:?}", diagnostics(&build));
     let contract = build.fields().get("behavior", "contract").unwrap();
     assert_eq!(contract.field_type(), FieldType::Block);
-    assert_eq!(contract.source_extension(), "@specforge/software");
+    assert_eq!(contract.source_extension(), "@test/software");
 }
 
 /// Two extensions each adding `owner` to `behavior`, with different types,

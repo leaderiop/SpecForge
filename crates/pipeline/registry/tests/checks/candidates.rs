@@ -121,7 +121,7 @@ fn two_extensions_declaring_term_yield_one_vocabulary_and_e024_names_both() {
     );
 }
 
-/// `@specforge/software` and `@test/behaviors` both declare the keyword `behavior`: W151, over a
+/// `@test/software` and `@test/behaviors` both declare the keyword `behavior`: W151, over a
 /// build that declares no kind, suggests each of them (ADR 0369 D2).
 #[test]
 fn w151_names_every_extension_that_declares_the_first_kind() {
@@ -137,11 +137,11 @@ fn w151_names_every_extension_that_declares_the_first_kind() {
     );
     let w151 = coded_in(&diags, "W151");
     assert_eq!(w151.len(), 1, "{diags:?}");
-    // An answer that takes the first declarer would name `@specforge/software` alone.
+    // An answer that takes the first declarer would name `@test/software` alone.
     assert_eq!(
         w151[0].suggestion.as_deref(),
         Some(
-            "install one of the extensions that declare it with: `specforge add @specforge/software` or `specforge add @test/behaviors`"
+            "install one of the extensions that declare it with: `specforge add @test/behaviors` or `specforge add @test/software`"
         ),
         "{diags:?}"
     );

@@ -343,17 +343,17 @@ fn the_code_book_is_the_verdict_w150_reports() {
         check("@acme/x", "W950", ValidationSeverity::Error),
         Err(CodeMisuse::PrefixContradictsLevel)
     );
-    // Its own `W041`, never product's: the catalog's owner has no claim on an extension's number.
+    // Its own `W176`, never checks': the catalog's owner has no claim on an extension's number.
     assert_eq!(
-        check("@acme/x", "W041", ValidationSeverity::Warning),
+        check("@acme/x", "W176", ValidationSeverity::Warning),
         Ok(())
     );
     assert_eq!(
-        check("@specforge/product", "W041", ValidationSeverity::Warning),
+        check("@specforge/checks", "W176", ValidationSeverity::Warning),
         Ok(())
     );
     assert_eq!(
-        check("@specforge/testing", "W950", ValidationSeverity::Warning),
+        check("@specforge/sample", "W950", ValidationSeverity::Warning),
         Err(CodeMisuse::Uncatalogued)
     );
 }
@@ -363,8 +363,8 @@ fn the_code_book_is_the_verdict_w150_reports() {
 #[spec(requirement = "FEATURE-016")]
 fn a_first_party_rule_is_checked_against_the_catalog() {
     let own = build_registries(vec![one_rule(
-        "@specforge/product",
-        "W041",
+        "@specforge/checks",
+        "W176",
         ValidationSeverity::Warning,
     )]);
     assert!(
@@ -374,8 +374,8 @@ fn a_first_party_rule_is_checked_against_the_catalog() {
     );
 
     let wrong_level = build_registries(vec![one_rule(
-        "@specforge/product",
-        "W041",
+        "@specforge/checks",
+        "W176",
         ValidationSeverity::Error,
     )]);
     let all = diagnostics(&wrong_level);
@@ -386,7 +386,7 @@ fn a_first_party_rule_is_checked_against_the_catalog() {
     assert!(w150.message.contains("another level"), "{}", w150.message);
 
     let uncatalogued = build_registries(vec![one_rule(
-        "@specforge/testing",
+        "@specforge/sample",
         "W500",
         ValidationSeverity::Warning,
     )]);

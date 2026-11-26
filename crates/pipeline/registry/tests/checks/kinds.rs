@@ -77,7 +77,7 @@ fn suggest_missing_ext_known_keyword() {
             .suggestion
             .as_deref()
             .unwrap()
-            .contains("specforge add @specforge/product"),
+            .contains("specforge add @test/product"),
         "{diags:?}"
     );
 }
@@ -106,13 +106,7 @@ fn suggest_missing_ext_contract() {
     let build = build_with([software()], candidates(&[product()]));
     // ensures: a keyword the vocabulary knows gets the extension suggestion.
     let d1 = checked(&build, &[("test.spec", &entity("feature", "f1"))]);
-    assert!(
-        d1[0]
-            .suggestion
-            .as_ref()
-            .unwrap()
-            .contains("@specforge/product")
-    );
+    assert!(d1[0].suggestion.as_ref().unwrap().contains("@test/product"));
     // ensures: one it does not gets the search suggestion.
     let d2 = checked(&build, &[("test.spec", &entity("xyzzy", "x1"))]);
     assert!(
@@ -262,7 +256,7 @@ fn kindless_extensions_report_one_w151() {
     );
     assert_eq!(
         w151[0].suggestion.as_deref(),
-        Some("install it with: specforge add @specforge/software")
+        Some("install it with: specforge add @test/software")
     );
     assert!(w151[0].span.is_none(), "it is about the project");
 

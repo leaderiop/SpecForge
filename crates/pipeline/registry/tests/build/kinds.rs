@@ -34,9 +34,9 @@ fn every_declared_kind_is_registered_under_its_keyword() {
     assert_eq!(keywords, ["behavior", "feature", "invariant", "widget"]);
     assert_eq!(build.kinds().len(), 4);
     for (keyword, extension) in [
-        ("behavior", "@specforge/software"),
-        ("invariant", "@specforge/software"),
-        ("feature", "@specforge/product"),
+        ("behavior", "@test/software"),
+        ("invariant", "@test/software"),
+        ("feature", "@test/product"),
         ("widget", "@test/plain"),
     ] {
         let entry = build.kinds().get(keyword).expect(keyword);
@@ -164,14 +164,14 @@ fn a_keyword_declared_twice_is_e026_and_the_first_keeps_it() {
     assert_eq!(e026[0].severity, Severity::Error);
     assert_eq!(
         e026[0].message,
-        "entity kind 'behavior' registered by '@other/ext' conflicts with '@specforge/software' (first registration wins)"
+        "entity kind 'behavior' registered by '@other/ext' conflicts with '@test/software' (first registration wins)"
     );
     assert!(matches!(
         e026[0].data.as_deref(),
         Some(DiagnosticData::ShadowedKeyword { keyword }) if keyword == "behavior"
     ));
     let behavior = build.kinds().get("behavior").unwrap();
-    assert_eq!(behavior.source_extension, "@specforge/software");
+    assert_eq!(behavior.source_extension, "@test/software");
     assert!(behavior.testable, "the first declaration's flags stay");
 
     // Load order decides: the other way round, the other one keeps it.
@@ -250,9 +250,9 @@ fn kind_registration_holds() {
 
     // kinds_registered: every kind, with the extension that declared it.
     for (keyword, extension) in [
-        ("behavior", "@specforge/software"),
-        ("invariant", "@specforge/software"),
-        ("feature", "@specforge/product"),
+        ("behavior", "@test/software"),
+        ("invariant", "@test/software"),
+        ("feature", "@test/product"),
         ("probe", "@test/late"),
     ] {
         assert_eq!(

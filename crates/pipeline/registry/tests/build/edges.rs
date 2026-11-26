@@ -56,7 +56,7 @@ fn an_edge_type_is_registered_with_its_label_and_description() {
     // An explicit edge type of another extension, merged into the same set.
     let enforces = build.edges().get("enforces").unwrap();
     assert_eq!(enforces.label(), "enforces");
-    assert_eq!(enforces.source_extension(), "@specforge/software");
+    assert_eq!(enforces.source_extension(), "@test/software");
     assert_eq!(build.edges().len(), 3);
 }
 
@@ -109,7 +109,7 @@ fn a_fields_undeclared_edge_label_is_registered_as_an_edge() {
     assert!(owns.targets().is_empty());
     // A label an edge type declares keeps the declared one.
     let composes = build.edges().get("composes").unwrap();
-    assert_eq!(composes.source_extension(), "@specforge/product");
+    assert_eq!(composes.source_extension(), "@test/product");
     assert_eq!(
         composes.declared().unwrap().source_kind.as_deref(),
         Some("feature")
@@ -214,12 +214,12 @@ fn an_edge_label_declared_twice_is_w018_and_the_first_keeps_it() {
     assert_eq!(w018[0].severity, Severity::Warning);
     assert_eq!(
         w018[0].message,
-        "edge type 'enforces' from '@specforge/product' duplicates 'enforces' from '@specforge/software' (first wins)"
+        "edge type 'enforces' from '@test/product' duplicates 'enforces' from '@test/software' (first wins)"
     );
     assert_eq!(codes(&build), ["W018"]);
     // The first declaration keeps the label and its constraints.
     let enforces = build.edges().get("enforces").unwrap();
-    assert_eq!(enforces.source_extension(), "@specforge/software");
+    assert_eq!(enforces.source_extension(), "@test/software");
     assert_eq!(
         enforces.declared().unwrap().edge_style.as_deref(),
         Some("dashed")
@@ -248,7 +248,7 @@ fn an_edge_label_declared_twice_is_w018_and_the_first_keeps_it() {
     assert!(w018[0].message.contains("'links_to'"));
     assert_eq!(
         links.edges().get("links_to").unwrap().source_extension(),
-        "@specforge/software"
+        "@test/software"
     );
 }
 
@@ -264,7 +264,7 @@ fn edge_registration_holds() {
     assert_eq!(labels, ["composes", "enforces"]);
     assert_eq!(
         build.edges().get("composes").unwrap().source_extension(),
-        "@specforge/product"
+        "@test/product"
     );
 
     // every_writer_named: an edge label two kinds write without declaring
@@ -301,7 +301,7 @@ fn edge_registration_holds() {
     // first_wins: W018, and the later constraints are discarded.
     assert_eq!(coded(&build, "W018").len(), 1);
     let enforces = build.edges().get("enforces").unwrap();
-    assert_eq!(enforces.source_extension(), "@specforge/software");
+    assert_eq!(enforces.source_extension(), "@test/software");
     assert_eq!(
         enforces.declared().unwrap().source_kind.as_deref(),
         Some("behavior")

@@ -36,7 +36,7 @@ fn a_target_kind_the_extension_or_a_loaded_peer_declares_passes() {
         let mut c = extension("@test/ext");
         c.meta
             .peer_dependencies
-            .push(peer("@specforge/software", ">=1.0.0"));
+            .push(peer("@test/software", ">=1.0.0"));
         c.kind("Feature", |k| {
             k.keyword("feature_like");
             k.field("behaviors", |f| {
@@ -104,12 +104,12 @@ fn a_target_kind_no_loaded_extension_declares_is_w021() {
 #[spec(requirement = "FEATURE-018")]
 #[spec(requirement = "FEATURE-029")]
 fn a_target_kind_only_a_non_peer_declares_is_w021_naming_it() {
-    // A peer of @specforge/software only, yet it points at product's
+    // A peer of @test/software only, yet it points at product's
     // `feature`.
     let mut c = extension("@test/ext");
     c.meta
         .peer_dependencies
-        .push(peer("@specforge/software", ">=1.0.0"));
+        .push(peer("@test/software", ">=1.0.0"));
     c.kind("Task", |k| {
         k.keyword("task");
         k.field("behaviors", |f| {
@@ -131,7 +131,7 @@ fn a_target_kind_only_a_non_peer_declares_is_w021_naming_it() {
     assert_eq!(w021[0].severity, Severity::Warning);
     assert_eq!(
         w021[0].message,
-        "extension '@test/ext': field 'features' on kind 'task' references target_kind 'feature' declared by '@specforge/product', which is not a peer dependency"
+        "extension '@test/ext': field 'features' on kind 'task' references target_kind 'feature' declared by '@test/product', which is not a peer dependency"
     );
 }
 
@@ -369,7 +369,7 @@ fn a_rules_target_kind_nobody_it_knows_declares_is_w021() {
     // A loaded peer's kind; a kind of an optional peer that is not loaded.
     let peering = targeting(
         "@test/peering",
-        vec![peer("@specforge/software", ">=1.0.0")],
+        vec![peer("@test/software", ">=1.0.0")],
         "behavior",
     );
     let waiting = targeting(
@@ -387,7 +387,7 @@ fn a_rules_target_kind_nobody_it_knows_declares_is_w021() {
     assert_eq!(
         w021,
         [
-            "extension '@test/stranger': rule 'X200' references target_kind 'behavior' declared by '@specforge/software', which is not a peer dependency; name it as the rule's target_extension",
+            "extension '@test/stranger': rule 'X200' references target_kind 'behavior' declared by '@test/software', which is not a peer dependency; name it as the rule's target_extension",
             "extension '@test/nobody': rule 'X200' references target_kind 'ghost' not declared by this extension",
         ]
     );
@@ -444,7 +444,7 @@ fn a_rules_target_extension_resolves_its_kind_and_edge_type() {
         software(),
         naming(
             "@test/own",
-            Some("@specforge/software"),
+            Some("@test/software"),
             "behavior",
             Some("enforces"),
         ),
@@ -452,14 +452,14 @@ fn a_rules_target_extension_resolves_its_kind_and_edge_type() {
     assert_eq!(w021(&build_loaded), [field_w021]);
     assert_eq!(
         build_loaded.rules().iter().next().unwrap().describe()["target_extension"],
-        "@specforge/software"
+        "@test/software"
     );
 
     // Not loaded: that rule alone is inert and silent; the extension's own
     // field is still checked.
     let build_absent = build([naming(
         "@test/own",
-        Some("@specforge/software"),
+        Some("@test/software"),
         "behavior",
         Some("enforces"),
     )]);
@@ -469,19 +469,14 @@ fn a_rules_target_extension_resolves_its_kind_and_edge_type() {
     // Loaded without the kind or the edge type: W021 for each.
     let build_without = build([
         software(),
-        naming(
-            "@test/own",
-            Some("@specforge/software"),
-            "ghost",
-            Some("nope"),
-        ),
+        naming("@test/own", Some("@test/software"), "ghost", Some("nope")),
     ]);
     assert_eq!(
         w021(&build_without),
         [
             field_w021.to_string(),
-            "extension '@test/own': rule 'X300' references target_kind 'ghost' not declared by '@specforge/software', its target_extension".to_string(),
-            "extension '@test/own': rule 'X300' references edge type 'nope' not declared by '@specforge/software', its target_extension".to_string(),
+            "extension '@test/own': rule 'X300' references target_kind 'ghost' not declared by '@test/software', its target_extension".to_string(),
+            "extension '@test/own': rule 'X300' references edge type 'nope' not declared by '@test/software', its target_extension".to_string(),
         ]
     );
 
@@ -491,7 +486,7 @@ fn a_rules_target_extension_resolves_its_kind_and_edge_type() {
         w021(&build_unset),
         [
             field_w021.to_string(),
-            "extension '@test/own': rule 'X300' references target_kind 'behavior' declared by '@specforge/software', which is not a peer dependency; name it as the rule's target_extension".to_string(),
+            "extension '@test/own': rule 'X300' references target_kind 'behavior' declared by '@test/software', which is not a peer dependency; name it as the rule's target_extension".to_string(),
         ]
     );
 }

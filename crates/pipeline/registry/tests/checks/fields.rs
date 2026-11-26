@@ -61,8 +61,8 @@ fn expression_is_checked_like_any_other_field() {
 
     // Declared on a kind (formal enhances invariant), it is a field of that
     // kind like any other.
-    let formal = declare("@specforge/formal", |c| {
-        c.meta.peer_dependencies = vec![peer("@specforge/software", "^1")];
+    let formal = declare("@test/formal", |c| {
+        c.meta.peer_dependencies = vec![peer("@test/software", "^1")];
         c.enhance("invariant", |e| {
             e.field("expression", |f| {
                 f.field_type(FieldType::String)
@@ -121,7 +121,7 @@ fn w020_for_a_builtin_enhancements_field_names_its_extension() {
             .suggestion
             .as_deref()
             .unwrap()
-            .contains("specforge add @specforge/formal"),
+            .contains("specforge add @test/formal"),
         "{diags:?}"
     );
     assert_eq!(diags[1].suggestion, None, "{diags:?}");
