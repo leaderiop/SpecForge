@@ -7,7 +7,7 @@ const ACCEPTED: &[&str] = &[
     "@a/x",
     "@a/pkg_1",
     "@a_b/c",
-    "@specforge/cargo-test",
+    "@specforge/sample-test",
     "greet",
     "x.y",
 ];
@@ -342,10 +342,10 @@ fn a_package_ref_is_a_scoped_name_and_a_requirement() {
 #[specforge_test(requirement = "FEATURE-028")]
 fn a_declarations_default_short_name_is_its_package_names_base() {
     for name in [
-        "@specforge/product",
+        "@test/declarer",
         "@acme/tool",
         "@a/x",
-        "@specforge/cargo-test",
+        "@specforge/sample-test",
         "greet",
         "x.y",
     ] {

@@ -93,7 +93,7 @@ fn sources_keep_only_the_sources() {
 fn an_entry_names_an_extension_or_a_wasm_file() {
     use ExtensionEntry::{File, Named};
     let cases = [
-        ("@specforge/product", Named("@specforge/product")),
+        ("@test/enabled", Named("@test/enabled")),
         (" @acme/foo@1.2.0 ", Named("@acme/foo")),
         ("greet", Named("greet")),
         (
@@ -187,7 +187,7 @@ fn a_missing_config_is_the_default_with_no_problem() {
 
 #[specforge_test_macros::test(requirement = "FEATURE-028")]
 fn an_unparsable_config_names_the_line_and_column() {
-    let dir = config_dir(br#"{ "extensions": ["@specforge/product",  }"#);
+    let dir = config_dir(br#"{ "extensions": ["@test/enabled",  }"#);
     let path = dir.path().join("specforge.json");
 
     let read = read_project_config(dir.path());
@@ -205,7 +205,7 @@ fn an_unparsable_config_names_the_line_and_column() {
     assert_eq!(
         problem.to_string(),
         format!(
-            "{} is not valid JSON: expected value at line 1 column 41",
+            "{} is not valid JSON: expected value at line 1 column 36",
             path.display()
         )
     );
@@ -311,7 +311,7 @@ fn a_mistyped_key_is_a_problem_and_its_default_is_used() {
 
 #[specforge_test_macros::test(requirement = "FEATURE-028")]
 fn a_non_string_item_is_a_problem_and_the_others_are_kept() {
-    let dir = config_dir(br#"{"extensions": ["@specforge/product", 42], "exclude": ["a", {}]}"#);
+    let dir = config_dir(br#"{"extensions": ["@test/enabled", 42], "exclude": ["a", {}]}"#);
     let path = dir.path().join("specforge.json");
 
     let read = read_project_config(dir.path());
@@ -341,7 +341,7 @@ fn a_non_string_item_is_a_problem_and_the_others_are_kept() {
         )
     );
     assert!(read.problems.iter().all(|p| !p.blocks_edits()));
-    assert_eq!(read.config.extensions, ["@specforge/product"]);
+    assert_eq!(read.config.extensions, ["@test/enabled"]);
     let written: Vec<&str> = read
         .config
         .exclude
@@ -498,7 +498,7 @@ fn a_named_entry_names_its_extension_and_a_file_entry_none() {
     let names = |entry: &str, name: &str| ExtensionEntry::parse(entry).names(name);
     assert!(names("@acme/foo", "@acme/foo"));
     assert!(names("@acme/foo@1.2.0", "@acme/foo"));
-    assert!(names(" @specforge/formal@latest ", "@specforge/formal"));
+    assert!(names(" @test/enabled@latest ", "@test/enabled"));
     assert!(names("plain@0.0.0", "plain"));
     assert!(!names("@acme/foobar", "@acme/foo"));
     assert!(

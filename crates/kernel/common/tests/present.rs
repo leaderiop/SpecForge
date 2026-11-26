@@ -596,7 +596,7 @@ fn subject_data_is_tagged_and_names_its_entity() {
 #[specforge_test(requirement = "FEATURE-013")]
 fn a_squatted_code_is_not_described_as_core() {
     let squatted = Diagnostic::from_extension("@acme/squat", "E001", Severity::Info, "found");
-    let own = Diagnostic::from_extension("@specforge/testing", "W004", Severity::Warning, "w");
+    let own = Diagnostic::from_extension("@specforge/checks", "W176", Severity::Warning, "w");
     let host = Diagnostic::new(specforge_common::codes::E003, "unresolved");
     assert_eq!(squatted.origin(), Some("@acme/squat"));
     assert_eq!(host.origin(), None);
@@ -606,8 +606,8 @@ fn a_squatted_code_is_not_described_as_core() {
     assert_eq!(json[0]["code"], "E001");
     assert_eq!(json[0]["title"], serde_json::Value::Null);
     assert_eq!(json[0]["origin"], "@acme/squat");
-    assert_eq!(json[1]["title"], "Untested testable entity");
-    assert_eq!(json[1]["origin"], "@specforge/testing");
+    assert_eq!(json[1]["title"], "A file is not what its check asks");
+    assert_eq!(json[1]["origin"], "@specforge/checks");
     assert_eq!(json[2]["title"], "Unresolved reference");
     assert!(
         json[2].as_object().unwrap().get("origin").is_none(),

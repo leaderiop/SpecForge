@@ -125,13 +125,13 @@ fn describes_reads_ownership_not_level() {
     );
     // A code the extension owns, whatever level `--strict` gave it.
     assert_eq!(
-        describes("W004", Some("@specforge/testing")).map(|e| e.code.into_owned()),
-        Some("W004".to_string())
+        describes("W176", Some("@specforge/checks")).map(|e| e.code.into_owned()),
+        Some("W176".to_string())
     );
     // A code another owner has: not described.
     assert!(describes("E001", Some("@acme/squat")).is_none());
-    assert!(describes("W004", Some("@acme/squat")).is_none());
-    assert!(describes("E001", Some("@specforge/testing")).is_none());
+    assert!(describes("W176", Some("@acme/squat")).is_none());
+    assert!(describes("E001", Some("@specforge/checks")).is_none());
     // A code the catalog does not have: nothing to describe.
     assert!(describes("W950", Some("@acme/x")).is_none());
     assert!(describes("W950", None).is_none());
