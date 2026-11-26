@@ -1,7 +1,7 @@
 //! Converts every authored entity of an old project into a fresh `@gsd/core` project by one typed-edit plan
-//! (ADR 0360), each old kind to its fate (ADR 0372 D1: six convert, eleven are dropped whole with their reason),
-//! under GSD's ids (ADR 0372 D3: a requirement `<CAT>-<NN>`, a decision in force `D-<NN>`, a release's milestone
-//! `v<version>`, a phase `<NN>` under it). No entity is created that the old spec did not hold.
+//! (ADR 0360), each old kind to its fate (ADR 0372 D1, ADR 0394 D2: six convert, sixteen are dropped whole with their
+//! reason), under GSD's ids (ADR 0372 D3: a requirement `<CAT>-<NN>`, a decision in force `D-<NN>`, a release's
+//! milestone `v<version>`, a phase `<NN>` under it). No entity is created that the old spec did not hold.
 //!
 //!   cargo run -p xtask --bin absorb -- --from <project> --to <dir>
 //!       [--only ids:<file> | --only sample:<name> [--selection <file>]] [--extension <name>]... [--ledger <file>]

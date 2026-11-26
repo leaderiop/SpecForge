@@ -155,9 +155,9 @@ const REF: &str = "a ref declaration names an outside resource: no @gsd/core kin
 /// 0372 D1). It is no old kind: no extension declares it, and a project may hold none.
 pub const REF_FATE: (&str, Fate) = ("ref", Fate::Dropped(REF));
 
-/// Every old kind and its fate (ADR 0372 D1): governance's four, product's nine, software's four. One lookup
+/// Every old kind and its fate (ADR 0372 D1): governance's four, product's nine, software's four, formal's five. One lookup
 /// ([`fate`]) answers what a kind, or a `ref` declaration ([`REF_FATE`]), becomes.
-pub const FATES: [(&str, Fate); 18] = [
+pub const FATES: [(&str, Fate); 22] = [
     // A decision in force becomes a decision (ADR 0372 D5).
     ("decision", Fate::To(DECISION)),
     // A constraint becomes a requirement whose text holds its bound (ADR 0372 D6).
@@ -191,6 +191,10 @@ pub const FATES: [(&str, Fate); 18] = [
     ("port", Fate::Dropped(software!("port"))),
     // The formal kinds retire with @specforge/formal (ADR 0394 D2).
     ("property", Fate::Dropped(FORMAL)),
+    ("axiom", Fate::Dropped(FORMAL)),
+    ("protocol", Fate::Dropped(FORMAL)),
+    ("refinement", Fate::Dropped(FORMAL)),
+    ("process", Fate::Dropped(FORMAL)),
 ];
 
 /// The fate of the old kind `kind`, or of a `ref` declaration; none for a kind the table does not know, which stops a

@@ -175,6 +175,10 @@ fn the_fixture_census_holds_per_old_kind() {
             ("type", 0, 1),
             ("port", 0, 1),
             ("property", 0, 1),
+            ("axiom", 0, 1),
+            ("protocol", 0, 1),
+            ("refinement", 0, 1),
+            ("process", 0, 1),
             ("ref", 0, 1),
         ]),
         "the fixture's fates, as ADR 0372 D1 gives them"
@@ -182,9 +186,9 @@ fn the_fixture_census_holds_per_old_kind() {
     assert_eq!(
         total(&counts),
         Count {
-            entities: 41,
+            entities: 45,
             converted: 17,
-            dropped: 24
+            dropped: 28
         }
     );
 }

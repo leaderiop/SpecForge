@@ -66,9 +66,9 @@ fn spec_tree(root: &Path) -> BTreeMap<String, String> {
         .collect()
 }
 
-/// Every old kind the fixture holds converts or is dropped whole (ADR 0372 D1, ADR 0394 D2): the target checks with
-/// no error and no warning, nothing waits, and an entity dropped whole leaves its methods and field annotations in the
-/// ledger (ADR 0372 D2), as its `ref` declaration leaves its title and metadata.
+/// Every one of the 22 old kinds the fixture holds converts or is dropped whole (ADR 0372 D1, ADR 0394 D2): the target
+/// checks with no error and no warning, nothing waits, and an entity dropped whole leaves its methods and field
+/// annotations in the ledger (ADR 0372 D2), as its `ref` declaration leaves its title and metadata.
 #[test]
 fn every_old_kind_converts_or_drops_with_no_error_and_no_warning() {
     let dir = tempfile::tempdir().unwrap();
@@ -86,7 +86,7 @@ fn every_old_kind_converts_or_drops_with_no_error_and_no_warning() {
         (&run.summary["converted"], &run.summary["creates"]),
         (&json!(17), &json!(17)),
         "the decisions in force, constraints, invariants, features, releases and the milestones they list (ADR \
-         0372 D1, D4, D5: the decisions not in force, the milestone no release lists and the eleven kinds dropped \
+         0372 D1, D4, D5: the decisions not in force, the milestone no release lists and the sixteen kinds dropped \
          whole convert to nothing); nothing is created: {}",
         run.summary
     );

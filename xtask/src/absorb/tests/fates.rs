@@ -1,6 +1,6 @@
-//! Every old kind has one fate (ADR 0372 D1): six convert, eleven are dropped whole with their reason. absorb reads
-//! every authored entity of the source, so an entity of a kind with no fate stops the run, and an entity dropped
-//! whole leaves its title, fields, `verify` lines, methods and field annotations in the ledger (ADR 0372 D2).
+//! Every old kind has one fate (ADR 0372 D1, ADR 0394 D2): six convert, sixteen are dropped whole with their reason.
+//! absorb reads every authored entity of the source, so an entity of a kind with no fate stops the run, and an entity
+//! dropped whole leaves its title, fields, `verify` lines, methods and field annotations in the ledger (ADR 0372 D2).
 
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
@@ -28,7 +28,7 @@ fn every_old_kind_has_one_fate() {
     let kinds: BTreeSet<&str> = FATES.iter().map(|(kind, _)| *kind).collect();
     assert_eq!(
         (FATES.len(), kinds.len()),
-        (18, 18),
+        (22, 22),
         "one entry per old kind"
     );
     let converting: Vec<(&str, &str)> = FATES
@@ -71,7 +71,9 @@ fn every_old_kind_has_one_fate() {
     for kind in ["behavior", "event", "type", "port"] {
         assert!(reason(kind).contains("ADR 0364"), "{kind}");
     }
-    assert!(reason("property").contains("ADR 0394 D2"));
+    for kind in ["property", "axiom", "protocol", "refinement", "process"] {
+        assert!(reason(kind).contains("ADR 0394 D2"), "{kind}");
+    }
 }
 
 #[test]

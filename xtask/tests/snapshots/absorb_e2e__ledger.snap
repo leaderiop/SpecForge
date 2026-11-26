@@ -7,6 +7,33 @@ expression: ledger
   "from": "absorb-fixture",
   "entries": [
     {
+      "kind": "axiom",
+      "id": "durable_disk",
+      "field": "expression",
+      "value": "an acknowledged write survives a restart",
+      "why": {
+        "dropped": "@specforge/formal retires and no @gsd/core kind holds a formal kind: the entity is dropped whole with its reason (ADR 0394 D2)"
+      }
+    },
+    {
+      "kind": "axiom",
+      "id": "durable_disk",
+      "field": "justification",
+      "value": "The store writes through to a journaled file system.",
+      "why": {
+        "dropped": "@specforge/formal retires and no @gsd/core kind holds a formal kind: the entity is dropped whole with its reason (ADR 0394 D2)"
+      }
+    },
+    {
+      "kind": "axiom",
+      "id": "durable_disk",
+      "field": "title",
+      "value": "The disk keeps what it acknowledged",
+      "why": {
+        "dropped": "@specforge/formal retires and no @gsd/core kind holds a formal kind: the entity is dropped whole with its reason (ADR 0394 D2)"
+      }
+    },
+    {
       "kind": "behavior",
       "id": "write_entry",
       "field": "category",
@@ -1580,6 +1607,48 @@ expression: ledger
       }
     },
     {
+      "kind": "process",
+      "id": "entry_lifecycle",
+      "field": "alphabet",
+      "value": [
+        "entry_saved",
+        "entry_deleted"
+      ],
+      "why": {
+        "dropped": "@specforge/formal retires and no @gsd/core kind holds a formal kind: the entity is dropped whole with its reason (ADR 0394 D2)"
+      }
+    },
+    {
+      "kind": "process",
+      "id": "entry_lifecycle",
+      "field": "initial_state",
+      "value": "absent",
+      "why": {
+        "dropped": "@specforge/formal retires and no @gsd/core kind holds a formal kind: the entity is dropped whole with its reason (ADR 0394 D2)"
+      }
+    },
+    {
+      "kind": "process",
+      "id": "entry_lifecycle",
+      "field": "states",
+      "value": [
+        "absent",
+        "stored"
+      ],
+      "why": {
+        "dropped": "@specforge/formal retires and no @gsd/core kind holds a formal kind: the entity is dropped whole with its reason (ADR 0394 D2)"
+      }
+    },
+    {
+      "kind": "process",
+      "id": "entry_lifecycle",
+      "field": "title",
+      "value": "Entry lifecycle",
+      "why": {
+        "dropped": "@specforge/formal retires and no @gsd/core kind holds a formal kind: the entity is dropped whole with its reason (ADR 0394 D2)"
+      }
+    },
+    {
       "kind": "property",
       "id": "no_lost_entry",
       "field": "expression",
@@ -1611,6 +1680,60 @@ expression: ledger
       "id": "no_lost_entry",
       "field": "title",
       "value": "An entry is never lost",
+      "why": {
+        "dropped": "@specforge/formal retires and no @gsd/core kind holds a formal kind: the entity is dropped whole with its reason (ADR 0394 D2)"
+      }
+    },
+    {
+      "kind": "protocol",
+      "id": "save_handshake",
+      "field": "alphabet",
+      "value": [
+        "save_requested",
+        "entry_saved"
+      ],
+      "why": {
+        "dropped": "@specforge/formal retires and no @gsd/core kind holds a formal kind: the entity is dropped whole with its reason (ADR 0394 D2)"
+      }
+    },
+    {
+      "kind": "protocol",
+      "id": "save_handshake",
+      "field": "initial_state",
+      "value": "idle",
+      "why": {
+        "dropped": "@specforge/formal retires and no @gsd/core kind holds a formal kind: the entity is dropped whole with its reason (ADR 0394 D2)"
+      }
+    },
+    {
+      "kind": "protocol",
+      "id": "save_handshake",
+      "field": "states",
+      "value": [
+        "idle",
+        "saving"
+      ],
+      "why": {
+        "dropped": "@specforge/formal retires and no @gsd/core kind holds a formal kind: the entity is dropped whole with its reason (ADR 0394 D2)"
+      }
+    },
+    {
+      "kind": "protocol",
+      "id": "save_handshake",
+      "field": "title",
+      "value": "Save handshake",
+      "why": {
+        "dropped": "@specforge/formal retires and no @gsd/core kind holds a formal kind: the entity is dropped whole with its reason (ADR 0394 D2)"
+      }
+    },
+    {
+      "kind": "protocol",
+      "id": "save_handshake",
+      "field": "transitions",
+      "value": [
+        "idle -> save_requested -> saving",
+        "saving -> entry_saved -> idle"
+      ],
       "why": {
         "dropped": "@specforge/formal retires and no @gsd/core kind holds a formal kind: the entity is dropped whole with its reason (ADR 0394 D2)"
       }
@@ -1660,6 +1783,33 @@ expression: ledger
       "value": "Entries are lost when the editor closes",
       "why": {
         "dropped": "a ref declaration names an outside resource: no @gsd/core kind holds it and a typed edit cannot create one, so it is dropped with its title and metadata, and a scheme reference that names it in a list is dropped with that list's value (ADR 0372 D1, D8)"
+      }
+    },
+    {
+      "kind": "refinement",
+      "id": "write_entry_refined",
+      "field": "abstract_entity",
+      "value": "write_entry",
+      "why": {
+        "dropped": "@specforge/formal retires and no @gsd/core kind holds a formal kind: the entity is dropped whole with its reason (ADR 0394 D2)"
+      }
+    },
+    {
+      "kind": "refinement",
+      "id": "write_entry_refined",
+      "field": "concrete_entity",
+      "value": "write_entry",
+      "why": {
+        "dropped": "@specforge/formal retires and no @gsd/core kind holds a formal kind: the entity is dropped whole with its reason (ADR 0394 D2)"
+      }
+    },
+    {
+      "kind": "refinement",
+      "id": "write_entry_refined",
+      "field": "title",
+      "value": "Writing an entry refines itself",
+      "why": {
+        "dropped": "@specforge/formal retires and no @gsd/core kind holds a formal kind: the entity is dropped whole with its reason (ADR 0394 D2)"
       }
     },
     {
