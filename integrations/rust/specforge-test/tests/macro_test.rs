@@ -74,6 +74,27 @@ fn multiple_attributes_produce_multiple_guards() {
 }
 
 #[test]
+fn stacked_attributes_of_different_kinds_each_record_a_guard() {
+    let _lock = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    registry::drain();
+
+    annotated_mixed_kinds();
+
+    let mut recorded: Vec<(String, String)> = registry::drain()
+        .into_iter()
+        .map(|e| (e.entity_kind, e.entity_id))
+        .collect();
+    recorded.sort_unstable();
+    assert_eq!(
+        recorded,
+        [
+            ("requirement".to_string(), "USER-01".to_string()),
+            ("struct".to_string(), "TestGuard".to_string()),
+        ]
+    );
+}
+
+#[test]
 fn panicking_annotated_function_records_fail() {
     let _lock = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
     registry::drain();
@@ -104,6 +125,11 @@ fn annotated_keyword_kind() {}
 #[specforge_test_macros::test(requirement = "USER-01", __guard_only)]
 #[specforge_test_macros::test(requirement = "USER-02", __guard_only)]
 fn annotated_multi_entity() {}
+
+// A requirement stacked over a keyword kind: each attribute adds its guard.
+#[specforge_test_macros::test(requirement = "USER-01", __guard_only)]
+#[specforge_test_macros::test(struct = "TestGuard", __guard_only)]
+fn annotated_mixed_kinds() {}
 
 #[specforge_test_macros::test(requirement = "USER-03", __guard_only)]
 fn annotated_panicking() {
