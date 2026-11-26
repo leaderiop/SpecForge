@@ -3,10 +3,10 @@
 **Status:** accepted (2026-11-26, round R7 (v1.8), Phase 15). **Amends**
 [ADR 0002](0002-test-runner-extensions.md) (testing, cargo-test and vitest retire, with the coverage analysis, its
 A-codes and W004/W009; init accompanies nothing: D5, D6, D10, D20),
-[ADR 0004](0004-architecture-migration-decisions.md) D2-f (the shared coverage crate retires and its per-entity half
-moves into `specforge-common`: D5),
-[ADR 0216](0216-a-coverage-status-says-whether-its-entity-counts.md) (`Standing::status` reads the moved types; the
-coverage row's summary retires: D5),
+[ADR 0004](0004-architecture-migration-decisions.md) D2-f (the shared coverage crate retires and only `Status` moves
+into `specforge-common`: D5),
+[ADR 0216](0216-a-coverage-status-says-whether-its-entity-counts.md) (`Standing::status` answers from the standing
+alone, with no verdict; the coverage row's summary and proof columns retire: D5),
 [ADR 0280](0280-invariant-is-governances-and-formal-needs-no-software.md) D1 and D3 (governance and formal retire;
 init no longer enables governance with software: D10, D20),
 [ADR 0364](0364-the-software-kinds-are-dropped-and-a-census-gives-every-old-kind-its-fate.md) D2 (absorb reads 22
@@ -91,7 +91,8 @@ now reads: the test reads the convert and hand-author allowlist of ADR 0394 D21,
 
 **Amends** ADR 0372 D1. It read: "The 17 old kinds each have one entry in the converter's table." and "absorb reads
 every authored entity of the source; an entity of a kind with no fate stops the run." It now reads: the 22 old kinds
-each have one entry in the table, the five formal kinds dropped whole; an entity of a kind with no fate still stops
+each have one entry in the table: six convert, and the other sixteen, the five formal kinds among them, are dropped
+whole; an entity of a kind with no fate still stops
 the run; the table is deleted with absorb (D20).
 
 The reason: todo-app holds a `property`, and without a fate absorb stops on it before any write; a census test over
@@ -135,47 +136,90 @@ class is heuristic, so each delete-with-kind and class-mixed file is read before
 The reason: a black-box fixture needs a kind that ships, and `requirement` is the one every converted project uses; a
 host unit test needs no blob at all.
 
-## D5. The host side of coverage retires, and the standing types move to `specforge-common` (O5)
+## D5. The host side of coverage retires, and only `Status` moves to `specforge-common` (O5)
 
-Retired: the `verify` coverage pass (`COVERAGE_PASS`), the A-codes, `analyze --min` and the `crates/leaf/coverage`
-crate. The protocol's wire fields `supports_verify`, `testable` and `exempts_obligations` stay until a later protocol
-bump, because a `protocol-types` change rebuilds every blob. Proof coverage is X2 plus `requirement.proof`.
+Retired: the coverage pass (`COVERAGE_PASS`, `@specforge/testing:coverage`), its five testing A-codes (A001, A002,
+A014, A015, A016), `analyze --min` and the `crates/leaf/coverage` crate (`specforge-coverage`), with its tests and its
+golden vectors `tests/fixtures/coverage-cases.json`. A010 is not among them: it belongs to core's `contracts` pass
+(`crates/app/ops/src/analysis/builtin_passes.rs`) and stays. The host no longer proves anything from recorded tests.
+The protocol's wire fields `supports_verify`, `testable` and `exempts_obligations` stay until a later protocol bump,
+because a `protocol-types` change rebuilds every blob; so do `PassEntity`'s `testable`, `owes_none`, `verify_kinds`
+and `verify_texts`, which the host still fills. Proof coverage is X2 (ADR 0393) plus `requirement.proof`.
 
-The per-entity standing that the `coverage_status` read-view field carries, `Status`, `Counting`, `Verdict` and
-`Entity` with `Verdict::of` and `Counting::status`, moves into `specforge-common` (`crates/kernel/common`). It is the
-lowest layer that `pipeline/emitter`, `pipeline/registry` and `session/project` already depend on, it already depends
-on `specforge-protocol-types`, and it already holds `impl Shape for Status`. The project-wide rule retires with the
-pass: `assess`, `Assessment`, `Summary`, `Finding`, `Severity`, `Funnel`, `RiskGrading`, `RiskTally`,
-`TestResultsSummary` and `PROPERTY_VERIFY_KIND`, and the summary in `crates/session/project/src/coverage.rs`.
+`coverage_status` keeps its five values on read views, because the kept `testable` flag still feeds it. With no proof
+rule, an entity's status comes from its standing alone, through `Standing::status()`, which takes no verdict:
+
+- `not_testable` when its kind is not testable;
+- `exempt` when its kind is testable and it owes no obligations and declares none;
+- `uncovered` otherwise: it counts, and nothing on the host proves it.
+
+This is what the retired rule answered with no recorded report (an empty verdict is `uncovered`), so a project that
+never ran `collect` sees the same statuses. `covered` and `partial` are never emitted again; they stay in the
+read-view schema until the later protocol bump. At 231d88863 no surviving builtin marks a kind `testable`, sets
+`supports_verify` or adds `verify_kinds` through an enhancement (their pinned declarations under
+`crates/runtime/component/tests/declarations/`), so after phase 20 every entity of a project on the shipped builtins
+reads `not_testable`. Only an extension that sets the kept `testable` flag can produce `exempt` or `uncovered`.
+
+Each public item of `crates/leaf/coverage` has one fate:
+
+| Item | Fate | What replaces each use |
+|---|---|---|
+| `Status`, with `Status::counts` and its serde names | moves to `specforge-common`, as `specforge_common::coverage::Status` | `impl Shape for Status` (`kernel/common` `shape.rs`) names the local type; `pipeline/emitter` (`brief.rs`, `context.rs`, `emit.rs`, `json.rs`, `EmitOptions::coverage`) and every import of `specforge_project::coverage::Status` read it from `specforge-common` |
+| `Counting`, with `counts`, `exempt` and `status` | deleted; its rule folds into `Standing` (`pipeline/registry` `snapshot/standing.rs`), its only surviving caller, which already holds the three facts | `Standing::counts()` keeps its rule (testable, and owes or declares obligations); `Standing::status()` answers as above; `Standing::counting()` goes |
+| `Verdict`, with `Verdict::of`, `is_proven` and the crate-private `Verdict::status` | deleted | `Standing::status(&Verdict)` becomes `Standing::status()`; the readers below stop reading a verdict |
+| `Entity`, with `Entity::risk`, `From<&PassEntity>`, `obligations`, `counting` and `counts_toward_coverage` | deleted | its callers retire: `assess`, the formal, product and testing guests, and `EntitySnapshot::coverage_entities` (`snapshot/wire.rs`), which goes with its only caller; the registry test that builds one (`snapshot/tests/standing.rs`) asserts on `Standing` instead |
+| `assess`, `Assessment`, `Summary` (with `proof_pct`), `Finding`, `Severity`, `Funnel`, `RiskGrading`, `RiskTally`, `TestResultsSummary`, `PROPERTY_VERIFY_KIND` | deleted | their callers retire: the testing guest's pass, `ProjectCoverage::compute`, and the `--min` gate in `analysis/analyze.rs`, which parses the pass summary as `Summary` |
+
+Its users outside the crate:
+
+- `kernel/common`, `pipeline/emitter`, `pipeline/registry` and `session/project` drop their `specforge-coverage`
+  dependency; the formal, product and testing guests go with phase 20.
+- `ProjectCoverage` (`crates/session/project/src/coverage.rs`) is deleted, with `compute`, `verdict`, `verdicts`,
+  `summary`, `statuses` and `is_unverified`, and so is `ProjectView::coverage()`. `statuses` becomes
+  `EntitySnapshot::statuses()` in `pipeline/registry`, each entity's `Standing::status()`, which export and query read
+  for `coverage_status` and `EmitOptions::coverage`. `is_unverified` becomes `Standing::counts`, which the trace
+  prompt's `unverified` list reads.
+- `TestReport`, `ReportedEntity`, `ReportedTest`, `ReportError`, `REPORT_FILE`, `ReportRead` and `read_report` stay
+  in `specforge-project`, because the report is not the coverage rule: `collect` writes `specforge-report.json`, and
+  a judged rule's `test(..)` input, a pass's `tests` input (`PassInput::test_results`), `analyze` and I205/E045 still
+  read it. `RecordedCoverage` keeps only its report memo, and `Recorded` only its `report`.
+- The read views read no verdict, and none reads the report for coverage, so none fails on an unusable report (E045)
+  for coverage's sake:
+  - inspect's `EntityCoverage` keeps `status` and loses `verdict` and `recorded`; MCP inspect's `coverage_status` and
+    the LSP hover's coverage line read it, and the hover drops its "obligations proven" part;
+  - the coverage view (`read::coverage`, MCP `specforge.coverage`, the review prompt) keeps its status filter and its
+    rows' `entity_id`, `kind`, `status`, `declared` and `obligations`, both read from `Standing`; `proven`,
+    `unproven`, `linked`, `evidence_collected` and the outcome's `summary` go. The view and its MCP tool stay, because
+    removing a tool changes every host install golden; that waits for the later protocol bump;
+  - stats counts `testable_count`, `declared_count` and `declared_pct` from the standings, and `proof_pct` goes with
+    `--min`.
 
 The census's coverage-users table lists 7 Cargo dependents of `specforge-coverage` (4 host crates: `kernel/common`,
 `pipeline/emitter`, `pipeline/registry`, `session/project`; 3 retired guests: formal, product, testing) and 27 source
 uses outside the crate, 24 of them in host crates.
 
-`coverage_status` keeps its five values on read views. `Counting::status` answers `not_testable` for an entity whose
-kind is not testable, before it reads the verdict; at 231d88863 no surviving builtin marks a kind testable, so after
-the retirement every entity reads `not_testable`.
-
 **Amends** ADR 0004 D2-f. It read: "The coverage rule is a **shared pure crate, `specforge-coverage`, owned by
-`@specforge/testing`**, linked by the Wasm pass and the host surfaces". It now reads: the per-entity standing
-(`Status`, `Counting`, `Verdict`, `Entity`) lives in `specforge-common`; the shared crate and the project-wide rule
-retire with the pass.
+`@specforge/testing`**, linked by the Wasm pass and the host surfaces". It now reads: `Status` lives in
+`specforge-common`; the shared crate, the project-wide rule and the per-entity proof rule retire with the pass, and the
+host computes no coverage from recorded tests.
 
 **Amends** ADR 0216. Its D1 read: "The coverage rule answers one status per entity, `Counting::status(&Verdict)`", and
 its D2: "Every reader writes it, asked through `Standing::status` (the coverage row, inspect's coverage) or
-`ProjectCoverage::statuses`". It now reads: `Standing::status` answers from `specforge-common`'s types, one status per
-entity as before; the coverage row's summary and the A-codes are gone.
+`ProjectCoverage::statuses`". It now reads: `Standing::status()` answers one status per entity from its standing alone,
+`not_testable`, `exempt` or `uncovered`, with no verdict; every reader asks it, and `EntitySnapshot::statuses()`, the
+same answer for every entity, replaces `ProjectCoverage::statuses` for export nodes and `EmitOptions::coverage`. The
+coverage row's summary and proof columns, the hover's report error (D4) and the A-codes are gone.
 
 **Amends** ADR 0002's coverage paragraphs. It read: "`@specforge/testing` (runner-agnostic builtin) owns the `verify`
 statement field and its kinds, testability of kinds, W004/W009, the coverage analysis (A001/A002/A011–A014 ...)" and
 "Where the coverage rule lives ... it is the pure crate `specforge-coverage`, owned by `@specforge/testing` and linked
-both by its Wasm `coverage` pass and by host surfaces". It now reads: the coverage analysis, A001, A002 and A011 to
-A014, and W004/W009 retire with `@specforge/testing`; no shipped builtin declares `verify`; test linkage is
-`requirement` plus `@code/core` test facts and the `@rust/test` and `@javascript/*` packs.
+both by its Wasm `coverage` pass and by host surfaces". It now reads: the coverage analysis, its five A-codes (A001,
+A002, A014, A015 and A016) and W004/W009 retire with `@specforge/testing`; no shipped builtin declares `verify`; test
+linkage is `requirement` plus `@code/core` test facts and the `@rust/test` and `@javascript/*` packs.
 
-The reason: the read views keep a field whose values the wire still carries, so the types that answer it must outlive
-the crate; `pipeline/emitter` and `pipeline/registry` sit below `session/project`, so `specforge-common` is the
-lowest home all of them reach.
+The reason: the read views keep a field the kept wire flag still feeds, so `Status` must outlive the crate;
+`pipeline/emitter` and `pipeline/registry` sit below `session/project`, so `specforge-common` is the lowest home all of
+them reach. Nothing else moves, because nothing else keeps a caller once the pass and the guests are gone.
 
 ## D6. The 87 codes move to `RETIRED` (O6)
 
@@ -212,8 +256,12 @@ own change; dropping the writer in this round would widen the round for no reade
 
 ## D9. `evaluation/tasks.json` retires (O9)
 
-`evaluation/tasks.json` retires: 4 of its 10 tasks name ids that no longer exist. `evaluation/gsd-ab/**` is never
-touched.
+`evaluation/tasks.json` retires: 9 of its 10 tasks name an expected entity id that no declaration in their fixture
+holds, and the tenth (`spec-find-orphans`) names none. Measured at 139cdf636, whose tree differs from 231d88863 only
+under `docs/adr/`: each `expected_entities` id was matched against the `<kind> <id>` declarations of the tracked
+`.spec` files under the task's fixture (`examples/todo-app` for tasks 1 to 4, `spec/` for the six whose fixture is the
+repository root). `registries_populated` appears only in prose, and `behavior`, task 10's id, is a software kind name,
+not an entity. `evaluation/gsd-ab/**` is never touched.
 
 The reason: a task set that names missing ids measures nothing, and the A/B tree is pinned.
 
@@ -444,7 +492,11 @@ every guest edit into one re-vendor pays that cost once.
 - **Converting `fixtures/old-spec`:** it is a syntax corpus, and conversion would remove the syntax it holds (D3).
 - **Deleting `coverage_status` with the pass:** O5 keeps the coverage wire fields, and that field is what they feed
   (D5).
-- **Moving the standing types into `session/project`:** `pipeline/emitter` and `pipeline/registry` sit below it (D5).
+- **Moving `Status` into `session/project`:** `pipeline/emitter` and `pipeline/registry` sit below it (D5).
+- **Moving `Verdict`, `Verdict::of` and `Entity` into `specforge-common`:** their only callers, `assess` and the
+  retired guests, go, and no shipped builtin marks a kind testable, so a moved proof rule would prove nothing (D5).
+- **Keeping `ProjectCoverage` with an always-empty `Verdict`:** it would compute a value with one answer; the standing
+  gives the same status with no verdict (D5).
 - **Listing ADR 0372 D5 under Amends:** its rule stands; only its enforcement goes (D7).
 
 ## Consequences
