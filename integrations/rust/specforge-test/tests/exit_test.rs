@@ -12,7 +12,7 @@ use std::process::Command;
 
 /// The shape `specforge-graph`'s build script wrote to `target/specforge/graph.json`,
 /// which the exit handler read for its coverage table.
-const BUILD_SCRIPT_GRAPH: &str = r#"{"entities":[{"id":"record_test_via_drop_guard","kind":"behavior","verify":[{"kind":"unit","description":"an obligation","slug":"an_obligation"}],"testable":true}]}"#;
+const BUILD_SCRIPT_GRAPH: &str = r#"{"entities":[{"id":"REPORT-01","kind":"requirement","verify":[{"kind":"unit","description":"an obligation","slug":"an_obligation"}],"testable":true}]}"#;
 
 #[specforge_test(requirement = "REPORT-01")]
 fn the_exit_handler_prints_no_coverage() {

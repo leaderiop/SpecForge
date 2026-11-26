@@ -13,11 +13,10 @@ decision D-04 "The Crate Records, Collect Scores" {
   settled true
   origin  project
   text    """
-    The exit handler writes the binary report and nothing else. Which
-    obligations the recorded tests prove is scored once, by the coverage
-    rule over the recorded test report: `specforge collect`, then
-    `specforge analyze coverage` (ADR 0068). No build script exports
-    the graph.
+    The exit handler writes the binary report and nothing else (ADR 0068).
+    Whether a requirement is proven is computed once, by @gsd/core's proof
+    over the test facts `specforge collect --runner rust-test` records from
+    a nextest JUnit report. No build script exports the graph.
   """
 }
 
@@ -49,7 +48,9 @@ decision D-02 "Convention Mapping as Fallback" {
     Convention-based mapping is the fallback tier: module name matches
     entity ID, or double-underscore naming {entity_id}__{slug} in
     function names. The proc macro is primary; conventions are for edge
-    cases and zero-dependency adoption. `specforge collect` applies them
-    to the plain tests @specforge/cargo-test reads in libtest's output.
+    cases and zero-dependency adoption. The host applies them to the tests
+    a runner's collector reports unlinked; @rust/source and @rust/test
+    link a test only through the requirement its attribute names, so under
+    them the conventions link nothing.
   """
 }
