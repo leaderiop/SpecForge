@@ -9,7 +9,7 @@ use crate::support::{build, coded, declare, diagnostics, software};
 #[spec(requirement = "FEATURE-021")]
 fn an_enhancements_fields_are_credited_to_its_declarer() {
     let mut enhancer = declare("@acme/enhancer", |c| {
-        c.optional_peer("@specforge/software", "^1");
+        c.optional_peer("@test/software", "^1");
         c.enhance("behavior", |e| {
             e.field("layer", |f| {
                 f.field_type(FieldType::String);

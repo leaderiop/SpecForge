@@ -8,7 +8,7 @@ use specforge_test_macros::test as spec;
 
 use crate::support::{build, coded, codes, declare, diagnostics, product, software};
 
-/// `@specforge/product` declaring the edge type `enforces` again: from
+/// `@test/product` declaring the edge type `enforces` again: from
 /// `feature` to `behavior`, dotted.
 fn product_redeclaring_enforces() -> ExtensionDeclaration {
     let mut product = product();

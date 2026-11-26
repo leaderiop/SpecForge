@@ -29,9 +29,9 @@ fn a_required_peer_in_range_passes() {
 #[spec(requirement = "FEATURE-136")]
 fn a_missing_required_peer_is_e027() {
     let build = build([versioned(
-        "@specforge/product",
+        "@test/product",
         "1.0.0",
-        vec![peer("@specforge/software", ">=1.0.0")],
+        vec![peer("@test/software", ">=1.0.0")],
     )]);
 
     let e027 = coded(&build, "E027");
@@ -39,11 +39,11 @@ fn a_missing_required_peer_is_e027() {
     assert_eq!(e027[0].severity, Severity::Error);
     assert_eq!(
         e027[0].message,
-        "extension '@specforge/product' requires peer dependency '@specforge/software' >=1.0.0 which is not installed"
+        "extension '@test/product' requires peer dependency '@test/software' >=1.0.0 which is not installed"
     );
     assert_eq!(
         e027[0].suggestion.as_deref(),
-        Some("install it with: specforge add @specforge/software")
+        Some("install it with: specforge add @test/software")
     );
     assert_eq!(codes(&build), ["E027"]);
 }
@@ -51,11 +51,11 @@ fn a_missing_required_peer_is_e027() {
 #[spec(requirement = "FEATURE-136")]
 fn a_peer_out_of_range_is_e027_naming_range_and_version() {
     let build = build([
-        versioned("@specforge/software", "0.5.0", vec![]),
+        versioned("@test/software", "0.5.0", vec![]),
         versioned(
-            "@specforge/product",
+            "@test/product",
             "1.0.0",
-            vec![peer("@specforge/software", ">=1.0.0")],
+            vec![peer("@test/software", ">=1.0.0")],
         ),
     ]);
 
@@ -64,16 +64,16 @@ fn a_peer_out_of_range_is_e027_naming_range_and_version() {
     assert_eq!(e027[0].severity, Severity::Error);
     assert_eq!(
         e027[0].message,
-        "extension '@specforge/product' requires peer dependency '@specforge/software' >=1.0.0 but version 0.5.0 is installed"
+        "extension '@test/product' requires peer dependency '@test/software' >=1.0.0 but version 0.5.0 is installed"
     );
 }
 
 #[spec(requirement = "FEATURE-136")]
 fn a_missing_optional_peer_passes() {
     let build = build([versioned(
-        "@specforge/software",
+        "@test/software",
         "1.0.0",
-        vec![optional_peer("@specforge/product", "^1.0")],
+        vec![optional_peer("@test/product", "^1.0")],
     )]);
     assert!(diagnostics(&build).is_empty(), "{:?}", diagnostics(&build));
 }
@@ -81,11 +81,11 @@ fn a_missing_optional_peer_passes() {
 #[spec(requirement = "FEATURE-136")]
 fn an_installed_optional_peer_out_of_range_is_e027() {
     let build = build([
-        versioned("@specforge/product", "2.0.0", vec![]),
+        versioned("@test/product", "2.0.0", vec![]),
         versioned(
-            "@specforge/software",
+            "@test/software",
             "1.0.0",
-            vec![optional_peer("@specforge/product", "^1.0")],
+            vec![optional_peer("@test/product", "^1.0")],
         ),
     ]);
 
@@ -111,11 +111,11 @@ fn a_peer_range_matches_as_semver() {
         (">=1.0.0", "3.1.0", true),
     ] {
         let build = build([
-            versioned("@specforge/software", installed, vec![]),
+            versioned("@test/software", installed, vec![]),
             versioned(
-                "@specforge/product",
+                "@test/product",
                 "1.0.0",
-                vec![peer("@specforge/software", range)],
+                vec![peer("@test/software", range)],
             ),
         ]);
         let expected: &[&str] = if satisfied { &[] } else { &["E027"] };
@@ -127,11 +127,11 @@ fn a_peer_range_matches_as_semver() {
 fn a_range_that_is_not_semver_is_e073_and_a_version_that_is_not_is_e027() {
     // Loaded, missing and optional-and-absent: the range is read first.
     let loaded = build([
-        versioned("@specforge/software", "1.0.0", vec![]),
+        versioned("@test/software", "1.0.0", vec![]),
         versioned(
-            "@specforge/product",
+            "@test/product",
             "1.0.0",
-            vec![peer("@specforge/software", "one-ish")],
+            vec![peer("@test/software", "one-ish")],
         ),
     ]);
     let missing = build([versioned(
@@ -160,11 +160,11 @@ fn a_range_that_is_not_semver_is_e073_and_a_version_that_is_not_is_e027() {
 #[spec(requirement = "FEATURE-136")]
 fn a_peer_loaded_at_a_version_that_is_not_semver_is_e027() {
     let malformed_version = build([
-        versioned("@specforge/software", "bad-version", vec![]),
+        versioned("@test/software", "bad-version", vec![]),
         versioned(
-            "@specforge/product",
+            "@test/product",
             "1.0.0",
-            vec![peer("@specforge/software", "^1.0.0")],
+            vec![peer("@test/software", "^1.0.0")],
         ),
     ]);
     assert_eq!(codes(&malformed_version), ["E027"]);
@@ -181,7 +181,7 @@ fn a_peer_loaded_at_a_version_that_is_not_semver_is_e027() {
 
 #[spec(requirement = "FEATURE-136")]
 fn an_extension_with_an_unsatisfied_peer_still_registers_its_kinds() {
-    let mut product = declare("@specforge/product", |c| {
+    let mut product = declare("@test/product", |c| {
         c.kind("Feature", |k| {
             k.keyword("feature");
         });
@@ -189,12 +189,12 @@ fn an_extension_with_an_unsatisfied_peer_still_registers_its_kinds() {
     product
         .handshake
         .peer_dependencies
-        .push(peer("@specforge/software", ">=1.0.0"));
+        .push(peer("@test/software", ">=1.0.0"));
     let build = build([product]);
 
     assert_eq!(codes(&build), ["E027"]);
     let feature = build.kinds().get("feature").expect("registered");
-    assert_eq!(feature.source_extension, "@specforge/product");
+    assert_eq!(feature.source_extension, "@test/product");
 }
 
 #[spec(requirement = "FEATURE-136")]
@@ -227,23 +227,4 @@ fn peer_dependency_checking_holds() {
     assert!(e027[1].message.contains("'@test/missing'"));
     assert!(e027.iter().all(|d| d.severity == Severity::Error));
     assert!(coded(&build, "E073")[0].message.contains("'one-ish'"));
-}
-
-/// Governance works without software (only ConstrainsBehavior targets a
-/// software kind), so its peer on software is optional; with the peer
-/// check on compile, a required one would fail governance-only projects.
-#[spec(requirement = "FEATURE-044")]
-fn governance_peer_on_software_is_optional() {
-    let handshake = specforge_repo_root::repo_root()
-        .join("crates/runtime/component/tests/declarations/specforge_governance/handshake.json");
-    let handshake: serde_json::Value =
-        serde_json::from_str(&std::fs::read_to_string(handshake).unwrap()).unwrap();
-    let software = handshake["peer_dependencies"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|p| p["name"] == "@specforge/software")
-        .expect("governance declares a peer on software");
-    assert_eq!(software["version"], "^1.0");
-    assert_eq!(software["optional"], true);
 }

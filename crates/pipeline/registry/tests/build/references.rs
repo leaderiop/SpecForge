@@ -14,7 +14,7 @@ use crate::support::{build, coded_in, declare, extension};
 /// `feature`s) and an unconstrained `refs`, from software; `feature` with
 /// `behaviors` (to `behavior`s), from product.
 fn two_extensions() -> (ExtensionDeclaration, ExtensionDeclaration) {
-    let software = declare("@specforge/software", |c| {
+    let software = declare("@test/software", |c| {
         c.kind("Behavior", |k| {
             k.keyword("behavior").testable(true).supports_verify(true);
             k.field("invariants", |f| {
@@ -33,9 +33,9 @@ fn two_extensions() -> (ExtensionDeclaration, ExtensionDeclaration) {
             k.keyword("invariant").testable(true).supports_verify(true);
         });
     });
-    let mut product = extension("@specforge/product");
+    let mut product = extension("@test/product");
     product.meta.peer_dependencies.push(PeerDependency {
-        name: "@specforge/software".to_string(),
+        name: "@test/software".to_string(),
         version: ">=1.0.0".to_string(),
         optional: false,
     });

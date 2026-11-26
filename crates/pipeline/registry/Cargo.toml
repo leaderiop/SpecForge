@@ -27,7 +27,6 @@ serde_json = { workspace = true }
 regex = { workspace = true }
 
 [dev-dependencies]
-specforge-repo-root = { path = "../../leaf/repo-root" }
 insta = { workspace = true }
 specforge-test = { workspace = true }
 specforge-test-macros = { workspace = true }

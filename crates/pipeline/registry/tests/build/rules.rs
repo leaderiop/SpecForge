@@ -190,7 +190,7 @@ fn the_build_drops_a_rule_whose_target_kind_or_edge_type_no_extension_declares()
 
 #[spec(requirement = "FEATURE-016")]
 fn required_fields_get_e006_rules() {
-    let declared = declare("@specforge/software", |c| {
+    let declared = declare("@test/software", |c| {
         c.kind("Behavior", |k| {
             k.keyword("behavior");
             k.field("contract", |f| {

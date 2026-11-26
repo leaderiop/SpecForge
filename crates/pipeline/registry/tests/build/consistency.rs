@@ -319,12 +319,7 @@ fn a_rules_edge_type_nobody_it_knows_declares_is_w021() {
     // software's own edge, used by an extension that does not peer on it.
     let stranger = edge_rule("@test/stranger", &[], "X100", "enforces");
     // A peer's edge, and the extension's own.
-    let peering = edge_rule(
-        "@test/peering",
-        &["@specforge/software"],
-        "X101",
-        "enforces",
-    );
+    let peering = edge_rule("@test/peering", &["@test/software"], "X101", "enforces");
     let mut own = edge_rule("@test/own", &[], "X102", "links");
     own.edges.push(EdgeTypeDescriptor {
         label: "links".to_string(),

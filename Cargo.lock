@@ -4868,7 +4868,6 @@ dependencies = [
  "specforge-package",
  "specforge-parser",
  "specforge-protocol-types",
- "specforge-repo-root",
  "specforge-test",
  "specforge-test-macros",
  "tempfile",
