@@ -6,15 +6,10 @@ on different domains. Each one compiles with zero errors.
 
 | Example | Domain | Extensions | What it shows |
 |---|---|---|---|
-| [todo-app](todo-app/) | software product | `software`, `testing`, `cargo-test`, `product`, `governance`, `formal` | a full software spec, from personas to behaviors and invariants, with test results collected back into the graph |
-| [shop](shop/) | software (minimal) | `software`, `governance`, `testing`, `cargo-test` | the smallest loop: one type, one behavior, one invariant, and the Rust tests that prove them |
-| [product-launch](product-launch/) | product management | `product`, `governance` | a team launching a desk lamp: personas, channels, journeys, features, milestones, a release, a glossary, decisions and risks; no code |
-| [regulated-process](regulated-process/) | pharma / GxP (illustration) | `software`, `governance`, `formal` | releasing a batch of medicine: rules that must hold, limits checked by an SMT solver, the batch lifecycle as a state machine, failure modes; no code, no compliance claim |
-| [spec-driven-method](spec-driven-method/) | software method (GSD / SpecKit style) | `software`, `testing`, `product` | milestones, phases, requirements and must-hold truths with verify obligations, applied to a link shortener |
-| [marketing](marketing/) | marketing | a custom `@example/marketing` extension | a domain the builtins do not cover, taught by a project's own extension |
-
-Extension names above drop the `@specforge/` prefix. Every builtin is a starter extension, not a part
-of the core: the core grammar knows only `spec`, `ref`, `use`, `define` and `defaults`.
+| [todo-app](todo-app/) | software product | `@specforge/checks`, `@gsd/core`, `@code/core`, `@rust/cargo`, `@rust/source`, `@rust/test` | a task app specified as requirements, with Rust tests that name the requirement each proves and their results collected back into the graph |
+| [shop](shop/) | software (minimal) | `@specforge/checks`, `@gsd/core`, `@code/core`, `@rust/cargo`, `@rust/source`, `@rust/test` | the smallest loop: two requirements and the Rust tests that name them |
+| [roadmap](roadmap/) | product launch | `@specforge/checks`, `@gsd/core` | a team launching a desk lamp: requirements, a milestone and its phases, decisions, a discussion and a verification; no code |
+| [marketing](marketing/) | marketing | a custom `@example/marketing` extension | a domain no shipped extension covers, taught by a project's own extension |
 
 ## Run one
 
@@ -22,13 +17,11 @@ Build the CLI from this repository, then run it from the example's folder:
 
 ```bash
 cargo build --release -p specforge-cli
-cd examples/product-launch
-../../target/release/specforge check      # 0 errors
+cd examples/roadmap
+../../target/release/specforge check      # 0 errors, 0 warnings
 ../../target/release/specforge stats      # entity and edge counts
-../../target/release/specforge trace <entity-id>
+../../target/release/specforge trace SALES-01 --partial
 ```
 
 Every project has the same layout: a `specforge.json` naming its extensions, a `spec/` folder of
-`.spec` files and a `.gitignore` for the files SpecForge writes. The READMEs of product-launch,
-regulated-process and spec-driven-method each show a small edit that breaks a rule, so you can see
-the check catch it.
+`.spec` files and a `.gitignore` for the files SpecForge writes.

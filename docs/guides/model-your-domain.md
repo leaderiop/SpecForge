@@ -53,8 +53,6 @@ The builtin extensions are a starter set:
 | `@specforge/testing` + runners | `verify` statements; test runners for Rust and vitest | proving software entities with test results |
 
 If your table from step 1 maps onto these, stop here: write entities of those kinds and go to step 5.
-`examples/product-launch/` (a team launching a desk lamp) and `examples/regulated-process/` (releasing a batch
-of medicine, as an illustration) are built from builtins only.
 
 If you find yourself bending a kind — a "feature" that is really a supplier, a `tags` field holding a status
 — write your own extension instead. Bent kinds lose their checks.

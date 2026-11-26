@@ -29,15 +29,7 @@ fn checked(project: &TestProject) -> Value {
 
 #[test]
 fn every_example_checks_byte_identically() {
-    for name in [
-        "marketing",
-        "product-launch",
-        "regulated-process",
-        "roadmap",
-        "shop",
-        "spec-driven-method",
-        "todo-app",
-    ] {
+    for name in ["marketing", "roadmap", "shop", "todo-app"] {
         let project =
             TestProject::copy_of(specforge_repo_root::repo_root().join("examples").join(name));
         let actual = checked(&project);

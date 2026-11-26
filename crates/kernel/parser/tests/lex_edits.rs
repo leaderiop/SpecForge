@@ -91,9 +91,10 @@ fn the_lexer_agrees_with_the_grammar_on_every_edited_form() {
         panic!("{failure}");
     }
     // A ratio, not a count: the fixed seed draws other files as the corpus grows, but most edited files must still
-    // hold an intact form whose leaves are checked (242 of 256 when the floor was set), or the walk checks nothing.
+    // hold an intact form whose leaves are checked (242 of 256 when the floor was set, 189 once three examples
+    // retired, ADR 0394 D1), or the walk checks nothing.
     assert!(
-        reached.get() * 4 >= cases.get() * 3,
+        reached.get() * 10 >= cases.get() * 7,
         "only {} of {} edited files had a leaf checked ({} leaves)",
         reached.get(),
         cases.get(),

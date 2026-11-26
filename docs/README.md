@@ -38,7 +38,7 @@ New here? Start with the [root README](../README.md), then [what SpecForge is fo
 
 ## Examples
 
-[examples/](../examples/README.md) holds checked projects in several domains: a todo app and a shop (software), a product launch, a regulated batch-release procedure, a spec-driven development method, and a marketing plan built on a custom `@example/marketing` extension.
+[examples/](../examples/README.md) holds checked projects in several domains: a todo app and a shop (software on `@gsd/core` and `@code/core`), a product launch roadmap on `@gsd/core` with no code, and a marketing plan built on a custom `@example/marketing` extension.
 
 ## Extend it
 
