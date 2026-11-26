@@ -19,7 +19,6 @@ testing = ["dep:tempfile", "specforge-effects/testing", "dep:specforge-extension
 [dependencies]
 specforge-common = { workspace = true }
 specforge-component = { workspace = true }
-specforge-coverage = { path = "../../leaf/coverage" }
 specforge-diagnostics = { path = "../../leaf/diagnostics" }
 # A context pack is fitted and sealed here, so a check can evaluate a record again (ADR 0356).
 specforge-emitter = { path = "../../pipeline/emitter" }

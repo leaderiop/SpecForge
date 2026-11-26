@@ -19,7 +19,6 @@ specforge-effects = { path = "../../kernel/effects" }
 specforge-package = { path = "../../leaf/package" }
 specforge-protocol-types = { path = "../../leaf/protocol-types" }
 specforge-graph = { path = "../graph" }
-specforge-coverage = { path = "../../leaf/coverage" }
 # The cycle rules report the members of every cycle (ADR 0196).
 specforge-cycles = { path = "../../leaf/cycles" }
 specforge-parser = { workspace = true }

@@ -19,7 +19,9 @@ specforge-protocol-types = { path = "../../leaf/protocol-types" }
 # `#[derive(Shape)]`: a type's JSON shape beside its serialization (ADR 0048). A plain
 # path dependency, not a workspace entry: that would change the builtin blobs' hash.
 specforge-shape-macros = { path = "../shape-macros" }
-# `shape` describes the coverage `Status` an export node carries.
+# Inert: no code uses it. The edge stays only because guest `Cargo.lock` files that are
+# recorded blob inputs list it; the phase 22 re-vendor removes it with the root `members`
+# entry (ADR 0394 D22).
 specforge-coverage = { path = "../../leaf/coverage" }
 # The source-annotated rendering of diagnostics (`render_diagnostics`).
 ariadne = { workspace = true }
