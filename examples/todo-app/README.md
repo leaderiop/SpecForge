@@ -12,9 +12,12 @@ Extensions (`specforge.json`): `@specforge/checks`, `@code/core`, `@gsd/core`, `
 ```
 spec/project.spec    # the spec block and every requirement (FEATURE-01, INVARIANT-01/02, PERFORMANCE-01, TASK-01..03)
 spec/decisions.spec  # the decision D-01 (SQLite for local storage)
-tests/               # the Rust tests, in tests/src/tasks.rs
-junit.xml            # a nextest JUnit report of those tests
+tests/               # a tiny task model (tests/src/task.rs) and the tests that call it (tests/src/tasks.rs)
+junit.xml            # a real nextest run of those tests, its uuid, timestamps and times normalized
 ```
+
+`junit.xml` is a snapshot, not a run anything repeats: re-record it with `cargo nextest run` when a test is added,
+renamed or removed.
 
 ## A test names a requirement
 

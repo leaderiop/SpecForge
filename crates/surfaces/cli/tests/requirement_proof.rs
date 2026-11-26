@@ -116,7 +116,9 @@ assertion `left == right` failed</failure>
 }
 
 /// The flagship example's loop stays wired: its tests name requirements, its committed nextest JUnit proves them, and
-/// `trace` follows a proven requirement. The feature and the performance requirement no test names stay `no_test`.
+/// `trace` prints a requirement's computed proof. The feature and the performance requirement no test names stay
+/// `no_test`. The JUnit is a real nextest run with its uuid, timestamps and times normalized, not a run this test
+/// repeats: a renamed or removed test fails it, a changed test body does not.
 #[test]
 fn todo_app_traceability_loop_stays_wired() {
     let project = checked_copy("examples/todo-app");
@@ -132,7 +134,12 @@ fn todo_app_traceability_loop_stays_wired() {
             ("TASK-03", "proven"),
         ])
     );
-    let trace = Cli::on(&project).run(&["trace", "TASK-01"]);
+    // No plan covers TASK-01 yet: `--partial` prints the thread so far, its proof first.
+    let trace = Cli::on(&project).run(&["trace", "TASK-01", "--partial"]);
     assert_eq!(trace.code, 0, "{}{}", trace.stdout, trace.stderr);
-    assert!(trace.stdout.contains("TASK-01"), "{}", trace.stdout);
+    assert!(
+        trace.stdout.starts_with("TASK-01 (proven)"),
+        "{}",
+        trace.stdout
+    );
 }
