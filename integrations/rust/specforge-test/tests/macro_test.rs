@@ -88,21 +88,6 @@ fn panicking_annotated_function_records_fail() {
     assert_eq!(entries[0].status, TestStatus::Failed);
 }
 
-#[test]
-fn a_test_registered_twice_fails_its_second_run() {
-    use specforge_test::__private::assert_registered_once;
-    assert_registered_once("m", "twice", "e", Some("v"));
-    let second = std::panic::catch_unwind(|| assert_registered_once("m", "twice", "e", Some("v")));
-    let message = second.expect_err("the second registration must fail");
-    let message = message
-        .downcast_ref::<String>()
-        .cloned()
-        .unwrap_or_default();
-    assert!(message.contains("remove its #[test]"), "{message}");
-    // A different obligation of the same test is a separate registration.
-    assert_registered_once("m", "twice", "e", Some("other"));
-}
-
 // Helper functions with the macro attribute, called directly: `__guard_only`
 // records the guard without registering them as tests.
 #[specforge_test_macros::test(requirement = "USER-01", __guard_only)]

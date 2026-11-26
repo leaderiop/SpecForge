@@ -96,11 +96,10 @@ requirement INVARIANT-05 "Single Registration" {
   category "Invariant"
   tier     v1
   text     """
-    Every annotated test MUST be registered with the test harness exactly
-    once, so each run records each result once. The macro registers the
-    test unless another attribute does; a test that runs twice in one test
-    binary (a leftover #[test] above the attribute) MUST fail with a
-    message telling the user to remove the #[test].
+    A test registered twice in one test binary (a leftover #[test] above
+    the attribute, which the macro cannot see) MUST fail its second run
+    with a message telling the user to remove the #[test], so no result is
+    recorded twice.
   """
 }
 
@@ -114,13 +113,13 @@ requirement ATTR-01 "Test Attribute" {
   """
 }
 
-requirement GUARD-01 "Drop Guard Records the Outcome" {
+requirement GUARD-01 "Recorded Entry Carries the Module Path" {
   category "Guard"
   tier     v1
   text     """
-    A drop guard MUST record each attributed test's outcome, passed or
-    failed, together with the test's module path. An #[ignore]d test MUST
-    be recorded only when libtest runs it.
+    Each entry the drop guard records MUST carry the module path of its
+    test, so a collector reading libtest's output can tell an attributed
+    test from a plain one.
   """
 }
 

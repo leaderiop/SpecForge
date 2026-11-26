@@ -1,7 +1,9 @@
 //! `#[ignore]` on a `#[specforge_test]` test is a real ignore: libtest
 //! reports it as ignored and nothing is recorded, and `--include-ignored`
 //! runs the body and records the result. Runs the `ignore_fixture` test
-//! binary, which `cargo test` builds next to this one.
+//! binary, which `cargo test` builds next to this one. The fixture has no
+//! `#[test]`, so its listing shows the attribute registers each test, and
+//! each recorded entry names the requirement its attribute names.
 #![allow(
     clippy::unwrap_used,
     reason = "a test's unwrap is its assertion: a None or an Err fails the test"
@@ -27,7 +29,8 @@ fn run(args: &[&str]) -> (String, Vec<serde_json::Value>) {
     (String::from_utf8(out.stdout).unwrap(), entries)
 }
 
-#[specforge_test(requirement = "GUARD-01")]
+#[specforge_test(requirement = "ATTR-01")]
+#[specforge_test(requirement = "INVARIANT-04")]
 fn an_ignored_test_is_recorded_only_when_it_runs() {
     let (listed, _) = run(&["--list", "--ignored"]);
     assert!(listed.contains("ignored_by_default: test"), "{listed}");
@@ -56,21 +59,28 @@ fn an_ignored_test_is_recorded_only_when_it_runs() {
         stdout.contains("test ignored_should_panic - should panic ... ok"),
         "{stdout}"
     );
-    let mut recorded: Vec<(String, String)> = entries
+    let mut recorded: Vec<[&str; 4]> = entries
         .iter()
         .map(|e| {
-            (
-                e["test_name"].as_str().unwrap().to_string(),
-                e["status"].as_str().unwrap().to_string(),
-            )
+            ["test_name", "entity_kind", "entity_id", "status"].map(|k| e[k].as_str().unwrap())
         })
         .collect();
-    recorded.sort();
+    recorded.sort_unstable();
     assert_eq!(
         recorded,
-        vec![
-            ("ignored_by_default".to_string(), "passed".to_string()),
-            ("ignored_should_panic".to_string(), "passed".to_string()),
+        [
+            [
+                "ignored_by_default",
+                "requirement",
+                "INVARIANT-04",
+                "passed"
+            ],
+            [
+                "ignored_should_panic",
+                "requirement",
+                "INVARIANT-04",
+                "passed"
+            ],
         ]
     );
 }
