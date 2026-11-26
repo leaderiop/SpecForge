@@ -141,8 +141,8 @@ What builds and checks it:
 
 - [`gate/`](gate/) (`cargo gate`, the check list), [`xtask/`](xtask/) (build-blobs, revendor, check-links, perf-report, absorb),
   [`scripts/`](scripts/) (shell helpers the gate and the release run).
-- [`fixtures/`](fixtures/): extension fixtures and the frozen pre-swap spec the tests load (`fixtures/old-spec/`,
-  never edited); [`evaluation/`](evaluation/): the first-attempt accuracy eval, the GSD A/B protocol and the record of
+- [`fixtures/`](fixtures/): extension fixtures and the frozen pre-swap spec (`fixtures/old-spec/`), a text-only
+  corpus (no manifest, ADR 0394 D3), never edited; [`evaluation/`](evaluation/): the first-attempt accuracy eval, the GSD A/B protocol and the record of
   a live GSD run.
 - `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`, `clippy.toml`, `.cargo/`, `.config/` (nextest),
   `.github/` (CI, release), `.githooks/` (the pre-commit hook), `.gitignore`, and `.gitattributes` (the rename

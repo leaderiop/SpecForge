@@ -87,66 +87,6 @@ fn exports_called(runtime: &InProcessRuntime) -> Vec<String> {
     runtime.calls().into_iter().map(|c| c.export).collect()
 }
 
-/// Copy the `.spec` files under `from` into `to`, prefixing each one without a header with an old one; the number of
-/// files prefixed.
-fn copy_at_old_format(from: &Path, to: &Path) -> usize {
-    let mut prefixed = 0;
-    for entry in std::fs::read_dir(from).unwrap() {
-        let path = entry.unwrap().path();
-        let target = to.join(path.file_name().unwrap());
-        if path.is_dir() {
-            std::fs::create_dir_all(&target).unwrap();
-            prefixed += copy_at_old_format(&path, &target);
-        } else if path.extension().is_some_and(|e| e == "spec") {
-            let text = std::fs::read_to_string(&path).unwrap();
-            let old = if text.starts_with("// specforge-format:") {
-                text
-            } else {
-                prefixed += 1;
-                format!("// specforge-format: 0.9\n{text}")
-            };
-            std::fs::write(target, old).unwrap();
-        }
-    }
-    prefixed
-}
-
-#[specforge_test(requirement = "INVARIANT-076")]
-fn a_header_only_migration_of_the_frozen_spec_keeps_its_graph() {
-    // The pre-swap root project, frozen as a corpus (ADR 0374 D8): its project file and its spec.
-    let frozen = specforge_repo_root::repo_root().join("fixtures/old-spec");
-    let dir = tempfile::TempDir::new().unwrap();
-    std::fs::copy(
-        frozen.join("specforge.json"),
-        dir.path().join("specforge.json"),
-    )
-    .unwrap();
-    let files = copy_at_old_format(&frozen, dir.path());
-    assert!(files > 100, "the corpus is the frozen spec: {files}");
-    let runtime = specforge_project::testing::component_runtime();
-
-    let outcome = run(
-        &request(&specforge_common::ProjectRoot::of(dir.path()).unwrap()),
-        Some(runtime),
-    );
-
-    assert!(
-        outcome.verdict.compared && outcome.migrated(),
-        "{outcome:?}"
-    );
-    assert_eq!(outcome.summary.migrated_count, files);
-    assert!(
-        outcome.structural_differences().is_empty(),
-        "{:?}",
-        outcome.structural_differences()
-    );
-    // `@code/core` 1.2.0 declares `coverage` (ADR 0388): the unedited corpus's `term coverage` is its one error.
-    let errors: Vec<_> = outcome.verdict.post_errors().collect();
-    let pinned = errors.len() == 1 && errors[0].message.contains("ID 'coverage' collides");
-    assert!(pinned, "{errors:?}");
-    assert_eq!(errors[0].code, "E013", "{errors:?}");
-}
-
 #[specforge_test(requirement = "FEATURE-122")]
 fn a_planned_title_or_kind_change_is_refused() {
     for (from, to, aspect) in [

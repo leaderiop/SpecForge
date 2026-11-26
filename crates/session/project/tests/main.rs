@@ -54,6 +54,7 @@ mod judged_review;
 mod link_identity;
 mod list_items;
 mod namespaced_codes;
+mod old_spec;
 mod one_side;
 mod one_update;
 mod pass_inputs;

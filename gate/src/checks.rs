@@ -522,7 +522,7 @@ fn blobs_fed(repo: &Repo, changes: &ChangeSet) -> Result<Selection, String> {
 /// members whose tests read it. Most lie outside every member (`gsd/` is a workspace of its own): a change there is
 /// no change to any member. The root spec is read by the corpus (`specforge_parser::testing`), the CLI's self-check
 /// and format corpus and the published-schema test, the root's project file by the last three; the frozen pre-swap
-/// spec (ADR 0374 D8) by the corpus and the tests that need the old kinds. `xtask`'s `requirement-links` fixture is
+/// spec, text only since ADR 0394 D3, by the corpus suites and the scopes and guard tests. `xtask`'s `requirement-links` fixture is
 /// `xtask`'s, yet the CLI's proof test and the gate's JUnit merge read it too (ADR 0374 D5). The gate's tests read
 /// the workflows, whose jobs' timeouts and build-time budgets they hold (ADR 0375 D3). The frozen pre-migration
 /// projects (`fixtures/shop`, `fixtures/todo-app`, `fixtures/rust-spec`, byte-identical to the examples before they
