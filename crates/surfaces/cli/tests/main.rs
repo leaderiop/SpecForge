@@ -56,6 +56,7 @@ mod host_ports;
 mod hostile_files;
 mod http_verb;
 mod init;
+mod init_detected;
 mod init_enclosing;
 mod init_starter;
 mod inspect_views;

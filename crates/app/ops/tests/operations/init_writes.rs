@@ -503,12 +503,7 @@ fn init_enables_the_builtins_a_local_file_requires() {
 
     assert_eq!(
         outcome.extensions,
-        [
-            "@specforge/software",
-            "@probe/needs-software",
-            "@specforge/testing",
-            "@specforge/governance"
-        ]
+        ["@specforge/software", "@probe/needs-software"]
     );
     let compiled = compile_at(&dir, Some(Arc::new(runtime)));
     assert!(

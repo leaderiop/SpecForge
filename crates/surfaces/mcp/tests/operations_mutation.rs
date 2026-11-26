@@ -724,10 +724,10 @@ fn init_adds_the_requested_extensions_to_the_config() {
                "extensions": ["@specforge/software"]}),
     );
 
-    // Software's test obligations come from @specforge/testing (ADR 0002), its rules from governance.
+    // What it names, and nothing it does not (ADR 0394 D10).
     assert_eq!(
         read_config(dir.path())["extensions"].to_string(),
-        r#"["@specforge/software","@specforge/testing","@specforge/governance"]"#
+        r#"["@specforge/software"]"#
     );
 }
 
@@ -744,7 +744,7 @@ fn init_extensions_in_result() {
 
     assert_eq!(
         parsed["extensions_installed"].to_string(),
-        r#"["@specforge/software","@specforge/product","@specforge/testing","@specforge/governance"]"#
+        r#"["@specforge/software","@specforge/product"]"#
     );
     assert_eq!(parsed["starter_file"], "spec/hello.spec");
 }

@@ -42,15 +42,6 @@ fn every_member_an_enabling_change_moves_is_a_name_it_touches() {
         vec!["@probe/needs-software", "@specforge/software"],
     ));
 
-    let mut companion = plan(&none, &probes, Verb::Install);
-    companion.enable(Ask(0), "@specforge/software");
-    companion.accompany("@specforge/software", "@specforge/testing");
-    rows.push((
-        "an enable and its companion",
-        companion,
-        vec!["@specforge/software", "@specforge/testing"],
-    ));
-
     let mut update = plan(&installed, &acme, Verb::Update);
     stage(&mut update, local(&acme, BASE, "base.wasm"));
     rows.push(("an update moves a version", update, vec!["@acme/base"]));

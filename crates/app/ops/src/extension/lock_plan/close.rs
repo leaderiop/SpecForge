@@ -1,9 +1,8 @@
-//! The builtins and companions a change enables because what it adds requires them (ADR 0041 D4).
+//! The builtins a change enables because what it adds requires them (ADR 0041 D4).
 
 use super::super::peer_set::{Modules, ProjectPeers};
 use super::{Appended, Ask, Changing, LockPlan};
 use crate::OpError;
-use specforge_common::ExtensionEntry;
 
 impl<'a> LockPlan<'a> {
     /// Enable what the change requires (a verb that `enables`; `update`'s plan enables nothing):
@@ -41,9 +40,6 @@ impl<'a> LockPlan<'a> {
                 }
             }
             if wanted.is_empty() {
-                if self.accompany_enabled() {
-                    continue;
-                }
                 self.dependencies_first(&set);
                 return Ok(());
             }
@@ -75,41 +71,6 @@ impl<'a> LockPlan<'a> {
                 });
             }
         }
-    }
-
-    /// Append each companion whose trigger the change leaves enabled and that no entry enables:
-    /// whether it appended any.
-    fn accompany_enabled(&mut self) -> bool {
-        let mut added = false;
-        for (trigger, companion) in self.companions.clone() {
-            let after = self.entries_after();
-            let enabled = |name: &str| {
-                after
-                    .iter()
-                    .any(|entry| ExtensionEntry::parse(entry).names(name))
-            };
-            if enabled(trigger) && !enabled(companion) {
-                let ask = self
-                    .appended
-                    .iter()
-                    .find(|appended| appended.name == trigger)
-                    .map(|appended| appended.ask)
-                    .or_else(|| {
-                        self.staged
-                            .iter()
-                            .find(|staged| staged.name.as_str() == trigger)
-                            .map(|staged| staged.ask)
-                    })
-                    .unwrap_or(Ask(0));
-                self.appended.push(Appended {
-                    name: companion.to_string(),
-                    ask,
-                    required_by: None,
-                });
-                added = true;
-            }
-        }
-        added
     }
 
     /// The appended entries, each after the appended builtins it requires (its non-optional

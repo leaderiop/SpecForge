@@ -99,7 +99,7 @@ fn init_at(
             if outcome
                 .extensions
                 .iter()
-                .any(|e| e == "@specforge/cargo-test" || e == "@specforge/vitest")
+                .any(|e| e == "@rust/test" || e == "@javascript/vitest")
             {
                 outln!(
                     terminal,

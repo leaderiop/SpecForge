@@ -188,9 +188,6 @@ pub(crate) struct LockPlan<'a> {
     purpose: Purpose,
     /// A removal is not judged (`remove --force`).
     force: bool,
-    /// `(trigger, companion)`: the companion is enabled whenever the change leaves the trigger
-    /// enabled.
-    companions: Vec<(&'static str, &'static str)>,
     /// The entries a removal drops, and the packages it uninstalls, each for its ask.
     disabled: Vec<(Ask, Disabled)>,
     uninstalled: Vec<(Ask, PackageName)>,
@@ -331,7 +328,6 @@ impl<'a> LockPlan<'a> {
             verb,
             purpose: Purpose::Commit,
             force: false,
-            companions: Vec::new(),
             disabled: Vec::new(),
             uninstalled: Vec::new(),
             fetching,
@@ -466,13 +462,6 @@ impl<'a> LockPlan<'a> {
     /// Drop the entries `disabled` selects, for `ask`.
     pub(crate) fn disable(&mut self, ask: Ask, disabled: Disabled) {
         self.disabled.push((ask, disabled));
-    }
-
-    /// Enable `companion` whenever the change leaves `trigger` enabled (`init`: `@specforge/testing`
-    /// beside `@specforge/software`, a test runner's extension beside `@specforge/testing`).
-    /// Charged to the ask that enabled `trigger`.
-    pub(crate) fn accompany(&mut self, trigger: &'static str, companion: &'static str) {
-        self.companions.push((trigger, companion));
     }
 
     /// The project's installed extensions as the change leaves them: the lock as read, each staged install's entry

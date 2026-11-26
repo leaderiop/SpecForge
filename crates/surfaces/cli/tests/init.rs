@@ -463,51 +463,11 @@ fn non_interactive_with_extensions() {
 
     let content = fs::read_to_string(dir.root().join("specforge.json")).unwrap();
     let json: serde_json::Value = serde_json::from_str(&content).unwrap();
-    // Software enables its test vocabulary (ADR 0002) and governance's invariant (ADR 0280).
+    // What it names, and nothing it does not (ADR 0394 D10).
     assert_eq!(
         json["extensions"].to_string(),
-        r#"["@specforge/software","@specforge/product","@specforge/testing","@specforge/governance"]"#
+        r#"["@specforge/software","@specforge/product"]"#
     );
-}
-
-/// `init` enables the packs of the project it finds: the code and Rust packs and cargo-test's runner for a Cargo.toml,
-/// the code and JavaScript packs for a package.json, vitest's runner for a vitest config or dependency.
-#[test]
-fn init_enables_the_packs_of_the_detected_project() {
-    // The extensions detection adds when `init` runs where `file` holds `text`, sorted.
-    let init = |file: &str, text: &str| {
-        let dir = scratch();
-        if !file.is_empty() {
-            fs::write(dir.root().join(file), text).unwrap();
-        }
-        let args = [
-            "init",
-            "--name",
-            "demo",
-            "--extensions",
-            "@specforge/software",
-        ];
-        Cli::on(&dir).bare_command(&args).assert().success();
-        let content = fs::read_to_string(dir.root().join("specforge.json")).unwrap();
-        let detected = ["@code/core", "@rust/", "@javascript/", "-test", "vitest"];
-        let json: serde_json::Value = serde_json::from_str(&content).unwrap();
-        let mut found: Vec<String> = serde_json::from_value(json["extensions"].clone()).unwrap();
-        found.retain(|e| detected.iter().any(|d| e.contains(d)));
-        found.sort();
-        found
-    };
-    assert!(init("", "").is_empty());
-    let rust = [
-        "@code/core",
-        "@rust/cargo",
-        "@rust/source",
-        "@specforge/cargo-test",
-    ];
-    assert_eq!(init("Cargo.toml", ""), rust);
-    assert_eq!(init("vitest.config.ts", ""), ["@specforge/vitest"]);
-    let vitest = r#"{"devDependencies":{"vitest":"^5.0.0"}}"#;
-    let js = ["@code/core", "@javascript/source", "@specforge/vitest"];
-    assert_eq!(init("package.json", vitest), js);
 }
 
 #[specforge_test(requirement = "FEATURE-106")]
@@ -566,7 +526,7 @@ fn non_interactive_json_all_fields() {
 
     assert_eq!(
         json["extensions_installed"].to_string(),
-        r#"["@specforge/software","@specforge/testing","@specforge/governance"]"#
+        r#"["@specforge/software"]"#
     );
 }
 
@@ -1209,15 +1169,10 @@ fn extensions_flag_splits_a_comma_separated_list() {
     let config: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(dir.root().join("specforge.json")).unwrap())
             .unwrap();
-    // Two entries (and software's testing), not one "a,b" entry.
+    // Two entries, not one "a,b" entry.
     assert_eq!(
         config["extensions"],
-        serde_json::json!([
-            "@specforge/software",
-            "@specforge/product",
-            "@specforge/testing",
-            "@specforge/governance"
-        ])
+        serde_json::json!(["@specforge/software", "@specforge/product"])
     );
     Cli::on(&dir).command(&["check"]).assert().success();
 }
