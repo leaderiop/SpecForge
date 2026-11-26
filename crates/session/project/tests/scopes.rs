@@ -9,15 +9,22 @@ use specforge_parser::{SpecFile, parse};
 use specforge_project::testing::Assembled;
 use specforge_test_macros::test as specforge_test;
 
-/// The old set's registries, which is what every example project compiles with (a registry is built
-/// from one set of builtins, ADR 0369 D3).
+/// The surviving set's pinned registries (a registry is built from one set of builtins, ADR 0369 D3) without
+/// the builtins that declare a scoped kind, so no kind is scoped; no blob loads, and the corpus is parsed, never
+/// loaded as a project.
 fn builtins() -> Assembled {
-    let old = Family::Old.names();
+    let surviving = Family::Gsd.names();
     Assembled::over(specforge_registry::build_registries(
         pinned_builtin_declarations()
             .unwrap()
             .into_iter()
-            .filter(|declaration| old.contains(&declaration.name()))
+            .filter(|declaration| surviving.contains(&declaration.name()))
+            .filter(|declaration| {
+                declaration
+                    .entities
+                    .iter()
+                    .all(|kind| kind.scoped_by.is_none())
+            })
             .collect(),
     ))
 }
@@ -124,7 +131,7 @@ fn an_unscoped_project_keeps_each_id_its_name_and_each_edge_its_written_text() {
                 }
             }
         }
-        // The pre-swap root spec, frozen (ADR 0374 D8), is the one project the old builtins compile.
+        // The frozen pre-swap spec is read as text (ADR 0394 D3); its files are checked together as one corpus.
         specs
             .entry(path.starts_with(root.join("fixtures/old-spec/spec")))
             .or_default()
