@@ -261,7 +261,7 @@ fn bare_path_precedence_over_index() {
 fn extension_import_emits_i004() {
     let dir = source_files(&[(
         "main.spec",
-        "use \"@specforge/software\"\nbehavior foo \"F\" { }",
+        "use \"@test/software\"\nbehavior foo \"F\" { }",
     )]);
 
     let diagnostics = resolve(&dir, &[]);
@@ -273,7 +273,7 @@ fn extension_import_emits_i004() {
         "uninstalled extension import should produce I004"
     );
     assert!(
-        infos[0].message.contains("specforge") && infos[0].message.contains("software"),
+        infos[0].message.contains("test") && infos[0].message.contains("software"),
         "I004 message should mention scope and name"
     );
     // No E025 should be emitted for extension imports
@@ -468,7 +468,7 @@ fn resolve_one_import_by_the_compile_cascade() {
     assert_eq!(resolve("./main"), Some("sub/main.spec"));
     assert_eq!(resolve("models"), Some("models/index.spec"));
     assert_eq!(resolve("@shared/utils"), None, "an extension import");
-    assert_eq!(resolve("@specforge/software"), None, "an extension");
+    assert_eq!(resolve("@test/software"), None, "an extension");
     assert_eq!(resolve("missing"), None);
 }
 

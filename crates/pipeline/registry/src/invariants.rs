@@ -55,7 +55,7 @@ mod tests {
     fn test_no_validation_diagnostic_references_post_registration_kind() {
         // Populate registries first (Phase 1), then validate (Phase 2).
         // All kinds referenced in validation must exist in the registry at validation time.
-        let mut c = make_extension("@specforge/software");
+        let mut c = make_extension("@test/software");
         make_kind(&mut c, "behavior", true);
         c.rule("V001", |r| {
             r.severity(ValidationSeverity::Error)
@@ -69,8 +69,13 @@ mod tests {
         // Kind exists in registry before we validate
         assert!(build.kinds().contains("behavior"));
 
-        // The build's rules reference the kind
-        assert!(build.rules().iter().any(|rule| rule.code() == "V001"));
+        // The build's rules reference the kind (a third party's code prints qualified)
+        assert!(
+            build
+                .rules()
+                .iter()
+                .any(|rule| rule.code() == "test.software/V001")
+        );
         for rule in build.rules() {
             if let Some(tk) = rule.target_kind() {
                 assert!(
@@ -85,7 +90,7 @@ mod tests {
     // I:registry_population_before_validation — verify unit "adding an extension that defines kind X makes X available in the validation phase"
     #[test]
     fn test_adding_extension_makes_kind_available_in_validation() {
-        let mut c = make_extension("@specforge/software");
+        let mut c = make_extension("@test/software");
         make_kind(&mut c, "behavior", true);
         let m = c.declaration();
 
@@ -101,7 +106,7 @@ mod tests {
     // I:declarative_validation_determinism — verify property "same extensions and sources produce identical diagnostics across 100 runs"
     #[test]
     fn test_same_extensions_produce_identical_diagnostics_across_runs() {
-        let mut c = make_extension("@specforge/software");
+        let mut c = make_extension("@test/software");
         make_kind(&mut c, "behavior", true);
         make_kind(&mut c, "feature", false);
         c.shared_field("contract", |f| {
@@ -160,7 +165,7 @@ mod tests {
     // I:testable_entity_classification — verify unit "entity kind with testable=true in manifest accepts verify statements"
     #[test]
     fn test_entity_kind_with_testable_true_accepts_verify() {
-        let mut c = make_extension("@specforge/software");
+        let mut c = make_extension("@test/software");
         make_kind(&mut c, "behavior", true);
         let m = c.declaration();
         let build = built(&[m]);
@@ -173,7 +178,7 @@ mod tests {
     // I:testable_entity_classification — verify unit "testable=true entity counts toward coverage"
     #[test]
     fn test_testable_true_entity_counts_toward_coverage() {
-        let mut c = make_extension("@specforge/software");
+        let mut c = make_extension("@test/software");
         make_kind(&mut c, "behavior", true);
         make_kind(&mut c, "feature", false);
         let m = c.declaration();
@@ -188,7 +193,7 @@ mod tests {
     // I:testable_entity_classification — verify unit "testable=false entity excluded from coverage"
     #[test]
     fn test_testable_false_entity_excluded_from_coverage() {
-        let mut c = make_extension("@specforge/software");
+        let mut c = make_extension("@test/software");
         make_kind(&mut c, "feature", false);
         let m = c.declaration();
         let build = built(&[m]);
@@ -205,7 +210,7 @@ mod tests {
         assert!(kind_reg.get("anything").is_none());
 
         // Even after populate, testability comes only from manifest
-        let mut c = make_extension("@specforge/software");
+        let mut c = make_extension("@test/software");
         c.kind("behavior", |k| {
             k.keyword("behavior")
                 .testable(false) // explicitly false
@@ -226,7 +231,7 @@ mod tests {
         // We verify this by running each step sequentially and confirming each depends on the previous.
 
         // Step 1: Declarations (simulating post-parse)
-        let mut c = make_extension("@specforge/software");
+        let mut c = make_extension("@test/software");
         make_kind(&mut c, "behavior", true);
         make_kind(&mut c, "feature", false);
         let m = c.declaration();

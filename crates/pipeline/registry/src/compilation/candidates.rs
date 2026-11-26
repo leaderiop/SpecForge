@@ -506,7 +506,7 @@ mod tests {
     #[test]
     fn a_single_owner_written_form_is_not_read() {
         let v = CandidateVocabulary::from_json(
-            r#"{"kinds": {"feature": "@specforge/product"}, "fields": {}}"#,
+            r#"{"kinds": {"feature": "@test/product"}, "fields": {}}"#,
         );
         assert!(v.kind_owners("feature").is_empty());
         assert!(v.is_empty());

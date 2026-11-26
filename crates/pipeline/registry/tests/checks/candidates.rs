@@ -93,14 +93,14 @@ fn two_extensions_declaring_term_yield_one_vocabulary_and_e024_names_both() {
             });
         })
     };
-    let vocabulary = CandidateVocabulary::of(&[term("@specforge/product"), term("@gsd/core")])
+    let vocabulary = CandidateVocabulary::of(&[term("@test/product"), term("@gsd/core")])
         .expect("a keyword two extensions declare is no error");
 
     let text = vocabulary.to_json();
     let written: serde_json::Value = serde_json::from_str(&text).unwrap();
     assert_eq!(
         written["kinds"]["term"],
-        serde_json::json!(["@gsd/core", "@specforge/product"]),
+        serde_json::json!(["@gsd/core", "@test/product"]),
         "{text}"
     );
     let read_back = CandidateVocabulary::from_json(&text);
@@ -115,7 +115,7 @@ fn two_extensions_declaring_term_yield_one_vocabulary_and_e024_names_both() {
     assert_eq!(
         e024[0].suggestion.as_deref(),
         Some(
-            "install one of the extensions that declare it with: `specforge add @gsd/core` or `specforge add @specforge/product`"
+            "install one of the extensions that declare it with: `specforge add @gsd/core` or `specforge add @test/product`"
         ),
         "{diags:?}"
     );

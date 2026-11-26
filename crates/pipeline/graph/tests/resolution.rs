@@ -63,16 +63,12 @@ const MISSING: &str = "behavior b1 \"B1\" { features [f_missing] }\n";
 
 #[specforge_test(requirement = "FEATURE-109")]
 fn a_missing_id_of_an_absent_kind_is_i004_naming_its_provider() {
-    let (graph, diagnostics) = build(
-        MISSING,
-        &["behavior"],
-        &[("feature", &["@specforge/product"])],
-    );
+    let (graph, diagnostics) = build(MISSING, &["behavior"], &[("feature", &["@test/product"])]);
     assert_eq!(codes(&diagnostics), ["I004"], "{diagnostics:?}");
     assert_eq!(
         diagnostics[0].suggestion.as_deref(),
         Some(
-            "enable the extension that declares 'feature' with `specforge add @specforge/product`, or drop the field"
+            "enable the extension that declares 'feature' with `specforge add @test/product`, or drop the field"
         )
     );
     assert_eq!(
@@ -99,13 +95,13 @@ fn a_missing_id_of_an_absent_kind_two_extensions_declare_is_i004_naming_both() {
     let (graph, diagnostics) = build(
         MISSING,
         &["behavior"],
-        &[("feature", &["@gsd/core", "@specforge/product"])],
+        &[("feature", &["@gsd/core", "@test/product"])],
     );
     assert_eq!(codes(&diagnostics), ["I004"], "{diagnostics:?}");
     assert_eq!(
         diagnostics[0].suggestion.as_deref(),
         Some(
-            "enable one of the extensions that declare 'feature' with `specforge add @gsd/core` or `specforge add @specforge/product`, or drop the field"
+            "enable one of the extensions that declare 'feature' with `specforge add @gsd/core` or `specforge add @test/product`, or drop the field"
         )
     );
     assert_eq!(
@@ -130,7 +126,7 @@ fn an_id_of_the_absent_kind_links_silently() {
     let (graph, diagnostics) = build(
         "behavior b1 \"B1\" { features [f1] }\nfeature f1 \"F1\" { }\n",
         &["behavior"],
-        &[("feature", &["@specforge/product"])],
+        &[("feature", &["@test/product"])],
     );
     assert_eq!(codes(&diagnostics), Vec::<&str>::new(), "{diagnostics:?}");
     assert_eq!(graph.edge_count(), 1);
@@ -236,13 +232,13 @@ fn a_wrong_kind_id_of_an_absent_kind_is_e022_naming_its_provider() {
     let (graph, diagnostics) = build(
         WRONG_KIND,
         &["behavior"],
-        &[("feature", &["@specforge/product"])],
+        &[("feature", &["@test/product"])],
     );
     assert_eq!(codes(&diagnostics), ["E022"], "{diagnostics:?}");
     assert_eq!(
         diagnostics[0].suggestion.as_deref(),
         Some(
-            "name a feature here (enable the extension that declares it with `specforge add @specforge/product`), or drop the reference"
+            "name a feature here (enable the extension that declares it with `specforge add @test/product`), or drop the reference"
         )
     );
     assert_eq!(graph.edge_count(), 1);
@@ -261,13 +257,13 @@ fn a_wrong_kind_id_of_an_absent_kind_two_extensions_declare_is_e022_naming_both(
     let (graph, diagnostics) = build(
         WRONG_KIND,
         &["behavior"],
-        &[("feature", &["@gsd/core", "@specforge/product"])],
+        &[("feature", &["@gsd/core", "@test/product"])],
     );
     assert_eq!(codes(&diagnostics), ["E022"], "{diagnostics:?}");
     assert_eq!(
         diagnostics[0].suggestion.as_deref(),
         Some(
-            "name a feature here (enable one of the extensions that declare it with `specforge add @gsd/core` or `specforge add @specforge/product`), or drop the reference"
+            "name a feature here (enable one of the extensions that declare it with `specforge add @gsd/core` or `specforge add @test/product`), or drop the reference"
         )
     );
     assert_eq!(graph.edge_count(), 1, "it still links");

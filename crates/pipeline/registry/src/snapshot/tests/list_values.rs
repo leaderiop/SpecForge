@@ -36,7 +36,7 @@ fn registries() -> crate::compilation::RegistryBuild {
         }],
         ..Default::default()
     };
-    declaration.handshake.name = "@specforge/testing".into();
+    declaration.handshake.name = "@test/testing".into();
     declaration.handshake.version = "1.0.0".into();
     build_registries(vec![declaration])
 }
