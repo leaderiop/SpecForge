@@ -56,8 +56,13 @@ pub(crate) fn grammar_leaves(
             && let Some(kind) = kind_of(
                 node.kind(),
                 &source[node.byte_range()],
-                node.parent()
-                    .is_some_and(|p| matches!(p.kind(), kind::ENTITY_BLOCK | kind::IMPORT_BINDING)),
+                // A path's word is a name too, `03` in `v1.0/03` (ADR 0284).
+                node.parent().is_some_and(|p| {
+                    matches!(
+                        p.kind(),
+                        kind::ENTITY_BLOCK | kind::IMPORT_BINDING | kind::REFERENCE_PATH
+                    )
+                }),
             )
         {
             out.push((node.start_byte(), node.end_byte(), kind));
