@@ -527,9 +527,24 @@ fn blobs_fed(repo: &Repo, changes: &ChangeSet) -> Result<Selection, String> {
 /// the workflows, whose jobs' timeouts and build-time budgets they hold (ADR 0375 D3). The frozen pre-migration
 /// projects (`fixtures/shop`, `fixtures/todo-app`, `fixtures/rust-spec`, byte-identical to the examples before they
 /// moved to `@gsd/core`) are read by absorb's census and by the tests that still assert the old kinds (todo-app's
-/// recorded report by `specforge-test`'s schema test), and go with absorb (ADR 0394 D20).
+/// recorded report by `specforge-test`'s schema test), and go with absorb (ADR 0394 D20). The migrated example
+/// projects are read by the CLI's example goldens, format corpus and todo-app proof loop (its `junit.xml` too), the
+/// parser's, grammar's and LSP's spec corpora, the ops published-schema and format tests, and the component test that
+/// lists the examples' extensions; the Rust integration's spec and manifest, beside its member crates, by the same
+/// corpora and the published-schema test.
 const READ_FROM_OUTSIDE: &[(&str, &[&str])] = &[
     (".github/workflows/**", &["gate"]),
+    (
+        "examples/**",
+        &[
+            "specforge-cli",
+            "specforge-component",
+            "specforge-lsp",
+            "specforge-ops",
+            "specforge-parser",
+            "tree-sitter-specforge",
+        ],
+    ),
     (
         "fixtures/old-spec/**",
         &[
@@ -558,6 +573,17 @@ const READ_FROM_OUTSIDE: &[(&str, &[&str])] = &[
         "gsd/core/tests/golden/kinds.json",
         &["specforge-component", "xtask"],
     ),
+    (
+        "integrations/rust/spec/**",
+        &[
+            "specforge-cli",
+            "specforge-lsp",
+            "specforge-ops",
+            "specforge-parser",
+            "tree-sitter-specforge",
+        ],
+    ),
+    ("integrations/rust/specforge.json", &["specforge-ops"]),
     (
         "spec/**",
         &[

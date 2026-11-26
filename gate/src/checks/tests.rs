@@ -447,9 +447,56 @@ fn a_change_to_the_root_spec_or_its_frozen_copy_selects_the_tests_that_read_it()
         ])
     );
     assert_eq!(
-        selection("tests", Mode::Quick, &["integrations/rust/spec/a.spec"]),
+        selection(
+            "tests",
+            Mode::Quick,
+            &["gsd/parity/fixtures/taskboard/spec/project.spec"]
+        ),
         Selection::Skip,
         "another project's spec is not the root's"
+    );
+}
+
+/// The migrated examples and the Rust integration's spec belong to no member: a change to one alone (todo-app's
+/// `junit.xml`, which the CLI's proof loop reads) selects the members whose tests read it.
+#[test]
+fn a_change_to_an_example_or_the_rust_integrations_spec_selects_the_tests_that_read_it() {
+    for path in [
+        "examples/todo-app/junit.xml",
+        "examples/roadmap/spec/v1.0.spec",
+        "integrations/rust/spec/project.spec",
+        "integrations/rust/specforge.json",
+    ] {
+        assert!(this_repo().member_of(path).is_none(), "{path}");
+    }
+    assert_eq!(
+        selection("tests", Mode::Quick, &["examples/todo-app/junit.xml"]),
+        only(&[
+            "specforge-cli",
+            "specforge-component",
+            "specforge-lsp",
+            "specforge-ops",
+            "specforge-parser",
+            "tree-sitter-specforge",
+        ])
+    );
+    assert_eq!(
+        selection(
+            "tests",
+            Mode::Quick,
+            &["integrations/rust/spec/project.spec"]
+        ),
+        only(&[
+            "specforge-cli",
+            "specforge-lsp",
+            "specforge-ops",
+            "specforge-parser",
+            "tree-sitter-specforge",
+        ])
+    );
+    assert_eq!(
+        selection("tests", Mode::Quick, &["integrations/rust/specforge.json"]),
+        only(&["specforge-ops"])
     );
 }
 
