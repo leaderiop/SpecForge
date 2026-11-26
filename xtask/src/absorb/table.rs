@@ -3,10 +3,10 @@
 //! names its homes in `@gsd/core`; every home of a row is applied to the row's value. The table is the measure: a test
 //! counts it.
 //!
-//! Six old kinds convert and eleven are dropped whole, each with its reason ([`FATES`]); a `ref` declaration is
-//! dropped whole too ([`REF_FATE`]). A home is one of three
-//! classes: To (an authored field, through a named way of writing), Computed (the new kind computes it, and the old
-//! value is compared after the write) or Dropped (no `@gsd/core` field takes the value, and the ledger says why).
+//! Six old kinds convert and sixteen are dropped whole, each with its reason ([`FATES`], ADR 0394 D2); a `ref`
+//! declaration is dropped whole too ([`REF_FATE`]). A home is one of three classes: To (an authored field, through
+//! a named way of writing), Computed (the new kind computes it, and the old value is compared after the write) or
+//! Dropped (no `@gsd/core` field takes the value, and the ledger says why).
 //! No value waits and none is refused for having no home: what stops a run before any write is the refused class
 //! (an entity of a kind with no fate, a field of a converting kind with no row, two entities given one new id, an id
 //! the target refuses, a required value no rule fills).
@@ -155,8 +155,8 @@ const REF: &str = "a ref declaration names an outside resource: no @gsd/core kin
 /// 0372 D1). It is no old kind: no extension declares it, and a project may hold none.
 pub const REF_FATE: (&str, Fate) = ("ref", Fate::Dropped(REF));
 
-/// Every old kind and its fate (ADR 0372 D1): governance's four, product's nine, software's four, formal's five. One lookup
-/// ([`fate`]) answers what a kind, or a `ref` declaration ([`REF_FATE`]), becomes.
+/// Every old kind and its fate (ADR 0372 D1, ADR 0394 D2): governance's four, product's nine, software's four, formal's
+/// five. One lookup ([`fate`]) answers what a kind, or a `ref` declaration ([`REF_FATE`]), becomes.
 pub const FATES: [(&str, Fate); 22] = [
     // A decision in force becomes a decision (ADR 0372 D5).
     ("decision", Fate::To(DECISION)),

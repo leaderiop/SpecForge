@@ -228,11 +228,6 @@ const ALLOWLIST: [(&str, &str, Count); 3] = [
 
 #[test]
 fn every_allowlisted_project_converts_with_no_stop() {
-    assert_eq!(
-        ALLOWLIST.len(),
-        3,
-        "the allowlist is ADR 0394 D21's convert and hand-author rows"
-    );
     for (project, frozen, pinned) in ALLOWLIST {
         let old = read::compile(
             &Path::new(env!("CARGO_MANIFEST_DIR"))
