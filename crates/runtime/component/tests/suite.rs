@@ -17,16 +17,12 @@ mod compile_cache;
 mod declarations;
 #[path = "epoch_deadline.rs"]
 mod epoch_deadline;
-#[path = "families.rs"]
-mod families;
 #[path = "greet_sdk.rs"]
 mod greet_sdk;
 #[path = "imports.rs"]
 mod imports;
 #[path = "native_tier_gate.rs"]
 mod native_tier_gate;
-#[path = "product_blob.rs"]
-mod product_blob;
 #[path = "runtime.rs"]
 mod runtime;
 #[path = "sandbox_limits.rs"]

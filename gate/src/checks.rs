@@ -548,7 +548,6 @@ const READ_FROM_OUTSIDE: &[(&str, &[&str])] = &[
     (
         "fixtures/old-spec/**",
         &[
-            "specforge-component",
             "specforge-formatter",
             "specforge-lsp",
             "specforge-ops",

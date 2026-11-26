@@ -6,7 +6,6 @@
 use specforge_component::builtins::Family;
 use specforge_component::{ComponentRuntime, builtins};
 use specforge_protocol_types::DeclaredCategory;
-use specforge_test_macros::test as specforge_test;
 use specforge_wasm::protocol::load_declaration;
 use specforge_wasm::runtime::{WasmCallResult, WasmRuntime};
 
@@ -65,129 +64,96 @@ fn load_all_builtins() {
     builtins::load_builtins(&runtime).expect("failed to load builtins");
 }
 
-#[test]
-fn product_handshake() {
+/// The surviving set loaded into one runtime, outside the extension load.
+fn surviving_runtime() -> ComponentRuntime {
     let runtime = ComponentRuntime::new();
-    builtins::load_family(&runtime, Family::Old).unwrap();
+    builtins::load_family(&runtime, Family::Gsd).unwrap();
+    runtime
+}
 
-    let result = runtime.call_export("@specforge/product", "__handshake", &[]);
+/// `name`'s `__handshake` answer, read as JSON.
+fn handshake(runtime: &ComponentRuntime, name: &str) -> serde_json::Value {
+    let result = runtime.call_export(name, "__handshake", &[]);
     let WasmCallResult::Ok(bytes) = result else {
-        panic!("handshake failed: {:?}", result);
+        panic!("{name}: handshake failed: {result:?}");
     };
-    let value: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
-    assert_eq!(value["name"], "@specforge/product");
+    serde_json::from_slice(&bytes).unwrap()
+}
+
+/// `name`'s `__describe` answer for `category`, read as JSON.
+fn describe(runtime: &ComponentRuntime, name: &str, category: &str) -> serde_json::Value {
+    let input = serde_json::to_vec(&serde_json::json!({ "category": category })).unwrap();
+    let result = runtime.call_export(name, "__describe", &input);
+    let WasmCallResult::Ok(bytes) = result else {
+        panic!("{name}: describe {category} failed: {result:?}");
+    };
+    serde_json::from_slice(&bytes).unwrap()
 }
 
 #[test]
-fn software_describe_entities() {
-    let runtime = ComponentRuntime::new();
-    builtins::load_family(&runtime, Family::Old).unwrap();
+fn a_builtin_answers_its_handshake() {
+    let runtime = surviving_runtime();
+    assert_eq!(handshake(&runtime, "@gsd/core")["name"], "@gsd/core");
+}
 
-    let input = br#"{"category":"entities"}"#;
-    let result = runtime.call_export("@specforge/software", "__describe", input);
-    let WasmCallResult::Ok(bytes) = result else {
-        panic!("describe failed: {:?}", result);
-    };
-    let value: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+#[test]
+fn a_builtin_describes_its_entities() {
+    let runtime = surviving_runtime();
+    let value = describe(&runtime, "@code/core", "entities");
     assert_eq!(value["category"], "entities");
     assert!(!value["items"].as_array().unwrap().is_empty());
 }
 
 #[test]
-fn governance_handshake() {
-    let runtime = ComponentRuntime::new();
-    builtins::load_family(&runtime, Family::Old).unwrap();
-
-    let result = runtime.call_export("@specforge/governance", "__handshake", &[]);
-    let WasmCallResult::Ok(bytes) = result else {
-        panic!("handshake failed: {:?}", result);
-    };
-    let value: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
-    assert_eq!(value["name"], "@specforge/governance");
-}
-
-#[test]
-fn formal_describe_edges() {
-    let runtime = ComponentRuntime::new();
-    builtins::load_family(&runtime, Family::Old).unwrap();
-
-    let input = br#"{"category":"edges"}"#;
-    let result = runtime.call_export("@specforge/formal", "__describe", input);
-    let WasmCallResult::Ok(bytes) = result else {
-        panic!("describe failed: {:?}", result);
-    };
-    let value: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+fn a_builtin_describes_its_edges() {
+    let runtime = surviving_runtime();
+    let value = describe(&runtime, "@code/core", "edges");
     assert_eq!(value["category"], "edges");
+    assert!(!value["items"].as_array().unwrap().is_empty());
 }
 
-// SDK adoption: the formal wasm twin is authored with the extension SDK —
-// its handshake must still report the extracted builtin contract.
+// Every builtin is SDK-authored: its handshake reports the contract its pinned handshake.json holds.
 #[test]
-fn formal_handshake_from_sdk_authored_twin() {
-    let runtime = ComponentRuntime::new();
-    builtins::load_family(&runtime, Family::Old).unwrap();
-
-    let result = runtime.call_export("@specforge/formal", "__handshake", &[]);
-    let WasmCallResult::Ok(bytes) = result else {
-        panic!("handshake failed: {:?}", result);
-    };
-    let value: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
-    assert_eq!(value["name"], "@specforge/formal");
-    assert_eq!(value["version"], "1.0.0");
-    let declaration = load_declaration(&runtime, "@specforge/formal")
-        .unwrap()
-        .declaration;
+fn a_builtin_handshake_reports_its_sdk_contract() {
+    let runtime = surviving_runtime();
+    let value = handshake(&runtime, "@gsd/core");
+    assert_eq!(value["name"], "@gsd/core");
+    assert_eq!(value["version"], "1.1.0");
+    let declaration = load_declaration(&runtime, "@gsd/core").unwrap().declaration;
     assert!(declaration.declares(DeclaredCategory::Entities));
     assert!(declaration.declares(DeclaredCategory::ValidationRules));
     let peers = value["peer_dependencies"].as_array().unwrap();
     assert!(
-        peers.iter().any(|p| p["name"] == "@specforge/software"),
-        "peer dependency on @specforge/software must survive the migration"
+        peers
+            .iter()
+            .any(|p| p["name"] == "@code/core" && p["optional"] == true),
+        "@gsd/core's optional peer @code/core: {peers:?}"
     );
 }
 
-// SDK migration: every builtin twin is now SDK-authored; pin each handshake
-// contract (peer dependencies, sandbox policy, contribution flags).
+// Each handshake's peer dependencies, with their optional flags, and its sandbox policy presence, as the
+// pinned handshake.json holds them.
 #[test]
-fn builtin_handshakes_survive_sdk_migration() {
-    let runtime = ComponentRuntime::new();
-    builtins::load_family(&runtime, Family::Old).unwrap();
+fn builtin_handshakes_pin_their_peers_and_sandbox() {
+    let runtime = surviving_runtime();
 
     let expectations = [
         (
-            "@specforge/software",
-            &[
-                ("@specforge/product", true),
-                ("@specforge/governance", true),
-            ][..],
-            true,
-        ),
-        (
-            "@specforge/governance",
-            &[("@specforge/software", true), ("@specforge/product", true)][..],
+            "@gsd/core",
+            &[("@code/core", true), ("@specforge/checks", false)][..],
             false,
         ),
-        ("@specforge/product", &[][..], false),
+        (
+            "@rust/test",
+            &[("@code/core", false), ("@rust/source", false)][..],
+            false,
+        ),
+        ("@code/core", &[][..], false),
     ];
 
     for (name, peers, has_sandbox) in expectations {
-        let result = runtime.call_export(name, "__handshake", &[]);
-        let WasmCallResult::Ok(bytes) = result else {
-            panic!("handshake failed for {name}");
-        };
-        let value: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        let value = handshake(&runtime, name);
         assert_eq!(value["name"], name, "handshake name for {name}");
-        let declaration = load_declaration(&runtime, name).unwrap().declaration;
-        assert!(
-            declaration.declares(DeclaredCategory::Entities),
-            "{name}: entities"
-        );
-        // Governance's one rule is W003 (ADR 0280); its value checks are
-        // E061 on its enum fields (ADR 0071).
-        assert!(
-            declaration.declares(DeclaredCategory::ValidationRules),
-            "{name}: validation rules"
-        );
         let peer_deps = value["peer_dependencies"].as_array().unwrap();
         assert_eq!(
             peer_deps.len(),
@@ -207,122 +173,6 @@ fn builtin_handshakes_survive_sdk_migration() {
             "{name}: sandbox policy presence"
         );
     }
-}
-
-#[specforge_test(requirement = "FEATURE-095")]
-#[specforge_test(requirement = "FEATURE-104")]
-fn product_declares_its_commands_and_exports_them() {
-    let runtime = ComponentRuntime::new();
-    builtins::load_family(&runtime, Family::Old).unwrap();
-
-    let input = br#"{"category":"surfaces"}"#;
-    let WasmCallResult::Ok(bytes) = runtime.call_export("@specforge/product", "__describe", input)
-    else {
-        panic!("describe surfaces failed");
-    };
-    let value: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
-    let commands = value["items"][0]["commands"].as_array().unwrap();
-    let ids: Vec<&str> = commands.iter().map(|c| c["id"].as_str().unwrap()).collect();
-    assert_eq!(
-        ids,
-        [
-            "features",
-            "journeys",
-            "deliverables",
-            "milestones",
-            "modules",
-            "terms",
-            "personas",
-            "channels",
-            "releases",
-            "milestone_completion",
-            "journey_coverage",
-            "feature_impact",
-            "feature_dependents",
-            "persona_features",
-            "channel_features",
-            "deliverable_traceability",
-            "feature_deliverables",
-            "persona_channels",
-            "deliverable_personas",
-            "deliverable_completion",
-            "release_completion",
-            "deliverable_priority",
-            "unscheduled_features",
-            "owner_workload",
-            "feature_ordering",
-            "critical_path",
-            "module_depth",
-            "module_coupling",
-            "deliverable_dependents",
-            "coverage_matrix",
-            "channel_coverage_matrix",
-            "feature_overlap",
-            "term_graph",
-            "term_clusters",
-            "term_density",
-            "milestone_timeline",
-            "milestone_velocity",
-            "weighted_milestone_completion",
-            "bulk_status",
-            "health",
-        ]
-    );
-    // Every command answers over an empty graph: a list, or, without the
-    // entity id it requires, INVALID_INPUT (exit 2).
-    let empty = br#"{"args":{},"cwd":"/p","format":"json","today":"2026-10-03","graph":{"nodes":[],"edges":[]}}"#;
-    for command in commands {
-        let export = command["export"].as_str().unwrap();
-        let WasmCallResult::Ok(bytes) = runtime.call_export("@specforge/product", export, empty)
-        else {
-            panic!("{export} is declared but not exported");
-        };
-        let output: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
-        let positional = command["args"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|a| a["required"] == true);
-        assert_eq!(
-            output["exit_code"],
-            if positional { 2 } else { 0 },
-            "{export}: {output}"
-        );
-    }
-}
-
-#[specforge_test(requirement = "FEATURE-095")]
-#[specforge_test(requirement = "FEATURE-104")]
-fn product_declares_the_commands_its_cli_surface_specifies() {
-    let runtime = ComponentRuntime::new();
-    builtins::load_family(&runtime, Family::Old).unwrap();
-    let input = br#"{"category":"surfaces"}"#;
-    let WasmCallResult::Ok(bytes) = runtime.call_export("@specforge/product", "__describe", input)
-    else {
-        panic!("describe surfaces failed");
-    };
-    let value: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
-    let mut declared: Vec<String> = value["items"][0]["commands"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|c| c["export"].as_str().unwrap().to_string())
-        .collect();
-    declared.sort();
-    // Each surface behavior in surfaces-cli.spec, frozen with the pre-swap spec (ADR 0374 D8), names its export once.
-    let spec = std::fs::read_to_string(
-        specforge_repo_root::repo_root()
-            .join("fixtures/old-spec/spec/extensions/product/surfaces-cli.spec"),
-    )
-    .unwrap();
-    let mut specified: Vec<String> = spec
-        .lines()
-        .filter_map(|l| l.trim().strip_prefix("Wasm export: "))
-        .map(|e| e.trim_end_matches('.').to_string())
-        .collect();
-    specified.sort();
-    assert_eq!(specified.len(), 40);
-    assert_eq!(declared, specified);
 }
 
 #[specforge_test_macros::test(requirement = "FEATURE-137")]

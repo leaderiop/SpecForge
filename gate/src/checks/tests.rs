@@ -437,7 +437,6 @@ fn a_change_to_the_root_spec_or_its_frozen_copy_selects_the_tests_that_read_it()
     assert_eq!(
         selection("tests", Mode::Quick, &[frozen]),
         only(&[
-            "specforge-component",
             "specforge-formatter",
             "specforge-lsp",
             "specforge-ops",

@@ -27,6 +27,7 @@ fn the_features_command_is_an_mcp_tool_with_its_filters() {
     assert_eq!(done["features"][0]["id"], "f2");
 }
 
+#[specforge_test(requirement = "FEATURE-104")]
 #[specforge_test(requirement = "FEATURE-125")]
 fn over_mcp_a_command_answers_json_as_structured_content() {
     // MCP 2025-06-18 is the first revision with structured content.
