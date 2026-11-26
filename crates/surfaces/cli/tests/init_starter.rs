@@ -55,9 +55,11 @@ fn an_init_whose_version_holds_a_quote_formats_and_checks_clean() {
     }
 }
 
+/// The starter is a copy of `extensions/product/src/starter.spec` beside this test (a `.txt`, so the parser corpus
+/// does not take it in), so no test reads a retired crate by path; phase 18 re-bases the test.
 #[specforge_test(requirement = "FEATURE-106")]
 fn the_product_starters_flow_is_a_list_of_steps() {
-    let starter = include_str!("../../../../extensions/product/src/starter.spec")
+    let starter = include_str!("fixtures/product-starter.txt")
         .replace("{project}", "demo")
         .replace("{version}", "0.1.0");
     let dir = TestProject::new()

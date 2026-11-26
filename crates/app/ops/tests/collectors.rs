@@ -170,13 +170,14 @@ fn cargo_test_declares_its_collector() {
     );
 }
 
+/// The libtest stdout is a copy of `extensions/cargo-test/tests/fixtures/libtest-stdout.txt` beside this test, so no
+/// test reads a retired crate by path; phase 18 re-bases the test on a surviving runner.
 #[specforge_test_macros::test(requirement = "FEATURE-015")]
 fn cargo_test_reports_plain_tests_as_unlinked() {
     let runtime = wasm_runtime_for(&["@specforge/cargo-test"]);
     let manifest = load_via_protocol("@specforge/cargo-test");
     let collector = &collectors(std::slice::from_ref(&manifest))[0];
-    let stdout =
-        include_str!("../../../../extensions/cargo-test/tests/fixtures/libtest-stdout.txt");
+    let stdout = include_str!("fixtures/libtest-stdout.txt");
     let report = CollectReportFile {
         path: "target/specforge/shop_lib.json".into(),
         content: r#"{"entries":[{"entity_id":"cart","test_name":"panics",
