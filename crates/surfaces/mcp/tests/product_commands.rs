@@ -5,7 +5,7 @@
 use crate::support::*;
 use serde_json::{Value, json};
 use specforge_mcp::testing::rpc;
-use specforge_project::testing::specs;
+use specforge_ops::testing::specs;
 use specforge_test::prelude::*;
 
 /// The `specforge product` tests' project: product enabled, `spec.spec` the one source.

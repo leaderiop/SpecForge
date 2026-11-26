@@ -3,7 +3,7 @@
 //! name the writers used before ADR 0144 and at the one `replace_file` uses now.
 
 use crate::support::{Cli, TestProject};
-use specforge_project::testing::specs;
+use specforge_ops::testing::specs;
 use std::fs;
 use std::path::Path;
 use tempfile::TempDir;

@@ -1,5 +1,5 @@
 use crate::support::{Cli, TestProject};
-use specforge_project::testing::specs;
+use specforge_ops::testing::specs;
 use specforge_test_macros::test as specforge_test;
 
 const SPEC_CONTENT: &str = r#"

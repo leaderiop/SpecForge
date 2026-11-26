@@ -13,6 +13,8 @@
     reason = "test support behind the `testing` feature: a failed unwrap fails the calling test"
 )]
 
+pub mod specs;
+
 use std::collections::VecDeque;
 use std::io::Write;
 use std::path::PathBuf;

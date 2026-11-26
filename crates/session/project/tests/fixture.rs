@@ -2,7 +2,7 @@
 
 use serde_json::json;
 use specforge_extension_sdk::prelude::*;
-use specforge_project::testing::{TestProject, specs};
+use specforge_project::testing::TestProject;
 use specforge_wasm::testing::InProcessRuntime;
 
 const EXT: &str = "@test/note";
@@ -38,12 +38,12 @@ fn a_new_project_is_a_config_and_nothing_else() {
 #[test]
 fn enabling_and_config_edits_write_through() {
     let project = TestProject::new()
-        .enabling(&["@specforge/software"])
+        .enabling(&["@gsd/core"])
         .config(|c| c["spec_root"] = "spec".into());
     let on_disk = project.config_on_disk();
-    assert_eq!(on_disk["extensions"], json!(["@specforge/software"]));
+    assert_eq!(on_disk["extensions"], json!(["@gsd/core"]));
     assert_eq!(on_disk["spec_root"], "spec");
-    assert_eq!(project.enabled().unwrap(), ["@specforge/software"]);
+    assert_eq!(project.enabled().unwrap(), ["@gsd/core"]);
     let project = project.file("spec/a.spec", "x");
     assert_eq!(project.read("spec/a.spec"), "x");
 }
@@ -100,18 +100,27 @@ fn copy_in_places_a_tree_under_the_root() {
 #[test]
 fn compile_loads_the_builtins_it_enables() {
     let compiled = TestProject::new()
-        .enabling(&["@specforge/software"])
-        .file("main.spec", specs::SOFTWARE)
+        .enabling(&["@gsd/core"])
+        .file(
+            "main.spec",
+            concat!(
+                "requirement FEATURE-01 \"Task Management\" {\n",
+                "  category \"Feature\"\n",
+                "  tier     v1\n",
+                "  text     \"Create, complete, and list tasks.\"\n",
+                "}\n",
+            ),
+        )
         .loaded();
     assert!(
         compiled
             .environment()
             .registries()
             .kinds()
-            .get("behavior")
+            .get("requirement")
             .is_some()
     );
-    assert!(compiled.graph().node("parse_input").is_some());
+    assert!(compiled.graph().node("FEATURE-01").is_some());
 }
 
 #[test]

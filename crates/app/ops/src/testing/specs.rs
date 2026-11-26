@@ -1,4 +1,5 @@
-//! Sample sources the surfaces' tests share, each using the kinds of the builtins it names.
+//! Sample sources the surfaces' tests share, each using the kinds of the builtins it names. Ops test support
+//! (behind the `testing` feature), read by the ops, CLI and MCP tests; phase 18 re-bases it.
 
 /// The builtins whose kinds the samples use.
 pub const BUILTINS: [&str; 3] = [

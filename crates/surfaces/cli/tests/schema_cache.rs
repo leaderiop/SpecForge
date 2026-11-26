@@ -5,7 +5,7 @@
 
 use crate::support::{Cli, TestProject};
 use serde_json::{Value, json};
-use specforge_project::testing::specs;
+use specforge_ops::testing::specs;
 use specforge_test::prelude::*;
 use std::fs;
 use std::path::{Path, PathBuf};

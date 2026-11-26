@@ -3,7 +3,7 @@
 // one W053 per breaking change), as `specforge export` does (ADR 0111).
 
 use crate::support::{Cli, TestProject};
-use specforge_project::testing::specs;
+use specforge_ops::testing::specs;
 use specforge_test::prelude::*;
 use std::fs;
 

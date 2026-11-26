@@ -1,5 +1,5 @@
 use crate::support::{Cli, TestProject};
-use specforge_project::testing::specs;
+use specforge_ops::testing::specs;
 use specforge_test::prelude::*;
 
 #[test]

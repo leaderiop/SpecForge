@@ -4,7 +4,7 @@
 //! built-in `product` subcommands had.
 
 use crate::support::{Cli, TestProject};
-use specforge_project::testing::specs;
+use specforge_ops::testing::specs;
 use specforge_test_macros::test as specforge_test;
 
 pub fn setup_product_project() -> TestProject {

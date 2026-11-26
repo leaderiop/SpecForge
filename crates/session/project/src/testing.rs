@@ -32,7 +32,6 @@ pub mod judged;
 pub mod routed;
 pub mod scoped;
 pub mod settings;
-pub mod specs;
 pub mod typed;
 
 pub use assembled::Assembled;

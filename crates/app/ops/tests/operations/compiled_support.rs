@@ -13,9 +13,10 @@ use specforge_ops::read::query::{QueryRequest, query};
 use specforge_ops::read::schema::{self, SchemaRequest};
 use specforge_ops::read::stats::{self, Stats};
 use specforge_ops::read::trace::{self, Follow, Target, TraceOutcome};
+pub use specforge_ops::testing::specs;
 use specforge_ops::view::ProjectView;
 use specforge_project::CompiledProject;
-pub use specforge_project::testing::{TestProject, specs};
+pub use specforge_project::testing::TestProject;
 
 /// A project holding `files` (paths under the root), compiled. The project is returned with it: it owns the
 /// directory the export's schema cache is written in.
