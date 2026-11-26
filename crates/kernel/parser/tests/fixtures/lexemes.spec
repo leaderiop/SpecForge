@@ -96,6 +96,5 @@ requirement H-03 "Verdicts" {
 requirement H-04 "Number-led path segments" {
   phase v1.0/03
   decision v1.0/03/D-01
-  rooted /03/D-01
-  refs [v1.0/03, /03/D-01]
+  refs [v1.0/03, 03/D-01]
 }
