@@ -232,34 +232,13 @@ fn schema_rejects_unknown_fields_and_bad_statuses() {
     );
 }
 
-/// A recorded test report in the shape `collect` writes for a cargo-test run:
-/// one entity's two passing tests, each naming the verify text it proves.
-const RECORDED_REPORT: &str = r#"{
-  "results": {
-    "complete_task": {
-      "tests": [
-        {
-          "name": "completing_a_task_sets_status_to_done",
-          "runner": "cargo-test",
-          "status": "passed",
-          "verify": "completing a task sets status to done"
-        },
-        {
-          "name": "task_completed_event_fires_once_per_completion",
-          "runner": "cargo-test",
-          "status": "passed",
-          "verify": "task_completed event fires once per completion"
-        }
-      ]
-    }
-  },
-  "runner": "cargo-test"
-}"#;
-
 /// The recorded test report (`specforge-report.json`) is what `--test-results`
 /// accepts from an external writer, so its schema is held to the recorded
-/// vocabulary: an inlined report in that vocabulary validates, and a report in
-/// another vocabulary or with a nameless test does not (ADR 0069).
+/// vocabulary: a report `specforge collect` wrote validates, and the same
+/// report in another vocabulary or with a nameless test does not (ADR 0069).
+/// The report is todo-app's, frozen byte-identical in `fixtures/todo-app`
+/// while a CLI test held it equal to what `collect` writes; the writer
+/// stays until a later round (ADR 0394 D8).
 #[test]
 fn the_recorded_report_example_matches_its_schema() {
     let schema = load_schema("specforge-report.schema.json");
@@ -274,7 +253,8 @@ fn the_recorded_report_example_matches_its_schema() {
         }
     }
 
-    let report: Value = serde_json::from_str(RECORDED_REPORT).unwrap();
+    let written = specforge_repo_root::repo_root().join("fixtures/todo-app/specforge-report.json");
+    let report: Value = serde_json::from_str(&std::fs::read_to_string(&written).unwrap()).unwrap();
     let mut errors = Vec::new();
     validate(&report, &schema, &schema, "$", &mut errors);
     assert!(errors.is_empty(), "{errors:?}");
