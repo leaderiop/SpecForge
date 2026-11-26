@@ -33,6 +33,7 @@ fn every_example_checks_byte_identically() {
         "marketing",
         "product-launch",
         "regulated-process",
+        "roadmap",
         "shop",
         "spec-driven-method",
         "todo-app",

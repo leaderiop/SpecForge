@@ -64,6 +64,7 @@ pub const PROJECTS: &[&str] = &[
     "integrations/rust/spec",
     "examples/todo-app",
     "examples/shop",
+    "examples/roadmap",
     "examples/product-launch",
     "examples/regulated-process",
     "examples/spec-driven-method",
@@ -445,6 +446,7 @@ mod tests {
                 ("integrations/rust/spec", "integrations/rust/spec"),
                 ("examples/todo-app", "examples/todo-app/spec"),
                 ("examples/shop", "examples/shop/spec"),
+                ("examples/roadmap", "examples/roadmap/spec"),
                 ("examples/product-launch", "examples/product-launch/spec"),
                 (
                     "examples/regulated-process",

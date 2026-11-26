@@ -1,0 +1,16 @@
+{
+  "diagnostics": [
+    {
+      "code": "I204",
+      "column": null,
+      "file": null,
+      "line": null,
+      "message": "not in a git repository: nothing is judged against history",
+      "severity": "Info",
+      "span": null,
+      "suggestion": null,
+      "title": "Nothing judged against history"
+    }
+  ],
+  "exit_code": 0
+}
