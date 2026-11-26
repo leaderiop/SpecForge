@@ -10,5 +10,4 @@ Entities: 7
 Edges:    1
 Unconnected: 5
 Declared: 75% of 4 testable
-Proven:   50% of 4 testable
 Diagnostics: 0 errors, 9 warnings, 3 info

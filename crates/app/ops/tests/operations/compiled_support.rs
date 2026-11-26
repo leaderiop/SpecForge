@@ -134,7 +134,7 @@ pub fn trace_document(project: &CompiledProject, entity: &str) -> Value {
 
 /// `specforge stats` (`cli/src/stats.rs`).
 pub fn stats_of(project: &CompiledProject) -> Stats {
-    stats::stats(&ProjectView::of(project)).expect("stats of a compiled project")
+    stats::stats(&ProjectView::of(project))
 }
 
 /// `specforge analyze --format json` with `options`: the document it prints.

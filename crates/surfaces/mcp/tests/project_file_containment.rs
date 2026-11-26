@@ -219,7 +219,6 @@ fn read_views_read_no_report_through_a_symlink_that_leaves_the_project() {
 
     for (name, arguments) in [
         ("specforge.coverage", json!({})),
-        ("specforge.stats", json!({})),
         ("specforge.inspect", json!({"entity_id": "alpha"})),
         ("specforge.analyze", json!({})),
     ] {

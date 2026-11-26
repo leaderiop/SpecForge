@@ -56,8 +56,8 @@ fn refusal(served: &mut Served, tool: &str, arguments: Value) -> (String, String
 
 /// Every tool that reads the recorded report, with arguments that reach it.
 fn report_readers() -> Vec<(&'static str, Value)> {
+    // `specforge.stats` counts from the standings and reads no report (ADR 0394 D5).
     vec![
-        ("specforge.stats", json!({})),
         ("specforge.coverage", json!({})),
         ("specforge.inspect", json!({"entity_id": "alpha"})),
         (

@@ -15,19 +15,14 @@ pub(crate) struct Args {
 
 impl Args {
     /// `specforge stats`: the stats operation over the project compiled at
-    /// `path`, its proof percentage read from what `specforge collect` last
-    /// recorded there; a report that is there but unusable is an error
-    /// (exit 2), as in `analyze`.
+    /// `path`.
     pub(crate) fn run(self, terminal: &Terminal, ports: &specforge_effects::Ports) -> Exit {
         let format = self.output.format;
         let project = match self.project.compile(ports) {
             Ok(project) => project,
             Err(error) => return Refusal::measuring(self.output.format).report(terminal, &error),
         };
-        let stats = match specforge_ops::read::stats::stats(&ProjectView::of(&project)) {
-            Ok(stats) => stats,
-            Err(error) => return Refusal::measuring(format).report(terminal, &error),
-        };
+        let stats = specforge_ops::read::stats::stats(&ProjectView::of(&project));
 
         match format {
             OutputFormat::Json => terminal.json(&stats),
@@ -51,14 +46,6 @@ fn print_human(stats: &Stats, terminal: &Terminal) {
         stats.declared_pct.round(),
         stats.testable_count
     );
-    if let Some(proof_pct) = stats.proof_pct {
-        outln!(
-            terminal,
-            "Proven:   {}% of {} testable",
-            proof_pct.round(),
-            stats.testable_count
-        );
-    }
     let found = stats.diagnostic_summary;
     if found.errors > 0 || found.warnings > 0 || found.infos > 0 {
         outln!(

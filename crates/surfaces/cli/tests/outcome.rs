@@ -69,9 +69,8 @@ fn refusals_after() {
         table.push_str(&row(label, args, &run));
     };
 
+    // C1 and C2 were `stats` on the broken report: stats reads no report now (ADR 0394 D5).
     let broken = rv1(Some("{"));
-    add("C1", &broken, &["stats"]);
-    add("C2", &broken, &["stats", "--format", "json"]);
     add("C3", &broken, &["analyze", "--format", "json"]);
     let project = rv1(None);
     add("C4", &project, &["analyze", "nope"]);
@@ -183,8 +182,7 @@ fn json_refusals_are_the_error_document() {
     let broken = rv1(Some("{"));
     let project = rv1(None);
     let empty = scratch();
-    let rows: [(&TestProject, &[&str], &str); 5] = [
-        (&broken, &["stats", "--format", "json"], "E045"),
+    let rows: [(&TestProject, &[&str], &str); 4] = [
         (&project, &["trace", "nope", "--format", "json"], "E003"),
         (&broken, &["analyze", "--format", "json"], "E045"),
         (
@@ -209,13 +207,14 @@ fn json_refusals_are_the_error_document() {
 }
 
 /// `stats` and `analyze` measure: a refusal means they could not judge the
-/// project, exit 2; every other command's refusal is exit 1.
+/// project, exit 2; every other command's refusal is exit 1. Stats reads no
+/// test report, so an unusable one refuses only `analyze`.
 #[specforge_test_macros::test(requirement = "FEATURE-006")]
 fn measuring_commands_exit_two_on_refusal() {
     let broken = rv1(Some("{"));
     let project = rv1(None);
 
-    for args in [&["stats"][..], &["analyze"], &["analyze", "nope"]] {
+    for args in [&["analyze"][..], &["analyze", "nope"]] {
         let dir = if args == ["analyze", "nope"] {
             &project
         } else {
@@ -227,6 +226,7 @@ fn measuring_commands_exit_two_on_refusal() {
         assert_eq!(run_in(&project, args, None).code, 1, "{args:?}");
     }
     assert_eq!(run_in(&project, &["stats"], None).code, 0);
+    assert_eq!(run_in(&broken, &["stats"], None).code, 0);
 }
 
 /// `review` is a read view: an unreadable report exits 1, as `query --include-coverage` does.

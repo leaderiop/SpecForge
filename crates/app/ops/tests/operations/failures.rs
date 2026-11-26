@@ -45,10 +45,6 @@ fn every_view(view: &ProjectView) -> Vec<(&'static str, OpError)> {
     vec![
         ("test_report", view.test_report().unwrap_err()),
         (
-            "stats",
-            specforge_ops::read::stats::stats(&view).unwrap_err(),
-        ),
-        (
             "coverage",
             specforge_ops::read::coverage::coverage(&view, &Default::default())
                 .unwrap_err()

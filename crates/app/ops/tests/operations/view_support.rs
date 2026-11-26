@@ -116,7 +116,7 @@ pub fn loaded(declarations: Vec<ExtensionDeclaration>) -> ExtensionLoad {
 /// declare obligations, with no recorded report, reporting `diagnostics`.
 pub fn stats_of(graph: &Graph, testable: &[&str], diagnostics: &[Diagnostic]) -> Stats {
     let project = Assembled::over(registries(testable, &[])).graph(graph.clone());
-    specforge_ops::read::stats::stats(&project.view().reporting(diagnostics)).unwrap()
+    specforge_ops::read::stats::stats(&project.view().reporting(diagnostics))
 }
 
 /// `plan` checked against `graph`, whose `testable` kinds are testable and

@@ -117,7 +117,7 @@ fn stats_human_format_lists_all_kinds() {
 }
 
 #[specforge_test(requirement = "FEATURE-025")]
-fn nothing_testable_is_0_percent_declared_and_proven() {
+fn nothing_testable_is_0_percent_declared() {
     let dir = TestProject::new().without_config().files(&[
         (
             "specforge.json",
@@ -130,9 +130,8 @@ fn nothing_testable_is_0_percent_declared_and_proven() {
     let json = Cli::on(&dir).run(&["stats", "--format=json"]);
     let parsed: serde_json::Value = serde_json::from_str(&json.stdout).unwrap();
     assert_eq!(parsed["testable_count"], 0, "{parsed}");
-    assert_eq!(parsed["declared_pct"], parsed["proof_pct"], "{parsed}");
+    assert_eq!(parsed["declared_pct"], 0.0, "{parsed}");
 
     let human = Cli::on(&dir).run(&["stats"]).stdout;
     assert!(human.contains("Declared: 0% of 0 testable"), "{human}");
-    assert!(human.contains("Proven:   0% of 0 testable"), "{human}");
 }

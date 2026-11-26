@@ -246,11 +246,9 @@ fn a_hard_linked_recorded_report_steers_no_coverage_verdict() {
     )
     .unwrap();
     let mut server = serve(&project);
-    for name in ["specforge.coverage", "specforge.stats"] {
-        let reply = call_tool(&mut server, name, json!({})).to_string();
-        assert!(reply.contains("E045"), "{name}: {reply}");
-        assert_nothing_of(&reply, &["OUTSIDE-TEST"]);
-    }
+    let reply = call_tool(&mut server, "specforge.coverage", json!({})).to_string();
+    assert!(reply.contains("E045"), "{reply}");
+    assert_nothing_of(&reply, &["OUTSIDE-TEST"]);
 }
 
 /// A plain file, and a symlink that stays inside, still read: only a second name is refused.

@@ -1194,7 +1194,7 @@ Terms the code, the specs and the docs use with one meaning. Architecture decisi
   coverage summary's `testable_declared`. It says nothing of proof; an invariant tally's `without_obligations` counts
   those that declare none.
 - **Unverified**: an entity that counts toward coverage and is not proven
-  (its standing counts and its verdict is not proven; `ProjectCoverage::is_unverified`). Stats reports no "verified" count; its proof figure is `proof_pct`; the coverage summary names no count verified.
+  (its standing counts and its verdict is not proven; `ProjectCoverage::is_unverified`). Stats reports no "verified" count and no proof figure (ADR 0394 D5); the coverage summary names no count verified.
 - **Delivery evidence**: what the recorded test report proves of a feature, beside the `status`
   its author declares (a claim): the behaviors that implement it (name it in `features`), how many
   the coverage rule counts proven, their obligations and failing tests. A feature is **proven** when

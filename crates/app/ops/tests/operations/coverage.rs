@@ -113,7 +113,7 @@ fn coverage_rows_and_stats_read_one_standing() {
         assert_eq!(row.status, standing.status(&row.verdict));
     }
     // Stats count the same entities.
-    let stats = specforge_ops::read::stats::stats(&view).unwrap();
+    let stats = specforge_ops::read::stats::stats(&view);
     assert_eq!(stats.testable_count, counted);
 }
 

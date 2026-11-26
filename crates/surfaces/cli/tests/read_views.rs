@@ -598,17 +598,15 @@ fn rv1_with_a_malformed_report() -> TestProject {
 #[specforge_test_macros::test(requirement = "FEATURE-025")]
 #[specforge_test_macros::test(requirement = "FEATURE-064")]
 #[specforge_test_macros::test(requirement = "FEATURE-130")]
-fn analyze_and_stats_read_the_report_at_the_compiled_root() {
+fn analyze_reads_the_report_at_the_compiled_root() {
     let tmp = served(rv1_with_a_malformed_report());
     let sub: PathBuf = tmp.root().join("spec");
 
     // At the root, and from a sub-path (which is the project it is in),
-    // both refuse the report: exit 2, and under JSON output the error
+    // it refuses the report: exit 2, and under JSON output the error
     // document on stdout and nothing on stderr.
     for args in [
-        vec!["stats", "--path", s(tmp.root()), "--format", "json"],
         vec!["analyze", "--path", s(tmp.root()), "--format", "json"],
-        vec!["stats", "--path", s(&sub), "--format", "json"],
         vec!["analyze", "--path", s(&sub), "--format", "json"],
     ] {
         let run = cli(&tmp, &args);
@@ -763,27 +761,18 @@ fn contract_read_views() {
     assert_eq!(alpha_status(), "partial");
     record_alpha(root, "passed");
     assert_eq!(alpha_status(), "covered");
-    assert_eq!(
-        cli_json(&tmp, &["stats", "--format", "json", "--path", s(root)])["proof_pct"],
-        20.0
-    );
 
     // one_report_rule: a report at the root that cannot be read is an
-    // error on every view of the project, from its root or from a sub-path.
+    // error on every view that reads it, from its root or from a sub-path.
     std::fs::write(root.join("specforge-report.json"), "{not json").unwrap();
-    assert_eq!(cli(&tmp, &["stats", "--path", s(root)]).code, Some(2));
     let refused = mcp_calls(
         &mut tmp,
-        &[
-            json!({"name": "specforge.stats", "arguments": {}}),
-            json!({"name": "specforge.coverage", "arguments": {}}),
-        ],
+        &[json!({"name": "specforge.coverage", "arguments": {}})],
     );
     for result in &refused {
         assert_eq!(result["isError"]["diagnostic"]["code"], "E045", "{result}");
     }
     let sub = root.join("spec");
-    assert_eq!(cli(&tmp, &["stats", "--path", s(&sub)]).code, Some(2));
     assert_eq!(
         cli(&tmp, &["analyze", "--path", s(&sub), "--format", "json"]).code,
         Some(2)

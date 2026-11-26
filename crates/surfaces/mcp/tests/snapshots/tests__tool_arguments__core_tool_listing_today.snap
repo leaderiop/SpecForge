@@ -2751,9 +2751,6 @@ expression: listing
           },
           "type": "array"
         },
-        "proof_pct": {
-          "type": "number"
-        },
         "testable_count": {
           "minimum": 0,
           "type": "integer"

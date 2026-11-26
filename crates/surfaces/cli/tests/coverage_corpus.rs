@@ -333,42 +333,35 @@ fn mcp_coverage_rows_are_what_stats_counts() {
 }
 
 #[specforge_test(requirement = "FEATURE-025")]
-fn stats_reports_declared_and_proof_percentages() {
+fn stats_reports_the_declared_percentage() {
     let tmp = project("fx1");
     let stats = stats(&tmp);
-    // 3 of the 4 testable entities declare obligations; login and Payload
-    // are proven.
+    // 3 of the 4 testable entities declare obligations.
     assert_eq!(stats["declared_count"], 3, "{stats}");
     assert_eq!(stats["declared_pct"], 75.0, "{stats}");
     assert!(stats.get("coverage_pct").is_none(), "{stats}");
-    assert_eq!(stats["proof_pct"], 50.0, "{stats}");
 
     let human = Cli::on(&tmp).run(&["stats"]).stdout;
     assert!(human.contains("Declared: 75% of 4 testable"), "{human}");
-    assert!(human.contains("Proven:   50% of 4 testable"), "{human}");
-
-    // No recorded tests: no proof percentage.
-    tmp.remove("specforge-report.json");
-    assert_eq!(self::stats(&tmp)["proof_pct"], Value::Null);
+    assert!(!human.contains("Proven"), "{human}");
 }
 
 #[specforge_test(requirement = "FEATURE-064")]
-fn mcp_stats_reports_declared_and_proof_percentages() {
+fn mcp_stats_reports_the_declared_percentage() {
     let stats = &mcp_calls(
         &mut served(project("fx1")),
         &[json!({"name": "specforge.stats", "arguments": {}})],
     )[0];
     assert_eq!(stats["declared_pct"], 75.0, "{stats}");
-    assert_eq!(stats["declared_pct"], 75.0, "{stats}");
-    assert_eq!(stats["proof_pct"], 50.0, "{stats}");
 
-    // A report that can't be read is an error result, not "no proof".
+    // Stats reads no report: one that can't be read does not fail it.
     let bad = fx1_with_a_malformed_report();
     let result = &mcp_calls(
         &mut served(bad),
         &[json!({"name": "specforge.stats", "arguments": {}})],
     )[0];
-    assert_eq!(result["isError"]["code"], "schema_mismatch", "{result}");
+    assert!(result.get("isError").is_none(), "{result}");
+    assert_eq!(result["declared_pct"], 75.0, "{result}");
 }
 
 /// fx1 with a `specforge-report.json` cut off mid-write.

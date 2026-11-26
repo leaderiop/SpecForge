@@ -23,7 +23,7 @@
     "crates/surfaces/cli/tests/migrate.rs": 1527,
     "crates/surfaces/cli/tests/navigation_parity.rs": 1277,
     "crates/surfaces/cli/tests/parity.rs": 1085,
-    "crates/surfaces/cli/tests/read_views.rs": 1257,
+    "crates/surfaces/cli/tests/read_views.rs": 1246,
     "crates/surfaces/cli/tests/registry.rs": 1523,
     "crates/surfaces/cli/tests/watch.rs": 911,
     "crates/surfaces/lsp/tests/contracts.rs": 931,
