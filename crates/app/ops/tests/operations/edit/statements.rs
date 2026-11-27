@@ -1,16 +1,15 @@
 //! Where a block writes its title and its verify statements: where the parse read them (ADR 0187, amended).
 
 use super::*;
+use crate::vocabulary::{TESTING, compile_on, testing};
 use specforge_ops::authoring::fix::{self, FixQuery};
-
-const TESTING: &[&str] = &["@specforge/software", "@specforge/testing"];
 
 const PORT: &str = "port auth_port \"Auth port\" {\n  direction inbound\n  methods {\n    login  \"Logs a user in\"\n    verify \"Checks a session token\"\n  }\n  verify \"the port rejects an expired token\"\n  verify unit \"login returns a session\"\n}\n";
 
 const UNTESTED_PORT: &str = "port auth_port \"Auth port\" {\n  direction inbound\n  methods {\n    login  \"Logs a user in\"\n    verify \"Checks a session token\"\n  }\n}\n";
 
 fn ports(text: &str) -> Compiled {
-    compile(TESTING, &[("ports.spec", text)])
+    compile_on(testing(), TESTING, &[("ports.spec", text)])
 }
 
 fn add(id: &str, kind: Option<&str>, text: &str) -> Edit {
@@ -126,7 +125,7 @@ const FEATURE: &str = "type Feature \"Feature\" {\n  name     string\n  variants
 
 #[specforge_test_macros::test(requirement = "FEATURE-131")]
 fn add_verify_on_a_braced_block_with_a_member_named_variants_writes_the_statement() {
-    let c = compile(TESTING, &[("types.spec", FEATURE)]);
+    let c = compile_on(testing(), TESTING, &[("types.spec", FEATURE)]);
     assert_eq!(
         after(
             &c,
@@ -143,7 +142,7 @@ fn add_verify_on_a_braced_block_with_a_member_named_variants_writes_the_statemen
 #[specforge_test_macros::test(requirement = "FEATURE-008")]
 #[specforge_test_macros::test(requirement = "FEATURE-024")]
 fn a_verify_stub_is_offered_for_a_braced_block_with_a_member_named_variants() {
-    let c = compile(TESTING, &[("types.spec", FEATURE)]);
+    let c = compile_on(testing(), TESTING, &[("types.spec", FEATURE)]);
     let navigator = c.navigator();
     // Every verify stub the standing wants plans: the union is offered none, the braced block one.
     let planned: Vec<String> =

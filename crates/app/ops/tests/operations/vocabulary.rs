@@ -109,6 +109,25 @@ pub fn vocabulary() -> InProcessRuntime {
     })
 }
 
+/// The `extensions` entry that loads [`testing`]: the vocabulary and the enhancement making its ports and types
+/// testable.
+pub const TESTING: &[&str] = &["@test/vocabulary", "@test/testing"];
+
+/// [`vocabulary`] with `@test/testing` 1.0.0 beside it, which enhances `port` (verify kinds `integration`, `unit`)
+/// and `type` (verify kind `unit`) so they are testable.
+pub fn testing() -> InProcessRuntime {
+    vocabulary().with(|| {
+        let mut c = ContributionsBuilder::new(ExtensionMeta::new("@test/testing", "1.0.0"));
+        c.enhance("port", |e| {
+            e.verify_kinds(&["integration", "unit"]);
+        });
+        c.enhance("type", |e| {
+            e.verify_kinds(&["unit"]);
+        });
+        c
+    })
+}
+
 /// A project of `files` enabling `extensions`, compiled on `runtime` alone (it serves every extension enabled).
 pub fn compile_on(
     runtime: InProcessRuntime,
@@ -169,4 +188,29 @@ fn the_navigation_texts_are_typed_by_the_vocabulary() {
         .filter(|d| d.code == "E024" || d.code == "W020")
         .collect();
     assert!(untyped.is_empty(), "{untyped:?}");
+}
+
+#[test]
+fn the_testing_enhancement_makes_ports_and_types_testable() {
+    let c = compile_on(
+        testing(),
+        TESTING,
+        &[(
+            "a.spec",
+            "port auth_port \"Auth port\" {\n  direction inbound\n  verify unit \"login returns a session\"\n}\n\n\
+             type user \"User\" {\n  name string\n  verify unit \"has a name\"\n}\n",
+        )],
+    );
+    let view = specforge_ops::view::ProjectView::of(&c.project);
+    let kinds = |kind| specforge_ops::authoring::edit::verify_kinds_of(&view, kind).to_vec();
+    assert_eq!(kinds("port"), ["integration", "unit"]);
+    assert_eq!(kinds("type"), ["unit"]);
+    assert!(kinds("invariant").is_empty());
+    let unexpected: Vec<_> = c
+        .project
+        .diagnostics()
+        .into_iter()
+        .filter(|d| ["E024", "E003", "I004", "W020"].contains(&d.code.as_str()))
+        .collect();
+    assert!(unexpected.is_empty(), "{unexpected:?}");
 }
