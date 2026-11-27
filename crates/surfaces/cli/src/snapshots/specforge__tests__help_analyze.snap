@@ -26,7 +26,7 @@ Options:
           Fail (exit 1) on warnings as well as errors
 
       --test-results <TEST_RESULTS>
-          Test-results report for proof-level verdicts (default: the project's specforge-report.json, written by `specforge collect`)
+          Test-results report for the extension passes and the stray-record check (default: the project's specforge-report.json, written by `specforge collect`)
 
       --prove
           Verify declared bounds and claims with an SMT solver (z3)

@@ -19,11 +19,11 @@ pub struct Args {
     pass: String,
     /// Promote warnings to errors
     strict: bool,
-    /// Path to a specforge-report.json for proof-level verdicts
+    /// Path to a specforge-report.json for the extension passes and the stray-record check
     test_results: Option<String>,
 }
 
-/// `specforge.analyze` — run the analysis passes (coverage, contracts) plus
+/// `specforge.analyze` — run the built-in analysis pass (contracts) plus
 /// extension-owned compiler passes over the call's project and return
 /// structured findings. Extension passes execute in the runtime the
 /// project's environment was loaded in (ADR 0015, "The runtime travels with
@@ -43,7 +43,7 @@ impl ArgumentOf<AnalyzeField> for Tool {
 
 impl CoreTool for Tool {
     const NAME: &'static str = "specforge.analyze";
-    const DESCRIPTION: &'static str = "Run analysis passes (coverage: proof obligations and discharge funnel; contracts: clause symmetry) over the compiled project";
+    const DESCRIPTION: &'static str = "Run analysis passes (contracts: clause symmetry; extension passes as <extension>:<pass>) over the compiled project";
     const EFFECT: Effect = Effect::Reads {
         group: ToolGroup::Core,
     };

@@ -983,7 +983,7 @@ expression: listing
   },
   {
     "name": "specforge.analyze",
-    "description": "Run analysis passes (coverage: proof obligations and discharge funnel; contracts: clause symmetry) over the compiled project",
+    "description": "Run analysis passes (contracts: clause symmetry; extension passes as <extension>:<pass>) over the compiled project",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -1002,7 +1002,7 @@ expression: listing
           "type": "boolean"
         },
         "test_results": {
-          "description": "Path to a specforge-report.json for proof-level verdicts",
+          "description": "Path to a specforge-report.json for the extension passes and the stray-record check",
           "type": "string"
         }
       },

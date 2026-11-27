@@ -25,7 +25,7 @@ use specforge_registry::DeclaredPass;
 
 use crate::Containment;
 use crate::solver::Solver;
-use crate::{OpError, OpErrorKind, Refusal, RunVerdict};
+use crate::{OpError, OpErrorKind, Refusal};
 
 use crate::view::ProjectView;
 
@@ -120,23 +120,13 @@ pub struct AnalyzeOutcome {
 }
 
 impl AnalyzeOutcome {
-    /// No finding is an error, after strict promotion.
-    pub fn findings_ok(&self) -> bool {
+    /// The run's verdict: no finding is an error, after strict promotion.
+    /// `specforge analyze` exits by it (0 or 1); `specforge.analyze` returns
+    /// it as `ok`.
+    pub fn ok(&self) -> bool {
         self.passes
             .iter()
             .all(|p| p.findings.iter().all(|d| d.severity != Severity::Error))
-    }
-
-    /// The run's verdict: `Failed` when a finding is an error, else `Passed`.
-    /// `specforge analyze` exits by it; `specforge.analyze` returns `ok`
-    /// (`verdict() == Passed`).
-    pub fn verdict(&self) -> RunVerdict {
-        RunVerdict::of(self.findings_ok())
-    }
-
-    /// `verdict() == RunVerdict::Passed`.
-    pub fn ok(&self) -> bool {
-        self.verdict() == RunVerdict::Passed
     }
 
     /// The JSON document `{ok, passes: [{pass, findings, summary}]}`, plus
@@ -162,7 +152,7 @@ impl AnalyzeOutcome {
 /// `specforge.analyze`).
 #[derive(Debug, Clone, PartialEq, Serialize, Shape)]
 pub struct AnalyzeDocument {
-    /// The run's verdict is `Passed`.
+    /// The run's verdict: no finding is an error ([`AnalyzeOutcome::ok`]).
     pub ok: bool,
     pub passes: Vec<PassDocument>,
     /// Stray test records; absent when there are none.
@@ -207,9 +197,8 @@ pub fn analyze(
     let graph = view.graph();
     let registries = view.registries();
 
-    // The proof pass runs first: its entailment verdicts feed the coverage
-    // discharge funnel (a proved claim discharges `verify property`
-    // obligations without executable tests).
+    // The proof pass runs first: its proved claims are handed to the
+    // extension passes (`PassContext::proved_claims`).
     let proved = options
         .prove
         .map(|solver| crate::analysis::prove::run(graph, registries.fields(), solver));

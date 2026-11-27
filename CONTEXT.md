@@ -1370,14 +1370,12 @@ Terms the code, the specs and the docs use with one meaning. Architecture decisi
   the severity filter (what is shown, never the verdict)
   (`specforge_ops::analysis::check`). `specforge check` and MCP `specforge.validate` are its adapters; watch and
   the LSP report a compile's diagnostics without a policy (ADR 0018).
-- **Run verdict**: whether an operation that judges the project passed, failed, or could not judge it,
-  computed by the operation (`ok()`, or `verdict()` → `specforge_ops::RunVerdict` where it can be
-  unjudged): check (no error reported), analyze (no error finding, and with a minimum the coverage
-  gate met; unjudged when the gate has no figure), format (every target read and written, nothing
+- **Run verdict**: whether an operation that judges the project passed or failed, computed by the
+  operation (`ok()`): check (no error reported), analyze (no error finding), format (every target read and written, nothing
   left unformatted, every `specforge.json` it read used as written (no E069), and under `--check`
   nothing that would change), migrate (no file failed, the migration not refused, `specforge.json` used as
   written), doctor (no error-level finding: an error the environment reports, E013, a binary that
-  does not match the lock, an unreadable lock). The CLI exits 0, 1 or 2 by it (`specforge_cli::outcome::Exit`, the only value a core
+  does not match the lock, an unreadable lock). The CLI exits 0 or 1 by it (`specforge_cli::outcome::Exit`, the only value a core
   command ends with); MCP returns it as `ok`
   (`specforge.validate`: `_meta["specforge/check"].ok`) and keeps `isError` for refusals and failed runs
   (ADR 0004 D4-a, ADR 0170). A refusal (`OpError`) is not a verdict; a measuring command's (stats, analyze)

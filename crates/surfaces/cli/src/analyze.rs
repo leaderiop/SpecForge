@@ -34,8 +34,9 @@ pub(crate) struct Args {
     #[arg(long, default_value_t = false)]
     strict: bool,
 
-    /// Test-results report for proof-level verdicts (default: the project's
-    /// specforge-report.json, written by `specforge collect`)
+    /// Test-results report for the extension passes and the stray-record
+    /// check (default: the project's specforge-report.json, written by
+    /// `specforge collect`)
     #[arg(long)]
     test_results: Option<PathBuf>,
 
@@ -112,7 +113,7 @@ impl Args {
             OutputFormat::Json => terminal.json(&outcome.document()),
             OutputFormat::Human => human(&outcome, &project, terminal),
         }
-        Exit::of(outcome.verdict())
+        Exit::of_verdict(outcome.ok())
     }
 }
 

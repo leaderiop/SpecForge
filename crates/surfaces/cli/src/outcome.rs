@@ -28,23 +28,15 @@ pub(crate) enum Exit {
     /// 2: the command could not judge the project: the command line was
     /// refused (clap, an extension command's arg rule), or a measuring
     /// command (`stats`, `analyze`) refused, since it cannot read what it
-    /// measures against (its report, its passes).
+    /// measures against (the project; analyze's report and passes too).
     Unjudged,
 }
 
 impl Exit {
-    /// [`Exit::Passed`] when `ok`, else [`Exit::Failed`].
+    /// The exit of an operation's run verdict: [`Exit::Passed`] when `ok`,
+    /// else [`Exit::Failed`].
     pub(crate) const fn of_verdict(ok: bool) -> Self {
-        Self::of(specforge_ops::RunVerdict::of(ok))
-    }
-
-    /// The exit of an operation's run verdict.
-    pub(crate) const fn of(verdict: specforge_ops::RunVerdict) -> Self {
-        match verdict {
-            specforge_ops::RunVerdict::Passed => Self::Passed,
-            specforge_ops::RunVerdict::Failed => Self::Failed,
-            specforge_ops::RunVerdict::Unjudged => Self::Unjudged,
-        }
+        if ok { Self::Passed } else { Self::Failed }
     }
 
     pub(crate) const fn code(self) -> i32 {
@@ -229,7 +221,7 @@ mod tests {
     use super::*;
     use crate::terminal::Facts;
     use specforge_common::codes;
-    use specforge_ops::{RunVerdict, Writes};
+    use specforge_ops::Writes;
 
     #[specforge_test_macros::test(requirement = "FEATURE-006")]
     fn a_refusal_writes_to_the_stream_its_format_names() {
@@ -367,13 +359,6 @@ mod tests {
                 Refusal::measuring(format).report(&terminal, &error).code(),
                 2
             );
-        }
-        for (verdict, code) in [
-            (RunVerdict::Passed, 0),
-            (RunVerdict::Failed, 1),
-            (RunVerdict::Unjudged, 2),
-        ] {
-            assert_eq!(Exit::of(verdict).code(), code);
         }
     }
 }
