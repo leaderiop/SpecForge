@@ -5,10 +5,16 @@
     reason = "a test's unwrap is its assertion: a None or an Err fails the test"
 )]
 
-use specforge_ops::analysis::collect::{collectors, dispatch};
+use std::sync::Arc;
+
+use specforge_effects::testing::MemoryConsent;
+use specforge_effects::{EffectsMode, Ports};
+use specforge_ops::analysis::collect::{Mode, Outcome, Request, RunnerOutput, collect, collectors};
+use specforge_ops::asking::Asking;
+use specforge_ops::testing::ScriptedMachine;
+use specforge_ops::{Caller, Containment};
+use specforge_project::testing::TestProject;
 use specforge_protocol_types::ExtensionDeclaration;
-use specforge_protocol_types::{CollectReportFile, TestStatus};
-use specforge_wasm::CallFailure;
 use specforge_wasm::protocol::load_declaration;
 
 /// A Wasm runtime for a temp project enabling `ext_names`.
@@ -25,89 +31,44 @@ fn load_via_protocol(ext_name: &str) -> ExtensionDeclaration {
     load_declaration(&runtime, ext_name).unwrap().declaration
 }
 
-/// A temp project at `dir` holding `source`, with the real blobs of `@specforge/testing` and `ext`
-/// loaded (the root holds a project: collect refuses a directory that holds none).
-fn project_with(
-    ext: &str,
-    source: &str,
-) -> (tempfile::TempDir, specforge_project::testing::Assembled) {
-    let runtime: specforge_project::SharedRuntime =
-        std::sync::Arc::new(wasm_runtime_for(&["@specforge/testing", ext]));
-    let dir = tempfile::TempDir::new().unwrap();
-    let config = r#"{"name": "shop"}"#;
-    std::fs::write(dir.path().join("specforge.json"), config).unwrap();
-    let project = specforge_project::testing::Assembled::assembling_at(dir.path(), |root| {
-        specforge_project::Environment::assemble(
-            specforge_common::parse_project_config(&root.join("specforge.json"), config),
-            specforge_installed::Installed::unread(root),
-            specforge_project::ExtensionLoad::In {
-                runtime,
-                loaded: specforge_project::Loaded {
-                    enabled: Vec::new(),
-                    declarations: vec![load_via_protocol(ext)],
-                },
-            },
-        )
-    })
-    .source(source);
-    (dir, project)
+/// The `(name, optional)` of every peer `manifest` declares.
+fn peers(manifest: &ExtensionDeclaration) -> Vec<(&str, bool)> {
+    manifest
+        .peers()
+        .iter()
+        .map(|p| (p.name.as_str(), p.optional))
+        .collect()
 }
 
-/// Collect `runner` of `project`, running through `machine`.
-fn run_collect(
-    project: &specforge_project::testing::Assembled,
-    runner: &str,
-    machine: &specforge_ops::testing::ScriptedMachine,
-) -> specforge_ops::analysis::collect::Outcome {
-    use specforge_ops::analysis::collect::{Mode, Request, RunnerOutput, collect};
-    use specforge_ops::testing::Viewed;
-    collect(
-        &project.view(),
-        Request {
-            runner: Some(runner),
-            mode: Mode::Run(RunnerOutput::Discard),
-            announce: &mut |_, _| {},
-            filter: None,
-            caller: specforge_ops::testing::caller(),
-        },
-        machine,
-        &specforge_effects::testing::MemoryConsent::approving_everything(),
-    )
-    .unwrap()
-}
-
-#[specforge_test_macros::test(requirement = "FEATURE-132")]
+#[specforge_test_macros::test(requirement = "FEATURE-128")]
 fn vitest_declares_its_collector() {
-    let manifest = load_via_protocol("@specforge/vitest");
-    assert!(
-        manifest
-            .peers()
-            .iter()
-            .any(|p| p.name == "@specforge/testing" && !p.optional),
-        "testing is a required peer"
+    let manifest = load_via_protocol("@javascript/vitest");
+    assert_eq!(
+        peers(&manifest),
+        [("@code/core", false), ("@javascript/source", false)],
+        "code/core and javascript/source are required peers"
     );
+    assert_eq!(manifest.collectors[0].input_formats, ["junit-xml"]);
     let collectors = collectors(std::slice::from_ref(&manifest));
     assert_eq!(collectors.len(), 1);
     let c = &collectors[0];
-    assert_eq!(c.name, "vitest");
-    assert_eq!(c.export, "collect__vitest");
+    assert_eq!(c.name, "javascript-vitest");
+    assert_eq!(c.export, "collect__javascript_vitest");
     assert_eq!(c.detect, ["vitest.config.*", "vitest.workspace.*"]);
-    assert_eq!(&c.run[..3], ["npx", "--no", "vitest"]);
-    assert!(c.run.iter().any(|a| a == "--outputFile.json={report}"));
-    assert_eq!(c.report.as_deref(), Some(".specforge/reports/vitest.json"));
+    assert_eq!(&c.run[..5], ["npx", "--no", "--", "vitest", "run"]);
+    assert!(c.run.iter().any(|a| a == "--outputFile.junit={report}"));
+    assert_eq!(
+        c.report.as_deref(),
+        Some(".specforge/reports/javascript-vitest.xml")
+    );
 }
 
 #[specforge_test_macros::test(requirement = "FEATURE-004")]
 #[specforge_test_macros::test(requirement = "FEATURE-077")]
 fn node_test_declares_its_collector() {
     let manifest = load_via_protocol("@javascript/node-test");
-    let peers: Vec<(&str, bool)> = manifest
-        .peers()
-        .iter()
-        .map(|p| (p.name.as_str(), p.optional))
-        .collect();
     assert_eq!(
-        peers,
+        peers(&manifest),
         [("@code/core", false)],
         "code/core is a required peer"
     );
@@ -145,255 +106,117 @@ fn node_test_declares_its_collector() {
     );
 }
 
-#[specforge_test_macros::test(requirement = "FEATURE-015")]
-fn cargo_test_declares_its_collector() {
-    let manifest = load_via_protocol("@specforge/cargo-test");
-    assert!(
-        manifest
-            .peers()
-            .iter()
-            .any(|p| p.name == "@specforge/testing" && !p.optional),
-        "testing is a required peer"
+#[specforge_test_macros::test(requirement = "FEATURE-128")]
+fn rust_test_declares_its_collector() {
+    let manifest = load_via_protocol("@rust/test");
+    assert_eq!(
+        peers(&manifest),
+        [("@code/core", false), ("@rust/source", false)],
+        "code/core and rust/source are required peers"
     );
+    assert_eq!(manifest.collectors[0].input_formats, ["junit-xml"]);
     let collectors = collectors(std::slice::from_ref(&manifest));
     assert_eq!(collectors.len(), 1);
     let c = &collectors[0];
-    assert_eq!(c.name, "cargo-test");
-    assert_eq!(c.export, "collect__cargo_test");
+    assert_eq!(c.name, "rust-test");
+    assert_eq!(c.export, "collect__rust_test");
     assert_eq!(c.detect, ["Cargo.toml"]);
-    assert_eq!(c.run, ["cargo", "test", "--workspace", "--no-fail-fast"]);
-    assert_eq!(c.report.as_deref(), Some("target/specforge"));
+    assert_eq!(&c.run[..3], ["cargo-nextest", "nextest", "run"]);
     assert_eq!(
-        c.capture.as_deref(),
-        Some("stdout"),
-        "plain tests only appear in libtest's output"
+        c.report.as_deref(),
+        Some(".specforge/reports/rust-test.xml")
     );
 }
 
-/// The libtest stdout is a copy of `extensions/cargo-test/tests/fixtures/libtest-stdout.txt` beside this test, so no
-/// test reads a retired crate by path; phase 18 re-bases the test on a surviving runner.
-#[specforge_test_macros::test(requirement = "FEATURE-015")]
-fn cargo_test_reports_plain_tests_as_unlinked() {
-    let runtime = wasm_runtime_for(&["@specforge/cargo-test"]);
-    let manifest = load_via_protocol("@specforge/cargo-test");
-    let collector = &collectors(std::slice::from_ref(&manifest))[0];
-    let stdout = include_str!("fixtures/libtest-stdout.txt");
-    let report = CollectReportFile {
-        path: "target/specforge/shop_lib.json".into(),
-        content: r#"{"entries":[{"entity_id":"cart","test_name":"panics",
-            "module_path":"shop_lib::tests","file":"src/lib.rs","status":"passed"}]}"#
-            .into(),
+/// The Rust packs' fixture crate: its test `tests::adds` names the `@gsd/core` requirement `rs_mark_tests`.
+const RUST_FIXTURE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/rust-packs");
+
+/// `@gsd/core` with its peer `@specforge/checks`, and `@rust/test` with the packs whose items it reads.
+const RUST_TEST: [&str; 6] = [
+    "@specforge/checks",
+    "@gsd/core",
+    "@code/core",
+    "@rust/cargo",
+    "@rust/source",
+    "@rust/test",
+];
+
+/// Collect `runner` of `p` in `mode`, the disk lent as the CLI lends it and nothing run, and store its facts as the
+/// surfaces do.
+fn rust_stored(p: &TestProject, runner: &str, mode: Mode) -> Outcome {
+    let compiled = p.compile();
+    let view = specforge_ops::view::ProjectView::of(&compiled);
+    // rust-source's reads go through the host's own reader.
+    let ports = Ports {
+        fs: Arc::new(specforge_fs::LocalFs),
+        ..specforge_effects::testing::ports()
     };
-    let out = dispatch(Some(&runtime), collector, &[report], Some(stdout)).unwrap();
-    assert_eq!(out.entity_results.len(), 1, "the attribute's own result");
-    let unlinked: Vec<(&str, TestStatus)> = out
-        .unlinked
-        .iter()
-        .map(|t| (t.name.as_str(), t.status))
-        .collect();
-    assert_eq!(
-        unlinked,
-        [
-            ("tests::plain_ignored", TestStatus::Skipped),
-            ("tests::slow_one", TestStatus::Skipped),
-            (
-                "tests::add_item::rejects_a_duplicate_item",
-                TestStatus::Passed
+    let consent = MemoryConsent::approving_everything();
+    let containment = Containment::unbounded();
+    let mut outcome = collect(
+        &view,
+        Request {
+            runner: Some(runner),
+            mode,
+            announce: &mut |_, _| panic!("nothing runs"),
+            filter: None,
+            caller: Caller::new(&containment, Asking::Nobody).lending(
+                &ports,
+                &consent,
+                EffectsMode::Online,
             ),
-            ("tests::add_item__rejects_an_empty_name", TestStatus::Passed),
-            ("tests::fails", TestStatus::Failed),
-            ("cart__is_empty_at_first", TestStatus::Passed),
-        ],
-        "doc tests, the attribute's test and replayed failure output are left out"
-    );
-    assert_eq!(
-        out.unlinked[2].path,
-        ["tests", "add_item", "rejects_a_duplicate_item"]
-    );
+        },
+        &ScriptedMachine::new(),
+        &consent,
+    )
+    .map_err(|refusal| format!("{}: {}", refusal.error.code, refusal.error.message))
+    .unwrap();
+    let dry_run = false;
+    specforge_ops::authoring::apply::apply_collected(
+        &view,
+        Vec::new(),
+        std::mem::take(&mut outcome.facts),
+        dry_run,
+        specforge_ops::testing::caller(),
+    )
+    .unwrap();
+    outcome
 }
 
 #[specforge_test_macros::test(requirement = "FEATURE-028")]
 #[specforge_test_macros::test(requirement = "FEATURE-070")]
-fn collect_maps_results_to_the_views_entities() {
-    use specforge_ops::analysis::collect::{Mode, Request, collect};
-    use specforge_ops::view::ProjectView;
-
-    let (dir, project) = project_with("@specforge/cargo-test", "behavior a \"A\" {\n}\n");
-    let report = dir.path().join("target/specforge/shop.json");
-    std::fs::create_dir_all(report.parent().unwrap()).unwrap();
-    std::fs::write(
-        &report,
-        r#"{"entries":[
-            {"entity_id":"a","test_name":"proves_a","module_path":"shop::tests","file":"src/lib.rs","status":"passed"},
-            {"entity_id":"zz","test_name":"proves_zz","module_path":"shop::tests","file":"src/lib.rs","status":"passed"}
-        ]}"#,
-    )
-    .unwrap();
-    let view = ProjectView::of(project.compiled());
-
-    let reports = [report];
-    let outcome = collect(
-        &view,
-        Request {
-            runner: Some("cargo-test"),
-            mode: Mode::Reports(&reports),
-            announce: &mut |_, _| panic!("nothing runs when reading reports"),
-            filter: None,
-            caller: specforge_ops::testing::caller(),
-        },
-        &specforge_ops::testing::ScriptedMachine::new(),
-        &specforge_effects::testing::MemoryConsent::default(),
-    )
-    .unwrap();
-
-    // Written at the view's root, with the view's entity only.
-    assert_eq!(
-        outcome.report,
-        Some(dir.path().join("specforge-report.json"))
-    );
-    let written: serde_json::Value =
-        serde_json::from_slice(&std::fs::read(outcome.report.as_ref().unwrap()).unwrap()).unwrap();
-    let results: Vec<&str> = written["results"]
-        .as_object()
-        .unwrap()
-        .keys()
-        .map(String::as_str)
-        .collect();
-    assert_eq!(results, ["a"], "{written}");
-    let w115: Vec<&str> = outcome
-        .diagnostics
-        .iter()
-        .filter(|d| d.code == "W115")
-        .map(|d| d.message.as_str())
-        .collect();
-    assert_eq!(w115.len(), 1, "{:?}", outcome.diagnostics);
-    assert!(w115[0].contains("'zz'"), "{}", w115[0]);
-}
-
-#[specforge_test_macros::test(requirement = "FEATURE-015")]
-fn cargo_test_refuses_an_entry_with_an_unknown_status() {
-    let runtime = wasm_runtime_for(&["@specforge/cargo-test"]);
-    let manifest = load_via_protocol("@specforge/cargo-test");
-    let collector = &collectors(std::slice::from_ref(&manifest))[0];
-    let report = CollectReportFile {
-        path: "target/specforge/shop_lib.json".into(),
-        content: r#"{"entries":[{"entity_id":"cart","test_name":"flaky","status":"flaky"}]}"#
-            .into(),
-    };
-    let err = dispatch(Some(&runtime), collector, &[report], None).unwrap_err();
-    assert!(matches!(err.failure, CallFailure::Trapped { .. }), "{err}");
-    assert!(
-        err.to_string().contains("target/specforge/shop_lib.json"),
-        "{err}"
-    );
-}
-
-#[specforge_test_macros::test(requirement = "FEATURE-132")]
-fn vitest_refuses_a_linked_test_with_an_unknown_status() {
-    let runtime = wasm_runtime_for(&["@specforge/vitest"]);
-    let manifest = load_via_protocol("@specforge/vitest");
-    let collector = &collectors(std::slice::from_ref(&manifest))[0];
-    let report = CollectReportFile {
-        path: ".specforge/reports/vitest.json".into(),
-        content: r#"{"testResults":[{"assertionResults":[{"fullName":"t","status":"flaky",
-            "meta":{"specforge":{"behavior":"a"}}}]}]}"#
-            .into(),
-    };
-    let err = dispatch(Some(&runtime), collector, &[report], None).unwrap_err();
-    assert!(matches!(err.failure, CallFailure::Trapped { .. }), "{err}");
-    let shown = err.to_string();
-    assert!(
-        shown.contains("test 't'") && shown.contains("'flaky'"),
-        "{shown}"
-    );
-}
-
-const LOGIN: &str = "behavior login \"Login\" {\n  verify unit \"accepts valid credentials\"\n}\n";
-
 #[specforge_test_macros::test(requirement = "FEATURE-128")]
-fn collect_links_plain_tests_by_naming_convention() {
-    use specforge_ops::testing::{ScriptedMachine, ScriptedRun};
-    let (dir, project) = project_with("@specforge/cargo-test", LOGIN);
-    // Plain `#[test]` functions print libtest's lines and write no report.
-    let machine = ScriptedMachine::new().answering(ScriptedRun {
-        stdout: Some(
-            "running 3 tests\n\
-                 test tests::login__accepts_valid_credentials ... ok\n\
-                 test login::rejects_a_locked_account ... FAILED\n\
-                 test tests::unrelated ... ok\n"
-                .to_string(),
-        ),
-        exit_code: Some(101),
-        ..ScriptedRun::default()
-    });
-
-    let outcome = run_collect(&project, "cargo-test", &machine);
-
+fn collect_maps_results_to_the_views_entities() {
+    let p = TestProject::copy_of(RUST_FIXTURE).enabling(&RUST_TEST);
+    // The packages and items rust-test reads, recorded first, as a collect of every detected collector records them.
+    for producer in ["rust-cargo", "rust-source"] {
+        rust_stored(&p, producer, Mode::Run(RunnerOutput::Discard));
+    }
+    // nextest's recorded JUnit report of the fixture, given as the report: nothing runs.
+    let reports = [p.root().join("junit.xml")];
+    let outcome = rust_stored(&p, "rust-test", Mode::Reports(&reports));
     let runner = &outcome.runners[0];
+    assert_eq!((runner.name.as_str(), runner.ran), ("rust-test", false));
+    assert_eq!(runner.files, 1, "{outcome:?}");
+
+    let compiled = p.compile();
+    let view = specforge_ops::view::ProjectView::of(&compiled);
+    let (found, _) = specforge_ops::read::navigate::anchors_of_entity(&view, "rs_mark_tests")
+        .unwrap()
+        .into_value_and_notices();
+    let rows: Vec<(&str, &str, &str)> = found
+        .implementations
+        .iter()
+        .map(|a| (a.fact_id.as_str(), a.collector.as_str(), a.via.as_str()))
+        .collect();
     assert_eq!(
-        (
-            runner.stats.passed,
-            runner.stats.failed,
-            runner.stats.skipped
-        ),
-        (1, 1, 0)
+        rows,
+        [
+            ("rust:adder#tests::adds", "rust-test", "test.names"),
+            ("rust:adder::tests::adds", "rust-source", "item.names"),
+        ],
+        "the report's test maps to the requirement its attribute names"
     );
-    assert_eq!((runner.files, runner.by_convention), (0, 2));
-    let report: serde_json::Value =
-        serde_json::from_slice(&std::fs::read(dir.path().join("specforge-report.json")).unwrap())
-            .unwrap();
-    let tests = &report["results"]["login"]["tests"];
-    assert_eq!(tests[0]["name"], "tests::login__accepts_valid_credentials");
-    assert_eq!(tests[0]["verify"], "accepts valid credentials");
-    assert_eq!(tests[0]["status"], "passed");
-    assert_eq!(tests[1]["name"], "login::rejects_a_locked_account");
-    assert!(tests[1]["verify"].is_null(), "not an obligation of login");
-    assert_eq!(tests[1]["status"], "failed");
-    assert!(
-        dir.path()
-            .join("target/specforge/cargo-test.stdout.txt")
-            .exists()
-    );
-}
-
-#[specforge_test_macros::test(requirement = "FEATURE-132")]
-fn vitest_runs_with_the_report_path_and_maps_linked_tests() {
-    use specforge_ops::testing::{ScriptedMachine, ScriptedRun};
-    let (dir, project) = project_with("@specforge/vitest", LOGIN);
-    let machine = ScriptedMachine::new()
-        .answering(ScriptedRun {
-            files: vec![(
-                "".into(),
-                r#"{"testResults":[{"assertionResults":[
-                    {"fullName":"login accepts valid credentials","status":"passed","duration":3,
-                     "meta":{"specforge":{"behavior":"login","verify":"accepts valid credentials"}}},
-                    {"fullName":"unlinked","status":"passed","meta":{}}]}]}"#
-                    .to_string(),
-            )],
-            exit_code: Some(0),
-            ..ScriptedRun::default()
-        });
-
-    let outcome = run_collect(&project, "vitest", &machine);
-
-    let argv = &machine.runs()[0].argv;
-    assert_eq!(
-        argv[..4],
-        ["npx", "--no", "vitest", "run"],
-        "never downloads vitest: {argv:?}"
-    );
-    let report_at = dir.path().join(".specforge/reports/vitest.json");
-    assert!(
-        argv.contains(&format!("--outputFile.json={}", report_at.display())),
-        "the report path is expanded: {argv:?}"
-    );
-    assert_eq!(outcome.runners[0].stats.passed, 1);
-    let report: serde_json::Value =
-        serde_json::from_slice(&std::fs::read(dir.path().join("specforge-report.json")).unwrap())
-            .unwrap();
-    let test = &report["results"]["login"]["tests"][0];
-    assert_eq!(test["verify"], "accepts valid credentials");
-    assert_eq!(test["runner"], "vitest");
 }
 
 /// `@javascript/node-test` and its required peer `@code/core`, whose kinds it writes.
@@ -440,9 +263,8 @@ fn node_project(extensions: &[&str]) -> specforge_project::testing::TestProject 
 fn collect_stored(
     p: &specforge_project::testing::TestProject,
     runner: Option<&str>,
-    machine: &specforge_ops::testing::ScriptedMachine,
-) -> specforge_ops::analysis::collect::Outcome {
-    use specforge_ops::analysis::collect::{Mode, Request, RunnerOutput, collect};
+    machine: &ScriptedMachine,
+) -> Outcome {
     let compiled = p.compile();
     let view = specforge_ops::view::ProjectView::of(&compiled);
     let mut outcome = collect(
@@ -580,16 +402,24 @@ fn node_tests_become_facts_named_after_their_package() {
 #[specforge_test_macros::test(requirement = "FEATURE-077")]
 fn a_package_json_selects_node_test_among_several_collectors() {
     let p = node_project(&[
-        "@specforge/testing",
-        "@specforge/vitest",
         "@code/core",
+        "@javascript/source",
+        "@javascript/vitest",
         "@javascript/node-test",
     ]);
     let machine = node_run(tasks_xml(p.root(), &TASKS.map(|t| (t, false))), 0);
 
     let outcome = collect_stored(&p, None, &machine);
 
-    let ran: Vec<&str> = outcome.runners.iter().map(|r| r.name.as_str()).collect();
+    // javascript-source is detected by the package.json too and runs no command; javascript-vitest has no config.
+    let selected: Vec<&str> = outcome.runners.iter().map(|r| r.name.as_str()).collect();
+    assert_eq!(selected, ["javascript-source", "node-test"]);
+    let ran: Vec<&str> = outcome
+        .runners
+        .iter()
+        .filter(|r| r.ran)
+        .map(|r| r.name.as_str())
+        .collect();
     assert_eq!(ran, ["node-test"]);
     assert_eq!(machine.runs().len(), 1);
     assert_eq!(machine.runs()[0].argv[0], "node");
