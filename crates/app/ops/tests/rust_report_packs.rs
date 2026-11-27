@@ -20,10 +20,11 @@ use specforge_ops::{Caller, Containment};
 use specforge_project::testing::TestProject;
 use specforge_protocol_types::Fact;
 
-/// The five report packs, the packs whose facts they read, and `@specforge/software`, whose behaviors the fixture's
-/// tests name.
-const PACKS: [&str; 9] = [
-    "@specforge/software",
+/// The five report packs, the packs whose facts they read, and `@gsd/core`, whose requirement the fixture's test
+/// names, with its peer `@specforge/checks`.
+const PACKS: [&str; 10] = [
+    "@specforge/checks",
+    "@gsd/core",
     "@code/core",
     "@rust/cargo",
     "@rust/source",

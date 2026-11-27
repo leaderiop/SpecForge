@@ -10,7 +10,7 @@ mod tests {
     use super::add;
     use specforge_test::prelude::*;
 
-    #[specforge_test(behavior = "rs_mark_tests")]
+    #[specforge_test(requirement = "rs_mark_tests")]
     fn adds() {
         assert_eq!(add(1, 2), 3);
     }

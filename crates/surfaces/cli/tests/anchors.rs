@@ -1,6 +1,6 @@
 //! `specforge anchors <ENTITY> | --file <PATH>`: the anchors read view (ADR 0349) on the command line, the documents
 //! `specforge.find_implementation` and `specforge.find_spec_for_source` reply, over a project with a hand-written
-//! `rust-source` store whose item `rust:anc::alpha` names `behavior alpha`.
+//! `rust-source` store whose item `rust:anc::alpha` names `requirement alpha`.
 
 use serde_json::{Value, json};
 use specforge_project::testing::{WORKTREE, item, naming, stored_with};
@@ -10,17 +10,23 @@ use crate::support::{Cli, TestProject};
 
 const SOURCE: &str = "pub fn alpha() {}\npub fn beta() {}\n";
 
-/// A project enabling `@code/core`, `behavior alpha` and `behavior beta`, `src/lib.rs` as collected: its digest in
-/// the store.
+/// A project enabling `@gsd/core` and `@code/core`, `requirement alpha` and `requirement beta` in a phase, `src/lib.rs`
+/// as collected: its digest in the store.
 fn anchored() -> TestProject {
     let project = TestProject::new()
         .file(
             "specforge.json",
-            r#"{"name":"anc","spec_root":"spec","extensions":["@specforge/software","@code/core"]}"#,
+            r#"{"name":"anc","spec_root":"spec","extensions":["@specforge/checks","@gsd/core","@code/core"]}"#,
         )
         .file(
             "spec/main.spec",
-            "behavior alpha \"Alpha\" {\n  contract \"c\"\n}\n\nbehavior beta \"Beta\" {\n  contract \"c\"\n}\n",
+            concat!(
+                "requirement alpha \"Alpha\" {\n  text \"a\"\n  category \"Core\"\n  tier v1\n}\n\n",
+                "requirement beta \"Beta\" {\n  text \"b\"\n  category \"Core\"\n  tier v1\n}\n\n",
+                "milestone v1 \"First\" {\n  goal \"g\"\n}\n\n",
+                "phase 01 \"One\" {\n  milestone v1\n  slug \"one\"\n  goal \"g\"\n  requirements [alpha, beta]\n",
+                "  success_criteria [\"s1\", \"s2\"]\n}\n",
+            ),
         )
         .file("src/lib.rs", SOURCE);
     let sources = [(
@@ -112,7 +118,7 @@ fn anchors_of_a_file_are_find_spec_for_sources_rows() {
     let human = cli.run(&["anchors", "--file", "src/lib.rs"]);
     assert_eq!(
         human.stdout,
-        "src/lib.rs:1-1  function rust:anc::alpha  via item.names  [behavior alpha]\n"
+        "src/lib.rs:1-1  function rust:anc::alpha  via item.names  [requirement alpha]\n"
     );
 
     // An edit since the collect: the rows stay, W198 on stderr.
@@ -144,7 +150,8 @@ fn anchors_answers_a_collected_rust_item() {
     // files through the host's reader; no command runs.
     let fixture = specforge_repo_root::repo_root().join("crates/app/ops/tests/fixtures/rust-packs");
     let packs = [
-        "@specforge/software",
+        "@specforge/checks",
+        "@gsd/core",
         "@code/core",
         "@rust/cargo",
         "@rust/source",
@@ -179,6 +186,6 @@ fn anchors_answers_a_collected_rust_item() {
     let file = cli.run(&["anchors", "--file", "src/lib.rs"]);
     assert_eq!(
         file.stdout,
-        "src/lib.rs:14-16  function rust:adder::tests::adds  via item.names  [behavior rs_mark_tests]\n"
+        "src/lib.rs:14-16  function rust:adder::tests::adds  via item.names  [requirement rs_mark_tests]\n"
     );
 }

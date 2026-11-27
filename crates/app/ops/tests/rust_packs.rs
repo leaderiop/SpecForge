@@ -8,6 +8,7 @@
 
 use std::sync::Arc;
 
+use specforge_common::Severity;
 use specforge_effects::testing::MemoryConsent;
 use specforge_effects::{EffectsMode, Ports};
 use specforge_ops::analysis::collect::{Mode, Outcome, Request, RunnerOutput, collect};
@@ -18,11 +19,12 @@ use specforge_project::harness::{Ledger, Line};
 use specforge_project::testing::TestProject;
 use specforge_protocol_types::Fact;
 
-/// The Rust packs, without `@specforge/software`.
+/// The Rust packs alone, declaring no kind of the fixture's spec.
 const RUST_PACKS: [&str; 4] = ["@code/core", "@rust/cargo", "@rust/source", "@rust/test"];
-/// The Rust packs and `@specforge/software`, whose behaviors the fixture's tests name.
-const PACKS: [&str; 5] = [
-    "@specforge/software",
+/// The Rust packs, `@gsd/core`, whose requirement the fixture's test names, and its peer `@specforge/checks`.
+const PACKS: [&str; 6] = [
+    "@specforge/checks",
+    "@gsd/core",
     RUST_PACKS[0],
     RUST_PACKS[1],
     RUST_PACKS[2],
@@ -339,10 +341,19 @@ fn stored(p: &TestProject) {
 }
 
 #[specforge_test_macros::test(requirement = "FEATURE-069")]
-fn a_test_naming_a_behavior_is_its_anchor() {
+fn a_test_naming_a_requirement_is_its_anchor() {
     let p = fixture();
     let anchors = |p: &TestProject| {
         let compiled = p.compile();
+        let loud: Vec<_> = compiled
+            .diagnostics()
+            .into_iter()
+            .filter(|d| matches!(d.severity, Severity::Error | Severity::Warning))
+            .collect();
+        assert!(
+            loud.is_empty(),
+            "the requirement is typed and clean: {loud:?}"
+        );
         let view = specforge_ops::view::ProjectView::of(&compiled);
         let (found, notices) =
             specforge_ops::read::navigate::anchors_of_entity(&view, "rs_mark_tests")
@@ -356,7 +367,7 @@ fn a_test_naming_a_behavior_is_its_anchor() {
     assert_eq!((found.count, codes), (0, vec!["I212".to_string()]));
 
     stored(&p);
-    // `tests::adds` names `rs_mark_tests`: the edge of its item fact and of its test fact to the behavior are its
+    // `tests::adds` names `rs_mark_tests`: the edge of its item fact and of its test fact to the requirement are its
     // anchors, both at the test fn. The file is as the collect read it: no W198.
     let (found, codes) = anchors(&p);
     assert_eq!(codes, Vec::<String>::new());
@@ -557,7 +568,8 @@ const ITEMS: [&str; 10] = [
 #[specforge_test_macros::test(requirement = "FEATURE-002")]
 #[specforge_test_macros::test(requirement = "FEATURE-113")]
 fn the_source_guest_maps_the_fixture_within_its_fuel() {
-    // Without `@specforge/software`, whose `describe` costs more than the collect: its behavior is E024, not E028.
+    // The Rust packs alone, the fuel bounding their calls: the fixture's spec entities, of no declared kind, are E024,
+    // not E028.
     let p = TestProject::copy_of(FIXTURE)
         .enabling(&RUST_PACKS)
         .within_work(FUEL);

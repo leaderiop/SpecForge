@@ -136,7 +136,8 @@ fn find_implementation_says_when_nothing_was_collected() {
 fn collected_crate() -> (TestProject, specforge_mcp::McpServer) {
     let fixture = specforge_repo_root::repo_root().join("crates/app/ops/tests/fixtures/rust-packs");
     let project = TestProject::copy_of(fixture).enabling(&[
-        "@specforge/software",
+        "@specforge/checks",
+        "@gsd/core",
         "@code/core",
         "@rust/cargo",
         "@rust/source",
@@ -158,7 +159,7 @@ fn find_implementation_answers_a_collected_rust_item() {
         json!({"entity_id": "rs_mark_tests"}),
     );
     let found: Value = serde_json::from_str(&tool_text(&reply)).unwrap();
-    // `tests::adds` in `src/lib.rs`, its `#[specforge_test(behavior = "rs_mark_tests")]` at line 14.
+    // `tests::adds` in `src/lib.rs`, its `#[specforge_test(requirement = "rs_mark_tests")]` at line 14.
     assert_eq!(
         found["implementations"],
         json!([{"fact_id": "rust:adder::tests::adds", "file": "src/lib.rs", "line": 14, "end_line": 16,
