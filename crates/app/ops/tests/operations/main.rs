@@ -48,8 +48,6 @@ mod field_types;
 mod finder_references;
 mod fix_edits;
 mod fixes;
-mod formal_coverage;
-mod formal_diagnostics;
 mod format;
 mod gates;
 mod graph_edges;

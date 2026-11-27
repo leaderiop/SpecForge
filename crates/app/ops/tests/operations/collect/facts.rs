@@ -538,8 +538,8 @@ fn a_pass_is_sent_each_unheld_reference() {
     );
 }
 
-/// A feature whose `owner` is a URL the `url` checker reads and whose `refs` name `here.md`, which `file` finds: the
-/// builtin `@specforge/checks` beside `@specforge/product`, the head commit `SHA`.
+/// A milestone whose `goal` is a URL the `url` checker reads and whose `target_features` name `here.md`, which `file`
+/// finds: the builtin `@specforge/checks` beside `@gsd/core`, the head commit `SHA`.
 fn checked_project(publish: bool) -> (TestProject, specforge_project::CompiledProject) {
     let project = TestProject::new()
         .config(move |c| {
@@ -547,16 +547,16 @@ fn checked_project(publish: bool) -> (TestProject, specforge_project::CompiledPr
             c["checks"] = json!({
                 "publish": publish,
                 "fields": {
-                    "feature.owner": ["@specforge/checks:url"],
-                    "feature.refs": ["@specforge/checks:file"]
+                    "milestone.goal": ["@specforge/checks:url"],
+                    "milestone.target_features": ["@specforge/checks:file"]
                 }
             });
         })
-        .enabling(&["@specforge/product", "@specforge/checks"])
+        .enabling(&["@gsd/core", "@specforge/checks"])
         .file("here.md", "here")
         .file(
             "a.spec",
-            "feature f \"F\" {\n  status planned\n  problem \"p\"\n  solution \"s\"\n  owner \"https://a.example/\"\n  refs [\"here.md\"]\n}\n",
+            "milestone m \"M\" {\n  goal \"https://a.example/\"\n  target_features [\"here.md\"]\n}\n",
         );
     let git: SharedGit = Arc::new(FakeGit::repo(project.root(), SHA, Vec::new()));
     let compiled = project.compile_with(specforge_project::testing::component_runtime(), Some(git));
@@ -605,7 +605,10 @@ fn checks_collect_runner_checks_stores_check_outcome_facts() {
     };
     let file = of("@specforge/checks:file");
     assert_eq!(file["kind"], "check_outcome");
-    assert_eq!(file["id"], "check:f/refs#0@@specforge/checks:file");
+    assert_eq!(
+        file["id"],
+        "check:m/target_features#0@@specforge/checks:file"
+    );
     assert_eq!(file["fields"]["status"], "passed");
     // Not approved to reach the network here: not performed, so skipped.
     assert_eq!(of("@specforge/checks:url")["fields"]["status"], "skipped");
