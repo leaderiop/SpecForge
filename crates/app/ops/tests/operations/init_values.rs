@@ -17,8 +17,8 @@ fn init_writes_any_version_as_the_one_string_its_starter_reads_back() {
     let runtime = specforge_project::testing::component_runtime();
     let sets: [Vec<String>; 3] = [
         vec![],
-        vec!["@specforge/software".to_string()],
-        vec!["@specforge/product".to_string()],
+        vec!["@code/core".to_string()],
+        vec!["@gsd/core".to_string(), "@specforge/checks".to_string()],
     ];
     let mut n = 0;
     for extensions in &sets {
