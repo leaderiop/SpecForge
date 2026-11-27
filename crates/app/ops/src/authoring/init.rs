@@ -213,6 +213,7 @@ pub fn init(req: &Request, runtime: &dyn WasmRuntime) -> Result<Outcome, Refusal
     // the rest (ADR 0349, ADR 0394 D10).
     let about = |error: OpError| error.about(InitField::Extensions);
     let mut asked = req.extensions.to_vec();
+    // The caller's bound narrowed to the directory: the runner probes and the starter's formatting read through it.
     let containment = req.caller.containment().narrowed(req.dir);
     for pack in detected_packs(req.dir)
         .into_iter()
@@ -312,12 +313,7 @@ pub fn init(req: &Request, runtime: &dyn WasmRuntime) -> Result<Outcome, Refusal
     // Whatever the extensions contribute, the file is written as the
     // formatter writes it, so `specforge format --check` accepts it, with the
     // configuration init's bound reads (ADR 0169) and the field forms of the build above.
-    let starter = canonical(
-        &starter,
-        req.dir,
-        &req.caller.containment().narrowed(req.dir).disk(),
-        build.field_forms(),
-    );
+    let starter = canonical(&starter, req.dir, &containment.disk(), build.field_forms());
     // What `check` starts with, asked before anything is written (ADR 0226): a template's text is the
     // extension's, so a starter that does not parse is refused about the extensions.
     let parsed = specforge_parser::parse(&starter, &starter_file);
