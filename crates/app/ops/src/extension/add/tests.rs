@@ -82,12 +82,25 @@ fn several(
     }
 }
 
-/// `runtime()`, also serving the builtin `@specforge/product`.
-fn runtime_with_product() -> InProcessRuntime {
+/// `runtime()`, also serving the builtin `@gsd/core` and its required peer `@specforge/checks`
+/// as their pinned handshakes declare them (`@gsd/core`'s optional peer `@code/core` is not
+/// served: an add never enables an optional peer).
+fn runtime_with_gsd_core() -> InProcessRuntime {
     serving_builtin(
-        runtime(),
-        "@specforge/product",
-        declaring("@specforge/product", "1.0.0", &[]),
+        serving_builtin(
+            runtime(),
+            "@gsd/core",
+            declaring(
+                "@gsd/core",
+                "1.1.0",
+                &[
+                    ("@code/core", "^1.0", true),
+                    ("@specforge/checks", "^1.0", false),
+                ],
+            ),
+        ),
+        "@specforge/checks",
+        declaring("@specforge/checks", "1.0.0", &[]),
     )
 }
 

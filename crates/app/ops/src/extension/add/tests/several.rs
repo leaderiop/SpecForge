@@ -18,7 +18,7 @@ fn several_specifiers_are_added_as_one_change() {
     let dir = project_with(EMPTY_PROJECT);
     let (_files, wasm) = greet_file();
     let shown = wasm.display().to_string();
-    let extensions = vec!["@specforge/product".to_string(), shown.clone()];
+    let extensions = vec!["@gsd/core".to_string(), shown.clone()];
 
     let added = add(
         &several(
@@ -27,19 +27,19 @@ fn several_specifiers_are_added_as_one_change() {
             false,
         ),
         &crate::registry::Unconfigured("add"),
-        &runtime_with_product(),
+        &runtime_with_gsd_core(),
     )
     .unwrap();
 
     let specifiers: Vec<&str> = added.added.iter().map(|a| a.specifier.as_str()).collect();
-    assert_eq!(specifiers, ["@specforge/product", shown.as_str()]);
+    assert_eq!(specifiers, ["@gsd/core", shown.as_str()]);
     let outcomes = outcomes(&added);
     assert_eq!(
         outcomes[0],
         AddOutcome::Builtin {
-            name: "@specforge/product",
+            name: "@gsd/core",
             changed: true,
-            peers_enabled: Vec::new(),
+            peers_enabled: vec!["@specforge/checks"],
         }
     );
     assert!(
@@ -58,9 +58,9 @@ fn several_specifiers_are_added_as_one_change() {
         specforge_common::read_project_config(dir.path())
             .config
             .extensions,
-        ["@specforge/product", "@sdk/greet"]
+        ["@specforge/checks", "@gsd/core", "@sdk/greet"]
     );
-    assert_eq!(added.extensions_enabled, 2);
+    assert_eq!(added.extensions_enabled, 3);
 }
 
 #[specforge_test(requirement = "FEATURE-106")]
@@ -73,7 +73,7 @@ fn a_refused_specifier_writes_nothing_and_is_named() {
 
     for extensions in [
         vec![
-            Source::builtin("@specforge/product").into(),
+            Source::builtin("@gsd/core").into(),
             Source::Local(missing.clone()).into(),
         ],
         vec![
@@ -88,7 +88,7 @@ fn a_refused_specifier_writes_nothing_and_is_named() {
                 false,
             ),
             &crate::registry::Unconfigured("add"),
-            &runtime_with_product(),
+            &runtime_with_gsd_core(),
         )
         .unwrap_err();
 
@@ -241,10 +241,7 @@ fn a_repeated_extension_is_a_duplicate_and_a_different_one_a_conflict() {
 
     // The same builtin twice, by two spellings: enabled once.
     let dir = project_with(EMPTY_PROJECT);
-    let extensions = vec![
-        "@specforge/product".to_string(),
-        "@specforge/product@latest".to_string(),
-    ];
+    let extensions = vec!["@gsd/core".to_string(), "@gsd/core@latest".to_string()];
     let added = add(
         &several(
             &specforge_common::ProjectRoot::of(dir.path()).unwrap(),
@@ -252,14 +249,14 @@ fn a_repeated_extension_is_a_duplicate_and_a_different_one_a_conflict() {
             false,
         ),
         &crate::registry::Unconfigured("add"),
-        &runtime_with_product(),
+        &runtime_with_gsd_core(),
     )
     .unwrap();
     assert_eq!(
         outcomes(&added)[1],
         AddOutcome::Duplicate {
-            name: "@specforge/product".into(),
-            first: "@specforge/product".into(),
+            name: "@gsd/core".into(),
+            first: "@gsd/core".into(),
         }
     );
     assert!(added.added[1].outcome.is_duplicate());
@@ -267,7 +264,7 @@ fn a_repeated_extension_is_a_duplicate_and_a_different_one_a_conflict() {
         specforge_common::read_project_config(dir.path())
             .config
             .extensions,
-        ["@specforge/product"]
+        ["@specforge/checks", "@gsd/core"]
     );
 
     // A registry package resolving to the same version: fetched once.
@@ -339,7 +336,7 @@ fn a_peer_refusal_is_reported_before_a_binary_that_did_not_load() {
     use crate::config::testing::files_under;
     let dir = add_project(Vec::new());
     let needs = dir.path().join("needs.wasm");
-    std::fs::write(&needs, testing::NEEDS_SOFTWARE_9).unwrap();
+    std::fs::write(&needs, testing::NEEDS_CODE_CORE_9).unwrap();
     // `@sdk/greet`'s binary does not declare what its registry published: its load fails.
     let mut published = declaration_of(&greet());
     published.handshake.description = Some("Something else".into());
@@ -355,7 +352,7 @@ fn a_peer_refusal_is_reported_before_a_binary_that_did_not_load() {
                 vec![
                     "@sdk/greet@0.1.0".to_string(),
                     shown.clone(),
-                    "@specforge/software".to_string(),
+                    "@code/core".to_string(),
                 ],
                 false,
             )
@@ -375,9 +372,10 @@ fn a_peer_refusal_is_reported_before_a_binary_that_did_not_load() {
         "{error:?}"
     );
     assert!(
-        error.error.message.ends_with(
-            "requires peer dependency '@specforge/software' ^9.0 but version 1.0.0 is installed"
-        ),
+        error
+            .error
+            .message
+            .ends_with("requires peer dependency '@code/core' ^9.0 but version 1.0.0 is installed"),
         "{error:?}"
     );
     assert_eq!(files_under(dir.path()), before);

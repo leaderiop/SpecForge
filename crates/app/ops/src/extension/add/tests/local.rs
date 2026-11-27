@@ -13,7 +13,7 @@ fn an_unusable_config_is_refused_before_anything_is_installed() {
         let refused = crate::config::refusal(&read.problems[0]);
 
         for source in [
-            Source::builtin("@specforge/product"),
+            Source::builtin("@code/core"),
             // A file that is not there: the config is refused first.
             Source::Local(dir.path().join("missing.wasm")),
             Source::Registry(PackageRef::parse("@acme/tool").unwrap()),
@@ -87,12 +87,9 @@ fn add_refuses_a_binary_that_claims_a_builtins_name() {
     use crate::config::testing::files_under;
     let dir = project_with(EMPTY_PROJECT);
     let file = tempfile::tempdir().unwrap();
-    let wasm = file.path().join("product.wasm");
+    let wasm = file.path().join("code-core.wasm");
     std::fs::write(&wasm, b"\0asm impostor").unwrap();
-    let impostor = runtime().binary(
-        b"\0asm impostor",
-        declaring("@specforge/product", "9.9.9", &[]),
-    );
+    let impostor = runtime().binary(b"\0asm impostor", declaring("@code/core", "9.9.9", &[]));
     let before = files_under(dir.path());
 
     let error = add(
@@ -109,11 +106,11 @@ fn add_refuses_a_binary_that_claims_a_builtins_name() {
     assert_eq!(error.error.kind, OpErrorKind::Conflict);
     assert_eq!(
         error.error.message,
-        "the extension declares the name of the builtin '@specforge/product'"
+        "the extension declares the name of the builtin '@code/core'"
     );
     assert_eq!(
         error.error.suggestion.as_deref(),
-        Some("enable the builtin instead: specforge add @specforge/product")
+        Some("enable the builtin instead: specforge add @code/core")
     );
     assert_eq!(files_under(dir.path()), before);
 }
@@ -338,7 +335,7 @@ fn a_missing_config_is_config_not_found_with_the_hint_to_init() {
     let dir = tempfile::tempdir().unwrap();
     let request = AddRequest {
         root: &specforge_common::ProjectRoot::of(dir.path()).unwrap(),
-        extensions: vec![Source::builtin("@specforge/product").into()],
+        extensions: vec![Source::builtin("@code/core").into()],
         allow_unsigned: false,
         dry_run: false,
         caller: crate::testing::caller(),
@@ -393,8 +390,8 @@ fn an_add_whose_installs_are_all_present_writes_no_lock_and_is_not_bounded_by_it
     let root = specforge_common::ProjectRoot::of(dir.path()).unwrap();
     let runtime = serving_builtin(
         runtime(),
-        "@specforge/product",
-        declaring("@specforge/product", "1.0.0", &[]),
+        "@code/core",
+        declaring("@code/core", "1.0.0", &[]),
     );
     // Installed and enabled first, by an unbounded caller.
     add(
@@ -415,7 +412,7 @@ fn an_add_whose_installs_are_all_present_writes_no_lock_and_is_not_bounded_by_it
         &AddRequest {
             extensions: vec![
                 Source::Local(wasm.clone()).into(),
-                Source::builtin("@specforge/product").into(),
+                Source::builtin("@code/core").into(),
             ],
             caller: crate::testing::bounded(&wide),
             ..local_request(&root, &wasm)

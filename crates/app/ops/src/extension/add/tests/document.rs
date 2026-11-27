@@ -19,12 +19,12 @@ fn add_document_names_what_the_add_did() {
     let cases = [
         (
             AddOutcome::Builtin {
-                name: "@specforge/product",
+                name: "@gsd/core",
                 changed: true,
-                peers_enabled: vec!["@specforge/software"],
+                peers_enabled: vec!["@specforge/checks"],
             },
-            serde_json::json!({"specifier": "s", "action": "enabled", "extension": "@specforge/product",
-                "source": "builtin", "changed": true, "peers_enabled": ["@specforge/software"]}),
+            serde_json::json!({"specifier": "s", "action": "enabled", "extension": "@gsd/core",
+                "source": "builtin", "changed": true, "peers_enabled": ["@specforge/checks"]}),
         ),
         (
             installed_from(Some(Publisher::Unsigned), LockSource::Registry),
@@ -50,12 +50,12 @@ fn add_document_names_what_the_add_did() {
         ),
         (
             AddOutcome::Planned {
-                name: "@specforge/product".into(),
+                name: "@gsd/core".into(),
                 version: None,
                 origin: Origin::Builtin,
-                peers_enabled: vec!["@specforge/software"],
+                peers_enabled: vec!["@specforge/checks"],
             },
-            serde_json::json!({"specifier": "s", "action": "planned", "extension": "@specforge/product", "source": "builtin", "peers_enabled": ["@specforge/software"]}),
+            serde_json::json!({"specifier": "s", "action": "planned", "extension": "@gsd/core", "source": "builtin", "peers_enabled": ["@specforge/checks"]}),
         ),
     ];
     let cases = cases.into_iter().chain([(

@@ -76,17 +76,14 @@ fn an_add_of_a_builtin_over_a_file_entry_declaring_its_name_enables_the_builtin(
     let dir = project_with(r#"{"name":"p","extensions":["./impostor.wasm"]}"#);
     std::fs::write(dir.path().join("impostor.wasm"), b"\0asm impostor").unwrap();
     let runtime = serving_builtin(
-        runtime().binary(
-            b"\0asm impostor",
-            declaring("@specforge/product", "9.9.9", &[]),
-        ),
-        "@specforge/product",
-        declaring("@specforge/product", "1.0.0", &[]),
+        runtime().binary(b"\0asm impostor", declaring("@code/core", "9.9.9", &[])),
+        "@code/core",
+        declaring("@code/core", "1.0.0", &[]),
     );
     let root = specforge_common::ProjectRoot::of(dir.path()).unwrap();
     let request = |dry_run| AddRequest {
         root: &root,
-        extensions: vec![Source::builtin("@specforge/product").into()],
+        extensions: vec![Source::builtin("@code/core").into()],
         allow_unsigned: false,
         dry_run,
         caller: crate::testing::caller(),
@@ -110,7 +107,7 @@ fn an_add_of_a_builtin_over_a_file_entry_declaring_its_name_enables_the_builtin(
     assert_eq!(
         added.added[0].outcome,
         AddOutcome::Builtin {
-            name: "@specforge/product",
+            name: "@code/core",
             changed: true,
             peers_enabled: Vec::new()
         }
@@ -119,7 +116,7 @@ fn an_add_of_a_builtin_over_a_file_entry_declaring_its_name_enables_the_builtin(
         serde_json::from_slice(&std::fs::read(dir.path().join("specforge.json")).unwrap()).unwrap();
     assert_eq!(
         config["extensions"],
-        serde_json::json!(["./impostor.wasm", "@specforge/product"])
+        serde_json::json!(["./impostor.wasm", "@code/core"])
     );
 }
 

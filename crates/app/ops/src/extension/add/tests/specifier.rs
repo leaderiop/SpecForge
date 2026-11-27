@@ -38,8 +38,8 @@ fn a_bare_path_is_a_local_source() {
 #[test]
 fn a_name_file_specifier_is_a_local_path_not_a_builtin() {
     assert_eq!(
-        parse("@specforge/product=./a.wasm").unwrap(),
-        Source::Local("@specforge/product=./a.wasm".into())
+        parse("@gsd/core=./a.wasm").unwrap(),
+        Source::Local("@gsd/core=./a.wasm".into())
     );
 }
 
