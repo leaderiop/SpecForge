@@ -161,12 +161,12 @@ pub fn vocabulary() -> InProcessRuntime {
     })
 }
 
-/// The `extensions` entry that loads [`testing`]: the vocabulary and the enhancement making its ports and types
-/// testable.
+/// The `extensions` entry that loads [`testing`]: the vocabulary and the enhancement making its ports, types and
+/// failure modes testable.
 pub const TESTING: &[&str] = &["@test/vocabulary", "@test/testing"];
 
-/// [`vocabulary`] with `@test/testing` 1.0.0 beside it, which enhances `port` (verify kinds `integration`, `unit`)
-/// and `type` (verify kind `unit`) so they are testable.
+/// [`vocabulary`] with `@test/testing` 1.0.0 beside it, which enhances `port` (verify kinds `integration`, `unit`),
+/// `type` and `failure_mode` (verify kind `unit`) so they are testable.
 pub fn testing() -> InProcessRuntime {
     vocabulary().with(|| {
         let mut c = ContributionsBuilder::new(ExtensionMeta::new("@test/testing", "1.0.0"));
@@ -174,6 +174,9 @@ pub fn testing() -> InProcessRuntime {
             e.verify_kinds(&["integration", "unit"]);
         });
         c.enhance("type", |e| {
+            e.verify_kinds(&["unit"]);
+        });
+        c.enhance("failure_mode", |e| {
             e.verify_kinds(&["unit"]);
         });
         c

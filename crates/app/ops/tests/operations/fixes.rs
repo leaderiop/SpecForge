@@ -1,6 +1,8 @@
 //! The fixes a diagnostic's data or the graph names (`specforge_ops::read::navigate`), over compiled projects.
 
-use crate::navigate::{Compiled, LIMIT, LOGIN, SOFTWARE, at, compile, nav, span};
+use crate::navigate::{Compiled, LIMIT, LOGIN, at, nav, span};
+use crate::view_support::obligation_rules;
+use crate::vocabulary::{compile_on, testing};
 use specforge_common::{Diagnostic, DiagnosticData, SourceSpan, Sym};
 use specforge_extension_sdk::prelude::*;
 use specforge_ops::authoring::fix::{self, Fix, FixKind, FixQuery, FixSource};
@@ -25,18 +27,24 @@ fn titles(fixes: &[Fix]) -> Vec<String> {
     fixes.iter().map(|f| f.title.clone()).collect()
 }
 
-const TESTING: &[&str] = &[
-    "@specforge/software",
-    "@specforge/governance",
-    "@specforge/testing",
-];
+/// The code `@t/obligations`' rule reports, as the project reports it.
+const W904: &str = "t.obligations/W904";
+/// The extensions [`obliged`] enables.
+const OBLIGED: &[&str] = &["@test/vocabulary", "@test/testing", "@t/obligations"];
+
+/// A project of `files` on the vocabulary, its ports, types and failure modes testable, with `@t/obligations`
+/// obliging behaviors and types to declare verify statements (`W904`).
+pub(crate) fn obliged(files: &[(&str, &str)]) -> Compiled {
+    let runtime = testing().with(|| obligation_rules("@test/vocabulary", &["behavior", "type"]));
+    compile_on(runtime, OBLIGED, files)
+}
 const UNTESTED: &str = "behavior first \"First\" {\n  contract \"c\"\n}\n\n\
                         behavior second \"Second\" {\n  contract \"c\"\n  verify unit \"s\"\n}\n";
 
 #[specforge_test(requirement = "FEATURE-008")]
 #[specforge_test(requirement = "FEATURE-024")]
 fn a_verify_stub_is_offered_for_an_entity_without_obligations() {
-    let p = compile(TESTING, &[("flows.spec", UNTESTED)]);
+    let p = obliged(&[("flows.spec", UNTESTED)]);
     let fixes = fixes_of(&p, &FixQuery::default());
     let stubs: Vec<&Fix> = fixes
         .iter()
@@ -64,60 +72,49 @@ fn stubs(fixes: Vec<Fix>) -> Vec<(String, Option<String>)> {
 #[specforge_test(requirement = "FEATURE-008")]
 #[specforge_test(requirement = "FEATURE-024")]
 fn no_verify_stub_for_an_entity_its_structure_exempts() {
-    let p = compile(
-        TESTING,
-        &[(
-            "t.spec",
-            "type Status = open | done\n\ntype Plain \"Plain\" {\n  id string\n}\n",
-        )],
-    );
-    // W004 exempts the union, so its stub would fix nothing (and, with no
+    let p = obliged(&[(
+        "t.spec",
+        "type Status = open | done\n\ntype Plain \"Plain\" {\n  id string\n}\n",
+    )]);
+    // W904 exempts the union, so its stub would fix nothing (and, with no
     // block to hold it, break the file).
     assert_eq!(
         stubs(fixes_of(&p, &FixQuery::default())),
-        [("Plain".to_string(), Some("W004".to_string()))]
+        [("Plain".to_string(), Some(W904.to_string()))]
     );
-    let w004: Vec<String> = p
+    let w904: Vec<String> = p
         .project
         .diagnostics()
         .into_iter()
-        .filter(|d| d.code == "W004")
+        .filter(|d| d.code == W904)
         .map(|d| d.message)
         .collect();
-    assert_eq!(w004.len(), 1, "{w004:?}");
-    assert!(w004[0].contains("'Plain'"), "{w004:?}");
+    assert_eq!(w904.len(), 1, "{w904:?}");
+    assert!(w904[0].contains("'Plain'"), "{w904:?}");
 }
 
 #[specforge_test(requirement = "FEATURE-008")]
 #[specforge_test(requirement = "FEATURE-024")]
 fn a_verify_stub_is_attributed_to_the_rule_that_reports_its_entity() {
-    let extensions = [
-        "@specforge/software",
-        "@specforge/testing",
-        "@specforge/governance",
-    ];
-    let p = compile(
-        &extensions,
-        &[(
-            "a.spec",
-            "behavior first \"First\" {\n  contract \"c\"\n}\n\n\
+    let p = obliged(&[(
+        "a.spec",
+        "behavior first \"First\" {\n  contract \"c\"\n}\n\n\
              failure_mode crash \"Crash\" {\n  cause \"c\"\n}\n",
-        )],
-    );
-    // `first` is reported (W004); a failure mode is testable but no rule
+    )]);
+    // `first` is reported (W904); a failure mode is testable but no rule
     // obliges its kind, so its stub fixes no diagnostic.
     let reported: Vec<String> = p
         .project
         .diagnostics()
         .into_iter()
-        .filter(|d| d.code == "W004")
+        .filter(|d| d.code == W904)
         .map(|d| d.message)
         .collect();
     assert_eq!(reported.len(), 1, "{reported:?}");
     assert_eq!(
         stubs(fixes_of(&p, &FixQuery::default())),
         [
-            ("first".to_string(), Some("W004".to_string())),
+            ("first".to_string(), Some(W904.to_string())),
             ("crash".to_string(), None),
         ]
     );
@@ -199,7 +196,7 @@ fn an_untargeted_obligation_rule_stubs_every_kind_that_accepts_verify() {
 #[specforge_test(requirement = "FEATURE-008")]
 #[specforge_test(requirement = "FEATURE-024")]
 fn the_verify_stub_lands_inside_the_block() {
-    let p = compile(TESTING, &[("flows.spec", UNTESTED)]);
+    let p = obliged(&[("flows.spec", UNTESTED)]);
     let fixes = fixes_of(&p, &FixQuery::default());
     let stub = fixes
         .iter()
@@ -215,7 +212,7 @@ fn the_verify_stub_lands_inside_the_block() {
     );
     // A one-line block becomes the canonical multi-line block, as `specforge link --verify` writes it.
     let one_line = "behavior solo \"S\" { contract \"c\" }\n";
-    let p = compile(TESTING, &[("solo.spec", one_line)]);
+    let p = obliged(&[("solo.spec", one_line)]);
     let stub = fixes_of(&p, &FixQuery::default())
         .into_iter()
         .find(|f| f.source == FixSource::AddVerifyStub)
@@ -283,7 +280,7 @@ fn verifiable_kinds() -> specforge_extension_sdk::prelude::ContributionsBuilder 
 #[specforge_test(requirement = "FEATURE-008")]
 #[specforge_test(requirement = "FEATURE-024")]
 fn the_verify_stub_names_the_entity_and_todo() {
-    let p = compile(TESTING, &[("flows.spec", UNTESTED)]);
+    let p = obliged(&[("flows.spec", UNTESTED)]);
     let stub = fixes_of(&p, &FixQuery::default())
         .into_iter()
         .find(|f| f.source == FixSource::AddVerifyStub)
@@ -294,7 +291,7 @@ fn the_verify_stub_names_the_entity_and_todo() {
 #[specforge_test(requirement = "FEATURE-008")]
 #[specforge_test(requirement = "FEATURE-024")]
 fn the_verify_stub_is_a_quick_fix() {
-    let p = compile(TESTING, &[("flows.spec", UNTESTED)]);
+    let p = obliged(&[("flows.spec", UNTESTED)]);
     let stub = fixes_of(&p, &FixQuery::default())
         .into_iter()
         .find(|f| f.source == FixSource::AddVerifyStub)
@@ -320,7 +317,7 @@ fn the_verify_stub_is_a_quick_fix() {
 #[specforge_test(requirement = "FEATURE-008")]
 #[specforge_test(requirement = "FEATURE-024")]
 fn the_verify_stub_edits_only_the_spec_file() {
-    let p = compile(TESTING, &[("flows.spec", UNTESTED)]);
+    let p = obliged(&[("flows.spec", UNTESTED)]);
     for fix in fixes_of(&p, &FixQuery::default()) {
         for edit in &fix.edits {
             assert_eq!(edit.span.file, "flows.spec", "{fix:?}");
@@ -333,7 +330,7 @@ fn the_verify_stub_edits_only_the_spec_file() {
 fn fixes_are_those_overlapping_the_range() {
     let text = "behavior login \"Login\" {\n  contract \"c\"\n  invariants [sesion_limit]\n}\n\n\
                 behavior logout \"Logout\" {\n  contract \"c\"\n}\n";
-    let p = compile(TESTING, &[("limit.spec", LIMIT), ("login.spec", text)]);
+    let p = obliged(&[("limit.spec", LIMIT), ("login.spec", text)]);
     let at = |start: (usize, usize), end: (usize, usize)| {
         let range = SourceSpan {
             file: Sym::new("login.spec"),
@@ -379,7 +376,7 @@ fn stub_of(p: &Compiled) -> Fix {
 #[specforge_test(requirement = "FEATURE-008")]
 #[specforge_test(requirement = "FEATURE-024")]
 fn the_stub_kind_is_the_fields_target_kind() {
-    let p = compile(TESTING, &[("auth.spec", DANGLING)]);
+    let p = crate::vocabulary::compile(&[("auth.spec", DANGLING)]);
     let stub = stub_of(&p);
     assert_eq!(stub.title, "Create invariant stub for session_limit");
     assert!(
@@ -448,7 +445,7 @@ fn no_stub_without_a_target_kind() {
 #[specforge_test(requirement = "FEATURE-008")]
 #[specforge_test(requirement = "FEATURE-024")]
 fn the_stub_is_appended_to_the_file() {
-    let p = compile(TESTING, &[("auth.spec", DANGLING)]);
+    let p = crate::vocabulary::compile(&[("auth.spec", DANGLING)]);
     let stub = stub_of(&p);
     assert_eq!(stub.edits.len(), 1);
     assert_eq!(
@@ -466,14 +463,14 @@ fn the_stub_is_appended_to_the_file() {
 #[specforge_test(requirement = "FEATURE-008")]
 #[specforge_test(requirement = "FEATURE-024")]
 fn the_stub_is_a_refactoring() {
-    let p = compile(TESTING, &[("auth.spec", DANGLING)]);
+    let p = crate::vocabulary::compile(&[("auth.spec", DANGLING)]);
     assert_eq!(stub_of(&p).kind, FixKind::Refactor);
 }
 
 #[specforge_test(requirement = "FEATURE-008")]
 #[specforge_test(requirement = "FEATURE-024")]
 fn the_stub_is_a_block_with_its_required_fields() {
-    let p = compile(TESTING, &[("auth.spec", DANGLING)]);
+    let p = crate::vocabulary::compile(&[("auth.spec", DANGLING)]);
     let stub = stub_of(&p);
     assert_eq!(
         stub.edits[0].new_text,
@@ -507,7 +504,7 @@ fn unresolved(target: &str, entity: &str, field: &str, close: Option<&str>) -> D
 #[specforge_test(requirement = "FEATURE-008")]
 #[specforge_test(requirement = "FEATURE-024")]
 fn the_stub_reads_target_entity_and_field_from_the_data() {
-    let p = compile(TESTING, &[("auth.spec", DANGLING)]);
+    let p = crate::vocabulary::compile(&[("auth.spec", DANGLING)]);
     let token = span("auth.spec", (2, 15), (2, 28));
     let data = unresolved("session_limit", "login", "invariants", None);
     // Twice: one stub per target.
@@ -532,7 +529,7 @@ fn the_stub_reads_target_entity_and_field_from_the_data() {
 
 #[test]
 fn no_stub_for_a_target_that_exists() {
-    let p = compile(TESTING, &[("auth.spec", DANGLING), ("limit.spec", LIMIT)]);
+    let p = crate::vocabulary::compile(&[("auth.spec", DANGLING), ("limit.spec", LIMIT)]);
     let stale = reworded_e003(
         span("auth.spec", (2, 15), (2, 28)),
         Some(unresolved("session_limit", "login", "invariants", None)),
@@ -570,13 +567,10 @@ fn a_close_match_replaces_the_unresolved_token() {
 #[specforge_test(requirement = "FEATURE-008")]
 #[specforge_test(requirement = "FEATURE-024")]
 fn a_close_match_replaces_the_unresolved_import_inside_its_quotes() {
-    let p = compile(
-        SOFTWARE,
-        &[
-            ("auth.spec", "behavior auth \"A\" {\n  contract \"c\"\n}\n"),
-            ("main.spec", "use \"autth\"\n"),
-        ],
-    );
+    let p = crate::vocabulary::compile(&[
+        ("auth.spec", "behavior auth \"A\" {\n  contract \"c\"\n}\n"),
+        ("main.spec", "use \"autth\"\n"),
+    ]);
     let fixes = fixes_of(
         &p,
         &FixQuery {
