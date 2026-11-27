@@ -3,8 +3,11 @@
 
 use crate::navigate::Compiled;
 use specforge_extension_sdk::prelude::*;
+use specforge_project::SharedRuntime;
 use specforge_project::testing::TestProject;
 use specforge_wasm::testing::InProcessRuntime;
+use std::path::Path;
+use std::sync::Arc;
 
 /// The `extensions` entry that loads [`vocabulary`].
 pub const VOCABULARY: &[&str] = &["@test/vocabulary"];
@@ -13,8 +16,8 @@ const DIRECTION: Vocabulary = Vocabulary::new(&["inbound", "outbound", "bidirect
 const SEVERITY: Vocabulary = Vocabulary::new(&["low", "medium", "high"]);
 const STATUS: Vocabulary = Vocabulary::new(&["proposed", "accepted"]);
 
-/// `@test/vocabulary` 1.0.0, served in process: invariants, behaviors, events, types, ports, failure modes, decisions
-/// and processes.
+/// `@test/vocabulary` 1.0.0, served in process: invariants, behaviors, events, types, ports, failure modes, decisions,
+/// processes and features.
 pub fn vocabulary() -> InProcessRuntime {
     InProcessRuntime::new().with(|| {
         let mut c = ContributionsBuilder::new(ExtensionMeta::new("@test/vocabulary", "1.0.0"));
@@ -73,6 +76,10 @@ pub fn vocabulary() -> InProcessRuntime {
             });
             k.field("abstract", |f| {
                 f.field_type(FieldType::Bool);
+            });
+            k.field("features", |f| {
+                f.field_type(FieldType::ReferenceList)
+                    .target_kind("feature");
             });
         });
         c.kind("Event", |k| {
@@ -148,6 +155,9 @@ pub fn vocabulary() -> InProcessRuntime {
                 f.field_type(FieldType::String).required();
             });
         });
+        c.kind("Feature", |k| {
+            k.keyword("feature");
+        });
         c.kind("Process", |k| {
             k.keyword("process");
             k.field("alphabet", |f| {
@@ -207,6 +217,18 @@ pub fn compile_on(
         _dir: test.into_dir(),
         project,
     }
+}
+
+/// [`vocabulary`], installed into the project at `root` (a directory a test lays out itself, its `specforge.json`
+/// enabling [`VOCABULARY`]): the runtime to compile or migrate it in.
+pub fn served_at(root: &Path) -> SharedRuntime {
+    let runtime = vocabulary();
+    specforge_installed::testing::install_configured(
+        root,
+        &specforge_project::builtins(),
+        &runtime,
+    );
+    Arc::new(runtime)
 }
 
 /// A project of `files` compiled on [`vocabulary`].
