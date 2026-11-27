@@ -1,0 +1,150 @@
+//! The vocabulary the navigation and typed-edit tests write their texts in, declared here as the in-process
+//! extension `@test/vocabulary`: each kind, field and verify kind is one a text of these tests uses.
+
+use crate::navigate::Compiled;
+use specforge_extension_sdk::prelude::*;
+use specforge_project::testing::TestProject;
+use specforge_wasm::testing::InProcessRuntime;
+
+/// The `extensions` entry that loads [`vocabulary`].
+pub const VOCABULARY: &[&str] = &["@test/vocabulary"];
+
+const DIRECTION: Vocabulary = Vocabulary::new(&["inbound", "outbound"]);
+
+/// `@test/vocabulary` 1.0.0, served in process: invariants, behaviors, events, types and ports.
+pub fn vocabulary() -> InProcessRuntime {
+    InProcessRuntime::new().with(|| {
+        let mut c = ContributionsBuilder::new(ExtensionMeta::new("@test/vocabulary", "1.0.0"));
+        c.kind("Invariant", |k| {
+            k.keyword("invariant");
+            k.field("guarantee", |f| {
+                f.field_type(FieldType::String).required().normative();
+            });
+            k.field("expression", |f| {
+                f.field_type(FieldType::String).normative();
+            });
+        });
+        c.kind("Behavior", |k| {
+            k.keyword("behavior")
+                .supports_verify(true)
+                .verify_kinds(&["unit", "integration"]);
+            k.field("contract", |f| {
+                f.field_type(FieldType::String)
+                    .required()
+                    .normative()
+                    .headline();
+            });
+            k.field("invariants", |f| {
+                f.field_type(FieldType::ReferenceList)
+                    .target_kind("invariant");
+            });
+            k.field("types", |f| {
+                f.field_type(FieldType::ReferenceList).target_kind("type");
+            });
+            k.field("produces", |f| {
+                f.field_type(FieldType::ReferenceList).target_kind("event");
+            });
+            k.field("depends_on", |f| {
+                f.field_type(FieldType::ReferenceList)
+                    .target_kind("behavior");
+            });
+            k.field("category", |f| {
+                f.field_type(FieldType::Identifier);
+            });
+            k.field("refs", |f| {
+                f.field_type(FieldType::StringList);
+            });
+            k.field("requires", |f| {
+                f.field_type(FieldType::Block);
+            });
+        });
+        c.kind("Event", |k| {
+            k.keyword("event");
+        });
+        c.kind("Type", |k| {
+            k.keyword("type")
+                .has_body_parser()
+                .open_fields(true)
+                .declares_types();
+            k.field("composed_types", |f| {
+                f.field_type(FieldType::ReferenceList)
+                    .target_kind("type")
+                    .derived_from("type_expressions");
+            });
+        });
+        c.kind("Port", |k| {
+            k.keyword("port").has_body_parser().open_fields(true);
+            k.field("direction", |f| {
+                f.vocabulary(&DIRECTION).required();
+            });
+            k.field("types", |f| {
+                f.field_type(FieldType::ReferenceList)
+                    .target_kind("type")
+                    .derived_from("method_signatures");
+            });
+        });
+        c
+    })
+}
+
+/// A project of `files` enabling `extensions`, compiled on `runtime` alone (it serves every extension enabled).
+pub fn compile_on(
+    runtime: InProcessRuntime,
+    extensions: &[&str],
+    files: &[(&str, &str)],
+) -> Compiled {
+    let test = TestProject::new()
+        .enabling(extensions)
+        .files(files)
+        .serving(runtime);
+    let project = test.compile();
+    let unloaded: Vec<_> = project
+        .diagnostics()
+        .into_iter()
+        .filter(|d| d.code == "I002")
+        .collect();
+    assert!(
+        unloaded.is_empty(),
+        "the extensions did not load: {unloaded:?}"
+    );
+    Compiled {
+        _dir: test.into_dir(),
+        project,
+    }
+}
+
+/// A project of `files` compiled on [`vocabulary`].
+pub fn compile(files: &[(&str, &str)]) -> Compiled {
+    compile_on(vocabulary(), VOCABULARY, files)
+}
+
+#[test]
+fn the_navigation_texts_are_typed_by_the_vocabulary() {
+    let p = crate::navigate::nav();
+    let graph = p.project.graph();
+    assert_eq!(graph.node("session_limit").unwrap().kind.raw, "invariant");
+    assert_eq!(graph.node("login").unwrap().kind.raw, "behavior");
+    let edges: Vec<(&str, &str)> = graph
+        .edges_from("login")
+        .iter()
+        .map(|e| (e.target.as_str(), e.label.as_str()))
+        .collect();
+    assert_eq!(edges, [("session_limit", "invariants")]);
+    let diagnostics = p.project.diagnostics();
+    let unresolved: Vec<&str> = diagnostics
+        .iter()
+        .filter(|d| d.code == "E003")
+        .map(|d| d.message.as_str())
+        .collect();
+    assert_eq!(
+        unresolved,
+        ["unresolved reference 'sesion_limit' in entity 'logout'"],
+        "only the misspelled reference is unresolved"
+    );
+    // Every kind and field the texts write is declared.
+    let untyped: Vec<_> = diagnostics
+        .iter()
+        .filter(|d| d.code == "E024" || d.code == "W020")
+        .collect();
+    assert!(untyped.is_empty(), "{untyped:?}");
+}

@@ -11,10 +11,12 @@ use specforge_project::testing::compile_at;
 use specforge_test::prelude::*;
 use tempfile::TempDir;
 
+use crate::vocabulary;
+
 /// A project of `files` with `extensions`, compiled with its extensions
 /// loaded.
 pub struct Compiled {
-    _dir: TempDir,
+    pub(crate) _dir: TempDir,
     pub project: CompiledProject,
 }
 
@@ -82,7 +84,7 @@ pub const LOGIN: &str = "behavior login \"Login\" {\n  invariants [session_limit
                          behavior logout \"Logout\" {\n  invariants [sesion_limit]\n}\n";
 
 pub fn nav() -> Compiled {
-    compile(SOFTWARE, &[("limit.spec", LIMIT), ("login.spec", LOGIN)])
+    vocabulary::compile(&[("limit.spec", LIMIT), ("login.spec", LOGIN)])
 }
 
 const INCOMING: ReferenceQuery = ReferenceQuery {
@@ -97,17 +99,14 @@ const WITH_DECLARATION: ReferenceQuery = ReferenceQuery {
 
 #[specforge_test(requirement = "FEATURE-046")]
 fn references_are_every_field_that_names_the_entity() {
-    let p = compile(
-        SOFTWARE,
-        &[
-            ("limit.spec", LIMIT),
-            (
-                "login.spec",
-                "behavior login \"Login\" {\n  invariants [session_limit]\n}\n\
+    let p = vocabulary::compile(&[
+        ("limit.spec", LIMIT),
+        (
+            "login.spec",
+            "behavior login \"Login\" {\n  invariants [session_limit]\n}\n\
                  behavior audit \"Audit\" {\n  invariants [session_limit]\n}\n",
-            ),
-        ],
-    );
+        ),
+    ]);
     let refs = p.navigator().references("session_limit", INCOMING).unwrap();
     assert_eq!(
         keys(&refs),
@@ -148,20 +147,17 @@ fn the_declaration_is_left_out_otherwise() {
 
 #[specforge_test(requirement = "FEATURE-046")]
 fn references_come_from_every_file() {
-    let p = compile(
-        SOFTWARE,
-        &[
-            ("limit.spec", LIMIT),
-            (
-                "a.spec",
-                "behavior a_one \"A\" {\n  invariants [session_limit]\n}\n",
-            ),
-            (
-                "b.spec",
-                "behavior b_one \"B\" {\n  invariants [session_limit]\n}\n",
-            ),
-        ],
-    );
+    let p = vocabulary::compile(&[
+        ("limit.spec", LIMIT),
+        (
+            "a.spec",
+            "behavior a_one \"A\" {\n  invariants [session_limit]\n}\n",
+        ),
+        (
+            "b.spec",
+            "behavior b_one \"B\" {\n  invariants [session_limit]\n}\n",
+        ),
+    ]);
     let refs = p
         .navigator()
         .references("session_limit", WITH_DECLARATION)
@@ -208,16 +204,13 @@ fn what_an_entity_refers_to_is_not_a_reference_to_it() {
 
 #[specforge_test(requirement = "FEATURE-046")]
 fn a_reference_is_its_token() {
-    let p = compile(
-        SOFTWARE,
-        &[
-            ("limit.spec", LIMIT),
-            (
-                "login.spec",
-                "behavior login \"session_limit\" {\n  invariants [  session_limit ]\n}\n",
-            ),
-        ],
-    );
+    let p = vocabulary::compile(&[
+        ("limit.spec", LIMIT),
+        (
+            "login.spec",
+            "behavior login \"session_limit\" {\n  invariants [  session_limit ]\n}\n",
+        ),
+    ]);
     let refs = p.navigator().references("session_limit", INCOMING).unwrap();
     assert_eq!(
         keys(&refs),
@@ -256,13 +249,10 @@ fn a_reference_leads_to_its_definition_in_another_file() {
 
 #[specforge_test(requirement = "FEATURE-046")]
 fn the_definition_selects_the_name() {
-    let p = compile(
-        SOFTWARE,
-        &[(
-            "limit.spec",
-            "// a comment naming session_limit\ninvariant   session_limit \"session_limit\" {\n  guarantee \"x\"\n}\n",
-        )],
-    );
+    let p = vocabulary::compile(&[(
+        "limit.spec",
+        "// a comment naming session_limit\ninvariant   session_limit \"session_limit\" {\n  guarantee \"x\"\n}\n",
+    )]);
     let definition = p.navigator().definition("session_limit").unwrap();
     assert_eq!(at(&definition.name), "limit.spec 2:13-2:26");
     assert_eq!(definition.precision, Precision::Token);
@@ -270,15 +260,12 @@ fn the_definition_selects_the_name() {
 
 #[test]
 fn derived_references_are_the_names_in_types_and_signatures() {
-    let p = compile(
-        SOFTWARE,
-        &[(
-            "store.spec",
-            "type Status = open | done\n\
+    let p = vocabulary::compile(&[(
+        "store.spec",
+        "type Status = open | done\n\
              type Task \"T\" {\n  status Status\n  title string\n}\n\
              port store \"Store\" {\n  direction outbound\n  method save(task: Task) -> Status\n}\n",
-        )],
-    );
+    )]);
     let nav = p.navigator();
     assert_eq!(
         keys(&nav.references("Status", INCOMING).unwrap()),
@@ -295,14 +282,11 @@ fn derived_references_are_the_names_in_types_and_signatures() {
 
 #[test]
 fn strings_comments_and_verify_texts_are_not_occurrences() {
-    let p = compile(
-        &[SOFTWARE, &["@specforge/testing"]].concat(),
-        &[(
-            "a.spec",
-            "invariant session_limit \"session_limit cap\" {\n  guarantee \"session_limit is never exceeded\"\n}\n\
+    let p = vocabulary::compile(&[(
+        "a.spec",
+        "invariant session_limit \"session_limit cap\" {\n  guarantee \"session_limit is never exceeded\"\n}\n\
              behavior login \"Login\" {\n  invariants [session_limit]\n  // keeps session_limit\n  verify unit \"login respects session_limit\"\n}\n",
-        )],
-    );
+    )]);
     let refs = p
         .navigator()
         .references("session_limit", WITH_DECLARATION)
@@ -333,7 +317,7 @@ const REFS: &str = concat!(
 #[specforge_test(requirement = "FEATURE-046")]
 fn a_refs_definition_selects_its_scheme_id() {
     // A scheme ref ID is one token (the grammar's `scheme_ref_id`).
-    let p = compile(SOFTWARE, &[("main.spec", REFS)]);
+    let p = vocabulary::compile(&[("main.spec", REFS)]);
     let definition = p.navigator().definition("gh.issue:42").unwrap();
     assert_eq!(definition.precision, Precision::Token);
     assert_eq!(at(&definition.name), "main.spec 1:5-1:16");
@@ -413,10 +397,7 @@ const FIELD_TEXTS: &str = "invariant fast \"Fast\" {\n  guarantee \"responds qui
 
 #[specforge_test(requirement = "FEATURE-064")]
 fn the_field_filter_reads_the_field_text() {
-    let p = compile(
-        &[SOFTWARE, &["@specforge/formal"]].concat(),
-        &[("a.spec", FIELD_TEXTS)],
-    );
+    let p = vocabulary::compile(&[("a.spec", FIELD_TEXTS)]);
     let holding = |field, value| {
         found(
             &p,
@@ -445,7 +426,7 @@ fn the_field_filter_reads_the_field_text() {
 
 #[specforge_test(requirement = "FEATURE-078")]
 fn an_id_prefix_finds_its_entities() {
-    let p = compile(SOFTWARE, &[("users.spec", USERS)]);
+    let p = vocabulary::compile(&[("users.spec", USERS)]);
     let names = |text| found(&p, &EntityQuery::new(text, MatchScope::Names));
     assert_eq!(names("user"), ["user_login", "user_logout"]);
     assert_eq!(names("auth_"), ["auth_token"]);
@@ -453,7 +434,7 @@ fn an_id_prefix_finds_its_entities() {
 
 #[specforge_test(requirement = "FEATURE-078")]
 fn a_title_fragment_finds_its_entity() {
-    let p = compile(SOFTWARE, &[("users.spec", USERS)]);
+    let p = vocabulary::compile(&[("users.spec", USERS)]);
     // "user log" is in the titles ("User Login", "User Logout"), not the ids.
     let matches = find_entities(
         p.project.graph(),
@@ -484,7 +465,7 @@ fn a_misspelled_id_is_found_within_the_threshold() {
     assert_eq!(matches[0].tier, Tier::Fuzzy);
     assert!((matches[0].similarity - 0.874).abs() < 0.001);
     assert!((matches[0].score - 0.6 * matches[0].similarity).abs() < 1e-9);
-    let p = compile(SOFTWARE, &[("users.spec", USERS)]);
+    let p = vocabulary::compile(&[("users.spec", USERS)]);
     assert_eq!(
         found(&p, &EntityQuery::new("user_lgon", MatchScope::Names))[0],
         "user_login"
@@ -493,7 +474,7 @@ fn a_misspelled_id_is_found_within_the_threshold() {
 
 #[specforge_test(requirement = "FEATURE-049")]
 fn completion_suggests_the_matching_ids() {
-    let p = compile(SOFTWARE, &[("users.spec", USERS)]);
+    let p = vocabulary::compile(&[("users.spec", USERS)]);
     assert_eq!(
         found(&p, &EntityQuery::new("user", MatchScope::Names)),
         ["user_login", "user_logout"]
@@ -502,7 +483,7 @@ fn completion_suggests_the_matching_ids() {
 
 #[specforge_test(requirement = "FEATURE-049")]
 fn completion_keeps_the_fields_target_kind() {
-    let p = compile(SOFTWARE, &[("limit.spec", LIMIT), ("users.spec", USERS)]);
+    let p = vocabulary::compile(&[("limit.spec", LIMIT), ("users.spec", USERS)]);
     // What the LSP reads for a cursor inside `invariants [`.
     let target = p
         .project
@@ -511,7 +492,7 @@ fn completion_keeps_the_fields_target_kind() {
         .fields()
         .get("behavior", "invariants")
         .and_then(|f| f.declared().target_kind.clone())
-        .expect("@specforge/software's invariants field targets a kind");
+        .expect("the invariants field targets a kind");
     let kinds = [target.as_str()];
     let query = EntityQuery {
         kinds: &kinds,
@@ -522,7 +503,7 @@ fn completion_keeps_the_fields_target_kind() {
 
 #[specforge_test(requirement = "FEATURE-049")]
 fn completion_without_a_target_kind_suggests_every_id() {
-    let p = compile(SOFTWARE, &[("limit.spec", LIMIT), ("users.spec", USERS)]);
+    let p = vocabulary::compile(&[("limit.spec", LIMIT), ("users.spec", USERS)]);
     assert_eq!(
         found(&p, &EntityQuery::new("", MatchScope::Names)),
         ["auth_token", "session_limit", "user_login", "user_logout"]
@@ -531,17 +512,14 @@ fn completion_without_a_target_kind_suggests_every_id() {
 
 #[test]
 fn tiers_rank_exact_prefix_substring_field_text_then_fuzzy() {
-    let p = compile(
-        SOFTWARE,
-        &[(
-            "a.spec",
-            "behavior login \"Sign in\" {\n  contract \"x\"\n}\n\
+    let p = vocabulary::compile(&[(
+        "a.spec",
+        "behavior login \"Sign in\" {\n  contract \"x\"\n}\n\
              behavior login_flow \"Flow\" {\n  contract \"x\"\n}\n\
              behavior user_login \"U\" {\n  contract \"x\"\n}\n\
              behavior audit \"Audit\" {\n  contract \"records each login\"\n}\n\
              behavior logn \"Typo\" {\n  contract \"x\"\n}\n",
-        )],
-    );
+    )]);
     let all = find_entities(
         p.project.graph(),
         &EntityQuery::new("LOGIN", MatchScope::NamesAndText),
@@ -612,13 +590,10 @@ pub fn span(file: &str, (sl, sc): (usize, usize), (el, ec): (usize, usize)) -> S
 
 #[test]
 fn a_diagnostic_is_about_what_its_data_names() {
-    let p = compile(
-        SOFTWARE,
-        &[(
-            "a.spec",
-            "behavior alpha \"A\" {\n  contract \"x\"\n}\nbehavior beta \"B\" {\n  contract \"x\"\n}\n",
-        )],
-    );
+    let p = vocabulary::compile(&[(
+        "a.spec",
+        "behavior alpha \"A\" {\n  contract \"x\"\n}\nbehavior beta \"B\" {\n  contract \"x\"\n}\n",
+    )]);
     let graph = p.project.graph();
     let cycle = Diagnostic::new(specforge_common::codes::W061, "reference cycle detected")
         .with_data(DiagnosticData::ReferenceCycle {
@@ -644,13 +619,10 @@ fn a_diagnostic_is_about_what_its_data_names() {
 
 #[test]
 fn a_spanned_diagnostic_is_about_the_innermost_block_holding_it_by_column() {
-    let p = compile(
-        SOFTWARE,
-        &[(
-            "a.spec",
-            "behavior alpha \"A\" { contract \"x\" } behavior beta \"B\" { contract \"y\" }\n",
-        )],
-    );
+    let p = vocabulary::compile(&[(
+        "a.spec",
+        "behavior alpha \"A\" { contract \"x\" } behavior beta \"B\" { contract \"y\" }\n",
+    )]);
     let graph = p.project.graph();
     let alpha = &graph.node("alpha").unwrap().source_span;
     let beta = &graph.node("beta").unwrap().source_span;
@@ -729,13 +701,10 @@ fn match_file_is_component_wise() {
 
 #[specforge_test(requirement = "FEATURE-078")]
 fn the_outline_lists_the_files_entities() {
-    let p = compile(
-        SOFTWARE,
-        &[
-            ("test.spec", "type b \"B\" {\n}\n\nbehavior a \"A\" {\n}\n"),
-            ("other.spec", "event c \"C\" {\n}\n"),
-        ],
-    );
+    let p = vocabulary::compile(&[
+        ("test.spec", "type b \"B\" {\n}\n\nbehavior a \"A\" {\n}\n"),
+        ("other.spec", "event c \"C\" {\n}\n"),
+    ]);
     let entries = outline(&p.navigator(), "test.spec").expect("a source");
     let ids: Vec<&str> = entries.iter().map(|e| e.id.as_str()).collect();
     assert_eq!(ids, ["b", "a"], "in line order, other files left out");
@@ -748,13 +717,10 @@ fn the_outline_lists_the_files_entities() {
 
 #[specforge_test(requirement = "FEATURE-078")]
 fn the_outline_shows_kind_id_title_and_name() {
-    let p = compile(
-        SOFTWARE,
-        &[(
-            "store.spec",
-            "type Item \"Item\" {\n  name string\n}\n\nport store \"Store\" {\n  direction outbound\n  method save(item: Item, note?: string) -> Item\n}\n",
-        )],
-    );
+    let p = vocabulary::compile(&[(
+        "store.spec",
+        "type Item \"Item\" {\n  name string\n}\n\nport store \"Store\" {\n  direction outbound\n  method save(item: Item, note?: string) -> Item\n}\n",
+    )]);
     let entries = outline(&p.navigator(), "store.spec").expect("a source");
     assert_eq!(entries.len(), 2);
     let store = &entries[1];
@@ -778,7 +744,7 @@ const CYCLE: &str = "behavior alpha \"A\" {\n  depends_on [beta]\n}\n\
                      behavior beta \"B\" {\n  depends_on [alpha]\n}\n";
 
 fn cyc() -> Compiled {
-    compile(SOFTWARE, &[("a.spec", CYCLE)])
+    vocabulary::compile(&[("a.spec", CYCLE)])
 }
 
 /// The distinct ids of the occurrences' holders (incoming) or targets
