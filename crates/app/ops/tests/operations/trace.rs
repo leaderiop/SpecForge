@@ -282,7 +282,7 @@ fn the_other_side_of_a_relation_is_upstream() {
 #[specforge_test(requirement = "FEATURE-025")]
 #[specforge_test(requirement = "FEATURE-064")]
 #[specforge_test(requirement = "FEATURE-130")]
-fn reach_lists_what_the_chains_reach_and_what_is_unverified() {
+fn reach_lists_what_the_chains_reach_and_what_owes_proof() {
     let mut project = Assembled::over(crate::view_support::registries(&["behavior"], &["feature"]))
         .source(
             "behavior alpha \"A\" {\n  verify unit \"test alpha\"\n}\n\nfeature beta \"B\" {\n}\n",
@@ -296,7 +296,7 @@ fn reach_lists_what_the_chains_reach_and_what_is_unverified() {
     let affected = specforge_ops::read::trace::affected(&project.view(), ["beta"]).unwrap();
     assert_eq!(affected.entities, ["alpha", "beta"]);
     // alpha's standing counts; beta, a feature, is not testable.
-    assert_eq!(affected.unverified, ["alpha"]);
+    assert_eq!(affected.owing, ["alpha"]);
 
     // The list is the standing's: a passing recorded test changes nothing.
     let project = {
@@ -304,7 +304,7 @@ fn reach_lists_what_the_chains_reach_and_what_is_unverified() {
         project
     };
     let affected = specforge_ops::read::trace::affected(&project.view(), ["beta"]).unwrap();
-    assert_eq!(affected.unverified, ["alpha"]);
+    assert_eq!(affected.owing, ["alpha"]);
 
     let refused = specforge_ops::read::trace::affected(&project.view(), ["nope"]).unwrap_err();
     assert_eq!(refused.code, "E003", "{refused:?}");

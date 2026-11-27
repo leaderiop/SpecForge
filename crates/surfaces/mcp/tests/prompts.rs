@@ -164,11 +164,11 @@ fn trace_prompt_for_an_entity_lists_its_chain() {
     let text = prompt_text(&resp);
     let parsed: Value = serde_json::from_str(&text).unwrap();
     assert!(parsed["affected_entities"].is_array());
-    assert!(parsed["unverified_entities"].is_array());
+    assert!(parsed["owing_entities"].is_array());
 }
 
 #[test]
-fn trace_prompt_identifies_unverified() {
+fn trace_prompt_identifies_what_owes_proof() {
     let mut server = test_server();
     let resp = get_prompt(
         &mut server,
@@ -182,17 +182,17 @@ fn trace_prompt_identifies_unverified() {
         json!(["alpha", "beta"]),
         "{parsed}"
     );
-    // alpha is testable and no test proves it; beta, a feature, is not
-    // testable, so it is not unverified though it declares no verify.
-    assert_eq!(parsed["unverified_entities"], json!(["alpha"]), "{parsed}");
+    // alpha's standing counts; beta, a feature, is not testable, so it
+    // owes no proof though it declares no verify.
+    assert_eq!(parsed["owing_entities"], json!(["alpha"]), "{parsed}");
 }
 
 #[specforge_test(requirement = "FEATURE-071")]
-fn trace_unverified_is_counted_and_not_proven() {
+fn trace_owing_is_counted_and_not_proven() {
     let mut server = test_server();
     let t = trace_plan(&mut server, agent_plan(&["beta"]));
     assert_eq!(t["affected_entities"], json!(["alpha", "beta"]));
-    assert_eq!(t["unverified_entities"], json!(["alpha"]));
+    assert_eq!(t["owing_entities"], json!(["alpha"]));
 
     // A recorded test proving alpha's obligation, written since: the list
     // is the standings that count, so alpha stays.
@@ -201,7 +201,7 @@ fn trace_unverified_is_counted_and_not_proven() {
         r#"{"results":{"alpha":{"tests":[{"name":"t","verify":"test alpha","status":"passed"}]}}}"#,
     );
     let t = trace_plan(&mut server, agent_plan(&["beta"]));
-    assert_eq!(t["unverified_entities"], json!(["alpha"]), "{t}");
+    assert_eq!(t["owing_entities"], json!(["alpha"]), "{t}");
 }
 
 #[specforge_test(requirement = "FEATURE-071")]
@@ -339,8 +339,8 @@ fn trace_prompt_lists_the_entities_a_plan_affects() {
         json!(["alpha", "beta"]),
         "{result}"
     );
-    // alpha is testable and unproven; beta, a feature, is not testable.
-    assert_eq!(result["unverified_entities"], json!(["alpha"]), "{result}");
+    // alpha's standing counts; beta, a feature, is not testable.
+    assert_eq!(result["owing_entities"], json!(["alpha"]), "{result}");
 }
 
 #[specforge_test(requirement = "FEATURE-071")]

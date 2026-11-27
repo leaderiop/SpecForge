@@ -988,9 +988,9 @@ fn contract_trace_prompt() {
         json!({"plan": agent_plan(&["alpha", "ghost"])}),
     ));
     assert_eq!(trace["affected_entities"], json!(["alpha", "beta"]));
-    // alpha counts toward coverage and is not proven; beta, a feature, is
+    // alpha counts toward coverage, so it owes proof; beta, a feature, is
     // not testable (kind_entry("feature", false)).
-    assert_eq!(trace["unverified_entities"], json!(["alpha"]));
+    assert_eq!(trace["owing_entities"], json!(["alpha"]));
 
     // gaps_returned: the entry the graph lacks, with its gap context.
     let gaps = trace["coverage_gaps"].as_array().unwrap();

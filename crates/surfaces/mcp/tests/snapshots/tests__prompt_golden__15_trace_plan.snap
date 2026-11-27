@@ -4,7 +4,7 @@ expression: "shape(&reply, dir.path())"
 ---
 {
   "description": "Identify traceability gaps for a plan",
-  "instruction": "Trace the dependency chain for the plan. The data below shows all affected entities, unverified entities in the chain, and coverage gaps. Prioritize addressing unverified entities that are on critical paths.",
+  "instruction": "Trace the dependency chain for the plan. The data below shows all affected entities, the entities in the chain that owe proof (they count toward coverage; no test result is read), and coverage gaps. Check that the entities owing proof on critical paths have passing tests.",
   "layout": "turns",
   "payload": {
     "affected_entities": [
@@ -38,7 +38,7 @@ expression: "shape(&reply, dir.path())"
         "target_entity": "inv_session"
       }
     ],
-    "unverified_entities": [
+    "owing_entities": [
       "beta",
       "inv_session"
     ]

@@ -1,5 +1,5 @@
 //! `specforge://prompts/trace`: the dependency chain of a plan or of one
-//! entity, and what in it is unverified.
+//! entity, and what in it owes proof.
 
 use serde::Serialize;
 use specforge_common::shape::Shape;
@@ -50,11 +50,11 @@ impl CorePrompt for Prompt {
 }
 
 /// The trace prompt's payload: the dependency chain of a plan or of one
-/// entity, and what in it is unverified.
+/// entity, and what in it owes proof.
 #[derive(Debug, Serialize, Shape)]
 pub struct Payload {
     pub coverage_gaps: Vec<Gap>,
-    pub unverified_entities: Vec<String>,
+    pub owing_entities: Vec<String>,
     pub affected_entities: Vec<String>,
 }
 
@@ -101,19 +101,20 @@ fn render(view: ProjectView<'_>, args: Args) -> Result<Prompted<Payload>, Box<Mc
         }
     };
 
-    // What the seeds' chains reach, and which of it is unverified.
+    // What the seeds' chains reach, and which of it owes proof.
     let affected = trace::affected(&view, seeds.iter().map(String::as_str))
         .map_err(|error| Box::new(McpError::from(error)))?;
     let payload = Payload {
         coverage_gaps,
-        unverified_entities: affected.unverified,
+        owing_entities: affected.owing,
         affected_entities: affected.entities,
     };
 
     let instruction = format!(
         "Trace the dependency chain for {}. \
-         The data below shows all affected entities, unverified entities in the chain, \
-         and coverage gaps. Prioritize addressing unverified entities that are on critical paths.",
+         The data below shows all affected entities, the entities in the chain that owe proof \
+         (they count toward coverage; no test result is read), and coverage gaps. \
+         Check that the entities owing proof on critical paths have passing tests.",
         subject
     );
 

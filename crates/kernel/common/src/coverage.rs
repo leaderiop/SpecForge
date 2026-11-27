@@ -14,7 +14,8 @@ pub enum Status {
     Covered,
     /// It counts; some obligation is proven, or a test fails.
     Partial,
-    /// It counts, and nothing proves it.
+    /// It counts: the host writes it for every counting entity, whatever its
+    /// tests say, since it judges no proof.
     Uncovered,
     /// Its kind is testable, but it owes no obligations and declares none,
     /// so it does not count.

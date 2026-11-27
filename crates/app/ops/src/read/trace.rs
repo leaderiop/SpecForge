@@ -506,16 +506,17 @@ pub fn chain(
     ))
 }
 
-/// What the trace chains of some entities reach, and which of it is
-/// unverified: the trace prompt's read view (ADR 0015 D4, P1).
+/// What the trace chains of some entities reach, and which of it owes
+/// proof: the trace prompt's read view (ADR 0015 D4, P1).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Affected {
     /// The seeds and every entity their chains reach, sorted by ID.
     pub entities: Vec<String>,
     /// The affected entities whose standing counts toward coverage
     /// ([`Standing::counts`](specforge_registry::Standing::counts)): they
-    /// owe proof. Sorted by ID.
-    pub unverified: Vec<String>,
+    /// owe proof, whatever their tests say (the host judges none, ADR 0394
+    /// D5). Sorted by ID.
+    pub owing: Vec<String>,
 }
 
 /// The entities affected by `seeds` over `view`: each seed's chain as
@@ -539,14 +540,14 @@ pub fn affected<'s>(
         entities.extend(chain.reached().map(str::to_string));
     }
     let standings = view.entities();
-    let unverified = entities
+    let owing = entities
         .iter()
         .filter(|id| standings.standing(id).is_some_and(|s| s.counts()))
         .cloned()
         .collect();
     Ok(Affected {
         entities: entities.into_iter().collect(),
-        unverified,
+        owing,
     })
 }
 

@@ -120,25 +120,27 @@ pub fn coverage(
 
 /// `specforge.coverage`'s `status_filter`: a coverage status as the
 /// results spell it (its serialized form). A filter, so no default.
+/// `covered` and `partial` stay for collected proof (ADR 0394 D5): the host
+/// answers neither, so either filters every row out, and their help says so.
 pub const STATUS: OptionTable<Status> = OptionTable {
     argument: "coverage status",
     choices: &[
         Choice {
             name: "covered",
             aliases: &[],
-            help: "every obligation proven",
+            help: "every obligation proven: collected proof, which the host never answers (ADR 0394 D5)",
             value: Status::Covered,
         },
         Choice {
             name: "partial",
             aliases: &[],
-            help: "some obligations proven",
+            help: "some obligation proven or a test failing: collected proof, which the host never answers",
             value: Status::Partial,
         },
         Choice {
             name: "uncovered",
             aliases: &[],
-            help: "none proven",
+            help: "counts toward coverage, whatever its tests say: the host judges no proof",
             value: Status::Uncovered,
         },
         Choice {

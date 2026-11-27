@@ -1043,7 +1043,7 @@ Terms the code, the specs and the docs use with one meaning. Architecture decisi
   model and outline diagrams, the versioned schema, inspect, query, list and search (the entities a
   selection over the view returns, `specforge_ops::read::query`), the exploration and the review
   (`specforge_ops::read::{explore, review}`), the entities a trace's chains reach (`specforge_ops::read::trace::affected`, the trace prompt's
-  affected and unverified entities), the plan check (`specforge_ops::read::plan::check`), the anchors of a source file and of an entity
+  affected entities and those owing proof), the plan check (`specforge_ops::read::plan::check`), the anchors of a source file and of an entity
   (`specforge_ops::read::navigate::{anchors_of_file, anchors_of_entity}`, ADR 0349), and the inference guide and plan
   (`specforge_ops::read::infer::{guide, kind_guide, inference_plan}`), and the route trace (`specforge_ops::read::trace::route`, a
   **Thread**, ADR 0330). Each returns a typed outcome; the CLI,
@@ -1192,8 +1192,9 @@ Terms the code, the specs and the docs use with one meaning. Architecture decisi
   only when it is one of them, and names the obligation an entity already writes in either reading (ADR 0237).
 - **Declared**: an entity that declares at least one obligation (ADR 0004 D2-c): stats' `declared_count`. It says nothing of proof; an invariant tally's `without_obligations` counts
   those that declare none.
-- **Unverified**: an entity whose standing counts toward coverage (`Standing::counts`), so it owes proof: the
-  trace prompt's unverified list, read from the standing alone (ADR 0394 D5). Stats reports no "verified" count and no proof figure (ADR 0394 D5).
+- **Owing proof**: an entity whose standing counts toward coverage (`Standing::counts`), whatever its tests say:
+  the trace prompt's `owing_entities` (`specforge_ops::read::trace::Affected::owing`), read from the standing alone
+  (ADR 0394 D5). Stats reports no "verified" count and no proof figure (ADR 0394 D5).
 - **Delivery evidence**: what the recorded test report proves of a feature, beside the `status`
   its author declares (a claim): the behaviors that implement it (name it in `features`), how many
   the coverage rule counts proven, their obligations and failing tests. A feature is **proven** when
