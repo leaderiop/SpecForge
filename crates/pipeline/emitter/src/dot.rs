@@ -4,7 +4,7 @@ use std::fmt::{self, Write};
 
 use crate::text;
 
-use crate::diagram::{escape_dot, extension_id};
+use crate::diagram::{cluster_id, escape_dot};
 
 /// Options controlling whole-graph DOT emission (C13-01): per-kind registry
 /// styles (C13-00), a label toggle, kind filtering, and per-extension
@@ -105,7 +105,7 @@ pub fn emit_dot(graph: &Graph, options: &DotOptions<'_>) -> String {
                 write_node(out, node, "  ")?;
             }
             for (ext, nodes) in clusters {
-                let cluster_id = extension_id(ext);
+                let cluster_id = cluster_id(ext);
                 writeln!(out)?;
                 writeln!(out, "  subgraph cluster_{cluster_id} {{")?;
                 writeln!(out, "    label=\"{ext}\";")?;
