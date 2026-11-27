@@ -101,9 +101,8 @@ fn publish_refuses_in_one_order() {
 #[specforge_test(requirement = "FEATURE-030")]
 fn a_binary_declaring_a_builtins_name_is_refused_as_add_refuses_it() {
     let dir = tempfile::tempdir().unwrap();
-    let wasm = bytes("@specforge/product 9.0.0");
-    let runtime =
-        InProcessRuntime::new().binary(&wasm, declaring("@specforge/product", "9.0.0", &[]));
+    let wasm = bytes("@gsd/core 9.0.0");
+    let runtime = InProcessRuntime::new().binary(&wasm, declaring("@gsd/core", "9.0.0", &[]));
     let path = binary(dir.path(), &wasm);
     let registry = MemoryRegistry::new();
 
@@ -114,7 +113,7 @@ fn a_binary_declaring_a_builtins_name_is_refused_as_add_refuses_it() {
         assert_eq!(error.code, "extension_conflict", "{error:?}");
         assert_eq!(
             error.message,
-            "the extension declares the name of the builtin '@specforge/product'"
+            "the extension declares the name of the builtin '@gsd/core'"
         );
     }
     assert!(registry.accepted_publishes().is_empty());

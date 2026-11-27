@@ -52,13 +52,9 @@ fn migrate_over(root: &std::path::Path, dry_run: bool) -> migrate::Outcome {
 /// The `dry_run` of each document, in the order: add, remove, migrate, format check, format diff/preview.
 fn marks(dry_run: bool) -> Vec<serde_json::Value> {
     let doc = |value: &serde_json::Value| value["dry_run"].clone();
-    let on_product = project(&["@specforge/product"], &[]);
-    let add = add_over(on_product.path(), "@specforge/product", dry_run);
-    let remove = remove_over(
-        &compiled_with_builtins(on_product.path()),
-        "@specforge/product",
-        dry_run,
-    );
+    let on_gsd = project(&["@gsd/core"], &[]);
+    let add = add_over(on_gsd.path(), "@gsd/core", dry_run);
+    let remove = remove_over(&compiled_with_builtins(on_gsd.path()), "@gsd/core", dry_run);
     let old = project(&[], &[("old.spec", OLD)]);
     let nothing = project(&[], &[("tidy.spec", TIDY)]);
     let migrate = migrate_over(if dry_run { old.path() } else { nothing.path() }, dry_run);
@@ -95,14 +91,14 @@ fn every_run_document_says_dry_run_false() {
 
 #[test]
 fn each_preview_answers_previewed() {
-    let on_product = project(&["@specforge/product"], &[]);
+    let on_gsd = project(&["@gsd/core"], &[]);
     assert_eq!(
-        add_over(on_product.path(), "@specforge/product", true).wrote(),
+        add_over(on_gsd.path(), "@gsd/core", true).wrote(),
         Wrote::Previewed
     );
-    let compiled = compiled_with_builtins(on_product.path());
+    let compiled = compiled_with_builtins(on_gsd.path());
     assert_eq!(
-        remove_over(&compiled, "@specforge/product", true).wrote(),
+        remove_over(&compiled, "@gsd/core", true).wrote(),
         Wrote::Previewed
     );
     let old = project(&[], &[("old.spec", OLD)]);
@@ -114,12 +110,9 @@ fn each_preview_answers_previewed() {
 
 #[test]
 fn a_run_that_changes_nothing_ran() {
-    let on_product = project(&["@specforge/product"], &[]);
+    let on_gsd = project(&["@gsd/core"], &[]);
     let none = Wrote::Ran(Writes::none());
-    assert_eq!(
-        add_over(on_product.path(), "@specforge/product", false).wrote(),
-        none
-    );
+    assert_eq!(add_over(on_gsd.path(), "@gsd/core", false).wrote(), none);
     let tidy = project(&[], &[("tidy.spec", TIDY)]);
     assert_eq!(migrate_over(tidy.path(), false).wrote(), none);
     assert_eq!(format_over(tidy.path(), Mode::Write).wrote(), none);
@@ -127,12 +120,8 @@ fn a_run_that_changes_nothing_ran() {
 
 #[test]
 fn a_run_that_changed_files_ran_with_them() {
-    let on_product = project(&["@specforge/product"], &[]);
-    let removed = remove_over(
-        &compiled_with_builtins(on_product.path()),
-        "@specforge/product",
-        false,
-    );
+    let on_gsd = project(&["@gsd/core"], &[]);
+    let removed = remove_over(&compiled_with_builtins(on_gsd.path()), "@gsd/core", false);
     assert_eq!(removed.wrote(), Wrote::Ran(removed.writes.clone()));
     assert!(!removed.writes.is_empty());
     let old = project(&[], &[("old.spec", OLD)]);
