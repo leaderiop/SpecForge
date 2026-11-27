@@ -1,4 +1,5 @@
-type Greeting "Greeting" {
-  text string
-  verify unit "text is never empty"
+requirement GREET-01 "Greet the user" {
+  text     "The system greets the user"
+  category "Greeting"
+  tier     v1
 }
