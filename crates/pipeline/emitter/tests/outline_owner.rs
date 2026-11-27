@@ -66,3 +66,35 @@ fn an_enhancement_of_a_kind_no_declaration_declares_has_no_owner() {
     let mermaid = outline_of_the_enhancer_alone(OutlineFormat::Mermaid);
     assert!(!mermaid.contains("-.->|\"enhances module\"|"), "{mermaid}");
 }
+
+/// An outline DOT card fills with its extension's declared `theme_color`, and one that declares none with the
+/// fallback grey (no builtin declares one, so this fake is the only card that shows the declared colour drawn).
+#[test]
+fn a_declared_theme_color_fills_its_outline_card() {
+    let mut themed = enhancer(&["module"]);
+    themed.handshake.theme_color = Some("#123456".into());
+    let mut plain = enhancer(&[]);
+    plain.handshake.name = "@test/plain".into();
+    let options = OutlineOptions {
+        format: OutlineFormat::Dot,
+        detail: OutlineDetail::Keys,
+        deps: DependencyDepth::Full,
+    };
+    let dot = export(&[themed, plain], &options);
+    let card = |id: &str| {
+        let start = format!("{id} [");
+        let line = dot
+            .lines()
+            .find(|line| line.trim_start().starts_with(&start));
+        line.unwrap_or_else(|| panic!("no {id} card: {dot}"))
+            .to_string()
+    };
+    assert!(
+        card("test_enhancer").contains("fillcolor=\"#123456\""),
+        "{dot}"
+    );
+    assert!(
+        card("test_plain").contains("fillcolor=\"#95a5a6\""),
+        "{dot}"
+    );
+}

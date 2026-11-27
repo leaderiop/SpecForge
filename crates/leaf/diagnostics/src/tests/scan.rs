@@ -200,13 +200,13 @@ pub(super) fn host_source() -> Vec<(String, Vec<String>)> {
 /// guest has no host constants (it does not link this crate: the
 /// builtins' blobs would change with every explanation), so its codes
 /// are string literals, attributed by directory and nothing else. The
-/// coverage crate is shared source of the extension the catalog says owns
-/// its A001 (ADR 0004 D2-f), so the row goes when that catalog row goes.
+/// coverage crate is shared source of `@specforge/testing` (ADR 0004 D2-f),
+/// written here rather than read from the catalog it is checked against;
+/// the row goes with that extension's A-code rows.
 fn guest_owners() -> Vec<(String, String)> {
-    let coverage = crate::lookup("A001").expect("the coverage crate's A001 is catalogued");
     let mut owners = vec![(
         "crates/leaf/coverage/src".to_string(),
-        coverage.owner.to_string(),
+        "@specforge/testing".to_string(),
     )];
     let mut extensions: Vec<String> = std::fs::read_dir(repo_root().join("extensions"))
         .expect("extensions/")

@@ -273,7 +273,7 @@ fn extension_import_emits_i004() {
         "uninstalled extension import should produce I004"
     );
     assert!(
-        infos[0].message.contains("test") && infos[0].message.contains("software"),
+        infos[0].message.contains("@test/software"),
         "I004 message should mention scope and name"
     );
     // No E025 should be emitted for extension imports

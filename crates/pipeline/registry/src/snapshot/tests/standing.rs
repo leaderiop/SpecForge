@@ -198,6 +198,25 @@ fn standing_counts_and_answers_its_status() {
         }
     }
     assert_eq!(combinations, 32);
+    // Named rows of the table, written out rather than derived from the rule the loop restates.
+    let of = |testable, rule: Option<&str>, exemption, declared| {
+        let rule = rule.map(str::to_string);
+        Standing {
+            testable,
+            rule,
+            exemption,
+            declared,
+        }
+        .status()
+    };
+    assert_eq!(of(false, Some("W004"), None, 1), Status::NotTestable);
+    assert_eq!(of(true, None, None, 0), Status::Exempt);
+    assert_eq!(of(true, Some("W004"), None, 0), Status::Uncovered);
+    assert_eq!(
+        of(true, Some("W004"), Some(Exemption::NoVerify), 0),
+        Status::Exempt
+    );
+    assert_eq!(of(true, None, Some(Exemption::Union), 1), Status::Uncovered);
 }
 
 #[specforge_test(requirement = "FEATURE-016")]

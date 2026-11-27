@@ -131,27 +131,26 @@ fn a_builtin_handshake_reports_its_sdk_contract() {
     );
 }
 
-// Each handshake's peer dependencies, with their optional flags, and its sandbox policy presence, as the
-// pinned handshake.json holds them.
+// Each handshake's peer dependencies, with their optional flags, as the pinned handshake.json holds them. None of
+// these declares a sandbox policy (none is drawn here); a present one is pinned by
+// `wasm/tests/protocol_host.rs::the_loader_applies_the_declared_execution_budget`.
 #[test]
-fn builtin_handshakes_pin_their_peers_and_sandbox() {
+fn builtin_handshakes_pin_their_peers() {
     let runtime = surviving_runtime();
 
     let expectations = [
         (
             "@gsd/core",
             &[("@code/core", true), ("@specforge/checks", false)][..],
-            false,
         ),
         (
             "@rust/test",
             &[("@code/core", false), ("@rust/source", false)][..],
-            false,
         ),
-        ("@code/core", &[][..], false),
+        ("@code/core", &[][..]),
     ];
 
-    for (name, peers, has_sandbox) in expectations {
+    for (name, peers) in expectations {
         let value = handshake(&runtime, name);
         assert_eq!(value["name"], name, "handshake name for {name}");
         let peer_deps = value["peer_dependencies"].as_array().unwrap();
@@ -167,11 +166,7 @@ fn builtin_handshakes_pin_their_peers_and_sandbox() {
                 .unwrap_or_else(|| panic!("{name}: missing peer {peer_name}"));
             assert_eq!(found["optional"], *optional, "{name} peer {peer_name}");
         }
-        assert_eq!(
-            value["sandbox_policy"].is_null(),
-            !has_sandbox,
-            "{name}: sandbox policy presence"
-        );
+        assert!(value["sandbox_policy"].is_null(), "{name}: {value}");
     }
 }
 

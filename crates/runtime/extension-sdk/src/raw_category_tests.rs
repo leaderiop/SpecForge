@@ -54,6 +54,33 @@ fn a_starter_template_rides_the_handshake() {
     );
 }
 
+/// No builtin the golden mirrors declares either, so this is their wire pin.
+#[test]
+fn a_theme_color_and_a_sandbox_policy_ride_the_handshake() {
+    let mut meta = ExtensionMeta::new("@acme/x", "1.0.0");
+    let without: serde_json::Value = serde_json::from_str(
+        &ContributionsBuilder::new(meta.clone())
+            .declaration()
+            .handshake_json(),
+    )
+    .unwrap();
+    assert!(without.get("theme_color").is_none(), "{without}");
+    assert!(without["sandbox_policy"].is_null(), "{without}");
+
+    meta.sandbox_policy = Some(SandboxPolicy {
+        max_execution_ms: Some(500),
+        max_memory_mb: None,
+    });
+    let mut b = ContributionsBuilder::new(meta);
+    b.theme_color("#123456");
+    let with: serde_json::Value = serde_json::from_str(&b.declaration().handshake_json()).unwrap();
+    assert_eq!(with["theme_color"], serde_json::json!("#123456"));
+    assert_eq!(
+        with["sandbox_policy"],
+        serde_json::json!({"max_execution_ms": 500})
+    );
+}
+
 #[test]
 fn a_migration_hook_rides_the_handshake() {
     let mut b = ContributionsBuilder::new(ExtensionMeta::new("@acme/x", "1.0.0"));
