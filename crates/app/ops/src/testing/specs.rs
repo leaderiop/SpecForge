@@ -233,13 +233,6 @@ decision refund_later "Refunds later" {
 }
 "#;
 
-/// The builtins whose kinds the samples use.
-pub const BUILTINS: [&str; 3] = [
-    "@specforge/software",
-    "@specforge/product",
-    "@specforge/governance",
-];
-
 /// 4 software entity kinds: behavior, event, type, port
 pub const SOFTWARE: &str = r#"
 behavior parse_input "Parse Input" {
@@ -262,64 +255,6 @@ type parse_result "Parse Result" {
 
 port file_reader "File Reader" {
     direction inbound
-}
-"#;
-
-/// 6 product entity kinds: feature, journey, deliverable, milestone, module, term
-pub const PRODUCT: &str = r#"
-feature fast_parsing "Fast Parsing" {
-    problem "Users need quick feedback"
-    solution "Incremental parsing"
-}
-
-journey developer_workflow "Developer Workflow" {
-    description "A developer writes and validates specs"
-}
-
-deliverable cli_tool "CLI Tool" {
-    description "The specforge CLI binary"
-}
-
-milestone v1_release "V1 Release" {
-    status planned
-    description "First stable release"
-}
-
-module parser_module "Parser Module" {
-    description "Handles .spec file parsing"
-}
-
-term spec_file "Spec File" {
-    definition "A .spec file containing entity declarations"
-}
-"#;
-
-/// 4 governance entity kinds: invariant, decision, constraint, failure_mode
-pub const GOVERNANCE: &str = r#"
-invariant graph_acyclic "Graph Acyclicity" {
-    guarantee "The dependency graph MUST be acyclic"
-}
-
-decision use_treesitter "Use Tree-Sitter" {
-    status accepted
-    context "Need a robust parser"
-    decision_text "We will use tree-sitter for parsing"
-    consequences "Fast parsing, good error recovery"
-}
-
-constraint sub_second_check "Sub-Second Check" {
-    category performance
-    priority high
-    description "Check must complete in under 1 second for 100 files"
-}
-
-failure_mode parser_crash "Parser Crash" {
-    severity high
-    occurrence unlikely
-    detection likely
-    cause "Malformed input"
-    effect "CLI exits with panic"
-    mitigations [parse_input]
 }
 "#;
 
@@ -398,93 +333,6 @@ failure_mode parser_crash "Parser Crash" {
     cause "Malformed input"
     effect "CLI exits with panic"
     mitigations [parse_input]
-}
-"#;
-
-/// 4 entities: behavior → feature, behavior → invariant; the type is unlinked
-pub const DEEP_CHAIN: &str = r#"
-feature feat_root "Feature Root" {
-    problem "needs parsing"
-    solution "parse it"
-}
-
-behavior beh_middle "Behavior Middle" {
-    contract "The system MUST validate"
-    features [feat_root]
-    invariants [inv_deep]
-}
-
-invariant inv_deep "Invariant Deep" {
-    guarantee "The graph MUST be acyclic"
-}
-
-type typ_leaf "Type Leaf" {
-    description "A leaf type"
-}
-"#;
-
-/// Graph with a cycle: a→b→c→a via one reference-list field
-pub const CYCLE: &str = r#"
-feature cycle_a "Cycle A" {
-    problem "first"
-    solution "cycle"
-    depends_on [cycle_b]
-}
-
-feature cycle_b "Cycle B" {
-    problem "second"
-    solution "cycle"
-    depends_on [cycle_c]
-}
-
-feature cycle_c "Cycle C" {
-    problem "third"
-    solution "cycle"
-    depends_on [cycle_a]
-}
-"#;
-
-/// Single entity with no references (isolated node)
-pub const ISOLATED: &str = r#"
-behavior isolated_node "Isolated Node" {
-    contract "The system MUST be isolated"
-}
-"#;
-
-/// Entities with cross-kind references for testing resolution
-pub const CROSS_REF: &str = r#"
-behavior validate_graph "Validate Graph" {
-    contract "The system MUST validate the graph"
-    features [graph_validation]
-    invariants [refs_resolved]
-    produces [validation_complete]
-}
-
-behavior resolve_refs "Resolve References" {
-    contract "The system MUST resolve cross-entity references"
-    features [graph_validation]
-}
-
-feature graph_validation "Graph Validation" {
-    problem "Graph must be valid before export"
-    solution "Multi-pass validation"
-}
-
-invariant refs_resolved "References Resolved" {
-    guarantee "All references MUST resolve to existing entities"
-}
-
-event validation_complete "Validation Complete" {
-    contract "Sent once the graph is valid"
-}
-
-failure_mode unresolved_ref "Unresolved Reference" {
-    severity medium
-    occurrence occasional
-    detection moderate
-    cause "Typo in entity ID"
-    effect "Broken graph edges"
-    mitigations [resolve_refs]
 }
 "#;
 

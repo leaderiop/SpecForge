@@ -313,7 +313,9 @@ fn reach_lists_what_the_chains_reach_and_what_owes_proof() {
 /// The end-to-end trace tests, which `specforge-cli` ran through the binary: the same requests, over a compiled
 /// project.
 mod compiled {
-    use crate::compiled_support::{TestProject, built, exported_as, specs, trace_document, traced};
+    use crate::compiled_support::{
+        TestProject, built, built_on_gsd, exported_as, specs, trace_document, traced,
+    };
     use specforge_ops::read::export::Format;
     use specforge_ops::read::trace::Target;
     use specforge_project::CompiledProject;
@@ -358,113 +360,138 @@ mod compiled {
 
     #[specforge_test(requirement = "FEATURE-130")]
     fn trace_isolated_entity_has_empty_upstream_and_downstream() {
-        let spec = format!(
-            "{}\nfeature alpha \"A\" {{ problem \"p\" solution \"s\" }}\nbehavior beta \"B\" {{ contract \"first\" features [alpha] }}\n",
-            specs::ISOLATED
-        );
-        let (_project, compiled) = built(&[("main.spec", &spec)]);
+        let spec = format!("{}\n{}", specs::LONE, specs::PHASE_CHAIN);
+        let (_project, compiled) = built_on_gsd(&[("main.spec", &spec)]);
 
         // Unconnected: nothing either way.
-        assert_eq!(trace(&compiled, "isolated_node"), (links(&[]), links(&[])));
-        // beta -features-> alpha: each sees the other on its own side.
-        assert_eq!(
-            trace(&compiled, "alpha"),
-            (links(&[("beta", 1)]), links(&[]))
-        );
-        assert_eq!(
-            trace(&compiled, "beta"),
-            (links(&[]), links(&[("alpha", 1)]))
-        );
+        assert_eq!(trace(&compiled, "lone"), (links(&[]), links(&[])));
+        assert_eq!(trace(&compiled, "stray"), (links(&[]), links(&[])));
+        // 02 -depends_on-> 01: each sees the other on its own side.
+        assert!(trace(&compiled, "v1/01").0.contains(&("v1/02".into(), 1)));
+        assert!(trace(&compiled, "v1/02").1.contains(&("v1/01".into(), 1)));
     }
 
     #[specforge_test(requirement = "FEATURE-130")]
     fn trace_linear_chain_shows_correct_depths() {
-        let (_project, compiled) = built(&[("main.spec", specs::DEEP_CHAIN)]);
+        let (_project, compiled) = built_on_gsd(&[("main.spec", specs::PHASE_CHAIN)]);
 
-        // beh_middle -invariants-> inv_deep and beh_middle -features->
-        // feat_root: each far end sees the behavior upstream, one hop away.
-        let (upstream, downstream) = trace(&compiled, "inv_deep");
-        assert_eq!(upstream, links(&[("beh_middle", 1)]));
-        assert_eq!(downstream, links(&[]));
+        // 02 -depends_on-> 01, and 01 holds CHAIN-01 and is on v1: one hop each way.
+        let (upstream, downstream) = trace(&compiled, "v1/01");
+        assert_eq!(upstream, links(&[("v1/02", 1)]));
+        assert_eq!(downstream, links(&[("CHAIN-01", 1), ("v1", 1)]));
     }
 
     #[test]
     fn trace_includes_edge_labels() {
-        let (_project, compiled) = built(&[("main.spec", specs::DEEP_CHAIN)]);
+        let (_project, compiled) = built_on_gsd(&[("main.spec", specs::PHASE_CHAIN)]);
 
-        let parsed = trace_document(&compiled, "inv_deep");
-        let upstream = parsed["upstream"].as_array().unwrap();
+        let parsed = trace_document(&compiled, "v1/01");
+        let label = |direction: &str| -> Vec<String> {
+            parsed[direction]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|l| l["edge_label"].as_str().unwrap().to_string())
+                .collect()
+        };
+        assert_eq!(label("upstream"), ["depends_on"]);
+        assert_eq!(label("downstream"), ["requirements", "milestone"]);
+    }
 
-        for link in upstream {
-            let label = link["edge_label"].as_str().unwrap();
+    /// The cycle's diagnostics (positive control): W061 names the three phases in order, gsd/E102 each of them.
+    fn assert_cycle_reported(compiled: &CompiledProject) {
+        let diagnostics = compiled.diagnostics();
+        let w061: Vec<&str> = diagnostics
+            .iter()
+            .filter(|d| d.code == "W061")
+            .map(|d| d.message.as_str())
+            .collect();
+        assert_eq!(
+            w061,
+            ["reference cycle detected: v1/01 -> v1/02 -> v1/03 -> v1/01"]
+        );
+        for phase in ["v1/01", "v1/02", "v1/03"] {
+            let on_cycle = format!("phase '{phase}' is on a dependency cycle");
             assert!(
-                !label.is_empty(),
-                "every TraceLink must have a non-empty edge_label"
+                diagnostics
+                    .iter()
+                    .any(|d| d.code == "gsd/E102" && d.message == on_cycle),
+                "{diagnostics:?}"
             );
         }
     }
 
     #[specforge_test(requirement = "INVARIANT-054")]
     fn trace_handles_cycles_without_hanging() {
-        let (_project, compiled) = built(&[("main.spec", specs::CYCLE)]);
+        let (_project, compiled) = built_on_gsd(&[("main.spec", specs::PHASE_CYCLE)]);
+        assert_cycle_reported(&compiled);
 
-        // Edges: cycle_a -> cycle_b, cycle_b -> cycle_c, cycle_c -> cycle_a.
-        // From cycle_c the cycle is walked both ways, each other node once,
-        // and the walk stops rather than coming back to cycle_c.
-        let (upstream, downstream) = trace(&compiled, "cycle_c");
+        // Edges: 01 -> 02, 02 -> 03, 03 -> 01, each phase -> v1. From 03 the cycle is walked both ways, each other
+        // node once, and the walk stops rather than coming back to 03.
+        let (upstream, downstream) = trace(&compiled, "v1/03");
         assert_eq!(
             once_each(&upstream),
-            BTreeSet::from([("cycle_b".to_string(), 1), ("cycle_a".to_string(), 2)])
+            BTreeSet::from([("v1/02".to_string(), 1), ("v1/01".to_string(), 2)])
         );
         assert_eq!(
             once_each(&downstream),
-            BTreeSet::from([("cycle_a".to_string(), 1), ("cycle_b".to_string(), 2)])
+            BTreeSet::from([
+                ("v1/01".to_string(), 1),
+                ("v1".to_string(), 1),
+                ("v1/02".to_string(), 2)
+            ])
         );
     }
 
     #[specforge_test(requirement = "INVARIANT-054")]
     fn trace_cycle_visits_each_node_once() {
-        let (_project, compiled) = built(&[("main.spec", specs::CYCLE)]);
+        let (_project, compiled) = built_on_gsd(&[("main.spec", specs::PHASE_CYCLE)]);
+        assert_cycle_reported(&compiled);
 
-        // Upstream of cycle_a: cycle_c points at it, cycle_b points at that.
-        // Downstream: cycle_a -> cycle_b -> cycle_c, whose edge leads back.
-        let (upstream, downstream) = trace(&compiled, "cycle_a");
+        // Upstream of 01: 03 points at it, 02 points at that. Downstream: 01 -> 02 -> 03, whose edge leads back.
+        let (upstream, downstream) = trace(&compiled, "v1/01");
         assert_eq!(
             once_each(&upstream),
-            BTreeSet::from([("cycle_c".to_string(), 1), ("cycle_b".to_string(), 2)])
+            BTreeSet::from([("v1/03".to_string(), 1), ("v1/02".to_string(), 2)])
         );
         assert_eq!(
             once_each(&downstream),
-            BTreeSet::from([("cycle_b".to_string(), 1), ("cycle_c".to_string(), 2)])
+            BTreeSet::from([
+                ("v1/02".to_string(), 1),
+                ("v1".to_string(), 1),
+                ("v1/03".to_string(), 2)
+            ])
         );
     }
 
     #[specforge_test(requirement = "INVARIANT-054")]
     fn trace_deterministic_output() {
-        let (_project, compiled) = built(&[("main.spec", specs::DEEP_CHAIN)]);
+        let (_project, compiled) = built_on_gsd(&[("main.spec", specs::PHASE_CHAIN)]);
 
-        let stdout1 = trace_document(&compiled, "beh_middle").to_string();
-        let stdout2 = trace_document(&compiled, "beh_middle").to_string();
+        let stdout1 = trace_document(&compiled, "v1/02").to_string();
+        let stdout2 = trace_document(&compiled, "v1/02").to_string();
         assert_eq!(stdout1, stdout2, "trace output should be deterministic");
+        assert!(stdout1.contains("CHAIN-01"), "{stdout1}");
     }
 
     #[specforge_test(requirement = "FEATURE-130")]
     fn trace_root_entity_has_no_upstream() {
-        let (_project, compiled) = built(&[("main.spec", specs::DEEP_CHAIN)]);
+        let (_project, compiled) = built_on_gsd(&[("main.spec", specs::PHASE_CHAIN)]);
 
-        // beh_middle is a root: nothing points at it, but it reaches the
-        // feature and the invariant.
-        let (upstream, downstream) = trace(&compiled, "beh_middle");
-        assert_eq!(upstream, links(&[]), "beh_middle should have no upstream");
-        assert_eq!(downstream, links(&[("feat_root", 1), ("inv_deep", 1)]));
+        // 02 is a root: nothing points at it, but it reaches the milestone, 01 and, through 01, the requirement.
+        let (upstream, downstream) = trace(&compiled, "v1/02");
+        assert_eq!(upstream, links(&[]), "02 should have no upstream");
+        assert_eq!(
+            downstream,
+            links(&[("v1", 1), ("v1/01", 1), ("CHAIN-01", 2)])
+        );
 
-        // feat_root is a leaf: only beh_middle points at it.
-        let (upstream, downstream) = trace(&compiled, "feat_root");
-        assert_eq!(upstream, links(&[("beh_middle", 1)]));
-        assert_eq!(downstream, links(&[]));
+        // 01: only 02 points at it.
+        let (upstream, _) = trace(&compiled, "v1/01");
+        assert_eq!(upstream, links(&[("v1/02", 1)]));
 
-        // typ_leaf has no references either way.
-        assert_eq!(trace(&compiled, "typ_leaf"), (links(&[]), links(&[])));
+        // stray has no references either way.
+        assert_eq!(trace(&compiled, "stray"), (links(&[]), links(&[])));
     }
 
     #[specforge_test(requirement = "FEATURE-130")]
@@ -493,37 +520,39 @@ behavior beta "B" { contract "first" features [alpha] }
 
     #[test]
     fn trace_multi_kind_chain_preserves_entity_kind() {
-        let (_project, compiled) = built(&[("main.spec", specs::DEEP_CHAIN)]);
+        let (_project, compiled) = built_on_gsd(&[("main.spec", specs::PHASE_CHAIN)]);
 
-        let parsed = trace_document(&compiled, "inv_deep");
-
-        assert_eq!(parsed["entity_kind"], "invariant");
-
-        let upstream = parsed["upstream"].as_array().unwrap();
-        for link in upstream {
-            let kind = link["entity_kind"].as_str().unwrap();
-            assert!(
-                !kind.is_empty(),
-                "every TraceLink should have a non-empty entity_kind"
-            );
-        }
-
-        // beh_middle should have kind "behavior"
-        if let Some(beh) = upstream.iter().find(|l| l["entity_id"] == "beh_middle") {
-            assert_eq!(beh["entity_kind"], "behavior");
-        }
+        let parsed = trace_document(&compiled, "v1/01");
+        assert_eq!(parsed["entity_kind"], "phase");
+        let kinds = |direction: &str| -> Vec<(String, String)> {
+            parsed[direction]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|l| {
+                    (
+                        l["entity_id"].as_str().unwrap().to_string(),
+                        l["entity_kind"].as_str().unwrap().to_string(),
+                    )
+                })
+                .collect()
+        };
+        assert_eq!(kinds("upstream"), [("v1/02".into(), "phase".into())]);
+        assert_eq!(
+            kinds("downstream"),
+            [
+                ("CHAIN-01".into(), "requirement".into()),
+                ("v1".into(), "milestone".into())
+            ]
+        );
     }
 
     // --- Missing links ---
 
-    /// software + product loaded: `pay` implements a feature and enforces an
-    /// invariant; `refund` is linked to nothing.
+    /// specs::UNLINKED under `@gsd/core`: decision `pay_once` is on phase `01`, `refund_later` and requirement
+    /// `REFUND-01` are linked to nothing.
     fn gap_project() -> (TestProject, CompiledProject) {
-        let project = TestProject::new()
-            .enabling(&[crate::navigate::SOFTWARE, &["@specforge/product"]].concat())
-            .file("main.spec", specs::TRACE_GAPS);
-        let compiled = project.compile();
-        (project, compiled)
+        built_on_gsd(&[("main.spec", specs::UNLINKED)])
     }
 
     /// `specforge trace [entity]`'s document: one entity's chain, or every entity's.
@@ -569,55 +598,52 @@ behavior beta "B" { contract "first" features [alpha] }
         )
     }
 
-    /// What the software extension declares every behavior may reach, as
-    /// missing links of `from`.
-    fn software_gaps(from: &str) -> Vec<(String, String, String, String)> {
-        vec![
-            gap(from, "consumes", "BehaviorConsumesEvent", "event"),
-            gap(from, "ports", "BehaviorUsesPort", "port"),
-            gap(from, "produces", "BehaviorProducesEvent", "event"),
-            gap(from, "types", "BehaviorReferencesType", "type"),
-        ]
-    }
-
     #[specforge_test(requirement = "FEATURE-130")]
     fn trace_json_flags_missing_links() {
         let (_project, compiled) = gap_project();
 
-        // pay has its feature and its invariant: only the edges the software
-        // extension declares for behaviors that pay leaves out are missing.
-        let pay = run_trace(&compiled, &["pay"]);
-        assert_eq!(missing_links(&pay), software_gaps("pay"));
+        // pay_once has its phase: only the plan `@gsd/core` declares a decision may reach is missing.
+        let pay = run_trace(&compiled, &["v1/01/pay_once"]);
+        assert_eq!(
+            missing_links(&pay),
+            [gap("v1/01/pay_once", "plan", "DecisionPlan", "plan")]
+        );
         for link in pay["downstream"].as_array().unwrap() {
             assert_eq!(link["status"], "resolved");
         }
 
-        // refund also lacks a feature and an invariant.
-        let refund = run_trace(&compiled, &["refund"]);
-        let mut expected = software_gaps("refund");
-        expected.push(gap(
-            "refund",
-            "features",
-            "BehaviorImplementsFeature",
-            "feature",
-        ));
-        expected.push(gap(
-            "refund",
-            "invariants",
-            "BehaviorEnforcesInvariant",
-            "invariant",
-        ));
-        expected.sort_by(|a, b| a.1.cmp(&b.1));
-        assert_eq!(missing_links(&refund), expected);
+        // refund_later also lacks its phase.
+        let refund = run_trace(&compiled, &["refund_later"]);
+        assert_eq!(
+            missing_links(&refund),
+            [
+                gap("refund_later", "phase", "DecisionPhase", "phase"),
+                gap("refund_later", "plan", "DecisionPlan", "plan"),
+            ]
+        );
 
-        // A feature's only reference fields point at features: a hierarchy,
-        // not an expected edge.
-        let checkout = run_trace(&compiled, &["checkout"]);
+        // A phase's `depends_on` points at phases: a hierarchy, not an expected edge.
+        let checkout = run_trace(&compiled, &["v1/01"]);
         assert_eq!(missing_links(&checkout), vec![]);
 
+        // The requirement linked to nothing is check's gsd/E101; its trace is its route's.
+        let e101: Vec<String> = compiled
+            .diagnostics()
+            .into_iter()
+            .filter(|d| d.code.starts_with("gsd/"))
+            .map(|d| format!("{} {}", d.code, d.message))
+            .collect();
+        assert_eq!(e101, ["gsd/E101 requirement 'REFUND-01' is in no phase"]);
+        let unlinked = run_trace(&compiled, &["REFUND-01"]);
+        assert_eq!(unlinked["route"], "gsd/requirement-thread", "{unlinked}");
+        assert_eq!(
+            unlinked["missing"],
+            serde_json::json!(["plan", "deliverable"])
+        );
+
         // With no extensions loaded nothing is expected, so nothing is missing.
-        let (_bare_project, bare) = built(&[("main.spec", specs::ISOLATED)]);
-        let isolated = run_trace(&bare, &["isolated_node"]);
+        let (_bare_project, bare) = built(&[("main.spec", specs::LONE)]);
+        let isolated = run_trace(&bare, &["lone"]);
         assert_eq!(isolated["missing"], serde_json::json!([]));
     }
 
@@ -632,7 +658,17 @@ behavior beta "B" { contract "first" features [alpha] }
             .iter()
             .map(|t| t["entity_id"].as_str().unwrap())
             .collect();
-        assert_eq!(ids, vec!["checkout", "paid_once", "pay", "refund"]);
+        assert_eq!(
+            ids,
+            [
+                "PAY-01",
+                "REFUND-01",
+                "refund_later",
+                "v1",
+                "v1/01",
+                "v1/01/pay_once"
+            ]
+        );
 
         // Each chain carries the same gaps as its own trace.
         for trace in traces {
@@ -640,36 +676,31 @@ behavior beta "B" { contract "first" features [alpha] }
             let single = run_trace(&compiled, &[id]);
             assert_eq!(trace["missing"], single["missing"], "{id}");
         }
-        assert_eq!(missing_links(&traces[2]), software_gaps("pay"));
-        assert_eq!(missing_links(&traces[3]).len(), 6);
+        assert_eq!(missing_links(&traces[2]).len(), 2);
+        assert_eq!(missing_links(&traces[5]).len(), 1);
     }
 
-    /// software + product loaded. main.spec: `pay` writes a feature and a
-    /// quoted invariant that do not exist, `refund` writes its features
-    /// empty, `store`'s `types` link is derived from its method's signature.
-    /// inherited.spec: `void` inherits a feature that does not exist from its
-    /// file's defaults.
+    /// `@gsd/core` loaded. main.spec: phase `01` writes a requirement and a quoted requirement that do not exist,
+    /// phase `02` writes its requirements empty, decision `charge` writes a phase that does not exist.
+    /// inherited.spec: phase `03` inherits a requirement that does not exist from its file's defaults.
     const UNRESOLVED: [(&str, &str); 2] = [
         (
             "main.spec",
-            "behavior pay \"Pay\" {\n    contract \"The system MUST take payment once\"\n    features [nowhere]\n    invariants [\"nothing\"]\n}\n\n\
-             behavior refund \"Refund\" {\n    contract \"The system MUST return the payment\"\n    features []\n}\n\n\
-             port store \"Store\" {\n    direction outbound\n    method load(id: string) -> Receipt\n}\n\n\
-             type Receipt \"Receipt\" {\n    total string\n}\n",
+            "milestone v1 \"V1\" {\n}\n\n\
+             phase 01 \"Pay\" {\n    milestone v1\n    slug \"pay\"\n    goal \"g\"\n    requirements [nowhere, \"nothing\"]\n    success_criteria [\"one\", \"two\"]\n}\n\n\
+             phase 02 \"Refund\" {\n    milestone v1\n    slug \"refund\"\n    goal \"g\"\n    requirements []\n    success_criteria [\"one\", \"two\"]\n}\n\n\
+             decision charge \"Charge\" {\n    phase  gone\n    text   \"t\"\n    origin context\n}\n",
         ),
         (
             "inherited.spec",
-            "defaults behavior {\n    features [nowhere_inherited]\n}\n\n\
-             behavior void \"Void\" {\n    contract \"The system MUST cancel the payment\"\n}\n",
+            "use \"main\"\n\ndefaults phase {\n    requirements [nowhere_inherited]\n}\n\n\
+             phase 03 \"Void\" {\n    milestone v1\n    slug \"void\"\n    goal \"g\"\n    success_criteria [\"one\", \"two\"]\n}\n",
         ),
     ];
 
     #[specforge_test(requirement = "FEATURE-130")]
     fn a_field_that_writes_an_unresolved_reference_has_no_missing_link() {
-        let project = TestProject::new()
-            .enabling(&[crate::navigate::SOFTWARE, &["@specforge/product"]].concat())
-            .files(&UNRESOLVED);
-        let compiled = project.compile();
+        let (_project, compiled) = built_on_gsd(&UNRESOLVED);
         // Each unresolved reference is check's E003.
         let unresolved: Vec<String> = compiled
             .diagnostics()
@@ -677,7 +708,7 @@ behavior beta "B" { contract "first" features [alpha] }
             .filter(|d| d.code == "E003")
             .map(|d| d.message)
             .collect();
-        for id in ["nowhere", "nothing", "nowhere_inherited"] {
+        for id in ["nowhere", "nothing", "nowhere_inherited", "gone"] {
             assert!(
                 unresolved.iter().any(|m| m.contains(&format!("'{id}'"))),
                 "{unresolved:?}"
@@ -690,45 +721,32 @@ behavior beta "B" { contract "first" features [alpha] }
                 .map(|(_, label, _, _)| label)
                 .collect()
         };
-        // pay writes both fields, neither resolving: only what it leaves out is missing.
-        assert_eq!(labels("pay"), ["consumes", "ports", "produces", "types"]);
+        // 01 writes its requirements, none resolving: nothing is missing.
+        assert_eq!(labels("v1/01"), Vec::<String>::new());
         // An empty list writes nothing.
-        assert_eq!(
-            labels("refund"),
-            [
-                "consumes",
-                "features",
-                "invariants",
-                "ports",
-                "produces",
-                "types"
-            ]
-        );
+        assert_eq!(labels("v1/02"), ["requirements"]);
         // An inherited value is written.
-        assert_eq!(
-            labels("void"),
-            ["consumes", "invariants", "ports", "produces", "types"]
-        );
-        // A derived field's edge is its link.
-        assert_eq!(labels("store"), Vec::<String>::new());
+        assert_eq!(labels("v1/03"), Vec::<String>::new());
+        // charge writes its phase, unresolved: only the plan it leaves out is missing.
+        assert_eq!(labels("charge"), ["plan"]);
 
         // The review document lists the same references, unresolved.
         let markdown = exported_as(&compiled, Format::Markdown);
         assert!(
-            markdown.contains("| features | `nowhere` | — | *unresolved* |"),
+            markdown.contains("| requirements | `nowhere` | — | *unresolved* |"),
             "{markdown}"
         );
         assert!(
-            markdown.contains("| invariants | `nothing` | — | *unresolved* |"),
+            markdown.contains("| requirements | `nothing` | — | *unresolved* |"),
             "{markdown}"
         );
     }
 
     #[specforge_test(requirement = "FEATURE-130")]
     fn trace_output_includes_schema_version() {
-        let (_project, compiled) = built(&[("main.spec", specs::ISOLATED)]);
+        let (_project, compiled) = built_on_gsd(&[("main.spec", specs::LONE)]);
 
-        let parsed = trace_document(&compiled, "isolated_node");
+        let parsed = trace_document(&compiled, "lone");
         assert!(
             parsed["schema_version"].is_string(),
             "trace output must include schema_version field"
