@@ -13,22 +13,40 @@ fn builtin_request<'a>(
     }
 }
 
-/// `runtime()`, also serving the builtins `@specforge/cargo-test` (which
-/// requires `@specforge/testing`) and `@specforge/testing`.
-fn runtime_with_cargo_test() -> InProcessRuntime {
-    serving_builtin(
-        serving_builtin(
-            runtime(),
-            "@specforge/cargo-test",
-            declaring(
-                "@specforge/cargo-test",
-                "1.0.0",
-                &[("@specforge/testing", "^1.0", false)],
-            ),
+/// `runtime()`, also serving the builtin `@rust/test` and its required peer chain as their
+/// pinned handshakes declare it: `@rust/test` requires `@code/core` and `@rust/source`,
+/// `@rust/source` requires `@code/core` and `@rust/cargo`, `@rust/cargo` requires `@code/core`.
+fn runtime_with_rust_test() -> InProcessRuntime {
+    let runtime = serving_builtin(
+        runtime(),
+        "@rust/test",
+        declaring(
+            "@rust/test",
+            "1.0.0",
+            &[
+                ("@code/core", "^1.1", false),
+                ("@rust/source", "^1.0", false),
+            ],
         ),
-        "@specforge/testing",
-        declaring("@specforge/testing", "1.0.0", &[]),
-    )
+    );
+    let runtime = serving_builtin(
+        runtime,
+        "@rust/source",
+        declaring(
+            "@rust/source",
+            "1.0.0",
+            &[
+                ("@code/core", "^1.1", false),
+                ("@rust/cargo", "^1.0", false),
+            ],
+        ),
+    );
+    let runtime = serving_builtin(
+        runtime,
+        "@rust/cargo",
+        declaring("@rust/cargo", "1.0.0", &[("@code/core", "^1.1", false)]),
+    );
+    serving_builtin(runtime, "@code/core", declaring("@code/core", "1.4.0", &[]))
 }
 
 #[specforge_test(requirement = "FEATURE-106")]
@@ -38,19 +56,19 @@ fn a_builtin_is_enabled_after_its_required_builtin_peers() {
     let added = add(
         &builtin_request(
             &specforge_common::ProjectRoot::of(dir.path()).unwrap(),
-            "@specforge/cargo-test",
+            "@rust/test",
         ),
         &crate::registry::Unconfigured("add"),
-        &runtime_with_cargo_test(),
+        &runtime_with_rust_test(),
     )
     .unwrap();
 
     assert_eq!(
         added.added[0].outcome,
         AddOutcome::Builtin {
-            name: "@specforge/cargo-test",
+            name: "@rust/test",
             changed: true,
-            peers_enabled: vec!["@specforge/testing"],
+            peers_enabled: vec!["@code/core", "@rust/cargo", "@rust/source"],
         }
     );
     assert_eq!(added.writes.named(Some(dir.path())), ["specforge.json"]);
@@ -58,29 +76,46 @@ fn a_builtin_is_enabled_after_its_required_builtin_peers() {
         specforge_common::read_project_config(dir.path())
             .config
             .extensions,
-        ["@specforge/testing", "@specforge/cargo-test"]
+        ["@code/core", "@rust/cargo", "@rust/source", "@rust/test"]
     );
-    assert_eq!(added.extensions_enabled, 2);
+    assert_eq!(added.extensions_enabled, 4);
 }
 
 #[test]
 fn extensions_enabled_counts_the_string_entries_after_the_add() {
     let dir =
-        project_with(r#"{"name":"p","version":"0.1.0","extensions":[1,"@specforge/testing"]}"#);
+        project_with(r#"{"name":"p","version":"0.1.0","extensions":[1,"@specforge/checks"]}"#);
     let registry = crate::registry::Unconfigured("add");
     let project = specforge_common::ProjectRoot::of(dir.path()).unwrap();
-    let request = builtin_request(&project, "@specforge/product");
+    let request = builtin_request(&project, "@gsd/core");
+    // `@gsd/core` as its pinned handshake declares it: `@specforge/checks` required (already
+    // enabled here), `@code/core` optional (absent, and not enabled by the add).
     let runtime = serving_builtin(
         serving_builtin(
             runtime(),
-            "@specforge/product",
-            declaring("@specforge/product", "1.0.0", &[]),
+            "@gsd/core",
+            declaring(
+                "@gsd/core",
+                "1.1.0",
+                &[
+                    ("@code/core", "^1.0", true),
+                    ("@specforge/checks", "^1.0", false),
+                ],
+            ),
         ),
-        "@specforge/testing",
-        declaring("@specforge/testing", "1.0.0", &[]),
+        "@specforge/checks",
+        declaring("@specforge/checks", "1.0.0", &[]),
     );
 
     let added = add(&request, &registry, &runtime).unwrap();
+    assert_eq!(
+        added.added[0].outcome,
+        AddOutcome::Builtin {
+            name: "@gsd/core",
+            changed: true,
+            peers_enabled: vec![],
+        }
+    );
     assert_eq!(added.extensions_enabled, 2);
 
     let again = add(&request, &registry, &runtime).unwrap();
@@ -101,7 +136,7 @@ fn a_builtin_whose_declaration_cannot_be_read_is_refused() {
     let error = add(
         &builtin_request(
             &specforge_common::ProjectRoot::of(dir.path()).unwrap(),
-            "@specforge/cargo-test",
+            "@rust/test",
         ),
         &crate::registry::Unconfigured("add"),
         &InProcessRuntime::new(),
@@ -113,7 +148,7 @@ fn a_builtin_whose_declaration_cannot_be_read_is_refused() {
         error
             .error
             .message
-            .starts_with("the builtin '@specforge/cargo-test' does not load: "),
+            .starts_with("the builtin '@rust/test' does not load: "),
         "{}",
         error.error.message
     );
@@ -124,82 +159,51 @@ fn a_builtin_whose_declaration_cannot_be_read_is_refused() {
 fn add_enables_what_a_required_builtin_requires_first() {
     let dir = project_with(EMPTY_PROJECT);
     let registry = crate::registry::Unconfigured("add");
-    let chain = serving_builtin(
-        serving_builtin(
-            serving_builtin(
-                runtime(),
-                "@specforge/formal",
-                declaring(
-                    "@specforge/formal",
-                    "1.0.0",
-                    &[("@specforge/software", "^1.0", false)],
-                ),
-            ),
-            "@specforge/software",
-            declaring(
-                "@specforge/software",
-                "1.0.0",
-                &[("@specforge/product", "^1.0", false)],
-            ),
-        ),
-        "@specforge/product",
-        declaring("@specforge/product", "1.0.0", &[]),
-    );
 
+    // `@rust/source` requires `@rust/cargo`, which requires `@code/core`: `@code/core` first.
     let added = add(
         &builtin_request(
             &specforge_common::ProjectRoot::of(dir.path()).unwrap(),
-            "@specforge/formal",
+            "@rust/source",
         ),
         &registry,
-        &chain,
+        &runtime_with_rust_test(),
     )
     .unwrap();
 
     assert_eq!(
         added.added[0].outcome,
         AddOutcome::Builtin {
-            name: "@specforge/formal",
+            name: "@rust/source",
             changed: true,
-            peers_enabled: vec!["@specforge/product", "@specforge/software"],
+            peers_enabled: vec!["@code/core", "@rust/cargo"],
         }
     );
     assert_eq!(
         specforge_common::read_project_config(dir.path())
             .config
             .extensions,
-        [
-            "@specforge/product",
-            "@specforge/software",
-            "@specforge/formal"
-        ]
+        ["@code/core", "@rust/cargo", "@rust/source"]
     );
     assert_eq!(added.writes.named(Some(dir.path())), ["specforge.json"]);
 
     // A cycle among required builtins stops the walk: the registry build
-    // reports it, and the add succeeds.
+    // reports it, and the add succeeds. (No surviving builtin pair is a
+    // cycle, so the two declare one.)
     let cyclic_dir = project_with(EMPTY_PROJECT);
     let cycle = serving_builtin(
         serving_builtin(
             runtime(),
-            "@specforge/formal",
-            declaring(
-                "@specforge/formal",
-                "1.0.0",
-                &[("@specforge/software", "^1.0", false)],
-            ),
+            "@rust/cargo",
+            declaring("@rust/cargo", "1.0.0", &[("@code/core", "^1.1", false)]),
         ),
-        "@specforge/software",
-        declaring(
-            "@specforge/software",
-            "1.0.0",
-            &[("@specforge/formal", "^1.0", false)],
-        ),
+        "@code/core",
+        declaring("@code/core", "1.4.0", &[("@rust/cargo", "^1.0", false)]),
     );
     let added = add(
         &builtin_request(
             &specforge_common::ProjectRoot::of(cyclic_dir.path()).unwrap(),
-            "@specforge/formal",
+            "@rust/cargo",
         ),
         &registry,
         &cycle,
@@ -216,30 +220,22 @@ fn a_required_builtin_peer_the_embedded_one_does_not_satisfy_is_refused() {
     use crate::config::testing::files_under;
     let dir = project_with(EMPTY_PROJECT);
     let before = files_under(dir.path());
-    // formal wants software ^2.0; the software this specforge embeds is 1.0.0. (Init also
-    // enables testing beside software.)
+    // `@rust/cargo` wants `@code/core` ^2.0 (a requirement its pinned handshake does not
+    // state); the `@code/core` this specforge embeds is 1.4.0.
     let runtime = serving_builtin(
         serving_builtin(
-            serving_builtin(
-                runtime(),
-                "@specforge/formal",
-                declaring(
-                    "@specforge/formal",
-                    "1.0.0",
-                    &[("@specforge/software", "^2.0", false)],
-                ),
-            ),
-            "@specforge/software",
-            declaring("@specforge/software", "1.0.0", &[]),
+            runtime(),
+            "@rust/cargo",
+            declaring("@rust/cargo", "1.0.0", &[("@code/core", "^2.0", false)]),
         ),
-        "@specforge/testing",
-        declaring("@specforge/testing", "1.0.0", &[]),
+        "@code/core",
+        declaring("@code/core", "1.4.0", &[]),
     );
 
     let error = add(
         &builtin_request(
             &specforge_common::ProjectRoot::of(dir.path()).unwrap(),
-            "@specforge/formal",
+            "@rust/cargo",
         ),
         &crate::registry::Unconfigured("add"),
         &runtime,
@@ -249,7 +245,7 @@ fn a_required_builtin_peer_the_embedded_one_does_not_satisfy_is_refused() {
     assert_eq!(error.error.code, "E027");
     assert_eq!(
         error.error.message,
-        "extension '@specforge/formal' requires peer dependency '@specforge/software' ^2.0 but version 1.0.0 is installed"
+        "extension '@rust/cargo' requires peer dependency '@code/core' ^2.0 but version 1.4.0 is installed"
     );
     assert_eq!(
         error.error.suggestion.as_deref(),
@@ -270,10 +266,10 @@ fn a_failed_builtin_edit_enables_no_peer() {
     let error = add(
         &builtin_request(
             &specforge_common::ProjectRoot::of(dir.path()).unwrap(),
-            "@specforge/cargo-test",
+            "@rust/test",
         ),
         &crate::registry::Unconfigured("add"),
-        &runtime_with_cargo_test(),
+        &runtime_with_rust_test(),
     )
     .unwrap_err();
     std::fs::set_permissions(&config, std::fs::Permissions::from_mode(0o644)).unwrap();
@@ -289,14 +285,14 @@ fn a_builtin_asked_at_a_version_this_specforge_does_not_embed_is_refused() {
     let dir = project_with(EMPTY_PROJECT);
     let root = specforge_common::ProjectRoot::of(dir.path()).unwrap();
     let registry = crate::registry::Unconfigured("add");
-    let runtime = runtime_with_product();
+    let runtime = runtime_with_rust_test();
     let before = files_under(dir.path());
 
     for (specifier, code) in [
-        ("@specforge/product@9.0.0", "R-RES-004"),
-        ("@specforge/product@^2", "R-RES-004"),
-        ("@specforge/product@banana", "R-RES-003"),
-        ("@specforge/product@", "E054"),
+        ("@rust/test@9.0.0", "R-RES-004"),
+        ("@rust/test@^2", "R-RES-004"),
+        ("@rust/test@banana", "R-RES-003"),
+        ("@rust/test@", "E054"),
     ] {
         let refused = add(
             &several(&root, vec![specifier.into()], false),
@@ -316,18 +312,14 @@ fn a_builtin_asked_at_a_version_this_specforge_does_not_embed_is_refused() {
     }
 
     let dry = add(
-        &several(&root, vec!["@specforge/product@9.0.0".into()], true),
+        &several(&root, vec!["@rust/test@9.0.0".into()], true),
         &registry,
         &runtime,
     )
     .unwrap_err();
     assert_eq!(dry.error.code, "R-RES-004");
 
-    for specifier in [
-        "@specforge/product@^1",
-        "@specforge/product@1.0.0",
-        "@specforge/product@latest",
-    ] {
+    for specifier in ["@rust/test@^1", "@rust/test@1.0.0", "@rust/test@latest"] {
         let added = add(
             &several(&root, vec![specifier.into()], false),
             &registry,
