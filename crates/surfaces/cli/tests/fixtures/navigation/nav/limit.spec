@@ -1,3 +1,5 @@
-invariant session_limit "Limit" {
-  guarantee "x"
+requirement SESSION-01 "Limit" {
+  text     "x"
+  category "Auth"
+  tier     v1
 }

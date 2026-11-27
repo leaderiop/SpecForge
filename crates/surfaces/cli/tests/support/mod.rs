@@ -13,13 +13,6 @@ pub mod written;
 pub use cli::{Cli, Run};
 pub use specforge_project::testing::TestProject;
 
-/// Software and testing, with governance for the `invariant` a project writes (ADR 0280).
-pub const SOFTWARE_GOVERNANCE_TESTING: &[&str] = &[
-    "@specforge/software",
-    "@specforge/governance",
-    "@specforge/testing",
-];
-
 /// `path` as a command line takes it.
 pub fn at(path: &std::path::Path) -> String {
     path.to_str().unwrap().to_string()
