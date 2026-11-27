@@ -1,6 +1,7 @@
 //! Coverage characterization corpus.
 //!
-//! Pins what `analyze coverage`, `stats` and the MCP coverage views report
+//! Pins what the `@specforge/testing:coverage` pass (run through `analyze`),
+//! `stats` and the MCP coverage views report
 //! today on one small project (`fixtures/coverage/fx1`) and on the frozen
 //! pre-migration todo-app, `fixtures/todo-app`. The surfaces disagree; each disagreement is marked
 //! with the step that removes it, and that step turns the assertion red on
@@ -44,8 +45,9 @@ fn todo_app() -> TestProject {
     TestProject::copy_of(specforge_repo_root::repo_root().join("fixtures/todo-app"))
 }
 
-/// The `@specforge/testing:coverage` pass of `analyze coverage --json`.
-pub(crate) fn analyze_coverage(project: &TestProject) -> Value {
+/// The `@specforge/testing:coverage` pass of
+/// `analyze @specforge/testing:coverage --format json`.
+pub(crate) fn testing_coverage_pass(project: &TestProject) -> Value {
     let out = Cli::on(project)
         .command(&["analyze", "@specforge/testing:coverage", "--format", "json"])
         .output()
@@ -113,9 +115,9 @@ pub(crate) fn coverage_rows(content: &Value) -> BTreeMap<String, (String, u64)> 
 }
 
 #[test]
-fn fx1_analyze_coverage_today() {
+fn fx1_testing_coverage_pass_today() {
     let tmp = project("fx1");
-    let pass = analyze_coverage(&tmp);
+    let pass = testing_coverage_pass(&tmp);
     let summary = &pass["summary"];
 
     // Testable: login, logout, reset_password and Payload, as in stats.
@@ -218,7 +220,7 @@ fn fx1_mcp_coverage_today() {
 #[test]
 fn todo_app_analyze_and_stats_today() {
     let example = todo_app();
-    let pass = analyze_coverage(&example);
+    let pass = testing_coverage_pass(&example);
     // The same 16 testable entities stats counts; the formal property
     // no_lost_completion is not testable (S4), and the failure mode
     // lost_task and the union TaskStatus owe no obligations (D2-b, S10).
@@ -236,10 +238,10 @@ fn todo_app_analyze_and_stats_today() {
     assert_eq!(stats["declared_count"], 16, "{stats}");
 }
 
-/// MCP `specforge.coverage` lists the entities `analyze coverage` counts,
+/// MCP `specforge.coverage` lists the entities the testing coverage pass counts,
 /// and covers none: the host proves nothing from recorded tests (ADR 0394 D5).
-fn assert_mcp_coverage_matches_analyze(served: &mut Served) {
-    let pass = analyze_coverage(served.project());
+fn assert_mcp_coverage_matches_the_testing_pass(served: &mut Served) {
+    let pass = testing_coverage_pass(served.project());
     let report: Value = std::fs::read_to_string(served.root().join("specforge-report.json"))
         .map(|raw| serde_json::from_str(&raw).unwrap())
         .unwrap_or(Value::Null);
@@ -250,13 +252,13 @@ fn assert_mcp_coverage_matches_analyze(served: &mut Served) {
             &[json!({"name": "specforge.coverage", "arguments": {}})],
         )[0],
     );
-    // MCP lists the entities that count toward coverage, as analyze counts
+    // MCP lists the entities that count toward coverage, as the testing pass counts
     // them.
     let summary = &pass["summary"];
     assert_eq!(
         rows.len() as u64,
         summary["testable_total"].as_u64().unwrap(),
-        "MCP lists the testable entities analyze counts"
+        "MCP lists the testable entities the testing pass counts"
     );
     assert!(
         rows.values().all(|(status, _)| status == "uncovered"),
@@ -265,9 +267,9 @@ fn assert_mcp_coverage_matches_analyze(served: &mut Served) {
 }
 
 #[specforge_test(requirement = "FEATURE-064")]
-fn mcp_coverage_matches_analyze_coverage() {
-    assert_mcp_coverage_matches_analyze(&mut served(project("fx1")));
-    assert_mcp_coverage_matches_analyze(&mut served(todo_app()));
+fn mcp_coverage_matches_the_testing_coverage_pass() {
+    assert_mcp_coverage_matches_the_testing_pass(&mut served(project("fx1")));
+    assert_mcp_coverage_matches_the_testing_pass(&mut served(todo_app()));
 }
 
 /// `specforge.coverage {}` lists exactly the entities `specforge stats`

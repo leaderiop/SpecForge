@@ -293,12 +293,12 @@ fn stats_today_through_the_registries() {
     assert_eq!(debug_body(&stats), STATS_TODAY);
 }
 
-/// "Verified" is the glossary's word for what counts and is
-/// proven; stats must not print it for entities that only declare.
+/// Stats reports no "verified" count: the host judges no proof (ADR 0394
+/// D5), so an entity that declares obligations is declared, never verified.
 #[specforge_test(requirement = "FEATURE-025")]
 fn stats_calls_no_count_verified() {
     let mut graph = Graph::new();
-    graph.add_node(node_with_verify("a", "behavior")); // declares, nothing proven
+    graph.add_node(node_with_verify("a", "behavior")); // declares, counts
     graph.add_node(node_with_verify("p", "property")); // declares, not testable
     let stats = crate::view_support::stats_of(&graph, &["behavior"], &[]);
     let document = serde_json::to_value(&stats).unwrap();

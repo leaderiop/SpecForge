@@ -206,9 +206,10 @@ fn json_refusals_are_the_error_document() {
     }
 }
 
-/// `stats` and `analyze` measure: a refusal means they could not judge the
-/// project, exit 2; every other command's refusal is exit 1. Stats reads no
-/// test report, so an unusable one refuses only `analyze`.
+/// `analyze` measures: a refusal means it could not judge the project, exit
+/// 2 (an unusable report, an unknown pass); every other command here refuses
+/// with exit 1. `stats` measures too, but its only refusal is a project it
+/// cannot compile: it reads no test report, so it exits 0 beside a broken one.
 #[specforge_test_macros::test(requirement = "FEATURE-006")]
 fn measuring_commands_exit_two_on_refusal() {
     let broken = rv1(Some("{"));

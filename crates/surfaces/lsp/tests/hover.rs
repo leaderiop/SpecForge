@@ -294,9 +294,11 @@ constraint free \"Free\" {\n}\n\
 note doc \"Doc\" {\n  verify unit \"read\"\n}\n\
 note plain \"Plain\" {\n}\n";
 
+/// The hover's Coverage line for each status the host writes: `uncovered` (whatever the tests say: `done`
+/// passes, `half` fails one), `exempt` and `not_testable`, each with why.
 #[spec(requirement = "FEATURE-026")]
 #[spec(requirement = "FEATURE-049")]
-fn hover_shows_each_coverage_case() {
+fn hover_shows_each_coverage_status_the_host_writes() {
     let project = coverage_project(COVERAGE);
     let line = |id: &str| coverage(&project.hover_on("main.spec", id).unwrap());
 
