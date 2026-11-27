@@ -199,11 +199,11 @@ mod tests {
         let mut claims = Claims::default();
         let spelling = |text: &str| Specified {
             specifier: text.to_string(),
-            source: Source::builtin("@specforge/product"),
+            source: Source::builtin("@gsd/core"),
         };
 
-        let first = claims.builtin(&spelling("@specforge/product"), "@specforge/product");
-        let again = claims.builtin(&spelling("@specforge/product@latest"), "@specforge/product");
+        let first = claims.builtin(&spelling("@gsd/core"), "@gsd/core");
+        let again = claims.builtin(&spelling("@gsd/core@latest"), "@gsd/core");
 
         assert_eq!(first.unwrap(), Claimed::First);
         assert!(matches!(again.unwrap(), Claimed::Duplicate { .. }));

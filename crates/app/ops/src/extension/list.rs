@@ -277,7 +277,7 @@ mod tests {
     #[test]
     fn a_rootless_view_lists_what_it_enabled_and_loaded() {
         let fixture = Assembled::new()
-            .config(&["@specforge/product"])
+            .config(&["@gsd/core"])
             .declarations(vec![Assembled::declaration("@acme/loaded", "2.0.0")])
             .lock(&[("@acme/locked", "1.0.0", "registry")]);
 
@@ -292,7 +292,7 @@ mod tests {
             listed,
             [
                 ("@acme/loaded", Status::NotConfigured),
-                ("@specforge/product", Status::NotLoaded),
+                ("@gsd/core", Status::NotLoaded),
             ]
         );
         assert!(

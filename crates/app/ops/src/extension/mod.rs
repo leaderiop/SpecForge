@@ -121,16 +121,10 @@ mod tests {
 
     #[test]
     fn builtin_name_accepts_bare_and_versioned_names() {
-        assert_eq!(
-            builtin_name("@specforge/product"),
-            Some("@specforge/product")
-        );
-        assert_eq!(
-            builtin_name("@specforge/formal@latest"),
-            Some("@specforge/formal")
-        );
+        assert_eq!(builtin_name("@gsd/core"), Some("@gsd/core"));
+        assert_eq!(builtin_name("@code/core@latest"), Some("@code/core"));
         assert_eq!(builtin_name("@acme/thing"), None);
         assert_eq!(builtin_name("./local.wasm"), None);
-        assert_eq!(builtin_name("@specforge/product=./x.wasm"), None);
+        assert_eq!(builtin_name("@gsd/core=./x.wasm"), None);
     }
 }

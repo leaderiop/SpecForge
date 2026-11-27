@@ -316,7 +316,7 @@ mod tests {
         };
         let fixture = Assembled::new()
             .enabled(vec![
-                loaded("@specforge/product", Origin::Builtin),
+                loaded("@gsd/core", Origin::Builtin),
                 loaded("@acme/locked", registry()),
                 EnabledExtension {
                     name: "@sdk/greet".into(),
@@ -334,7 +334,7 @@ mod tests {
                 },
             ])
             .declarations(vec![
-                Assembled::declaration("@specforge/product", "1.0.0"),
+                Assembled::declaration("@gsd/core", "1.1.0"),
                 Assembled::declaration("@acme/locked", "2.0.0"),
                 Assembled::declaration("@sdk/greet", "0.1.0"),
             ])
@@ -381,20 +381,20 @@ mod tests {
                     vec![]
                 ),
                 row(
+                    "@gsd/core",
+                    Origin::Builtin,
+                    Status::Loaded,
+                    Some("1.1.0"),
+                    (1, true, false),
+                    vec![]
+                ),
+                row(
                     "@sdk/greet",
                     Origin::File {
                         path: "greet.wasm".into()
                     },
                     Status::Loaded,
                     Some("0.1.0"),
-                    (1, true, false),
-                    vec![]
-                ),
-                row(
-                    "@specforge/product",
-                    Origin::Builtin,
-                    Status::Loaded,
-                    Some("1.0.0"),
                     (1, true, false),
                     vec![]
                 ),
@@ -411,8 +411,8 @@ mod tests {
                 "@acme/changed",
                 "@acme/locked",
                 "@acme/missing",
-                "@sdk/greet",
-                "@specforge/product"
+                "@gsd/core",
+                "@sdk/greet"
             ]
         );
         assert!(
@@ -427,12 +427,12 @@ mod tests {
     fn an_extensions_source_is_where_the_load_takes_it() {
         // A builtin's name in the lock is a stray entry: the builtin loads.
         let fixture = Assembled::new()
-            .config(&["@specforge/product"])
-            .declarations(vec![Assembled::declaration("@specforge/product", "1.0.0")])
-            .lock(&[("@specforge/product", "9.9.9", "registry")]);
+            .config(&["@gsd/core"])
+            .declarations(vec![Assembled::declaration("@gsd/core", "1.1.0")])
+            .lock(&[("@gsd/core", "9.9.9", "registry")]);
         let rows = table(&fixture.view());
         assert_eq!(rows[0].origin, Origin::Builtin);
-        assert_eq!(rows[0].version.as_deref(), Some("1.0.0"));
+        assert_eq!(rows[0].version.as_deref(), Some("1.1.0"));
 
         // A named and a file entry of one name, in both orders: the named
         // entry's source.
