@@ -18,24 +18,19 @@ fn milestones(indent: &str) -> String {
     text
 }
 
-/// A project of the software and product extensions holding `text` as `a.spec`, with `fmt` as its
+/// A project of the in-process `@test/vocabulary` fake holding `text` as `a.spec`, with `fmt` as its
 /// `.specforgefmt.toml` when given.
 fn project(text: &str, fmt: Option<&str>) -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(
         dir.path().join("specforge.json"),
-        r#"{"name": "p", "version": "0.1.0", "extensions": ["@specforge/software", "@specforge/product"]}"#,
+        r#"{"name": "p", "version": "0.1.0", "extensions": ["@test/vocabulary"]}"#,
     )
     .unwrap();
     if let Some(fmt) = fmt {
         std::fs::write(dir.path().join(".specforgefmt.toml"), fmt).unwrap();
     }
     std::fs::write(dir.path().join("a.spec"), text).unwrap();
-    specforge_installed::testing::install_configured(
-        dir.path(),
-        &specforge_project::builtins(),
-        &specforge_wasm::testing::InProcessRuntime::new(),
-    );
     dir
 }
 
@@ -45,7 +40,7 @@ fn migrated(text: &str, fmt: Option<&str>) -> (tempfile::TempDir, String) {
     let root = specforge_common::ProjectRoot::of(dir.path()).unwrap();
     let outcome = run(
         &request(&root),
-        Some(specforge_project::testing::component_runtime()),
+        Some(crate::vocabulary::served_at(dir.path())),
     );
     assert!(outcome.ok() && outcome.migrated(), "{outcome:?}");
     let after = std::fs::read_to_string(dir.path().join("a.spec")).unwrap();
@@ -107,7 +102,7 @@ fn a_bounded_migration_lays_out_with_the_defaults_when_the_configuration_links_o
             caller: specforge_ops::testing::bounded(&containment),
             ..request(&root)
         },
-        Some(specforge_project::testing::component_runtime()),
+        Some(crate::vocabulary::served_at(dir.path())),
     );
     assert!(outcome.ok() && outcome.migrated(), "{outcome:?}");
 

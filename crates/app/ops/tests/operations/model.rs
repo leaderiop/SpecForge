@@ -14,7 +14,7 @@ use crate::view_support::{Assembled, Viewed};
 
 #[specforge_test(requirement = "FEATURE-060")]
 fn the_model_names_a_field_type_as_declared() {
-    // As `@specforge/formal` declares `abstract`, through the registry build
+    // As an extension declares a behavior's `abstract` flag, through the registry build
     // (the model groups kinds by the extensions that declared them).
     let mut declaration = specforge_protocol_types::ExtensionDeclaration::default();
     declaration.handshake.name = "@t/formal".to_string();

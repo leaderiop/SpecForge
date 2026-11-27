@@ -2,6 +2,7 @@
 //! analyze operation runs it.
 
 use super::compiled_support::{TestProject, analyzed};
+use crate::vocabulary::{VOCABULARY, vocabulary};
 use specforge_ops::analysis::analyze::AnalyzeOptions;
 use specforge_test_macros::test as specforge_test;
 
@@ -12,8 +13,9 @@ behavior beta \"B\" {\n  contract \"b\"\n  invariants [inv]\n}\n";
 #[specforge_test(requirement = "FEATURE-124")]
 fn an_entity_without_obligations_is_a010() {
     let project = TestProject::new()
-        .enabling(&["@specforge/software", "@specforge/governance"])
-        .file("main.spec", SPEC);
+        .enabling(VOCABULARY)
+        .file("main.spec", SPEC)
+        .serving(vocabulary());
     let doc = analyzed(
         &project.compile(),
         &AnalyzeOptions {
@@ -31,7 +33,7 @@ fn an_entity_without_obligations_is_a010() {
         findings[0]["message"],
         "behavior 'alpha' declares no contract obligations"
     );
-    // With @specforge/software alone, `invariants` is a behavior's one contract field
+    // On the vocabulary, `invariants` is a behavior's one contract field
     // (the CLI snapshot `tests__parity__analyze.snap` prints the same suggestion).
     assert_eq!(
         findings[0]["suggestion"],

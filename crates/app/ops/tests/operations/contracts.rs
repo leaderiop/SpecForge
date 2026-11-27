@@ -204,7 +204,7 @@ fn stats_contract_graph_with_diagnostics_produces_complete_stats() {
     let graph = build_graph();
     let diagnostics = vec![
         Diagnostic::new(specforge_common::codes::E001, "err"),
-        Diagnostic::untyped("W002", Severity::Warning, "warn"),
+        Diagnostic::untyped("W061", Severity::Warning, "warn"),
     ];
 
     // One testable behavior without a verify, and a verified feature: the

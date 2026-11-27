@@ -453,14 +453,14 @@ fn no_declared_description_names_a_bare_flag() {
 }
 
 #[test]
-fn the_declared_walk_reads_the_product_commands() {
+fn the_declared_walk_reads_a_builtins_commands() {
     let strings = declared_strings();
-    let product = specforge_component::committed::key_of("@specforge/product");
+    let gsd = specforge_component::committed::key_of("@gsd/core");
     assert!(
         strings
             .iter()
-            .any(|(dir, text)| *dir == product && text.starts_with("List features: ")),
-        "the product's command descriptions are not read"
+            .any(|(dir, text)| *dir == gsd && text.starts_with("Open a plan: ")),
+        "the command descriptions of @gsd/core are not read"
     );
     assert!(strings.len() > 100, "only {} strings read", strings.len());
 }

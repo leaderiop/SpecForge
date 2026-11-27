@@ -14,7 +14,7 @@ fn a_config_that_hides_the_sources_refuses_the_migration() {
         "[1,2]",
         r#"{"exclude": "vendor"}"#,
         r#"{"spec_root": ["spec"]}"#,
-        r#"{"spec_root": "spec", "extensions": "@specforge/product"}"#,
+        r#"{"spec_root": "spec", "extensions": "@gsd/core"}"#,
     ];
     for config in configs {
         for dry_run in [true, false] {

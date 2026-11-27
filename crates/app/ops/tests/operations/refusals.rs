@@ -64,7 +64,7 @@ fn check_and_trace_refusals_are_pinned_field_by_field() {
         let refusal = parse_lint_profiles(names).unwrap_err();
         line(&refusal.error, refusal.subject)
     };
-    let reported = vec![Diagnostic::untyped("W002", Severity::Warning, "unused")];
+    let reported = vec![Diagnostic::untyped("W061", Severity::Warning, "unused")];
     let rootless =
         specforge_project::testing::Assembled::over(RegistryBuild::default()).reporting(reported);
     let rootless = rootless.rootless_view();

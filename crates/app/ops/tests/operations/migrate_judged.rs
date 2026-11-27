@@ -35,24 +35,20 @@ pub(crate) fn judge_planned(
     judge(&pre, &planned, &input)
 }
 
-/// Five `behavior` blocks writing `owner [x]`: the project already reports errors of its own (E014 `x`). The
-/// verdict tests plan its hoisted text themselves.
-pub(crate) fn erring_project() -> (tempfile::TempDir, String) {
+/// Five `behavior` blocks writing `owner [x]` on the in-process `@test/vocabulary` fake: the project already reports
+/// errors of its own (E014 `x`). The verdict tests plan its hoisted text themselves. Returns the runtime serving it.
+pub(crate) fn erring_project() -> (tempfile::TempDir, String, SharedRuntime) {
     let dir = crate::migrate::project();
     let block = |id: &str| format!("behavior {id} \"T\" {{\n  owner [x]\n}}\n");
     let original = ["a", "b", "c", "d", "e"].map(block).join("\n");
     std::fs::write(dir.path().join("old.spec"), &original).unwrap();
     std::fs::write(
         dir.path().join("specforge.json"),
-        r#"{"name": "p", "version": "0.1.0", "extensions": ["@specforge/software"]}"#,
+        r#"{"name": "p", "version": "0.1.0", "extensions": ["@test/vocabulary"]}"#,
     )
     .unwrap();
-    specforge_installed::testing::install_configured(
-        dir.path(),
-        &specforge_project::builtins(),
-        &specforge_wasm::testing::InProcessRuntime::new(),
-    );
-    (dir, original)
+    let runtime = crate::vocabulary::served_at(dir.path());
+    (dir, original, runtime)
 }
 
 /// A project whose one migration hook fails, so a run over it is refused.
@@ -65,17 +61,13 @@ fn hook_refused() -> (tempfile::TempDir, SharedRuntime) {
 
 #[specforge_test(requirement = "FEATURE-122")]
 fn a_refused_migrations_cause_counts_only_the_errors_it_adds() {
-    let (dir, original) = erring_project();
+    let (dir, original, runtime) = erring_project();
     let owner_free = ["a", "b", "c", "d", "e"]
         .map(|id| format!("behavior {id} \"T\" {{\n}}\n"))
         .join("\n");
     let planned = format!("defaults behavior {{\n  owner [x]\n}}\n\n{owner_free}");
 
-    let verdict = judge_planned(
-        dir.path(),
-        Some(specforge_project::testing::component_runtime()),
-        planned,
-    );
+    let verdict = judge_planned(dir.path(), Some(runtime), planned);
 
     assert!(
         matches!(

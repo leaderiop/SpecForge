@@ -17,7 +17,7 @@ const SEVERITY: Vocabulary = Vocabulary::new(&["low", "medium", "high"]);
 const STATUS: Vocabulary = Vocabulary::new(&["proposed", "accepted"]);
 
 /// `@test/vocabulary` 1.0.0, served in process: invariants, behaviors, events, types, ports, failure modes, decisions,
-/// processes and features.
+/// processes, features and milestones.
 pub fn vocabulary() -> InProcessRuntime {
     InProcessRuntime::new().with(|| {
         let mut c = ContributionsBuilder::new(ExtensionMeta::new("@test/vocabulary", "1.0.0"));
@@ -28,6 +28,9 @@ pub fn vocabulary() -> InProcessRuntime {
             });
             k.field("expression", |f| {
                 f.field_type(FieldType::String).normative();
+            });
+            k.field("risk", |f| {
+                f.vocabulary(&SEVERITY);
             });
         });
         c.kind("Behavior", |k| {
@@ -163,6 +166,19 @@ pub fn vocabulary() -> InProcessRuntime {
         });
         c.kind("Feature", |k| {
             k.keyword("feature");
+            k.field("problem", |f| {
+                f.field_type(FieldType::String);
+            });
+        });
+        c.kind("Milestone", |k| {
+            k.keyword("milestone");
+            k.field("status", |f| {
+                f.field_type(FieldType::Identifier);
+            });
+            k.field("features", |f| {
+                f.field_type(FieldType::ReferenceList)
+                    .target_kind("feature");
+            });
         });
         c.kind("Process", |k| {
             k.keyword("process");

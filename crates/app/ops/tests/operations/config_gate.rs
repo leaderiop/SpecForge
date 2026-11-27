@@ -11,7 +11,7 @@ const HIDES_SOURCES: [&str; 5] = [
     "[1,2]",
     r#"{"exclude": "vendor"}"#,
     r#"{"spec_root": ["spec"]}"#,
-    r#"{"spec_root": "spec", "extensions": "@specforge/product"}"#,
+    r#"{"spec_root": "spec", "extensions": "@gsd/core"}"#,
 ];
 
 #[test]
