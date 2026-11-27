@@ -7,12 +7,12 @@ fn an_upgrade_whose_required_peer_no_entry_enables_is_refused() {
         std::fs::read(lock_path(dir.path())).unwrap(),
         std::fs::read(dir.path().join("specforge.json")).unwrap(),
     );
-    // 1.1.0 requires `@specforge/testing`, which no entry enables.
+    // 1.1.0 requires `@specforge/checks`, which no entry enables.
     let registry = MemoryRegistry::new()
         .serving(old("@x/a", "1.0.0"))
         .serving(Published::new(
             b"\0asm new".to_vec(),
-            declaration("@x/a", "1.1.0", &[("@specforge/testing", "^1.0")]),
+            declaration("@x/a", "1.1.0", &[("@specforge/checks", "^1.0")]),
         ));
 
     let outcome = update(
@@ -31,7 +31,7 @@ fn an_upgrade_whose_required_peer_no_entry_enables_is_refused() {
     assert_eq!(error.code, "E027", "{error:?}");
     assert_eq!(
         error.message,
-        "extension '@x/a' requires peer dependency '@specforge/testing' ^1.0 which is not installed"
+        "extension '@x/a' requires peer dependency '@specforge/checks' ^1.0 which is not installed"
     );
     assert_eq!(std::fs::read(lock_path(dir.path())).unwrap(), lock_before);
     assert_eq!(

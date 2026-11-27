@@ -18,14 +18,12 @@ fn an_update_of_a_name_the_lock_does_not_hold_is_refused() {
     let bad = update(&named("Bad Name"), &registry, &runtime()).unwrap_err();
     assert_eq!(bad.code, "E072", "{bad:?}");
 
-    let builtin = update(&named("@specforge/product"), &registry, &runtime()).unwrap_err();
+    let builtin = update(&named("@gsd/core"), &registry, &runtime()).unwrap_err();
     assert_eq!(builtin.code, "extension_not_found", "{builtin:?}");
-    assert!(
-        builtin
-            .suggestion
-            .as_deref()
-            .is_some_and(|s| s.contains("builtins")),
-        "{builtin:?}"
+    assert_eq!(builtin.message, "extension '@gsd/core' is not installed");
+    assert_eq!(
+        builtin.suggestion.as_deref(),
+        Some("builtins are part of specforge: update specforge to update them")
     );
     assert!(registry.asked().is_empty(), "no registry is asked");
 }
