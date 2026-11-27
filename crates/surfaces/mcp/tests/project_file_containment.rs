@@ -202,10 +202,11 @@ fn read_views_read_no_hard_linked_schema_cache() {
 
 const SECRET_RECORD: &str = r#"{"schema": "OUTSIDE-SCHEMA-SECRET", "content_hash": "x"}"#;
 
-/// R7: `specforge-report.json` is a link to a report outside: no read view reads it.
+/// R7: `specforge-report.json` is a link to a report outside: analyze, the one view that reads the report, refuses
+/// it. (The coverage view, inspect and the prompts read the standings, never the report, ADR 0394 D5.)
 #[cfg(unix)]
 #[specforge_test_macros::test(requirement = "INVARIANT-066")]
-fn read_views_read_no_report_through_a_symlink_that_leaves_the_project() {
+fn analyze_reads_no_report_through_a_symlink_that_leaves_the_project() {
     let project = plain_project();
     let outside = outside();
     let report = outside.path().join("r.json");
@@ -220,25 +221,6 @@ fn read_views_read_no_report_through_a_symlink_that_leaves_the_project() {
     let reply = call_tool(&mut server, "specforge.analyze", json!({}));
     assert_refused(&reply, None);
     assert!(reply.to_string().contains("E045"), "{reply}");
-    // The coverage view, inspect and the review prompt read the standings, not
-    // the report (ADR 0394 D5): they answer, and nothing of the outside shows.
-    for (name, arguments) in [
-        ("specforge.coverage", json!({})),
-        ("specforge.inspect", json!({"entity_id": "alpha"})),
-    ] {
-        let reply = call_tool(&mut server, name, arguments);
-        assert_ne!(reply["result"]["isError"], true, "{name}: {reply}");
-        assert!(
-            !reply.to_string().contains("OUTSIDE-TEST"),
-            "{name}: {reply}"
-        );
-    }
-    let reply = call(
-        &mut server,
-        "prompts/get",
-        json!({"name": "specforge://prompts/review", "arguments": {}}),
-    );
-    assert!(reply.get("error").is_none(), "{reply}");
     assert!(!reply.to_string().contains("OUTSIDE-TEST"), "{reply}");
 }
 

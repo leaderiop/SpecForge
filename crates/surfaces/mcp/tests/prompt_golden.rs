@@ -262,13 +262,16 @@ fn prompt_golden_review() {
     ]);
 }
 
+/// The review prompt reads no test report: a malformed one leaves its reply what it was (golden 09).
 #[test]
-fn prompt_golden_review_malformed_report() {
+fn a_malformed_report_changes_no_review_reply() {
     let dir = project();
     let mut server = server(&dir);
+    let clean = get(&mut server, "review", json!({"entity_id": "alpha"}));
     std::fs::write(dir.path().join("specforge-report.json"), "{not json").unwrap();
     let reply = get(&mut server, "review", json!({"entity_id": "alpha"}));
-    insta::assert_json_snapshot!("13_review_malformed_report", shape(&reply, dir.path()));
+    assert!(reply.get("error").is_none(), "{reply}");
+    assert_eq!(shape(&reply, dir.path()), shape(&clean, dir.path()));
 }
 
 #[test]

@@ -54,49 +54,47 @@ fn refusal(served: &mut Served, tool: &str, arguments: Value) -> (String, String
     )
 }
 
-/// Every tool that reads the recorded report, with arguments that reach it.
-fn report_readers() -> Vec<(&'static str, Value)> {
-    // `specforge.stats`, `specforge.coverage`, `specforge.inspect` and
-    // `specforge.query` read the standings and no report (ADR 0394 D5);
-    // `specforge.trace`'s plan check reads none either: tools_core
-    // `a_report_the_plan_check_does_not_read_fails_no_plan`.
-    vec![("specforge.analyze", json!({}))]
-}
+// `specforge.analyze` is the one tool that reads the recorded report: `specforge.stats`, `specforge.coverage`,
+// `specforge.inspect` and `specforge.query` read the standings (ADR 0394 D5), and `specforge.trace`'s plan check
+// reads none either (tools_core `a_report_the_plan_check_does_not_read_fails_no_plan`).
 
 #[test]
-fn an_unparsable_report_refuses_every_view() {
+fn an_unparsable_report_refuses_analyze() {
     let mut served = served();
     report(&served, "{");
 
-    for (tool, arguments) in report_readers() {
-        let (code, diagnostic) = refusal(&mut served, tool, arguments);
-        assert_eq!(
-            (code.as_str(), diagnostic.as_str()),
-            ("schema_mismatch", "E045"),
-            "{tool}"
-        );
-    }
+    let (code, diagnostic) = refusal(&mut served, "specforge.analyze", json!({}));
+    assert_eq!(
+        (code.as_str(), diagnostic.as_str()),
+        ("schema_mismatch", "E045")
+    );
     // The review and trace prompts read the standings, not the report.
-    let reply = get_prompt(&mut served, "specforge://prompts/review", json!({}));
-    assert!(reply.get("error").is_none(), "{reply}");
+    for (prompt, arguments) in [
+        ("review", json!({})),
+        ("trace", json!({"entity_id": "alpha"})),
+    ] {
+        let reply = get_prompt(
+            &mut served,
+            &format!("specforge://prompts/{prompt}"),
+            arguments,
+        );
+        assert!(reply.get("error").is_none(), "{prompt}: {reply}");
+    }
 }
 
 #[cfg(unix)]
 #[specforge_test(requirement = "FEATURE-064")]
-fn a_locked_report_is_permission_denied_on_every_tool() {
+fn a_locked_report_is_permission_denied_on_analyze() {
     let mut served = served();
     if !lock(&served) {
         return;
     }
 
-    for (tool, arguments) in report_readers() {
-        let (code, diagnostic) = refusal(&mut served, tool, arguments);
-        assert_eq!(
-            (code.as_str(), diagnostic.as_str()),
-            ("permission_denied", "E045"),
-            "{tool}"
-        );
-    }
+    let (code, diagnostic) = refusal(&mut served, "specforge.analyze", json!({}));
+    assert_eq!(
+        (code.as_str(), diagnostic.as_str()),
+        ("permission_denied", "E045")
+    );
 }
 
 #[specforge_test(requirement = "FEATURE-064")]

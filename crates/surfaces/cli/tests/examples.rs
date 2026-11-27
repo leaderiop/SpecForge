@@ -55,15 +55,29 @@ fn assert_checks_as_recorded(project: &TestProject, name: &str) {
 
 #[test]
 fn a_project_of_every_builtin_checks_identically() {
-    // The set that loads into one project (ADR 0369 D3), its spec one `@gsd/core` requirement.
+    // The set that loads into one project (ADR 0369 D3), its spec two `@gsd/core` requirements: one clean, one out
+    // of scope with no reason, which `@gsd/core`'s declared rule E105 reports, so the golden shows the checks ran.
     let names: Vec<&str> = specforge_component::builtins::Family::Gsd
         .builtins()
         .map(|builtin| builtin.name)
         .collect();
     let project = TestProject::new().enabling(&names).file(
         "main.spec",
-        "requirement LOGIN-01 \"A known user signs in\" {\n  text     \"The system signs a known user in\"\n  category \"Login\"\n  tier     v1\n}\n",
+        "requirement LOGIN-01 \"A known user signs in\" {\n  text     \"The system signs a known user in\"\n  category \"Login\"\n  tier     v1\n}\n\n\
+         requirement LOGIN-02 \"A known user signs out\" {\n  text     \"The system signs a user out\"\n  category \"Login\"\n  tier     out_of_scope\n}\n",
     );
 
     assert_checks_as_recorded(&project, "all_builtins");
+    let recorded = golden("all_builtins");
+    let ran = recorded["diagnostics"].as_array().unwrap().iter().any(|d| {
+        d["code"] == "gsd/E105"
+            && d["origin"] == "@gsd/core"
+            && d["message"]
+                .as_str()
+                .is_some_and(|message| message.contains("'LOGIN-02'"))
+    });
+    assert!(
+        ran,
+        "@gsd/core's E105 did not report LOGIN-02: the set's checks did not run: {recorded}"
+    );
 }

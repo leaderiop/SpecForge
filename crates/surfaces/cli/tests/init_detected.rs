@@ -1,12 +1,8 @@
 //! What `init` adds for the project it finds in the directory (ADR 0349, ADR 0394 D10).
 
-use crate::support::{Cli, TestProject};
+use crate::init::scratch;
+use crate::support::Cli;
 use std::fs;
-
-/// An empty directory: no `specforge.json`, the project `init` scaffolds in.
-fn scratch() -> TestProject {
-    TestProject::new().without_config()
-}
 
 /// `init` enables the packs of the project it finds, then the runner packs of its test runners, and nothing
 /// else (ADR 0394 D10): the code and Rust packs and `@rust/test` for a Cargo.toml, the code and JavaScript
@@ -60,7 +56,12 @@ fn init_writes_identical_bytes_in_identical_directories() {
             .assert()
             .success();
         let read = |file: &str| fs::read(dir.root().join(file)).ok();
-        (read("specforge.json"), read("specforge.lock"))
+        assert_eq!(
+            read("specforge.lock"),
+            None,
+            "a project of builtins alone writes no lock"
+        );
+        read("specforge.json")
     };
     assert_eq!(written(), written());
 }

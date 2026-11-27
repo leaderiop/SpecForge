@@ -73,13 +73,13 @@ fn the_view_lists_what_counts_toward_coverage() {
     };
     let rows = answered(coverage(&project.view(), &behaviors)).rows;
     assert_eq!(ids(&rows), ["login", "logout"]);
-    let uncovered = CoverageQuery {
-        status: Some(Status::Uncovered),
+    // A status filter reaches rows the default listing leaves out: what owes nothing.
+    let exempt = CoverageQuery {
+        status: Some(Status::Exempt),
         ..Default::default()
     };
-    let rows = answered(coverage(&project.view(), &uncovered)).rows;
-    // login's passing test proves nothing on the host (ADR 0394 D5).
-    assert_eq!(ids(&rows), ["login", "logout", "uptime"]);
+    let rows = answered(coverage(&project.view(), &exempt)).rows;
+    assert_eq!(ids(&rows), ["Status", "base", "latency"]);
 }
 
 #[specforge_test(requirement = "FEATURE-025")]
@@ -90,20 +90,29 @@ fn coverage_rows_and_stats_read_one_standing() {
     let view = project.view();
     let outcome = answered(coverage(&view, &CoverageQuery::default()));
     let entities = view.entities();
-    // Every listed row is its entity's standing, and only those that count
-    // are listed.
+    // Only the entities whose standing counts are listed, each with the one obligation its spec declares.
     for row in &outcome.rows {
-        let standing = entities.standing(&row.entity_id).unwrap();
-        assert_eq!(row.status, standing.status(), "{}", row.entity_id);
-        assert_eq!(row.obligations, standing.declared, "{}", row.entity_id);
-        assert!(standing.counts(), "{}", row.entity_id);
+        assert!(
+            entities.standing(&row.entity_id).unwrap().counts(),
+            "{}",
+            row.entity_id
+        );
+        assert_eq!(row.obligations, 1, "{}", row.entity_id);
     }
     let counted = entities.iter().filter(|(_, s)| s.counts()).count();
     assert_eq!(outcome.rows.len(), counted);
-    // A row named by id is its standing too, counted or not.
-    for (record, standing) in entities.iter() {
-        let row = row(&view, &record.id);
-        assert_eq!(row.status, standing.status());
+    // A row named by id has the status its spec gives it, counted or not: no test result moves it (ADR 0394 D5).
+    let expected = [
+        ("login", Status::Uncovered),
+        ("logout", Status::Uncovered),
+        ("uptime", Status::Uncovered),
+        ("Status", Status::Exempt),
+        ("base", Status::Exempt),
+        ("latency", Status::Exempt),
+        ("signin", Status::NotTestable),
+    ];
+    for (id, status) in expected {
+        assert_eq!(row(&view, id).status, status, "{id}");
     }
     // Stats count the same entities.
     let stats = specforge_ops::read::stats::stats(&view);

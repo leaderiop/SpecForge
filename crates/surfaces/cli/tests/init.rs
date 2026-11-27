@@ -3,7 +3,7 @@ use specforge_test_macros::test as specforge_test;
 use std::fs;
 
 /// An empty directory: no `specforge.json`, the project `init` scaffolds in.
-fn scratch() -> TestProject {
+pub(crate) fn scratch() -> TestProject {
     TestProject::new().without_config()
 }
 

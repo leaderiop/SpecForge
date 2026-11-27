@@ -1,6 +1,24 @@
 {
   "diagnostics": [
     {
+      "code": "gsd/E105",
+      "column": 1,
+      "file": "main.spec",
+      "line": 7,
+      "message": "requirement 'LOGIN-02' is out of scope but gives no reason",
+      "origin": "@gsd/core",
+      "severity": "Error",
+      "span": {
+        "end_col": 2,
+        "end_line": 11,
+        "file": "main.spec",
+        "start_col": 1,
+        "start_line": 7
+      },
+      "suggestion": null,
+      "title": "Out-of-scope requirement has no reason"
+    },
+    {
       "code": "I204",
       "column": null,
       "file": null,
@@ -12,5 +30,5 @@
       "title": "Nothing judged against history"
     }
   ],
-  "exit_code": 0
+  "exit_code": 1
 }
