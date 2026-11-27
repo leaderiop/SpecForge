@@ -11,7 +11,7 @@ use crate::compiled::DeltaBasis;
 use crate::delta::Delta;
 use crate::verdicts::WasmVerdicts;
 use crate::{
-    CheckedValues, Environment, baseline, check_passes, compute, coverage, harness, history, judged,
+    CheckedValues, Environment, baseline, check_passes, compute, harness, history, judged, report,
 };
 
 /// What [`Environment::checked`] found: the diagnostics, and the compute passes' values with the snapshot that has
@@ -118,9 +118,9 @@ impl Environment {
         // The recorded report, once, for the passes that declare the `tests` input (protocol 1.11.0).
         let reading = self.registries.passes_reading_tests();
         let report = (reading > 0 && runtime.is_some())
-            .then(|| coverage::read_report(self.root(), entities, disk));
+            .then(|| report::read_report(self.root(), entities, disk));
         let tests = match &report {
-            Some(coverage::ReportRead::Read(results)) => Some(results),
+            Some(report::ReportRead::Read(results)) => Some(results),
             _ => None,
         };
         let mut found = judged::Evaluated::default();

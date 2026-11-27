@@ -1136,7 +1136,7 @@ Terms the code, the specs and the docs use with one meaning. Architecture decisi
   collector that recorded it. A status is `passed`, `failed` or `skipped`, the one vocabulary of the collect wire,
   the report and a pass's test results (`specforge_protocol_types::TestStatus`); any other is no collector's
   answer (E028) and no usable report (E045). The project view reads it once per compile and per content
-  (`specforge_project::coverage::RecordedCoverage`); the coverage rule reads it as the pass input's `TestResults`,
+  (`specforge_project::report::RecordedReport`); the coverage rule reads it as the pass input's `TestResults`,
   on the host as in every extension pass.
 - **Binary report**: what the `#[specforge_test]` attribute's exit handler writes for one test target:
   `<package>--<target>.json` in `$SPECFORGE_REPORT` when `specforge collect` sets it, else in

@@ -21,8 +21,8 @@ mod run;
 pub use checked::{CheckedValue, CheckedValues, ValueOutcome};
 pub(crate) use delta_base::DeltaBasis;
 
-use crate::coverage::{REPORT_FILE, RecordedCoverage, ReportError, TestReport};
 use crate::ledger::{Reads, Unrecorded};
+use crate::report::{REPORT_FILE, RecordedReport, ReportError, TestReport};
 use crate::sources::{Read, SourceCache};
 use crate::{Environment, SharedRuntime, SourceBuild};
 use specforge_registry::{Disk, EntitySnapshot, PlainDisk};
@@ -73,7 +73,7 @@ pub struct CompiledProject {
     check_cache: Arc<crate::values::CheckCache>,
     /// The graph's entity snapshot and the recorded test report: seeded with the snapshot the checks
     /// read; made over the graph on first use after an update that skipped them.
-    recorded: OnceLock<RecordedCoverage>,
+    recorded: OnceLock<RecordedReport>,
     /// What it reports ([`Self::diagnostics`]), in the one report order, made on first use after a change and
     /// shared: a session's update holds it as what the session reports now, and the next as what it reported
     /// before (ADR 0074).
@@ -400,9 +400,9 @@ impl CompiledProject {
     }
 
     /// The memo of the entity snapshot and the report, for this state of the project.
-    fn memo(&self) -> &RecordedCoverage {
+    fn memo(&self) -> &RecordedReport {
         self.recorded
-            .get_or_init(|| RecordedCoverage::over(&self.graph, &self.env))
+            .get_or_init(|| RecordedReport::over(&self.graph, &self.env))
     }
 }
 

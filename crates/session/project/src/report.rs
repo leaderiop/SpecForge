@@ -15,7 +15,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 /// The recorded test report, at the project root: `collect` writes it,
-/// `analyze` and the coverage views read it.
+/// `analyze`, the judged rules' and passes' test inputs and an extension
+/// command's evidence read it.
 pub const REPORT_FILE: &str = "specforge-report.json";
 
 /// The recorded test report (`specforge-report.json`): per entity id, the
@@ -47,7 +48,7 @@ pub struct ReportedTest {
 }
 
 impl TestReport {
-    /// The report as a pass receives it and the coverage rule reads it (`PassInput::test_results`): each test's
+    /// The report as a pass receives it (`PassInput::test_results`): each test's
     /// result without its runner, each entity keyed by its path. A key that is a path, a rooted path or a unique
     /// short form of one of `entities` is re-keyed to the path (ADR 0284); any other key stays as written, naming
     /// no entity, and several keys of one entity are one.
@@ -188,7 +189,7 @@ pub(crate) fn read_report(root: &Path, entities: &EntitySnapshot, disk: &dyn Dis
 /// Within one, the report is keyed on its path and content, so a rewritten
 /// report is read again.
 #[derive(Debug)]
-pub(crate) struct RecordedCoverage {
+pub(crate) struct RecordedReport {
     entities: Arc<EntitySnapshot>,
     memo: Mutex<Option<Arc<Memo>>>,
 }
@@ -203,20 +204,20 @@ struct Memo {
 
 /// A copy starts with the report already read, and re-reads it
 /// on its own when the report's bytes change (the memo is keyed on content).
-impl Clone for RecordedCoverage {
+impl Clone for RecordedReport {
     fn clone(&self) -> Self {
         let memo = self.memo.lock().unwrap_or_else(|e| e.into_inner()).clone();
-        RecordedCoverage {
+        RecordedReport {
             entities: Arc::clone(&self.entities),
             memo: Mutex::new(memo),
         }
     }
 }
 
-impl RecordedCoverage {
+impl RecordedReport {
     /// A memo seeded with the snapshot its owner's checks read.
     pub(crate) fn of(entities: Arc<EntitySnapshot>) -> Self {
-        RecordedCoverage {
+        RecordedReport {
             entities,
             memo: Mutex::default(),
         }
@@ -360,7 +361,7 @@ mod tests {
         const FILE: &str = "/p/specforge-report.json";
         let project = Scored::new();
         let entities = project.entities();
-        let recorded = RecordedCoverage::of(Arc::clone(&entities));
+        let recorded = RecordedReport::of(Arc::clone(&entities));
         let with = |text: &str| MemoryDisk::new().with_file(FILE, text.as_bytes());
         let at = |disk: &MemoryDisk| recorded.report(Some(Path::new(FILE)), disk);
 
@@ -394,7 +395,7 @@ mod tests {
         assert!(recorded.report(None, &unasked).unwrap().is_none());
         assert!(unasked.asked().is_empty());
 
-        // A memo made over a graph takes its snapshot then and hands that one out.
+        // A memo made over a graph takes its snapshot of that graph, in that environment.
         let root = Path::new("/p");
         let env = Environment::assemble(
             specforge_common::parse_project_config(
@@ -404,9 +405,18 @@ mod tests {
             specforge_installed::Installed::unread(root),
             crate::ExtensionLoad::NoRuntime,
         );
-        let over = RecordedCoverage::over(&env.graph_of([]), &env);
-        assert!(Arc::ptr_eq(over.entities(), over.entities()));
-        assert!(over.entities().is_empty());
+        let graph = env.graph_of([specforge_parser::parse(
+            "behavior login \"Login\" {\n}\n",
+            "test.spec",
+        )]);
+        let over = RecordedReport::over(&graph, &env);
+        assert_eq!(over.entities().len(), 1);
+        assert!(over.entities().get("login").is_some());
+        assert!(
+            RecordedReport::over(&env.graph_of([]), &env)
+                .entities()
+                .is_empty()
+        );
     }
 
     #[specforge_test(requirement = "FEATURE-128")]

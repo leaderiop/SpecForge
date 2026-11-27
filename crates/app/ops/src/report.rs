@@ -3,7 +3,7 @@
 //! (ADR 0029 D1).
 
 use specforge_common::codes;
-use specforge_project::coverage::{ReportError, TestReport};
+use specforge_project::report::{ReportError, TestReport};
 use std::path::Path;
 use std::sync::Arc;
 

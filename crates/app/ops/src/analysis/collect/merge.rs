@@ -3,7 +3,7 @@
 use serde::Serialize;
 use specforge_common::shape::Shape;
 use specforge_common::{Diagnostic, codes};
-use specforge_project::coverage::{ReportedEntity, ReportedTest, TestReport};
+use specforge_project::report::{ReportedEntity, ReportedTest, TestReport};
 use specforge_protocol_types::{CollectOutput, TestStatus};
 use std::collections::{BTreeMap, BTreeSet};
 

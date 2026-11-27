@@ -14,9 +14,9 @@ use specforge_wasm::{Encoded, ExtensionCalls};
 use std::collections::{HashMap, HashSet};
 
 use crate::baseline::Baseline;
-use crate::coverage::TestReport;
 use crate::delta::Delta;
 use crate::file_reads::{self, FileSource};
+use crate::report::TestReport;
 use specforge_registry::EntitySnapshot;
 
 /// What the passes of one run are given: the entity snapshot they read, and
@@ -27,7 +27,8 @@ pub struct PassContext<'a> {
     /// each entity with its standing (who is exempt).
     pub entities: &'a EntitySnapshot,
     /// Parsed `--test-results` report, when provided; forwarded to extension
-    /// passes (the coverage pass scores proof from it).
+    /// passes (an extension's coverage pass scores proof from it; the host
+    /// proves nothing, ADR 0394 D5).
     pub test_results: Option<&'a TestReport>,
     /// Entity ids whose formal claims the prove pass ENTAILED from the
     /// declared bounds (RES-25). `None` when the prove pass did not run;
@@ -85,7 +86,7 @@ pub struct ExtensionPassReport {
 /// ADR 0019), the authored entities and the facts of the kinds `facts` names,
 /// the pass's `facts` input (ADR 0353 D2), the test results and proved claims when the caller has
 /// them, and what changed of the kinds `delta` names when the pass declares that input and the caller took the
-/// delta (ADR 0376 D6). Each entity carries how the coverage rule sees it: `testable` is
+/// delta (ADR 0376 D6). Each entity carries how the obligation rule sees it: `testable` is
 /// its kind's flag (a kind that merely accepts `verify` statements, a
 /// formal `property`, does not count), and `owes_none` says it owes no
 /// obligations of its own (ADR 0004, D2-b), its standing's.

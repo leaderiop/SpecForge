@@ -45,11 +45,11 @@ use serde::Serialize;
 use specforge_common::shape::Shape;
 use specforge_common::{Code, Diagnostic, DiagnosticList, ProjectPath, codes};
 use specforge_project::Environment;
-use specforge_project::coverage::TestReport;
+use specforge_project::report::TestReport;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use specforge_project::coverage::REPORT_FILE;
+use specforge_project::report::REPORT_FILE;
 
 // ── the whole flow ──────────────────────────────────────────────────────────
 

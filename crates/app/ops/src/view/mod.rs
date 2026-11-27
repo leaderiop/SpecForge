@@ -31,7 +31,7 @@ use specforge_common::Diagnostic;
 use specforge_emitter::{GraphProtocolSchema, generate_schema};
 use specforge_graph::Graph;
 use specforge_installed::{Installed, LockState};
-use specforge_project::coverage::{ReportError, TestReport};
+use specforge_project::report::{ReportError, TestReport};
 use specforge_project::{CompiledProject, Environment, SharedRuntime};
 use specforge_registry::{Disk, EntitySnapshot, RegistryBuild};
 

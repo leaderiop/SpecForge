@@ -28,7 +28,6 @@ mod checked;
 mod compiled;
 mod compute;
 pub mod context;
-pub mod coverage;
 pub mod delta;
 mod diagnostics_delta;
 pub mod effects;
@@ -45,6 +44,7 @@ pub mod passes;
 mod policy;
 pub mod providers;
 mod raises;
+pub mod report;
 mod resolved_effects;
 pub mod select;
 mod session;
@@ -648,7 +648,7 @@ fn structural_only_notice(
     } else if configured.is_empty() {
         (
             "no extensions configured — operating in structural-only mode".to_string(),
-            "enable kind-specific checks with: specforge add @gsd/core, and a code pack (@code/core with @rust/* or @javascript/*)"
+            "enable kind-specific checks with: specforge add @gsd/core (and, for code, @code/core with a @rust/* or @javascript/* pack)"
                 .to_string(),
         )
     } else {

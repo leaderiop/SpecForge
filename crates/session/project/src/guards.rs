@@ -5,9 +5,9 @@
 
 use crate::Environment;
 use crate::baseline::Baseline;
-use crate::coverage::{ReportRead, read_report};
 use crate::delta::Delta;
 use crate::passes::{PassContext, run_extension_passes};
+use crate::report::{ReportRead, read_report};
 use specforge_common::Diagnostic;
 use specforge_registry::{Disk, EntitySnapshot};
 use specforge_wasm::WasmRuntime;

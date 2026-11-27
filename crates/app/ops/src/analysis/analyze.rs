@@ -19,8 +19,8 @@ use specforge_common::shape::Shape;
 use crate::analysis::builtin_passes::PASS_NAMES;
 use specforge_common::{Codebook, Diagnostic, DiagnosticList, Severity};
 use specforge_graph::Graph;
-use specforge_project::coverage::TestReport;
 use specforge_project::passes::{self, PassContext};
+use specforge_project::report::TestReport;
 use specforge_registry::DeclaredPass;
 
 use crate::Containment;

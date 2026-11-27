@@ -99,7 +99,7 @@ impl CompiledProject {
             .iter()
             .any(|declared| declared.inputs().tests())
             .then(|| {
-                crate::coverage::read_report(
+                crate::report::read_report(
                     self.env.root(),
                     checked.memo().entities(),
                     &specforge_registry::PlainDisk,
@@ -111,7 +111,7 @@ impl CompiledProject {
             trigger: Some(trigger),
             files: Some(self.env.file_source(&specforge_registry::PlainDisk)),
             reported: match &report {
-                Some(crate::coverage::ReportRead::Read(results)) => Some(results),
+                Some(crate::report::ReportRead::Read(results)) => Some(results),
                 _ => None,
             },
             // Nothing is written: the delta is the compile's (ADR 0376 D6).

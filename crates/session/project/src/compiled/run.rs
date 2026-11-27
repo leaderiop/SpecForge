@@ -7,8 +7,8 @@ use specforge_graph::Computed;
 use specforge_registry::EntitySnapshot;
 
 use super::{CheckedValues, CompiledProject};
-use crate::coverage::RecordedCoverage;
 use crate::ledger::Reads;
+use crate::report::RecordedReport;
 
 /// What one run of the checks gave, held until the run's read of the project ends.
 struct CheckRun {
@@ -153,7 +153,7 @@ impl CompiledProject {
             self.check_diagnostics = run.diagnostics;
             self.computed = Arc::new(run.computed);
             self.judgements = Arc::new(run.judgements);
-            self.recorded = OnceLock::from(RecordedCoverage::of(run.entities));
+            self.recorded = OnceLock::from(RecordedReport::of(run.entities));
             self.reported = OnceLock::new();
         }
     }
