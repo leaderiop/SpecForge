@@ -1,7 +1,8 @@
 //! Where a reference is written: a parameter's name is no reference, a signature beside a written
 //! item is another place, and a quoted union member names no type (ADR 0127).
 
-use crate::navigate::{SOFTWARE, compile, keys};
+use crate::navigate::keys;
+use crate::vocabulary::compile;
 use specforge_ops::authoring::rename;
 use specforge_ops::read::navigate::{Direction, ReferenceQuery};
 use specforge_test::prelude::*;
@@ -37,7 +38,7 @@ fn columns(plan: &rename::RenamePlan) -> Vec<(usize, usize, usize)> {
 
 #[specforge_test(requirement = "FEATURE-046")]
 fn a_name_written_in_the_field_and_in_a_signature_is_one_occurrence_each() {
-    let p = compile(SOFTWARE, &[("store.spec", STORE)]);
+    let p = compile(&[("store.spec", STORE)]);
 
     assert_eq!(
         held_by(&p, "Task", "store"),
@@ -50,7 +51,7 @@ fn a_name_written_in_the_field_and_in_a_signature_is_one_occurrence_each() {
 
 #[specforge_test(requirement = "FEATURE-046")]
 fn a_parameters_name_is_no_occurrence() {
-    let p = compile(SOFTWARE, &[("store.spec", STORE)]);
+    let p = compile(&[("store.spec", STORE)]);
 
     assert_eq!(
         held_by(&p, "Task", "archive"),
@@ -60,7 +61,7 @@ fn a_parameters_name_is_no_occurrence() {
 
 #[specforge_test(requirement = "FEATURE-111")]
 fn a_rename_edits_signature_types_and_no_parameter_name() {
-    let p = compile(SOFTWARE, &[("store.spec", STORE)]);
+    let p = compile(&[("store.spec", STORE)]);
 
     let plan = rename::plan(&p.navigator(), "Task", "Job").unwrap();
     let edits = columns(&plan);
@@ -73,7 +74,7 @@ fn a_rename_edits_signature_types_and_no_parameter_name() {
 
 #[specforge_test(requirement = "FEATURE-047")]
 fn a_quoted_union_variant_is_no_reference() {
-    let p = compile(SOFTWARE, &[("level.spec", LEVEL)]);
+    let p = compile(&[("level.spec", LEVEL)]);
 
     assert!(
         p.navigator()
@@ -89,7 +90,7 @@ fn a_quoted_union_variant_is_no_reference() {
 /// A rename edits the spans navigation answers for the entity and its declaration, in their convention.
 #[test]
 fn a_rename_edits_the_spans_find_references_answers() {
-    let p = compile(SOFTWARE, &[("store.spec", STORE)]);
+    let p = compile(&[("store.spec", STORE)]);
     let with_declaration = ReferenceQuery {
         include_declaration: true,
         ..INCOMING

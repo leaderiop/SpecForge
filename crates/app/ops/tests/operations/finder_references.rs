@@ -3,7 +3,8 @@
 
 use specforge_ops::read::navigate::ReferenceQuery;
 
-use crate::navigate::{SOFTWARE, at, compile};
+use crate::navigate::at;
+use crate::vocabulary::compile;
 
 const UNTAKEN: &str = "defaults behavior {\n  ports [Repo]\n}\n\nport Repo \"Repo\" {\n}\n";
 const DUPLICATE: &str = "behavior a \"A\" {\n  ports [Repo]\n}\n\nbehavior a \"Again\" {\n  ports [Repo]\n}\n\n\
@@ -11,7 +12,7 @@ const DUPLICATE: &str = "behavior a \"A\" {\n  ports [Repo]\n}\n\nbehavior a \"A
 
 #[test]
 fn the_token_at_a_default_no_block_takes_names_its_entity() {
-    let p = compile(SOFTWARE, &[("main.spec", UNTAKEN)]);
+    let p = compile(&[("main.spec", UNTAKEN)]);
     let token = p.navigator().occurrence_at("main.spec", 2, 10).unwrap();
     assert_eq!(token.target, "Repo");
     assert_eq!(at(&token.span), "main.spec 2:10-2:14");
@@ -19,7 +20,7 @@ fn the_token_at_a_default_no_block_takes_names_its_entity() {
 
 #[test]
 fn the_token_at_a_reference_in_a_duplicate_declaration_names_its_entity() {
-    let p = compile(SOFTWARE, &[("main.spec", DUPLICATE)]);
+    let p = compile(&[("main.spec", DUPLICATE)]);
     let token = p.navigator().occurrence_at("main.spec", 6, 10).unwrap();
     assert_eq!(token.target, "Repo");
     assert_eq!(at(&token.span), "main.spec 6:10-6:14");
@@ -27,7 +28,7 @@ fn the_token_at_a_reference_in_a_duplicate_declaration_names_its_entity() {
 
 #[test]
 fn find_references_lists_a_reference_in_a_duplicate_declaration() {
-    let p = compile(SOFTWARE, &[("main.spec", DUPLICATE)]);
+    let p = compile(&[("main.spec", DUPLICATE)]);
     let found = p
         .navigator()
         .references("Repo", ReferenceQuery::default())
@@ -75,7 +76,7 @@ fn the_finders_holders_are_the_graphs_edges_over_the_repositorys_spec() {
         .iter()
         .map(|(n, t)| (n.as_str(), t.as_str()))
         .collect();
-    let p = compile(&extensions, &files);
+    let p = crate::navigate::compile(&extensions, &files);
     let navigator = p.navigator();
     let graph = navigator.view().graph();
     let query = ReferenceQuery {

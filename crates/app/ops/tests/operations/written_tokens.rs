@@ -2,7 +2,8 @@
 //! referrer scan read a default no block takes, and a type name a derived field reads.
 
 use crate::edit::{project, refused};
-use crate::navigate::{SOFTWARE, at, compile};
+use crate::navigate::at;
+use crate::vocabulary::compile;
 use specforge_ops::authoring::edit::{self, Edit};
 use specforge_ops::authoring::rename;
 use specforge_ops::read::navigate::{Direction, ReferenceQuery};
@@ -21,7 +22,7 @@ const FLOWS: &str = "defaults behavior {\n  invariants [inv_a]\n}\n";
 
 #[specforge_test(requirement = "FEATURE-047")]
 fn rename_edits_a_default_no_block_takes() {
-    let p = compile(SOFTWARE, &[("rules.spec", RULES), ("flows.spec", FLOWS)]);
+    let p = compile(&[("rules.spec", RULES), ("flows.spec", FLOWS)]);
     let plan = rename::plan(&p.navigator(), "inv_a", "inv_b").unwrap();
     let files = plan
         .change()
@@ -42,7 +43,7 @@ fn rename_edits_a_default_no_block_takes() {
 
 #[test]
 fn tokens_hold_a_default_no_block_takes() {
-    let p = compile(SOFTWARE, &[("rules.spec", RULES), ("flows.spec", FLOWS)]);
+    let p = compile(&[("rules.spec", RULES), ("flows.spec", FLOWS)]);
     let nav = p.navigator();
     let mut found: Vec<String> = nav
         .tokens("inv_a", true)
@@ -58,7 +59,7 @@ fn tokens_hold_a_default_no_block_takes() {
 
 #[test]
 fn tokens_by_target_agrees_with_tokens_per_entity() {
-    let p = compile(SOFTWARE, &[("rules.spec", RULES), ("flows.spec", FLOWS)]);
+    let p = compile(&[("rules.spec", RULES), ("flows.spec", FLOWS)]);
     let nav = p.navigator();
     let by_target = nav.tokens_by_target();
     assert_eq!(by_target["inv_a"], nav.tokens("inv_a", false).unwrap());
@@ -245,7 +246,7 @@ const TYPE_WORD: &str = "type Customer \"Customer\" {\n  id string\n}\n\ntype In
 
 #[test]
 fn rename_and_find_references_agree_on_a_word_a_string_list_holds() {
-    let p = compile(SOFTWARE, &[("a.spec", TYPE_WORD)]);
+    let p = compile(&[("a.spec", TYPE_WORD)]);
     let nav = p.navigator();
     assert!(nav.tokens("Customer", false).unwrap().is_empty());
     assert!(nav.references("Customer", INCOMING).unwrap().is_empty());
@@ -257,7 +258,7 @@ fn rename_and_find_references_agree_on_a_word_a_string_list_holds() {
 #[test]
 fn rename_edits_a_digits_only_name_an_undeclared_list_holds() {
     let text = "invariant 03 \"A\" {\n  guarantee \"g\"\n}\n\ninvariant inv_b \"B\" {\n  guarantee \"g\"\n  see [03]\n}\n";
-    let p = compile(SOFTWARE, &[("a.spec", text)]);
+    let p = compile(&[("a.spec", text)]);
     let nav = p.navigator();
     let plan = rename::plan(&nav, "03", "inv_c").unwrap();
     let lines: Vec<usize> = plan.edits().iter().map(|e| e.span.start_line).collect();

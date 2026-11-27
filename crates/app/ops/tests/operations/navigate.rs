@@ -13,13 +13,14 @@ use tempfile::TempDir;
 
 use crate::vocabulary;
 
-/// A project of `files` with `extensions`, compiled with its extensions
-/// loaded.
+/// A compiled project and the directory it was compiled in.
 pub struct Compiled {
     pub(crate) _dir: TempDir,
     pub project: CompiledProject,
 }
 
+/// A project of `files` enabling `extensions`, compiled on the component runtime: the real builtins the caller
+/// names, loaded.
 pub fn compile(extensions: &[&str], files: &[(&str, &str)]) -> Compiled {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(
@@ -76,8 +77,6 @@ pub fn keys(occurrences: &[Occurrence]) -> Vec<String> {
         })
         .collect()
 }
-
-pub const SOFTWARE: &[&str] = &["@specforge/software", "@specforge/governance"];
 
 pub const LIMIT: &str = "invariant session_limit \"Limit\" {\n  guarantee \"x\"\n}\n";
 pub const LOGIN: &str = "behavior login \"Login\" {\n  invariants [session_limit]\n}\n\n\

@@ -9,11 +9,8 @@ const LOGIN: &str = "behavior login \"Login\" {\n  invariants [session_limit]\n}
 
 #[specforge_test_macros::test(requirement = "FEATURE-111")]
 fn a_rename_to_a_reserved_word_is_refused_about_the_new_id() {
-    let p = crate::navigate::compile(
-        crate::navigate::SOFTWARE,
-        &[("limit.spec", LIMIT), ("login.spec", LOGIN)],
-    );
-    // Two kinds the software extension declares, and two structural keywords.
+    let p = crate::vocabulary::compile(&[("limit.spec", LIMIT), ("login.spec", LOGIN)]);
+    // Two kinds the vocabulary declares, and two structural keywords.
     for reserved in ["behavior", "invariant", "defaults", "spec"] {
         let refused = rename::plan(&p.navigator(), "session_limit", reserved).unwrap_err();
         assert_eq!(refused.error.code, entity_id::INVALID_ID, "{reserved}");
@@ -29,16 +26,13 @@ fn a_rename_to_a_reserved_word_is_refused_about_the_new_id() {
 
 #[specforge_test_macros::test(requirement = "FEATURE-111")]
 fn a_rename_is_refused_while_a_source_that_spells_the_id_does_not_parse() {
-    let p = crate::navigate::compile(
-        crate::navigate::SOFTWARE,
-        &[
-            ("limit.spec", LIMIT),
-            (
-                "login.spec",
-                "behavior login \"Login\" {\n  invariants [session_limit\n",
-            ),
-        ],
-    );
+    let p = crate::vocabulary::compile(&[
+        ("limit.spec", LIMIT),
+        (
+            "login.spec",
+            "behavior login \"Login\" {\n  invariants [session_limit\n",
+        ),
+    ]);
     let refused = rename::plan(&p.navigator(), "session_limit", "session_cap").unwrap_err();
     assert_eq!(refused.error.code, rename::UNPARSED);
     assert!(
@@ -47,29 +41,23 @@ fn a_rename_is_refused_while_a_source_that_spells_the_id_does_not_parse() {
         refused.error.message
     );
     // The ID inside a string of a source that does not parse is not a reference.
-    let p = crate::navigate::compile(
-        crate::navigate::SOFTWARE,
-        &[
-            ("limit.spec", LIMIT),
-            (
-                "other.spec",
-                "behavior other \"O\" {\n  contract \"session_limit\"\n",
-            ),
-        ],
-    );
+    let p = crate::vocabulary::compile(&[
+        ("limit.spec", LIMIT),
+        (
+            "other.spec",
+            "behavior other \"O\" {\n  contract \"session_limit\"\n",
+        ),
+    ]);
     let plan = rename::plan(&p.navigator(), "session_limit", "session_cap").unwrap();
     assert_eq!(plan.edits().len(), 1);
 }
 
 #[specforge_test_macros::test(requirement = "FEATURE-068")]
 fn a_spec_blocks_name_is_not_renamed() {
-    let p = crate::navigate::compile(
-        crate::navigate::SOFTWARE,
-        &[
-            ("main.spec", "spec \"specforge\" {\n}\n"),
-            ("limit.spec", LIMIT),
-        ],
-    );
+    let p = crate::vocabulary::compile(&[
+        ("main.spec", "spec \"specforge\" {\n}\n"),
+        ("limit.spec", LIMIT),
+    ]);
     let refused = rename::plan(&p.navigator(), "specforge", "specforge_two").unwrap_err();
     assert_eq!(refused.error.code, rename::NOT_RENAMEABLE);
     assert_eq!(refused.error.kind, OpErrorKind::InvalidInput);
@@ -83,10 +71,7 @@ fn a_spec_blocks_name_is_not_renamed() {
 
 #[specforge_test_macros::test(requirement = "FEATURE-111")]
 fn a_rename_to_a_gsd_name_is_planned() {
-    let p = crate::navigate::compile(
-        crate::navigate::SOFTWARE,
-        &[("limit.spec", LIMIT), ("login.spec", LOGIN)],
-    );
+    let p = crate::vocabulary::compile(&[("limit.spec", LIMIT), ("login.spec", LOGIN)]);
     for new in ["AUTH-01", "v1.0", "03-02", "10"] {
         let plan = rename::plan(&p.navigator(), "session_limit", new);
         assert!(
