@@ -1,5 +1,5 @@
 use super::*;
-use crate::testing::{NEEDS_SOFTWARE_1, probes};
+use crate::testing::{NEEDS_CODE_CORE_1, probes};
 
 /// What `touched` names and what `differing` names, each sorted; `touched` runs first so what it
 /// appends is in the "after" set.
@@ -35,11 +35,11 @@ fn every_member_an_enabling_change_moves_is_a_name_it_touches() {
     ));
 
     let mut closure = plan(&none, &probes, Verb::Install);
-    stage(&mut closure, local(&probes, NEEDS_SOFTWARE_1, "n.wasm"));
+    stage(&mut closure, local(&probes, NEEDS_CODE_CORE_1, "n.wasm"));
     rows.push((
         "the closure's builtin is touched",
         closure,
-        vec!["@probe/needs-software", "@specforge/software"],
+        vec!["@code/core", "@probe/needs-code-core"],
     ));
 
     let mut update = plan(&installed, &acme, Verb::Update);

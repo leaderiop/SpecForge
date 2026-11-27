@@ -315,8 +315,9 @@ fn published_probe(bytes: &[u8]) -> Published {
 fn a_builtin_peer_out_of_range_is_e027_naming_the_embedded_version() {
     let installed = nowhere(Vec::new());
     let runtime = crate::testing::probes();
-    let registry = MemoryRegistry::new().serving(published_probe(crate::testing::NEEDS_SOFTWARE_9));
-    let entries = ["@specforge/software".to_string()];
+    let registry =
+        MemoryRegistry::new().serving(published_probe(crate::testing::NEEDS_CODE_CORE_9));
+    let entries = ["@code/core".to_string()];
     let mut plan = LockPlan::adding(
         &installed,
         opened(&entries),
@@ -327,7 +328,7 @@ fn a_builtin_peer_out_of_range_is_e027_naming_the_embedded_version() {
     );
     stage_fetched(
         &mut plan,
-        &PackageName::parse("@probe/needs-software").unwrap(),
+        &PackageName::parse("@probe/needs-code-core").unwrap(),
         Version::new(1, 0, 0),
     );
 
@@ -336,18 +337,18 @@ fn a_builtin_peer_out_of_range_is_e027_naming_the_embedded_version() {
     assert_eq!(err.code, "E027", "{err:?}");
     assert_eq!(
         err.message,
-        "extension '@probe/needs-software' requires peer dependency '@specforge/software' ^9.0 but version 1.0.0 is installed"
+        "extension '@probe/needs-code-core' requires peer dependency '@code/core' ^9.0 but version 1.0.0 is installed"
     );
     assert_eq!(
         err.suggestion.as_deref(),
         Some(
-            "'@specforge/software' is the builtin this specforge embeds, at 1.0.0: install a version of '@probe/needs-software' that accepts it"
+            "'@code/core' is the builtin this specforge embeds, at 1.0.0: install a version of '@probe/needs-code-core' that accepts it"
         )
     );
     assert_eq!(
         registry.asked(),
         [Asked::Fetch(
-            PackageName::parse("@probe/needs-software").unwrap(),
+            PackageName::parse("@probe/needs-code-core").unwrap(),
             Version::new(1, 0, 0)
         )],
         "a builtin is never unified"
@@ -357,21 +358,21 @@ fn a_builtin_peer_out_of_range_is_e027_naming_the_embedded_version() {
 #[test]
 fn enabling_a_builtin_a_member_rejects_is_named_with_the_enable() {
     let installed = nowhere(vec![entry(
-        "@probe/needs-software",
+        "@probe/needs-code-core",
         "1.0.0",
         "local:needs.wasm",
-        &[("@specforge/software", "^9.0")],
+        &[("@code/core", "^9.0")],
     )]);
     let runtime = crate::testing::probes();
     let mut plan = plan(&installed, &runtime, Verb::Install);
-    plan.enable(Ask(0), "@specforge/software");
+    plan.enable(Ask(0), "@code/core");
 
     let err = refused(plan);
 
     assert_eq!(err.code, "E027", "{err:?}");
     assert!(
         err.message
-            .starts_with("enabling '@specforge/software' 1.0.0 breaks '@probe/needs-software': "),
+            .starts_with("enabling '@code/core' 1.0.0 breaks '@probe/needs-code-core': "),
         "{err:?}"
     );
 }

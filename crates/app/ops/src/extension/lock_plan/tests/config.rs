@@ -67,11 +67,11 @@ fn enabling<'a>(
     (plan.check().ok().unwrap(), asked)
 }
 
-fn software() -> InProcessRuntime {
+fn code_core() -> InProcessRuntime {
     crate::testing::serving_builtin(
         runtime(),
-        "@specforge/software",
-        declaring("@specforge/software", "1.0.0", &[]),
+        "@code/core",
+        declaring("@code/core", "1.0.0", &[]),
     )
 }
 
@@ -86,13 +86,13 @@ fn a_commit_writes_the_entries_the_plan_judged_and_keeps_the_rest() {
     let dir = project_with(
         r#"{"name":"p","version":"0.1.0","spec_root":"spec","extensions":["@acme/foo@1.0.0",7]}"#,
     );
-    let (runtime, installed) = (software(), Installed::at(dir.path()));
+    let (runtime, installed) = (code_core(), Installed::at(dir.path()));
     let (checked, asked) = enabling(
         &installed,
         &runtime,
         dir.path(),
         Purpose::Commit,
-        &["@specforge/software"],
+        &["@code/core"],
     );
     let judged = checked.entries();
 
@@ -100,10 +100,10 @@ fn a_commit_writes_the_entries_the_plan_judged_and_keeps_the_rest() {
 
     let text = std::fs::read_to_string(dir.path().join("specforge.json")).unwrap();
     let written: serde_json::Value = serde_json::from_str(&text).unwrap();
-    assert_eq!(judged, ["@acme/foo@1.0.0", "@specforge/software"]);
+    assert_eq!(judged, ["@acme/foo@1.0.0", "@code/core"]);
     assert_eq!(
         written["extensions"],
-        serde_json::json!(["@acme/foo@1.0.0", 7, "@specforge/software"])
+        serde_json::json!(["@acme/foo@1.0.0", 7, "@code/core"])
     );
     assert_eq!(written["name"], "p");
     assert_eq!(written["spec_root"], "spec");
@@ -117,21 +117,21 @@ fn a_commit_writes_the_entries_the_plan_judged_and_keeps_the_rest() {
 
 #[test]
 fn an_unchanged_set_of_entries_writes_nothing() {
-    let dir = project_with(r#"{"extensions":["@specforge/software@1.0.0"]}"#);
-    let (runtime, installed) = (software(), Installed::at(dir.path()));
+    let dir = project_with(r#"{"extensions":["@code/core@1.0.0"]}"#);
+    let (runtime, installed) = (code_core(), Installed::at(dir.path()));
 
     let (checked, asked) = enabling(
         &installed,
         &runtime,
         dir.path(),
         Purpose::Commit,
-        &["@specforge/software"],
+        &["@code/core"],
     );
     let done = checked.finish().unwrap();
 
     assert_eq!(
         std::fs::read_to_string(dir.path().join("specforge.json")).unwrap(),
-        r#"{"extensions":["@specforge/software@1.0.0"]}"#
+        r#"{"extensions":["@code/core@1.0.0"]}"#
     );
     assert!(done.writes.is_empty());
     assert_eq!(asked, [Answer::Unchanged]);
@@ -140,13 +140,13 @@ fn an_unchanged_set_of_entries_writes_nothing() {
 #[test]
 fn a_preview_over_a_changed_config_answers_what_was_judged() {
     let dir = project_with(r#"{"extensions":[]}"#);
-    let (runtime, installed) = (software(), Installed::at(dir.path()));
+    let (runtime, installed) = (code_core(), Installed::at(dir.path()));
     let (checked, asked) = enabling(
         &installed,
         &runtime,
         dir.path(),
         Purpose::Preview,
-        &["@specforge/software"],
+        &["@code/core"],
     );
     std::fs::write(
         dir.path().join("specforge.json"),
@@ -200,15 +200,15 @@ fn a_config_that_appeared_or_no_longer_parses_is_changed() {
 
 #[specforge_test(requirement = "FEATURE-106")]
 fn an_entry_whose_name_prefixes_an_enabled_one_is_appended() {
-    let dir = project_with(r#"{"name":"p","extensions":["@specforge/software-ish@1.0.0"]}"#);
-    let (runtime, installed) = (software(), Installed::at(dir.path()));
+    let dir = project_with(r#"{"name":"p","extensions":["@code/core-ish@1.0.0"]}"#);
+    let (runtime, installed) = (code_core(), Installed::at(dir.path()));
 
     let (checked, asked) = enabling(
         &installed,
         &runtime,
         dir.path(),
         Purpose::Commit,
-        &["@specforge/software"],
+        &["@code/core"],
     );
     checked.finish().unwrap();
 
@@ -217,7 +217,7 @@ fn an_entry_whose_name_prefixes_an_enabled_one_is_appended() {
             .unwrap();
     assert_eq!(
         written["extensions"],
-        serde_json::json!(["@specforge/software-ish@1.0.0", "@specforge/software"])
+        serde_json::json!(["@code/core-ish@1.0.0", "@code/core"])
     );
     assert_eq!(asked, [Answer::Changes]);
 }
@@ -270,14 +270,14 @@ fn a_config_write_goes_to_the_file_it_was_handed() {
     let target = dir.path().join("real.json");
     std::fs::write(&target, r#"{"name":"p","extensions":[]}"#).unwrap();
     std::os::unix::fs::symlink(&target, dir.path().join("specforge.json")).unwrap();
-    let (runtime, installed) = (software(), Installed::at(dir.path()));
+    let (runtime, installed) = (code_core(), Installed::at(dir.path()));
 
     enabling(
         &installed,
         &runtime,
         dir.path(),
         Purpose::Commit,
-        &["@specforge/software"],
+        &["@code/core"],
     )
     .0
     .finish()
@@ -292,6 +292,6 @@ fn a_config_write_goes_to_the_file_it_was_handed() {
     assert!(
         std::fs::read_to_string(&target)
             .unwrap()
-            .contains("@specforge/software")
+            .contains("@code/core")
     );
 }

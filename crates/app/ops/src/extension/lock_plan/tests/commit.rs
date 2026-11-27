@@ -179,18 +179,7 @@ fn an_already_pinned_or_unsigned_install_pins_nothing() {
 
 #[specforge_test(requirement = "FEATURE-106")]
 fn each_ask_is_answered_with_the_builtins_its_extension_required() {
-    let builtin = |runtime, name: &'static str, peers| {
-        crate::testing::serving_builtin(runtime, name, declaring(name, "1.0.0", peers))
-    };
-    let runtime = builtin(
-        builtin(
-            runtime(),
-            "@specforge/formal",
-            &[("@specforge/software", "^1.0", false)],
-        ),
-        "@specforge/software",
-        &[],
-    );
+    let runtime = with_gsd_core(runtime());
     let enabling = |asked: &[&'static str]| {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(
@@ -213,14 +202,14 @@ fn each_ask_is_answered_with_the_builtins_its_extension_required() {
         plan.check().ok().unwrap().finish().unwrap()
     };
 
-    // software first: formal's requirement is already met by the earlier ask.
-    let done = enabling(&["@specforge/software", "@specforge/formal"]);
+    // checks first: gsd's requirement is already met by the earlier ask.
+    let done = enabling(&["@specforge/checks", "@gsd/core"]);
     assert!(done.peers_enabled(Ask(0)).is_empty());
     assert!(done.peers_enabled(Ask(1)).is_empty());
 
-    // formal alone enables software with it.
-    let done = enabling(&["@specforge/formal"]);
-    assert_eq!(done.peers_enabled(Ask(0)), ["@specforge/software"]);
+    // gsd alone enables checks with it.
+    let done = enabling(&["@gsd/core"]);
+    assert_eq!(done.peers_enabled(Ask(0)), ["@specforge/checks"]);
     assert_eq!(done.enabled, 2);
 }
 
@@ -283,8 +272,8 @@ fn an_entries_only_plan_accepts_an_unreadable_lock_and_puts_the_config_back() {
     use std::os::unix::fs::PermissionsExt;
     let runtime = crate::testing::serving_builtin(
         runtime(),
-        "@specforge/software",
-        declaring("@specforge/software", "1.0.0", &[]),
+        "@code/core",
+        declaring("@code/core", "1.0.0", &[]),
     );
     let dir = tempfile::tempdir().unwrap();
     let config = dir.path().join("specforge.json");
@@ -309,7 +298,7 @@ fn an_entries_only_plan_accepts_an_unreadable_lock_and_puts_the_config_back() {
         crate::testing::caller(),
         Purpose::Commit,
     );
-    plan.enable(Ask(0), "@specforge/software");
+    plan.enable(Ask(0), "@code/core");
 
     // The second file cannot be created: the config the change wrote is put back.
     let error = plan
