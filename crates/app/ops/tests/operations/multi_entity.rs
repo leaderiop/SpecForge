@@ -1,86 +1,85 @@
 use super::compiled_support::{
-    TestProject, built, checked, exported, exported_as, query_document, specs, stats_of,
+    built_on_gsd, check_document, checked, exported, exported_as, query_document, schema_of, specs,
+    stats_of,
 };
 use specforge_ops::analysis::check::CheckOptions;
 use specforge_ops::read::export::Format;
+use specforge_ops::read::schema::SchemaRequest;
 use specforge_test_macros::test as specforge_test;
+use std::collections::BTreeSet;
 
-// --- Phase 1b: All entity kinds through check/export/query/trace/stats ---
+// --- Every kind of the roadmap text through check/export/query/stats ---
 
-#[test]
-fn check_accepts_all_software_entity_kinds() {
-    let (_project, compiled) = built(&[("main.spec", specs::SOFTWARE)]);
+/// The kinds `specs::ROADMAP` holds, each typed by `@gsd/core`.
+const ROADMAP_KINDS: [&str; 4] = ["decision", "milestone", "phase", "requirement"];
 
-    assert!(checked(&compiled, CheckOptions::default()).ok());
+fn kind_set(kinds: impl IntoIterator<Item = impl Into<String>>) -> BTreeSet<String> {
+    kinds.into_iter().map(Into::into).collect()
 }
 
 #[test]
-fn check_accepts_all_product_entity_kinds() {
-    // Product spec references parse_input from software, include it
-    let combined = format!("{}\n{}", specs::SOFTWARE, specs::PRODUCT);
-    let (_project, compiled) = built(&[("main.spec", &combined)]);
+fn check_accepts_every_kind_of_the_roadmap() {
+    let (_project, compiled) = built_on_gsd(&[("main.spec", specs::ROADMAP)]);
 
     assert!(checked(&compiled, CheckOptions::default()).ok());
+    let levels: Vec<String> = check_document(&compiled, CheckOptions::default())
+        .iter()
+        .filter(|d| d["severity"] != "Info")
+        .map(|d| d.to_string())
+        .collect();
+    assert!(levels.is_empty(), "{levels:?}");
+    // The kinds are typed: the project's schema registers each of them.
+    let registered: BTreeSet<String> =
+        schema_of(&compiled, &SchemaRequest::default())["entity_kinds"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|k| k["name"].as_str().unwrap().to_string())
+            .collect();
+    let roadmap = kind_set(ROADMAP_KINDS);
+    assert!(roadmap.is_subset(&registered), "{registered:?}");
 }
 
 #[test]
-fn check_accepts_all_governance_entity_kinds() {
-    // Governance references parse_input via mitigations
-    let combined = format!("{}\n{}", specs::SOFTWARE, specs::GOVERNANCE);
-    let (_project, compiled) = built(&[("main.spec", &combined)]);
+fn a_roadmap_phase_without_its_goal_is_e006_on_that_phase() {
+    // Typed, a phase requires its `goal` (positive control: untyped, nothing would be required).
+    let without_goal =
+        specs::ROADMAP.replace("    goal             \"The parsed input is emitted\"\n", "");
+    assert_ne!(without_goal, specs::ROADMAP);
+    let (_project, compiled) = built_on_gsd(&[("main.spec", &without_goal)]);
 
-    assert!(checked(&compiled, CheckOptions::default()).ok());
+    let e006: Vec<String> = check_document(&compiled, CheckOptions::default())
+        .iter()
+        .filter(|d| d["code"] == "E006")
+        .map(|d| d["message"].as_str().unwrap().to_string())
+        .collect();
+    assert_eq!(e006.len(), 1, "{e006:?}");
+    assert!(
+        e006[0].contains("'goal'") && e006[0].contains("v1/02"),
+        "{e006:?}"
+    );
 }
 
 #[specforge_test(requirement = "FEATURE-057")]
 fn export_graph_includes_all_entity_kinds() {
-    let (_project, compiled) = built(&[("main.spec", specs::MULTI_EXTENSION)]);
+    let (_project, compiled) = built_on_gsd(&[("main.spec", specs::ROADMAP)]);
 
     let parsed = exported(&compiled);
     let nodes = parsed["nodes"].as_array().unwrap();
-
-    let kinds: Vec<&str> = nodes.iter().map(|n| n["kind"].as_str().unwrap()).collect();
-    for expected_kind in &[
-        "behavior",
-        "invariant",
-        "event",
-        "type",
-        "port",
-        "feature",
-        "journey",
-        "deliverable",
-        "milestone",
-        "module",
-        "term",
-        "decision",
-        "constraint",
-        "failure_mode",
-    ] {
-        assert!(
-            kinds.contains(expected_kind),
-            "missing kind '{}' in graph export. found: {:?}",
-            expected_kind,
-            kinds,
-        );
-    }
+    let kinds = kind_set(nodes.iter().map(|n| n["kind"].as_str().unwrap()));
+    assert_eq!(kinds, kind_set(ROADMAP_KINDS));
 }
 
 #[specforge_test(requirement = "FEATURE-001")]
 fn export_brief_includes_all_entity_kinds() {
-    let (_project, compiled) = built(&[("main.spec", specs::MULTI_EXTENSION)]);
+    let (_project, compiled) = built_on_gsd(&[("main.spec", specs::ROADMAP)]);
 
     let parsed =
         serde_json::from_str::<serde_json::Value>(&exported_as(&compiled, Format::Brief)).unwrap();
     let nodes = parsed["nodes"].as_array().unwrap();
 
-    let kinds: Vec<&str> = nodes.iter().map(|n| n["kind"].as_str().unwrap()).collect();
-    for expected_kind in &["behavior", "feature", "decision", "constraint"] {
-        assert!(
-            kinds.contains(expected_kind),
-            "missing kind '{}' in brief",
-            expected_kind
-        );
-    }
+    let kinds = kind_set(nodes.iter().map(|n| n["kind"].as_str().unwrap()));
+    assert_eq!(kinds, kind_set(ROADMAP_KINDS));
 
     // Only IDs, kinds and titles: no contract, fields or source location.
     for node in nodes {
@@ -96,9 +95,9 @@ fn export_brief_includes_all_entity_kinds() {
         );
         assert!(keys.contains("id") && keys.contains("kind"), "{node}");
     }
-    let parse_input = nodes.iter().find(|n| n["id"] == "parse_input").unwrap();
-    assert_eq!(parse_input["kind"], "behavior");
-    assert!(parse_input["title"].is_string());
+    let parse = nodes.iter().find(|n| n["id"] == "PARSE-01").unwrap();
+    assert_eq!(parse["kind"], "requirement");
+    assert!(parse["title"].is_string());
 
     // And the edges, as the full graph export has them.
     let graph = exported(&compiled);
@@ -121,54 +120,77 @@ fn export_brief_includes_all_entity_kinds() {
 }
 
 #[specforge_test(requirement = "FEATURE-001")]
-fn export_context_shows_contracts_for_all_kinds() {
-    let project = TestProject::new()
-        .enabling(&specs::BUILTINS)
-        .file("main.spec", specs::MULTI_EXTENSION);
-    let compiled = project.compile();
+fn export_context_shows_the_fields_and_computed_values_of_each_kind() {
+    let (_project, compiled) = built_on_gsd(&[("main.spec", specs::ROADMAP)]);
 
     let parsed =
         serde_json::from_str::<serde_json::Value>(&exported_as(&compiled, Format::Context))
             .unwrap();
     let nodes = parsed["nodes"].as_array().unwrap();
+    let node = |id: &str| nodes.iter().find(|n| n["id"] == id).unwrap();
 
-    // Behaviors have contracts
-    let parse_input = nodes.iter().find(|n| n["id"] == "parse_input").unwrap();
-    assert!(
-        parse_input.get("contract").is_some(),
-        "behavior should have contract in context format"
+    // A requirement shows its written text and the status `@gsd/core` computes for it.
+    let parse = node("PARSE-01");
+    assert_eq!(
+        parse["fields"]["text"],
+        "The system parses every valid input"
     );
+    assert_eq!(parse["fields"]["status"], "pending");
+    assert!(
+        parse["computed"]
+            .as_array()
+            .is_some_and(|c| c.contains(&"status".into())),
+        "{parse}"
+    );
+    // A phase shows its goal; its status is computed too.
+    let phase = node("v1/01");
+    assert_eq!(phase["fields"]["goal"], "Every valid input parses");
+    assert_eq!(phase["fields"]["status"], "not_started");
 }
 
 #[test]
-fn query_by_kind_filter_product_entities() {
-    let (_project, compiled) = built(&[("main.spec", specs::MULTI_EXTENSION)]);
+fn query_by_kind_filter_keeps_the_requirements() {
+    let (_project, compiled) = built_on_gsd(&[("main.spec", specs::ROADMAP)]);
 
-    let parsed = query_document(&compiled, "fast_parsing", Some(0), &["feature"]);
-    let nodes = parsed["nodes"].as_array().unwrap();
-    assert_eq!(nodes.len(), 1);
-    assert_eq!(nodes[0]["kind"], "feature");
+    let ids = |kinds: &[&str]| -> Vec<String> {
+        let parsed = query_document(&compiled, "01", Some(1), kinds);
+        let mut ids: Vec<String> = parsed["nodes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|n| n["id"].as_str().unwrap().to_string())
+            .collect();
+        ids.sort();
+        ids
+    };
+    assert_eq!(ids(&["requirement"]), ["PARSE-01", "READ-01", "v1/01"]);
+    assert_eq!(ids(&[]).len(), 6, "{:?}", ids(&[]));
 }
 
 #[test]
-fn query_by_kind_filter_governance_entities() {
-    let (_project, compiled) = built(&[("main.spec", specs::MULTI_EXTENSION)]);
+fn query_by_kind_filter_keeps_the_decision() {
+    let (_project, compiled) = built_on_gsd(&[("main.spec", specs::ROADMAP)]);
 
-    let parsed = query_document(&compiled, "use_treesitter", Some(0), &["decision"]);
+    let parsed = query_document(&compiled, "01", Some(1), &["decision"]);
     let nodes = parsed["nodes"].as_array().unwrap();
-    assert_eq!(nodes.len(), 1);
-    assert_eq!(nodes[0]["kind"], "decision");
+    let kinds: Vec<(&str, &str)> = nodes
+        .iter()
+        .map(|n| (n["id"].as_str().unwrap(), n["kind"].as_str().unwrap()))
+        .collect();
+    assert_eq!(
+        kinds,
+        [("v1/01", "phase"), ("v1/01/parse_first", "decision")]
+    );
 }
 
 #[specforge_test(requirement = "FEATURE-025")]
 fn stats_entities_by_kind_counts_all_kinds() {
-    let (_project, compiled) = built(&[("main.spec", specs::MULTI_EXTENSION)]);
+    let (_project, compiled) = built_on_gsd(&[("main.spec", specs::ROADMAP)]);
 
     let parsed = serde_json::to_value(stats_of(&compiled)).unwrap();
 
-    // 15 entities total in MULTI_EXTENSION_SPEC (2 behaviors + 13 other kinds)
-    let total = parsed["entity_count"].as_u64().unwrap();
-    assert_eq!(total, 15, "expected 15 entities, got {}", total);
+    // 7 entities in ROADMAP: 3 requirements, a milestone, 2 phases and a decision.
+    assert_eq!(parsed["entity_count"].as_u64(), Some(7), "{parsed}");
 
     let by_kind: std::collections::BTreeMap<&str, u64> = parsed["entity_counts"]
         .as_array()
@@ -181,38 +203,37 @@ fn stats_entities_by_kind_counts_all_kinds() {
             )
         })
         .collect();
-    for kind in ["behavior", "feature", "decision"] {
-        assert!(
-            by_kind.contains_key(kind),
-            "missing {kind} in entity_counts"
-        );
-    }
-    assert_eq!(by_kind["behavior"], 2, "expected 2 behaviors");
+    assert_eq!(
+        by_kind,
+        [
+            ("decision", 1),
+            ("milestone", 1),
+            ("phase", 2),
+            ("requirement", 3)
+        ]
+        .into_iter()
+        .collect()
+    );
 }
 
 #[test]
 fn multi_file_project_with_use_imports() {
-    let (_project, compiled) = built(&[
+    let (_project, compiled) = built_on_gsd(&[
+        ("requirements.spec", specs::REQUIREMENTS),
         (
-            "features.spec",
+            "roadmap.spec",
             r#"
-feature fast_parsing "Fast Parsing" {
-    problem "Users need quick feedback"
-    solution "Incremental parsing"
-}
-"#,
-        ),
-        (
-            "behaviors.spec",
-            r#"
-use "features"
+use "requirements"
 
-behavior parse_input "Parse Input" {
-    contract "The system MUST parse all valid input"
-    features [fast_parsing]
+milestone v1 "First release" {
 }
-behavior emit_output "Emit Output" {
-    contract "The system MUST emit structured output"
+
+phase 01 "Everything" {
+    milestone        v1
+    slug             "everything"
+    goal             "Every requirement lands"
+    requirements     [PARSE-01, EMIT-01, READ-01]
+    success_criteria ["It parses", "It emits"]
 }
 "#,
         ),
@@ -221,8 +242,15 @@ behavior emit_output "Emit Output" {
     // Check succeeds with cross-file references
     assert!(checked(&compiled, CheckOptions::default()).ok());
 
-    // Export includes entities from both files
+    // Export includes entities from both files, and the edges across them.
     let parsed = exported(&compiled);
-    let nodes = parsed["nodes"].as_array().unwrap();
-    assert!(nodes.len() >= 3, "should have entities from both files");
+    assert_eq!(parsed["nodes"].as_array().unwrap().len(), 5, "{parsed}");
+    let targets: BTreeSet<&str> = parsed["edges"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|e| e["label"] == "requirements")
+        .map(|e| e["target"].as_str().unwrap())
+        .collect();
+    assert_eq!(targets, BTreeSet::from(["EMIT-01", "PARSE-01", "READ-01"]));
 }

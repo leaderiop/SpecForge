@@ -26,6 +26,13 @@ pub fn built(files: &[(&str, &str)]) -> (TestProject, CompiledProject) {
     (project, compiled)
 }
 
+/// [`built`] with [`specs::GSD`] enabled, so the roadmap texts' kinds are typed by `@gsd/core`.
+pub fn built_on_gsd(files: &[(&str, &str)]) -> (TestProject, CompiledProject) {
+    let project = TestProject::new().enabling(&specs::GSD).files(files);
+    let compiled = project.compile();
+    (project, compiled)
+}
+
 /// `specforge check` (`cli/src/check.rs`): the check operation over what the compile reported.
 pub fn checked(project: &CompiledProject, options: CheckOptions) -> CheckOutcome {
     check(&ProjectView::of(project), &options).expect("check runs on a compiled project")
