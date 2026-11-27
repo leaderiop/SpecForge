@@ -134,7 +134,7 @@ pub enum Family {
 #[cfg(feature = "testing")]
 impl Family {
     /// The names of the set, as ADR 0369 D3 lists them: `@gsd/core` and `@gsd/import` first, then the
-    /// nineteen builtins it shares with the retired set.
+    /// code packs, their runners and `@specforge/checks`.
     pub const fn names(self) -> &'static [&'static str] {
         match self {
             Family::Gsd => &[
