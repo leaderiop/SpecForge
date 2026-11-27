@@ -265,19 +265,19 @@ fn the_routing_table_is_the_registry_builds() {
 #[test]
 fn an_extension_command_carries_every_derived_field() {
     let commands = ExtensionCommands::build(&build_of(&[(
-        "@specforge/product",
+        "@acme/planner",
         None,
         &["milestone_completion"],
     )]));
     let [command] = commands.all() else {
         panic!("one command: {commands:?}")
     };
-    assert_eq!(command.extension(), "@specforge/product");
-    assert_eq!(command.short(), "product");
+    assert_eq!(command.extension(), "@acme/planner");
+    assert_eq!(command.short(), "planner");
     assert_eq!(command.cli_name(), "milestone-completion");
     assert_eq!(
         command.tool_name(),
-        "specforge.product.milestone_completion"
+        "specforge.planner.milestone_completion"
     );
     assert!(command.args().is_empty());
     assert_eq!(command.input_schema()["type"], "object");
@@ -290,7 +290,7 @@ fn a_command_is_named_by_its_extension_short_name_and_dashed_id() {
     // The short name is the declared one (the SDK's `short`, on the wire
     // `ext_short`), else the name's last segment.
     let commands = ExtensionCommands::build(&build_of(&[
-        ("@specforge/product", None, &["milestone_completion"]),
+        ("@acme/planner", None, &["milestone_completion"]),
         ("@acme/widgets", Some("w"), &["list_all"]),
     ]));
     let named: Vec<(&str, String, String)> = commands
@@ -302,9 +302,9 @@ fn a_command_is_named_by_its_extension_short_name_and_dashed_id() {
         named,
         [
             (
-                "product",
+                "planner",
                 "milestone-completion".to_string(),
-                "specforge.product.milestone_completion".to_string()
+                "specforge.planner.milestone_completion".to_string()
             ),
             (
                 "w",
@@ -315,7 +315,7 @@ fn a_command_is_named_by_its_extension_short_name_and_dashed_id() {
     );
     // `specforge w list-all` routes to it; `specforge widgets` routes
     // nothing.
-    assert_eq!(commands.shorts(), ["product", "w"]);
+    assert_eq!(commands.shorts(), ["planner", "w"]);
     assert_eq!(
         commands.of("w").map(|c| c.id()).collect::<Vec<_>>(),
         ["list_all"]
