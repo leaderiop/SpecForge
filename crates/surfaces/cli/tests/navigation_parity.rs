@@ -575,7 +575,7 @@ const CASES: &[Case] = &[
     Case {
         id: "inspect_alpha_in_a_cycle",
         fixture: "cyc",
-        target: &[(Surface::Mcp, &["E006", "W006", "W020", "W061"])],
+        target: &[(Surface::Mcp, &["W061", "gsd/E102", "gsd/E102"])],
     },
     Case {
         id: "fixes_for_the_unresolved_reference",
@@ -826,7 +826,7 @@ fn lookup_of_a_misspelled_id() {
 #[test]
 fn inspect_lists_a_cycle_among_the_entitys_diagnostics() {
     let p = project("cyc");
-    let mcp = mcp_tool(&p, "specforge.inspect", json!({"entity_id": "alpha"}));
+    let mcp = mcp_tool(&p, "specforge.inspect", json!({"entity_id": "v1.0/01"}));
     assert_case(
         "inspect_alpha_in_a_cycle",
         &[(Surface::Mcp, inspect_codes(&mcp))],

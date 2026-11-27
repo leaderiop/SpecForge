@@ -1,1 +1,1 @@
-{"name":"cyc","extensions":["@specforge/software"]}
+{"name":"cyc","extensions":["@specforge/checks","@gsd/core"]}

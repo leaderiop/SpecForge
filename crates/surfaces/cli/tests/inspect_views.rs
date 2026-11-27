@@ -12,8 +12,8 @@
 //! every entity of both projects the hover and inspect report the same
 //! standing, coverage, references and diagnostics.
 //!
-//! cyc holds two behaviors, `alpha` and `beta`, that depend on each other
-//! (a reference cycle, W061, which names both in its data).
+//! cyc holds two phases of milestone `v1.0`, Alpha (`01`) and Beta (`02`), that depend on each
+//! other: a dependency cycle (gsd/E102 on each) and a reference cycle (W061, which names both).
 
 use serde_json::{Value, json};
 use specforge_mcp::testing::Served;
@@ -35,8 +35,8 @@ const FX1: [&str; 6] = [
     "no_lost_login",
 ];
 
-/// The entities of cyc the views are pinned on.
-const CYC: [&str; 2] = ["alpha", "beta"];
+/// The entities of cyc the views are pinned on: each snapshot's name, then the phase.
+const CYC: [(&str, &str); 2] = [("alpha", "v1.0/01"), ("beta", "v1.0/02")];
 
 /// A scratch copy of `fixtures/navigation/cyc` (its spec root is the
 /// project root).
@@ -51,8 +51,10 @@ fn inspect(entity_id: &str) -> Value {
 }
 
 /// The 0-based position of `id`'s declaration name in `text`: the line
-/// whose second word is `id`, one character into the name.
+/// whose second word is `id`'s last segment (phase `v1.0/01` is declared
+/// `phase 01`), one character into the name.
 fn declaration(text: &str, id: &str) -> (u32, u32) {
+    let id = id.rsplit('/').next().unwrap();
     text.lines()
         .enumerate()
         .find_map(|(line, l)| {
@@ -111,9 +113,9 @@ fn inspect_today() {
     let mut cyc = served(cyc());
     let root_buf = cyc.root().to_path_buf();
     let root = root_buf.as_path();
-    let calls: Vec<Value> = CYC.iter().map(|id| inspect(id)).collect();
-    for (id, result) in CYC.iter().zip(mcp_calls(&mut cyc, &calls)) {
-        insta::assert_snapshot!(format!("inspect_cyc_{id}"), normalized(&result, root));
+    let calls: Vec<Value> = CYC.iter().map(|(_, id)| inspect(id)).collect();
+    for ((name, _), result) in CYC.iter().zip(mcp_calls(&mut cyc, &calls)) {
+        insta::assert_snapshot!(format!("inspect_cyc_{name}"), normalized(&result, root));
     }
 }
 
@@ -148,16 +150,17 @@ fn hover_today() {
 
     let cyc = cyc();
     let root = cyc.root();
-    let markdown = hovers(root, "a.spec", &[(0, 10), (3, 10)]);
-    for (id, markdown) in CYC.iter().zip(markdown) {
-        insta::assert_snapshot!(format!("hover_cyc_{id}"), markdown);
+    // One character into `01` of `phase 01` and `02` of `phase 02`.
+    let markdown = hovers(root, "a.spec", &[(3, 7), (12, 7)]);
+    for ((name, _), markdown) in CYC.iter().zip(markdown) {
+        insta::assert_snapshot!(format!("hover_cyc_{name}"), markdown);
     }
 }
 
 // ── Parity ──────────────────────────────────────────────────────────────
 
 /// The code a hover line names: the text between its first `**` pair
-/// (`**W006** · …`, `- [**I048**](…) …`, `- **X900** …`).
+/// (`**W061** · …`, `- [**E003**](…) …`, `- **X900** …`).
 fn code_of(line: &str) -> String {
     let start = line.find("**").unwrap() + 2;
     let end = start + line[start..].find("**").unwrap();

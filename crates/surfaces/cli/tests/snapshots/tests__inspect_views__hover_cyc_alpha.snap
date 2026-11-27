@@ -1,11 +1,10 @@
 ---
 source: crates/surfaces/cli/tests/inspect_views.rs
-assertion_line: 153
 expression: markdown
 ---
 **W061** · Reference cycle detected
 
-reference cycle detected: alpha -> beta -> alpha
+reference cycle detected: v1.0/01 -> v1.0/02 -> v1.0/01
 
 The resolved reference graph contains a cycle among the references the `.spec` files write: neither a declared single reference nor a collected fact's reference (a test naming the invariant whose proof lists it, a crate's dev-dependency back on its dependent) is read. Cycles that share an entity are one warning, whose path walks every entity on them. Break each cycle by removing or inverting one of its references.
 
@@ -13,40 +12,30 @@ The resolved reference graph contains a cycle among the references the `.spec` f
 
 ---
 
-**W020** · Unrecognized field
+**gsd/E102** · Dependency cycle or forward dependency
 
-unrecognized field 'depends_on' on entity 'alpha' of kind 'behavior' at a.spec
+phase 'v1.0/01' depends on 'v1.0/02', which is not an earlier phase
 
-An entity sets a field that isn't declared for its kind by any installed extension, or a typed block or block list item sets a key its field declares no member for. Remove it, fix a typo in its name, or install the extension that declares it.
+Phase and plan depends_on are acyclic and point at earlier ones only. It is an error.
 
-[Documentation](https://github.com/leaderiop/SpecForge/blob/main/docs/diagnostics.md#w020)
-
----
-
-**W006** · Behavior missing category
-
-behavior 'alpha' has no category — agents use category for task routing
-
-A `behavior` entity has no `category` field, which agents rely on for task routing. Add a `category` field to the behavior.
-
-[Documentation](https://github.com/leaderiop/SpecForge/blob/main/docs/diagnostics.md#w006)
+[Documentation](https://github.com/leaderiop/SpecForge/blob/main/gsd/core/spec/rules.md#project-and-roadmap)
 
 ---
 
-**E006** · Missing required field
+**gsd/E102** · Dependency cycle or forward dependency
 
-behavior 'alpha' is missing required field 'contract'
+phase 'v1.0/01' is on a dependency cycle
 
-An entity is missing a field marked `required: true` for its kind in the field registry, or an item of a typed block or block list is missing a member marked `required: true` (the message names the member's path, `requires[1].provides`). Add the missing field or member.
+Phase and plan depends_on are acyclic and point at earlier ones only. It is an error.
 
-[Documentation](https://github.com/leaderiop/SpecForge/blob/main/docs/diagnostics.md#e006)
+[Documentation](https://github.com/leaderiop/SpecForge/blob/main/gsd/core/spec/rules.md#project-and-roadmap)
 
 ---
 
-**behavior** `alpha` — A
+**phase** `v1.0/01` — Alpha
 
-A testable unit of system functionality with a defined contract
-*@specforge/software*
+A phase of a milestone, named 03, 03.1 (inserted) or 999.1 (backlog) (GSD ROADMAP.md)
+*@gsd/core*
 
 ---
 
@@ -54,15 +43,26 @@ A testable unit of system functionality with a defined contract
 
 ---
 
-**Refers to** *(1)*
-- `depends_on` → beta
+**Refers to** *(3)*
+- `depends_on` → v1.0/02
+- `milestone` → v1.0
+- `requirements` → CYC-01
 
 ---
 
 **Referenced by** *(1)*
-- behavior via `depends_on`: beta
+- phase via `depends_on`: v1.0/02
 
 ---
 
 **Fields**
-- `depends_on` = [beta]
+- `milestone` = `v1.0`
+- `slug` = "alpha"
+- `goal` = "Alpha works"
+- `depends_on` = [02]
+- `requirements` = [CYC-01]
+- `success_criteria` = ["Alpha starts", "Alpha stops"]
+- `backlog` = false *(computed)*
+- `inserted` = false *(computed)*
+- `plans_complete` = 0/0 *(computed)*
+- `status` = not_started *(computed)*

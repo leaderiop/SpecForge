@@ -2,40 +2,20 @@
 source: crates/surfaces/cli/tests/inspect_views.rs
 expression: markdown
 ---
-**W020** · Unrecognized field
+**gsd/E102** · Dependency cycle or forward dependency
 
-unrecognized field 'depends_on' on entity 'beta' of kind 'behavior' at a.spec
+phase 'v1.0/02' is on a dependency cycle
 
-An entity sets a field that isn't declared for its kind by any installed extension, or a typed block or block list item sets a key its field declares no member for. Remove it, fix a typo in its name, or install the extension that declares it.
+Phase and plan depends_on are acyclic and point at earlier ones only. It is an error.
 
-[Documentation](https://github.com/leaderiop/SpecForge/blob/main/docs/diagnostics.md#w020)
-
----
-
-**W006** · Behavior missing category
-
-behavior 'beta' has no category — agents use category for task routing
-
-A `behavior` entity has no `category` field, which agents rely on for task routing. Add a `category` field to the behavior.
-
-[Documentation](https://github.com/leaderiop/SpecForge/blob/main/docs/diagnostics.md#w006)
+[Documentation](https://github.com/leaderiop/SpecForge/blob/main/gsd/core/spec/rules.md#project-and-roadmap)
 
 ---
 
-**E006** · Missing required field
+**phase** `v1.0/02` — Beta
 
-behavior 'beta' is missing required field 'contract'
-
-An entity is missing a field marked `required: true` for its kind in the field registry, or an item of a typed block or block list is missing a member marked `required: true` (the message names the member's path, `requires[1].provides`). Add the missing field or member.
-
-[Documentation](https://github.com/leaderiop/SpecForge/blob/main/docs/diagnostics.md#e006)
-
----
-
-**behavior** `beta` — B
-
-A testable unit of system functionality with a defined contract
-*@specforge/software*
+A phase of a milestone, named 03, 03.1 (inserted) or 999.1 (backlog) (GSD ROADMAP.md)
+*@gsd/core*
 
 ---
 
@@ -43,20 +23,29 @@ A testable unit of system functionality with a defined contract
 
 ---
 
-**Refers to** *(1)*
-- `depends_on` → alpha
+**Refers to** *(2)*
+- `depends_on` → v1.0/01
+- `milestone` → v1.0
 
 ---
 
 **Referenced by** *(1)*
-- behavior via `depends_on`: alpha
+- phase via `depends_on`: v1.0/01
 
 ---
 
 **Fields**
-- `depends_on` = [alpha]
+- `milestone` = `v1.0`
+- `slug` = "beta"
+- `goal` = "Beta works"
+- `depends_on` = [01]
+- `success_criteria` = ["Beta starts", "Beta stops"]
+- `backlog` = false *(computed)*
+- `inserted` = false *(computed)*
+- `plans_complete` = 0/0 *(computed)*
+- `status` = not_started *(computed)*
 
 ---
 
 **Diagnostics** *(1)*
-- [**W061**](https://github.com/leaderiop/SpecForge/blob/main/docs/diagnostics.md#w061) reference cycle detected: alpha -> beta -> alpha
+- [**W061**](https://github.com/leaderiop/SpecForge/blob/main/docs/diagnostics.md#w061) reference cycle detected: v1.0/01 -> v1.0/02 -> v1.0/01
