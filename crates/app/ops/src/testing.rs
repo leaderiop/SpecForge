@@ -91,11 +91,6 @@ pub fn greet() -> ContributionsBuilder {
 pub const NEEDS_CODE_CORE_9: &[u8] = b"\0asm in-process @probe/needs-code-core 1.0.0 code-core ^9";
 /// The same, requiring `@code/core` ^1.0.
 pub const NEEDS_CODE_CORE_1: &[u8] = b"\0asm in-process @probe/needs-code-core 1.0.0 code-core ^1";
-/// The old form of [`NEEDS_CODE_CORE_9`], being retired: `@probe/needs-software` 1.0.0, requiring
-/// a retired builtin at ^9.0.
-pub const NEEDS_SOFTWARE_9: &[u8] = b"\0asm in-process @probe/needs-software 1.0.0 software ^9";
-/// The old form of [`NEEDS_CODE_CORE_1`], being retired: the same at ^1.0.
-pub const NEEDS_SOFTWARE_1: &[u8] = b"\0asm in-process @probe/needs-software 1.0.0 software ^1";
 /// `@probe/base` 2.0.0, no peers.
 pub const BASE_2: &[u8] = b"\0asm in-process @probe/base 2.0.0";
 /// `@probe/base` 1.2.0, no peers.
@@ -150,8 +145,7 @@ pub fn serving_builtin(
 
 /// [`candidates`], also serving the probes above and the builtins `@code/core`, `@specforge/checks`
 /// and `@gsd/core` from their embedded bytes, each at 1.0.0 with no peers (a test whose subject is
-/// a peer chain builds a runtime declaring the real one). The three other builtin rows and the
-/// `@probe/needs-software` probes are the old form, being retired as their readers move.
+/// a peer chain builds a runtime declaring the real one).
 pub fn probes() -> InProcessRuntime {
     let runtime = candidates()
         .binary(
@@ -170,22 +164,6 @@ pub fn probes() -> InProcessRuntime {
                 &[("@code/core", "^1.0", false)],
             ),
         )
-        .binary(
-            NEEDS_SOFTWARE_9,
-            declaring(
-                "@probe/needs-software",
-                "1.0.0",
-                &[("@specforge/software", "^9.0", false)],
-            ),
-        )
-        .binary(
-            NEEDS_SOFTWARE_1,
-            declaring(
-                "@probe/needs-software",
-                "1.0.0",
-                &[("@specforge/software", "^1.0", false)],
-            ),
-        )
         .binary(BASE_2, declaring("@probe/base", "2.0.0", &[]))
         .binary(BASE_1, declaring("@probe/base", "1.2.0", &[]))
         .binary(
@@ -198,22 +176,7 @@ pub fn probes() -> InProcessRuntime {
         "@specforge/checks",
         declaring("@specforge/checks", "1.0.0", &[]),
     );
-    let runtime = serving_builtin(runtime, "@gsd/core", declaring("@gsd/core", "1.0.0", &[]));
-    let runtime = serving_builtin(
-        runtime,
-        "@specforge/software",
-        declaring("@specforge/software", "1.0.0", &[]),
-    );
-    let runtime = serving_builtin(
-        runtime,
-        "@specforge/testing",
-        declaring("@specforge/testing", "1.0.0", &[]),
-    );
-    serving_builtin(
-        runtime,
-        "@specforge/governance",
-        declaring("@specforge/governance", "1.0.0", &[]),
-    )
+    serving_builtin(runtime, "@gsd/core", declaring("@gsd/core", "1.0.0", &[]))
 }
 
 /// A solver that answers what a test scripts: its availability, then each

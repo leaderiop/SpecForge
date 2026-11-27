@@ -452,12 +452,9 @@ fn init_refuses_a_local_file_the_embedded_builtin_does_not_satisfy() {
     use specforge_ops::authoring::init;
     let scratch = TempDir::new().unwrap();
     let needs = scratch.path().join("needs.wasm");
-    std::fs::write(&needs, testing::NEEDS_SOFTWARE_9).unwrap();
+    std::fs::write(&needs, testing::NEEDS_CODE_CORE_9).unwrap();
     let dir = scratch.path().join("never");
-    let extensions = vec![
-        needs.display().to_string(),
-        "@specforge/software".to_string(),
-    ];
+    let extensions = vec![needs.display().to_string(), "@code/core".to_string()];
     let request = init::Request {
         dir: &dir,
         name: Some("demo"),
@@ -474,7 +471,7 @@ fn init_refuses_a_local_file_the_embedded_builtin_does_not_satisfy() {
     assert!(
         error.error.message.starts_with("adding '")
             && error.error.message.ends_with(
-                "extension '@probe/needs-software' requires peer dependency '@specforge/software' ^9.0 but version 1.0.0 is installed"
+                "extension '@probe/needs-code-core' requires peer dependency '@code/core' ^9.0 but version 1.0.0 is installed"
             ),
         "{error:?}"
     );
@@ -486,7 +483,7 @@ fn init_enables_the_builtins_a_local_file_requires() {
     use specforge_ops::authoring::init;
     let scratch = TempDir::new().unwrap();
     let needs = scratch.path().join("needs.wasm");
-    std::fs::write(&needs, testing::NEEDS_SOFTWARE_1).unwrap();
+    std::fs::write(&needs, testing::NEEDS_CODE_CORE_1).unwrap();
     let dir = scratch.path().join("proj");
     let extensions = vec![needs.display().to_string()];
     let request = init::Request {
@@ -501,10 +498,7 @@ fn init_enables_the_builtins_a_local_file_requires() {
 
     let outcome = init::init(&request, &runtime).unwrap();
 
-    assert_eq!(
-        outcome.extensions,
-        ["@specforge/software", "@probe/needs-software"]
-    );
+    assert_eq!(outcome.extensions, ["@code/core", "@probe/needs-code-core"]);
     let compiled = compile_at(&dir, Some(Arc::new(runtime)));
     assert!(
         !compiled.diagnostics().iter().any(|d| d.code == "E027"),
