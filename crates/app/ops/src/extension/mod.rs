@@ -84,7 +84,7 @@ pub(crate) fn not_installed(name: &str, why: Option<&str>) -> crate::OpError {
         .with_data(serde_json::json!({ "extension": name }))
 }
 
-/// The builtin a named `specifier` names (`@specforge/product`, optionally with an
+/// The builtin a named `specifier` names (`@gsd/core`, optionally with an
 /// `@version` suffix, which this reads as the entry rule does: the name; an add specifier's version is read by `names` and
 /// held to the embedded builtin); a `.wasm` file entry names none.
 pub fn builtin_name(specifier: &str) -> Option<&'static str> {
