@@ -69,29 +69,40 @@ fn every_verb_over_the_tasks_project_is_accepted() {
     plan(&c, &list).unwrap_or_else(|e| panic!("{}", e.error.message));
 }
 
+/// Every block of the todo app plans a retitle and a verify line, each a change, and none is refused as an
+/// undeclared change.
 #[test]
 fn every_block_of_the_todo_app_is_retitled_and_given_a_verify_line_without_a_stray_change() {
-    let todo = TestProject::copy_of(specforge_repo_root::repo_root().join("fixtures/todo-app"));
+    let todo = TestProject::copy_of(specforge_repo_root::repo_root().join("examples/todo-app"));
     let compiled = todo.compile();
     let view = ProjectView::of(&compiled);
+    let (mut blocks, mut planned) = (0, 0);
     for node in compiled.graph().nodes() {
         let id = node.id.raw.to_string();
         if node.kind.raw == "spec" {
             continue;
         }
+        blocks += 1;
         let title = format!("{} again", node.title.clone().unwrap_or_default());
         let (add, _) = verify(&id, "the obligation holds");
         for edit in [retitle(&id, &title), add] {
-            if let Err(refusal) = edit::plan(&view, std::slice::from_ref(&edit)) {
-                assert_ne!(
+            match edit::plan(&view, std::slice::from_ref(&edit)) {
+                Ok(plan) => {
+                    assert!(!plan.change().is_empty(), "{edit:?} changes something");
+                    planned += 1;
+                }
+                Err(refusal) => assert_ne!(
                     refusal.error.code.to_string(),
                     "undeclared_change",
                     "{edit:?}: {}",
                     refusal.error.message
-                );
+                ),
             }
         }
     }
+    // The decision and the seven requirements, each retitled and given its verify line.
+    assert_eq!(blocks, 8);
+    assert_eq!(planned, 2 * blocks);
 }
 
 /// A block holding a padded value, which format keeps, takes every verb.

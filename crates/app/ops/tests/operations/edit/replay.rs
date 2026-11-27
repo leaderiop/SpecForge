@@ -86,7 +86,7 @@ fn create_of(node: &Node) -> Option<Vec<Edit>> {
 
 #[specforge_test_macros::test(requirement = "FEATURE-131")]
 fn the_todo_app_replays_through_typed_edits() {
-    let todo = TestProject::copy_of(specforge_repo_root::repo_root().join("fixtures/todo-app"));
+    let todo = TestProject::copy_of(specforge_repo_root::repo_root().join("examples/todo-app"));
     let original = todo.compile();
     let nodes = original.graph().nodes();
     let total = nodes.len();
@@ -95,9 +95,14 @@ fn the_todo_app_replays_through_typed_edits() {
         .filter_map(|n| Some((n.id.raw.to_string(), create_of(n)?)))
         .collect();
     let replayed = creates.len();
+    assert_eq!(
+        (replayed, total),
+        (8, 9),
+        "every block but the `spec` block is replayed: the decision and the seven requirements"
+    );
     let caller = || specforge_ops::testing::caller();
 
-    // The blocks typed edits cannot write yet (a port with methods, a union) are kept as they are written.
+    // The blocks typed edits cannot write (the untitled `spec` block) are kept as they are written.
     let kept: Vec<(String, String)> = nodes
         .iter()
         .filter(|n| !creates.iter().any(|(id, _)| id == n.id.raw.as_str()))
@@ -158,10 +163,6 @@ fn the_todo_app_replays_through_typed_edits() {
 
     let delta = compute_graph_delta(original.graph(), rebuilt.graph());
     assert!(delta.is_empty(), "the rebuilt graph differs: {delta:?}");
-    assert!(
-        replayed >= total - 3,
-        "{replayed} of {total} blocks were replayed (all but the `spec` block, a union and a port with methods)"
-    );
     let forms = rebuilt.environment().registries().field_forms();
     for key in rebuilt.source_keys() {
         let text = rebuilt.source_text(key).unwrap();
