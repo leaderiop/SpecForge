@@ -85,7 +85,15 @@ fn an_inserted_block_does_not_count_moved_errors_as_new() {
 #[specforge_test_macros::test(requirement = "FEATURE-131")]
 fn an_added_warning_is_written_and_reported() {
     let c = tasks();
-    let planned = plan(&c, &[unset("list_tasks", "category")]).unwrap();
+    // Two links that close a cycle add the core's W061.
+    let planned = plan(
+        &c,
+        &[
+            link("list_tasks", "depends_on", "complete_task"),
+            link("complete_task", "depends_on", "list_tasks"),
+        ],
+    )
+    .unwrap();
     assert!(!planned.change().is_empty());
     let added: Vec<&str> = planned
         .report()
@@ -94,7 +102,7 @@ fn an_added_warning_is_written_and_reported() {
         .iter()
         .map(|d| d.code.as_str())
         .collect();
-    assert_eq!(added, vec!["W006"]);
+    assert_eq!(added, vec!["W061"]);
 }
 
 #[specforge_test_macros::test(requirement = "FEATURE-131")]

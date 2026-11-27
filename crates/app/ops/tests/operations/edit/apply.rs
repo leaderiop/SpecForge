@@ -53,6 +53,8 @@ fn apply_writes_the_planned_files() {
 fn a_typed_edit_writes_the_same_bytes_and_report() {
     let c = two_dirs();
     let root = root(&c);
+    let state = c.project.root().unwrap().join(".specforge");
+    let state_before = files_under(&state);
     let planned = plan(&c, &unlink_both()).unwrap();
     assert_eq!(
         planned.report().affected_files,
@@ -69,9 +71,12 @@ fn a_typed_edit_writes_the_same_bytes_and_report() {
         assert!(!text.contains("invariants"), "{text}");
         assert!(text.starts_with("behavior beta_"), "{text}");
     }
-    // A project with no harness field gets no `.specforge/` from a write.
-    let project = c.project.root().unwrap();
-    assert!(!project.join(".specforge").exists());
+    // A project with no harness field gets nothing in `.specforge/` from a write.
+    assert!(
+        !state_before.is_empty(),
+        "the installed vocabulary is there"
+    );
+    assert_eq!(files_under(&state), state_before);
 }
 
 #[specforge_test_macros::test(requirement = "FEATURE-131")]

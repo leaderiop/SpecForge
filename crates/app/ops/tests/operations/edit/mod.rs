@@ -75,7 +75,7 @@ behavior list_tasks "List Tasks" {
 "#;
 
 pub fn project(files: &[(&str, &str)]) -> Compiled {
-    compile(SOFTWARE, files)
+    crate::vocabulary::compile(files)
 }
 
 pub fn plan(c: &Compiled, edits: &[Edit]) -> Result<edit::EditPlan, Refusal<EditField>> {

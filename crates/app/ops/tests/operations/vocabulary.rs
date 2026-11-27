@@ -36,12 +36,16 @@ pub fn vocabulary() -> InProcessRuntime {
             });
             k.field("invariants", |f| {
                 f.field_type(FieldType::ReferenceList)
-                    .target_kind("invariant");
+                    .target_kind("invariant")
+                    .inverse_of("enforced_by");
             });
             k.field("types", |f| {
                 f.field_type(FieldType::ReferenceList).target_kind("type");
             });
             k.field("produces", |f| {
+                f.field_type(FieldType::ReferenceList).target_kind("event");
+            });
+            k.field("consumes", |f| {
                 f.field_type(FieldType::ReferenceList).target_kind("event");
             });
             k.field("depends_on", |f| {
@@ -60,6 +64,18 @@ pub fn vocabulary() -> InProcessRuntime {
         });
         c.kind("Event", |k| {
             k.keyword("event");
+            k.field("payload", |f| {
+                f.field_type(FieldType::Reference).target_kind("type");
+            });
+            k.field("category", |f| {
+                f.field_type(FieldType::Identifier);
+            });
+            k.field("refs", |f| {
+                f.field_type(FieldType::StringList);
+            });
+            k.field("contract", |f| {
+                f.field_type(FieldType::String);
+            });
         });
         c.kind("Type", |k| {
             k.keyword("type")
@@ -71,11 +87,17 @@ pub fn vocabulary() -> InProcessRuntime {
                     .target_kind("type")
                     .derived_from("type_expressions");
             });
+            k.field("refs", |f| {
+                f.field_type(FieldType::StringList);
+            });
         });
         c.kind("Port", |k| {
             k.keyword("port").has_body_parser().open_fields(true);
             k.field("direction", |f| {
                 f.vocabulary(&DIRECTION).required();
+            });
+            k.field("methods", |f| {
+                f.field_type(FieldType::Block);
             });
             k.field("types", |f| {
                 f.field_type(FieldType::ReferenceList)
