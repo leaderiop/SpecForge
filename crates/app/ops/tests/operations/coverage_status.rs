@@ -11,7 +11,7 @@ use specforge_test::prelude::*;
 
 use crate::view_support::{Assembled, Viewed, answered, registries_with, row};
 
-/// `login` (counts; its passing test proves nothing on the host, ADR 0394 D5), `logout` (counts, declares none: W004),
+/// `login` (counts; its passing test proves nothing on the host, ADR 0394 D5), `logout` (counts, declares none: W904),
 /// `Choice` (a union of an obligated kind: exempt) and `signin` (a feature,
 /// a kind that is not testable, whose obligation a passing test proves).
 fn standings() -> Assembled {
@@ -43,6 +43,13 @@ const WRITTEN: [(&str, &str); 4] = [
 fn a_coverage_row_says_whether_its_entity_counts() {
     let project = standings();
     let view = project.view();
+    // The obligation rule reports the one counted entity that declares no obligation.
+    let reported: Vec<(&str, &str)> = view
+        .entities()
+        .iter()
+        .filter_map(|(record, s)| Some((record.id.as_str(), s.reported_by()?)))
+        .collect();
+    assert_eq!(reported, [("logout", "t.obligations/W904")]);
     for (id, status) in WRITTEN {
         let document = serde_json::to_value(row(&view, id).document()).unwrap();
         assert_eq!(document["status"], status, "{id}: {document}");

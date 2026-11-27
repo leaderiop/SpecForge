@@ -482,7 +482,7 @@ fn an_entry_and_the_cycle_it_depends_on_are_ordered_as_components() {
 
 #[specforge_test(requirement = "FEATURE-130")]
 fn a_plan_must_cover_every_entity_that_counts_toward_coverage() {
-    // pay owes obligations (W004's rule applies to behavior) and declares
+    // pay owes obligations (W904's rule applies to behavior) and declares
     // none; log is of a testable kind no rule obligates and declares none
     // (exempt): only pay counts and is missing.
     let project = Assembled::over(registries(&["behavior"], &["note"])).source(

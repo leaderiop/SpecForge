@@ -12,11 +12,11 @@ use specforge_ops::view::ProjectView;
 use specforge_registry::Standing;
 use specforge_test::prelude::*;
 
-use crate::navigate::compile;
 use crate::view_support::{Assembled, Viewed, registries, registries_with, row};
+use crate::vocabulary::compile;
 
 /// A project of every standing: `ob` (an obligated kind), `fr` (a testable
-/// kind no W004 rule targets), `U` (a union of an obligated kind), `ab`
+/// kind no W904 rule targets), `U` (a union of an obligated kind), `ab`
 /// (an `abstract` behavior), `n` (a kind that is not testable), and `done`
 /// (an obligated entity that declares two obligations).
 const STANDINGS: &str = "\
@@ -75,6 +75,12 @@ fn standing_is_the_coverage_views() {
     assert_eq!(shape(&view, "ab"), (true, true, false));
     assert_eq!(shape(&view, "n"), (false, false, false));
     assert_eq!(shape(&view, "done"), (true, true, true));
+    // `ob` is reported by the obligation rule `@t/obligations` declares; `done` declares two, so nothing reports it.
+    assert_eq!(
+        standing(&view, "ob").reported_by(),
+        Some("t.obligations/W904")
+    );
+    assert_eq!(standing(&view, "done").reported_by(), None);
 }
 
 #[specforge_test(requirement = "FEATURE-064")]
@@ -144,7 +150,7 @@ fn diagnostics_are_those_about_the_entity() {
         entity: entity.into(),
     };
     let reported = vec![
-        Diagnostic::untyped("W003", Severity::Warning, "a finding").with_span(span(
+        Diagnostic::untyped("W061", Severity::Warning, "a finding").with_span(span(
             "main.spec",
             4,
             8,
@@ -169,25 +175,22 @@ fn diagnostics_are_those_about_the_entity() {
             .collect()
     };
     assert_eq!(codes("task"), ["W100", "W101"]);
-    assert_eq!(codes("task_id_uniqueness"), ["W003", "W102"]);
+    assert_eq!(codes("task_id_uniqueness"), ["W061", "W102"]);
 }
 
 #[specforge_test(requirement = "FEATURE-064")]
 fn a_duplicate_declarations_diagnostics_are_about_its_entity() {
-    let p = compile(
-        &["@specforge/software", "@specforge/governance"],
-        &[
-            (
-                "a.spec",
-                "behavior create_task \"Create\" {\n  category command\n  contract \"c\"\n}\n",
-            ),
-            (
-                "b.spec",
-                "behavior create_task {\n  category query\n  category command\n}\n\
+    let p = compile(&[
+        (
+            "a.spec",
+            "behavior create_task \"Create\" {\n  category command\n  contract \"c\"\n}\n",
+        ),
+        (
+            "b.spec",
+            "behavior create_task {\n  category query\n  category command\n}\n\
                  invariant create_task \"Other kind\" {\n  guarantee \"g\"\n}\n",
-            ),
-        ],
-    );
+        ),
+    ]);
     let view = ProjectView::of(&p.project);
     let mut codes: Vec<String> = inspect(&view, "create_task")
         .unwrap()
@@ -201,27 +204,18 @@ fn a_duplicate_declarations_diagnostics_are_about_its_entity() {
 
 #[test]
 fn facts_carry_the_node_kind_entry_headline_and_obligations() {
-    let p = compile(
-        &[
-            "@specforge/software",
-            "@specforge/governance",
-            "@specforge/testing",
-        ],
-        &[(
-            "a.spec",
-            "behavior login \"Log in\" {\n  contract \"The system MUST log a known user in\"\n  \
+    let p = compile(&[(
+        "a.spec",
+        "behavior login \"Log in\" {\n  contract \"The system MUST log a known user in\"\n  \
              category command\n  verify unit \"a known user logs in\"\n}\n",
-        )],
-    );
+    )]);
     let view = ProjectView::of(&p.project);
     let facts = inspect(&view, "login").unwrap();
     assert_eq!(facts.node.id.raw, "login");
     assert_eq!(facts.node.kind.raw, "behavior");
     assert_eq!(facts.node.title.as_deref(), Some("Log in"));
-    let kind = facts
-        .kind
-        .expect("the software extension declares behavior");
-    assert_eq!(kind.source_extension, "@specforge/software");
+    let kind = facts.kind.expect("the vocabulary declares behavior");
+    assert_eq!(kind.source_extension, "@test/vocabulary");
     assert!(kind.supports_verify);
     assert!(
         kind.declared
@@ -328,14 +322,11 @@ fn an_unknown_entity_is_not_found() {
 
 #[specforge_test(requirement = "FEATURE-064")]
 fn the_headline_and_the_fields_read_one_entry_of_a_field_written_twice() {
-    let p = compile(
-        &["@specforge/software", "@specforge/governance"],
-        &[(
-            "a.spec",
-            "behavior beh \"B\" {\n  category command\n  contract \"first contract\"\n  \
+    let p = compile(&[(
+        "a.spec",
+        "behavior beh \"B\" {\n  category command\n  contract \"first contract\"\n  \
              contract \"second contract\"\n}\n",
-        )],
-    );
+    )]);
     let view = ProjectView::of(&p.project);
     let facts = inspect(&view, "beh").unwrap();
     assert_eq!(
@@ -351,10 +342,7 @@ fn the_headline_and_the_fields_read_one_entry_of_a_field_written_twice() {
 
 #[specforge_test(requirement = "FEATURE-064")]
 fn an_entitys_headline_is_its_field_text_whatever_its_shape() {
-    let p = compile(
-        &["@specforge/software", "@specforge/governance"],
-        &[("a.spec", crate::search::SHAPES)],
-    );
+    let p = compile(&[("a.spec", crate::search::SHAPES)]);
     let view = ProjectView::of(&p.project);
     let headline = |id| {
         inspect(&view, id)

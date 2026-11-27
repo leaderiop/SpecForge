@@ -29,6 +29,7 @@ pub fn vocabulary() -> InProcessRuntime {
         });
         c.kind("Behavior", |k| {
             k.keyword("behavior")
+                .description("One operation's contract.")
                 .supports_verify(true)
                 .verify_kinds(&["unit", "integration"]);
             k.field("contract", |f| {
