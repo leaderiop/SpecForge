@@ -519,18 +519,18 @@ fn blobs_fed(repo: &Repo, changes: &ChangeSet) -> Result<Selection, String> {
 }
 
 /// Paths that tests of a member read and `member_of` does not map to it, each a file or a `<dir>/**` pattern with the
-/// members whose tests read it. Most lie outside every member (`gsd/` is a workspace of its own): a change there is
-/// no change to any member. The root spec is read by the corpus (`specforge_parser::testing`), the CLI's self-check
-/// and format corpus and the published-schema test, the root's project file by the last three; the frozen pre-swap
-/// spec, text only since ADR 0394 D3, by the corpus suites and the scopes and guard tests. `xtask`'s `requirement-links` fixture is
-/// `xtask`'s, yet the CLI's proof test and the gate's JUnit merge read it too (ADR 0374 D5). The gate's tests read
-/// the workflows, whose jobs' timeouts and build-time budgets they hold (ADR 0375 D3). The frozen pre-migration
-/// projects (`fixtures/shop`, `fixtures/todo-app`, `fixtures/rust-spec`, byte-identical to the examples before they
-/// moved to `@gsd/core`) are read by absorb's census and by the tests that still assert the old kinds (todo-app's
-/// recorded report by `specforge-test`'s schema test), and go with absorb (ADR 0394 D20). The migrated example
-/// projects are read by the CLI's example goldens, format corpus and todo-app proof loop (its `junit.xml` too), the
-/// parser's, grammar's and LSP's spec corpora, the ops published-schema and format tests, and the component test that
-/// lists the examples' extensions; the Rust integration's spec and manifest, beside its member crates, by the same
+/// members whose tests read it. Most lie outside every member (`gsd/` is a workspace of its own): a change there is no
+/// change to any member. The root spec is read by the corpus (`specforge_parser::testing`), the CLI's self-check and
+/// format corpus and the published-schema test, the root's project file by the last three; the frozen pre-swap spec,
+/// text only since ADR 0394 D3, by the corpus suites and the scopes and guard tests. `xtask`'s `requirement-links`
+/// fixture is `xtask`'s, yet the CLI's proof test and the gate's JUnit merge read it too (ADR 0374 D5). The gate's
+/// tests read the workflows, whose jobs' timeouts and build-time budgets they hold (ADR 0375 D3). The frozen
+/// pre-migration projects (`fixtures/shop`, `fixtures/todo-app`, `fixtures/rust-spec`, byte-identical to the examples
+/// before they moved to `@gsd/core`) are read by absorb's census and by the tests that still assert the old kinds
+/// (todo-app's recorded report by `specforge-test`'s schema test), and go with absorb (ADR 0394 D20). The migrated
+/// example projects are read by the CLI's example goldens, format corpus and todo-app proof loop (its `junit.xml` too),
+/// the parser's, grammar's and LSP's spec corpora, the ops published-schema and format tests, and the component test
+/// that lists the examples' extensions; the Rust integration's spec and manifest, beside its member crates, by the same
 /// corpora and the published-schema test.
 const READ_FROM_OUTSIDE: &[(&str, &[&str])] = &[
     (".github/workflows/**", &["gate"]),
@@ -560,13 +560,7 @@ const READ_FROM_OUTSIDE: &[(&str, &[&str])] = &[
     ("fixtures/shop/**", &["specforge-cli", "xtask"]),
     (
         "fixtures/todo-app/**",
-        &[
-            "specforge-cli",
-            "specforge-ops",
-            "specforge-project",
-            "specforge-test",
-            "xtask",
-        ],
+        &["specforge-cli", "specforge-ops", "specforge-test", "xtask"],
     ),
     (
         "gsd/core/tests/golden/kinds.json",
