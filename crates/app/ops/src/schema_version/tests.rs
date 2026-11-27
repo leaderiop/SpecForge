@@ -12,13 +12,13 @@ fn sample_schema() -> GraphProtocolSchema {
     GraphProtocolSchema {
         schema_version: SchemaVersion::new(1, 2, 3),
         extensions: vec![SchemaExtensionInfo {
-            name: "@specforge/software".to_string(),
+            name: "@gsd/core".to_string(),
             version: "1.0.0".to_string(),
         }],
         entity_kinds: vec![
             SchemaEntityKind {
-                name: "behavior".to_string(),
-                source_extension: "@specforge/software".to_string(),
+                name: "requirement".to_string(),
+                source_extension: "@gsd/core".to_string(),
                 testable: true,
                 dot_color: None,
                 fields: vec![SchemaField {
@@ -30,7 +30,7 @@ fn sample_schema() -> GraphProtocolSchema {
                     target_kind: None,
                     description: None,
                     default_value: None,
-                    source_extension: "@specforge/software".to_string(),
+                    source_extension: "@gsd/core".to_string(),
                     members: Vec::new(),
                     target_kinds: Vec::new(),
                     minimum: None,
@@ -39,8 +39,8 @@ fn sample_schema() -> GraphProtocolSchema {
                 }],
             },
             SchemaEntityKind {
-                name: "feature".to_string(),
-                source_extension: "@specforge/product".to_string(),
+                name: "item".to_string(),
+                source_extension: "@code/core".to_string(),
                 testable: false,
                 dot_color: None,
                 fields: vec![],
@@ -48,9 +48,9 @@ fn sample_schema() -> GraphProtocolSchema {
         ],
         edge_types: vec![SchemaEdgeType {
             label: "implements".to_string(),
-            source_extension: "@specforge/software".to_string(),
-            source_kinds: Some(vec!["behavior".to_string()]),
-            target_kinds: Some(vec!["feature".to_string()]),
+            source_extension: "@gsd/core".to_string(),
+            source_kinds: Some(vec!["requirement".to_string()]),
+            target_kinds: Some(vec!["item".to_string()]),
         }],
     }
 }
@@ -65,7 +65,7 @@ fn optional_field(name: &str) -> SchemaField {
         target_kind: None,
         description: None,
         default_value: None,
-        source_extension: "@specforge/software".to_string(),
+        source_extension: "@gsd/core".to_string(),
         members: Vec::new(),
         target_kinds: Vec::new(),
         minimum: None,
@@ -90,23 +90,23 @@ fn additions(changes: &[SchemaChange]) -> bool {
 /// kind with a DOT colour and an enum field with a default and a description,
 /// a field that writes an edge type, and an edge type with two ends each.
 fn rich_schema() -> GraphProtocolSchema {
-    let software = "@specforge/software".to_string();
+    let gsd = "@gsd/core".to_string();
     GraphProtocolSchema {
         schema_version: SchemaVersion::new(1, 2, 3),
         extensions: vec![
             SchemaExtensionInfo {
-                name: software.clone(),
+                name: gsd.clone(),
                 version: "1.0.0".to_string(),
             },
             SchemaExtensionInfo {
-                name: "@specforge/product".to_string(),
+                name: "@code/core".to_string(),
                 version: "1.0.0".to_string(),
             },
         ],
         entity_kinds: vec![
             SchemaEntityKind {
-                name: "behavior".to_string(),
-                source_extension: software.clone(),
+                name: "requirement".to_string(),
+                source_extension: gsd.clone(),
                 testable: true,
                 dot_color: Some("#111".to_string()),
                 fields: vec![
@@ -129,8 +129,8 @@ fn rich_schema() -> GraphProtocolSchema {
                 ],
             },
             SchemaEntityKind {
-                name: "feature".to_string(),
-                source_extension: "@specforge/product".to_string(),
+                name: "item".to_string(),
+                source_extension: "@code/core".to_string(),
                 testable: false,
                 dot_color: None,
                 fields: vec![],
@@ -138,23 +138,23 @@ fn rich_schema() -> GraphProtocolSchema {
         ],
         edge_types: vec![SchemaEdgeType {
             label: "E".to_string(),
-            source_extension: software,
-            source_kinds: Some(vec!["behavior".to_string(), "feature".to_string()]),
-            target_kinds: Some(vec!["feature".to_string(), "behavior".to_string()]),
+            source_extension: gsd,
+            source_kinds: Some(vec!["requirement".to_string(), "item".to_string()]),
+            target_kinds: Some(vec!["item".to_string(), "requirement".to_string()]),
         }],
     }
 }
 
-fn behavior(schema: &mut GraphProtocolSchema) -> &mut SchemaEntityKind {
+fn requirement(schema: &mut GraphProtocolSchema) -> &mut SchemaEntityKind {
     schema
         .entity_kinds
         .iter_mut()
-        .find(|k| k.name == "behavior")
+        .find(|k| k.name == "requirement")
         .unwrap()
 }
 
 fn field<'a>(schema: &'a mut GraphProtocolSchema, name: &str) -> &'a mut SchemaField {
-    behavior(schema)
+    requirement(schema)
         .fields
         .iter_mut()
         .find(|f| f.name == name)

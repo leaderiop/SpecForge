@@ -125,7 +125,7 @@ fn detect_breaking_with_cached_schema() {
     let mut old_schema = sample_schema();
     old_schema.entity_kinds.push(SchemaEntityKind {
         name: "legacy".to_string(),
-        source_extension: "@specforge/software".to_string(),
+        source_extension: "@gsd/core".to_string(),
         testable: false,
         dot_color: None,
         fields: vec![],
@@ -341,7 +341,7 @@ fn the_w053_message_names_the_change_and_the_versions() {
     assert_eq!(diagnostics[0].code, "W053");
     assert_eq!(
         diagnostics[0].message,
-        "breaking schema change since the last export: the required flag of field `contract` of `behavior` changed from true to false"
+        "breaking schema change since the last export: the required flag of field `contract` of `requirement` changed from true to false"
     );
     assert_eq!(
         diagnostics[0].suggestion.as_deref(),

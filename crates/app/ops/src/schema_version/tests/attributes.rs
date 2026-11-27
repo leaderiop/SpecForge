@@ -28,14 +28,14 @@ struct Row {
 
 fn kind_change(change: AttributeChange) -> SchemaChange {
     SchemaChange::Kind {
-        kind: "behavior".to_string(),
+        kind: "requirement".to_string(),
         change,
     }
 }
 
 fn field_change(name: &str, change: AttributeChange) -> SchemaChange {
     SchemaChange::Field {
-        kind: "behavior".to_string(),
+        kind: "requirement".to_string(),
         field: name.to_string(),
         change,
     }
@@ -67,20 +67,20 @@ fn rows() -> Vec<Row> {
             mutate: |s| {
                 s.extensions.pop();
             },
-            change: SchemaChange::ExtensionRemoved("@specforge/product".to_string()),
+            change: SchemaChange::ExtensionRemoved("@code/core".to_string()),
             bump: Bump::Patch,
-            text: "extension `@specforge/product` was removed",
+            text: "extension `@code/core` was removed",
         },
         Row {
             name: "an extension's version changes",
             mutate: |s| s.extensions[0].version = "1.1.0".to_string(),
             change: SchemaChange::ExtensionVersion {
-                name: "@specforge/software".to_string(),
+                name: "@gsd/core".to_string(),
                 before: "1.0.0".to_string(),
                 after: "1.1.0".to_string(),
             },
             bump: Bump::Patch,
-            text: "extension `@specforge/software` went from version `1.0.0` to `1.1.0`",
+            text: "extension `@gsd/core` went from version `1.0.0` to `1.1.0`",
         },
         Row {
             name: "the extensions load in another order",
@@ -94,7 +94,7 @@ fn rows() -> Vec<Row> {
             mutate: |s| {
                 s.entity_kinds.push(SchemaEntityKind {
                     name: "event".to_string(),
-                    source_extension: "@specforge/software".to_string(),
+                    source_extension: "@gsd/core".to_string(),
                     testable: true,
                     dot_color: None,
                     fields: vec![],
@@ -106,72 +106,72 @@ fn rows() -> Vec<Row> {
         },
         Row {
             name: "a kind is removed",
-            mutate: |s| s.entity_kinds.retain(|k| k.name != "feature"),
-            change: SchemaChange::KindRemoved("feature".to_string()),
+            mutate: |s| s.entity_kinds.retain(|k| k.name != "item"),
+            change: SchemaChange::KindRemoved("item".to_string()),
             bump: Bump::Major,
-            text: "entity kind `feature` was removed",
+            text: "entity kind `item` was removed",
         },
         Row {
             name: "a kind's source extension changes",
-            mutate: |s| behavior(s).source_extension = "@specforge/other".to_string(),
+            mutate: |s| requirement(s).source_extension = "@specforge/other".to_string(),
             change: kind_change(changed(
                 Scalar::SourceExtension,
-                Some("@specforge/software"),
+                Some("@gsd/core"),
                 Some("@specforge/other"),
             )),
             bump: Bump::Patch,
-            text: "the source extension of entity kind `behavior` changed from `@specforge/software` to `@specforge/other`",
+            text: "the source extension of entity kind `requirement` changed from `@gsd/core` to `@specforge/other`",
         },
         Row {
             name: "a kind's testable flag changes",
-            mutate: |s| behavior(s).testable = false,
+            mutate: |s| requirement(s).testable = false,
             change: kind_change(changed(Scalar::Testable, Some("true"), Some("false"))),
             bump: Bump::Patch,
-            text: "the testable flag of entity kind `behavior` changed from true to false",
+            text: "the testable flag of entity kind `requirement` changed from true to false",
         },
         Row {
             name: "a kind's DOT colour is dropped",
-            mutate: |s| behavior(s).dot_color = None,
+            mutate: |s| requirement(s).dot_color = None,
             change: kind_change(changed(Scalar::DotColor, Some("#111"), None)),
             bump: Bump::Patch,
-            text: "the DOT color of entity kind `behavior` changed from `#111` to none",
+            text: "the DOT color of entity kind `requirement` changed from `#111` to none",
         },
         Row {
             name: "an optional field is added",
-            mutate: |s| behavior(s).fields.push(optional_field("notes")),
+            mutate: |s| requirement(s).fields.push(optional_field("notes")),
             change: SchemaChange::FieldAdded {
-                kind: "behavior".to_string(),
+                kind: "requirement".to_string(),
                 field: "notes".to_string(),
                 required: false,
             },
             bump: Bump::Minor,
-            text: "optional field `notes` was added to `behavior`",
+            text: "optional field `notes` was added to `requirement`",
         },
         Row {
             name: "a required field is added",
             mutate: |s| {
-                behavior(s).fields.push(SchemaField {
+                requirement(s).fields.push(SchemaField {
                     required: true,
                     ..optional_field("severity")
                 })
             },
             change: SchemaChange::FieldAdded {
-                kind: "behavior".to_string(),
+                kind: "requirement".to_string(),
                 field: "severity".to_string(),
                 required: true,
             },
             bump: Bump::Major,
-            text: "required field `severity` was added to `behavior`",
+            text: "required field `severity` was added to `requirement`",
         },
         Row {
             name: "a field is removed",
-            mutate: |s| behavior(s).fields.retain(|f| f.name != "owner"),
+            mutate: |s| requirement(s).fields.retain(|f| f.name != "owner"),
             change: SchemaChange::FieldRemoved {
-                kind: "behavior".to_string(),
+                kind: "requirement".to_string(),
                 field: "owner".to_string(),
             },
             bump: Bump::Major,
-            text: "field `owner` was removed from `behavior`",
+            text: "field `owner` was removed from `requirement`",
         },
         Row {
             name: "a field's type changes",
@@ -181,7 +181,7 @@ fn rows() -> Vec<Row> {
                 changed(Scalar::FieldType, Some("string"), Some("bool")),
             ),
             bump: Bump::Major,
-            text: "the type of field `contract` of `behavior` changed from `string` to `bool`",
+            text: "the type of field `contract` of `requirement` changed from `string` to `bool`",
         },
         Row {
             name: "a field stops being required",
@@ -191,7 +191,7 @@ fn rows() -> Vec<Row> {
                 changed(Scalar::Required, Some("true"), Some("false")),
             ),
             bump: Bump::Major,
-            text: "the required flag of field `contract` of `behavior` changed from true to false",
+            text: "the required flag of field `contract` of `requirement` changed from true to false",
         },
         Row {
             name: "an enum field gains a value",
@@ -210,7 +210,7 @@ fn rows() -> Vec<Row> {
                 },
             ),
             bump: Bump::Minor,
-            text: "the enum values of field `status` of `behavior` gained `c`",
+            text: "the enum values of field `status` of `requirement` gained `c`",
         },
         Row {
             name: "an enum field loses a value",
@@ -225,7 +225,7 @@ fn rows() -> Vec<Row> {
                 },
             ),
             bump: Bump::Major,
-            text: "the enum values of field `status` of `behavior` lost `b`",
+            text: "the enum values of field `status` of `requirement` lost `b`",
         },
         Row {
             name: "an enum field's values are reordered",
@@ -237,14 +237,14 @@ fn rows() -> Vec<Row> {
                 },
             ),
             bump: Bump::Patch,
-            text: "the enum values of field `status` of `behavior` were reordered",
+            text: "the enum values of field `status` of `requirement` were reordered",
         },
         Row {
             name: "a field stops writing its edge type",
             mutate: |s| field(s, "owner").edge = None,
             change: field_change("owner", changed(Scalar::Edge, Some("OwnedBy"), None)),
             bump: Bump::Major,
-            text: "the edge type of field `owner` of `behavior` changed from `OwnedBy` to none",
+            text: "the edge type of field `owner` of `requirement` changed from `OwnedBy` to none",
         },
         Row {
             name: "a field's target kind changes",
@@ -254,21 +254,21 @@ fn rows() -> Vec<Row> {
                 changed(Scalar::TargetKind, Some("person"), Some("team")),
             ),
             bump: Bump::Major,
-            text: "the target kind of field `owner` of `behavior` changed from `person` to `team`",
+            text: "the target kind of field `owner` of `requirement` changed from `person` to `team`",
         },
         Row {
             name: "a field's description changes",
             mutate: |s| field(s, "status").description = Some("e".to_string()),
             change: field_change("status", changed(Scalar::Description, Some("d"), Some("e"))),
             bump: Bump::Patch,
-            text: "the description of field `status` of `behavior` changed",
+            text: "the description of field `status` of `requirement` changed",
         },
         Row {
             name: "a field's default value is dropped",
             mutate: |s| field(s, "status").default_value = None,
             change: field_change("status", changed(Scalar::DefaultValue, Some("a"), None)),
             bump: Bump::Patch,
-            text: "the default value of field `status` of `behavior` changed from `a` to none",
+            text: "the default value of field `status` of `requirement` changed from `a` to none",
         },
         Row {
             name: "a field's source extension changes",
@@ -277,19 +277,19 @@ fn rows() -> Vec<Row> {
                 "contract",
                 changed(
                     Scalar::SourceExtension,
-                    Some("@specforge/software"),
+                    Some("@gsd/core"),
                     Some("@specforge/other"),
                 ),
             ),
             bump: Bump::Patch,
-            text: "the source extension of field `contract` of `behavior` changed from `@specforge/software` to `@specforge/other`",
+            text: "the source extension of field `contract` of `requirement` changed from `@gsd/core` to `@specforge/other`",
         },
         Row {
             name: "an edge type is added",
             mutate: |s| {
                 s.edge_types.push(SchemaEdgeType {
                     label: "F".to_string(),
-                    source_extension: "@specforge/software".to_string(),
+                    source_extension: "@gsd/core".to_string(),
                     source_kinds: None,
                     target_kinds: None,
                 })
@@ -328,14 +328,14 @@ fn rows() -> Vec<Row> {
                     .target_kinds
                     .as_mut()
                     .unwrap()
-                    .retain(|k| k != "behavior")
+                    .retain(|k| k != "requirement")
             },
             change: edge_change(AttributeChange::Lost {
                 attribute: Members::TargetKinds,
-                members: strings(&["behavior"]),
+                members: strings(&["requirement"]),
             }),
             bump: Bump::Major,
-            text: "the target kinds of edge type `E` lost `behavior`",
+            text: "the target kinds of edge type `E` lost `requirement`",
         },
         Row {
             name: "an edge type loses a source kind",
@@ -344,14 +344,14 @@ fn rows() -> Vec<Row> {
                     .source_kinds
                     .as_mut()
                     .unwrap()
-                    .retain(|k| k != "feature")
+                    .retain(|k| k != "item")
             },
             change: edge_change(AttributeChange::Lost {
                 attribute: Members::SourceKinds,
-                members: strings(&["feature"]),
+                members: strings(&["item"]),
             }),
             bump: Bump::Major,
-            text: "the source kinds of edge type `E` lost `feature`",
+            text: "the source kinds of edge type `E` lost `item`",
         },
         Row {
             name: "an edge type's target kinds are reordered",
@@ -367,11 +367,11 @@ fn rows() -> Vec<Row> {
             mutate: |s| edge_type(s).source_extension = "@specforge/other".to_string(),
             change: edge_change(changed(
                 Scalar::SourceExtension,
-                Some("@specforge/software"),
+                Some("@gsd/core"),
                 Some("@specforge/other"),
             )),
             bump: Bump::Patch,
-            text: "the source extension of edge type `E` changed from `@specforge/software` to `@specforge/other`",
+            text: "the source extension of edge type `E` changed from `@gsd/core` to `@specforge/other`",
         },
     ]
 }
@@ -412,11 +412,39 @@ fn every_attribute_change_moves_the_version() {
 }
 
 #[specforge_test(requirement = "FEATURE-048")]
+fn the_cached_record_reads_back_each_extension_with_its_version_and_kinds() {
+    let dir = tempfile::tempdir().unwrap();
+    let cache = SchemaCache::in_dir(dir.path());
+    cache.seed(&rich_schema());
+
+    let record = cache.load(&PlainDisk).unwrap().unwrap().schema;
+
+    let extensions: Vec<(&str, &str)> = record
+        .extensions
+        .iter()
+        .map(|e| (e.name.as_str(), e.version.as_str()))
+        .collect();
+    assert_eq!(
+        extensions,
+        [("@gsd/core", "1.0.0"), ("@code/core", "1.0.0")]
+    );
+    let kinds: Vec<(&str, &str)> = record
+        .entity_kinds
+        .iter()
+        .map(|k| (k.name.as_str(), k.source_extension.as_str()))
+        .collect();
+    assert_eq!(
+        kinds,
+        [("requirement", "@gsd/core"), ("item", "@code/core")]
+    );
+}
+
+#[specforge_test(requirement = "FEATURE-048")]
 fn a_record_in_another_order_is_no_change() {
     let mut generated = rich_schema();
     generated.edge_types.push(SchemaEdgeType {
         label: "A".to_string(),
-        source_extension: "@specforge/software".to_string(),
+        source_extension: "@gsd/core".to_string(),
         source_kinds: None,
         target_kinds: None,
     });
@@ -445,8 +473,8 @@ fn the_changes_come_in_schema_order() {
     // Written against the order: an edge type, a field, a kind, an extension.
     generated.edge_types.clear();
     field(&mut generated, "owner").target_kind = Some("team".to_string());
-    behavior(&mut generated).testable = false;
-    generated.entity_kinds.retain(|k| k.name != "feature");
+    requirement(&mut generated).testable = false;
+    generated.entity_kinds.retain(|k| k.name != "item");
     generated.extensions[0].version = "2.0.0".to_string();
 
     let changes = diff(&recorded, &generated);
@@ -457,10 +485,10 @@ fn the_changes_come_in_schema_order() {
             .map(|change| change.to_string())
             .collect::<Vec<_>>(),
         [
-            "extension `@specforge/software` went from version `1.0.0` to `2.0.0`",
-            "the testable flag of entity kind `behavior` changed from true to false",
-            "the target kind of field `owner` of `behavior` changed from `person` to `team`",
-            "entity kind `feature` was removed",
+            "extension `@gsd/core` went from version `1.0.0` to `2.0.0`",
+            "entity kind `item` was removed",
+            "the testable flag of entity kind `requirement` changed from true to false",
+            "the target kind of field `owner` of `requirement` changed from `person` to `team`",
             "edge type `E` was removed",
         ]
     );
@@ -543,7 +571,7 @@ fn an_edge_type_losing_an_end_is_breaking_and_gaining_one_is_an_addition() {
     let recorded = rich_schema();
 
     let mut lost = rich_schema();
-    edge_type(&mut lost).target_kinds = Some(strings(&["feature"]));
+    edge_type(&mut lost).target_kinds = Some(strings(&["item"]));
     assert!(breaking(&diff(&recorded, &lost)));
 
     let mut gained = rich_schema();
@@ -554,7 +582,7 @@ fn an_edge_type_losing_an_end_is_breaking_and_gaining_one_is_an_addition() {
     let mut open = rich_schema();
     open.edge_types[0].source_kinds = None;
     let mut closed = rich_schema();
-    closed.edge_types[0].source_kinds = Some(strings(&["behavior"]));
+    closed.edge_types[0].source_kinds = Some(strings(&["requirement"]));
     // From no ends to some is a gain.
     let changes = diff(&open, &closed);
     assert!(!breaking(&changes) && additions(&changes), "{changes:?}");
@@ -567,9 +595,9 @@ fn with_members(members: serde_json::Value, targets: serde_json::Value) -> Graph
     let fields = wire["entity_kinds"][0]["fields"].as_array_mut().unwrap();
     for field in [
         serde_json::json!({"name": "requires", "field_type": "block", "required": false,
-            "members": members, "source_extension": "@specforge/software"}),
+            "members": members, "source_extension": "@gsd/core"}),
         serde_json::json!({"name": "gap", "field_type": "reference", "required": false,
-            "target_kinds": targets, "source_extension": "@specforge/software"}),
+            "target_kinds": targets, "source_extension": "@gsd/core"}),
     ] {
         fields.push(field);
     }
@@ -578,7 +606,7 @@ fn with_members(members: serde_json::Value, targets: serde_json::Value) -> Graph
 
 #[specforge_test(requirement = "FEATURE-048")]
 fn a_schema_change_to_members_is_classified() {
-    let source = "@specforge/software";
+    let source = "@gsd/core";
     let optional = serde_json::json!({"name": "x", "field_type": "string", "required": false, "source_extension": source});
     let required = serde_json::json!({"name": "y", "field_type": "string", "required": true, "source_extension": source});
     let old = with_members(

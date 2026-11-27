@@ -149,7 +149,7 @@ mod tests {
     #[test]
     fn a_refusal_is_the_reason_the_compile_reports() {
         for config in [
-            r#"{ "extensions": ["@specforge/product",  }"#,
+            r#"{ "extensions": ["@gsd/core",  }"#,
             "[1,2]",
             r#"{"name":"p","extensions":"@acme/foo"}"#,
         ] {
@@ -244,9 +244,9 @@ pub(crate) mod testing {
     /// `specforge.json` texts that are there and can't be used: not JSON,
     /// not an object, an `extensions` value that is not an array.
     pub const UNUSABLE: [&str; 3] = [
-        r#"{ "extensions": ["@specforge/product",  }"#,
+        r#"{ "extensions": ["@gsd/core",  }"#,
         "[1,2]",
-        r#"{"extensions": "@specforge/product"}"#,
+        r#"{"extensions": "@gsd/core"}"#,
     ];
 
     /// `specforge.json` texts that do not say which files are the project's
@@ -256,7 +256,7 @@ pub(crate) mod testing {
         "[1,2]",                                    // not an object
         r#"{"exclude": "vendor"}"#,                 // exclude not an array
         r#"{"spec_root": ["spec"]}"#,               // spec_root not a string
-        r#"{"spec_root": "spec", "extensions": "@specforge/product"}"#, // extensions not an array
+        r#"{"spec_root": "spec", "extensions": "@gsd/core"}"#, // extensions not an array
     ];
 
     /// Every file under `root` with its bytes: what a refused operation

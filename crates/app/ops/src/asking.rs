@@ -232,7 +232,7 @@ mod tests {
 
         assert!(!asking.answers(&key_change()));
         assert!(!asking.answers(&Question::Capability {
-            extension: "@specforge/cargo-test",
+            extension: "@rust/test",
             scope: "tests",
             summary: "process cargo test",
             why: "run the tests",
@@ -251,7 +251,7 @@ mod tests {
                     from: ExpectedFrom::UserPin,
                 },
                 Asked::Capability {
-                    extension: "@specforge/cargo-test".to_string(),
+                    extension: "@rust/test".to_string(),
                     scope: "tests".to_string(),
                 },
             ]
