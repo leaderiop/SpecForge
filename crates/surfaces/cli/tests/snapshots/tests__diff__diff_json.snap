@@ -10,25 +10,25 @@ expression: "redacted(&pretty, &[&sha])"
   },
   "nodes": [
     {
-      "after": "sha256:dc3e2d9d7e7269dd21ba23ac767508eb092e537ca9e7791b655770c9398efdb8",
-      "before": "sha256:d033ef9632915dfab508ae2d5f8bf1f2510a02359d4358041f5465d4254ba9e4",
+      "after": "sha256:87a4e7afe77e63353f8c8d51a4e9a1f2edb37a9fc5044a06b06403b8647e3a28",
+      "before": "sha256:4ed4a6607a9f33bfddc0be4b495b2b038b41e85deec56a62bdb0c36912e75b72",
       "change": "modified",
       "fields": [
-        "description"
+        "text"
       ],
-      "id": "core_mod",
-      "kind": "module"
+      "id": "CORE-01",
+      "kind": "requirement"
     },
     {
-      "after": "sha256:65ba213138a85f2010660caadd443a1101e170d8390fae6338e5ded5e3b377e7",
+      "after": "sha256:ce794707cc503a015d413b7fd751c9db007f5a603320cc204cb89cc631d3acb8",
       "change": "added",
-      "id": "new_mod",
-      "kind": "module"
+      "id": "NEW-01",
+      "kind": "requirement"
     },
     {
       "change": "removed",
-      "id": "old_mod",
-      "kind": "module"
+      "id": "OLD-01",
+      "kind": "requirement"
     }
   ],
   "notes": [],
@@ -36,7 +36,7 @@ expression: "redacted(&pretty, &[&sha])"
     "by_kind": [
       {
         "added": 1,
-        "kind": "module",
+        "kind": "requirement",
         "modified": 1,
         "removed": 1
       }

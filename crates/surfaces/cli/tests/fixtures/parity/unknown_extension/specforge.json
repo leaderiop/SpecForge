@@ -1,1 +1,1 @@
-{"name":"parity","version":"0.1.0","extensions":["@specforge/software","@specforge/testing","@specforge/no-such-extension"]}
+{"name":"parity","version":"0.1.0","extensions":["@specforge/checks","@gsd/core","@specforge/no-such-extension"]}

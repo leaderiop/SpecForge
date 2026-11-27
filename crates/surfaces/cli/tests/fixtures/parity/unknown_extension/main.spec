@@ -1,5 +1,5 @@
-behavior greet "Greet" {
-  category command
-  contract "The system MUST greet the user"
-  verify unit "greets the user"
+requirement GREET-01 "Greet the user" {
+  text     "The system greets the user"
+  category "Greeting"
+  tier     v2
 }

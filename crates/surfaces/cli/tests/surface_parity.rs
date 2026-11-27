@@ -60,7 +60,7 @@ const FIXTURES: &[(&str, &str, Then)] = &[
     ("missing_import", "main.spec", Then::Nothing),
     ("unknown_extension", "main.spec", Then::Nothing),
     ("import_cycle", "a.spec", Then::Nothing),
-    ("product_cycle", "main.spec", Then::Nothing),
+    ("depends_cycle", "main.spec", Then::Nothing),
     ("spec_root_set", "spec/main.spec", Then::ReloadConfig),
     ("exclude", "main.spec", Then::Nothing),
     ("body_parser_type", "main.spec", Then::Nothing),
@@ -541,8 +541,8 @@ fn parity_import_cycle() {
 }
 
 #[test]
-fn parity_product_cycle() {
-    assert_parity("product_cycle");
+fn parity_depends_cycle() {
+    assert_parity("depends_cycle");
 }
 
 #[test]
@@ -625,7 +625,7 @@ fn lsp_publishes_what_check_reports_on_every_fixture() {
 /// both surfaces alike.
 #[specforge_test(requirement = "FEATURE-064")]
 fn mcp_validate_applies_the_lint_profiles_check_applies() {
-    let project = project("product_cycle", "main.spec");
+    let project = project("depends_cycle", "main.spec");
     fs::create_dir_all(project.root.join("src")).unwrap();
     fs::write(project.root.join("src/lib.rs"), "fn a() {}\n").unwrap();
     let manifest = json!({

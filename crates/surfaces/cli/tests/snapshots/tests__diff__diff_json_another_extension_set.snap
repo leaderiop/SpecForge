@@ -12,9 +12,9 @@ expression: "redacted(&pretty, &[&sha])"
   "notes": [
     {
       "about": "extensions_differ",
-      "message": "the extensions at HEAD differ from the current ones (+@specforge/testing); both sides were compiled with the current extensions",
+      "message": "the extensions at HEAD differ from the current ones (+@code/core); both sides were compiled with the current extensions",
       "side": "from",
-      "subject": "@specforge/testing"
+      "subject": "@code/core"
     }
   ],
   "summary": {

@@ -15,12 +15,12 @@ use crate::parity::normalized;
 use crate::support::{Cli, TestProject};
 
 /// The parity fixtures these tests run: clean, warnings only
-/// (`body_parser_type`), errors, warnings and infos (`product_cycle`), and a
+/// (`body_parser_type`), errors, warnings and infos (`depends_cycle`), and a
 /// resolver error (`missing_import`).
 const FIXTURES: &[&str] = &[
     "clean",
     "body_parser_type",
-    "product_cycle",
+    "depends_cycle",
     "missing_import",
 ];
 

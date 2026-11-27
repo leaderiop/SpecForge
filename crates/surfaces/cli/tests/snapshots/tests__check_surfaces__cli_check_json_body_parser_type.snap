@@ -1,64 +1,43 @@
 ---
 source: crates/surfaces/cli/tests/check_surfaces.rs
-expression: "normalized(&doc, dir.path())"
+expression: "normalized(&doc, dir.root())"
 ---
 {
   "exit": 0,
   "stderr": "",
   "stdout": [
     {
-      "code": "W002",
+      "code": "gsd/W103",
       "column": 1,
+      "data": {
+        "entity": "v1.0/01",
+        "kind": "subject"
+      },
       "file": "main.spec",
-      "line": 4,
-      "message": "type 'Money' is not referenced by any behavior, port, or type",
-      "origin": "@specforge/software",
+      "line": 12,
+      "message": "phase 'v1.0/01' has 1 success criteria; a phase has 2 to 5",
+      "origin": "@gsd/core",
       "severity": "Warning",
       "span": {
         "end_col": 2,
-        "end_line": 8,
+        "end_line": 18,
         "file": "main.spec",
         "start_col": 1,
-        "start_line": 4
+        "start_line": 12
       },
-      "suggestion": null,
-      "title": "Unreferenced type"
+      "suggestion": "add the observable behaviours that show the phase is done",
+      "title": "Phase success criteria out of range"
     },
     {
-      "code": "W004",
-      "column": 1,
-      "file": "main.spec",
-      "line": 4,
-      "message": "type 'Money' is testable but declares no verify obligations",
-      "origin": "@specforge/testing",
-      "severity": "Warning",
-      "span": {
-        "end_col": 2,
-        "end_line": 8,
-        "file": "main.spec",
-        "start_col": 1,
-        "start_line": 4
-      },
+      "code": "I204",
+      "column": null,
+      "file": null,
+      "line": null,
+      "message": "not in a git repository: nothing is judged against history",
+      "severity": "Info",
+      "span": null,
       "suggestion": null,
-      "title": "Untested testable entity"
-    },
-    {
-      "code": "W010",
-      "column": 1,
-      "file": "main.spec",
-      "line": 4,
-      "message": "type 'Money' field 'amount' has unknown annotation '@min'",
-      "origin": "@specforge/software",
-      "severity": "Warning",
-      "span": {
-        "end_col": 2,
-        "end_line": 8,
-        "file": "main.spec",
-        "start_col": 1,
-        "start_line": 4
-      },
-      "suggestion": null,
-      "title": "Unknown field annotation"
+      "title": "Nothing judged against history"
     }
   ]
 }

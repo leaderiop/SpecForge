@@ -1,4 +1,5 @@
-//! A project that declares no history reports the same inside and outside a git repository (ADR 0287).
+//! A project reports the same inside and outside a git repository, but for the I204 that says no history
+//! is read (ADR 0287).
 
 use std::path::Path;
 
@@ -6,7 +7,7 @@ use crate::support::{Cli, TestProject};
 
 fn fixture() -> TestProject {
     TestProject::copy_of(
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/parity/product_cycle"),
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/parity/depends_cycle"),
     )
 }
 
@@ -15,6 +16,8 @@ pub(crate) fn git_repo(root: &Path) {
     specforge_git::testing::Repo::init(root).commit_all("c");
 }
 
+/// The fixture declares history (`@gsd/core` has immutable fields): outside a repository the one difference is the
+/// I204 that says nothing is judged against history.
 #[specforge_test_macros::test(requirement = "FEATURE-006")]
 fn check_reports_the_same_inside_and_outside_a_repository() {
     let plain = fixture();
@@ -23,7 +26,13 @@ fn check_reports_the_same_inside_and_outside_a_repository() {
     let outside = Cli::on(&plain).run(&["check", "--format", "json"]);
     let inside = Cli::on(&repo).run(&["check", "--format", "json"]);
     assert_eq!(outside.code, inside.code);
-    assert_eq!(outside.stdout, inside.stdout);
+    let mut outside = outside.json().as_array().unwrap().clone();
+    let inside = inside.json().as_array().unwrap().clone();
+    let before = outside.len();
+    outside.retain(|d| d["code"] != "I204");
+    assert_eq!(before - outside.len(), 1, "outside a repository: one I204");
+    assert!(!inside.is_empty(), "the fixture reports its cycle");
+    assert_eq!(outside, inside);
 }
 
 #[specforge_test_macros::test(requirement = "FEATURE-013")]
