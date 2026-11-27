@@ -35,6 +35,29 @@ fn every_example_checks_as_its_golden_records() {
     }
 }
 
+#[test]
+fn the_vscode_sample_checks_clean() {
+    // A temp copy, so the check writes no `.specforge/` into the repository.
+    let project = TestProject::copy_of(
+        specforge_repo_root::repo_root().join("integrations/vscode/test/fixtures/sample-project"),
+    );
+    let cli = Cli::on(&project);
+
+    let found = cli.run(&["query", "AUTH-01", "--depth", "0", "--pick", ".nodes[].id"]);
+    assert_eq!(found.stdout.trim(), "AUTH-01", "{}", found.stderr);
+
+    let check = cli.document(&["check"]);
+    assert_eq!(check.code, 0, "{}{}", check.json, check.stderr);
+    let reported: Vec<&Value> = check
+        .json
+        .as_array()
+        .expect("check's diagnostics")
+        .iter()
+        .filter(|d| matches!(d["severity"].as_str(), Some("Error" | "Warning")))
+        .collect();
+    assert!(reported.is_empty(), "{reported:?}");
+}
+
 /// `project` checks as the golden `name` records; under `SPECFORGE_BLESS=1` the golden is re-recorded instead.
 fn assert_checks_as_recorded(project: &TestProject, name: &str) {
     let actual = checked(project);

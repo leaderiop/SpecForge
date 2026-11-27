@@ -532,7 +532,8 @@ fn blobs_fed(repo: &Repo, changes: &ChangeSet) -> Result<Selection, String> {
 /// example projects are read by the CLI's example goldens, format corpus and todo-app proof loop (its `junit.xml` too),
 /// the parser's, grammar's and LSP's spec corpora, the ops published-schema and format tests, and the component test
 /// that lists the examples' extensions; the Rust integration's spec and manifest, beside its member crates, by the same
-/// corpora and the published-schema test.
+/// corpora and the published-schema test. The VS Code extension's sample project is checked by the CLI's example
+/// tests.
 const READ_FROM_OUTSIDE: &[(&str, &[&str])] = &[
     (".github/workflows/**", &["gate"]),
     (
@@ -578,6 +579,10 @@ const READ_FROM_OUTSIDE: &[(&str, &[&str])] = &[
         ],
     ),
     ("integrations/rust/specforge.json", &["specforge-ops"]),
+    (
+        "integrations/vscode/test/fixtures/sample-project/**",
+        &["specforge-cli"],
+    ),
     (
         "spec/**",
         &[

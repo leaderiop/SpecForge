@@ -4,19 +4,8 @@ spec "test-project" {
   version "0.1.0"
 }
 
-type user "User account" {
-  status draft
-}
-
-behavior authenticate_user "Authenticate a user with credentials" {
-  status   draft
-  contract "Given valid credentials, returns an auth token"
-  types    [user]
-
-  verify unit "rejects invalid password"
-  verify unit "returns token on success"
-}
-
-event user_logged_in "User successfully logged in" {
-  payload user
+requirement AUTH-01 "A user signs in with credentials" {
+  text     "Given valid credentials, the system returns an auth token"
+  category "Authentication"
+  tier     v2
 }
