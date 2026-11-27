@@ -1136,15 +1136,16 @@ Terms the code, the specs and the docs use with one meaning. Architecture decisi
   collector that recorded it. A status is `passed`, `failed` or `skipped`, the one vocabulary of the collect wire,
   the report and a pass's test results (`specforge_protocol_types::TestStatus`); any other is no collector's
   answer (E028) and no usable report (E045). The project view reads it once per compile and per content
-  (`specforge_project::report::RecordedReport`); the coverage rule reads it as the pass input's `TestResults`,
-  on the host as in every extension pass.
+  (`specforge_project::report::RecordedReport`). `analyze`, a pass that declares the `tests` input (as the pass
+  input's `TestResults`), a judged rule's `test(..)` input and an extension command's evidence read it; the host
+  proves nothing from it (ADR 0394 D5).
 - **Binary report**: what the `#[specforge_test]` attribute's exit handler writes for one test target:
   `<package>--<target>.json` in `$SPECFORGE_REPORT` when `specforge collect` sets it, else in
   `$SPECFORGE_TEST_REPORT_DIR` when the caller chose a directory, else in `specforge/` in the cargo target directory
   the binary was built into, never the working directory
   (`schema/specforge-binary-report.schema.json`). It lists the tests that ran, each with its entity, obligation text,
   module path, duration and status, and `@specforge/cargo-test` reads it during collect. It scores nothing: which
-  obligations are proven is the coverage rule's, over the recorded test report (ADR 0068).
+  obligations are proven is an extension's to judge, over the recorded test report (ADR 0068, ADR 0394 D5).
 - **Stray test record**: a record of the recorded test report naming an entity the graph does not have
   (W097): `analyze` lists it apart from the passes with the closest id, never promotes it under strict,
   and it proves nothing (`specforge_ops::analysis::analyze::StrayRecord`).
@@ -1183,26 +1184,27 @@ Terms the code, the specs and the docs use with one meaning. Architecture decisi
   ADR 0349). Inference gaps are the items that are not covered. An entity that only shares an item's name covers
   nothing.
 - **Obligation**: one `verify` statement on an entity, its own member beside its methods (ADR 0094), never a field. Every output writes it as one record, its kind (absent for a bare `verify "…"`) and its text (`specforge_graph::Obligation`); `specforge.edit` reads the same record (ADR 0273). **Proven** when a passing test names its
-  exact text, or a formal claim discharges it. Who owes obligations is the entity's standing. Where each is written is the parse's
+  exact text, or a formal claim discharges it: an extension's judgement, never the host's (ADR 0394 D5). Who owes obligations is the entity's standing. Where each is written is the parse's
   (`Entity::obligation_spans`), never the graph's; an entry named `verify` inside a block field is a field, not an
   obligation (ADR 0187, amended).
 - **Verify kind**: the word a `verify` statement names before its text (`verify unit "..."`). The ones a kind accepts are
-  its kind's (`KindRegistryEntry::allowed_verify_kinds`: declared, or an enhancement's; the testing extension's for
-  software and governance kinds); W009 reports another. The CLI's `--verify kind:text` takes the prefix as the kind
+  its kind's (`KindRegistryEntry::allowed_verify_kinds`: declared by the kind, or added by an extension that
+  enhances it); W009 reports another. The CLI's `--verify kind:text` takes the prefix as the kind
   only when it is one of them, and names the obligation an entity already writes in either reading (ADR 0237).
 - **Declared**: an entity that declares at least one obligation (ADR 0004 D2-c): stats' `declared_count`. It says nothing of proof; an invariant tally's `without_obligations` counts
   those that declare none.
 - **Owing proof**: an entity whose standing counts toward coverage (`Standing::counts`), whatever its tests say:
   the trace prompt's `owing_entities` (`specforge_ops::read::trace::Affected::owing`), read from the standing alone
   (ADR 0394 D5). Stats reports no "verified" count and no proof figure (ADR 0394 D5).
-- **Delivery evidence**: what the recorded test report proves of a feature, beside the `status`
-  its author declares (a claim): the behaviors that implement it (name it in `features`), how many
-  the coverage rule counts proven, their obligations and failing tests. A feature is **proven** when
-  at least one behavior implements it and every one is proven. The host passes each entity's score
-  to an extension command (`CommandInput.evidence`: none, unreadable, or recorded;
-  computed by `specforge_ops::extension::command::run` from the project view's recorded report); `@specforge/product` aggregates it per feature
-  (`milestone-completion`'s `proven_count`) and its `delivery_evidence` pass reports a done feature
-  that is not proven (I071). Status stays the input of every status query (ADR 0039).
+- **Delivery evidence**: what the recorded test report says of the entities that count toward coverage, beside
+  the `status` an author declares (a claim). The host sends an extension command each counting entity's
+  obligations and failing tests only (`CommandInput.evidence`: none, unreadable, or recorded; computed by
+  `specforge_ops::extension::command::run` from the project view's recorded report). It judges no proof (ADR 0394
+  D5): the wire's `proven` is 0 until the protocol drops it, and proof is collected and judged in the extension.
+  `@specforge/product` aggregates the evidence per feature, the behaviors that implement it (name it in
+  `features`): a feature is **proven** when at least one behavior implements it and every one is proven
+  (`milestone-completion`'s `proven_count`), and its `delivery_evidence` pass reports a done feature that is not
+  proven (I071). Status stays the input of every status query (ADR 0039).
 - **Lifecycle consistency**: what the product kinds' statuses claim across entities, checked by
   `@specforge/product`'s `lifecycle` pass with every compile: a completed milestone with a feature
   neither done nor deprecated (W154), a done feature depending on an unfinished one (I063), a
