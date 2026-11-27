@@ -141,7 +141,7 @@ fn an_edit_planned_while_the_checks_are_skipped_is_not_refused_for_an_error_the_
     use specforge_project::testing::TestProject;
     use specforge_project::{Buffer, CheckMode};
     let dir = TestProject::new()
-        .enabling(&["@specforge/software"])
+        .enabling(crate::vocabulary::VOCABULARY)
         .files(&[
             ("tasks.spec", TASKS),
             (
@@ -152,7 +152,8 @@ fn an_edit_planned_while_the_checks_are_skipped_is_not_refused_for_an_error_the_
                 "draft.spec",
                 "behavior draft \"Draft\" {\n  category query\n}\n",
             ),
-        ]);
+        ])
+        .serving(crate::vocabulary::vocabulary());
     let mut session = dir.session_in(dir.runtime());
     assert!(
         session

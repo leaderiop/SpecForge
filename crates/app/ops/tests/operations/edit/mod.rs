@@ -27,7 +27,7 @@ mod unions;
 mod validate;
 mod value_comments;
 
-use crate::navigate::{Compiled, SOFTWARE, compile};
+use crate::navigate::Compiled;
 use specforge_ops::Refusal;
 use specforge_ops::authoring::edit::{self, Edit, EditField, Input, Obligation};
 use specforge_ops::testing::Viewed;

@@ -2,15 +2,8 @@
 //! amendment, ADR 0154, ADR 0175): one row per verb, path and holder, read back from the graph of the planned text.
 
 use super::*;
-use crate::navigate::compile;
 use serde_json::{Value, json};
 use specforge_graph::field_form;
-
-const SOFTWARE_FORMAL: &[&str] = &[
-    "@specforge/software",
-    "@specforge/governance",
-    "@specforge/formal",
-];
 
 /// `inherits` writes nothing, `bystander` keeps every default reached (so no "reaches no block" W161), `owns`
 /// overrides each default, `owns_more` adds an entry to the default's.
@@ -89,7 +82,7 @@ fn outcome(c: &Compiled, edits: &[Edit], id: &str, field: &str) -> Held {
         .after()
         .remove("g.spec")
         .unwrap_or_else(|| HOLDS.to_string());
-    let after = compile(SOFTWARE_FORMAL, &[("g.spec", &text)]);
+    let after = project(&[("g.spec", &text)]);
     let value = after
         .project
         .graph()
@@ -117,7 +110,7 @@ fn mismatches(c: &Compiled, rows: Vec<Row<'_>>) -> Vec<String> {
 
 #[specforge_test_macros::test(requirement = "FEATURE-131")]
 fn every_verb_leaves_a_field_holding_what_it_says() {
-    let c = compile(SOFTWARE_FORMAL, &[("g.spec", HOLDS)]);
+    let c = project(&[("g.spec", HOLDS)]);
     let rows: Vec<Row<'_>> = vec![
         (
             set("inherits", "requires.disk_ready", one("Disk readable")),
@@ -201,7 +194,7 @@ fn every_verb_leaves_a_field_holding_what_it_says() {
 
 #[specforge_test_macros::test(requirement = "FEATURE-131")]
 fn unset_leaves_a_field_holding_none_once() {
-    let c = compile(SOFTWARE_FORMAL, &[("g.spec", HOLDS)]);
+    let c = project(&[("g.spec", HOLDS)]);
     let rows: Vec<Row<'_>> = vec![
         (
             unset("owns", "requires.graph_ready"),

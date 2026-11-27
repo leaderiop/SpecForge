@@ -9,9 +9,12 @@ use specforge_wasm::testing::InProcessRuntime;
 /// The `extensions` entry that loads [`vocabulary`].
 pub const VOCABULARY: &[&str] = &["@test/vocabulary"];
 
-const DIRECTION: Vocabulary = Vocabulary::new(&["inbound", "outbound"]);
+const DIRECTION: Vocabulary = Vocabulary::new(&["inbound", "outbound", "bidirectional"]);
+const SEVERITY: Vocabulary = Vocabulary::new(&["low", "medium", "high"]);
+const STATUS: Vocabulary = Vocabulary::new(&["proposed", "accepted"]);
 
-/// `@test/vocabulary` 1.0.0, served in process: invariants, behaviors, events, types and ports.
+/// `@test/vocabulary` 1.0.0, served in process: invariants, behaviors, events, types, ports, failure modes, decisions
+/// and processes.
 pub fn vocabulary() -> InProcessRuntime {
     InProcessRuntime::new().with(|| {
         let mut c = ContributionsBuilder::new(ExtensionMeta::new("@test/vocabulary", "1.0.0"));
@@ -61,6 +64,15 @@ pub fn vocabulary() -> InProcessRuntime {
             k.field("requires", |f| {
                 f.field_type(FieldType::Block);
             });
+            k.field("ensures", |f| {
+                f.field_type(FieldType::Block);
+            });
+            k.field("ports", |f| {
+                f.field_type(FieldType::ReferenceList).target_kind("port");
+            });
+            k.field("abstract", |f| {
+                f.field_type(FieldType::Bool);
+            });
         });
         c.kind("Event", |k| {
             k.keyword("event");
@@ -103,6 +115,45 @@ pub fn vocabulary() -> InProcessRuntime {
                 f.field_type(FieldType::ReferenceList)
                     .target_kind("type")
                     .derived_from("method_signatures");
+            });
+        });
+        c.kind("FailureMode", |k| {
+            k.keyword("failure_mode");
+            k.field("severity", |f| {
+                f.vocabulary(&SEVERITY).required();
+            });
+            k.field("cause", |f| {
+                f.field_type(FieldType::String).required();
+            });
+            k.field("effect", |f| {
+                f.field_type(FieldType::String).required();
+            });
+            k.field("rpn", |f| {
+                f.field_type(FieldType::Integer);
+            });
+            k.field("post_mitigation", |f| {
+                f.field_type(FieldType::Block);
+            });
+        });
+        c.kind("Decision", |k| {
+            k.keyword("decision");
+            k.field("status", |f| {
+                f.vocabulary(&STATUS).required();
+            });
+            k.field("context", |f| {
+                f.field_type(FieldType::String).required();
+            });
+            k.field("decision", |f| {
+                f.field_type(FieldType::String).required();
+            });
+        });
+        c.kind("Process", |k| {
+            k.keyword("process");
+            k.field("alphabet", |f| {
+                f.field_type(FieldType::StringList).required();
+            });
+            k.field("initial_state", |f| {
+                f.field_type(FieldType::Identifier).required();
             });
         });
         c
@@ -211,6 +262,39 @@ fn the_testing_enhancement_makes_ports_and_types_testable() {
         .diagnostics()
         .into_iter()
         .filter(|d| ["E024", "E003", "I004", "W020"].contains(&d.code.as_str()))
+        .collect();
+    assert!(unexpected.is_empty(), "{unexpected:?}");
+}
+
+#[test]
+fn the_failure_mode_decision_and_process_texts_are_typed_by_the_vocabulary() {
+    let c = compile(&[(
+        "a.spec",
+        "failure_mode slow_disk \"Slow Disk\" {\n  severity high\n  cause    \"Old hardware\"\n  \
+         effect   \"Slow reads\"\n  rpn      10\n}\n\n\
+         decision d1 \"D\" {\n  status   accepted\n  context  \"c\"\n  decision \"d\"\n}\n\n\
+         process p1 \"P\" {\n  alphabet      [\"a\"]\n  initial_state s\n}\n\n\
+         port port_one \"P1\" {\n  direction bidirectional\n}\n\n\
+         behavior beh \"B\" {\n  ports    [port_one]\n  abstract true\n  contract \"c\"\n  \
+         ensures {\n    done \"It is done\"\n  }\n}\n",
+    )]);
+    let graph = c.project.graph();
+    let kinds: Vec<&str> = ["slow_disk", "d1", "p1"]
+        .iter()
+        .map(|id| graph.node(id).unwrap().kind.raw.as_str())
+        .collect();
+    assert_eq!(kinds, ["failure_mode", "decision", "process"]);
+    let edges: Vec<(&str, &str)> = graph
+        .edges_from("beh")
+        .iter()
+        .map(|e| (e.target.as_str(), e.label.as_str()))
+        .collect();
+    assert_eq!(edges, [("port_one", "ports")]);
+    let unexpected: Vec<_> = c
+        .project
+        .diagnostics()
+        .into_iter()
+        .filter(|d| ["E024", "E003", "E006", "W020"].contains(&d.code.as_str()))
         .collect();
     assert!(unexpected.is_empty(), "{unexpected:?}");
 }

@@ -1,23 +1,14 @@
 //! The skeleton of a new block or member is the typed create's text with a slot where each value goes (ADR 0191).
 
 use super::*;
-use crate::navigate::compile;
 use specforge_formatter::FormatConfig;
 use specforge_ops::authoring::edit::{Skeleton, Skeletons, SlotOf};
 use specforge_ops::authoring::format::Place;
 
-const EXTENSIONS: [&str; 3] = [
-    "@specforge/software",
-    "@specforge/governance",
-    "@specforge/formal",
-];
 const CONFIGS: [&str; 3] = ["", "indent_width = 4\n", "use_tabs = true\n"];
 
 fn configured(toml: &str) -> Compiled {
-    compile(
-        &EXTENSIONS,
-        &[("seed.spec", "\n"), (".specforgefmt.toml", toml)],
-    )
+    project(&[("seed.spec", "\n"), (".specforgefmt.toml", toml)])
 }
 
 fn skeletons<R>(c: &Compiled, then: impl FnOnce(&ProjectView<'_>, &Skeletons<'_>) -> R) -> R {

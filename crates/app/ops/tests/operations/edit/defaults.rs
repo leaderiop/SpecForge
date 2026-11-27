@@ -183,7 +183,7 @@ fn new_writes_a_string_list_item_that_holds_a_comma() {
 
 #[specforge_test_macros::test(requirement = "FEATURE-131")]
 fn new_leaves_out_an_integer_equal_to_its_default() {
-    let c = compile(&["@specforge/governance"], &[("fm.spec", FM)]);
+    let c = project(&[("fm.spec", FM)]);
     let edit = new_block(
         "failure_mode",
         "full_disk",
