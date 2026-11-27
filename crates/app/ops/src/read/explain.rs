@@ -212,16 +212,19 @@ mod tests {
 
     #[specforge_test(requirement = "FEATURE-017")]
     fn the_static_catalog_answers_a_bare_code_whatever_an_extension_catalogs() {
-        let squat = book(&[("@acme/x", &["W041", "E047", "W950"])]);
-        let Explanation::Catalogued(found) = explain("W041", &squat).unwrap() else {
-            panic!("W041 is catalogued");
+        let squat = book(&[("@acme/x", &["W176", "E047", "W950"])]);
+        let Explanation::Catalogued(found) = explain("W176", &squat).unwrap() else {
+            panic!("W176 is catalogued");
         };
-        assert_eq!(found.entry.owner, "@specforge/product");
+        assert_eq!(found.entry.code, "W176");
+        assert_eq!(found.entry.owner, "@specforge/checks");
+        assert_eq!(found.entry.title, "A file is not what its check asks");
+        assert_eq!(found.entry.level, "warning");
         assert!(matches!(
             explain("E047", &squat).unwrap(),
             Explanation::Retired(_)
         ));
-        assert!(explain("acme.x/W041", &squat).is_ok());
+        assert!(explain("acme.x/W176", &squat).is_ok());
         let error = explain("W950", &squat).unwrap_err();
         assert_eq!(error.error.code, UNKNOWN_CODE);
     }

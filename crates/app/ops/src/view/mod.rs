@@ -422,15 +422,15 @@ mod tests {
         let project = Assembled::over(RegistryBuild::default());
         let bare = project.rootless_view();
         assert!(bare.reported().is_empty());
-        let warning = [Diagnostic::untyped("W002", Severity::Warning, "unused")];
+        let warning = [Diagnostic::untyped("W061", Severity::Warning, "a cycle")];
         let listed = bare.reporting(&warning);
-        assert_eq!(codes(&listed.reported()), ["W002"]);
+        assert_eq!(codes(&listed.reported()), ["W061"]);
 
         // What the surface adds comes after, whatever the view reports.
         let i017 = [Diagnostic::new(codes::I017, "not auto-promoted")];
         assert_eq!(
             codes(&listed.also_reporting(&i017).reported()),
-            ["W002", "I017"]
+            ["W061", "I017"]
         );
         let mut expected = compiled.diagnostics();
         expected.extend(i017.iter().cloned());
