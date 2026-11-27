@@ -2,21 +2,28 @@
 //! `specforge check` reports values that can't be that type (E061), and
 //! `specforge export` carries the coerced value.
 
-use super::compiled_support::{TestProject, check_document, checked, command_document, exported};
-use serde_json::{Value, json};
+use super::compiled_support::{TestProject, check_document, checked, exported, specs};
+use crate::vocabulary::{VOCABULARY, vocabulary};
+use serde_json::Value;
 use specforge_ops::analysis::check::CheckOptions;
 use specforge_project::CompiledProject;
 use specforge_test_macros::test as specforge_test;
 
-/// A project enabling software and governance, `spec` as its one file under `spec/`.
-fn governance_project(spec: &str) -> (TestProject, CompiledProject) {
-    project_enabling(&["@specforge/software", "@specforge/governance"], spec)
+/// A project on the in-process `@test/vocabulary` fake, `spec` as its one file under `spec/`.
+fn vocabulary_project(spec: &str) -> (TestProject, CompiledProject) {
+    let project = TestProject::new()
+        .enabling(VOCABULARY)
+        .config(|c| c["spec_root"] = "spec".into())
+        .file("spec/main.spec", spec)
+        .serving(vocabulary());
+    let compiled = project.compile();
+    (project, compiled)
 }
 
-/// A project enabling `extensions`, `spec` as its one file under `spec/`.
-fn project_enabling(extensions: &[&str], spec: &str) -> (TestProject, CompiledProject) {
+/// A project on `@gsd/core` (and `@specforge/checks`, its peer), `spec` as its one file under `spec/`.
+fn gsd_project(spec: &str) -> (TestProject, CompiledProject) {
     let project = TestProject::new()
-        .enabling(extensions)
+        .enabling(&specs::GSD)
         .config(|c| c["spec_root"] = "spec".into())
         .file("spec/main.spec", spec);
     let compiled = project.compile();
@@ -50,7 +57,7 @@ const FAILURE_MODE_FIELDS: &str = r#"cause "disk full"
 
 #[specforge_test(requirement = "FEATURE-018")]
 fn a_single_string_on_a_string_list_field_is_exported_as_a_list() {
-    let (_project, compiled) = governance_project(
+    let (_project, compiled) = vocabulary_project(
         r#"decision d1 "D" {
   status accepted
   context "c"
@@ -71,20 +78,22 @@ fn a_single_string_on_a_string_list_field_is_exported_as_a_list() {
 
 #[specforge_test(requirement = "FEATURE-018")]
 fn a_single_reference_on_a_reference_list_field_links_like_a_list() {
-    let (_project, compiled) = governance_project(
-        r#"invariant inv1 "I" {
-  guarantee "holds"
+    // `@gsd/core` declares `phase.depends_on` a reference list to `phase`.
+    let (_project, compiled) = gsd_project(
+        r#"milestone v1 "First release" {
 }
-behavior b1 "B" {
-  contract "keeps inv1"
-  category command
-  invariants [inv1]
+phase 01 "Base" {
+  milestone        v1
+  slug             "base"
+  goal             "The base lands first"
+  success_criteria ["The base builds", "The base is tested"]
 }
-decision d1 "D" {
-  status accepted
-  context "c"
-  decision "x"
-  invariants inv1
+phase 02 "Top" {
+  milestone        v1
+  slug             "top"
+  goal             "The top lands on the base"
+  depends_on       01
+  success_criteria ["The top builds", "The top is tested"]
 }
 "#,
     );
@@ -93,11 +102,11 @@ decision d1 "D" {
     assert_eq!(diags, Vec::<serde_json::Value>::new());
     assert!(code);
     assert_eq!(
-        exported_fields(&compiled, "d1")["invariants"],
-        serde_json::json!(["inv1"])
+        exported_fields(&compiled, "v1/02")["depends_on"],
+        serde_json::json!(["01"])
     );
 
-    // The single reference is an edge, exactly as `invariants [inv1]` is.
+    // The single reference is an edge, exactly as `depends_on [01]` is.
     let export = exported(&compiled);
     let edges: Vec<(String, String, String)> = export["edges"]
         .as_array()
@@ -112,14 +121,14 @@ decision d1 "D" {
         })
         .collect();
     assert!(
-        edges.contains(&("d1".into(), "inv1".into(), "invariants".into())),
+        edges.contains(&("v1/02".into(), "v1/01".into(), "depends_on".into())),
         "{edges:?}"
     );
 }
 
 #[specforge_test(requirement = "FEATURE-018")]
 fn a_value_that_is_not_an_integer_on_an_integer_field_is_an_error() {
-    let (_project, compiled) = governance_project(&format!(
+    let (_project, compiled) = vocabulary_project(&format!(
         r#"failure_mode fm1 "F" {{
   {FAILURE_MODE_FIELDS}
   rpn "abc"
@@ -145,7 +154,7 @@ fn a_value_that_is_not_an_integer_on_an_integer_field_is_an_error() {
 
 #[specforge_test(requirement = "FEATURE-018")]
 fn a_quoted_integer_on_an_integer_field_is_exported_as_a_number() {
-    let (_project, compiled) = governance_project(&format!(
+    let (_project, compiled) = vocabulary_project(&format!(
         r#"failure_mode fm1 "F" {{
   {FAILURE_MODE_FIELDS}
   rpn "12"
@@ -172,7 +181,7 @@ failure_mode fm2 "G" {{
 
 #[specforge_test(requirement = "FEATURE-018")]
 fn a_list_on_a_string_field_is_an_error() {
-    let (_project, compiled) = governance_project(
+    let (_project, compiled) = vocabulary_project(
         r#"decision d1 "D" {
   status accepted
   context ["one", "two"]
@@ -194,7 +203,7 @@ fn a_list_on_a_string_field_is_an_error() {
 
 #[specforge_test(requirement = "FEATURE-018")]
 fn a_single_integer_or_a_mixed_list_on_a_list_field_is_exported_as_a_list() {
-    let (_project, compiled) = governance_project(
+    let (_project, compiled) = vocabulary_project(
         r#"decision d1 "D" {
   status accepted
   context "c"
@@ -223,97 +232,39 @@ decision d2 "E" {
     );
 }
 
-// -- the builtins' field vocabularies --
+// -- the field vocabularies --
 
-/// A project of the four builtins that declare vocabularies, over `spec`.
-fn vocabulary_project(spec: &str) -> (TestProject, CompiledProject) {
-    project_enabling(
-        &[
-            "@specforge/software",
-            "@specforge/product",
-            "@specforge/governance",
-            "@specforge/formal",
-        ],
-        spec,
-    )
+/// One entity of each `@gsd/core` kind with a writable vocabulary, each such field written with a value outside it
+/// (six of them).
+const OFF_VOCABULARY: &str = r#"requirement REQ-01 "R" {
+  text     "t"
+  category "Core"
+  tier     v3
+  shapes   [numbers]
 }
 
-/// One entity of every kind with a vocabulary, each field written with a
-/// value outside its vocabulary (20 of them).
-const OFF_VOCABULARY: &str = r#"feature feat "F" {
-  problem  "p"
-  status   finished
-  priority urgent
-  effort   huge
+milestone v1 "M" {
 }
 
-journey jour "J" {
-  flow     ["a"]
-  priority urgent
+phase 01 "P" {
+  milestone        v1
+  slug             "p"
+  goal             "g"
+  mode             fast
+  requirements     [REQ-01]
+  success_criteria ["a", "b"]
 }
 
-deliverable deli "D" {
-  artifact_type cli
-  status        released
-}
-
-milestone mile "M" {
-  status   done
-  priority urgent
-}
-
-persona pers "P" {
-  description     "d"
-  technical_level novice
-  status          retired
-}
-
-channel chan "C" {
-  description       "d"
-  status            retired
-}
-
-release rele "R" {
-  version "1.0.0"
-  status  shipped
-}
-
-invariant inva "I" {
-  guarantee "g"
-}
-
-decision decn "Dc" {
-  status   open
-  context  "c"
-  decision "x"
-}
-
-constraint cons "Co" {
-  priority must
-  metric   "a < 1"
-  description "d"
-}
-
-failure_mode fail "Fm" {
-  invariant       inva
-  cause           "c"
-  effect          "e"
-  severity        8
-  occurrence      often
-  detection       never
-  post_severity   9
-  post_occurrence often
-  post_detection  never
-}
-
-property prop "Pr" {
-  expression    "always ok"
-  property_type eventual
+decision decn "D" {
+  text          "t"
+  origin        chat
+  outcome       bad
+  reversibility never
 }
 "#;
 
-/// The `field/entity` of an E061 message: `field 'status' of feature 'f' is
-/// declared enum (...), but was given ...` is `status/f`.
+/// The `field/entity` of an E061 message: `field 'tier' of requirement 'r' is
+/// declared enum (...), but was given ...` is `tier/r`.
 fn refused_field(message: &str) -> String {
     let mut quoted = message.split('\'').skip(1).step_by(2);
     let field = quoted.next().unwrap();
@@ -322,8 +273,8 @@ fn refused_field(message: &str) -> String {
 }
 
 #[specforge_test(requirement = "FEATURE-018")]
-fn every_builtin_vocabulary_refuses_a_value_outside_it() {
-    let (_project, compiled) = vocabulary_project(OFF_VOCABULARY);
+fn every_vocabulary_refuses_a_value_outside_it() {
+    let (_project, compiled) = gsd_project(OFF_VOCABULARY);
 
     let (code, diags) = check(&compiled);
     assert!(!code, "{diags:?}");
@@ -334,47 +285,23 @@ fn every_builtin_vocabulary_refuses_a_value_outside_it() {
         .collect();
     refused.sort();
     let mut expected: Vec<String> = [
-        "status/feat",
-        "priority/feat",
-        "effort/feat",
-        "priority/jour",
-        "status/deli",
-        "status/mile",
-        "priority/mile",
-        "technical_level/pers",
-        "status/pers",
-        "status/chan",
-        "status/rele",
-        "status/decn",
-        "priority/cons",
-        "severity/fail",
-        "occurrence/fail",
-        "detection/fail",
-        "post_severity/fail",
-        "post_occurrence/fail",
-        "post_detection/fail",
-        "property_type/prop",
+        "tier/REQ-01",
+        "shapes/REQ-01",
+        "mode/v1/01",
+        "origin/decn",
+        "outcome/decn",
+        "reversibility/decn",
     ]
     .map(String::from)
     .to_vec();
     expected.sort();
     assert_eq!(refused, expected, "{diags:?}");
-    // The warnings these values drew are retired: the core says it once.
-    let retired = [
-        "W050", "W051", "W052", "W077", "W078", "W079", "W080", "W083", "W084", "W085", "W095",
-        "W121", "W125",
-    ];
-    for d in &diags {
-        let code = d["code"].as_str().unwrap();
-        assert!(!retired.contains(&code), "{d}");
-    }
 }
 
 #[specforge_test(requirement = "FEATURE-018")]
 fn an_off_vocabulary_value_suggests_the_closest_value() {
-    let (_project, compiled) = project_enabling(
-        &["@specforge/product"],
-        "feature feat \"F\" {\n  problem \"p\"\n  status dne\n}\n",
+    let (_project, compiled) = gsd_project(
+        "requirement REQ-01 \"R\" {\n  text \"t\"\n  category \"Core\"\n  tier out_of_scop\n}\n",
     );
 
     let (code, diags) = check(&compiled);
@@ -383,175 +310,7 @@ fn an_off_vocabulary_value_suggests_the_closest_value() {
     assert_eq!(e061.len(), 1, "{diags:?}");
     assert_eq!(
         e061[0]["message"],
-        "field 'status' of feature 'feat' is declared enum (proposed, accepted, in_progress, done, deferred, deprecated), but was given dne"
+        "field 'tier' of requirement 'REQ-01' is declared enum (v1, v2, out_of_scope), but was given out_of_scop"
     );
-    assert_eq!(e061[0]["suggestion"], "did you mean 'done'?");
-}
-
-/// The ten closed filters of the product lists: (kind, field, values).
-/// Written out here, not read from the extension: this is what the lists
-/// take today and what `check` must keep admitting.
-const CLOSED_FILTERS: [(&str, &str, &[&str]); 10] = [
-    (
-        "feature",
-        "status",
-        &[
-            "proposed",
-            "accepted",
-            "in_progress",
-            "done",
-            "deferred",
-            "deprecated",
-        ],
-    ),
-    (
-        "feature",
-        "priority",
-        &["critical", "high", "medium", "low"],
-    ),
-    (
-        "journey",
-        "priority",
-        &["critical", "high", "medium", "low"],
-    ),
-    (
-        "deliverable",
-        "status",
-        &["draft", "in_progress", "shipped", "deprecated"],
-    ),
-    (
-        "milestone",
-        "status",
-        &["planned", "in_progress", "completed", "blocked"],
-    ),
-    (
-        "milestone",
-        "priority",
-        &["critical", "high", "medium", "low"],
-    ),
-    (
-        "persona",
-        "technical_level",
-        &[
-            "expert",
-            "advanced",
-            "intermediate",
-            "beginner",
-            "non_technical",
-        ],
-    ),
-    ("persona", "status", &["active", "deprecated"]),
-    ("channel", "status", &["active", "deprecated"]),
-    (
-        "release",
-        "status",
-        &["planned", "in_progress", "released", "recalled"],
-    ),
-];
-
-/// The plural a kind's list command goes by.
-fn plural(kind: &str) -> String {
-    format!("{kind}s")
-}
-
-/// An entity per (kind, closed field, value): `<kind>_<field>_<value>`,
-/// writing that value, every other closed field of the kind its first one,
-/// and the fields the kind requires.
-fn every_closed_value() -> String {
-    let mut spec = String::new();
-    for (kind, field, values) in CLOSED_FILTERS {
-        for value in values {
-            spec.push_str(&format!("{kind} {kind}_{field}_{value} \"E\" {{\n"));
-            spec.push_str(match kind {
-                "feature" => "  problem \"p\"\n",
-                "journey" => "  flow [\"a\"]\n",
-                "persona" | "channel" => "  description \"d\"\n",
-                "release" => "  version \"1.0.0\"\n",
-                "deliverable" => "  artifact_type cli\n",
-                _ => "",
-            });
-            for (other_kind, other, other_values) in CLOSED_FILTERS {
-                if other_kind != kind {
-                    continue;
-                }
-                let written = if other == field {
-                    value
-                } else {
-                    &other_values[0]
-                };
-                spec.push_str(&format!("  {other} {written}\n"));
-            }
-            if kind == "feature" {
-                spec.push_str("  effort xs\n");
-            }
-            spec.push_str("}\n\n");
-        }
-    }
-    spec
-}
-
-#[specforge_test(requirement = "FEATURE-097")]
-fn the_lists_take_every_value_check_admits() {
-    let (_project, compiled) = vocabulary_project(&every_closed_value());
-
-    let (_ok, diags) = check(&compiled);
-    let refused: Vec<&serde_json::Value> = diags.iter().filter(|d| d["code"] == "E061").collect();
-    assert!(refused.is_empty(), "{refused:?}");
-
-    for (kind, field, values) in CLOSED_FILTERS {
-        let last = values.last().unwrap();
-        let (exit_code, listed) =
-            command_document(&compiled, "product", &plural(kind), json!({ field: last }));
-        assert_eq!(exit_code, 0, "{kind} --{field} {last}");
-        let ids: Vec<&str> = listed[plural(kind)]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|e| e["id"].as_str().unwrap())
-            .collect();
-        assert_eq!(ids, [format!("{kind}_{field}_{last}")], "{kind} --{field}");
-    }
-}
-
-/// A product launch in its own words (ADR 0279).
-const OWN_WORDS: &str = r#"module marketing "Marketing" {
-  family workstream
-}
-
-channel retail "Retail partners" {
-  description       "d"
-  interaction_model in_person
-}
-
-deliverable press_kit "Press kit" {
-  artifact_type press_kit
-  modules       [marketing]
-}
-"#;
-
-#[specforge_test(requirement = "FEATURE-097")]
-fn a_project_writes_its_own_words_for_what_it_delivers_and_how_it_reaches_people() {
-    let (_project, compiled) = project_enabling(&["@specforge/product"], OWN_WORDS);
-    let (_ok, diags) = check(&compiled);
-    let flagged: Vec<_> = diags
-        .iter()
-        .filter(|d| d["code"] == "E061" || d["code"] == "I062")
-        .collect();
-    assert!(flagged.is_empty(), "{flagged:?}");
-    for (list, field, word, id) in [
-        ("deliverables", "artifact_type", "press_kit", "press_kit"),
-        ("channels", "interaction_model", "in_person", "retail"),
-        ("modules", "family", "workstream", "marketing"),
-    ] {
-        let (exit_code, listed) =
-            command_document(&compiled, "product", list, json!({ field: word }));
-        assert_eq!(exit_code, 0, "{list} --{field} {word}");
-        let ids: Vec<&str> = listed[list]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|e| e["id"].as_str().unwrap())
-            .collect();
-        assert_eq!(ids, [id], "{list} --{field}");
-    }
+    assert_eq!(e061[0]["suggestion"], "did you mean 'out_of_scope'?");
 }

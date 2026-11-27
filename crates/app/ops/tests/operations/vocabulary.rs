@@ -22,7 +22,7 @@ pub fn vocabulary() -> InProcessRuntime {
     InProcessRuntime::new().with(|| {
         let mut c = ContributionsBuilder::new(ExtensionMeta::new("@test/vocabulary", "1.0.0"));
         c.kind("Invariant", |k| {
-            k.keyword("invariant");
+            k.keyword("invariant").contract_target();
             k.field("guarantee", |f| {
                 f.field_type(FieldType::String).required().normative();
             });
@@ -142,6 +142,9 @@ pub fn vocabulary() -> InProcessRuntime {
             k.field("post_mitigation", |f| {
                 f.field_type(FieldType::Block);
             });
+            k.field("invariant", |f| {
+                f.field_type(FieldType::Reference).target_kind("invariant");
+            });
         });
         c.kind("Decision", |k| {
             k.keyword("decision");
@@ -153,6 +156,9 @@ pub fn vocabulary() -> InProcessRuntime {
             });
             k.field("decision", |f| {
                 f.field_type(FieldType::String).required();
+            });
+            k.field("consequences", |f| {
+                f.field_type(FieldType::StringList);
             });
         });
         c.kind("Feature", |k| {

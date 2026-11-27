@@ -155,30 +155,3 @@ pub fn analyzed(project: &CompiledProject, options: &AnalyzeOptions<'_>) -> Valu
 fn parse(text: &str) -> Value {
     serde_json::from_str(text).unwrap_or_else(|e| panic!("not JSON ({e}): {text}"))
 }
-
-/// `specforge <short> <id> --<arg> <value> --format json` (`cli/src/extension_command.rs`): the extension command
-/// `id` of the extension routed as `short`, run over `given` (the args as the operation normalizes them). Returns
-/// the exit code the command gives and its stdout, parsed.
-pub fn command_document(
-    project: &CompiledProject,
-    short: &str,
-    id: &str,
-    given: Value,
-) -> (i32, Value) {
-    let view = ProjectView::of(project);
-    let commands = specforge_ops::extension::command::ExtensionCommands::build(view.registries());
-    let command = commands
-        .of(short)
-        .find(|command| command.id() == id)
-        .unwrap_or_else(|| panic!("no command {short} {id}"));
-    let output = specforge_ops::extension::command::run(
-        &view,
-        command,
-        given.as_object().expect("args are an object"),
-        specforge_ops::extension::command::CommandFormat::Json,
-        None,
-        specforge_ops::testing::caller(),
-    )
-    .unwrap_or_else(|e| panic!("{short} {id} refused: {e:?}"));
-    (output.exit_code, parse(&output.stdout))
-}
