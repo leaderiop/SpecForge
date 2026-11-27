@@ -18,6 +18,25 @@ fn project(config: &str, files: &[(&str, &str)]) -> TestProject {
     dir.raw_config(config).installing(&SERVED).files(files)
 }
 
+/// [`CONFIG`] and an extension that is not installed.
+const WITH_MISSING: &str = r#"{"name":"s","version":"0.1.0","extensions":["@test/design","@test/governance","@test/testing","@acme/missing"]}"#;
+
+/// Lock `@acme/missing` (no binary) beside the fakes' entries.
+fn lock_the_missing(root: &Path) {
+    let path = root.join("specforge.lock");
+    let mut lock: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    let entry = serde_json::json!({"name": "@acme/missing", "version": "1.0.0", "source": "local:missing.wasm", "wasm_hash": "0".repeat(64)});
+    lock["entries"].as_array_mut().unwrap().push(entry);
+    fs::write(path, lock.to_string()).unwrap();
+}
+
+fn e028(session: &ProjectSession) -> Vec<String> {
+    let all = session.project().diagnostics().into_iter();
+    all.filter(|d| d.code == "E028")
+        .map(|d| d.message)
+        .collect()
+}
+
 fn write(root: &Path, path: &str, text: &str) {
     let path = root.join(path);
     fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -1724,30 +1743,19 @@ fn every_update_kind_leaves_what_a_fresh_compile_builds() {
     assert!(session.project().graph().node("gamma").is_some());
     assert!(session.project().graph().node("beta").is_none());
 
-    // The config enables only an extension that is not installed: E028, no lock entry.
-    let config = r#"{"name":"s","version":"0.1.0","extensions":["@acme/missing"]}"#;
-    fs::write(root.join("specforge.json"), config).unwrap();
+    // The config adds an extension that is not installed: E028, no lock entry; the fakes stay loaded.
+    fs::write(root.join("specforge.json"), WITH_MISSING).unwrap();
     bring_up_to_date(&mut session);
     assert_matches_a_fresh_compile(&session, &dir);
-    let e028 = |session: &ProjectSession| -> Vec<String> {
-        session
-            .project()
-            .diagnostics()
-            .iter()
-            .filter(|d| d.code == "E028")
-            .map(|d| d.message.clone())
-            .collect()
-    };
+    let diagnostics = session.project().diagnostics();
+    let w004 = |d: &Diagnostic| d.code == "test.testing/W004" && d.message.contains("'gamma'");
+    assert!(diagnostics.iter().any(w004), "{diagnostics:?}");
     let unlocked = e028(&session);
     assert_eq!(unlocked.len(), 1, "{unlocked:?}");
 
     // The lock now names it: the environment reads the lock, so the E028
     // becomes "binary not found".
-    let lock = serde_json::json!({
-        "lockfile_version": 1,
-        "entries": [{"name": "@acme/missing", "version": "1.0.0", "source": "local:missing.wasm", "wasm_hash": "0000000000000000000000000000000000000000000000000000000000000000"}]
-    });
-    fs::write(root.join("specforge.lock"), lock.to_string()).unwrap();
+    lock_the_missing(root);
     bring_up_to_date(&mut session);
     assert_matches_a_fresh_compile(&session, &dir);
     let locked = e028(&session);
@@ -1882,30 +1890,16 @@ fn a_racy_rewrite_is_still_seen() {
 
 #[specforge_test(requirement = "FEATURE-050")]
 fn a_lock_change_reloads_the_environment() {
-    let config = r#"{"name":"s","version":"0.1.0","extensions":["@acme/missing"]}"#;
-    let dir = project(config, &[("a.spec", "behavior alpha \"A\" {\n}\n")]);
+    let dir = project(WITH_MISSING, &[("a.spec", "behavior alpha \"A\" {\n}\n")]);
     let root = dir.root();
     let mut session = dir.session();
-    let e028 = |session: &ProjectSession| -> Vec<String> {
-        session
-            .project()
-            .diagnostics()
-            .iter()
-            .filter(|d| d.code == "E028")
-            .map(|d| d.message.clone())
-            .collect()
-    };
     let unlocked = e028(&session);
     assert!(
         unlocked[0].contains("no specforge.lock entry"),
         "{unlocked:?}"
     );
 
-    let lock = serde_json::json!({
-        "lockfile_version": 1,
-        "entries": [{"name": "@acme/missing", "version": "1.0.0", "source": "local:missing.wasm", "wasm_hash": "0000000000000000000000000000000000000000000000000000000000000000"}]
-    });
-    fs::write(root.join("specforge.lock"), lock.to_string()).unwrap();
+    lock_the_missing(root);
 
     let stale = session.stale();
     assert!(

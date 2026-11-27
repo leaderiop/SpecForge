@@ -268,15 +268,11 @@ fn governance_alone_declares_invariant() {
                 ),
             ),
     );
-    assert!(pairs.iter().all(|(code, _)| code != "E024"), "{pairs:?}");
-    // The governance fake's unreferenced-invariant rule, reported qualified.
-    let w003: Vec<&str> = pairs
-        .iter()
-        .filter(|(code, _)| code == "test.governance/W003")
-        .map(|(_, message)| message.as_str())
-        .collect();
-    assert_eq!(w003.len(), 1, "{pairs:?}");
-    assert!(w003[0].contains("'orphan_rule'"), "{w003:?}");
+    // Its kinds declared (no E024), its enhancement of the absent optional peer's `behavior` skipped silently (no
+    // I004): what is left is the fake's unreferenced-invariant rule, reported qualified.
+    let codes: Vec<&str> = pairs.iter().map(|(code, _)| code.as_str()).collect();
+    assert_eq!(codes, ["test.governance/W003"], "{pairs:?}");
+    assert!(pairs[0].1.contains("'orphan_rule'"), "{pairs:?}");
 }
 
 #[specforge_test_macros::test(requirement = "FEATURE-037")]

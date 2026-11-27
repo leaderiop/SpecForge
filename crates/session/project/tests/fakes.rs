@@ -5,7 +5,8 @@
 use specforge_extension_sdk::prelude::*;
 use specforge_wasm::testing::InProcessRuntime;
 
-/// Rules a project keeps: `invariant` and `constraint`, and a rule naming an invariant nothing references.
+/// Rules a project keeps: `invariant` and `constraint`, and a rule naming an invariant nothing references. Like
+/// the retired governance blob, it reaches past itself: it enhances [`DESIGN`]'s `behavior`, an optional peer.
 pub const GOVERNANCE: &str = "@test/governance";
 /// Formal kinds (`property`, `process`, `protocol`) and the fields it adds to the other two fakes' kinds.
 pub const FORMAL: &str = "@test/formal";
@@ -102,6 +103,12 @@ fn cycle(
 fn governance() -> ContributionsBuilder {
     let levels = Vocabulary::new(&["critical", "high", "medium", "low"]);
     let mut c = ContributionsBuilder::new(ExtensionMeta::new(GOVERNANCE, "1.0.0"));
+    c.optional_peer(DESIGN, "^1.0");
+    c.enhance("behavior", |e| {
+        e.field("waiver", |f| {
+            f.field_type(FieldType::String);
+        });
+    });
     c.kind("invariant", |k| {
         k.field("guarantee", |f| {
             f.field_type(FieldType::String).required().normative();

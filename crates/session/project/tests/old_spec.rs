@@ -3,11 +3,28 @@
 
 use std::path::{Path, PathBuf};
 
-/// The root literal, quote-terminated, split so this file never holds it.
-const ROOT_LITERAL: &str = concat!("\"fixtures/", "old-spec\"");
+/// The root's directory name: any spelling of a path into it (`"fixtures/old-spec/spec"`,
+/// `join("fixtures").join("old-spec")`, a `format!`) holds it.
+const ROOT_NAME: &str = "old-spec";
 
-/// The one source that names the root: the parser's corpus list, a text reader.
-const CORPUS_LIST: &str = "crates/kernel/parser/src/testing.rs";
+/// The sources that name the root, each a text reader or a path table: a new one is added here on purpose.
+const TEXT_READERS: &[&str] = &[
+    // The parser's corpus list, and the corpus suites over it.
+    "crates/kernel/parser/src/testing.rs",
+    "crates/kernel/parser/src/expr/tests.rs",
+    "crates/kernel/parser/tests/lex.rs",
+    "crates/kernel/tree-sitter/tests/recovery.rs",
+    "crates/app/ops/src/authoring/format/edits.rs",
+    // The LSP token agreement (structural view, no extension, ADR 0394 D3).
+    "crates/surfaces/lsp/tests/main.rs",
+    // The scopes test parses the corpus over a fake registry.
+    "crates/session/project/tests/scopes.rs",
+    // This guard.
+    "crates/session/project/tests/old_spec.rs",
+    // The gate's read-from-outside table and its test.
+    "gate/src/checks.rs",
+    "gate/src/checks/tests.rs",
+];
 
 /// Every `.rs` file under `dir`, skipping `target` and hidden directories.
 fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
@@ -45,8 +62,8 @@ fn old_spec_is_text_only() {
     assert!(files.len() > 1_000, "found only {} .rs files", files.len());
     let offenders: Vec<String> = files
         .iter()
-        .filter(|path| !path.ends_with(CORPUS_LIST))
-        .filter(|path| std::fs::read_to_string(path).is_ok_and(|text| text.contains(ROOT_LITERAL)))
+        .filter(|path| !TEXT_READERS.iter().any(|reader| path.ends_with(reader)))
+        .filter(|path| std::fs::read_to_string(path).is_ok_and(|text| text.contains(ROOT_NAME)))
         .map(|path| {
             path.strip_prefix(root)
                 .unwrap_or(path)
@@ -56,7 +73,7 @@ fn old_spec_is_text_only() {
         .collect();
     assert!(
         offenders.is_empty(),
-        "{ROOT_LITERAL} names old-spec's root, which only the parser's corpus list reads as text (ADR 0394 D3): \
-         {offenders:?}"
+        "these name {ROOT_NAME}, which only the listed text readers read (ADR 0394 D3); a test that compiles it \
+         climbs to the repository's specforge.json: {offenders:?}"
     );
 }

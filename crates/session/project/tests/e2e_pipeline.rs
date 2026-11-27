@@ -564,13 +564,15 @@ milestone m1 "Milestone One" {
 module mod1 "Module One" {
     features [f1]
 }
+
+feature f_orphan "Orphan" { status proposed }
 "#,
     );
 
     let ctx = dir.compile();
     let diagnostics = ctx.diagnostics();
 
-    // All 3 entities should be in the graph
+    // The named entities are in the graph
     assert!(ctx.graph().node("f1").is_some());
     assert!(ctx.graph().node("m1").is_some());
     assert!(ctx.graph().node("mod1").is_some());
@@ -579,15 +581,16 @@ module mod1 "Module One" {
     let edges = ctx.graph().edges_from("m1");
     assert!(!edges.is_empty(), "milestone m1 should have edges to f1");
 
-    // f1 is referenced by m1 and mod1, so the fake's W041 (orphan feature) should NOT fire
-    let w041_diags: Vec<_> = diagnostics
+    // The fake's W041 (orphan feature) names f_orphan, and not f1, which m1 and mod1 reference
+    let w041: Vec<&str> = diagnostics
         .iter()
-        .filter(|d| d.code == "test.planning/W041" && d.message.contains("f1"))
+        .filter(|d| d.code == "test.planning/W041")
+        .map(|d| d.message.as_str())
         .collect();
-    assert!(
-        w041_diags.is_empty(),
-        "f1 is referenced, should not be orphan: {:?}",
-        w041_diags
+    assert_eq!(
+        w041,
+        ["feature 'f_orphan' has no incoming edges"],
+        "{diagnostics:?}"
     );
 }
 

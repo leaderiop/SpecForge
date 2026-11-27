@@ -5,18 +5,19 @@ use specforge_component::committed::{key_of, pinned_builtin_declarations};
 use specforge_protocol_types::ExtensionDeclaration;
 use specforge_registry::CandidateVocabulary;
 
-/// The builtins the declaration rules below hold for (ADR 0373 D7): the surviving set but `@gsd/core` and
-/// `@gsd/import`, the nineteen builtins it shared with the retired `@specforge/*` starter set (ADR 0394).
-/// `@gsd/core` scopes its kinds (ADR 0370), declares settings, members and baselines by design.
-fn shared_names() -> Vec<&'static str> {
-    let names: Vec<&str> = Family::Gsd
-        .names()
-        .iter()
-        .copied()
-        .filter(|name| !["@gsd/core", "@gsd/import"].contains(name))
-        .collect();
-    assert_eq!(names.len(), 19, "{names:?}");
-    names
+/// The builtins the declaration rules below hold for (ADR 0373 D7): the surviving builtins other than the two that
+/// scope kinds or declare settings by design, `@gsd/core` (ADR 0370: settings, members and baselines) and
+/// `@gsd/import`. The rules' own floors guard against the set collapsing.
+fn shared_names() -> &'static [&'static str] {
+    static NAMES: std::sync::OnceLock<Vec<&'static str>> = std::sync::OnceLock::new();
+    NAMES.get_or_init(|| {
+        Family::Gsd
+            .names()
+            .iter()
+            .copied()
+            .filter(|name| !["@gsd/core", "@gsd/import"].contains(name))
+            .collect()
+    })
 }
 
 /// The pinned declarations of the shared builtins.

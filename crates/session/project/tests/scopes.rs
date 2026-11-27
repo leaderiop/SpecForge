@@ -2,31 +2,26 @@
 
 use std::collections::{HashMap, HashSet};
 
-use specforge_component::builtins::Family;
-use specforge_component::committed::pinned_builtin_declarations;
 use specforge_graph::{GraphBuild, written_tokens};
 use specforge_parser::{SpecFile, parse};
 use specforge_project::testing::Assembled;
 use specforge_test_macros::test as specforge_test;
 
-/// The surviving set's pinned registries (a registry is built from one set of builtins, ADR 0369 D3) without
-/// the builtins that declare a scoped kind, so no kind is scoped; no blob loads, and the corpus is parsed, never
-/// loaded as a project.
+/// A registry declaring the corpus's most-referenced old kinds, unscoped: `behavior` lists its `invariants` and
+/// `features`, so the frozen pre-swap spec (ADR 0394 D3) writes several hundred references it reads. No blob loads,
+/// and the corpus is parsed, never loaded as a project.
 fn builtins() -> Assembled {
-    let surviving = Family::Gsd.names();
-    Assembled::over(specforge_registry::build_registries(
-        pinned_builtin_declarations()
-            .unwrap()
-            .into_iter()
-            .filter(|declaration| surviving.contains(&declaration.name()))
-            .filter(|declaration| {
-                declaration
-                    .entities
-                    .iter()
-                    .all(|kind| kind.scoped_by.is_none())
-            })
-            .collect(),
-    ))
+    use serde_json::json;
+    let behavior = json!({"name": "behavior", "keyword": "behavior", "fields": [
+        field("invariants", "reference_list", Some("invariant")),
+        field("features", "reference_list", Some("feature")),
+    ]});
+    let leaf = |name: &str| json!({"name": name, "keyword": name});
+    Assembled::over(specforge_registry::build_registries(vec![declaring(&[
+        behavior,
+        leaf("invariant"),
+        leaf("feature"),
+    ])]))
 }
 
 /// The E002 and W060 (code, id) a flat `(kind, id)` / `id` rule gives `files` in path order: the rule as it was
@@ -60,8 +55,8 @@ fn flat_rule(files: &[SpecFile]) -> Vec<(&'static str, String)> {
     out
 }
 
-/// Check one project's files: ids, edges, rooted values and the duplicate diagnostics.
-fn check(project: &Assembled, files: Vec<SpecFile>) {
+/// Check one project's files: ids, edges and the duplicate diagnostics; the number of edges checked.
+fn check(project: &Assembled, files: Vec<SpecFile>) -> usize {
     let mut files = files;
     files.sort_by_key(|f| f.path.to_string());
     let expected = flat_rule(&files);
@@ -113,6 +108,7 @@ fn check(project: &Assembled, files: Vec<SpecFile>) {
         .map(|(c, id)| (c.to_string(), id))
         .collect();
     assert_eq!(got, expected);
+    graph.edges().len()
 }
 
 #[specforge_test(requirement = "FEATURE-124")]
@@ -138,7 +134,11 @@ fn an_unscoped_project_keeps_each_id_its_name_and_each_edge_its_written_text() {
             .push(file.clone());
         check(&project, vec![file]);
     }
-    check(&project, specs.remove(&true).unwrap());
+    let edges = check(&project, specs.remove(&true).unwrap());
+    assert!(
+        edges > 1000,
+        "the frozen spec wrote {edges} references the registry reads: the edge half checks too little"
+    );
 }
 
 // -- K2 pins: a name is unique within its scope; each is ignored until the ticket that fixes it ------------------
