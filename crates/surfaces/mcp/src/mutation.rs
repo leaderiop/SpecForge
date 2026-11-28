@@ -669,7 +669,7 @@ mod tests {
                 .is_none()
         );
 
-        let w001 = Diagnostic::untyped("W001", Severity::Warning, "careful");
+        let w061 = Diagnostic::untyped("W061", Severity::Warning, "careful");
         let schema = output_schema::<FreshProbe>();
         let outcome = finished(
             "specforge.rename",
@@ -679,14 +679,14 @@ mod tests {
                 FreshProbe { name: "x".into() },
                 Written::of(Writes::from_iter(["/p/a.spec"])),
             )),
-            Some(vec![w001.clone()].into()),
+            Some(vec![w061.clone()].into()),
             &mut EventLog::new(),
         );
         let sent = payload(&outcome);
         assert_eq!(
             sent["diagnostics"],
             serde_json::to_value(specforge_common::diagnostics_json(
-                &[w001],
+                &[w061],
                 &specforge_common::Codebook::default()
             ))
             .unwrap()

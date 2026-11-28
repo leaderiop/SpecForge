@@ -63,20 +63,25 @@ fn server_with_unordered_file() -> Served {
         .serve(&[TestExtension::software()])
 }
 
-/// A server serving a project of `files` with `@specforge/software`,
-/// compiled from disk: spans come from the parser.
+/// A server serving a project of `files` with `@gsd/core` and its required
+/// peer, compiled from disk: spans come from the parser.
 fn served(files: &[(&str, &str)]) -> Served {
     files
         .iter()
         .fold(
-            TestProject::new().enabling(&["@specforge/software", "@specforge/governance"]),
+            TestProject::new().enabling(&["@specforge/checks", "@gsd/core"]),
             |project, (file, text)| project.file(file, text),
         )
         .serve_components()
 }
 
-const LIMIT: &str = "invariant session_limit \"Limit\" {\n  guarantee \"x\"\n}\n";
-const LOGIN: &str = "behavior login \"Login\" {\n  invariants [session_limit]\n}\n";
+/// Requirement `SESSION-01`, its name on line 1 from column 13.
+const LIMIT: &str =
+    "requirement SESSION-01 \"Limit\" {\n  text \"x\"\n  category \"Auth\"\n  tier v2\n}\n";
+/// Phase `v1.0/01` lists `SESSION-01` (line 2, column 17) in milestone `v1.0` (line 3, column 13); it has no
+/// `success_criteria`, so it carries E006.
+const LOGIN: &str = "phase 01 \"Login\" {\n  requirements [SESSION-01]\n  milestone v1.0\n  slug \"login\"\n  \
+                     goal \"Users log in\"\n}\n\nmilestone v1.0 \"One\" {\n}\n";
 
 /// The result of `tool` with `args`, parsed.
 fn result(server: &mut McpServer, tool: &str, args: Value) -> Value {
@@ -256,7 +261,7 @@ fn inspect_diagnostics_are_the_entitys_own() {
     let mut server = project()
         .file("tasks.spec", &tasks)
         .serve(&[TestExtension::software()
-            .reporting(PassDiagnostic::warning("W003", "a finding").with_span(at(30, 34)))
+            .reporting(PassDiagnostic::warning("W099", "a finding").with_span(at(30, 34)))
             .reporting(PassDiagnostic::warning("W100", "a finding").with_span(at(21, 21)))
             .reporting(PassDiagnostic::warning("W101", "a finding").with_entity("task"))
             .reporting(
@@ -275,7 +280,7 @@ fn inspect_diagnostics_are_the_entitys_own() {
     assert_eq!(codes(&mut server, "task"), vec!["W100", "W101"]);
     assert_eq!(
         codes(&mut server, "task_id_uniqueness"),
-        vec!["W003", "W102"]
+        vec!["W099", "W102"]
     );
 }
 
@@ -329,22 +334,22 @@ fn find_definition_returns_location() {
     let parsed = result(
         &mut server,
         "specforge.find_definition",
-        json!({"entity_id": "session_limit"}),
+        json!({"entity_id": "SESSION-01"}),
     );
     // The position is the entity's name, where a cursor goes.
-    assert_eq!(parsed["entity_id"], "session_limit");
+    assert_eq!(parsed["entity_id"], "SESSION-01");
     assert_eq!(parsed["file_path"], "limit.spec");
     assert_eq!(
         (&parsed["line"], &parsed["column"]),
-        (&json!(1), &json!(11))
+        (&json!(1), &json!(13))
     );
     assert_eq!(
         parsed["name_span"],
-        json!({"file": "limit.spec", "start_line": 1, "start_col": 11, "end_line": 1, "end_col": 24})
+        json!({"file": "limit.spec", "start_line": 1, "start_col": 13, "end_line": 1, "end_col": 23})
     );
     assert_eq!(
         parsed["source_span"],
-        json!({"file": "limit.spec", "start_line": 1, "start_col": 1, "end_line": 3, "end_col": 2})
+        json!({"file": "limit.spec", "start_line": 1, "start_col": 1, "end_line": 5, "end_col": 2})
     );
     assert_eq!(parsed["precision"], "token");
 
@@ -397,19 +402,19 @@ fn find_references_returns_refs() {
     let parsed = result(
         &mut server,
         "specforge.find_references",
-        json!({"entity_id": "session_limit"}),
+        json!({"entity_id": "SESSION-01"}),
     );
-    assert_eq!(parsed["entity_id"], "session_limit");
+    assert_eq!(parsed["entity_id"], "SESSION-01");
     // One location per occurrence: the token as written, its field.
     assert_eq!(
         parsed["locations"],
         json!([{
-            "referencing_entity_id": "login",
-            "referenced_entity_id": "session_limit",
-            "field": "invariants",
+            "referencing_entity_id": "v1.0/01",
+            "referenced_entity_id": "SESSION-01",
+            "field": "requirements",
             "role": "reference",
             "precision": "token",
-            "source_span": {"file": "login.spec", "start_line": 2, "start_col": 15, "end_line": 2, "end_col": 28}
+            "source_span": {"file": "login.spec", "start_line": 2, "start_col": 17, "end_line": 2, "end_col": 27}
         }])
     );
 }
@@ -437,29 +442,33 @@ fn find_references_direction_and_declaration() {
             .collect()
     };
     assert_eq!(
-        spans(json!({"entity_id": "session_limit", "include_declaration": true})),
+        spans(json!({"entity_id": "SESSION-01", "include_declaration": true})),
         [
-            "limit.spec 1:11 declaration session_limit",
-            "login.spec 2:15 reference login"
+            "limit.spec 1:13 declaration SESSION-01",
+            "login.spec 2:17 reference v1.0/01"
         ]
     );
-    // Incoming is the default: nothing references login.
-    assert!(spans(json!({"entity_id": "login"})).is_empty());
+    // Incoming is the default: nothing references the phase.
+    assert!(spans(json!({"entity_id": "v1.0/01"})).is_empty());
     assert_eq!(
-        spans(json!({"entity_id": "login", "direction": "outgoing"})),
-        ["login.spec 2:15 reference login"]
+        spans(json!({"entity_id": "v1.0/01", "direction": "outgoing"})),
+        [
+            "login.spec 2:17 reference v1.0/01",
+            "login.spec 3:13 reference v1.0/01"
+        ]
     );
     assert_eq!(
-        spans(json!({"entity_id": "login", "direction": "both", "include_declaration": true})),
+        spans(json!({"entity_id": "v1.0/01", "direction": "both", "include_declaration": true})),
         [
-            "login.spec 1:10 declaration login",
-            "login.spec 2:15 reference login"
+            "login.spec 1:7 declaration v1.0/01",
+            "login.spec 2:17 reference v1.0/01",
+            "login.spec 3:13 reference v1.0/01"
         ]
     );
     let resp = call_tool(
         &mut server,
         "specforge.find_references",
-        json!({"entity_id": "login", "direction": "sideways"}),
+        json!({"entity_id": "v1.0/01", "direction": "sideways"}),
     );
     assert_eq!(resp["result"]["isError"], true, "{resp}");
     assert!(tool_text(&resp).contains("direction"), "{resp}");
@@ -551,10 +560,12 @@ fn outline_sorted_by_line() {
 
 // --- specforge.suggest_fixes ---
 
-/// `nav`: logout names `sesion_limit`, which no entity declares and is
-/// close to `session_limit`.
-const NAV_LOGIN: &str = "behavior login \"Login\" {\n  invariants [session_limit]\n}\n\n\
-                         behavior logout \"Logout\" {\n  invariants [sesion_limit]\n}\n";
+/// [`LOGIN`] and the logout phase `v1.0/02` (lines 11-16), which lists `SESION-01` (line 12, column 17), which no
+/// entity declares and is close to `SESSION-01`.
+const NAV_LOGIN: &str = "phase 01 \"Login\" {\n  requirements [SESSION-01]\n  milestone v1.0\n  slug \"login\"\n  \
+                         goal \"Users log in\"\n}\n\nmilestone v1.0 \"One\" {\n}\n\n\
+                         phase 02 \"Logout\" {\n  requirements [SESION-01]\n  milestone v1.0\n  slug \"logout\"\n  \
+                         goal \"Users log out\"\n}\n";
 
 /// The fixes `args` asks for, as `"title kind code | file L:C-L:C new_text…"`.
 fn fixes(server: &mut McpServer, args: Value) -> Vec<String> {
@@ -593,8 +604,7 @@ fn fixes(server: &mut McpServer, args: Value) -> Vec<String> {
 }
 
 const REPLACE: &str =
-    "Replace with 'session_limit' quickfix E003 | login.spec 6:15-6:27 \"session_limit\"";
-const CREATE: &str = "Create invariant stub for sesion_limit refactor E003 | login.spec 8:1-8:1 \"\\ninvariant sesion_limit \\\"sesion_limit\\\" {\\n  guarantee \\\"TODO\\\"\\n}\\n\"";
+    "Replace with 'SESSION-01' quickfix E003 | login.spec 12:17-12:26 \"SESSION-01\"";
 
 // B:provide_mcp_suggest_fixes_tool — verify unit "returns suggestions from diagnostics"
 #[specforge_test(requirement = "FEATURE-069")]
@@ -602,8 +612,8 @@ fn suggest_fixes_returns_suggestions() {
     let mut server = served(&[("limit.spec", LIMIT), ("login.spec", NAV_LOGIN)]);
     // Each fix carries the edits that apply it.
     assert_eq!(
-        fixes(&mut server, json!({"entity_id": "logout"})),
-        [CREATE, REPLACE]
+        fixes(&mut server, json!({"entity_id": "v1.0/02"})),
+        [REPLACE]
     );
 }
 
@@ -613,13 +623,26 @@ fn suggest_fixes_for_a_clean_entity_is_empty() {
     let inspected = result(
         &mut server,
         "specforge.inspect",
-        json!({"entity_id": "session_limit"}),
+        json!({"entity_id": "SESSION-01"}),
     );
     assert_eq!(inspected["diagnostics"], json!([]), "{inspected}");
-    assert!(fixes(&mut server, json!({"entity_id": "session_limit"})).is_empty());
-    // A diagnostic whose data names no fix offers none: login's W006 and
-    // E006 have suggestion text, not edits.
-    assert!(fixes(&mut server, json!({"entity_id": "login"})).is_empty());
+    assert!(fixes(&mut server, json!({"entity_id": "SESSION-01"})).is_empty());
+    // A diagnostic whose data names no fix offers none: the login phase's E006 (no `success_criteria`) has
+    // suggestion text, not edits.
+    let login = result(
+        &mut server,
+        "specforge.inspect",
+        json!({"entity_id": "v1.0/01"}),
+    );
+    assert!(
+        login["diagnostics"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|d| d["code"] == "E006"),
+        "{login}"
+    );
+    assert!(fixes(&mut server, json!({"entity_id": "v1.0/01"})).is_empty());
 }
 
 #[specforge_test(requirement = "FEATURE-069")]
@@ -627,9 +650,9 @@ fn suggest_fixes_diagnostic_code_filter() {
     let mut server = served(&[("limit.spec", LIMIT), ("login.spec", NAV_LOGIN)]);
     assert_eq!(
         fixes(&mut server, json!({"diagnostic_code": "E003"})),
-        [CREATE, REPLACE]
+        [REPLACE]
     );
-    assert!(fixes(&mut server, json!({"diagnostic_code": "W006"})).is_empty());
+    assert!(fixes(&mut server, json!({"diagnostic_code": "E006"})).is_empty());
 }
 
 #[test]
@@ -637,10 +660,10 @@ fn suggest_fixes_entity_and_file_filters() {
     let mut server = served(&[("limit.spec", LIMIT), ("login.spec", NAV_LOGIN)]);
     assert_eq!(
         fixes(&mut server, json!({"file_path": "login.spec"})),
-        [CREATE, REPLACE]
+        [REPLACE]
     );
     assert!(fixes(&mut server, json!({"file_path": "limit.spec"})).is_empty());
-    assert!(fixes(&mut server, json!({"entity_id": "login"})).is_empty());
+    assert!(fixes(&mut server, json!({"entity_id": "v1.0/01"})).is_empty());
     let resp = call_tool(
         &mut server,
         "specforge.suggest_fixes",
