@@ -128,8 +128,7 @@ fn project_with_greet_installed(proj: &TestProject) {
     );
 }
 
-/// The project with a phase listing a requirement nobody declares: `check`
-/// reports E003.
+/// The project with a phase listing a requirement nobody declares: `check` reports E003.
 fn project_with_unresolved_reference(proj: &TestProject) {
     project_with_phase(proj, "missing");
 }
@@ -649,8 +648,7 @@ fn graph_resource_under_a_budget_is_the_budgeted_export() {
 
 // ── listings: one list per surface pair ────────────────────────────────────
 
-/// The CLI's `<command> --format json` and the MCP `tool`'s answer on the
-/// same project.
+/// The CLI's `<command> --format json` and the MCP `tool`'s answer on the same project.
 fn both_listings(project: &TestProject, command: &str, tool: &str) -> (Value, Value) {
     let out = cli(project).run(&[command, "--format", "json"]);
     assert_eq!(out.code, 0, "{}{}", out.stdout, out.stderr);
@@ -761,8 +759,7 @@ fn analyze_project(proj: &TestProject) {
     proj.write("spec/a.spec", "milestone widget \"Widget\" {\n}\n");
 }
 
-/// A test report proving `widget` and, when `orphan` is set, naming an
-/// entity the project does not have.
+/// A test report naming `widget` and, when `orphan` is set, an entity the project does not have.
 fn analyze_report(root: &Path, orphan: Option<&str>) -> String {
     let mut results = json!({"widget": {"tests": [{"name": "w", "status": "passed"}]}});
     if let Some(id) = orphan {
@@ -843,11 +840,14 @@ fn analyze_payload_is_equal_on_both_surfaces_under_strict() {
     cli(&dir).run(&["add", "./ext/greet.wasm"]).exits(0);
     let report = analyze_report(dir.root(), None);
 
+    let (lax, ..) = cli_analyze(&dir, &["--test-results", &report]);
     let (code, cli_payload, _) = cli_analyze(&dir, &["--strict", "--test-results", &report]);
     let (_, mcp_payload) = mcp_analyze(dir.root(), json!({"strict": true, "test_results": report}));
 
-    assert_eq!(code, Some(1), "strict must promote the warning");
+    assert_eq!((lax, code), (Some(0), Some(1)), "lax, then strict");
     assert_eq!(cli_payload["ok"], false);
+    let passes = cli_payload["passes"].to_string();
+    assert_eq!(passes.matches(r#""W150""#).count(), 1, "{passes}");
     assert_same_analyze_payload(&cli_payload, &mcp_payload);
 }
 

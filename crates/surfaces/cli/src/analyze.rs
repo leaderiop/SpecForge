@@ -202,6 +202,9 @@ fn summary_lines(value: &serde_json::Value, prefix: &str, out: &mut Vec<String>)
 }
 
 #[cfg(test)]
+mod solve;
+
+#[cfg(test)]
 mod summary_tests {
     use super::{Args, ReportSource, Z3, summary_lines};
     use crate::outcome::OutputFormat;

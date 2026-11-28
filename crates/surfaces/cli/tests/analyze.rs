@@ -85,28 +85,32 @@ fn analyze_colours_findings_only_when_asked() {
     assert_eq!(stdout(Some("1"), Some("1")), plain);
 }
 
-// The host never promotes a stray test record (W097), so the prove pass's
-// W098, which it adds whenever z3 does not run, carries the strict rule.
-#[cfg(unix)]
+// The greet guest's pass reports G900, no local code, which the host reports as a W150 warning of
+// the pass: the one warning, which --strict promotes. It needs no PATH trick, so it runs everywhere.
 #[test]
-fn analyze_strict_promotes_the_prove_warning() {
-    let dir = gsd_project();
-    let absent = crate::toolchain::z3_absent();
-    // Without --strict: W098 is a warning, exit 0.
-    let (prove, code) = prove_report(&dir, &absent, &[]);
-    assert!(
-        prove["findings"]
+fn analyze_strict_promotes_a_pass_warning() {
+    let dir = greet_project();
+    let severities = |doc: &Value| -> Vec<(String, String)> {
+        doc["passes"]
             .as_array()
             .unwrap()
             .iter()
-            .any(|f| f["code"] == "W098"),
-        "{prove}"
+            .flat_map(|p| p["findings"].as_array().unwrap())
+            .filter(|f| f["severity"] != "Info")
+            .map(|f| (f["code"].to_string(), f["severity"].to_string()))
+            .collect()
+    };
+    let (doc, code) = json_body(&dir, &[]);
+    assert_eq!(code, 0, "warning alone must not fail: {doc}");
+    assert_eq!(
+        severities(&doc),
+        [(r#""W150""#.to_string(), r#""Warning""#.to_string())],
+        "{doc}"
     );
-    assert_eq!(code, Some(0), "warning alone must not fail: {prove}");
 
-    // With --strict: the warning promotes to an error.
-    let (_, code) = prove_report(&dir, &absent, &["--strict"]);
-    assert_eq!(code, Some(1), "--strict must promote W098: {code:?}");
+    let (doc, code) = json_body(&dir, &["--strict"]);
+    assert_eq!(code, 1, "--strict must promote W150: {doc}");
+    assert_eq!(doc["ok"], false, "{doc}");
 }
 
 // A refusal runs no pass: an unknown name exits 2 and lists the passes there are.
@@ -184,7 +188,9 @@ fn the_cli_runs_a_pass_an_extension_declares() {
 }
 
 /// One milestone, one phase with two success criteria (no gsd/W103) holding the one requirement
-/// (no gsd/E101). It declares no bound: the z3 tests only need the prove pass to probe the solver.
+/// (no gsd/E101). It declares no bound: the z3 tests only need the prove pass to probe the solver. No
+/// surviving builtin declares a bound, so a solve itself (E046, `--prove-timeout`) runs in process over a
+/// fake's bounds (`src/analyze/solve.rs`).
 fn gsd_project() -> TestProject {
     TestProject::new()
         .raw_config(r#"{"extensions": ["@specforge/checks", "@gsd/core"]}"#)
