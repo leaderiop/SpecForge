@@ -527,6 +527,7 @@ fn new_given_one_value_field_twice_is_refused() {
 #[specforge_test(requirement = "FEATURE-131")]
 fn new_of_an_unknown_kind_is_refused_as_unknown_kind() {
     let project = todo();
+    let before = project.read("spec/project.spec");
     let run = sf(
         &project,
         &[
@@ -546,6 +547,11 @@ fn new_of_an_unknown_kind_is_refused_as_unknown_kind() {
         run.stderr.contains("did you mean 'requirement'?"),
         "{}",
         run.stderr
+    );
+    assert_eq!(
+        project.read("spec/project.spec"),
+        before,
+        "a refused new writes nothing"
     );
 }
 
