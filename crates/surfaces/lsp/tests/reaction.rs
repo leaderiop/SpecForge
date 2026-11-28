@@ -136,7 +136,7 @@ fn a_workspace_root_in_a_spec_root_holding_specforge_spec_opens_the_project_arou
         ("spec/specforge.spec", "spec \"p\" {}\n"),
         ("spec/a.spec", "behavior alpha \"Alpha\" {}\n"),
     ])
-    .extension("@specforge/software", |c| {
+    .extension("@test/ext", |c| {
         c.kind("behavior", |_| {});
     })
     .open_in("spec", &[]);
@@ -197,7 +197,7 @@ fn a_workspace_with_no_root_is_done_at_once() {
 // B:lsp_initialize — verify contract "requires/ensures consistency for LSP initialization"
 #[spec(requirement = "FEATURE-062")]
 fn lsp_initialize_contract() {
-    let extensions = ["@specforge/software", "@specforge/testing"];
+    let extensions = ["@code/core", "@specforge/checks"];
     let capabilities = initialize_result().capabilities;
 
     // incremental_sync_advertised: TextDocumentSyncKind::INCREMENTAL.
@@ -226,8 +226,8 @@ fn lsp_initialize_contract() {
     // server announces how many extensions and entity kinds it loaded.
     let build = registries_for(&extensions);
     let kinds = build.kinds();
-    assert!(kinds.len() >= 4, "software alone declares four kinds");
-    let mut served = Served::at(project_with(&extensions)).open(&[]);
+    assert!(!kinds.is_empty(), "@code/core declares kinds");
+    let served = Served::at(project_with(&extensions)).open(&[]);
     assert!(
         logs(served.opening()).contains(&format!(
             "specforge-lsp: loaded 2 extension(s), {} entity kind(s)",
@@ -238,8 +238,15 @@ fn lsp_initialize_contract() {
     );
 
     // capabilities_reflect_extensions: nothing domain-specific is hardcoded (the legend is
-    // exactly the standard list), and the advertised legend carries what the loaded extension
-    // declares: @specforge/software gives `port` IDs the `interface` token.
+    // exactly the standard list), and the advertised legend carries what a loaded extension
+    // declares: a `port` kind declaring `interface` gives its IDs that token.
+    let mut served = Served::new(&[])
+        .extension("@test/ext", |c| {
+            c.kind("port", |k| {
+                k.semantic_token("interface");
+            });
+        })
+        .open(&[]);
     let uri = Url::parse("file:///buffer/repo.spec").unwrap();
     served.open_document(&uri, "port repo \"Repo\" {\n}\n");
     let Some(SemanticTokensResult::Tokens(tokens)) =
@@ -331,19 +338,14 @@ fn validator_warnings_are_published() {
 /// line 1 of the document last edited.
 #[spec(requirement = "FEATURE-059")]
 fn a_diagnostic_about_entities_is_published_at_its_block() {
-    let dir = tempfile::TempDir::new().unwrap();
-    std::fs::write(
-        dir.path().join("specforge.json"),
-        r#"{"name":"c","extensions":["@specforge/software","@specforge/governance"]}"#,
-    )
-    .unwrap();
-    let cycle_text = "behavior alpha \"A\" {\n  depends_on [beta]\n}\nbehavior beta \"B\" {\n  depends_on [alpha]\n}\n";
+    let dir = project_with(&["@specforge/checks", "@gsd/core"]);
+    let cycle_text = "phase 01 \"A\" {\n  milestone v1.0\n  depends_on [02]\n}\nphase 02 \"B\" {\n  milestone v1.0\n  depends_on [01]\n}\n";
     std::fs::write(dir.path().join("cycle.spec"), cycle_text).unwrap();
-    std::fs::write(dir.path().join("other.spec"), "behavior gamma \"G\" {\n}\n").unwrap();
+    std::fs::write(dir.path().join("other.spec"), "milestone v1.0 \"G\" {\n}\n").unwrap();
     let mut served = Served::at(dir).open(&[]);
     // Edit the other document: the cycle is still published on its own.
     let other = served.uri("other.spec");
-    served.open_document(&other, "behavior gamma \"G\" {\n}\n");
+    served.open_document(&other, "milestone v1.0 \"G\" {\n}\n");
 
     let cycle = served.uri("cycle.spec");
     let sent = served.sent();
@@ -355,15 +357,11 @@ fn a_diagnostic_about_entities_is_published_at_its_block() {
     let range = |r: &tower_lsp::lsp_types::Range| {
         (r.start.line, r.start.character, r.end.line, r.end.character)
     };
-    assert_eq!(range(&w061.range), (0, 0, 2, 1), "alpha's block: {w061:?}");
+    assert_eq!(range(&w061.range), (0, 0, 3, 1), "01's block: {w061:?}");
     let related = w061.related_information.as_ref().expect("the others");
     assert_eq!(related.len(), 1, "{w061:?}");
     assert_eq!(related[0].location.uri, cycle);
-    assert_eq!(
-        range(&related[0].location.range),
-        (3, 9, 3, 13),
-        "beta's name"
-    );
+    assert_eq!(range(&related[0].location.range), (4, 6, 4, 8), "02's name");
 }
 
 /// The session's W061 has no span and does not change when only its entities move (ADR 0074 D6),
@@ -371,15 +369,10 @@ fn a_diagnostic_about_entities_is_published_at_its_block() {
 /// diagnostics delta, so it publishes every file each time.
 #[spec(requirement = "FEATURE-059")]
 fn a_spanless_diagnostic_follows_its_entity() {
-    let dir = tempfile::TempDir::new().unwrap();
-    std::fs::write(
-        dir.path().join("specforge.json"),
-        r#"{"name":"c","extensions":["@specforge/software","@specforge/governance"]}"#,
-    )
-    .unwrap();
-    let cycle_text = "behavior alpha \"A\" {\n  depends_on [beta]\n}\nbehavior beta \"B\" {\n  depends_on [alpha]\n}\n";
+    let dir = project_with(&["@specforge/checks", "@gsd/core"]);
+    let cycle_text = "phase 01 \"A\" {\n  milestone v1.0\n  depends_on [02]\n}\nphase 02 \"B\" {\n  milestone v1.0\n  depends_on [01]\n}\n";
     std::fs::write(dir.path().join("cycle.spec"), cycle_text).unwrap();
-    std::fs::write(dir.path().join("other.spec"), "behavior gamma \"G\" {\n}\n").unwrap();
+    std::fs::write(dir.path().join("other.spec"), "milestone v1.0 \"G\" {\n}\n").unwrap();
     let mut served = Served::at(dir).open(&[]);
     let cycle = served.uri("cycle.spec");
     served.open_document(&cycle, cycle_text);
@@ -394,16 +387,12 @@ fn a_spanless_diagnostic_follows_its_entity() {
     let range = |r: &tower_lsp::lsp_types::Range| {
         (r.start.line, r.start.character, r.end.line, r.end.character)
     };
-    assert_eq!(
-        range(&w061.range),
-        (2, 0, 4, 1),
-        "alpha's new block: {w061:?}"
-    );
+    assert_eq!(range(&w061.range), (2, 0, 5, 1), "01's new block: {w061:?}");
     let related = w061.related_information.as_ref().expect("the others");
     assert_eq!(
         range(&related[0].location.range),
-        (5, 9, 5, 13),
-        "beta's new name"
+        (6, 6, 6, 8),
+        "02's new name"
     );
 }
 
@@ -631,15 +620,15 @@ fn a_closed_document_is_not_answered_for() {
 
 #[spec(requirement = "INVARIANT-059")]
 fn removing_every_extension_clears_the_kinds() {
-    let dir = project_with(&["@specforge/software", "@specforge/governance"]);
+    let dir = project_with(&["@specforge/checks", "@gsd/core"]);
     std::fs::write(
         dir.path().join("main.spec"),
-        "behavior login \"Login\" {\n  contract \"logs in\"\n}\n",
+        "requirement AUTH-01 \"Login\" {\n  text \"logs in\"\n}\n",
     )
     .unwrap();
     let mut served = Served::at(dir).open(&["main.spec"]);
     let before = top_level_keywords(&served, "main.spec");
-    assert!(before.iter().any(|k| k == "behavior"), "{before:?}");
+    assert!(before.iter().any(|k| k == "requirement"), "{before:?}");
 
     // Every extension is removed from specforge.json.
     served.write(
@@ -656,14 +645,14 @@ fn removing_every_extension_clears_the_kinds() {
 
     let after = top_level_keywords(&served, "main.spec");
     assert!(
-        !after.iter().any(|k| k == "behavior"),
-        "software's kinds outlive its removal: {after:?}"
+        !after.iter().any(|k| k == "requirement"),
+        "@gsd/core's kinds outlive its removal: {after:?}"
     );
 }
 
 #[spec(requirement = "INVARIANT-059")]
 fn a_lock_change_reloads_the_environment() {
-    let dir = project_with(&["@specforge/software", "@acme/missing"]);
+    let dir = project_with(&["@code/core", "@acme/missing"]);
     std::fs::write(
         dir.path().join("main.spec"),
         "behavior alpha \"Alpha\" {}\n",
@@ -699,7 +688,7 @@ fn the_watchers_cover_the_environment_inputs() {
         "name": "test",
         "version": "0.1.0",
         "spec_root": "spec",
-        "extensions": ["@specforge/software", "@specforge/governance", "@acme/local=ext/local.wasm", "@acme/installed"],
+        "extensions": ["@code/core", "@gsd/core", "@specforge/checks", "@acme/local=ext/local.wasm", "@acme/installed"],
     });
     std::fs::write(dir.path().join("specforge.json"), config.to_string()).unwrap();
     std::fs::create_dir_all(dir.path().join("spec")).unwrap();
