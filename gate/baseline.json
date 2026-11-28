@@ -11,7 +11,7 @@
     "crates/pipeline/graph/tests/graph.rs": 1448,
     "crates/session/project/tests/compile.rs": 1105,
     "crates/session/project/tests/session.rs": 2837,
-    "crates/surfaces/cli/tests/analyze.rs": 1078,
+    "crates/surfaces/cli/tests/analyze.rs": 1043,
     "crates/surfaces/cli/tests/cli.rs": 1087,
     "crates/surfaces/cli/tests/extensions.rs": 2004,
     "crates/surfaces/cli/tests/format.rs": 920,

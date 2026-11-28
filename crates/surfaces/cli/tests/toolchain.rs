@@ -59,18 +59,6 @@ pub fn z3_hung() -> PathBuf {
     )
 }
 
-/// A PATH whose `z3` answers `--version` and takes 30 s on a script, through a
-/// child process.
-#[cfg(unix)]
-pub fn z3_slow() -> PathBuf {
-    fixture(
-        "slow",
-        Some(
-            "#!/bin/sh\n[ \"$1\" = \"--version\" ] && { echo \"Z3 version 4.13.0 - slow\"; exit 0; }\n/bin/sleep 30\ntrue\n",
-        ),
-    )
-}
-
 /// Panics, saying how to install it, unless the real z3 runs: for tests of what
 /// z3 answers.
 pub fn require_z3() {

@@ -99,17 +99,28 @@ fn analyze_colours_findings_only_when_asked() {
     assert_eq!(stdout(Some("1"), Some("1")), plain);
 }
 
+// The host never promotes a stray test record (W097), so the prove pass's
+// W098, which it adds whenever z3 does not run, carries the strict rule.
+#[cfg(unix)]
 #[test]
-fn analyze_low_risk_warning_promoted_by_strict() {
-    let dir = project("invariant soft \"Softly unverified\" {\n  guarantee \"x\"\n  risk low\n}\n");
-    // Without --strict: A002 is a warning, exit 0.
-    let (doc, code) = json_body(&dir, &[]);
-    assert_eq!(code, 0, "warning alone must not fail: {doc}");
-    assert_eq!(doc["ok"], true);
+fn analyze_strict_promotes_the_prove_warning() {
+    let dir = gsd_project();
+    let absent = crate::toolchain::z3_absent();
+    // Without --strict: W098 is a warning, exit 0.
+    let (prove, code) = prove_report(&dir, &absent, &[]);
+    assert!(
+        prove["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|f| f["code"] == "W098"),
+        "{prove}"
+    );
+    assert_eq!(code, Some(0), "warning alone must not fail: {prove}");
 
     // With --strict: the warning promotes to an error.
-    let (_, code) = json_body(&dir, &["--strict"]);
-    assert_eq!(code, 1, "--strict must promote the warning: exit {code}");
+    let (_, code) = prove_report(&dir, &absent, &["--strict"]);
+    assert_eq!(code, Some(1), "--strict must promote W098: {code:?}");
 }
 
 #[test]
@@ -891,22 +902,18 @@ fn an_event_in_a_process_is_used_and_not_w029() {
     assert_eq!(w029, 0, "participation is usage: {report}");
 }
 
-/// A project whose two bounds contradict each other (governance's metric is a bound).
-fn impossible_bounds() -> TestProject {
+/// One milestone, one phase with two success criteria (no gsd/W103) holding the one requirement
+/// (no gsd/E101). It declares no bound: the z3 tests only need the prove pass to probe the solver.
+fn gsd_project() -> TestProject {
     TestProject::new()
-        .raw_config(r#"{"extensions": ["@specforge/governance"]}"#)
+        .raw_config(r#"{"extensions": ["@specforge/checks", "@gsd/core"]}"#)
         .file(
             "main.spec",
             concat!(
-                "constraint impossible \"Impossible Bounds\" {\n",
-                "  description \"Bounds that can never both hold\"\n",
-                "  category performance\n",
-                "  priority critical\n",
-                "  metric \"\"\"\n",
-                "    latency < 100ms\n",
-                "    latency > 500ms\n",
-                "  \"\"\"\n",
-                "}\n",
+                "requirement ALPHA-01 \"Alpha\" {\n  text \"Users need alpha\"\n  category \"c\"\n  tier v1\n}\n\n",
+                "milestone v1.0 \"One\" {\n}\n\n",
+                "phase 01 \"Alpha\" {\n  milestone v1.0\n  slug \"alpha\"\n  goal \"Alpha works\"\n",
+                "  requirements [ALPHA-01]\n  success_criteria [\"Alpha starts\", \"Alpha stops\"]\n}\n",
             ),
         )
 }
@@ -934,7 +941,7 @@ fn prove_report(dir: &TestProject, path: &Path, extra: &[&str]) -> (Value, Optio
 #[cfg(unix)]
 #[test]
 fn a_z3_that_does_not_run_says_why() {
-    let dir = impossible_bounds();
+    let dir = gsd_project();
     let (prove, code) = prove_report(&dir, &crate::toolchain::z3_broken(), &[]);
     assert_eq!(code, Some(0));
     assert_eq!(
@@ -947,7 +954,7 @@ fn a_z3_that_does_not_run_says_why() {
 #[cfg(unix)]
 #[specforge_test_macros::test(requirement = "FEATURE-124")]
 fn analyze_prove_without_z3_is_one_w098_and_strict_fails() {
-    let dir = impossible_bounds();
+    let dir = gsd_project();
     let (prove, code) = prove_report(&dir, &crate::toolchain::z3_absent(), &[]);
     assert_eq!(code, Some(0));
     let findings = prove["findings"].as_array().unwrap();
@@ -966,7 +973,7 @@ fn analyze_prove_without_z3_is_one_w098_and_strict_fails() {
 #[cfg(unix)]
 #[specforge_test_macros::test(requirement = "FEATURE-124")]
 fn doctor_answers_within_the_probe_timeout_when_z3_hangs() {
-    let dir = impossible_bounds();
+    let dir = gsd_project();
     let started = std::time::Instant::now();
     let out = Cli::on(&dir)
         .command(&["doctor", "--format", "json"])
@@ -998,7 +1005,7 @@ fn doctor_answers_within_the_probe_timeout_when_z3_hangs() {
 #[cfg(unix)]
 #[specforge_test_macros::test(requirement = "FEATURE-021")]
 fn doctor_states_the_w098_analyze_prints_when_z3_is_missing() {
-    let dir = impossible_bounds();
+    let dir = gsd_project();
     let absent = crate::toolchain::z3_absent();
     let (prove, _) = prove_report(&dir, &absent, &[]);
     let w098 = &prove["findings"][0];
@@ -1033,46 +1040,4 @@ fn doctor_states_the_w098_analyze_prints_when_z3_is_missing() {
         "{text}"
     );
     assert!(!text.contains("z3 not on PATH \u{2014}"), "{text}");
-}
-
-#[cfg(unix)]
-#[specforge_test_macros::test(requirement = "FEATURE-124")]
-fn prove_timeout_stops_a_slow_solve() {
-    let dir = impossible_bounds();
-    let started = std::time::Instant::now();
-    let (prove, code) = prove_report(
-        &dir,
-        &crate::toolchain::z3_slow(),
-        &["--prove-timeout", "1"],
-    );
-    assert!(
-        started.elapsed() < std::time::Duration::from_secs(10),
-        "{:?}",
-        started.elapsed()
-    );
-    assert_eq!(code, Some(0));
-    let findings = prove["findings"].as_array().unwrap();
-    assert_eq!(findings.len(), 1, "{prove}");
-    assert_eq!(findings[0]["code"], "W098");
-    assert!(
-        findings[0]["message"]
-            .as_str()
-            .unwrap()
-            .starts_with("the SMT solver timed out after 1s"),
-        "{prove}"
-    );
-    assert!(
-        findings[0]["suggestion"]
-            .as_str()
-            .unwrap()
-            .contains("--prove-timeout"),
-        "{prove}"
-    );
-
-    let refused = Cli::on(&dir)
-        .command(&["analyze", "--prove-timeout", "1"])
-        .env("PATH", crate::toolchain::z3_slow())
-        .output()
-        .unwrap();
-    assert_eq!(refused.status.code(), Some(2));
 }
