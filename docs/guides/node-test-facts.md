@@ -1,8 +1,8 @@
 # Recording node --test tests as test facts
 
 This guide makes a JavaScript project's `node --test` tests into facts the
-spec can cite: each test becomes a `test` entity with its last status, and an
-entity names the tests that prove it by their ids. It takes two extensions:
+spec can cite: each test becomes a `test` entity with its last status, and a
+test names the entity it proves by a tag in its name. It takes two extensions:
 
 - **`@code/core`** declares the test facts (`test` and `test_run`) and checks
   every reference a spec writes to them
@@ -76,21 +76,28 @@ test('a task is added with the next id', () => { /* ... */ })
 `@javascript/source` gives the matching test call the same id as its
 `test_id`, so X2 counts it ([guide](javascript-facts.md)).
 
-## 4. Cite a test
+## 4. Name the entity a test proves
 
-Cite a test by its id, quoted, in a field that names test facts. A GSD truth
-names the tests that prove it in its `proof`:
+A test names the entity it proves with a `[gsd:<id>]` tag in its name. The
+tag stays in the test's id; the pack records the named id in the fact's
+`names`, and the graph gets a `names` edge from the test to the entity. A GSD
+truth whose `verification` is `explicit` is proved by a passing test that
+names it:
+
+```js
+test('a task is added with the next id [gsd:01-01/TR1]', () => { /* ... */ })
+```
 
 ```spec
 truth TR1 "A task is added with the next id" {
-  proof ["js:taskboard/test/tasks.test.js#a task is added with the next id"]
+  plan         v1.0/01/01-01
+  text         "A task is added with the next id"
+  verification explicit
 }
 ```
 
-`@code/core` checks each citation: one no collected test holds is
-`code/E101`, one cited before any collect is `code/W102`, and a cited test
-whose last run failed is `code/W401`. While the citing entity is still pending
-(its plan not complete), a missing or red test is not reported: that is TDD.
+A tag that names no entity of the project is `code/I402`. A truth judged
+verified while the tests that name it failed, or none passed, is `gsd/E502`.
 
 ## Troubleshooting
 

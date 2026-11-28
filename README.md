@@ -226,7 +226,7 @@ specforge review    # what is still unproven?
 ```
 
 **6. Link your proof.** For software, each test names the entity and obligation it proves. Follow the
-[Rust](docs/guides/rust-test-tracing.md) or [vitest](docs/guides/vitest-test-tracing.md) guide, then run
+[Rust](docs/guides/rust-facts.md) or [JavaScript](docs/guides/javascript-facts.md) facts guide, then run
 `specforge collect`. It asks once before running your test command, and records what each test proves.
 
 ## Do I have to learn a new language?
@@ -246,7 +246,7 @@ channel email "Email newsletter" {
 ```
 
 To write specs by hand, start with the [authoring tutorial](docs/guides/authoring-spec-files.md), the
-[worked example](examples/todo-app/) and [product getting started](docs/guides/product-getting-started.md).
+[worked example](examples/todo-app/) and the [roadmap example](examples/roadmap/).
 
 ## Surfaces
 
@@ -290,10 +290,8 @@ proof beyond test results. Extensions are pure WASM today: no files, no network.
   [troubleshooting](docs/guides/spec-troubleshooting.md).
 - **[Extending SpecForge](docs/guides/extending-specforge.md)**: teach it your field, with the
   [extension SDK](docs/extension-sdk.md).
-- **[Test tracing for Rust](docs/guides/rust-test-tracing.md)** and **[for vitest](docs/guides/vitest-test-tracing.md)**:
-  link tests to the entities they prove.
-- **[Formal verification](docs/guides/formal-verification.md)**: specs an SMT solver checks, with counterexamples
-  at exact locations.
+- **[Rust facts](docs/guides/rust-facts.md)** and **[JavaScript facts](docs/guides/javascript-facts.md)**:
+  record a project's packages, items and tests, and link tests to the entities they prove.
 - **[Quick reference](docs/quick-reference.md)**: every command, entity kind and diagnostic code on one page.
 - **[Architecture](ARCHITECTURE.md)**, **[the crate map](crates/README.md)** and **[Contributing](CONTRIBUTING.md)**:
   how SpecForge is built, what each crate owns, and how to work on it.

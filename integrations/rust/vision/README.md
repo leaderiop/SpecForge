@@ -4,7 +4,7 @@
 > the mechanism: tests link themselves with the `#[specforge_test]` attribute, `@specforge/cargo-test`
 > declares the `cargo test` command that `specforge collect` runs with the user's consent, and
 > `@specforge/testing` scores coverage (`specforge analyze coverage`). Passages about mechanism are updated
-> to match; the argument is unchanged. See the [Rust test tracing guide](../../../docs/guides/rust-test-tracing.md).
+> to match; the argument is unchanged. See the [Rust facts guide](../../../docs/guides/rust-facts.md).
 
 ## Why This Exists
 

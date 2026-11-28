@@ -54,7 +54,7 @@ agent asked "which personas does the spring release serve, on which channels?" h
   deliverable ships or a deliverable that names no journey.
 - Over MCP an agent can ask product questions directly: which features each persona touches, which milestones
   are complete, what is on the critical path, which features are unscheduled.
-- [Product getting started](../guides/product-getting-started.md) walks through a first product spec.
+- The [roadmap example](../../examples/roadmap/) is a product launch written with `@gsd/core`.
 
 **Today, with your own extension.** Marketing has its own things: campaigns, audiences, messages, claims, assets.
 You can declare them and their rules: every campaign names an audience and a channel; every claim in a message

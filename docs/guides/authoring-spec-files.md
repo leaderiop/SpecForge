@@ -638,7 +638,7 @@ term task "task" {
 ### release
 
 A versioned bundle of deliverables/milestones. `version` is required and must be semver
-(else `W093`). See [Getting started with `@specforge/product`](product-getting-started.md).
+(else `W093`).
 
 ## `@specforge/governance`
 
@@ -697,7 +697,6 @@ behavior complete_task "Complete a task" {
 
 The other four — `axiom`, `protocol`, `refinement`, `process` — are summarized in the
 [Quick Reference](../quick-reference.md), with examples in the [Cookbook](spec-cookbook.md).
-Machine-checkable bounds and claims are in the [Formal Verification Guide](formal-verification.md).
 
 > ✅ **Checkpoint:** you know the builtin vocabulary and can pick the right kind. Time to build
 > something complete.

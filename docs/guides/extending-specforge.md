@@ -325,8 +325,7 @@ Design notes, so your passes age well:
   checks that reason about *structure* (symmetry, presence, cycles, coverage)
   are its sweet spot. Semantic verification is the host's SMT-backed
   `analyze --prove`, which reads the fields an extension declares with a
-  proof role (`f.proof_role("bound")` / `"claim"`; see the
-  [Formal Verification Guide](formal-verification.md)).
+  proof role (`f.proof_role("bound")` / `"claim"`).
 - **Codes are yours.** Pick a prefix your extension owns and stay consistent;
   document your codes the way `@specforge/formal` does
   ([Entity Model → diagnostics](../entity-model.md)).
@@ -546,8 +545,7 @@ command tests in `extensions/product/src/tests.rs`.
   they declare and this machine approves
   ([Extension Protocol → Host ports](../extension-protocol.md#host-ports)).
 - **Proofs.** Give your kinds bounds and claims with `proof_role`, and
-  `specforge analyze --prove` checks them with z3
-  ([Formal Verification Guide](formal-verification.md)). Design groundwork for
+  `specforge analyze --prove` checks them with z3. Design groundwork for
   richer proofs is in [RES-25](../../spec/research/RES-25-sources/).
 - **Let an agent use it.** Your kinds, rules and commands reach an agent over
   MCP the moment the extension is installed: see [Connect an agent](connect-an-agent.md).
