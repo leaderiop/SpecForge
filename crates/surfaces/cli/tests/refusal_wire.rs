@@ -5,12 +5,18 @@
 use crate::support::{Cli, TestProject, mcp_process};
 use std::path::Path;
 
-const BEHAVIORS: &str = "behavior login \"Log in\" {\n  contract \"MUST log in\"\n}\n\nbehavior logout \"Log out\" {\n  contract \"MUST log out\"\n}\n";
+const REQUIREMENTS: &str = concat!(
+    "requirement login \"Log in\" {\n  text \"Users MUST log in\"\n  category \"auth\"\n  tier v1\n}\n\n",
+    "requirement logout \"Log out\" {\n  text \"Users MUST log out\"\n  category \"auth\"\n  tier v1\n}\n\n",
+    "milestone v1.0 \"One\" {\n}\n\n",
+    "phase 01 \"Sessions\" {\n  milestone v1.0\n  slug \"sessions\"\n  goal \"Sessions work\"\n",
+    "  requirements [login, logout]\n  success_criteria [\"Log in works\", \"Log out works\"]\n}\n",
+);
 
 fn project(extensions: &[&str]) -> TestProject {
     TestProject::new()
         .enabling(extensions)
-        .file("main.spec", BEHAVIORS)
+        .file("main.spec", REQUIREMENTS)
 }
 
 /// `text` with `root` (as spelled and canonical) redacted.
@@ -45,7 +51,7 @@ fn printed(project: &TestProject, args: &[&str]) -> String {
 
 #[test]
 fn analyze_and_trace_refusals_print_as_pinned() {
-    let both = ["@specforge/software", "@specforge/testing"];
+    let both = ["@specforge/checks", "@gsd/core"];
     let p = project(&both).file("bad.json", "{not json");
     let r = project(&both).file("specforge-report.json", "{not json");
 
@@ -77,13 +83,24 @@ fn analyze_and_trace_refusals_print_as_pinned() {
     insta::assert_snapshot!("trace_refusals", out);
 }
 
-const HELLO: &str = "spec \"proj\" {\n  version \"0.1.0\"\n}\n\ntype user \"User account\" {\n  status draft\n  verify \"rejects an empty email\"\n}\n\nbehavior authenticate_user \"Authenticate a user with credentials\" {\n  status   draft\n  category auth\n  contract \"Given valid credentials, returns an auth token\"\n  produces [user_logged_in]\n  verify \"rejects invalid password\"\n}\n\nevent user_logged_in \"User successfully logged in\" {\n  payload user\n  verify \"is emitted once per successful login\"\n}\n";
-const AUDIT: &str = "behavior audit_login \"Audit a login\" {\n  status   draft\n  category auth\n  contract \"Records each login\"\n  consumes [user_logged_in]\n  verify \"records the login\"\n}\n";
+const HELLO: &str = concat!(
+    "requirement authenticate_user \"Authenticate a user with credentials\" {\n",
+    "  text     \"Given valid credentials, returns an auth token\"\n  category \"auth\"\n  tier     v1\n}\n\n",
+    "requirement user_logged_in \"User successfully logged in\" {\n",
+    "  text     \"A login is recorded once\"\n  category \"auth\"\n  tier     v1\n}\n\n",
+    "milestone v1.0 \"One\" {\n}\n",
+);
+const AUDIT: &str = concat!(
+    "phase 01 \"Audit a login\" {\n  milestone        v1.0\n  slug             \"audit-login\"\n",
+    "  goal             \"Records each login\"\n  requirements     [authenticate_user, user_logged_in]\n",
+    "  success_criteria [\"The login is recorded\", \"The record is kept\"]\n}\n",
+);
 
-/// A project like `specforge init` makes, plus `spec/a.spec`, which a rename of `user_logged_in` edits first.
+/// A gsd project with `@code/core`, `spec/hello.spec` holding the requirements and `spec/a.spec` the phase naming
+/// them, which a rename of `user_logged_in` edits first.
 fn changeable() -> TestProject {
     let project = TestProject::new()
-        .enabling(&["@specforge/software"])
+        .enabling(&["@specforge/checks", "@gsd/core", "@code/core"])
         .config(|config| config["spec_root"] = "spec".into())
         .file("spec/hello.spec", HELLO)
         .file("spec/a.spec", AUDIT);
@@ -154,20 +171,10 @@ fn project_change_refusals_print_as_pinned() {
     let p = changeable();
     let hello = p.root().join("spec/hello.spec");
     chmod(&hello, 0o444);
+    out.push_str(&printed(&p, &["set", "authenticate_user", "tier", "v2"]));
     out.push_str(&printed(
         &p,
-        &["set", "authenticate_user", "status", "active"],
-    ));
-    out.push_str(&printed(
-        &p,
-        &[
-            "set",
-            "authenticate_user",
-            "status",
-            "active",
-            "--format",
-            "json",
-        ],
+        &["set", "authenticate_user", "tier", "v2", "--format", "json"],
     ));
     chmod(&hello, 0o644);
 
@@ -177,14 +184,7 @@ fn project_change_refusals_print_as_pinned() {
     chmod(&spec, 0o555);
     out.push_str(&printed(
         &p,
-        &[
-            "new",
-            "type",
-            "account",
-            "Account",
-            "--in",
-            "spec/fresh.spec",
-        ],
+        &["new", "milestone", "v2.0", "Two", "--in", "spec/fresh.spec"],
     ));
     chmod(&spec, 0o755);
 
@@ -192,11 +192,8 @@ fn project_change_refusals_print_as_pinned() {
     let p = changeable();
     let config = p.root().join("specforge.json");
     chmod(&config, 0o444);
-    out.push_str(&printed(&p, &["add", "@specforge/product"]));
-    out.push_str(&printed(
-        &p,
-        &["add", "@specforge/product", "--format", "json"],
-    ));
+    out.push_str(&printed(&p, &["add", "@rust/cargo"]));
+    out.push_str(&printed(&p, &["add", "@rust/cargo", "--format", "json"]));
     chmod(&config, 0o644);
 
     // init cannot write .gitignore, cannot write its config, cannot read .gitignore.
@@ -241,8 +238,8 @@ fn project_change_refusals_print_as_pinned() {
             (
                 "specforge.edit",
                 serde_json::json!({"edits": [
-                    {"op": "set", "entity_id": "audit_login", "field": "status", "value": "active"},
-                    {"op": "set", "entity_id": "authenticate_user", "field": "status", "value": "active"},
+                    {"op": "set", "entity_id": "01", "field": "goal", "value": "Records every login"},
+                    {"op": "set", "entity_id": "authenticate_user", "field": "tier", "value": "v2"},
                 ]}),
             ),
         ],

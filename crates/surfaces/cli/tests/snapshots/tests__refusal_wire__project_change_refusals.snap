@@ -2,13 +2,13 @@
 source: crates/surfaces/cli/tests/refusal_wire.rs
 expression: out
 ---
-$ specforge set authenticate_user status active
+$ specforge set authenticate_user tier v2
 [exit 1]
 [stdout]
 [stderr]
 error[file_unwritable]: cannot apply the edits: failed to write spec/hello.spec: Permission denied (os error 13); nothing was written
 
-$ specforge set authenticate_user status active --format json
+$ specforge set authenticate_user tier v2 --format json
 [exit 1]
 [stdout]
 {
@@ -17,19 +17,19 @@ $ specforge set authenticate_user status active --format json
 }
 [stderr]
 
-$ specforge new type account Account --in spec/fresh.spec
+$ specforge new milestone v2.0 Two --in spec/fresh.spec
 [exit 1]
 [stdout]
 [stderr]
 error[file_unwritable]: cannot apply the edits: failed to write spec/fresh.spec: Permission denied (os error 13); nothing was written
 
-$ specforge add @specforge/product
+$ specforge add @rust/cargo
 [exit 1]
 [stdout]
 [stderr]
 error[file_unwritable]: cannot add: failed to write specforge.json: Permission denied (os error 13); nothing was written
 
-$ specforge add @specforge/product --format json
+$ specforge add @rust/cargo --format json
 [exit 1]
 [stdout]
 {
