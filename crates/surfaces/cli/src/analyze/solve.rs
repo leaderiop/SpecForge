@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use clap::Parser;
+use specforge_common::codes;
 use specforge_effects::Ports;
 use specforge_effects::process::{Ceiling, Output, Process, ProcessOutcome};
 use specforge_extension_sdk::prelude::*;
@@ -104,7 +105,7 @@ fn contradictory_bounds_are_one_e046_and_fail_the_verdict() {
     assert!(
         findings
             .iter()
-            .any(|(code, message)| code == "E046" && message.contains("latency < 100ms")),
+            .any(|(code, message)| codes::E046.matches(code) && message.contains("latency < 100ms")),
         "{findings:?}"
     );
 
@@ -115,7 +116,7 @@ fn contradictory_bounds_are_one_e046_and_fail_the_verdict() {
     );
     assert_eq!(exit, Exit::Passed, "{findings:?}");
     assert!(
-        findings.iter().all(|(code, _)| code != "E046"),
+        findings.iter().all(|(code, _)| !codes::E046.matches(code)),
         "{findings:?}"
     );
 }
@@ -160,7 +161,7 @@ fn the_prove_timeout_stops_a_running_solve() {
     );
     assert_eq!(exit, Exit::Passed, "a timed-out solve is a warning");
     assert_eq!(findings.len(), 1, "{findings:?}");
-    assert_eq!(findings[0].0, "W098");
+    assert!(codes::W098.matches(&findings[0].0), "{findings:?}");
     assert!(
         findings[0]
             .1
