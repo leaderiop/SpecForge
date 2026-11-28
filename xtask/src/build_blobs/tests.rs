@@ -89,7 +89,7 @@ fn the_blob_commands_run_on_the_pinned_rustc() {
 
 #[test]
 fn a_stage_mirrors_the_repo_layout() {
-    let stage = Path::new("/r/target/blob-stage/extensions/product");
+    let stage = Path::new("/r/target/blob-stage/extensions/checks");
     assert_eq!(
         stage_key(stage, &stage.join("crates/x/src/lib.rs")),
         Some("crates/x/src/lib.rs".to_string())
@@ -153,7 +153,7 @@ fn an_input_under_an_extension_library_is_a_guest_crate_input() {
         "extensions/code/junit/src/lib.rs",
         "extensions/code/core/src/lib.rs",
         "extensions/code/junit",
-        "extensions/product/src/lib.rs",
+        "extensions/checks/src/lib.rs",
     ]
     .map(|key| in_extension_library(&root.0, key));
     assert_eq!(found, [true, false, false, false]);
@@ -242,7 +242,7 @@ fn the_gsd_stage_replays_the_sdk_patch_from_the_root() {
         table,
         "[patch.crates-io]\nspecforge-extension-sdk = { path = \"crates/runtime/extension-sdk\" }\n"
     );
-    assert!(blob_inputs::cargo_config_of("extensions/product").is_none());
+    assert!(blob_inputs::cargo_config_of("extensions/checks").is_none());
 }
 
 /// A config file written to a fresh temporary directory, for the patch reader's refusals.

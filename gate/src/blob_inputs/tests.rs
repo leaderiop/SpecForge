@@ -210,14 +210,11 @@ fn a_gsd_crate_builds_with_the_gsd_lock_and_config() {
         workspace_inputs("gsd/core"),
         ["gsd/Cargo.lock", "gsd/.cargo/config.toml"]
     );
+    assert_eq!(lock_of("extensions/checks"), "extensions/checks/Cargo.lock");
+    assert_eq!(cargo_dir("extensions/checks"), ".");
     assert_eq!(
-        lock_of("extensions/product"),
-        "extensions/product/Cargo.lock"
-    );
-    assert_eq!(cargo_dir("extensions/product"), ".");
-    assert_eq!(
-        workspace_inputs("extensions/product"),
-        ["extensions/product/Cargo.lock"]
+        workspace_inputs("extensions/checks"),
+        ["extensions/checks/Cargo.lock"]
     );
     // A directory that only begins with the workspace's name is not in it.
     assert_eq!(lock_of("gsdx/core"), "gsdx/core/Cargo.lock");

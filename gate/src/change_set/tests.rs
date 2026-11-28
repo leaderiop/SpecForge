@@ -20,10 +20,10 @@ fn pattern_star_stays_in_a_segment_and_double_star_crosses() {
     assert!(matches("Cargo.toml", "Cargo.toml"));
     assert!(!matches("Cargo.toml", "gate/Cargo.toml"));
     assert!(matches("**/Cargo.lock", "Cargo.lock"));
-    assert!(matches("**/Cargo.lock", "extensions/product/Cargo.lock"));
+    assert!(matches("**/Cargo.lock", "extensions/checks/Cargo.lock"));
     assert!(matches(
         "extensions/*/Cargo.toml",
-        "extensions/product/Cargo.toml"
+        "extensions/checks/Cargo.toml"
     ));
 }
 

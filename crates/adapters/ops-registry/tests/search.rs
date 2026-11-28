@@ -103,10 +103,10 @@ fn search_asks_every_registry() {
 #[specforge_test(requirement = "FEATURE-030")]
 fn one_entry_per_name_and_version_from_the_first_registry() {
     let world = World::with(&["reg-a", "reg-b"]);
-    world.store("reg-a", "@specforge/software", "1.0.0", "From A", false);
-    world.store("reg-b", "@specforge/software", "1.0.0", "From B", false);
+    world.store("reg-a", "@acme/widgets", "1.0.0", "From A", false);
+    world.store("reg-b", "@acme/widgets", "1.0.0", "From B", false);
 
-    let searched = world.registry().search("software", None).unwrap();
+    let searched = world.registry().search("widgets", None).unwrap();
 
     assert_eq!(searched.found.len(), 1, "{searched:?}");
     assert_eq!(searched.found[0].registry, "reg-a");

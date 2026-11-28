@@ -529,35 +529,37 @@ mod tests {
         the_step_takes_gsd_core_beside_the_builtins(gsd_core_kinds_golden());
     }
 
-    /// A field two builtins add to one kind still stops the step, naming both and the field
-    /// (ADR 0369 D4): a copy of `@specforge/formal` under another name adds every field it adds.
+    /// A field two builtins add to one kind still stops the step, naming both, the field and the kind
+    /// (ADR 0369 D4): two copies of `@code/core` under other names each add the same field to `requirement`.
     #[test]
     fn the_vocabulary_step_still_stops_on_a_field_two_builtins_add_to_one_kind() {
         let mut declarations = pinned_builtin_declarations().unwrap();
-        let mut copy = declarations
+        let code = declarations
             .iter()
-            .find(|declaration| declaration.name() == "@specforge/formal")
-            .expect("@specforge/formal is a builtin")
+            .find(|declaration| declaration.name() == "@code/core")
+            .expect("@code/core is a builtin")
             .clone();
-        copy.handshake.name = "@staged/formal".to_string();
-        let (kind, field) = copy
-            .enhancements
-            .iter()
-            .find_map(|enhancement| {
-                let field = enhancement.fields.first()?;
-                Some((enhancement.target_kind.clone(), field.name.clone()))
-            })
-            .expect("@specforge/formal adds a field to another extension's kind");
-        declarations.push(copy);
+        for name in ["@staged/one", "@staged/two"] {
+            let mut copy = code.clone();
+            copy.handshake.name = name.to_string();
+            copy.enhancements = vec![specforge_protocol_types::EntityEnhancementDescriptor {
+                target_kind: "requirement".to_string(),
+                fields: vec![specforge_protocol_types::FieldDescriptor {
+                    name: "staged_note".to_string(),
+                    field_type: "string".to_string(),
+                    ..Default::default()
+                }],
+                ..Default::default()
+            }];
+            declarations.push(copy);
+        }
 
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("builtin-vocabulary.json");
         let err = write_vocabulary(&path, &declarations).unwrap_err();
-        assert!(
-            err.contains("@specforge/formal and @staged/formal both add")
-                && err.contains(&format!("'{field}'"))
-                && err.contains(&format!("'{kind}'")),
-            "{err}"
+        assert_eq!(
+            err,
+            "@staged/one and @staged/two both add the field 'staged_note' to 'requirement'"
         );
         assert!(!path.exists(), "a step that stops writes nothing");
     }

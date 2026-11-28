@@ -141,7 +141,7 @@ mod tests {
             "crates/app/ops/src/lib.rs",
             "crates/surfaces/cli/src/main.rs",
             "Cargo.toml",
-            "extensions/software/wasm/specforge_ext_software.wasm",
+            "extensions/checks/wasm/specforge_ext_checks.wasm",
             "extensions/code/core/wasm/x.wasm",
             "evaluation/gsd-ab/tasks.json",
             "evaluation/gsd-ab/seed.py",
@@ -151,7 +151,7 @@ mod tests {
         assert_eq!(selection(&["docs/guide.md"]), Selection::Skip);
         assert_eq!(selection(&["evaluation/tasks.json"]), Selection::Skip);
         assert_eq!(
-            selection(&["extensions/software/src/lib.rs"]),
+            selection(&["extensions/checks/src/lib.rs"]),
             Selection::Skip,
             "a builtin's sources are the builtins check's"
         );

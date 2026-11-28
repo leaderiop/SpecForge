@@ -422,7 +422,7 @@ mod tests {
             "specforge-test"
         );
         assert_eq!(repo.member_of("xtask").unwrap().name, "xtask");
-        assert!(repo.member_of("extensions/governance/src/lib.rs").is_none());
+        assert!(repo.member_of("extensions/rust/test/src/lib.rs").is_none());
         assert!(
             repo.member_of("crates/surfaces/lsp-extra/src/lib.rs")
                 .is_none()

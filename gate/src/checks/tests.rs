@@ -84,7 +84,7 @@ fn the_hook_reaches_no_check_that_compiles_and_not_the_builtins() {
         }
     }
     assert_eq!(
-        selection("builtins", Mode::Hook, &["extensions/product/src/lib.rs"]),
+        selection("builtins", Mode::Hook, &["extensions/checks/src/lib.rs"]),
         Selection::Skip
     );
 }
@@ -119,7 +119,7 @@ fn bootstrap_reaches_only_builtins_verify() {
 fn an_unformatted_guest_is_judged_by_the_hook() {
     // §3.2: the hook ran `cargo fmt --all`, which skips every crate outside the workspace.
     assert_eq!(
-        selection("rustfmt", Mode::Hook, &["extensions/governance/src/lib.rs"]),
+        selection("rustfmt", Mode::Hook, &["extensions/rust/test/src/lib.rs"]),
         Selection::Everything
     );
     assert_eq!(
@@ -150,7 +150,7 @@ fn an_examples_extension_is_format_checked() {
 fn a_staged_starter_template_is_not_format_checked() {
     // §3.5: a template a blob embeds, and a parser fixture, are formatted or not by their tests' needs.
     for path in [
-        "extensions/software/src/starter.spec",
+        "extensions/code/core/src/starter.spec",
         "crates/kernel/parser/tests/fixtures/lexemes.spec",
     ] {
         assert_eq!(
@@ -333,7 +333,7 @@ fn packages_map_changed_paths_to_members_and_manifests_to_everything() {
         selection(
             "build",
             Mode::Quick,
-            &["extensions/governance/src/lib.rs", "README.md"]
+            &["extensions/rust/test/src/lib.rs", "README.md"]
         ),
         Selection::Skip
     );
@@ -577,7 +577,7 @@ fn the_list_is_pinned() {
 fn published_schemas_run_when_a_writer_or_a_declaration_changes() {
     for path in [
         "crates/pipeline/emitter/src/publish.rs",
-        "extensions/formal/src/declaration.rs",
+        "extensions/code/core/src/kinds.rs",
         "spec/behaviors/output-schema.spec",
     ] {
         assert_eq!(
@@ -646,7 +646,7 @@ fn the_layer_check_runs_when_a_manifest_or_the_rule_changes() {
     }
     for path in [
         "crates/app/ops/src/lib.rs",
-        "extensions/product/Cargo.toml",
+        "extensions/checks/Cargo.toml",
         "gate/src/checks.rs",
     ] {
         assert_eq!(
@@ -661,7 +661,7 @@ fn the_layer_check_runs_when_a_manifest_or_the_rule_changes() {
 fn file_size_runs_in_the_hook_for_any_rust_file_or_the_baseline() {
     for path in [
         "crates/app/ops/src/analyze.rs",
-        "extensions/product/src/queries.rs",
+        "extensions/checks/src/facts.rs",
         "gate/src/steps.rs",
         "gate/baseline.json",
     ] {
