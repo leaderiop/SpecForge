@@ -743,6 +743,29 @@ behavior beta "B" { contract "first" features [alpha] }
     }
 
     #[specforge_test(requirement = "FEATURE-130")]
+    fn a_derived_fields_edge_is_its_link() {
+        // `@test/vocabulary` derives `port.types` from the method signatures: `store` writes no `types`, but its
+        // method's `Receipt` is the link; `bare` has no method, so its `types` is missing.
+        let compiled = crate::vocabulary::compile(&[(
+            "main.spec",
+            "port store \"Store\" {\n    direction outbound\n    method load(id: string) -> Receipt\n}\n\n\
+             port bare \"Bare\" {\n    direction outbound\n}\n\n\
+             type Receipt \"Receipt\" {\n    total string\n}\n",
+        )]);
+        // The vocabulary names no edge type, so the rows are read by their label alone.
+        let labels = |id: &str| -> Vec<String> {
+            let chain = run_trace(&compiled.project, &[id]);
+            let missing = chain["missing"].as_array().unwrap();
+            missing
+                .iter()
+                .map(|m| m["edge_label"].as_str().unwrap().to_string())
+                .collect()
+        };
+        assert_eq!(labels("bare"), ["types"]);
+        assert_eq!(labels("store"), Vec::<String>::new());
+    }
+
+    #[specforge_test(requirement = "FEATURE-130")]
     fn trace_output_includes_schema_version() {
         let (_project, compiled) = built_on_gsd(&[("main.spec", specs::LONE)]);
 

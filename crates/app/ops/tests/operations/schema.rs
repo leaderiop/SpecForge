@@ -474,27 +474,25 @@ mod published {
     }
 
     #[specforge_test(requirement = "FEATURE-018")]
-    fn schema_publish_validates_an_export_with_a_coerced_string_list() {
+    fn schema_publish_validates_an_export_with_coerced_values() {
         let project = TestProject::new()
             .enabling(&specs::GSD)
             .config(|c| c["spec_root"] = "spec".into())
             .files(&[(
                 "spec/main.spec",
-                r#"milestone v1 "V1" {
-  accomplishments "just a string"
-}
-"#,
+                "milestone v1 \"V1\" {\n  accomplishments \"just a string\"\n}\n",
             )]);
-        let compiled = project.compile();
-        let published = published(&compiled, Format::Graph);
-        let export = exported(&compiled);
-
-        let errors = conforms(&published, &export);
-        assert!(
-            errors.is_empty(),
-            "the export does not validate against the published schema:\n{}",
-            errors.join("\n")
-        );
+        // A quoted integer coerced to a number: `@test/vocabulary` declares `rpn` an integer.
+        let fm = "failure_mode fm1 \"F\" {\n  cause \"c\"\n  effect \"e\"\n  severity high\n  rpn \"12\"\n}\n";
+        let rpn = crate::vocabulary::compile(&[("main.spec", fm)]);
+        for compiled in [&project.compile(), &rpn.project] {
+            let errors = conforms(&published(compiled, Format::Graph), &exported(compiled));
+            assert!(
+                errors.is_empty(),
+                "the export does not validate against the published schema:\n{}",
+                errors.join("\n")
+            );
+        }
     }
 
     #[specforge_test(requirement = "FEATURE-048")]
