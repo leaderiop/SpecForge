@@ -271,7 +271,8 @@ fn a_failed_init_leaves_an_empty_directory_empty() {
 fn init_enables_a_builtin_after_the_builtins_it_requires() {
     use specforge_ops::authoring::init;
     let scratch = TempDir::new().unwrap();
-    let extensions = vec!["@rust/test".to_string()];
+    // `@gsd/core` requires `@specforge/checks`, which sorts after it: an order by name fails here.
+    let extensions = vec!["@rust/test".to_string(), "@gsd/core".to_string()];
     let request = init::Request {
         dir: &scratch.path().join("rust-test"),
         name: Some("demo"),
@@ -285,7 +286,14 @@ fn init_enables_a_builtin_after_the_builtins_it_requires() {
 
     assert_eq!(
         outcome.extensions,
-        ["@code/core", "@rust/cargo", "@rust/source", "@rust/test"]
+        [
+            "@code/core",
+            "@rust/cargo",
+            "@rust/source",
+            "@rust/test",
+            "@specforge/checks",
+            "@gsd/core"
+        ]
     );
 }
 

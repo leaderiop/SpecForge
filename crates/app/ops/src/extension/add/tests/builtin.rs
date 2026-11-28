@@ -56,19 +56,20 @@ fn a_builtin_is_enabled_after_its_required_builtin_peers() {
     let added = add(
         &builtin_request(
             &specforge_common::ProjectRoot::of(dir.path()).unwrap(),
-            "@rust/test",
+            "@gsd/core",
         ),
         &crate::registry::Unconfigured("add"),
-        &runtime_with_rust_test(),
+        &runtime_with_gsd_core(),
     )
     .unwrap();
 
+    // `@specforge/checks` sorts after `@gsd/core`: an order by name fails here.
     assert_eq!(
         added.added[0].outcome,
         AddOutcome::Builtin {
-            name: "@rust/test",
+            name: "@gsd/core",
             changed: true,
-            peers_enabled: vec!["@code/core", "@rust/cargo", "@rust/source"],
+            peers_enabled: vec!["@specforge/checks"],
         }
     );
     assert_eq!(added.writes.named(Some(dir.path())), ["specforge.json"]);
@@ -76,9 +77,9 @@ fn a_builtin_is_enabled_after_its_required_builtin_peers() {
         specforge_common::read_project_config(dir.path())
             .config
             .extensions,
-        ["@code/core", "@rust/cargo", "@rust/source", "@rust/test"]
+        ["@specforge/checks", "@gsd/core"]
     );
-    assert_eq!(added.extensions_enabled, 4);
+    assert_eq!(added.extensions_enabled, 2);
 }
 
 #[test]
@@ -156,11 +157,12 @@ fn a_builtin_whose_declaration_cannot_be_read_is_refused() {
 }
 
 #[specforge_test(requirement = "FEATURE-106")]
-fn add_enables_what_a_required_builtin_requires_first() {
+fn add_enables_what_a_required_builtin_requires_too() {
     let dir = project_with(EMPTY_PROJECT);
     let registry = crate::registry::Unconfigured("add");
 
-    // `@rust/source` requires `@rust/cargo`, which requires `@code/core`: `@code/core` first.
+    // `@rust/source` requires `@rust/cargo`, which requires `@code/core`: the walk is transitive.
+    // (This chain's order is also its order by name; the test above pins the order.)
     let added = add(
         &builtin_request(
             &specforge_common::ProjectRoot::of(dir.path()).unwrap(),

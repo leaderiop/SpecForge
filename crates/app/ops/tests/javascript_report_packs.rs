@@ -12,6 +12,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use specforge_common::Severity;
 use specforge_effects::testing::MemoryConsent;
 use specforge_effects::{EffectsMode, Ports};
 use specforge_ops::analysis::collect::{Mode, Outcome, Request, RunnerOutput, collect};
@@ -152,13 +153,14 @@ fn said(outcome: &Outcome, code: &str) -> Vec<String> {
 fn javascript_vitest_is_detected_by_its_config() {
     let p = fixture();
     let compiled = p.compile();
-    let errors: Vec<String> = compiled
+    // gsd's codes are namespaced (`gsd/E101`): the severity, not a prefix, says what is loud.
+    let loud: Vec<String> = compiled
         .diagnostics()
         .iter()
-        .filter(|d| d.code.starts_with('E'))
+        .filter(|d| matches!(d.severity, Severity::Error | Severity::Warning))
         .map(|d| format!("{}: {}", d.code, d.message))
         .collect();
-    assert!(errors.is_empty(), "{errors:?}");
+    assert!(loud.is_empty(), "{loud:?}");
     let view = specforge_ops::view::ProjectView::of(&compiled);
     let detected = specforge_ops::analysis::collect::detected_here(
         view.registries().declarations(),

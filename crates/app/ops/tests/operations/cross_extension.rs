@@ -155,14 +155,15 @@ fn did_you_mean_works_across_entity_kinds() {
     let spec = format!("{}\n{}", specs::REQUIREMENTS, phase_holding("[PARSE-1]"));
     let (_project, compiled) = built_on_gsd(&[("main.spec", &spec)]);
 
-    let rendered: String = check_document(&compiled, CheckOptions::default())
-        .iter()
-        .map(|d| format!("{} {}", d["message"], d["suggestion"]))
+    // gsd/E101 names every requirement in no phase, PARSE-01 included: only the E003's own suggestion is read.
+    let e003: Vec<_> = check_document(&compiled, CheckOptions::default())
+        .into_iter()
+        .filter(|d| d["code"] == "E003")
         .collect();
-    assert!(
-        rendered.contains("did you mean") && rendered.contains("PARSE-01"),
-        "should suggest correct entity across kinds: {}",
-        rendered,
+    assert_eq!(e003.len(), 1, "{e003:?}");
+    assert_eq!(
+        e003[0]["suggestion"], "did you mean 'PARSE-01'?",
+        "{e003:?}"
     );
 }
 
@@ -180,6 +181,7 @@ fn on(extensions: &[&str], spec: &str) -> TestProject {
 
 const ITEMS_CHANGED: &str = "commit c1 \"First\" {\n  items_changed [parse_fn]\n}\n";
 
+#[specforge_test(requirement = "FEATURE-081")]
 #[specforge_test(requirement = "FEATURE-109")]
 fn gsd_without_code_core_treats_item_references_as_soft() {
     let diagnostics = check_document(

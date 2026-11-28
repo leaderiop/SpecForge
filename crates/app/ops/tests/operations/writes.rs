@@ -211,8 +211,9 @@ fn format_writes_are_the_files_it_rewrote() {
 fn rename_writes_are_the_files_it_edited() {
     use specforge_ops::authoring::rename;
     use specforge_ops::read::navigate::Navigator;
-    let limit = "requirement LIMIT-01 \"Limit\" {}\n";
-    let login = "phase 01 \"Login\" {\n  milestone v1\n  requirements [LIMIT-01]\n}\n";
+    let limit = "requirement LIMIT-01 \"Limit\" {\n  text \"Logins are limited\"\n  category \"Core\"\n  tier v1\n}\n";
+    let login = "phase 01 \"Login\" {\n  milestone v1\n  slug \"login\"\n  goal \"Users log in\"\n  \
+                 requirements [LIMIT-01]\n  success_criteria [\"A user logs in\", \"A sixth try waits\"]\n}\n";
     let other = "milestone v1 \"Other\" {}\n";
     let dir = project(
         &["@specforge/checks", "@gsd/core"],
@@ -224,6 +225,15 @@ fn rename_writes_are_the_files_it_edited() {
     );
     let root = dir.path();
     let project = compiled_with_builtins(root);
+    let errors: Vec<_> = project
+        .diagnostics()
+        .into_iter()
+        .filter(|d| d.severity == specforge_common::Severity::Error)
+        .collect();
+    assert!(
+        errors.is_empty(),
+        "the writes are the only subject: {errors:?}"
+    );
     let plan = rename::plan(
         &Navigator::new(ProjectView::of(&project)),
         "LIMIT-01",

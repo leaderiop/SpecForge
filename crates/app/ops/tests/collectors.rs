@@ -186,7 +186,7 @@ fn rust_stored(p: &TestProject, runner: &str, mode: Mode) -> Outcome {
 #[specforge_test_macros::test(requirement = "FEATURE-028")]
 #[specforge_test_macros::test(requirement = "FEATURE-070")]
 #[specforge_test_macros::test(requirement = "FEATURE-128")]
-fn collect_maps_results_to_the_views_entities() {
+fn a_junit_test_naming_a_requirement_anchors_it() {
     let p = TestProject::copy_of(RUST_FIXTURE).enabling(&RUST_TEST);
     // The packages and items rust-test reads, recorded first, as a collect of every detected collector records them.
     for producer in ["rust-cargo", "rust-source"] {
