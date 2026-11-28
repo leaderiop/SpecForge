@@ -23,6 +23,7 @@ mod replay;
 mod sides;
 mod skeleton;
 mod statements;
+mod typed_todo;
 mod unions;
 mod validate;
 mod value_comments;
