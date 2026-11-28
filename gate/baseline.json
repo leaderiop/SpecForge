@@ -25,7 +25,7 @@
     "crates/surfaces/lsp/tests/contracts.rs": 931,
     "crates/surfaces/lsp/tests/reaction.rs": 949,
     "crates/surfaces/mcp/tests/call_target.rs": 1130,
-    "crates/surfaces/mcp/tests/contracts.rs": 3042,
+    "crates/surfaces/mcp/tests/contracts.rs": 3034,
     "crates/surfaces/mcp/tests/mutation_outcome.rs": 1107,
     "crates/surfaces/mcp/tests/operations_mutation.rs": 2197,
     "crates/surfaces/mcp/tests/prompts.rs": 901,
@@ -33,7 +33,7 @@
     "crates/surfaces/mcp/tests/surface_call.rs": 921,
     "crates/surfaces/mcp/tests/surface_wiring.rs": 1485,
     "crates/surfaces/mcp/tests/tool_arguments.rs": 852,
-    "crates/surfaces/mcp/tests/tools_core.rs": 1829,
+    "crates/surfaces/mcp/tests/tools_core.rs": 1807,
     "crates/surfaces/registry-server/tests/server_contracts.rs": 1108
   },
   "specs": {}

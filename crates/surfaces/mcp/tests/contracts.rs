@@ -630,8 +630,8 @@ fn contract_inspect() {
         end_col: start_col + 8,
     };
     let mut server = contracts_project().serve(&[extension()
-        .reporting(PassDiagnostic::warning("W001", "inside alpha").with_span(at("test.spec", 5)))
-        .reporting(PassDiagnostic::warning("W002", "inside beta").with_span(at("feat.spec", 5)))]);
+        .reporting(PassDiagnostic::warning("W905", "inside alpha").with_span(at("test.spec", 5)))
+        .reporting(PassDiagnostic::warning("W906", "inside beta").with_span(at("feat.spec", 5)))]);
 
     let details = tool(
         &mut server,
@@ -652,7 +652,7 @@ fn contract_inspect() {
         .iter()
         .map(|d| d["code"].as_str().unwrap())
         .collect();
-    assert_eq!(codes, ["test.ext/W001"]);
+    assert_eq!(codes, ["test.ext/W905"]);
     assert_eq!(details["source_span"]["file"], "test.spec");
     assert_eq!(details["source_span"]["start_line"], 1);
 
@@ -855,8 +855,8 @@ fn contract_coverage() {
 fn contract_schema() {
     // graph_available: a compiled project whose extension declares kinds.
     let project = project_dir(
-        json!({"name": "t", "version": "0.1.0", "extensions": ["@specforge/software"]}),
-        "behavior act \"Act\" {\n  contract \"MUST act\"\n}\n",
+        json!({"name": "t", "version": "0.1.0", "extensions": ["@specforge/checks", "@gsd/core"]}),
+        "milestone act \"Act\" {\n}\n",
     );
     let mut server = logged(McpServer::new());
     call(
@@ -869,17 +869,17 @@ fn contract_schema() {
     let schema = tool(&mut server, "specforge.schema", json!({}));
     let export = tool(&mut server, "specforge.export", json!({"format": "graph"}));
     assert_eq!(schema, export["schema"]);
-    assert_eq!(schema["extensions"][0]["name"], "@specforge/software");
+    assert_eq!(schema["extensions"][0]["name"], "@specforge/checks");
 
     // Optionally filtered to one kind.
-    let port = tool(&mut server, "specforge.schema", json!({"kind": "port"}));
+    let port = tool(&mut server, "specforge.schema", json!({"kind": "phase"}));
     let kinds: Vec<&str> = port["entity_kinds"]
         .as_array()
         .unwrap()
         .iter()
         .map(|k| k["name"].as_str().unwrap())
         .collect();
-    assert_eq!(kinds, ["port"]);
+    assert_eq!(kinds, ["phase"]);
 
     assert_tool_invoked(&server, "specforge.schema");
 }
@@ -929,7 +929,7 @@ fn contract_review_prompt() {
     // gamma (test.spec 7–9): a testable behavior of beta with no verify
     // declarations; delta (test.spec 11–13): gamma depends on it, two hops
     // from beta, outside depth 1. A behavior must declare obligations, as
-    // @specforge/software says.
+    // the fake's own rule says.
     let mut server = contracts_project()
         .file(
             "test.spec",
@@ -1798,23 +1798,14 @@ fn contract_validate() {
 #[specforge_test(requirement = "FEATURE-069")]
 fn contract_suggest_fixes() {
     // graph_available: a project compiled from disk, logout naming
-    // `sesion_limit`, which no entity declares.
-    let dir = tempfile::tempdir().unwrap();
-    std::fs::write(
-        dir.path().join("specforge.json"),
-        r#"{"name":"c","extensions":["@specforge/software","@specforge/governance"]}"#,
-    )
-    .unwrap();
-    std::fs::write(
-        dir.path().join("a.spec"),
-        "invariant session_limit \"L\" {\n  guarantee \"g\"\n}\n\
-         behavior logout \"Logout\" {\n  invariants [sesion_limit]\n}\n",
-    )
-    .unwrap();
-    let mut server = logged(McpServer::new());
-    let init = json!({"jsonrpc": "2.0", "id": 1, "method": "initialize",
-        "params": {"projectRoot": dir.path().to_str().unwrap()}});
-    server.handle_message(&init.to_string());
+    // `sesion_limit`, which no entity declares (no kind is testable here).
+    let mut server = TestProject::new()
+        .file(
+            "a.spec",
+            "invariant session_limit \"L\" {\n  guarantee \"g\"\n}\n\
+             behavior logout \"Logout\" {\n  invariants [sesion_limit]\n}\n",
+        )
+        .serve(&[extension().kind("behavior", false).kind("invariant", false)]);
 
     // fixes_returned: each fix with its title, kind, diagnostic and edits.
     let fixes = tool(
@@ -1924,7 +1915,7 @@ fn contract_format() {
 #[specforge_test(requirement = "FEATURE-070")]
 fn contract_extensions() {
     let dir = project_dir(
-        json!({"name":"t","version":"0.1.0","extensions":["@specforge/product", "@acme/absent@1.2.0"]}),
+        json!({"name":"t","version":"0.1.0","extensions":["@specforge/checks", "@gsd/core", "@acme/absent@1.2.0"]}),
         "",
     );
     let mut server = logged(McpServer::new());
@@ -1936,14 +1927,14 @@ fn contract_extensions() {
 
     // extensions_listed: name, version, entity kinds and status.
     let listed = tool(&mut server, "specforge.extensions", json!({}));
-    let product = find(&listed["extensions"], "name", "@specforge/product");
-    assert_eq!(product["status"], "loaded");
+    let gsd = find(&listed["extensions"], "name", "@gsd/core");
+    assert_eq!(gsd["status"], "loaded");
     assert!(
-        product["version"].as_str().is_some_and(|v| !v.is_empty()),
-        "{product}"
+        gsd["version"].as_str().is_some_and(|v| !v.is_empty()),
+        "{gsd}"
     );
-    let kinds = product["entity_kinds"].as_array().unwrap();
-    assert!(kinds.contains(&json!("journey")), "{kinds:?}");
+    let kinds = gsd["entity_kinds"].as_array().unwrap();
+    assert!(kinds.contains(&json!("requirement")), "{kinds:?}");
     // config_reflected: a configured extension that did not load is listed.
     let absent = find(&listed["extensions"], "name", "@acme/absent");
     assert_eq!(absent["status"], "not_loaded");
@@ -1953,7 +1944,7 @@ fn contract_extensions() {
     // ...and follows specforge.json as it changes.
     std::fs::write(
         dir.path().join("specforge.json"),
-        json!({"name":"t","version":"0.1.0","extensions":["@specforge/product"]}).to_string(),
+        json!({"name":"t","version":"0.1.0","extensions":["@code/core"]}).to_string(),
     )
     .unwrap();
     let listed = tool(&mut server, "specforge.extensions", json!({}));
@@ -1963,7 +1954,7 @@ fn contract_extensions() {
         .iter()
         .map(|e| e["name"].as_str().unwrap())
         .collect();
-    assert_eq!(names, ["@specforge/product"]);
+    assert_eq!(names, ["@code/core"]);
 
     assert_tool_invoked(&server, "specforge.extensions");
 }
@@ -2052,8 +2043,8 @@ fn contract_graph_resource() {
 fn contract_schema_resource() {
     // validation_complete_fired: initialize compiled the project.
     let project = project_dir(
-        json!({"name": "t", "version": "0.1.0", "extensions": ["@specforge/software", "@specforge/governance"]}),
-        "behavior act \"Act\" {\n  contract \"MUST act\"\n}\n",
+        json!({"name": "t", "version": "0.1.0", "extensions": ["@specforge/checks", "@gsd/core"]}),
+        "milestone act \"Act\" {\n}\n",
     );
     let mut server = logged(McpServer::new());
     call(
@@ -2068,7 +2059,7 @@ fn contract_schema_resource() {
     assert_eq!(content["uri"], "specforge://schema");
     assert_eq!(content["mimeType"], "application/json");
     assert_eq!(schema, tool(&mut server, "specforge.schema", json!({})));
-    assert_eq!(schema["extensions"][0]["name"], "@specforge/software");
+    assert_eq!(schema["extensions"][0]["name"], "@specforge/checks");
 
     assert_resource_read(&server, "specforge://schema");
 }
@@ -2658,7 +2649,7 @@ fn contract_remove_extension() {
     let resp = call_tool(
         &mut server,
         "specforge.remove_extension",
-        json!({"name": "@specforge/software"}),
+        json!({"name": "@code/core"}),
     );
     let error = crate::tool_errors::mcp_error(&resp);
     assert_eq!(error["code"], "extension_not_found", "{error}");
@@ -2777,18 +2768,19 @@ fn contract_analyze() {
     assert!(parsed["ok"].is_boolean(), "analyze must return ok flag");
     let passes = parsed["passes"].as_array().unwrap();
     assert!(!passes.is_empty(), "all-pass run must include passes");
-    // Built-in passes always run; coverage is @specforge/testing's pass and
-    // this fixture enables no extensions.
+    // The host's built-in passes always run; the fake declares no pass of
+    // its own.
     assert!(passes.iter().any(|p| p["pass"] == "contracts"));
 }
 
 // ── specforge.model ─────────────────────────────────────────────────────────
 
-/// A server serving a project with @specforge/software.
+/// A server serving a project with @gsd/core, its required peer
+/// @specforge/checks and its optional peer @code/core.
 fn model_server() -> (Logged, tempfile::TempDir) {
     let project = project_dir(
-        json!({"name": "t", "version": "0.1.0", "extensions": ["@specforge/software"]}),
-        "behavior act \"Act\" {\n  contract \"MUST act\"\n}\n",
+        json!({"name": "t", "version": "0.1.0", "extensions": ["@specforge/checks", "@code/core", "@gsd/core"]}),
+        "milestone act \"Act\" {\n}\n",
     );
     let mut server = logged(McpServer::new());
     call(
@@ -2867,9 +2859,9 @@ fn every_model_format_renders() {
         "dbml"
     );
     let json: Value = serde_json::from_str(&text(&mut server, "json")).unwrap();
-    assert_eq!(json["extensions"][0]["name"], "@specforge/software");
+    assert_eq!(json["extensions"][0]["name"], "@specforge/checks");
     assert!(
-        text(&mut server, "markdown").contains("behavior"),
+        text(&mut server, "markdown").contains("requirement"),
         "markdown names the kinds"
     );
     // Any other format is refused on the argument.
@@ -2886,14 +2878,14 @@ fn model_filters_reach_the_model() {
     let all = model_kinds(&mut server, json!({}));
     assert!(all.len() > 1, "{all:?}");
     assert_eq!(
-        model_kinds(&mut server, json!({"kinds": ["behavior"]})),
-        ["behavior"]
+        model_kinds(&mut server, json!({"kinds": ["requirement"]})),
+        ["requirement"]
     );
     // An extension the project does not load is refused.
     let refused = call_tool(
         &mut server,
         "specforge.model",
-        json!({"extension": "@specforge/product"}),
+        json!({"extension": "@rust/cargo"}),
     );
     assert_eq!(refused["result"]["isError"], true, "{refused}");
     let error = tool_json(&refused);
@@ -2903,16 +2895,16 @@ fn model_filters_reach_the_model() {
         error["data"]["suggestion"]
             .as_str()
             .unwrap()
-            .contains("@specforge/software"),
+            .contains("@gsd/core"),
         "{error}"
     );
-    assert_eq!(
-        model_kinds(&mut server, json!({"extension": "@specforge/software"})),
-        all
-    );
+    // The extension filter narrows to @gsd/core's own kinds.
+    let gsd = model_kinds(&mut server, json!({"extension": "@gsd/core"}));
+    assert!(gsd.contains(&"phase".into()), "{gsd:?}");
+    assert!(gsd.len() < all.len(), "{gsd:?}");
     // root + depth: the root kind and what it reaches in one hop.
-    let near = model_kinds(&mut server, json!({"root": "behavior", "depth": 1}));
-    assert!(near.contains(&"behavior".to_string()), "{near:?}");
+    let near = model_kinds(&mut server, json!({"root": "requirement", "depth": 1}));
+    assert!(near.contains(&"requirement".to_string()), "{near:?}");
     assert!(near.len() <= all.len());
     // group_by and fields change the rendering, not the kinds.
     let grouped = model_text(&mut server, json!({"format": "markdown"}));
@@ -2952,13 +2944,13 @@ fn an_empty_kind_list_selects_every_kind() {
 #[specforge_test(requirement = "FEATURE-075")]
 fn an_unknown_model_root_is_refused_on_root() {
     let (mut server, _project) = model_server();
-    let resp = call_tool(&mut server, "specforge.model", json!({"root": "behaviour"}));
+    let resp = call_tool(&mut server, "specforge.model", json!({"root": "phse"}));
     assert_eq!(resp["result"]["isError"], true, "{resp}");
     let error = tool_json(&resp);
     assert_eq!(error["code"], "invalid_input");
     assert_eq!(error["argument"], "root");
-    assert_eq!(error["message"], "unknown entity kind 'behaviour'");
-    assert_eq!(error["data"]["suggestion"], "did you mean 'behavior'?");
+    assert_eq!(error["message"], "unknown entity kind 'phse'");
+    assert_eq!(error["data"]["suggestion"], "did you mean 'phase'?");
 }
 
 #[specforge_test(requirement = "FEATURE-075")]
@@ -2967,7 +2959,7 @@ fn an_unknown_model_kind_is_an_i020_notice() {
     let resp = call_tool(
         &mut server,
         "specforge.model",
-        json!({"format": "json", "kinds": ["behavior", "behaviour"]}),
+        json!({"format": "json", "kinds": ["requirement", "requirment"]}),
     );
     assert_eq!(resp["result"]["isError"], false, "{resp}");
     let model: Value =
@@ -2978,10 +2970,10 @@ fn an_unknown_model_kind_is_an_i020_notice() {
         .iter()
         .map(|e| e["name"].as_str().unwrap())
         .collect();
-    assert_eq!(kinds, ["behavior"]);
+    assert_eq!(kinds, ["requirement"]);
     assert_eq!(
         resp["result"]["_meta"]["diagnostics"],
-        json!([unknown_kind("behaviour", Some("behavior"))])
+        json!([unknown_kind("requirment", Some("requirement"))])
     );
 }
 
@@ -3012,7 +3004,7 @@ fn contract_model() {
     let filtered = call_tool(
         &mut server,
         "specforge.model",
-        json!({"extension": "@specforge/software", "kinds": ["behavior"], "root": "behavior",
+        json!({"extension": "@gsd/core", "kinds": ["requirement"], "root": "requirement",
                "depth": 1, "group_by": "none", "fields": "all"}),
     );
     assert_eq!(filtered["result"]["isError"], false, "{filtered}");

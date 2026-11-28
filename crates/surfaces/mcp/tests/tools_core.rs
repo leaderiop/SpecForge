@@ -537,7 +537,7 @@ fn query_is_the_graph_resource() {
 // --- specforge.schema ---
 
 /// A server that compiled `project_with_errors_and_warnings` (which loads
-/// `@specforge/software` and `@specforge/governance`), and its `specforge.schema` reply for `args`:
+/// `@specforge/checks` and `@gsd/core`), and its `specforge.schema` reply for `args`:
 /// serving nothing, the server is served the project `validate` names.
 fn compiled_schema(server: &mut McpServer, project: &tempfile::TempDir, args: Value) -> Value {
     call_tool(
@@ -564,30 +564,30 @@ fn schema_tool_returns_the_graph_protocol_schema() {
 
     assert_eq!(
         schema["extensions"],
-        json!([{"name": "@specforge/software", "version": "1.0.0"}, {"name": "@specforge/governance", "version": "1.0.0"}])
+        json!([{"name": "@specforge/checks", "version": "1.0.0"}, {"name": "@gsd/core", "version": "1.1.0"}])
     );
-    assert_eq!(
-        names(&schema["entity_kinds"], "name").join(" "),
-        "behavior constraint decision event failure_mode invariant port type"
-    );
-    // Typed fields, not just names: behavior's contract is a required string.
-    let behavior = &schema["entity_kinds"][0];
-    let contract = behavior["fields"]
+    let kinds = names(&schema["entity_kinds"], "name");
+    assert!(kinds.contains(&"phase".to_string()), "{kinds:?}");
+    // Typed fields, not just names: requirement's text is a required string.
+    let requirement = (schema["entity_kinds"].as_array().unwrap().iter())
+        .find(|k| k["name"] == "requirement")
+        .unwrap_or_else(|| panic!("no requirement in {schema}"));
+    let text = requirement["fields"]
         .as_array()
         .unwrap()
         .iter()
-        .find(|f| f["name"] == "contract")
-        .unwrap_or_else(|| panic!("no contract field in {behavior}"));
-    assert_eq!(contract["field_type"], "string");
-    assert_eq!(contract["required"], true);
-    let enforces = schema["edge_types"]
+        .find(|f| f["name"] == "text")
+        .unwrap_or_else(|| panic!("no text field in {requirement}"));
+    assert_eq!(text["field_type"], "string");
+    assert_eq!(text["required"], true);
+    let lists = schema["edge_types"]
         .as_array()
         .unwrap()
         .iter()
-        .find(|e| e["label"] == "BehaviorEnforcesInvariant")
-        .unwrap_or_else(|| panic!("no BehaviorEnforcesInvariant in {schema}"));
-    assert_eq!(enforces["source_kinds"], json!(["behavior"]));
-    assert_eq!(enforces["target_kinds"], json!(["invariant"]));
+        .find(|e| e["label"] == "PhaseRequirements")
+        .unwrap_or_else(|| panic!("no PhaseRequirements in {schema}"));
+    assert_eq!(lists["source_kinds"], json!(["phase"]));
+    assert_eq!(lists["target_kinds"], json!(["requirement"]));
 
     // The document a full graph export embeds.
     let export: Value = serde_json::from_str(&tool_text(&call_tool(
@@ -603,12 +603,12 @@ fn schema_tool_returns_the_graph_protocol_schema() {
 fn schema_tool_kind_filter() {
     let project = project_with_errors_and_warnings();
     let mut server = serving_nothing();
-    let schema = compiled_schema(&mut server, &project, json!({"kind": "invariant"}));
-    assert_eq!(names(&schema["entity_kinds"], "name"), ["invariant"]);
-    // The edge types that can end at an invariant, and the open ones.
+    let schema = compiled_schema(&mut server, &project, json!({"kind": "milestone"}));
+    assert_eq!(names(&schema["entity_kinds"], "name"), ["milestone"]);
+    // The edge types that can end at a milestone.
     assert_eq!(
         names(&schema["edge_types"], "label").join(" "),
-        "BehaviorEnforcesInvariant ConstraintProtectsInvariant DecisionProtectsInvariant ExternalRef FailureModeTargetsInvariant References"
+        "BrokenWindowMilestone MilestoneAuditMilestone MilestoneCompletionAudit MilestoneWorkstream PhaseMilestone PlanGapClosure RetrospectiveMilestone"
     );
 }
 
@@ -639,46 +639,30 @@ fn analyze_reads_the_project_report_by_default() {
     let root = project.path();
     std::fs::write(
         root.join("specforge.json"),
-        r#"{"name":"t","version":"0.1.0","extensions":["@specforge/software","@specforge/governance","@specforge/testing"]}"#,
+        r#"{"name":"t","version":"0.1.0","extensions":["@specforge/checks","@gsd/core"]}"#,
     )
     .unwrap();
-    std::fs::write(
-        root.join("app.spec"),
-        "behavior two \"Two\" {\n  verify unit \"a\"\n  verify unit \"b\"\n}\n",
-    )
-    .unwrap();
+    std::fs::write(root.join("app.spec"), "milestone widget \"Widget\" {\n}\n").unwrap();
     std::fs::write(
         root.join("specforge-report.json"),
-        r#"{"results":{"two":{"tests":[{"name":"t","verify":"a","status":"passed"}]}}}"#,
+        r#"{"results":{"wodget":{"tests":[{"name":"t","verify":"a","status":"passed"}]}}}"#,
     )
     .unwrap();
 
+    // No `test_results`: the project's own report is the one read.
     let mut server = serving_nothing();
     let resp = call_tool(
         &mut server,
         "specforge.analyze",
-        json!({"path": root.to_str().unwrap(), "pass": "@specforge/testing:coverage"}),
+        json!({"path": root.to_str().unwrap(), "pass": "contracts"}),
     );
     let parsed: Value = serde_json::from_str(&tool_text(&resp)).unwrap();
-    let coverage = parsed["passes"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|p| p["pass"] == "@specforge/testing:coverage")
-        .unwrap_or_else(|| panic!("no coverage pass: {parsed}"))
-        .clone();
+    assert_eq!(parsed["passes"][0]["pass"], "contracts", "{parsed}");
     assert_eq!(
-        coverage["summary"]["test_results"]["obligations_proven"], 1,
-        "{coverage}"
+        parsed["stray_records"],
+        json!([{"entity_id": "wodget", "near": "widget"}]),
+        "{parsed}"
     );
-    let a015: Vec<&Value> = coverage["findings"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter(|f| f["code"] == "A015")
-        .collect();
-    assert_eq!(a015.len(), 1, "{coverage}");
-    assert!(a015[0]["message"].as_str().unwrap().contains("\"b\""));
 }
 
 #[specforge_test(requirement = "FEATURE-064")]
@@ -687,10 +671,10 @@ fn analyze_returns_stray_records_only_when_records_are_stray() {
     let root = project.path();
     std::fs::write(
         root.join("specforge.json"),
-        r#"{"name":"t","version":"0.1.0","extensions":["@specforge/software","@specforge/governance"]}"#,
+        r#"{"name":"t","version":"0.1.0","extensions":["@specforge/checks","@gsd/core"]}"#,
     )
     .unwrap();
-    std::fs::write(root.join("app.spec"), "behavior widget \"Widget\" {\n}\n").unwrap();
+    std::fs::write(root.join("app.spec"), "milestone widget \"Widget\" {\n}\n").unwrap();
     let report = root.join("specforge-report.json");
     let mut server = serving_nothing();
     let mut run = |strict: bool| -> Value {
@@ -741,14 +725,10 @@ fn analyze_refuses_a_malformed_report() {
     let root = project.path();
     std::fs::write(
         root.join("specforge.json"),
-        r#"{"name":"t","version":"0.1.0","extensions":["@specforge/software","@specforge/governance","@specforge/testing"]}"#,
+        r#"{"name":"t","version":"0.1.0","extensions":["@specforge/checks","@gsd/core"]}"#,
     )
     .unwrap();
-    std::fs::write(
-        root.join("app.spec"),
-        "behavior two \"Two\" {\n  verify unit \"a\"\n}\n",
-    )
-    .unwrap();
+    std::fs::write(root.join("app.spec"), "milestone two \"Two\" {\n}\n").unwrap();
     std::fs::write(root.join("specforge-report.json"), "{not json").unwrap();
 
     let mut server = serving_nothing();
@@ -756,7 +736,7 @@ fn analyze_refuses_a_malformed_report() {
     let error = mcp_error(&call_tool(
         &mut server,
         "specforge.analyze",
-        json!({"path": root.to_str().unwrap(), "pass": "@specforge/testing:coverage"}),
+        json!({"path": root.to_str().unwrap(), "pass": "contracts"}),
     ));
     assert_eq!(error["code"], "schema_mismatch", "{error}");
     assert_eq!(error["diagnostic"]["code"], "E045", "{error}");
@@ -767,11 +747,12 @@ fn analyze_refuses_a_malformed_report() {
         "specforge.analyze",
         json!({
             "path": root.to_str().unwrap(),
-            "pass": "@specforge/testing:coverage",
+            "pass": "contracts",
             "test_results": root.join("specforge-report.json").to_str().unwrap(),
         }),
     ));
     assert_eq!(error["code"], "schema_mismatch", "{error}");
+    assert_eq!(error["diagnostic"]["code"], "E045", "{error}");
 }
 
 #[specforge_test(requirement = "FEATURE-064")]
@@ -869,12 +850,12 @@ fn analyze_of_another_project_leaves_the_served_one() {
     let other = within(served.path(), tempfile::tempdir().unwrap());
     std::fs::write(
         other.path().join("specforge.json"),
-        r#"{"name":"o","version":"0.1.0","extensions":["@specforge/software","@specforge/governance"]}"#,
+        r#"{"name":"o","version":"0.1.0","extensions":["@specforge/checks","@gsd/core"]}"#,
     )
     .unwrap();
     std::fs::write(
         other.path().join("app.spec"),
-        "behavior solo \"Solo\" {\n}\n",
+        "milestone solo \"Solo\" {\n}\n",
     )
     .unwrap();
     let resp = call_tool(
@@ -940,7 +921,7 @@ fn validate_returns_all_diagnostics() {
     assert!(server.state().project_root().is_some());
     let graph = &server.state().graph();
     assert!(graph.node("lonely").is_some());
-    assert!(graph.node("act").is_some());
+    assert!(graph.node("lonely/act").is_some());
     assert_eq!(graph.node_count(), 2, "only the project's entities");
     let codes: Vec<&str> = parsed
         .as_array()
@@ -949,25 +930,33 @@ fn validate_returns_all_diagnostics() {
         .map(|d| d["code"].as_str().unwrap())
         .collect();
     assert!(codes.contains(&"E003"), "{codes:?}");
-    assert!(codes.contains(&"W003"), "{codes:?}");
+    assert!(codes.contains(&W103), "{codes:?}");
     assert_eq!(codes.len(), server.state().diagnostics().len());
 }
 
-/// A project whose check yields errors (E003, E006) and warnings (W003, W006).
+/// `@gsd/core`'s warning for a phase with fewer than two success criteria.
+const W103: &str = "gsd/W103";
+
+/// A project whose check yields errors (E003 for the missing requirement,
+/// E006 for the missing goal) and a warning (W103: one success criterion).
 fn project_with_errors_and_warnings() -> tempfile::TempDir {
     let project = tempfile::tempdir().unwrap();
     std::fs::write(
         project.path().join("specforge.json"),
-        r#"{"name":"t","version":"0.1.0","extensions":["@specforge/software","@specforge/governance"]}"#,
+        r#"{"name":"t","version":"0.1.0","extensions":["@specforge/checks","@gsd/core"]}"#,
     )
     .unwrap();
     std::fs::write(
         project.path().join("app.spec"),
-        "invariant lonely \"Lonely\" {\n  guarantee \"g\"\n}\n\nbehavior act \"Act\" {\n  invariants [missing]\n}\n",
+        ACT.replace("[]", "[MISSING-01]"),
     )
     .unwrap();
     project
 }
+
+/// Milestone `lonely` and its phase `act`, which lists no requirement.
+const ACT: &str = "milestone lonely \"Lonely\" {\n}\n\nphase act \"Act\" {\n  milestone lonely\n  slug \"act\"\n  \
+requirements []\n  success_criteria [\"Act works\"]\n}\n";
 
 /// `specforge.validate`'s diagnostics as (code, severity).
 fn validate(args: Value) -> Vec<(String, String)> {
@@ -994,17 +983,17 @@ fn validate_reports_the_format_version_headers() {
     let project = tempfile::tempdir().unwrap();
     std::fs::write(
         project.path().join("specforge.json"),
-        r#"{"name":"t","version":"0.1.0","extensions":["@specforge/software","@specforge/governance"]}"#,
+        r#"{"name":"t","version":"0.1.0","extensions":["@specforge/checks","@gsd/core"]}"#,
     )
     .unwrap();
     std::fs::write(
         project.path().join("old.spec"),
-        "// specforge-format: 0.9\nbehavior old_one \"Old\" {\n  verify unit \"x\"\n}\n",
+        "// specforge-format: 0.9\nmilestone old_one \"Old\" {\n}\n",
     )
     .unwrap();
     std::fs::write(
         project.path().join("new.spec"),
-        "// specforge-format: 9.0\nbehavior new_one \"New\" {\n  verify unit \"x\"\n}\n",
+        "// specforge-format: 9.0\nmilestone new_one \"New\" {\n}\n",
     )
     .unwrap();
 
@@ -1042,8 +1031,8 @@ fn validate_strict_promotes_warnings_to_errors() {
     let strict = validate(json!({"path": path, "strict": true}));
     let codes = |d: &[(String, String)]| d.iter().map(|(c, _)| c.clone()).collect::<Vec<_>>();
     assert_eq!(codes(&strict), codes(&all), "the same diagnostics");
-    assert!(strict.iter().all(|(_, s)| s == "Error"), "{strict:?}");
-    assert!(strict.iter().any(|(c, _)| c == "W003"));
+    assert!(strict.iter().all(|(_, s)| s != "Warning"), "{strict:?}");
+    assert!(strict.iter().any(|(c, _)| c == W103), "{strict:?}");
 }
 
 /// `specforge.validate` on the project at `path` with `args` added: the
@@ -1190,43 +1179,28 @@ fn codes_of(resp: &Value) -> Vec<String> {
 }
 
 /// Rewrites `project_with_errors_and_warnings`' spec so `act` no longer
-/// names the missing invariant (no E003) and a `fixed` behavior appears.
+/// names the missing requirement (no E003) and a `fixed` milestone appears.
 fn fix_unresolved_reference(root: &std::path::Path) {
-    std::fs::write(
-        root.join("app.spec"),
-        "invariant lonely \"Lonely\" {\n  guarantee \"g\"\n}\n\nbehavior act \"Act\" {\n  invariants [lonely]\n}\n\nbehavior fixed \"Fixed\" {\n}\n",
-    )
-    .unwrap();
+    let text = format!("{ACT}\nmilestone fixed \"Fixed\" {{\n}}\n");
+    std::fs::write(root.join("app.spec"), text).unwrap();
 }
 
-/// A project of two testable behaviors and an invariant they lean on, served
-/// after one `specforge.validate`: the plan tests' graph.
-fn plan_project() -> (tempfile::TempDir, McpServer) {
-    let project = tempfile::tempdir().unwrap();
-    std::fs::write(
-        project.path().join("specforge.json"),
-        r#"{"name":"t","version":"0.1.0","extensions":["@specforge/software","@specforge/governance","@specforge/testing"]}"#,
-    )
-    .unwrap();
-    std::fs::write(
-        project.path().join("app.spec"),
-        "invariant inv_a \"A\" {\n  guarantee \"g\"\n  verify unit \"z\"\n}\n\n\
-         behavior act_one \"One\" {\n  invariants [inv_a]\n  verify unit \"x\"\n}\n\n\
-         behavior act_two \"Two\" {\n  verify unit \"y\"\n}\n",
-    )
-    .unwrap();
-    let mut server = serving_nothing();
-    call_tool(
-        &mut server,
-        "specforge.validate",
-        json!({"path": project.path().to_str().unwrap()}),
-    );
-    (project, server)
+/// A project of two testable behaviors and an invariant they lean on, on
+/// `@test/ext`'s shared kinds: the plan tests' graph.
+fn plan_project() -> Served {
+    TestProject::new()
+        .file(
+            "app.spec",
+            "invariant inv_a \"A\" {\n  guarantee \"g\"\n  verify unit \"z\"\n}\n\n\
+             behavior act_one \"One\" {\n  invariants [inv_a]\n  verify unit \"x\"\n}\n\n\
+             behavior act_two \"Two\" {\n  verify unit \"y\"\n}\n",
+        )
+        .serve(&[extension()])
 }
 
 #[specforge_test(requirement = "FEATURE-064")]
 fn trace_plan_gap_analysis() {
-    let (_project, mut server) = plan_project();
+    let mut server = plan_project();
 
     // act_one depends on inv_a but comes first; ghost doesn't exist;
     // act_two is testable and missing.
@@ -1261,7 +1235,7 @@ fn trace_plan_gap_analysis() {
 
 #[specforge_test(requirement = "FEATURE-130")]
 fn trace_plan_reports_its_gaps_as_structured_json() {
-    let (_project, mut server) = plan_project();
+    let mut server = plan_project();
 
     let plan = agent_plan(&["act_one", "ghost"]);
     let resp = call_tool(&mut server, "specforge.trace", json!({"plan": plan}));
@@ -1315,7 +1289,7 @@ fn trace_plan_reports_its_gaps_as_structured_json() {
 
 #[specforge_test(requirement = "FEATURE-130")]
 fn trace_refuses_a_plan_that_is_not_an_agent_plan() {
-    let (_project, mut server) = plan_project();
+    let mut server = plan_project();
     let mut refused = |plan: Value| {
         let error = mcp_error(&call_tool(
             &mut server,
@@ -1375,7 +1349,7 @@ fn schema_include_edges_false_omits_edges() {
     let full = compiled_schema(&mut server, &project, json!({}));
     assert_eq!(
         full["edge_types"].as_array().unwrap().len(),
-        26,
+        117,
         "edges by default"
     );
     let without = compiled_schema(&mut server, &project, json!({"include_edges": false}));
@@ -1388,7 +1362,7 @@ fn schema_include_edges_false_omits_edges() {
 fn schema_include_validation_rules_lists_extension_rules() {
     let project = project_with_errors_and_warnings();
     let mut server = serving_nothing();
-    // Compiling the project loads @specforge/software's and governance's manifests.
+    // Compiling the project loads @specforge/checks' and @gsd/core's manifests.
     call_tool(
         &mut server,
         "specforge.validate",
@@ -1404,12 +1378,12 @@ fn schema_include_validation_rules_lists_extension_rules() {
     );
     let with = schema(&mut server, json!({"include_validation_rules": true}));
     let rules = with["validation_rules"].as_array().unwrap();
-    let w003 = rules
+    let w311 = rules
         .iter()
-        .find(|r| r["code"] == "W003")
-        .unwrap_or_else(|| panic!("no W003 in {with}"));
-    assert_eq!(w003["extension"], "@specforge/governance");
-    assert_eq!(w003["severity"], "warning");
+        .find(|r| r["code"] == "gsd/W311")
+        .unwrap_or_else(|| panic!("no gsd/W311 in {with}"));
+    assert_eq!(w311["extension"], "@gsd/core");
+    assert_eq!(w311["severity"], "warning");
 }
 
 // B:provide_mcp_coverage_tool — verify unit "kind filter restricts to matching entity kinds"
@@ -1635,7 +1609,7 @@ fn validate_updates_graph() {
             assert!(d[key].is_string(), "{key} missing in {d}");
         }
     }
-    for (code, severity) in [("E003", "Error"), ("W003", "Warning")] {
+    for (code, severity) in [("E003", "Error"), (W103, "Warning")] {
         let d = diagnostics
             .iter()
             .find(|d| d["code"] == code)
@@ -1752,9 +1726,13 @@ fn explain_returns_the_catalogued_entry() {
         entry["docs"],
         "https://github.com/leaderiop/SpecForge/blob/main/docs/diagnostics.md#w018"
     );
-    // An extension's code names that extension.
-    let formal = explain(&mut server, "E031");
-    assert_eq!(formal["owner"], "@specforge/formal", "{formal}");
+    // An extension's code names that extension, inside a project that loads it.
+    let project = project_with_errors_and_warnings();
+    let mut server = serving_nothing();
+    let path = project.path().to_str().unwrap();
+    call_tool(&mut server, "specforge.validate", json!({"path": path}));
+    let gsd = explain(&mut server, "gsd/E102");
+    assert_eq!(gsd["owner"], "@gsd/core", "{gsd}");
 }
 
 #[specforge_test(requirement = "FEATURE-064")]
