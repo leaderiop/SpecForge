@@ -8,35 +8,26 @@ use specforge_mcp::testing::{rooted_server, rpc};
 use specforge_test_macros::test as specforge_test;
 use std::fs;
 
-/// A cargo-test project with a report on disk, one proved entity and one unformatted file.
+/// A project collected by `@rust/test` with its real peers, the JUnit report its last run left, one requirement and
+/// one unformatted file.
 fn project() -> TestProject {
-    let project = TestProject::new().raw_config(
-        r#"{"name":"col","spec_root":"spec","extensions":["@specforge/software","@specforge/testing","@specforge/cargo-test"]}"#,
-    );
-    let root = project.root();
-    fs::create_dir_all(root.join("spec")).unwrap();
-    fs::create_dir_all(root.join("target/specforge")).unwrap();
-    fs::write(
-        root.join("spec/a.spec"),
-        "behavior alpha \"Alpha\" {\n  verify unit \"works\"\n}\n",
-    )
-    .unwrap();
-    fs::write(
-        root.join("spec/messy.spec"),
-        "behavior messy \"Messy\" {\ncategory core\ncontract \"The system MUST work\"\n}\n",
-    )
-    .unwrap();
-    fs::write(root.join("Cargo.toml"), "").unwrap();
-    fs::write(
-        root.join("target/specforge/demo.json"),
-        json!({"entries": [
-            {"entity_id": "alpha", "test_name": "works", "verify": "works", "status": "passed"},
-            {"entity_id": "omega", "test_name": "lost", "status": "passed"}
-        ]})
-        .to_string(),
-    )
-    .unwrap();
-    project
+    TestProject::new()
+        .raw_config(
+            r#"{"name":"col","spec_root":"spec","extensions":["@specforge/checks","@gsd/core","@code/core","@rust/cargo","@rust/source","@rust/test"]}"#,
+        )
+        .file(
+            "spec/a.spec",
+            "requirement alpha \"Alpha\" {\n  text \"Users can log in\"\n  category \"c\"\n  tier v2\n}\n",
+        )
+        .file(
+            "spec/messy.spec",
+            "requirement messy \"Messy\" {\ntext \"It works\"\ncategory \"c\"\n  tier v2\n}\n",
+        )
+        .file("Cargo.toml", "")
+        .file(
+            ".specforge/reports/rust-test.xml",
+            r#"<testsuites><testsuite name="demo" tests="1"><testcase name="tests::works" classname="demo"/></testsuite></testsuites>"#,
+        )
 }
 
 /// What `tool` answered on a server over `project`'s canonical root.
@@ -72,5 +63,21 @@ fn one_run_prints_the_same_bytes_on_both_surfaces() {
 
     let cli_collect = cli(&["collect", "--no-run"]);
     let mcp_collect = mcp_document(&mcp_project, "specforge.collect", json!({}));
+    // The chain loaded whole (rust-source is `@rust/test`'s peer) and rust-test read the report on disk.
+    let runners: Vec<(&Value, &Value)> = cli_collect["runners"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| (&r["name"], &r["files"]))
+        .collect();
+    assert_eq!(
+        runners,
+        [
+            (&json!("rust-cargo"), &json!(0)),
+            (&json!("rust-source"), &json!(0)),
+            (&json!("rust-test"), &json!(1))
+        ],
+        "{cli_collect}"
+    );
     assert_eq!(cli_collect, mcp_collect);
 }

@@ -158,11 +158,13 @@ mod tests {
 
     #[specforge_test_macros::test(requirement = "FEATURE-128")]
     fn a_collector_command_is_asked_of_a_terminal_that_can_answer() {
-        let argv = vec!["cargo".to_string(), "test".to_string()];
+        let argv: Vec<String> = ["cargo-nextest", "nextest", "run", "--workspace"]
+            .map(String::from)
+            .into();
         let question = Question::Capability {
-            extension: "@specforge/cargo-test",
-            scope: "cargo-test",
-            summary: "process cargo test",
+            extension: "@rust/test",
+            scope: "rust-test",
+            summary: "process cargo-nextest nextest run --workspace",
             why: "run the tests",
             project: "/p",
             command: Some(&argv),
@@ -172,7 +174,7 @@ mod tests {
         assert!(of(false, OutputFormat::Human, &terminal).answers(&question));
         assert_eq!(
             capture.stderr(),
-            "@specforge/cargo-test wants to run this command in /p:\n  cargo test\nAllow it for this project? [y/N] "
+            "@rust/test wants to run this command in /p:\n  cargo-nextest nextest run --workspace\nAllow it for this project? [y/N] "
         );
 
         let who = |yes, format, facts| {
