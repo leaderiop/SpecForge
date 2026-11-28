@@ -1,5 +1,6 @@
 //! A command an extension declares is an MCP tool that always answers JSON: the host lists it with no `format`
 //! input, asks the command for json, and returns one object on stdout as structured content (ADR 0008, ADR 0011).
+//! Its input carries the evidence of the project's recorded test report.
 
 use crate::fake_extension::{EXT, FakeExtension};
 use serde_json::json;
@@ -11,6 +12,24 @@ use std::sync::Arc;
 
 const REPORT: &str = "specforge.cmds.report";
 
+/// The project `@test/cmds` is served over: it enables the fake, `main.spec` its one (empty) source.
+fn cmds_project() -> TestProject {
+    TestProject::new()
+        .config(|c| c["name"] = json!("cmds"))
+        .enabling(&[EXT])
+        .file("main.spec", "")
+}
+
+/// A server over `project`, its extensions running in `ext`, initialized at MCP 2025-06-18 (the first revision
+/// with structured content).
+fn served(project: TestProject, ext: &Arc<FakeExtension>) -> Served {
+    Served::initialized_in_with(
+        project,
+        ext.runtime() as SharedRuntime,
+        json!({"protocolVersion": "2025-06-18"}),
+    )
+}
+
 #[specforge_test(requirement = "FEATURE-104")]
 #[specforge_test(requirement = "FEATURE-125")]
 fn over_mcp_a_command_answers_json_as_structured_content() {
@@ -19,16 +38,7 @@ fn over_mcp_a_command_answers_json_as_structured_content() {
         "cmd__report",
         json!({"exit_code": 0, "stdout": answer.to_string(), "stderr": ""}),
     ));
-    let project = TestProject::new()
-        .config(|c| c["name"] = json!("cmds"))
-        .enabling(&[EXT])
-        .file("main.spec", "");
-    // MCP 2025-06-18 is the first revision with structured content.
-    let mut served = Served::initialized_in_with(
-        project,
-        ext.runtime() as SharedRuntime,
-        json!({"protocolVersion": "2025-06-18"}),
-    );
+    let mut served = served(cmds_project(), &ext);
 
     // The auto-promoted tool has no format argument: the host always asks for json.
     let listed = rpc::call(&mut served, "tools/list", json!({}));
@@ -56,4 +66,33 @@ fn over_mcp_a_command_answers_json_as_structured_content() {
     assert_eq!((extension.as_str(), export.as_str()), (EXT, "cmd__report"));
     assert_eq!(input["format"], "json", "{input}");
     assert_eq!(input["args"]["style"], "json", "{input}");
+}
+
+#[specforge_test(requirement = "FEATURE-125")]
+fn over_mcp_a_command_is_sent_the_recorded_evidence() {
+    let evidence = |project: TestProject| {
+        let ext = Arc::new(FakeExtension::new().with_output(
+            "cmd__report",
+            json!({"exit_code": 0, "stdout": "{}", "stderr": ""}),
+        ));
+        let reply = served(project, &ext).call_tool(REPORT, json!({"style": "md"}));
+        assert_eq!(reply["result"]["isError"], false, "{reply}");
+        let calls = ext.calls();
+        let [(_, _, input)] = calls.as_slice() else {
+            panic!("one call: {calls:?}")
+        };
+        input.get("evidence").cloned()
+    };
+
+    // A recorded report is sent as recorded evidence.
+    let recorded = cmds_project().file(
+        "specforge-report.json",
+        r#"{"runner":"fixture","results":{}}"#,
+    );
+    assert_eq!(
+        evidence(recorded),
+        Some(json!({"state": "recorded", "entities": {}}))
+    );
+    // No report: the input carries no evidence.
+    assert_eq!(evidence(cmds_project()), None);
 }
