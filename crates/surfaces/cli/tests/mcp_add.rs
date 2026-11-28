@@ -43,10 +43,7 @@ fn project(extensions: &[&str], registries: Value) -> TestProject {
             c["registries"] = registries;
         })
         .enabling(extensions)
-        .file(
-            "spec/main.spec",
-            "behavior alpha \"Alpha\" {\n  category core\n  contract \"The system MUST work\"\n}\n",
-        )
+        .file("spec/main.spec", "milestone v1 \"Alpha\" {\n}\n")
 }
 
 fn extensions(root: &Path) -> Vec<String> {
@@ -64,29 +61,37 @@ fn extensions(root: &Path) -> Vec<String> {
 #[specforge_test(requirement = "FEATURE-068")]
 fn mcp_enables_a_builtin_offline() {
     // No registry configured: the old handler asked one and failed.
-    let mut dir = Served::rooted(project(&["@specforge/software"], json!([])));
+    let mut dir = Served::rooted(project(&["@specforge/checks", "@gsd/core"], json!([])));
 
-    let reply = mcp_add(&mut dir, json!({"specifiers": ["@specforge/cargo-test"]}));
+    let reply = mcp_add(&mut dir, json!({"specifiers": ["@rust/test"]}));
 
     let added = payload(&reply);
     assert_eq!(added["source"], "builtin", "{added}");
     assert_eq!(added["action"], "enabled", "{added}");
-    // Its required builtin peer comes first, as with `specforge add`.
+    assert_eq!(
+        added["peers_enabled"],
+        json!(["@code/core", "@rust/cargo", "@rust/source"]),
+        "{added}"
+    );
+    // Its required builtin peers come first, as with `specforge add`.
     assert_eq!(
         extensions(dir.root()),
         [
-            "@specforge/software",
-            "@specforge/testing",
-            "@specforge/cargo-test"
+            "@specforge/checks",
+            "@gsd/core",
+            "@code/core",
+            "@rust/cargo",
+            "@rust/source",
+            "@rust/test"
         ]
     );
 }
 
 #[specforge_test(requirement = "INVARIANT-058")]
 fn mcp_add_then_check_is_clean() {
-    let mut dir = Served::rooted(project(&["@specforge/software"], json!([])));
+    let mut dir = Served::rooted(project(&["@specforge/checks"], json!([])));
 
-    let reply = mcp_add(&mut dir, json!({"specifiers": ["@specforge/product"]}));
+    let reply = mcp_add(&mut dir, json!({"specifiers": ["@gsd/core"]}));
     assert!(reply["error"].is_null(), "{reply}");
 
     let (ok, errors) = check(dir.project());
@@ -96,7 +101,7 @@ fn mcp_add_then_check_is_clean() {
 #[specforge_test(requirement = "INVARIANT-058")]
 fn mcp_local_add_then_check_loads_the_extension() {
     let mut dir = Served::rooted(
-        project(&["@specforge/software"], json!([]))
+        project(&["@specforge/checks", "@gsd/core"], json!([]))
             .file(
                 "spec/greet.spec",
                 "greeting hello \"Hello\" {\n  style warm\n}\n",
@@ -112,7 +117,7 @@ fn mcp_local_add_then_check_loads_the_extension() {
     assert_eq!(added["version"], "0.1.0", "{added}");
     assert_eq!(
         extensions(dir.root()),
-        ["@specforge/software", "@sdk/greet"]
+        ["@specforge/checks", "@gsd/core", "@sdk/greet"]
     );
 
     let (ok, errors) = check(dir.project());

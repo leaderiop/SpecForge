@@ -14,12 +14,12 @@ use std::path::Path;
 /// A spec using `greeting`, the kind only `@sdk/greet` defines.
 const GREETING: &str = "greeting hello \"Hello\" {\n  style warm\n}\n";
 
-/// A project enabling `@specforge/software` with a spec that uses the
+/// A project enabling `@code/core` with a spec that uses the
 /// `greeting` kind.
 fn greeting_project() -> TestProject {
     TestProject::new()
         .config(|c| c["name"] = "p".into())
-        .enabling(&["@specforge/software"])
+        .enabling(&["@code/core"])
         .file("main.spec", GREETING)
 }
 
@@ -100,10 +100,7 @@ fn a_local_install_is_locked_at_its_declared_version() {
     let entry = lock_entry(dir.root(), "@sdk/greet");
     assert_eq!(entry["version"], "0.1.0", "{entry}");
     assert_eq!(entry["source"], "local:greet.wasm", "{entry}");
-    assert_eq!(
-        enabled(dir.root()),
-        json!(["@specforge/software", "@sdk/greet"])
-    );
+    assert_eq!(enabled(dir.root()), json!(["@code/core", "@sdk/greet"]));
 }
 
 #[specforge_test(requirement = "FEATURE-028")]
@@ -111,6 +108,7 @@ fn a_registry_install_loads_through_check() {
     let registry = serve(vec![Package::new("@sdk/greet", "0.1.0", greet_wasm())]);
     let dir = project_on(&registry);
     dir.write("main.spec", GREETING);
+    let mut expected = enabled(dir.root());
 
     Cli::on(&dir)
         .command(&["add", "@sdk/greet@0.1.0", "--allow-unsigned"])
@@ -118,10 +116,8 @@ fn a_registry_install_loads_through_check() {
         .success();
 
     assert_eq!(lock_entry(dir.root(), "@sdk/greet")["source"], "registry");
-    assert_eq!(
-        enabled(dir.root()),
-        json!(["@specforge/software", "@sdk/greet"])
-    );
+    expected.as_array_mut().unwrap().push("@sdk/greet".into());
+    assert_eq!(enabled(dir.root()), expected);
     let (ok, found) = check(&dir);
     assert!(ok, "{found:?}");
     assert!(!codes(&found).contains(&"E024"), "{found:?}");
@@ -232,7 +228,7 @@ fn a_legacy_versioned_entry_still_loads() {
     std::fs::write(
         dir.root().join("specforge.json"),
         json!({"name": "p", "version": "0.1.0",
-               "extensions": ["@specforge/software", "@sdk/greet@0.1.0"]})
+               "extensions": ["@code/core", "@sdk/greet@0.1.0"]})
         .to_string(),
     )
     .unwrap();
@@ -600,7 +596,7 @@ fn a_wasm_file_entry_loads_through_check() {
             &probe.root().display().to_string(),
             &dir.root().display().to_string(),
         );
-        enable(&dir, json!(["@specforge/software", entry]));
+        enable(&dir, json!(["@code/core", entry]));
 
         let (ok, found) = check(&dir);
 
@@ -616,7 +612,7 @@ fn a_wasm_file_entry_loads_through_check() {
 #[specforge_test(requirement = "FEATURE-028")]
 fn a_wasm_file_entry_is_listed_by_its_declared_name() {
     let dir = greet_file_project();
-    enable(&dir, json!(["@specforge/software", "greet.wasm"]));
+    enable(&dir, json!(["@code/core", "greet.wasm"]));
 
     let out = Cli::on(&dir)
         .command(&["extensions", "--format", "json"])
@@ -631,8 +627,8 @@ fn a_wasm_file_entry_is_listed_by_its_declared_name() {
         .iter()
         .map(|e| e["name"].as_str().unwrap())
         .collect();
-    assert_eq!(names, ["@sdk/greet", "@specforge/software"], "{listed}");
-    let greet = &listed["extensions"][0];
+    assert_eq!(names, ["@code/core", "@sdk/greet"], "{listed}");
+    let greet = &listed["extensions"][1];
     assert_eq!(greet["status"], "loaded", "{greet}");
     assert_eq!(greet["source"], "file:greet.wasm", "{greet}");
     assert_eq!(greet["version"], "0.1.0", "{greet}");
@@ -652,7 +648,7 @@ fn a_wasm_file_entry_that_cannot_load_is_e028_naming_it() {
         let dir = greet_file_project();
         std::fs::write(dir.root().join("bad.wasm"), b"\0asm not a component").unwrap();
         std::fs::write(dir.root().join("copy.wasm"), greet_wasm()).unwrap();
-        enable(&dir, json!(["@specforge/software", "greet.wasm", entry]));
+        enable(&dir, json!(["@code/core", "greet.wasm", entry]));
 
         let (ok, found) = check(&dir);
 
@@ -673,7 +669,7 @@ fn a_wasm_file_entry_that_cannot_load_is_e028_naming_it() {
 fn a_legacy_versioned_builtin_entry_still_loads() {
     let dir = greet_file_project();
     // A builtin as `add` wrote it before D3-b.
-    enable(&dir, json!(["@specforge/software@0.1.0", "greet.wasm"]));
+    enable(&dir, json!(["@code/core@0.1.0", "greet.wasm"]));
 
     let (ok, found) = check(&dir);
 
@@ -706,7 +702,7 @@ fn a_wasm_file_entry_is_removed_by_its_declared_name_or_its_entry() {
     ];
     for (entry, name) in cases {
         let dir = greet_file_project();
-        enable(&dir, json!(["@specforge/software", entry]));
+        enable(&dir, json!(["@code/core", entry]));
 
         let (ok, output) = remove(&dir, name, &[]);
 
@@ -726,7 +722,7 @@ fn a_wasm_file_entry_is_removed_by_its_declared_name_or_its_entry() {
             json!([{"entity_id": "hello", "kind": "greeting"}]),
             "{entry} by {name}: {output}"
         );
-        assert_eq!(enabled(dir.root()), json!(["@specforge/software"]));
+        assert_eq!(enabled(dir.root()), json!(["@code/core"]));
         assert!(
             dir.root().join("greet.wasm").is_file(),
             "the file is the user's"
@@ -736,11 +732,11 @@ fn a_wasm_file_entry_is_removed_by_its_declared_name_or_its_entry() {
 
     // An entry whose file does not load is removed by its entry.
     let dir = greet_file_project();
-    enable(&dir, json!(["@specforge/software", "missing.wasm"]));
+    enable(&dir, json!(["@code/core", "missing.wasm"]));
     let (ok, output) = remove(&dir, "missing.wasm", &[]);
     assert!(ok, "{output}");
     assert_eq!(output["extension"], "missing.wasm", "{output}");
-    assert_eq!(enabled(dir.root()), json!(["@specforge/software"]));
+    assert_eq!(enabled(dir.root()), json!(["@code/core"]));
 }
 
 #[specforge_test(requirement = "FEATURE-028")]
@@ -779,7 +775,7 @@ fn a_name_two_entries_enable_is_refused_as_ambiguous() {
 fn removing_a_wasm_file_entry_a_disabled_lock_entry_requires_is_accepted() {
     let dir = greet_file_project();
     // `@acme/uses-greet` is locked and requires `@sdk/greet`, but no entry enables it.
-    enable(&dir, json!(["@specforge/software", "greet.wasm"]));
+    enable(&dir, json!(["@code/core", "greet.wasm"]));
     let lock = json!({"lockfile_version": 1,
         "entries": [{"name": "@acme/uses-greet", "version": "1.0.0", "source": "registry",
                      "wasm_hash": specforge_installed::hex_sha256(b""),
@@ -792,7 +788,7 @@ fn removing_a_wasm_file_entry_a_disabled_lock_entry_requires_is_accepted() {
     let (ok, output) = remove(&dir, "greet.wasm", &[]);
 
     assert!(ok, "{output}");
-    assert_eq!(enabled(dir.root()), json!(["@specforge/software"]));
+    assert_eq!(enabled(dir.root()), json!(["@code/core"]));
     assert_eq!(
         std::fs::read(dir.root().join("specforge.lock")).unwrap(),
         lock_before
@@ -803,7 +799,7 @@ fn removing_a_wasm_file_entry_a_disabled_lock_entry_requires_is_accepted() {
 #[test]
 fn removing_a_wasm_file_no_entry_names_is_not_found() {
     let dir = greet_file_project();
-    enable(&dir, json!(["@specforge/software", "greet.wasm"]));
+    enable(&dir, json!(["@code/core", "greet.wasm"]));
 
     let (ok, output) = remove(&dir, "other.wasm", &[]);
 
@@ -813,10 +809,7 @@ fn removing_a_wasm_file_no_entry_names_is_not_found() {
         output["error"].as_str().unwrap().contains("'other.wasm'"),
         "{output}"
     );
-    assert_eq!(
-        enabled(dir.root()),
-        json!(["@specforge/software", "greet.wasm"])
-    );
+    assert_eq!(enabled(dir.root()), json!(["@code/core", "greet.wasm"]));
 }
 
 // ── pins: the management operations before they take the project view ──
@@ -826,7 +819,7 @@ fn removing_a_wasm_file_no_entry_names_is_not_found() {
 #[specforge_test(requirement = "FEATURE-021")]
 fn doctor_lists_a_wasm_file_entry_with_its_file_source() {
     let dir = greet_file_project();
-    enable(&dir, json!(["@specforge/software", "greet.wasm"]));
+    enable(&dir, json!(["@code/core", "greet.wasm"]));
 
     let (_, report) = doctor(&dir);
 
@@ -892,10 +885,10 @@ fn a_removal_with_an_unreadable_config_changes_nothing() {
     );
 
     // The config fixed, remove finishes: specforge.json, lock and binary.
-    enable(&dir, json!(["@specforge/software", "@sdk/greet"]));
+    enable(&dir, json!(["@code/core", "@sdk/greet"]));
     let (ok, output) = remove(&dir, "@sdk/greet", &[]);
     assert!(ok, "{output}");
-    assert_eq!(enabled(dir.root()), json!(["@specforge/software"]));
+    assert_eq!(enabled(dir.root()), json!(["@code/core"]));
     let lock = std::fs::read_to_string(dir.root().join("specforge.lock")).unwrap();
     assert!(!lock.contains("@sdk/greet"), "{lock}");
     assert!(!dir.root().join(".specforge/extensions/@sdk/greet").exists());
@@ -924,9 +917,9 @@ fn add_dry_run_prints_the_plan_and_writes_nothing() {
     enable(&dir, json!([]));
     let before = tree(dir.root());
 
-    // A builtin that requires another: the plan names both, dependencies first.
+    // A builtin that requires others: the plan names each, dependencies first.
     let human = Cli::on(&dir)
-        .command(&["add", "--dry-run", "@specforge/cargo-test", "greet.wasm"])
+        .command(&["add", "--dry-run", "@rust/test", "greet.wasm"])
         .current_dir(dir.root())
         .output()
         .unwrap();
@@ -936,14 +929,16 @@ fn add_dry_run_prints_the_plan_and_writes_nothing() {
     assert_eq!(
         lines,
         [
-            "would enable builtin @specforge/testing (required by @specforge/cargo-test)",
-            "would enable builtin @specforge/cargo-test",
+            "would enable builtin @code/core (required by @rust/test)",
+            "would enable builtin @rust/cargo (required by @rust/test)",
+            "would enable builtin @rust/source (required by @rust/test)",
+            "would enable builtin @rust/test",
             "would install @sdk/greet v0.1.0 (local:greet.wasm)",
         ],
         "{text}"
     );
 
-    let args: Vec<&str> = "add --dry-run @specforge/cargo-test --format json"
+    let args: Vec<&str> = "add --dry-run @rust/test --format json"
         .split(' ')
         .collect();
     let json = Cli::on(&dir).command(&args).output().unwrap();
@@ -952,7 +947,7 @@ fn add_dry_run_prints_the_plan_and_writes_nothing() {
     assert_eq!(document["added"][0]["action"], "planned", "{document}");
     assert_eq!(
         document["added"][0]["peers_enabled"],
-        json!(["@specforge/testing"]),
+        json!(["@code/core", "@rust/cargo", "@rust/source"]),
         "{document}"
     );
     assert!(document.get("files_written").is_none(), "{document}");
@@ -963,7 +958,7 @@ fn add_dry_run_prints_the_plan_and_writes_nothing() {
 #[specforge_test(requirement = "INVARIANT-021")]
 fn remove_dry_run_prints_the_plan_and_writes_nothing() {
     let dir = greet_file_project();
-    enable(&dir, json!(["@specforge/software", "greet.wasm"]));
+    enable(&dir, json!(["@code/core", "greet.wasm"]));
     let before = tree(dir.root());
 
     let human = Cli::on(&dir)
@@ -1011,7 +1006,7 @@ fn update_of_a_local_install_says_it_is_not_from_a_registry() {
     for (name, code) in [
         ("@nope/typo", "extension_not_found"),
         ("Bad Name", "E072"),
-        ("@specforge/product", "extension_not_found"),
+        ("@gsd/core", "extension_not_found"),
     ] {
         let out = update(name);
         assert_eq!(out.status.code(), Some(1), "{name}: {out:?}");
