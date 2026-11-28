@@ -1,0 +1,36 @@
+---
+source: crates/surfaces/cli/tests/inspect_views.rs
+expression: markdown
+---
+**phase** `v1.0/01` — Sign in
+
+A phase of a milestone, named 03, 03.1 (inserted) or 999.1 (backlog) (GSD ROADMAP.md)
+*@gsd/core*
+
+---
+
+**Coverage** · `not_testable` · its kind is not testable, so it does not count
+
+---
+
+**Refers to** *(3)*
+- `milestone` → v1.0
+- `requirements` → login, logout
+
+---
+
+**Referenced by** *(1)*
+- phase via `depends_on`: v1.0/02
+
+---
+
+**Fields**
+- `milestone` = `v1.0`
+- `slug` = "sign-in"
+- `goal` = "A known user can sign in and out"
+- `requirements` = [login, logout]
+- `success_criteria` = ["A known user logs in", "A session ends on logout"]
+- `backlog` = false *(computed)*
+- `inserted` = false *(computed)*
+- `plans_complete` = 0/0 *(computed)*
+- `status` = not_started *(computed)*

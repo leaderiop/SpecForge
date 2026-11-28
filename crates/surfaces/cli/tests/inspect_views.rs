@@ -25,14 +25,12 @@ use crate::support::TestProject;
 use crate::support::lsp::Client;
 use crate::support::pairing::{mcp_calls, served};
 
-/// The entities of fx1 the views are pinned on.
-const FX1: [&str; 6] = [
-    "login",
-    "logout",
-    "Status",
-    "signin",
-    "Payload",
-    "no_lost_login",
+/// The entities of fx1 the views are pinned on: each snapshot's name, then the entity.
+const FX1: [(&str, &str); 4] = [
+    ("login", "login"),
+    ("logout", "logout"),
+    ("reset_password", "reset_password"),
+    ("phase", "v1.0/01"),
 ];
 
 /// The entities of cyc the views are pinned on: each snapshot's name, then the phase.
@@ -103,11 +101,14 @@ fn inspect_today() {
     let mut fx1 = served(project("fx1"));
     let root_buf = fx1.root().to_path_buf();
     let root = root_buf.as_path();
-    let mut calls: Vec<Value> = FX1.iter().map(|id| inspect(id)).collect();
+    let mut calls: Vec<Value> = FX1.iter().map(|(_, id)| inspect(id)).collect();
     calls.push(inspect("ghost"));
     let results = mcp_calls(&mut fx1, &calls);
-    for (id, result) in FX1.iter().chain(["ghost"].iter()).zip(&results) {
-        insta::assert_snapshot!(format!("inspect_fx1_{id}"), normalized(result, root));
+    // Positive control: requirement `login` carries its computed `proof`.
+    assert_eq!(results[0]["fields"]["proof"], "not_run", "{}", results[0]);
+    let names = FX1.iter().map(|(name, _)| *name).chain(["ghost"]);
+    for (name, result) in names.zip(&results) {
+        insta::assert_snapshot!(format!("inspect_fx1_{name}"), normalized(result, root));
     }
 
     let mut cyc = served(cyc());
@@ -136,14 +137,14 @@ fn hover_today() {
     let root_buf = fx1.root().to_path_buf();
     let root = root_buf.as_path();
     let text = std::fs::read_to_string(root.join("spec/main.spec")).unwrap();
-    let mut positions: Vec<(u32, u32)> = FX1.iter().map(|id| declaration(&text, id)).collect();
-    // `signin` inside `login`'s `features [signin]`.
-    positions.push((2, 13));
+    let mut positions: Vec<(u32, u32)> = FX1.iter().map(|(_, id)| declaration(&text, id)).collect();
+    // `login` inside phase `01`'s `requirements [login, logout]`.
+    positions.push((7, 21));
     let markdown = hovers(root, "spec/main.spec", &positions);
     let names = FX1
         .iter()
-        .map(|id| format!("hover_fx1_{id}"))
-        .chain(["hover_fx1_signin_reference".to_string()]);
+        .map(|(name, _)| format!("hover_fx1_{name}"))
+        .chain(["hover_fx1_login_reference".to_string()]);
     for (name, markdown) in names.zip(markdown) {
         insta::assert_snapshot!(name, markdown);
     }

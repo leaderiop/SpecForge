@@ -11,7 +11,7 @@ fn check_names_a_file_as_format_does() {
     let project = TestProject::copy_of(fixtures);
     fs::write(
         project.root().join("spec/broken.spec"),
-        "behavior broken \"Broken\" {\n      category command\n  contract \"The system MUST work\"\n  produces [ghost_event]\n}\n",
+        "phase 03 \"Broken\" {\n  milestone v1.0\n  slug \"broken\"\n  goal \"It works\"\n  requirements [ghost]\n  success_criteria [\"It works\", \"It ships\"]\n}\n",
     )
     .unwrap();
     let cli = Cli::on(&project);
@@ -52,11 +52,11 @@ fn new_writes_into_an_outside_spec_root_by_the_file_check_names() {
     let outside_root = fs::canonicalize(outside.path()).unwrap();
     fs::write(
         outside_root.join("task.spec"),
-        "behavior base \"Base\" {\n  category command\n  contract \"The system MUST base\"\n  produces [ghost_event]\n}\n",
+        "milestone v1.0 \"Base\" {\n}\n\nphase 01 \"Base\" {\n  milestone v1.0\n  slug \"base\"\n  goal \"It works\"\n  requirements [ghost]\n  success_criteria [\"It works\", \"It ships\"]\n}\n",
     )
     .unwrap();
     let project = TestProject::new().raw_config(
-        serde_json::json!({"name": "t", "spec_root": outside_root, "extensions": ["@specforge/software"]}).to_string(),
+        serde_json::json!({"name": "t", "spec_root": outside_root, "extensions": ["@specforge/checks", "@gsd/core"]}).to_string(),
     );
     let cli = Cli::on(&project);
     let check = cli.run(&["check", "--format", "json"]).json();
@@ -70,19 +70,23 @@ fn new_writes_into_an_outside_spec_root_by_the_file_check_names() {
         .to_owned();
     cli.run(&[
         "new",
-        "behavior",
+        "requirement",
         "foo_it",
         "Foo it",
         "--in",
         &file,
-        "--contract",
+        "--text",
         "The system MUST foo.",
+        "--category",
+        "Core",
+        "--tier",
+        "v2",
     ])
     .exits(0);
     assert!(
         fs::read_to_string(outside_root.join("task.spec"))
             .unwrap()
-            .contains("behavior foo_it")
+            .contains("requirement foo_it")
     );
     // Spelled from the project root: both temp directories lie in one parent.
     let relative = format!(
@@ -91,18 +95,22 @@ fn new_writes_into_an_outside_spec_root_by_the_file_check_names() {
     );
     cli.run(&[
         "new",
-        "behavior",
+        "requirement",
         "bar_it",
         "Bar it",
         "--in",
         &relative,
-        "--contract",
+        "--text",
         "The system MUST bar.",
+        "--category",
+        "Core",
+        "--tier",
+        "v2",
     ])
     .exits(0);
     assert!(
         fs::read_to_string(outside_root.join("task.spec"))
             .unwrap()
-            .contains("behavior bar_it")
+            .contains("requirement bar_it")
     );
 }

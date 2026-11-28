@@ -10,17 +10,17 @@ expression: without_hashes(&text)
         "column": null,
         "file": null,
         "line": null,
-        "message": "unknown entity kind 'behaviour'",
+        "message": "unknown entity kind 'requirment'",
         "severity": "Info",
         "span": null,
-        "suggestion": "did you mean 'behavior'?",
+        "suggestion": "did you mean 'requirement'?",
         "title": "Unknown entity kind in a filter"
       }
     ]
   },
   "content": [
     {
-      "text": "{\"edges\":[],\"format_version\":\"2.0\",\"nodes\":[{\"fields\":{\"contract\":\"The system MUST let a known user log in\",\"features\":[\"signin\"]},\"file\":\"spec/main.spec\",\"id\":\"login\",\"kind\":\"behavior\",\"line\":1,\"title\":\"Log in\",\"verify\":[{\"kind\":\"unit\",\"text\":\"a known user logs in\"}]}],\"schema_ref\":{\"content_hash\":\"[SHA256]\",\"url\":\"https://specforge.dev/schema/graph-protocol-v1.0.0.json\"},\"schema_version\":\"1.0.0\"}",
+      "text": "{\"edges\":[],\"format_version\":\"2.0\",\"nodes\":[{\"computed\":[\"proof\",\"status\"],\"fields\":{\"category\":\"Auth\",\"proof\":\"not_run\",\"status\":\"pending\",\"text\":\"The system MUST let a known user log in\",\"tier\":\"v1\"},\"file\":\"spec/main.spec\",\"id\":\"login\",\"kind\":\"requirement\",\"line\":21,\"title\":\"Log in\"}],\"schema_ref\":{\"content_hash\":\"[SHA256]\",\"url\":\"https://specforge.dev/schema/graph-protocol-v1.0.0.json\"},\"schema_version\":\"1.0.0\"}",
       "type": "text"
     }
   ],

@@ -1,32 +1,37 @@
-behavior login "Log in" {
-  contract "The system MUST let a known user log in"
-  features [signin]
-  verify unit "a known user logs in"
+milestone v1.0 "Accounts" {
 }
 
-behavior logout "Log out" {
-  contract "The system MUST end the session on logout"
+phase 01 "Sign in" {
+  milestone        v1.0
+  slug             "sign-in"
+  goal             "A known user can sign in and out"
+  requirements     [login, logout]
+  success_criteria ["A known user logs in", "A session ends on logout"]
 }
 
-behavior reset_password "Reset password" {
-  contract "The system MUST expire reset links"
-  verify unit "Reset link expires after one hour"
+phase 02 "Recovery" {
+  milestone        v1.0
+  slug             "recovery"
+  goal             "A user can reset a lost password"
+  depends_on       [01]
+  requirements     [reset_password]
+  success_criteria ["A reset link is mailed", "A reset link expires"]
 }
 
-type Status "Status" = active | inactive
-
-type Payload "Payload" {
-  verify string @optional
-  verify unit "Payload schema is valid"
+requirement login "Log in" {
+  text     "The system MUST let a known user log in"
+  category "Auth"
+  tier     v1
 }
 
-feature signin "Sign in" {
-  problem  "Users cannot reach their data"
-  solution "Let them log in"
+requirement logout "Log out" {
+  text     "The system MUST end the session on logout"
+  category "Auth"
+  tier     v1
 }
 
-property no_lost_login "A login is never lost" {
-  property_type safety
-  expression    "once logged in, a session stays until logout"
-  verify unit "no login is lost"
+requirement reset_password "Reset password" {
+  text     "The system MUST expire reset links"
+  category "Auth"
+  tier     v1
 }

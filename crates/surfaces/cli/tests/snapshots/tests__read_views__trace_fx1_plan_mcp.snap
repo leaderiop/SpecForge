@@ -9,24 +9,6 @@ expression: "normalized(value, root)"
       "missing_link_type": "unresolved_entity",
       "source_entity": "plan",
       "target_entity": "ghost"
-    },
-    {
-      "gap_context": "testable entity 'Payload' (type) is not covered by the plan",
-      "missing_link_type": "missing_plan_entry",
-      "source_entity": "plan",
-      "target_entity": "Payload"
-    },
-    {
-      "gap_context": "testable entity 'logout' (behavior) is not covered by the plan",
-      "missing_link_type": "missing_plan_entry",
-      "source_entity": "plan",
-      "target_entity": "logout"
-    },
-    {
-      "gap_context": "testable entity 'reset_password' (behavior) is not covered by the plan",
-      "missing_link_type": "missing_plan_entry",
-      "source_entity": "plan",
-      "target_entity": "reset_password"
     }
   ],
   "ok": false,

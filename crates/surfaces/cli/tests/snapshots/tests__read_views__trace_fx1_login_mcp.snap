@@ -3,59 +3,63 @@ source: crates/surfaces/cli/tests/read_views.rs
 expression: "normalized(value, root)"
 ---
 {
-  "downstream": [
+  "annotations": [
     {
-      "depth": 1,
-      "edge_label": "features",
-      "entity_id": "signin",
-      "entity_kind": "feature",
-      "status": "resolved"
+      "name": "proof",
+      "source": "field",
+      "text": "(not_run)",
+      "values": [
+        "not_run"
+      ]
+    },
+    {
+      "name": "status",
+      "source": "field",
+      "values": []
     }
   ],
+  "complete": false,
   "entity_id": "login",
-  "entity_kind": "behavior",
+  "entity_kind": "requirement",
   "missing": [
+    "plan",
+    "deliverable"
+  ],
+  "route": "gsd/requirement-thread",
+  "schema_version": "1.0.0",
+  "steps": [
     {
-      "depth": 1,
-      "edge_label": "consumes",
-      "edge_type": "BehaviorConsumesEvent",
-      "expected_kind": "event",
-      "from": "login",
-      "from_kind": "behavior",
-      "required": false,
-      "status": "missing"
+      "from": "start",
+      "label": "plan",
+      "matches": [],
+      "name": "plan"
     },
     {
-      "depth": 1,
-      "edge_label": "ports",
-      "edge_type": "BehaviorUsesPort",
-      "expected_kind": "port",
-      "from": "login",
-      "from_kind": "behavior",
-      "required": false,
-      "status": "missing"
+      "from": "plan",
+      "matches": [],
+      "name": "task"
     },
     {
-      "depth": 1,
-      "edge_label": "produces",
-      "edge_type": "BehaviorProducesEvent",
-      "expected_kind": "event",
-      "from": "login",
-      "from_kind": "behavior",
-      "required": false,
-      "status": "missing"
+      "from": "task",
+      "matches": [],
+      "name": "commit"
     },
     {
-      "depth": 1,
-      "edge_label": "types",
-      "edge_type": "BehaviorReferencesType",
-      "expected_kind": "type",
-      "from": "login",
-      "from_kind": "behavior",
-      "required": false,
-      "status": "missing"
+      "from": "commit",
+      "matches": [],
+      "name": "item"
+    },
+    {
+      "from": "plan",
+      "matches": [],
+      "name": "truth"
+    },
+    {
+      "from": "start",
+      "label": "deliverable",
+      "matches": [],
+      "name": "deliverable"
     }
   ],
-  "schema_version": "1.0.0",
-  "upstream": []
+  "text": "login (not_run) → no plan → no deliverable"
 }

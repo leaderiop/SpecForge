@@ -1,86 +1,33 @@
 //! The coverage corpus: small projects under `fixtures/coverage`, copied to a temp dir
 //! before any surface reads them. Other suites read [`project`].
 //!
-//! fx1 holds:
-//! - `login`: one obligation, proven by a passing test that names it;
-//! - `logout`: no obligation, one passing test;
-//! - `reset_password`: one obligation, named by its test only up to case
-//!   (the slug matches, the text does not);
-//! - `Status`: a union type;
-//! - `Payload`: a struct field named `verify` *and* a verify statement the
-//!   passing test names;
-//! - `signin`: a feature (not testable) with one passing, unnamed test;
-//! - `no_lost_login`: a formal property with one obligation and no test.
+//! fx1 holds milestone `v1.0` and two phases: `v1.0/01` lists the requirements
+//! `login` and `logout`, `v1.0/02` depends on it and lists `reset_password`.
+//! It loads `@code/core`, so each requirement carries its computed `proof`.
 
 use crate::support::pairing::{mcp_calls, served};
 use crate::support::{Cli, TestProject};
-use serde_json::{Value, json};
-use specforge_mcp::testing::Served;
-use specforge_test_macros::test as specforge_test;
-use std::path::{Path, PathBuf};
-
-fn fixture_dir(name: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/fixtures/coverage")
-        .join(name)
-}
+use serde_json::json;
+use std::path::Path;
 
 /// A scratch copy of a corpus project, so no surface writes into the repo.
 pub(crate) fn project(name: &str) -> TestProject {
-    TestProject::copy_of(fixture_dir(name))
-}
-
-pub(crate) fn stats(project: &TestProject) -> Value {
-    let out = Cli::on(project)
-        .command(&["stats", "--format", "json"])
-        .output()
-        .unwrap();
-    serde_json::from_slice(&out.stdout).unwrap_or_else(|e| {
-        panic!(
-            "stats is not JSON ({e}): {}",
-            String::from_utf8_lossy(&out.stdout)
-        )
-    })
-}
-
-/// `specforge.coverage {}` lists exactly the entities `specforge stats`
-/// counts as testable, and covers none (ADR 0394 D5).
-fn assert_mcp_coverage_rows_are_what_stats_counts(served: &mut Served) {
-    let results = mcp_calls(
-        served,
-        &[
-            json!({"name": "specforge.coverage", "arguments": {}}),
-            json!({"name": "specforge.coverage", "arguments": {"status_filter": "covered"}}),
-        ],
-    );
-    let stats = stats(served.project());
-    assert_eq!(
-        results[0]["entities"].as_array().unwrap().len() as u64,
-        stats["testable_count"].as_u64().unwrap(),
-        "{}",
-        results[0]
-    );
-    assert!(
-        results[0]["entities"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .all(|row| row["status"] != "exempt" && row["status"] != "not_testable")
-    );
-    assert_eq!(results[1]["entities"], json!([]), "{}", results[1]);
-}
-
-#[specforge_test(requirement = "FEATURE-064")]
-fn mcp_coverage_rows_are_what_stats_counts() {
-    assert_mcp_coverage_rows_are_what_stats_counts(&mut served(project("fx1")));
-}
-
-/// fx1 with a `specforge-report.json` cut off mid-write.
-fn fx1_with_a_malformed_report() -> TestProject {
-    project("fx1").file(
-        "specforge-report.json",
-        r#"{"runner": "fixture", "results": {"login": {"tests": ["#,
+    TestProject::copy_of(
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures/coverage")
+            .join(name),
     )
+}
+
+/// A project with the testing pass and a `specforge-report.json` cut off mid-write.
+fn fx1_with_a_malformed_report() -> TestProject {
+    TestProject::new()
+        .raw_config(r#"{"name":"fx1","version":"0.1.0","spec_root":"spec","extensions":["@specforge/software","@specforge/testing","@specforge/formal","@specforge/product"]}"#)
+        .file("spec/main.spec", "behavior login \"Log in\" {\n  contract \"The system MUST let a known user log in\"\n  verify unit \"a known user logs in\"\n}\n")
+        .file(
+            "specforge-report.json",
+            r#"{"runner": "fixture", "results": {"login": {"tests": ["#,
+        )
 }
 
 #[test]

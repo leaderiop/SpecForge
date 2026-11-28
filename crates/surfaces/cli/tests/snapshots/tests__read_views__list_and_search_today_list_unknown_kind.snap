@@ -10,10 +10,10 @@ expression: "normalized(result, root).to_string()"
         "column": null,
         "file": null,
         "line": null,
-        "message": "unknown entity kind 'behaviour'",
+        "message": "unknown entity kind 'requirment'",
         "severity": "Info",
         "span": null,
-        "suggestion": "did you mean 'behavior'?",
+        "suggestion": "did you mean 'requirement'?",
         "title": "Unknown entity kind in a filter"
       }
     ]

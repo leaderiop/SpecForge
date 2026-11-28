@@ -5,7 +5,7 @@ expression: without_hashes(&text)
 {
   "content": [
     {
-      "text": "{\"edges\":[{\"label\":\"features\",\"source\":\"login\",\"target\":\"signin\"}],\"nodes\":[{\"coverage_status\":\"uncovered\",\"id\":\"login\",\"kind\":\"behavior\",\"title\":\"Log in\"},{\"coverage_status\":\"not_testable\",\"id\":\"signin\",\"kind\":\"feature\",\"title\":\"Sign in\"}],\"schema_version\":\"1.0.0\"}",
+      "text": "{\"edges\":[{\"label\":\"requirements\",\"source\":\"v1.0/01\",\"target\":\"login\"}],\"nodes\":[{\"coverage_status\":\"not_testable\",\"id\":\"login\",\"kind\":\"requirement\",\"title\":\"Log in\"},{\"coverage_status\":\"not_testable\",\"id\":\"v1.0/01\",\"kind\":\"phase\",\"title\":\"Sign in\"}],\"schema_version\":\"1.0.0\"}",
       "type": "text"
     }
   ],

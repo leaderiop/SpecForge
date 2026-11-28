@@ -6,212 +6,312 @@ expression: "normalized(value, root)"
   "schema_version": "1.0.0",
   "traces": [
     {
-      "downstream": [],
-      "entity_id": "Payload",
-      "entity_kind": "type",
-      "missing": [],
-      "upstream": []
+      "annotations": [
+        {
+          "name": "proof",
+          "source": "field",
+          "text": "(not_run)",
+          "values": [
+            "not_run"
+          ]
+        },
+        {
+          "name": "status",
+          "source": "field",
+          "values": []
+        }
+      ],
+      "complete": false,
+      "entity_id": "login",
+      "entity_kind": "requirement",
+      "missing": [
+        "plan",
+        "deliverable"
+      ],
+      "route": "gsd/requirement-thread",
+      "steps": [
+        {
+          "from": "start",
+          "label": "plan",
+          "matches": [],
+          "name": "plan"
+        },
+        {
+          "from": "plan",
+          "matches": [],
+          "name": "task"
+        },
+        {
+          "from": "task",
+          "matches": [],
+          "name": "commit"
+        },
+        {
+          "from": "commit",
+          "matches": [],
+          "name": "item"
+        },
+        {
+          "from": "plan",
+          "matches": [],
+          "name": "truth"
+        },
+        {
+          "from": "start",
+          "label": "deliverable",
+          "matches": [],
+          "name": "deliverable"
+        }
+      ],
+      "text": "login (not_run) → no plan → no deliverable"
     },
     {
-      "downstream": [],
-      "entity_id": "Status",
-      "entity_kind": "type",
+      "annotations": [
+        {
+          "name": "proof",
+          "source": "field",
+          "text": "(not_run)",
+          "values": [
+            "not_run"
+          ]
+        },
+        {
+          "name": "status",
+          "source": "field",
+          "values": []
+        }
+      ],
+      "complete": false,
+      "entity_id": "logout",
+      "entity_kind": "requirement",
+      "missing": [
+        "plan",
+        "deliverable"
+      ],
+      "route": "gsd/requirement-thread",
+      "steps": [
+        {
+          "from": "start",
+          "label": "plan",
+          "matches": [],
+          "name": "plan"
+        },
+        {
+          "from": "plan",
+          "matches": [],
+          "name": "task"
+        },
+        {
+          "from": "task",
+          "matches": [],
+          "name": "commit"
+        },
+        {
+          "from": "commit",
+          "matches": [],
+          "name": "item"
+        },
+        {
+          "from": "plan",
+          "matches": [],
+          "name": "truth"
+        },
+        {
+          "from": "start",
+          "label": "deliverable",
+          "matches": [],
+          "name": "deliverable"
+        }
+      ],
+      "text": "logout (not_run) → no plan → no deliverable"
+    },
+    {
+      "annotations": [
+        {
+          "name": "proof",
+          "source": "field",
+          "text": "(not_run)",
+          "values": [
+            "not_run"
+          ]
+        },
+        {
+          "name": "status",
+          "source": "field",
+          "values": []
+        }
+      ],
+      "complete": false,
+      "entity_id": "reset_password",
+      "entity_kind": "requirement",
+      "missing": [
+        "plan",
+        "deliverable"
+      ],
+      "route": "gsd/requirement-thread",
+      "steps": [
+        {
+          "from": "start",
+          "label": "plan",
+          "matches": [],
+          "name": "plan"
+        },
+        {
+          "from": "plan",
+          "matches": [],
+          "name": "task"
+        },
+        {
+          "from": "task",
+          "matches": [],
+          "name": "commit"
+        },
+        {
+          "from": "commit",
+          "matches": [],
+          "name": "item"
+        },
+        {
+          "from": "plan",
+          "matches": [],
+          "name": "truth"
+        },
+        {
+          "from": "start",
+          "label": "deliverable",
+          "matches": [],
+          "name": "deliverable"
+        }
+      ],
+      "text": "reset_password (not_run) → no plan → no deliverable"
+    },
+    {
+      "annotations": [
+        {
+          "name": "api_breaks",
+          "source": "field",
+          "values": []
+        },
+        {
+          "name": "release",
+          "source": "field",
+          "values": []
+        },
+        {
+          "name": "tag",
+          "source": "field",
+          "values": []
+        }
+      ],
+      "complete": true,
+      "entity_id": "v1.0",
+      "entity_kind": "milestone",
       "missing": [],
-      "upstream": []
+      "route": "gsd/milestone-release",
+      "steps": [
+        {
+          "from": "start",
+          "label": "phase",
+          "matches": [
+            {
+              "annotations": [],
+              "entity_id": "v1.0/01",
+              "entity_kind": "phase",
+              "name": "01",
+              "parent": "v1.0"
+            },
+            {
+              "annotations": [],
+              "entity_id": "v1.0/02",
+              "entity_kind": "phase",
+              "name": "02",
+              "parent": "v1.0"
+            }
+          ],
+          "name": "phase"
+        }
+      ],
+      "text": "v1.0\n  → phase 01\n  → phase 02"
     },
     {
       "downstream": [
         {
           "depth": 1,
-          "edge_label": "features",
-          "entity_id": "signin",
-          "entity_kind": "feature",
+          "edge_label": "requirements",
+          "entity_id": "login",
+          "entity_kind": "requirement",
+          "status": "resolved"
+        },
+        {
+          "depth": 1,
+          "edge_label": "requirements",
+          "entity_id": "logout",
+          "entity_kind": "requirement",
+          "status": "resolved"
+        },
+        {
+          "depth": 1,
+          "edge_label": "milestone",
+          "entity_id": "v1.0",
+          "entity_kind": "milestone",
           "status": "resolved"
         }
       ],
-      "entity_id": "login",
-      "entity_kind": "behavior",
-      "missing": [
-        {
-          "depth": 1,
-          "edge_label": "consumes",
-          "edge_type": "BehaviorConsumesEvent",
-          "expected_kind": "event",
-          "from": "login",
-          "from_kind": "behavior",
-          "required": false,
-          "status": "missing"
-        },
-        {
-          "depth": 1,
-          "edge_label": "ports",
-          "edge_type": "BehaviorUsesPort",
-          "expected_kind": "port",
-          "from": "login",
-          "from_kind": "behavior",
-          "required": false,
-          "status": "missing"
-        },
-        {
-          "depth": 1,
-          "edge_label": "produces",
-          "edge_type": "BehaviorProducesEvent",
-          "expected_kind": "event",
-          "from": "login",
-          "from_kind": "behavior",
-          "required": false,
-          "status": "missing"
-        },
-        {
-          "depth": 1,
-          "edge_label": "types",
-          "edge_type": "BehaviorReferencesType",
-          "expected_kind": "type",
-          "from": "login",
-          "from_kind": "behavior",
-          "required": false,
-          "status": "missing"
-        }
-      ],
-      "upstream": []
-    },
-    {
-      "downstream": [],
-      "entity_id": "logout",
-      "entity_kind": "behavior",
-      "missing": [
-        {
-          "depth": 1,
-          "edge_label": "consumes",
-          "edge_type": "BehaviorConsumesEvent",
-          "expected_kind": "event",
-          "from": "logout",
-          "from_kind": "behavior",
-          "required": false,
-          "status": "missing"
-        },
-        {
-          "depth": 1,
-          "edge_label": "features",
-          "edge_type": "BehaviorImplementsFeature",
-          "expected_kind": "feature",
-          "from": "logout",
-          "from_kind": "behavior",
-          "required": false,
-          "status": "missing"
-        },
-        {
-          "depth": 1,
-          "edge_label": "ports",
-          "edge_type": "BehaviorUsesPort",
-          "expected_kind": "port",
-          "from": "logout",
-          "from_kind": "behavior",
-          "required": false,
-          "status": "missing"
-        },
-        {
-          "depth": 1,
-          "edge_label": "produces",
-          "edge_type": "BehaviorProducesEvent",
-          "expected_kind": "event",
-          "from": "logout",
-          "from_kind": "behavior",
-          "required": false,
-          "status": "missing"
-        },
-        {
-          "depth": 1,
-          "edge_label": "types",
-          "edge_type": "BehaviorReferencesType",
-          "expected_kind": "type",
-          "from": "logout",
-          "from_kind": "behavior",
-          "required": false,
-          "status": "missing"
-        }
-      ],
-      "upstream": []
-    },
-    {
-      "downstream": [],
-      "entity_id": "no_lost_login",
-      "entity_kind": "property",
-      "missing": [],
-      "upstream": []
-    },
-    {
-      "downstream": [],
-      "entity_id": "reset_password",
-      "entity_kind": "behavior",
-      "missing": [
-        {
-          "depth": 1,
-          "edge_label": "consumes",
-          "edge_type": "BehaviorConsumesEvent",
-          "expected_kind": "event",
-          "from": "reset_password",
-          "from_kind": "behavior",
-          "required": false,
-          "status": "missing"
-        },
-        {
-          "depth": 1,
-          "edge_label": "features",
-          "edge_type": "BehaviorImplementsFeature",
-          "expected_kind": "feature",
-          "from": "reset_password",
-          "from_kind": "behavior",
-          "required": false,
-          "status": "missing"
-        },
-        {
-          "depth": 1,
-          "edge_label": "ports",
-          "edge_type": "BehaviorUsesPort",
-          "expected_kind": "port",
-          "from": "reset_password",
-          "from_kind": "behavior",
-          "required": false,
-          "status": "missing"
-        },
-        {
-          "depth": 1,
-          "edge_label": "produces",
-          "edge_type": "BehaviorProducesEvent",
-          "expected_kind": "event",
-          "from": "reset_password",
-          "from_kind": "behavior",
-          "required": false,
-          "status": "missing"
-        },
-        {
-          "depth": 1,
-          "edge_label": "types",
-          "edge_type": "BehaviorReferencesType",
-          "expected_kind": "type",
-          "from": "reset_password",
-          "from_kind": "behavior",
-          "required": false,
-          "status": "missing"
-        }
-      ],
-      "upstream": []
-    },
-    {
-      "downstream": [],
-      "entity_id": "signin",
-      "entity_kind": "feature",
+      "entity_id": "v1.0/01",
+      "entity_kind": "phase",
       "missing": [],
       "upstream": [
         {
           "depth": 1,
-          "edge_label": "features",
-          "entity_id": "login",
-          "entity_kind": "behavior",
+          "edge_label": "depends_on",
+          "entity_id": "v1.0/02",
+          "entity_kind": "phase",
           "status": "resolved"
         }
       ]
+    },
+    {
+      "downstream": [
+        {
+          "depth": 1,
+          "edge_label": "requirements",
+          "entity_id": "reset_password",
+          "entity_kind": "requirement",
+          "status": "resolved"
+        },
+        {
+          "depth": 1,
+          "edge_label": "milestone",
+          "entity_id": "v1.0",
+          "entity_kind": "milestone",
+          "status": "resolved"
+        },
+        {
+          "depth": 1,
+          "edge_label": "depends_on",
+          "entity_id": "v1.0/01",
+          "entity_kind": "phase",
+          "status": "resolved"
+        },
+        {
+          "depth": 2,
+          "edge_label": "requirements",
+          "entity_id": "login",
+          "entity_kind": "requirement",
+          "status": "resolved"
+        },
+        {
+          "depth": 2,
+          "edge_label": "requirements",
+          "entity_id": "logout",
+          "entity_kind": "requirement",
+          "status": "resolved"
+        }
+      ],
+      "entity_id": "v1.0/02",
+      "entity_kind": "phase",
+      "missing": [],
+      "upstream": []
     }
   ]
 }
