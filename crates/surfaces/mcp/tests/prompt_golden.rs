@@ -7,13 +7,15 @@ use serde_json::{Value, json};
 use specforge_mcp::McpServer;
 use specforge_test::prelude::*;
 
-use crate::support::{Logged, agent_plan, events, logged};
+use crate::support::{
+    Logged, Serve, Served, TestExtension, TestProject, agent_plan, events, logged,
+};
 
 /// The project the prompts read: `@specforge/checks` and `@gsd/core`
-/// loaded, a four-hop chain `v1.0/01 - LOGIN-01 - v1.0/02 - SESSION-01 -
-/// v1.0/03` through the v2 requirements each phase lists (the phases also
-/// share milestone `v1.0`), and four source files, none collected (no
-/// anchor).
+/// loaded, a chain `v1.0/01 - LOGIN-01 - v1.0/02 - SESSION-01 - v1.0/03`
+/// through the v2 requirements each phase lists (two hops apart at most,
+/// since the phases share milestone `v1.0`), and four source files, none
+/// collected (no anchor). The review cases read [`review_server`].
 pub(crate) fn project() -> tempfile::TempDir {
     let dir = tempfile::TempDir::new().unwrap();
     let root = dir.path();
@@ -258,35 +260,75 @@ fn prompt_golden_context() {
     ]);
 }
 
+/// What the review cases read: no `@gsd/core` kind is testable, so its coverage summary is empty. The kinds of
+/// `TestExtension::software()` instead: a chain `alpha - feat_login - beta - inv_session - delta`, where `alpha`,
+/// `beta` and `inv_session` declare a verify obligation and `delta` none; no test report.
+fn review_server() -> Served {
+    TestProject::new()
+        .file(
+            "main.spec",
+            r#"feature feat_login "Login" {
+  problem "users cannot sign in"
+}
+behavior alpha "Alpha" {
+  features [feat_login]
+  contract "first"
+  verify unit "alpha works"
+}
+behavior beta "Beta" {
+  features   [feat_login]
+  invariants [inv_session]
+  contract   "second"
+  verify unit "beta works"
+}
+invariant inv_session "Session" {
+  guarantee "sessions expire"
+  verify unit "sessions expire"
+}
+behavior delta "Delta" {
+  invariants [inv_session]
+  contract   "fourth"
+}
+"#,
+        )
+        .serve(&[TestExtension::software()])
+}
+
 #[test]
 fn prompt_golden_review() {
-    pin(&[
-        ("08_review_whole_graph", "review", json!({})),
-        ("09_review_alpha", "review", json!({"entity_id": "v1.0/01"})),
+    let mut server = review_server();
+    let root = server.root().to_path_buf();
+    for (name, arguments) in [
+        ("08_review_whole_graph", json!({})),
+        ("09_review_alpha", json!({"entity_id": "alpha"})),
         (
             "10_review_alpha_depth_number",
-            "review",
-            json!({"entity_id": "v1.0/01", "depth": 2}),
+            json!({"entity_id": "alpha", "depth": 2}),
         ),
         (
             "11_review_alpha_depth_string",
-            "review",
-            json!({"entity_id": "v1.0/01", "depth": "2"}),
+            json!({"entity_id": "alpha", "depth": "2"}),
         ),
-        ("12_review_ghost", "review", json!({"entity_id": "ghost"})),
-    ]);
+        ("12_review_ghost", json!({"entity_id": "ghost"})),
+    ] {
+        let reply = get(&mut server, "review", arguments);
+        insta::assert_json_snapshot!(name, shape(&reply, &root));
+    }
 }
 
-/// The review prompt reads no test report: a malformed one leaves its reply what it was (golden 09).
+/// The review prompt reads no test report: a malformed one leaves its reply what it was (golden 09), coverage rows
+/// included.
 #[test]
 fn a_malformed_report_changes_no_review_reply() {
-    let dir = project();
-    let mut server = server(&dir);
-    let clean = get(&mut server, "review", json!({"entity_id": "v1.0/01"}));
-    std::fs::write(dir.path().join("specforge-report.json"), "{not json").unwrap();
-    let reply = get(&mut server, "review", json!({"entity_id": "v1.0/01"}));
+    let mut server = review_server();
+    let root = server.root().to_path_buf();
+    let clean = get(&mut server, "review", json!({"entity_id": "alpha"}));
+    let rows = &shape(&clean, &root)["payload"]["coverage_summary"];
+    assert!(rows.as_array().is_some_and(|r| !r.is_empty()), "{clean}");
+    std::fs::write(root.join("specforge-report.json"), "{not json").unwrap();
+    let reply = get(&mut server, "review", json!({"entity_id": "alpha"}));
     assert!(reply.get("error").is_none(), "{reply}");
-    assert_eq!(shape(&reply, dir.path()), shape(&clean, dir.path()));
+    assert_eq!(shape(&reply, &root), shape(&clean, &root));
 }
 
 #[test]

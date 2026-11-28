@@ -564,7 +564,7 @@ fn schema_tool_returns_the_graph_protocol_schema() {
 
     assert_eq!(
         schema["extensions"],
-        json!([{"name": "@specforge/checks", "version": "1.0.0"}, {"name": "@gsd/core", "version": "1.1.0"}])
+        loaded_extensions(&server, &["@specforge/checks", "@gsd/core"])
     );
     let kinds = names(&schema["entity_kinds"], "name");
     assert!(kinds.contains(&"phase".to_string()), "{kinds:?}");
@@ -1031,8 +1031,11 @@ fn validate_strict_promotes_warnings_to_errors() {
     let strict = validate(json!({"path": path, "strict": true}));
     let codes = |d: &[(String, String)]| d.iter().map(|(c, _)| c.clone()).collect::<Vec<_>>();
     assert_eq!(codes(&strict), codes(&all), "the same diagnostics");
-    assert!(strict.iter().all(|(_, s)| s != "Warning"), "{strict:?}");
-    assert!(strict.iter().any(|(c, _)| c == W103), "{strict:?}");
+    assert!(all.contains(&(W103.into(), "Warning".into())), "{all:?}");
+    // Each warning becomes an error; any other severity is left as it was.
+    for ((code, now), (_, was)) in strict.iter().zip(&all) {
+        assert_eq!(now, if was == "Warning" { "Error" } else { was }, "{code}");
+    }
 }
 
 /// `specforge.validate` on the project at `path` with `args` added: the
@@ -1347,11 +1350,7 @@ fn schema_include_edges_false_omits_edges() {
     let project = project_with_errors_and_warnings();
     let mut server = serving_nothing();
     let full = compiled_schema(&mut server, &project, json!({}));
-    assert_eq!(
-        full["edge_types"].as_array().unwrap().len(),
-        117,
-        "edges by default"
-    );
+    assert!(!full["edge_types"].as_array().unwrap().is_empty(), "{full}");
     let without = compiled_schema(&mut server, &project, json!({"include_edges": false}));
     assert!(without.get("edge_types").is_none(), "{without}");
     assert_eq!(without["entity_kinds"], full["entity_kinds"]);

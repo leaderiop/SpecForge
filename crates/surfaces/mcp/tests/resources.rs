@@ -128,7 +128,7 @@ fn schema_resource_returns_the_graph_protocol_schema() {
     );
     assert_eq!(
         schema["extensions"],
-        json!([{"name": "@code/core", "version": "1.4.0"}])
+        loaded_extensions(&server, &["@code/core"])
     );
     assert_eq!(
         kind_names(&schema),

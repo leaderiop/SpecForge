@@ -560,12 +560,14 @@ fn outline_sorted_by_line() {
 
 // --- specforge.suggest_fixes ---
 
-/// [`LOGIN`] and the logout phase `v1.0/02` (lines 11-16), which lists `SESION-01` (line 12, column 17), which no
-/// entity declares and is close to `SESSION-01`.
+/// [`LOGIN`]; the logout phase `v1.0/02` (lines 11-16), which lists `SESION-01` (line 12, column 17), which no
+/// entity declares and is close to `SESSION-01`; and phase `03` (lines 18-22) of milestone `v9.9`, which no entity
+/// declares and is close to no id, but a milestone can be stubbed.
 const NAV_LOGIN: &str = "phase 01 \"Login\" {\n  requirements [SESSION-01]\n  milestone v1.0\n  slug \"login\"\n  \
                          goal \"Users log in\"\n}\n\nmilestone v1.0 \"One\" {\n}\n\n\
                          phase 02 \"Logout\" {\n  requirements [SESION-01]\n  milestone v1.0\n  slug \"logout\"\n  \
-                         goal \"Users log out\"\n}\n";
+                         goal \"Users log out\"\n}\n\n\
+                         phase 03 \"Later\" {\n  milestone v9.9\n  slug \"later\"\n  goal \"Later\"\n}\n";
 
 /// The fixes `args` asks for, as `"title kind code | file L:C-L:C new_text…"`.
 fn fixes(server: &mut McpServer, args: Value) -> Vec<String> {
@@ -606,6 +608,9 @@ fn fixes(server: &mut McpServer, args: Value) -> Vec<String> {
 const REPLACE: &str =
     "Replace with 'SESSION-01' quickfix E003 | login.spec 12:17-12:26 \"SESSION-01\"";
 
+/// The stub of the missing milestone `v9.9`, written after milestone `v1.0` (at line 11, before phase `02`).
+const CREATE: &str = "Create milestone stub for v9.9 refactor E003 | login.spec 11:1-11:1 \"milestone v9.9 \\\"v9.9\\\" {\\n}\\n\\n\"";
+
 // B:provide_mcp_suggest_fixes_tool — verify unit "returns suggestions from diagnostics"
 #[specforge_test(requirement = "FEATURE-069")]
 fn suggest_fixes_returns_suggestions() {
@@ -614,6 +619,10 @@ fn suggest_fixes_returns_suggestions() {
     assert_eq!(
         fixes(&mut server, json!({"entity_id": "v1.0/02"})),
         [REPLACE]
+    );
+    assert_eq!(
+        fixes(&mut server, json!({"entity_id": "v9.9/03"})),
+        [CREATE]
     );
 }
 
@@ -650,7 +659,7 @@ fn suggest_fixes_diagnostic_code_filter() {
     let mut server = served(&[("limit.spec", LIMIT), ("login.spec", NAV_LOGIN)]);
     assert_eq!(
         fixes(&mut server, json!({"diagnostic_code": "E003"})),
-        [REPLACE]
+        [REPLACE, CREATE]
     );
     assert!(fixes(&mut server, json!({"diagnostic_code": "E006"})).is_empty());
 }
@@ -660,7 +669,7 @@ fn suggest_fixes_entity_and_file_filters() {
     let mut server = served(&[("limit.spec", LIMIT), ("login.spec", NAV_LOGIN)]);
     assert_eq!(
         fixes(&mut server, json!({"file_path": "login.spec"})),
-        [REPLACE]
+        [REPLACE, CREATE]
     );
     assert!(fixes(&mut server, json!({"file_path": "limit.spec"})).is_empty());
     assert!(fixes(&mut server, json!({"entity_id": "v1.0/01"})).is_empty());

@@ -33,7 +33,7 @@
     "crates/surfaces/mcp/tests/surface_call.rs": 920,
     "crates/surfaces/mcp/tests/surface_wiring.rs": 1485,
     "crates/surfaces/mcp/tests/tool_arguments.rs": 852,
-    "crates/surfaces/mcp/tests/tools_core.rs": 1807,
+    "crates/surfaces/mcp/tests/tools_core.rs": 1806,
     "crates/surfaces/registry-server/tests/server_contracts.rs": 1108
   },
   "specs": {}

@@ -77,7 +77,7 @@ fn collect_writes_no_report_through_a_symlink_that_leaves_the_project() {
 #[cfg(unix)]
 #[specforge_test_macros::test(requirement = "FEATURE-070")]
 fn collect_reads_no_runner_report_through_a_symlink_that_leaves_the_project() {
-    use crate::operations_mgmt::{RUST_TEST_FACTS, RUST_TEST_REPORT, rust_packs_junit};
+    use crate::operations_mgmt::{FACTS, RUST_TEST_REPORT, rust_packs_junit};
     let project = crate::operations_mgmt::collect_project();
     let outside = outside();
     let secret = outside.path().join("secret.xml");
@@ -89,7 +89,10 @@ fn collect_reads_no_runner_report_through_a_symlink_that_leaves_the_project() {
     let reply = call_tool(&mut server, "specforge.collect", json!({}));
 
     assert_refused(&reply, None);
-    assert!(!project.path().join(RUST_TEST_FACTS).exists());
+    assert!(
+        !project.path().join(FACTS).exists(),
+        "nothing was collected through the link"
+    );
 }
 
 /// R2: the manifest's temporary file is a link to a file outside.

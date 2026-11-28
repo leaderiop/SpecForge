@@ -2,7 +2,7 @@
 //! input, asks the command for json, and returns one object on stdout as structured content (ADR 0008, ADR 0011).
 //! Its input carries the evidence of the project's recorded test report.
 
-use crate::fake_extension::{EXT, FakeExtension};
+use crate::fake_extension::{EXT, FakeExtension, cmds_project};
 use serde_json::json;
 use specforge_mcp::testing::{Served, rpc};
 use specforge_project::SharedRuntime;
@@ -11,14 +11,6 @@ use specforge_test::prelude::*;
 use std::sync::Arc;
 
 const REPORT: &str = "specforge.cmds.report";
-
-/// The project `@test/cmds` is served over: it enables the fake, `main.spec` its one (empty) source.
-fn cmds_project() -> TestProject {
-    TestProject::new()
-        .config(|c| c["name"] = json!("cmds"))
-        .enabling(&[EXT])
-        .file("main.spec", "")
-}
 
 /// A server over `project`, its extensions running in `ext`, initialized at MCP 2025-06-18 (the first revision
 /// with structured content).
@@ -71,10 +63,14 @@ fn over_mcp_a_command_answers_json_as_structured_content() {
 #[specforge_test(requirement = "FEATURE-125")]
 fn over_mcp_a_command_is_sent_the_recorded_evidence() {
     let evidence = |project: TestProject| {
-        let ext = Arc::new(FakeExtension::new().with_output(
-            "cmd__report",
-            json!({"exit_code": 0, "stdout": "{}", "stderr": ""}),
-        ));
+        let ext = Arc::new(
+            FakeExtension::new()
+                .with_testable_kind("check")
+                .with_output(
+                    "cmd__report",
+                    json!({"exit_code": 0, "stdout": "{}", "stderr": ""}),
+                ),
+        );
         let reply = served(project, &ext).call_tool(REPORT, json!({"style": "md"}));
         assert_eq!(reply["result"]["isError"], false, "{reply}");
         let calls = ext.calls();
@@ -84,15 +80,21 @@ fn over_mcp_a_command_is_sent_the_recorded_evidence() {
         input.get("evidence").cloned()
     };
 
-    // A recorded report is sent as recorded evidence.
-    let recorded = cmds_project().file(
+    // Two testable checks: `alpha` declares two obligations and failed one of its two recorded tests, `beta`
+    // declares one and has no result.
+    let checks = "check alpha \"A\" {\n  verify unit \"one\"\n  verify unit \"two\"\n}\n\ncheck beta \"B\" {\n  verify unit \"three\"\n}\n";
+    // A recorded report is sent as recorded evidence: each entity, what it declares and how many tests failed.
+    let recorded = cmds_project().file("main.spec", checks).file(
         "specforge-report.json",
-        r#"{"runner":"fixture","results":{}}"#,
+        r#"{"runner":"fixture","results":{"alpha":{"tests":[{"name":"t1","status":"passed"},{"name":"t2","status":"failed"}]}}}"#,
     );
     assert_eq!(
         evidence(recorded),
-        Some(json!({"state": "recorded", "entities": {}}))
+        Some(json!({"state": "recorded", "entities": {
+            "alpha": {"obligations": 2, "proven": 0, "failing": 1},
+            "beta": {"obligations": 1, "proven": 0, "failing": 0},
+        }}))
     );
     // No report: the input carries no evidence.
-    assert_eq!(evidence(cmds_project()), None);
+    assert_eq!(evidence(cmds_project().file("main.spec", checks)), None);
 }

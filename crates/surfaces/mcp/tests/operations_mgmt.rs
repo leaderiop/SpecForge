@@ -140,6 +140,9 @@ fn doctor_returns_report() {
 pub(crate) const RUST_TEST_REPORT: &str = ".specforge/reports/rust-test.xml";
 /// Where a collect outside a git repository files `@rust/test`'s facts, under the project root.
 pub(crate) const RUST_TEST_FACTS: &str = ".specforge/facts/worktree/rust-test.json";
+/// Where any collect files its facts, whatever the key (`worktree`, or a commit inside a git repository): what
+/// "nothing was collected" is checked on.
+pub(crate) const FACTS: &str = ".specforge/facts";
 
 /// The JUnit report nextest wrote for the Rust packs' fixture crate.
 pub(crate) fn rust_packs_junit() -> String {
@@ -269,10 +272,7 @@ fn collect_refuses_unapproved_command() {
         rust_packs_junit(),
         "nothing ran, so the old report is untouched"
     );
-    assert!(
-        !root.join(RUST_TEST_FACTS).exists(),
-        "nothing was collected"
-    );
+    assert!(!root.join(FACTS).exists(), "nothing was collected");
 }
 
 // B:provide_mcp_collect_tool — verify unit "no collector is an error"

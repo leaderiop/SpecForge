@@ -29,6 +29,9 @@ fn serving_nothing() -> McpServer {
     server
 }
 
+/// `@code/core` beside `@gsd/core` and its peer, whose `milestone` the projects a call names hold.
+const CODE_AND_GSD: &[&str] = &["@code/core", "@specforge/checks", "@gsd/core"];
+
 /// A project with `specforge.json` listing `extensions` and one spec file.
 fn project(extensions: &[&str], spec: &str) -> TempDir {
     let dir = TempDir::new().unwrap();
@@ -341,10 +344,7 @@ fn a_path_while_nothing_is_served_serves_it_for_every_tool() {
     assert_eq!(covered, with_path);
 
     for (tool, mut arguments) in path_tool_calls() {
-        let other = project(
-            &["@code/core", "@specforge/checks"],
-            "behavior alpha \"Alpha\" {\n}\n",
-        );
+        let other = project(CODE_AND_GSD, "milestone alpha \"Alpha\" {\n}\n");
         arguments["path"] = Value::from(other.path().to_str().unwrap());
         let mut server = serving_nothing();
 
@@ -362,7 +362,7 @@ fn a_path_while_nothing_is_served_serves_it_for_every_tool() {
             // R1b: the rename acted on the project the path names.
             assert!(server.state().graph().node("gamma").is_some(), "{tool}");
             let text = fs::read_to_string(other.path().join("main.spec")).unwrap();
-            assert!(text.contains("behavior gamma"), "{text}");
+            assert!(text.contains("milestone gamma"), "{text}");
         } else {
             assert!(server.state().graph().node("alpha").is_some(), "{tool}");
         }
@@ -418,7 +418,7 @@ fn a_mutation_on_another_project_does_not_reload_the_served_one() {
     for (tool, mut arguments) in calls {
         let other = within(
             served.path(),
-            project(&["@code/core"], "behavior alpha \"Alpha\" {\n\n\n}\n"),
+            project(CODE_AND_GSD, "milestone alpha \"Alpha\" {\n\n\n}\n"),
         );
         let mut server = McpServer::new();
         initialize(&mut server, served.path());

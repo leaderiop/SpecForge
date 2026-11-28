@@ -39,13 +39,28 @@ pub fn agent_plan(ids: &[&str]) -> serde_json::Value {
     })
 }
 
+/// The schema's `extensions` list for `names`, each at the version `server` loaded it at: read from the loaded
+/// declarations, so a builtin's version bump fails no test.
+pub fn loaded_extensions(server: &specforge_mcp::McpServer, names: &[&str]) -> Value {
+    let registries = server.state().registries();
+    names
+        .iter()
+        .map(|name| {
+            let declared = registries
+                .declaration(name)
+                .unwrap_or_else(|| panic!("{name}"));
+            json!({"name": name, "version": declared.version()})
+        })
+        .collect()
+}
+
 /// The solver every served test project's doctor sees: z3 runs (ADR 0079 D5).
 pub fn z3_ready() -> Arc<dyn specforge_ops::solver::Solver> {
     Arc::new(specforge_ops::testing::ScriptedSolver::ready())
 }
 
 /// What each tool that takes a `path` is called with to act on a project
-/// with `behavior alpha` (its path added by the caller).
+/// with `milestone alpha` on `@gsd/core` (its path added by the caller).
 pub fn path_tool_calls() -> Vec<(&'static str, Value)> {
     vec![
         ("specforge.validate", json!({})),
@@ -58,7 +73,7 @@ pub fn path_tool_calls() -> Vec<(&'static str, Value)> {
         ),
         (
             "specforge.edit",
-            json!({"edits": [{"op": "set", "entity_id": "alpha", "field": "contract", "value": "The system MUST work"}]}),
+            json!({"edits": [{"op": "set", "entity_id": "alpha", "field": "goal", "value": "It works"}]}),
         ),
         (
             "specforge.add_extension",

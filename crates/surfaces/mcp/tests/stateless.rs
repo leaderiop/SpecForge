@@ -12,17 +12,19 @@ use crate::tool_errors::mcp_error;
 
 const REVISION: &str = "2026-07-28";
 
-/// A project on disk using `@code/core`, with behavior `alpha`.
+/// A project on disk using `@gsd/core` and its required peer, with milestone `alpha` (it reports only I204, outside
+/// a git repository).
 fn project() -> tempfile::TempDir {
     let dir = tempfile::TempDir::new().unwrap();
     std::fs::write(
         dir.path().join("specforge.json"),
-        json!({"name": "t", "version": "0.1.0", "extensions": ["@code/core"]}).to_string(),
+        json!({"name": "t", "version": "0.1.0", "extensions": ["@specforge/checks", "@gsd/core"]})
+            .to_string(),
     )
     .unwrap();
     std::fs::write(
         dir.path().join("main.spec"),
-        "behavior alpha \"Alpha\" {\n  contract \"MUST work\"\n}\n",
+        "milestone alpha \"Alpha\" {\n  goal \"Works\"\n}\n",
     )
     .unwrap();
     dir
@@ -336,7 +338,7 @@ fn bring_up_to_date(server: &mut McpServer) {
 fn change_graph(server: &mut McpServer, dir: &tempfile::TempDir) {
     std::fs::write(
         dir.path().join("more.spec"),
-        "behavior beta \"Beta\" {\n  contract \"MUST also work\"\n}\n",
+        "milestone beta \"Beta\" {\n  goal \"Works too\"\n}\n",
     )
     .unwrap();
     bring_up_to_date(server);
@@ -413,7 +415,7 @@ fn a_stream_hears_only_what_it_asked_for() {
     );
 
     // A broken spec changes the diagnostics: that is heard.
-    std::fs::write(dir.path().join("broken.spec"), "behavior {\n").unwrap();
+    std::fs::write(dir.path().join("broken.spec"), "milestone {\n").unwrap();
     bring_up_to_date(&mut server);
     let sent = server.take_notifications();
     assert_eq!(sent.len(), 1, "{sent:?}");
@@ -495,7 +497,7 @@ fn stateless_prompt_get_renders() {
 }
 
 /// A project at the root of a fresh directory, `@code/core`, `@specforge/checks` and `@gsd/core` installed,
-/// `main.spec` holding `behavior alpha` (and `extra`, when given, after it).
+/// `main.spec` holding `milestone alpha` (and `extra`, when given, after it).
 fn installed_project(extra: &str) -> tempfile::TempDir {
     let dir = tempfile::TempDir::new().unwrap();
     std::fs::write(
@@ -511,7 +513,7 @@ fn installed_project(extra: &str) -> tempfile::TempDir {
     );
     std::fs::write(
         dir.path().join("main.spec"),
-        format!("behavior alpha \"Alpha\" {{\n}}\n{extra}"),
+        format!("milestone alpha \"Alpha\" {{\n}}\n{extra}"),
     )
     .unwrap();
     dir
@@ -545,7 +547,7 @@ fn a_stateless_path_is_read_for_its_call_only_for_every_tool() {
         if name == "specforge.rename" {
             // The rename acted on the project the path names.
             let text = std::fs::read_to_string(other.path().join("main.spec")).unwrap();
-            assert!(text.contains("behavior gamma"), "{text}");
+            assert!(text.contains("milestone gamma"), "{text}");
         }
     }
 

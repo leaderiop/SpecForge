@@ -29,6 +29,8 @@ pub struct FakeExtension {
     panics: Vec<String>,
     /// The compiler passes `@test/cmds` declares (`__describe passes`).
     passes: Value,
+    /// The testable kinds it declares (each accepts `verify`).
+    testable: Vec<String>,
     /// Commands declared beside `report` and `check`.
     commands: Vec<Value>,
     /// MCP tools declared beside `specforge.cmds.check`.
@@ -48,6 +50,7 @@ impl FakeExtension {
             outputs: Vec::new(),
             panics: Vec::new(),
             passes: json!([]),
+            testable: Vec::new(),
             commands: Vec::new(),
             tools: Vec::new(),
             resources: Vec::new(),
@@ -97,6 +100,12 @@ impl FakeExtension {
         self
     }
 
+    /// Also declare `kind`, testable: its entities count toward coverage and a command's evidence.
+    pub fn with_testable_kind(mut self, kind: &str) -> Self {
+        self.testable.push(kind.into());
+        self
+    }
+
     /// Answer calls to `export` with `output`.
     pub fn with_output(mut self, export: &str, output: Value) -> Self {
         self.outputs
@@ -140,9 +149,15 @@ impl FakeExtension {
             .unwrap()
             .extend(self.resources.iter().cloned());
         let passes = self.passes.clone();
+        let testable = self.testable.clone();
         let mut runtime = InProcessRuntime::new().with(move || {
             let mut c = ContributionsBuilder::new(ExtensionMeta::new(EXT, "0.1.0"));
             c.raw_category(DeclaredCategory::Surfaces, json!([surfaces.clone()]));
+            for kind in &testable {
+                c.kind(kind, |k| {
+                    k.testable(true).supports_verify(true);
+                });
+            }
             if passes.as_array().is_some_and(|p| !p.is_empty()) {
                 c.raw_category(DeclaredCategory::Passes, passes.clone());
                 c.code("W900", |d| {
@@ -235,7 +250,7 @@ pub fn install_configured(root: &std::path::Path) {
 }
 
 /// [`project`], as the fixture serves it.
-fn cmds_project() -> TestProject {
+pub(crate) fn cmds_project() -> TestProject {
     TestProject::new()
         .config(|c| c["name"] = json!("cmds"))
         .enabling(&[EXT])

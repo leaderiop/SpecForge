@@ -13,7 +13,7 @@ use specforge_test::prelude::*;
 
 use crate::support::*;
 
-/// test.spec: the behavior `alpha` and the feature `beta` that has it.
+/// test.spec: the behavior `alpha` and the feature `beta` that has it (each E024 where only `@code/core` is loaded).
 const TEST_SPEC: &str = concat!(
     "behavior alpha \"Alpha\" {\n",
     "    features [beta]\n",
