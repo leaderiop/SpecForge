@@ -19,23 +19,20 @@ pub(crate) fn project(name: &str) -> TestProject {
     )
 }
 
-/// A project with the testing pass and a `specforge-report.json` cut off mid-write.
-fn fx1_with_a_malformed_report() -> TestProject {
-    TestProject::new()
-        .raw_config(r#"{"name":"fx1","version":"0.1.0","spec_root":"spec","extensions":["@specforge/software","@specforge/testing","@specforge/formal","@specforge/product"]}"#)
-        .file("spec/main.spec", "behavior login \"Log in\" {\n  contract \"The system MUST let a known user log in\"\n  verify unit \"a known user logs in\"\n}\n")
-        .file(
-            "specforge-report.json",
-            r#"{"runner": "fixture", "results": {"login": {"tests": ["#,
-        )
+/// A `@gsd/core` project with a `specforge-report.json` cut off mid-write.
+fn with_a_malformed_report() -> TestProject {
+    crate::coverage_gate::seeded().file(
+        "specforge-report.json",
+        r#"{"runner": "fixture", "results": {"widget": {"tests": ["#,
+    )
 }
 
 #[test]
-fn fx1_malformed_report_is_an_error_on_analyze_only() {
-    let tmp = fx1_with_a_malformed_report();
+fn a_malformed_report_is_an_error_on_analyze_only() {
+    let tmp = with_a_malformed_report();
 
     // CLI: exit 2, naming the file.
-    let out = Cli::on(&tmp).run(&["analyze", "@specforge/testing:coverage"]);
+    let out = Cli::on(&tmp).run(&["analyze"]);
     assert_eq!(out.code, 2);
     let stderr = out.stderr;
     assert!(
@@ -49,10 +46,10 @@ fn fx1_malformed_report_is_an_error_on_analyze_only() {
         &mut served(tmp),
         &[
             json!({"name": "specforge.coverage", "arguments": {}}),
-            json!({"name": "specforge.inspect", "arguments": {"entity_id": "login"}}),
+            json!({"name": "specforge.inspect", "arguments": {"entity_id": "widget"}}),
             json!({"name": "specforge.query",
-                   "arguments": {"entity_id": "login", "include_coverage": true}}),
-            json!({"name": "specforge.analyze", "arguments": {"pass": "@specforge/testing:coverage"}}),
+                   "arguments": {"entity_id": "widget", "include_coverage": true}}),
+            json!({"name": "specforge.analyze", "arguments": {}}),
             json!({"method": "prompts/get",
                    "params": {"name": "specforge://prompts/review", "arguments": {}}}),
         ],

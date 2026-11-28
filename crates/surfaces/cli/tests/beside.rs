@@ -30,20 +30,12 @@ fn bare(source: &str) -> TestProject {
 
 #[specforge_test(requirement = "FEATURE-126")]
 fn analyze_writes_a_stray_record_only_in_its_document() {
-    let p = TestProject::new()
-        .raw_config(
-            r#"{"name":"cov","spec_root":"src","extensions":["@specforge/software","@specforge/testing"]}"#,
-        )
-        .file(
-            "src/a.spec",
-            "type widget \"Widget\" {\n  id string @unique\n  verify unit \"widget valid\"\n}\n",
-        )
-        .file(
-            "specforge-report.json",
-            r#"{"runner":"r","results":{"widget":{"tests":[{"name":"w","status":"passed"}]},"wodget":{"tests":[{"name":"x","status":"passed"}]}}}"#,
-        );
+    let p = crate::coverage_gate::seeded().file(
+        "specforge-report.json",
+        r#"{"runner":"r","results":{"widget":{"tests":[{"name":"w","status":"passed"}]},"wodget":{"tests":[{"name":"x","status":"passed"}]}}}"#,
+    );
 
-    let doc = Cli::on(&p).document(&["analyze", "@specforge/testing:coverage"]);
+    let doc = Cli::on(&p).document(&["analyze"]);
 
     assert_eq!(
         doc.json["stray_records"],

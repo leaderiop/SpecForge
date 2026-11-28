@@ -1,20 +1,19 @@
 //! C11-02 acceptance: orphaned test records surface a W097 instead of dropping
-//! silently. `analyze` has no proof-coverage gate (ADR 0394): `--min` is refused.
+//! silently. The stray records are the host's: `analyze` reads the report and finds them
+//! before any pass runs. `analyze` has no proof-coverage gate (ADR 0394): `--min` is refused.
 
 use crate::support::{Cli, TestProject};
 use specforge_test_macros::test as specforge_test;
 use std::path::Path;
 
-/// A project with one testable `widget`, its sources under `src/`.
-fn seeded() -> TestProject {
+/// A `@gsd/core` project with one entity `widget` (a milestone, the kind with no required field), its
+/// sources under `src/`.
+pub(crate) fn seeded() -> TestProject {
     TestProject::new()
         .raw_config(
-            r#"{"name":"cov","spec_root":"src","extensions":["@specforge/software","@specforge/testing"]}"#,
+            r#"{"name":"cov","spec_root":"src","extensions":["@specforge/checks","@gsd/core"]}"#,
         )
-        .file(
-            "src/a.spec",
-            "type widget \"Widget\" {\n  id string @unique\n  verify unit \"widget valid\"\n}\n",
-        )
+        .file("src/a.spec", "milestone widget \"Widget\" {\n}\n")
 }
 
 /// The gate is gone, not ignored: a CI job still passing `--min` fails loudly (clap, exit 2).
@@ -39,7 +38,6 @@ fn stray_test_records_warn_with_suggestion() {
     let out = Cli::on(&tmp)
         .command(&[
             "analyze",
-            "@specforge/testing:coverage",
             "--test-results",
             tmp.root().join("specforge-report.json").to_str().unwrap(),
         ])
@@ -71,7 +69,7 @@ fn write_report(path: &Path, ids: &[&str]) {
 }
 
 fn analyze_json(project: &TestProject, strict: bool) -> (Option<i32>, serde_json::Value) {
-    let mut args = vec!["analyze", "@specforge/testing:coverage", "--format", "json"];
+    let mut args = vec!["analyze", "--format", "json"];
     if strict {
         args.push("--strict");
     }

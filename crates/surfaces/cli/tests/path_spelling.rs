@@ -211,23 +211,17 @@ fn migrate_names_files_and_backups_from_the_project_root() {
 /// name is the shell's, and a file outside the project is the user's to name.
 #[test]
 fn analyze_reads_a_relative_test_results_from_the_working_directory() {
-    let project = TestProject::new()
-        .raw_config(r#"{"extensions": ["@specforge/formal", "@specforge/testing"]}"#)
-        .file(
-            "main.spec",
-            "invariant held \"Held\" {\n  guarantee \"g\"\n  risk low\n  verify property \"holds\"\n}\n",
-        );
+    let project = crate::coverage_gate::seeded();
     let elsewhere = tempfile::TempDir::new().unwrap();
     fs::write(
         elsewhere.path().join("r.json"),
-        r#"{"runner":"manual","results":{}}"#,
+        r#"{"runner":"manual","results":{"wodget":{"tests":[{"name":"x","status":"passed"}]}}}"#,
     )
     .unwrap();
     let root = project.root().to_str().unwrap().to_string();
 
     let found = Cli::on(&project).in_dir(elsewhere.path()).bare(&[
         "analyze",
-        "@specforge/testing:coverage",
         "--path",
         &root,
         "--format",
@@ -236,8 +230,10 @@ fn analyze_reads_a_relative_test_results_from_the_working_directory() {
         "r.json",
     ]);
     let document = found.json();
+    // The relative file was read: its record for `wodget` is a stray record near `widget`.
     assert_eq!(
-        document["passes"][0]["summary"]["test_results"]["runner"], "manual",
+        document["stray_records"],
+        json!([{"entity_id": "wodget", "near": "widget"}]),
         "{document}"
     );
 
@@ -246,7 +242,6 @@ fn analyze_reads_a_relative_test_results_from_the_working_directory() {
         .in_dir(project.root())
         .bare(&[
             "analyze",
-            "@specforge/testing:coverage",
             "--path",
             &root,
             "--format",
