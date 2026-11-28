@@ -14,9 +14,8 @@ json                         cli=0   mcp=-
 ## analyze pass
 cli -h: [PASS] Analysis pass to run: all (default), contracts, or a pass an extension declares (`<extension>:<pass>`)
 mcp schema: enum null default "all"
-default: cli=all mcp=all
+default: cli=all = contracts mcp=all = contracts
 all                          cli=0   mcp=ok
-coverage                     cli=2   mcp=refused: invalid_input: Unknown analysis pass 'coverage' (available: all, contracts, @specforge/testing:coverage)
+coverage                     cli=2   mcp=refused: invalid_input: Unknown analysis pass 'coverage' (available: all, contracts)
 contracts                    cli=0   mcp=ok
-@specforge/testing:coverage  cli=0   mcp=ok
-nosuch                       cli=2   mcp=refused: invalid_input: Unknown analysis pass 'nosuch' (available: all, contracts, @specforge/testing:coverage)
+nosuch                       cli=2   mcp=refused: invalid_input: Unknown analysis pass 'nosuch' (available: all, contracts)

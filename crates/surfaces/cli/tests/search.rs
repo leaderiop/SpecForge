@@ -1,5 +1,5 @@
 //! `specforge search <text>`: the entity search (ADR 0355), the document `specforge.search` replies, over a copy of
-//! the read-views fixture (`behavior alpha "Alpha"`, `beta`, `gamma`, `type Color`, `Red`, `Green`); and the
+//! the read-views fixture (`requirement alpha "Alpha"`, `beta`, `gamma`, milestone `v1.0`, phase `v1.0/01`); and the
 //! registry search it replaced, `specforge extensions search`.
 
 use serde_json::{Value, json};
@@ -45,14 +45,14 @@ fn search_prints_the_hits_specforge_search_returns() {
     let human = cli.run(&["search", "alpha"]).exits(0);
     let first = human.stdout.lines().next().unwrap_or_default();
     assert!(
-        first.starts_with("behavior alpha  Alpha  ") && first.ends_with("main.spec:1"),
+        first.starts_with("requirement alpha  Alpha  ") && first.ends_with("main.spec:12"),
         "{}",
         human.stdout
     );
     // A match in a field's text shows the field and the text around it.
     let field = cli.run(&["search", "MUST g"]).exits(0);
     assert!(
-        field.stdout.contains("\n  contract: MUST g\n"),
+        field.stdout.contains("\n  text: MUST g\n"),
         "{}",
         field.stdout
     );
@@ -63,11 +63,11 @@ fn search_prints_the_hits_specforge_search_returns() {
 #[specforge_test(requirement = "FEATURE-001")]
 fn search_kinds_keeps_only_those_kinds() {
     let project = rv1();
-    let run = Cli::on(&project).run(&["search", "", "--kinds", "type", "--format", "json"]);
+    let run = Cli::on(&project).run(&["search", "", "--kinds", "requirement", "--format", "json"]);
     let document = run.exits(0).json();
     let mut found = ids(&document);
     found.sort_unstable();
-    assert_eq!(found, ["Color", "Green", "Red"], "{document}");
+    assert_eq!(found, ["alpha", "beta", "gamma"], "{document}");
 }
 
 #[specforge_test(requirement = "FEATURE-001")]

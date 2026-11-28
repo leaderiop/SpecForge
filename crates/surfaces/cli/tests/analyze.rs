@@ -802,23 +802,13 @@ fn available_passes(message: &str) -> &str {
 // Analysis passes are an open set: the CLI takes any name and relays the
 // operation's refusal, so it runs and refuses what MCP does (ADR 0027 D6).
 #[specforge_test(requirement = "FEATURE-001")]
-#[specforge_test(requirement = "FEATURE-064")]
-fn the_cli_runs_a_pass_an_extension_declares() {
-    let tmp = TestProject::copy_of(
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/read_views/rv1"),
-    );
+fn the_cli_runs_a_pass_an_extension_declares_on_its_own_project() {
+    let tmp = TestProject::new()
+        .raw_config(r#"{"name":"repro","version":"0.1.0","spec_root":"spec","extensions":["@specforge/software","@specforge/testing"]}"#)
+        .file("spec/main.spec", "behavior alpha \"Alpha\" {\n  contract \"The system MUST do alpha\"\n  verify unit \"alpha works\"\n}\n");
 
-    let ran = Cli::on(&tmp)
-        .command(&["analyze", "@specforge/testing:coverage", "--format", "json"])
-        .output()
-        .unwrap();
-    assert_eq!(
-        ran.status.code(),
-        Some(0),
-        "{}",
-        String::from_utf8_lossy(&ran.stderr)
-    );
-    let doc: serde_json::Value = serde_json::from_slice(&ran.stdout).unwrap();
+    let (doc, code) = json_body(&tmp, &["@specforge/testing:coverage"]);
+    assert_eq!(code, 0, "{doc}");
     let passes: Vec<&str> = doc["passes"]
         .as_array()
         .unwrap()
@@ -826,6 +816,14 @@ fn the_cli_runs_a_pass_an_extension_declares() {
         .map(|p| p["pass"].as_str().unwrap())
         .collect();
     assert_eq!(passes, ["@specforge/testing:coverage"], "{doc}");
+}
+
+#[specforge_test(requirement = "FEATURE-001")]
+#[specforge_test(requirement = "FEATURE-064")]
+fn the_cli_runs_a_pass_an_extension_declares() {
+    let tmp = TestProject::copy_of(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/read_views/rv1"),
+    );
 
     let refused = Cli::on(&tmp)
         .command(&["analyze", "nosuch"])
@@ -835,8 +833,7 @@ fn the_cli_runs_a_pass_an_extension_declares() {
     let stderr = String::from_utf8_lossy(&refused.stderr);
     assert_eq!(
         stderr.trim_end(),
-        "error[unknown_pass]: Unknown analysis pass 'nosuch' (available: all, contracts, \
-         @specforge/testing:coverage)"
+        "error[unknown_pass]: Unknown analysis pass 'nosuch' (available: all, contracts)"
     );
 
     // MCP lists the same passes for the same project.

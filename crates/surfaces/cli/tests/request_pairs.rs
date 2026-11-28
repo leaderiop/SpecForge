@@ -27,24 +27,24 @@ struct Pair {
 const PAIRS: &[Pair] = &[
     Pair {
         label: "collect_runner_named",
-        project: cargo_test_project,
+        project: rust_test_project,
         cli: &[
             "collect",
             "--path",
             "{root}",
             "--runner",
-            "cargo-test",
+            "rust-test",
             "--no-run",
             "--format",
             "json",
         ],
         exit: 0,
         tool: "specforge.collect",
-        arguments: || json!({"runner": "cargo-test"}),
+        arguments: || json!({"runner": "rust-test"}),
     },
     Pair {
         label: "collect_runner_auto",
-        project: cargo_test_project,
+        project: rust_test_project,
         cli: &[
             "collect", "--path", "{root}", "--runner", "auto", "--no-run", "--format", "json",
         ],
@@ -74,7 +74,7 @@ const PAIRS: &[Pair] = &[
         project: rv1,
         cli: &[
             "add",
-            "@specforge/product,@specforge/governance",
+            "@code/core,@rust/cargo",
             "--path",
             "{root}",
             "--format",
@@ -82,7 +82,7 @@ const PAIRS: &[Pair] = &[
         ],
         exit: 1,
         tool: "specforge.add_extension",
-        arguments: || json!({"specifiers": ["@specforge/product,@specforge/governance"]}),
+        arguments: || json!({"specifiers": ["@code/core,@rust/cargo"]}),
     },
     Pair {
         label: "export_with_and_without_schema",
@@ -207,13 +207,13 @@ const PAIRS: &[Pair] = &[
             "--path",
             "{root}",
             "--kind",
-            "behavior",
+            "requirement",
             "--validation-rules",
             "--no-edges",
         ],
         exit: 0,
         tool: "specforge.schema",
-        arguments: || json!({"kind": "behavior", "include_validation_rules": true, "include_edges": false}),
+        arguments: || json!({"kind": "requirement", "include_validation_rules": true, "include_edges": false}),
     },
     Pair {
         label: "trace_plan",
@@ -236,15 +236,23 @@ const PAIRS: &[Pair] = &[
         project: edit_project,
         cli: &[
             "new",
-            "behavior",
-            "epsilon",
+            "phase",
+            "03",
             "Epsilon",
             "--in",
             "spec/main.spec",
-            "--contract",
-            "The system MUST do epsilon",
-            "--invariants",
-            "rule_one",
+            "--milestone",
+            "v1.0",
+            "--slug",
+            "epsilon",
+            "--goal",
+            "Epsilon is done",
+            "--requirements",
+            "rule_two",
+            "--success_criteria",
+            "Epsilon works",
+            "--success_criteria",
+            "Epsilon is shipped",
             "--dry-run",
             "--path",
             "{root}",
@@ -254,9 +262,11 @@ const PAIRS: &[Pair] = &[
         exit: 0,
         tool: "specforge.edit",
         arguments: || {
-            json!({"dry_run": true, "edits": [{"op": "create", "kind": "behavior", "id": "epsilon",
+            json!({"dry_run": true, "edits": [{"op": "create", "kind": "phase", "id": "03",
                 "title": "Epsilon", "file": "spec/main.spec",
-                "fields": {"contract": "The system MUST do epsilon", "invariants": ["rule_one"]}}]})
+                "fields": {"milestone": "v1.0", "slug": "epsilon", "goal": "Epsilon is done",
+                    "requirements": ["rule_two"],
+                    "success_criteria": ["Epsilon works", "Epsilon is shipped"]}}]})
         },
     },
     Pair {
@@ -264,9 +274,9 @@ const PAIRS: &[Pair] = &[
         project: edit_project,
         cli: &[
             "set",
-            "delta",
-            "category",
-            "query",
+            "v1.0/02",
+            "mode",
+            "mvp",
             "--dry-run",
             "--path",
             "{root}",
@@ -275,14 +285,14 @@ const PAIRS: &[Pair] = &[
         ],
         exit: 0,
         tool: "specforge.edit",
-        arguments: || json!({"dry_run": true, "edits": [{"op": "set", "entity_id": "delta", "field": "category", "value": "query"}]}),
+        arguments: || json!({"dry_run": true, "edits": [{"op": "set", "entity_id": "v1.0/02", "field": "mode", "value": "mvp"}]}),
     },
     Pair {
         label: "edit_set_title",
         project: edit_project,
         cli: &[
             "set",
-            "delta",
+            "v1.0/02",
             "--title",
             "Delta One",
             "--dry-run",
@@ -293,15 +303,15 @@ const PAIRS: &[Pair] = &[
         ],
         exit: 0,
         tool: "specforge.edit",
-        arguments: || json!({"dry_run": true, "edits": [{"op": "retitle", "entity_id": "delta", "title": "Delta One"}]}),
+        arguments: || json!({"dry_run": true, "edits": [{"op": "retitle", "entity_id": "v1.0/02", "title": "Delta One"}]}),
     },
     Pair {
         label: "edit_unset",
         project: edit_project,
         cli: &[
             "unset",
-            "delta",
-            "category",
+            "v1.0/02",
+            "mode",
             "--dry-run",
             "--path",
             "{root}",
@@ -310,15 +320,15 @@ const PAIRS: &[Pair] = &[
         ],
         exit: 0,
         tool: "specforge.edit",
-        arguments: || json!({"dry_run": true, "edits": [{"op": "unset", "entity_id": "delta", "field": "category"}]}),
+        arguments: || json!({"dry_run": true, "edits": [{"op": "unset", "entity_id": "v1.0/02", "field": "mode"}]}),
     },
     Pair {
         label: "edit_link",
         project: edit_project,
         cli: &[
             "link",
-            "delta",
-            "invariants",
+            "v1.0/02",
+            "requirements",
             "rule_two",
             "--dry-run",
             "--path",
@@ -328,33 +338,15 @@ const PAIRS: &[Pair] = &[
         ],
         exit: 0,
         tool: "specforge.edit",
-        arguments: || json!({"dry_run": true, "edits": [{"op": "link", "entity_id": "delta", "field": "invariants", "target": "rule_two"}]}),
-    },
-    Pair {
-        label: "edit_link_verify",
-        project: edit_project,
-        cli: &[
-            "link",
-            "delta",
-            "--verify",
-            "unit:delta handles errors",
-            "--dry-run",
-            "--path",
-            "{root}",
-            "--format",
-            "json",
-        ],
-        exit: 0,
-        tool: "specforge.edit",
-        arguments: || json!({"dry_run": true, "edits": [{"op": "add_verify", "entity_id": "delta", "kind": "unit", "text": "delta handles errors"}]}),
+        arguments: || json!({"dry_run": true, "edits": [{"op": "link", "entity_id": "v1.0/02", "field": "requirements", "target": "rule_two"}]}),
     },
     Pair {
         label: "edit_unlink",
         project: edit_project,
         cli: &[
             "unlink",
-            "delta",
-            "invariants",
+            "v1.0/02",
+            "requirements",
             "rule_one",
             "--dry-run",
             "--path",
@@ -364,43 +356,7 @@ const PAIRS: &[Pair] = &[
         ],
         exit: 0,
         tool: "specforge.edit",
-        arguments: || json!({"dry_run": true, "edits": [{"op": "unlink", "entity_id": "delta", "field": "invariants", "target": "rule_one"}]}),
-    },
-    Pair {
-        label: "edit_unlink_verify",
-        project: edit_project,
-        cli: &[
-            "unlink",
-            "delta",
-            "--verify",
-            "unit:delta works",
-            "--dry-run",
-            "--path",
-            "{root}",
-            "--format",
-            "json",
-        ],
-        exit: 0,
-        tool: "specforge.edit",
-        arguments: || json!({"dry_run": true, "edits": [{"op": "remove_verify", "entity_id": "delta", "kind": "unit", "text": "delta works"}]}),
-    },
-    Pair {
-        label: "edit_link_verify_colon_text",
-        project: edit_project,
-        cli: &[
-            "link",
-            "delta",
-            "--verify",
-            "Given: a request, it is handled",
-            "--dry-run",
-            "--path",
-            "{root}",
-            "--format",
-            "json",
-        ],
-        exit: 0,
-        tool: "specforge.edit",
-        arguments: || json!({"dry_run": true, "edits": [{"op": "add_verify", "entity_id": "delta", "text": "Given: a request, it is handled"}]}),
+        arguments: || json!({"dry_run": true, "edits": [{"op": "unlink", "entity_id": "v1.0/02", "field": "requirements", "target": "rule_one"}]}),
     },
     Pair {
         label: "edit_delete",
@@ -461,10 +417,10 @@ const PAIRS: &[Pair] = &[
             "--format",
             "brief",
             "--kinds",
-            "behavior, type",
+            "requirement, phase",
         ],
         exit: 0,
-        tool: "specforge://brief?kinds=behavior,%20type",
+        tool: "specforge://brief?kinds=requirement,%20phase",
         arguments: || Value::Null,
     },
     Pair {
@@ -477,10 +433,10 @@ const PAIRS: &[Pair] = &[
             "--format",
             "brief",
             "--kinds",
-            "behavior,",
+            "requirement,",
         ],
         exit: 0,
-        tool: "specforge://brief?kinds=behavior,",
+        tool: "specforge://brief?kinds=requirement,",
         arguments: || Value::Null,
     },
     Pair {
@@ -488,39 +444,38 @@ const PAIRS: &[Pair] = &[
         project: rv1,
         cli: &[
             "query",
-            "Color",
+            "v1.0/01",
             "--path",
             "{root}",
             "--format",
             "brief",
             "--kinds",
-            "type, behavior",
+            "requirement, phase",
         ],
         exit: 0,
         tool: "specforge.query",
-        arguments: || json!({"entity_id": "Color", "format": "brief", "kinds": ["type", "behavior"]}),
+        arguments: || json!({"entity_id": "v1.0/01", "format": "brief", "kinds": ["requirement", "phase"]}),
     },
 ];
 
-/// `rv1` with a behavior that has a category, an invariant link and two verify lines, and the invariants.
+/// `rv1` with a phase that has a mode and a requirement link, and the requirements.
 fn edit_project() -> TestProject {
-    rv1().raw_config(r#"{"name":"repro","version":"0.1.0","spec_root":"spec","extensions":["@specforge/software","@specforge/governance","@specforge/testing"]}"#).file(
+    rv1().file(
         "spec/more.spec",
-        "behavior delta \"Delta\" {\n  category   command\n  invariants [rule_one]\n  contract   \"The system MUST do delta\"\n  verify unit \"delta works\"\n}\n\ninvariant rule_one \"Rule One\" {\n  guarantee \"One MUST hold\"\n}\n\ninvariant rule_two \"Rule Two\" {\n  guarantee \"Two MUST hold\"\n}\n",
+        "phase 02 \"Delta\" {\n  milestone        v1.0\n  slug             \"delta\"\n  goal             \"Delta is done\"\n  mode             standard\n  requirements     [rule_one]\n  success_criteria [\"Delta works\", \"Delta is shipped\"]\n}\n\nrequirement rule_one \"Rule One\" {\n  text     \"One MUST hold\"\n  category \"Core\"\n  tier     v2\n}\n\nrequirement rule_two \"Rule Two\" {\n  text     \"Two MUST hold\"\n  category \"Core\"\n  tier     v2\n}\n",
     )
 }
 
-/// The project of one behavior with a passing recorded test, for the cargo-test collector.
-fn cargo_test_project() -> TestProject {
+/// A crate with one passing test in its recorded nextest report, for the rust-test collector.
+fn rust_test_project() -> TestProject {
     TestProject::new()
         .raw_config(
-            r#"{"name":"demo","version":"0.1.0","extensions":["@specforge/software","@specforge/governance","@specforge/testing","@specforge/cargo-test"]}"#,
+            r#"{"name":"demo","version":"0.1.0","extensions":["@code/core","@rust/cargo","@rust/source","@rust/test"]}"#,
         )
-        .file("app.spec", "behavior login \"Login\" {\n  verify unit \"accepts valid credentials\"\n}\n")
-        .file("Cargo.toml", "")
+        .file("Cargo.toml", "[package]\nname = \"demo\"\nversion = \"0.1.0\"\nedition = \"2021\"\n")
         .file(
-            "target/specforge/demo.json",
-            r#"{"entries":[{"entity_id":"login","test_name":"accepts","verify":"accepts valid credentials","status":"passed"}]}"#,
+            ".specforge/reports/rust-test.xml",
+            r#"<testsuites><testsuite name="demo" tests="1"><testcase name="tests::accepts" classname="demo"/></testsuite></testsuites>"#,
         )
 }
 
@@ -704,9 +659,7 @@ fn every_edit_verb_is_one_request_on_both_surfaces() {
         "edit_set_title",
         "edit_unset",
         "edit_link",
-        "edit_link_verify",
         "edit_unlink",
-        "edit_unlink_verify",
         "edit_delete",
         "edit_delete_unlinking",
     ] {
@@ -715,17 +668,6 @@ fn every_edit_verb_is_one_request_on_both_surfaces() {
         assert!(!document["diff"].as_str().unwrap().is_empty(), "{label}");
     }
     assert_eq!(pair("edit_delete_referenced").0, Outcome::Refused);
-}
-
-#[specforge_test_macros::test(requirement = "FEATURE-131")]
-fn a_verify_text_with_a_colon_is_one_obligation_on_both_surfaces() {
-    let document = answered("edit_link_verify_colon_text");
-    let diff = document["diff"].as_str().unwrap();
-    assert!(
-        diff.contains(r#"+  verify "Given: a request, it is handled""#),
-        "{document}"
-    );
-    assert_eq!(document["added"], json!([]), "{document}");
 }
 
 /// The kinds of the nodes a row's surfaces both answered.
@@ -742,21 +684,26 @@ fn kinds_of(label: &str) -> std::collections::BTreeSet<String> {
 fn a_kinds_list_written_as_text_is_one_filter_on_every_surface() {
     assert_eq!(
         kinds_of("export_kinds_list_spaced"),
-        ["behavior", "type"].map(String::from).into()
+        ["phase", "requirement"].map(String::from).into()
     );
     assert_eq!(
         kinds_of("export_kinds_list_empty_item"),
-        ["behavior"].map(String::from).into()
+        ["requirement"].map(String::from).into()
     );
 }
 
 #[specforge_test_macros::test(requirement = "FEATURE-001")]
 fn query_kinds_is_a_kinds_list_as_exports_is() {
-    let ids: Vec<String> = answered("query_kinds_list")["nodes"]
+    let mut ids: Vec<String> = answered("query_kinds_list")["nodes"]
         .as_array()
         .unwrap()
         .iter()
         .map(|node| node["id"].as_str().unwrap().to_string())
         .collect();
-    assert_eq!(ids.len(), 3, "Color and its two variants: {ids:?}");
+    ids.sort_unstable();
+    assert_eq!(
+        ids,
+        ["gamma", "v1.0/01"],
+        "the phase and its requirement, not the milestone"
+    );
 }

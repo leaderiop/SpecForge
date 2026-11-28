@@ -10,9 +10,8 @@
 //! `specforge_test` link; a change that alters what they pin re-blesses the
 //! snapshot in the same commit, where the diff shows it.
 //!
-//! rv1 holds a verified behavior `alpha`, an unverified `beta`, a union
-//! `Color = Red | Green`, and, under `spec/sub/`, a behavior `gamma`, so a
-//! compile of the sub-path has an entity.
+//! rv1 holds milestone `v1.0`, phase `v1.0/01`, requirements `alpha` and `beta`, and, under
+//! `spec/sub/`, the requirement `gamma` the phase lists, so a compile of the sub-path has an entity.
 
 use serde_json::{Value, json};
 use specforge_mcp::testing::{Served, rpc};
@@ -74,7 +73,7 @@ fn mcp_texts(served: &mut Served, calls: &[Value]) -> Vec<String> {
 
 /// A schema-shaped document reduced to what does not move whenever an
 /// extension adds a field: its version, the kinds and edge types by name,
-/// how many validation rules it lists. Other documents are kept whole.
+/// the code of each validation rule it lists. Other documents are kept whole.
 fn schema_digest(value: &Value) -> Value {
     let names = |items: &Value, key: &str| -> Value {
         items
@@ -93,7 +92,7 @@ fn schema_digest(value: &Value) -> Value {
             digest.as_object_mut().unwrap().remove("edge_types");
         }
         if let Some(rules) = value.get("validation_rules") {
-            digest["validation_rules"] = json!(rules.as_array().map(Vec::len));
+            digest["validation_rules"] = names(rules, "code");
         }
         return digest;
     }
@@ -312,8 +311,8 @@ fn schema_today() {
 
     snap("cli", &cli_json(&tmp, &["schema", "--path", s(root)]));
     snap(
-        "cli_kind_behavior",
-        &cli_json(&tmp, &["schema", "--path", s(root), "--kind", "behavior"]),
+        "cli_kind_phase",
+        &cli_json(&tmp, &["schema", "--path", s(root), "--kind", "phase"]),
     );
     snap(
         "cli_publish_context",
@@ -331,16 +330,8 @@ fn schema_today() {
     );
     for (name, args) in [
         (
-            "cli_publish_kind_behavior",
-            [
-                "schema",
-                "--path",
-                s(root),
-                "--publish",
-                "--kind",
-                "behavior",
-            ]
-            .as_slice(),
+            "cli_publish_kind_phase",
+            ["schema", "--path", s(root), "--publish", "--kind", "phase"].as_slice(),
         ),
         (
             "cli_format_without_publish",
@@ -367,14 +358,14 @@ fn schema_today() {
         &mut tmp,
         &[
             json!({"name": "specforge.schema", "arguments": {}}),
-            json!({"name": "specforge.schema", "arguments": {"kind": "behavior"}}),
+            json!({"name": "specforge.schema", "arguments": {"kind": "phase"}}),
             json!({"name": "specforge.schema", "arguments": {"include_edges": false}}),
             json!({"name": "specforge.schema", "arguments": {"include_validation_rules": true}}),
             json!({"name": "specforge.schema", "arguments": {"kind": "nosuch"}}),
         ],
     );
     snap("mcp", &mcp[0]);
-    snap("mcp_kind_behavior", &mcp[1]);
+    snap("mcp_kind_phase", &mcp[1]);
     snap("mcp_no_edges", &mcp[2]);
     snap("mcp_validation_rules", &mcp[3]);
     snap("mcp_kind_nosuch", &mcp[4]);
@@ -564,14 +555,11 @@ fn cli_and_mcp_schema_kind_are_one_document() {
     let root = root_buf.as_path();
     let mcp = mcp_calls(
         &mut tmp,
-        &[json!({"name": "specforge.schema", "arguments": {"kind": "behavior"}})],
+        &[json!({"name": "specforge.schema", "arguments": {"kind": "phase"}})],
     );
-    let answered = cli_json(&tmp, &["schema", "--path", s(root), "--kind", "behavior"]);
+    let answered = cli_json(&tmp, &["schema", "--path", s(root), "--kind", "phase"]);
     assert_eq!(answered, mcp[0]);
-    assert_eq!(
-        answered["entity_kinds"][0]["name"], "behavior",
-        "{answered}"
-    );
+    assert_eq!(answered["entity_kinds"][0]["name"], "phase", "{answered}");
     assert!(
         answered["edge_types"]
             .as_array()
@@ -640,7 +628,7 @@ fn export_of_a_sub_path_leaves_the_project_cache_alone() {
     let root = root_buf.as_path();
     let first = cli(&tmp, &["export", "--path", s(root), "--format", "graph"]);
     assert_eq!(first.code, Some(0), "{}", first.stderr);
-    assert_eq!(cached_kinds(root), 4);
+    let kinds = cached_kinds(root);
 
     // The sub-path is the project it is in: it versions against, and records
     // in, the project's cache, and writes none of its own.
@@ -648,7 +636,7 @@ fn export_of_a_sub_path_leaves_the_project_cache_alone() {
     let run = cli(&tmp, &["export", "--path", s(&sub), "--format", "graph"]);
     assert_eq!(run.code, Some(0), "{}", run.stderr);
     assert!(!run.stderr.contains("W053"), "{}", run.stderr);
-    assert_eq!(cached_kinds(root), 4);
+    assert_eq!(cached_kinds(root), kinds);
     assert!(
         !sub.join(".specforge").exists(),
         "nothing is cached under the sub-path"
@@ -701,7 +689,7 @@ fn cli_and_mcp_schema_carry_the_same_version() {
     );
 }
 
-/// rv1's report: alpha's one obligation proven, or not.
+/// A report naming a test of alpha, passed or failed.
 fn record_alpha(root: &Path, status: &str) {
     std::fs::write(
         root.join("specforge-report.json"),
@@ -724,7 +712,7 @@ fn contract_read_views() {
     // project_compiled: the CLI's compiled project and MCP's session each
     // supply a view, and answer.
     let stats = cli_json(&tmp, &["stats", "--format", "json", "--path", s(root)]);
-    assert_eq!(stats["entity_count"], 6, "{stats}");
+    assert_eq!(stats["entity_count"], 5, "{stats}");
 
     // surfaces_agree: the same numbers, chains, schema version and rows.
     assert_stats_agree(&mut tmp);
@@ -755,11 +743,11 @@ fn contract_read_views() {
         );
         rows["entities"][0]["status"].as_str().unwrap().to_string()
     };
-    assert_eq!(alpha_status(), "uncovered");
+    assert_eq!(alpha_status(), "not_testable");
     record_alpha(root, "failed");
-    assert_eq!(alpha_status(), "uncovered");
+    assert_eq!(alpha_status(), "not_testable");
     record_alpha(root, "passed");
-    assert_eq!(alpha_status(), "uncovered");
+    assert_eq!(alpha_status(), "not_testable");
 
     // one_report_rule: a report at the root that cannot be read is an
     // error on analyze, which reads it, from its root or from a sub-path;
@@ -780,8 +768,9 @@ fn contract_read_views() {
     // ...and the schema cache likewise: the sub-path's export is the
     // project's, and keeps the root's cache.
     assert_eq!(cli(&tmp, &["export", "--path", s(root)]).code, Some(0));
+    let kinds = mcp[0]["entity_kinds"].as_array().unwrap().len();
     assert_eq!(cli(&tmp, &["export", "--path", s(&sub)]).code, Some(0));
-    assert_eq!(cached_kinds(root), 4);
+    assert_eq!(cached_kinds(root), kinds);
 }
 
 /// What a CLI run printed, for a snapshot: its exit code and both streams,
@@ -914,10 +903,10 @@ fn unknown_kind_wordings_today() {
     let root_buf = tmp.root().to_path_buf();
     let root = root_buf.as_path();
     let calls = [
-        json!({"name": "specforge.schema", "arguments": {"kind": "behaviour"}}),
+        json!({"name": "specforge.schema", "arguments": {"kind": "requirment"}}),
         json!({"method": "prompts/get", "params": {
-            "name": "specforge://prompts/infer", "arguments": {"scope": "kind:behaviour"}}}),
-        json!({"name": "specforge.search", "arguments": {"query": "", "kinds": ["behaviour"]}}),
+            "name": "specforge://prompts/infer", "arguments": {"scope": "kind:requirment"}}}),
+        json!({"name": "specforge.search", "arguments": {"query": "", "kinds": ["requirment"]}}),
     ];
     for (name, response) in ["schema", "infer", "search"]
         .iter()

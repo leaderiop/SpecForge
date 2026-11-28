@@ -2,5 +2,5 @@
   "name": "repro",
   "version": "0.1.0",
   "spec_root": "spec",
-  "extensions": ["@specforge/software", "@specforge/testing"]
+  "extensions": ["@specforge/checks", "@gsd/core"]
 }

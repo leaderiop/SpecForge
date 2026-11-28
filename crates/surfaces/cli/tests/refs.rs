@@ -1,5 +1,5 @@
 //! `specforge refs <entity>`: the references of an entity (ADR 0355), the document `specforge.find_references`
-//! replies, over a copy of the read-views fixture (`type Color "Color" = Red | Green`).
+//! replies, over a copy of the read-views fixture (phase `v1.0/01` lists the requirement `gamma`).
 
 use serde_json::{Value, json};
 use specforge_test::prelude::*;
@@ -27,37 +27,37 @@ fn mcp(project: &TestProject, arguments: Value) -> Value {
 fn refs_prints_the_locations_find_references_returns() {
     let project = rv1();
     let cli = Cli::on(&project);
-    let json = cli.run(&["refs", "Red", "--format", "json"]).exits(0);
-    let reply = mcp(&project, json!({"entity_id": "Red"}));
+    let json = cli.run(&["refs", "gamma", "--format", "json"]).exits(0);
+    let reply = mcp(&project, json!({"entity_id": "gamma"}));
     assert_eq!(json.json(), reply);
     assert_eq!(reply["locations"].as_array().unwrap().len(), 1, "{reply}");
 
-    let human = cli.run(&["refs", "Red"]).exits(0);
+    let human = cli.run(&["refs", "gamma"]).exits(0);
     assert!(
         human
             .stdout
-            .ends_with("spec/main.spec:10:22  Color.composed_types → Red (reference)\n"),
+            .ends_with("spec/main.spec:8:21  v1.0/01.requirements → gamma (reference)\n"),
         "{}",
         human.stdout
     );
     let both = cli.run(&[
         "refs",
-        "Red",
+        "gamma",
         "--direction",
         "both",
         "--include-declaration",
     ]);
     let both = both.exits(0).stdout;
-    assert!(both.contains("  Red (declaration)\n"), "{both}");
+    assert!(both.contains("  gamma (declaration)\n"), "{both}");
     let none = cli.run(&["refs", "alpha"]).exits(0);
     assert_eq!(none.stdout, "no reference to 'alpha'\n");
     let picked = cli.run(&[
         "refs",
-        "Red",
+        "gamma",
         "--pick",
         ".locations[].referencing_entity_id",
     ]);
-    assert_eq!(picked.exits(0).stdout, "Color\n");
+    assert_eq!(picked.exits(0).stdout, "v1.0/01\n");
 }
 
 #[specforge_test(requirement = "FEATURE-001")]

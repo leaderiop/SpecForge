@@ -157,13 +157,7 @@ const PROBES: &[Probe] = &[
         label: "analyze pass",
         cli: Some(&["analyze", NAME, "--path", ROOT]),
         mcp: Some(McpProbe("specforge.analyze", "pass", no_arguments)),
-        names: &[
-            "all",
-            "coverage",
-            "contracts",
-            "@specforge/testing:coverage",
-            "nosuch",
-        ],
+        names: &["all", "coverage", "contracts", "nosuch"],
     },
 ];
 

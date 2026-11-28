@@ -81,7 +81,7 @@ fn refusals_after() {
         &project,
         &["migrate", "--target-version", "9.9", "--format", "json"],
     );
-    add("C8", &project, &["schema", "--kind", "behavor"]);
+    add("C8", &project, &["schema", "--kind", "requirment"]);
     add("C9", &project, &["export", "--scope", "nope"]);
     let empty = scratch();
     add("C10", &empty, &["init", "--name", "a", "--format", "json"]);
@@ -101,9 +101,9 @@ fn refusals_after() {
 }
 
 const MESSY: &str =
-    "behavior messy \"Messy\" {\ncategory core\ncontract \"The system MUST work\"\n}\n";
+    "requirement messy \"Messy\" {\ntext \"The system MUST work\"\ncategory \"Core\"\ntier v2\n}\n";
 /// A region the formatter cannot parse and keeps as written (W142).
-const REGION: &str = "behavior broken \"Broken\" {\n  @@@ ]]\n}\n";
+const REGION: &str = "requirement broken \"Broken\" {\n  @@@ ]]\n}\n";
 
 #[test]
 fn verdicts() {
@@ -123,19 +123,19 @@ fn verdicts() {
     let bad_header = rv1(None);
     bad_header.write(
         "spec/bad.spec",
-        "// specforge-format: 99.0\nbehavior bad \"Bad\" {\n}\n",
+        "// specforge-format: 99.0\nrequirement bad \"Bad\" {\n}\n",
     );
     let migrate_fails = exit(&bad_header, &["migrate"]);
 
     let old = rv1(None);
     old.write("spec/old.spec",
-        "// specforge-format: 0.1\nbehavior old_one \"Old\" {\n  category core\n  contract \"The system MUST work\"\n}\n",
+        "// specforge-format: 0.1\nrequirement old_one \"Old\" {\n  text \"The system MUST work\"\n  category \"Core\"\n  tier v2\n}\n",
     );
     let migrate_dry_run = exit(&old, &["migrate", "--dry-run"]);
 
     let dangling = rv1(None);
     dangling.write("spec/dangling.spec",
-        "behavior dangling \"D\" {\n  category core\n  contract \"The system MUST work\"\n  ports [missing]\n}\n",
+        "phase 02 \"D\" {\n  milestone v1.0\n  slug \"d\"\n  goal \"D\"\n  requirements [missing]\n  success_criteria [\"One\", \"Two\"]\n}\n",
     );
     let check_fails = exit(&dangling, &["check"]);
 
@@ -223,7 +223,7 @@ fn measuring_commands_exit_two_on_refusal() {
         };
         assert_eq!(run_in(dir, args, None).code, 2, "{args:?}");
     }
-    for args in [&["trace", "nope"][..], &["schema", "--kind", "behavor"]] {
+    for args in [&["trace", "nope"][..], &["schema", "--kind", "requirment"]] {
         assert_eq!(run_in(&project, args, None).code, 1, "{args:?}");
     }
     assert_eq!(run_in(&project, &["stats"], None).code, 0);
@@ -282,8 +282,8 @@ fn an_unknown_explain_code_is_a_refusal() {
 
 #[specforge_test_macros::test(requirement = "FEATURE-006")]
 fn collect_from_a_sub_path_finds_its_project() {
-    // A project without a collector: `collect` finds it from a sub-path and
-    // fails for want of a collector (E058), not for want of a project.
+    // `collect` finds the project from a sub-path: its history collector runs
+    // and fails outside a git repository (E028), not for want of a project.
     let project = rv1(None);
     let sub = project.root().join("spec");
 
@@ -294,7 +294,11 @@ fn collect_from_a_sub_path_finds_its_project() {
     );
 
     assert_eq!(run.code, 1, "{}", run.stderr);
-    assert!(run.stderr.contains("E058"), "{}", run.stderr);
+    assert!(
+        run.stderr.contains("E028") && run.stderr.contains("'@gsd/core'"),
+        "{}",
+        run.stderr
+    );
     assert!(!run.stderr.contains("no_project"), "{}", run.stderr);
 }
 
