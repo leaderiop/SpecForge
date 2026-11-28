@@ -60,7 +60,7 @@ specforge query <id> --inputs <rule> [--cite <entity>] [--cite-file <path>] [--c
 # MCP: specforge.verdict_inputs { entity, rule, cite_entities?, cite_files?, cite_tests? }; the verdict is recorded by a command's set_verdict
 
 # Editing entities (no hand-written .spec): each edit is checked, then written all or nothing (E080)
-specforge new behavior <id> "<title>" --in <file> --contract "…" --invariants a,b   # a new entity; its kind's fields are flags
+specforge new requirement <id> "<title>" --in <file> --category "…" --tier v1   # a new entity; its kind's fields are flags (new <kind> --help lists them)
 specforge new artifact <id> "<title>" --in <file> --plan <plan> --field path=src/a.rs   # --field NAME=VALUE sets any field, even one named like an option
 specforge set <id> <field> <value>   # set a field; `field.entry` edits one entry of a block field
 specforge set <id> --title "<title>" # change the header title
@@ -128,7 +128,7 @@ specforge git cherry-pick|revert REV               # as merge: the new sha, or t
 
 # Extensions & registry
 specforge extensions                 # list enabled builtins and installed extensions
-specforge add @specforge/product     # enable a builtin, or install @scope/name@version from a registry
+specforge add @code/core             # enable a builtin, or install @scope/name@version from a registry
 specforge add <spec> <spec>...       # several at once: one change, all or nothing
 specforge remove <name>              # disable a builtin, drop an entry, or uninstall an extension
 specforge extensions search <query>  # search registries
@@ -161,10 +161,14 @@ Projects are configured via **`specforge.json`** (like `tsconfig.json`):
 
 ```json
 {
+  "$schema": "https://specforge.dev/schema/specforge.json",
+  "extensions": [
+    "@specforge/checks",
+    "@gsd/core"
+  ],
   "name": "payments",
-  "version": "0.1.0",
   "spec_root": "spec",
-  "extensions": ["@specforge/software"]
+  "version": "0.1.0"
 }
 ```
 
@@ -172,7 +176,7 @@ An extension's settings go under `settings`, by extension name (`"settings": {"@
 
 `"facts": {"retain": 8}` bounds how many superseded fact stores a collector keeps under `.specforge/facts-history/` (1 to 100, default 8), so `specforge diff <rev>` still serves an older revision's facts.
 
-`specforge init --extensions @specforge/software` creates this for you; `specforge add` / `specforge remove` edit the `extensions` list afterwards.
+`specforge init --extensions @gsd/core` creates this for you (`@gsd/core` brings its peer `@specforge/checks`); `specforge add` / `specforge remove` edit the `extensions` list afterwards.
 
 ---
 
@@ -189,14 +193,17 @@ A file states a kind's shared fields once (ADR 0149): `defaults <kind> { <field>
 7. The graph holds the resolved value; its spans stay the default's, so diagnostics, references and rename point at the default's line.
 
 ```
-defaults behavior {
-  ports    [TaskRepository]
-  features [task_management]
+defaults requirement {
+  category "Authentication"
+  tier     v1
 }
 
-behavior create_task "Create a Task" {
-  category command
-  produces [task_created]
+requirement AUTH-01 "Sign in with email" {
+  text "A user signs in with email and password"
+}
+
+requirement AUTH-02 "Reset a password" {
+  text "A user resets a forgotten password by email"
 }
 ```
 
@@ -218,7 +225,10 @@ The five structural keywords belong to the core grammar and exist in every proje
 
 ---
 
-Every other kind, field and relation below is generated from the builtin extensions' declarations. A relation is written on its owning field only; the other side is derived (`query` shows it as incoming edges, `trace` as upstream).
+Every other kind, field and relation below is generated from the surviving builtins' declarations: the `@gsd/core`
+kinds, then the kinds a collector of `@code/core` or `@specforge/checks` writes (never typed in a `.spec` file);
+the language packs (`@rust/*`, `@javascript/*`) declare none. `specforge schema --kind <kind>` prints one kind as
+your project loads it. A relation is written on its owning field only; the other side is derived (`query` shows it as incoming edges, `trace` as upstream).
 
 <!-- relations:begin (generated: SPECFORGE_BLESS=1 cargo nextest run -p specforge-cli -E 'test(the_quick_reference_relations_are_generated)'; never edit by hand) -->
 ### artifact
