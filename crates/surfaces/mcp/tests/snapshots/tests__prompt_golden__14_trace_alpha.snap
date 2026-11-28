@@ -4,48 +4,16 @@ expression: "shape(&reply, dir.path())"
 ---
 {
   "description": "Identify traceability gaps for a plan",
-  "instruction": "Trace the dependency chain for entity 'alpha'. The data below shows all affected entities, the entities in the chain that owe proof (they count toward coverage; no test result is read), and coverage gaps. Check that the entities owing proof on critical paths have passing tests.",
+  "instruction": "Trace the dependency chain for entity 'v1.0/01'. The data below shows all affected entities, the entities in the chain that owe proof (they count toward coverage; no test result is read), and coverage gaps. Check that the entities owing proof on critical paths have passing tests.",
   "layout": "turns",
   "payload": {
     "affected_entities": [
-      "alpha",
-      "feat_login"
+      "LOGIN-01",
+      "v1.0",
+      "v1.0/01"
     ],
-    "coverage_gaps": [
-      {
-        "gap_context": "behavior 'alpha' has no 'consumes' link to an event",
-        "missing_link_type": "missing_link",
-        "source_entity": "alpha",
-        "target_entity": "event"
-      },
-      {
-        "gap_context": "behavior 'alpha' has no 'invariants' link to an invariant",
-        "missing_link_type": "missing_link",
-        "source_entity": "alpha",
-        "target_entity": "invariant"
-      },
-      {
-        "gap_context": "behavior 'alpha' has no 'ports' link to a port",
-        "missing_link_type": "missing_link",
-        "source_entity": "alpha",
-        "target_entity": "port"
-      },
-      {
-        "gap_context": "behavior 'alpha' has no 'produces' link to an event",
-        "missing_link_type": "missing_link",
-        "source_entity": "alpha",
-        "target_entity": "event"
-      },
-      {
-        "gap_context": "behavior 'alpha' has no 'types' link to a type",
-        "missing_link_type": "missing_link",
-        "source_entity": "alpha",
-        "target_entity": "type"
-      }
-    ],
-    "owing_entities": [
-      "alpha"
-    ]
+    "coverage_gaps": [],
+    "owing_entities": []
   },
   "roles": [
     "user",

@@ -4,26 +4,11 @@ expression: "shape(&reply, dir.path())"
 ---
 {
   "description": "Analyze coverage gaps for an entity or the whole graph",
-  "instruction": "Analyze the following coverage report for alpha. Identify the highest-priority gaps to address. Focus on entities marked 'uncovered' and unconnected entities that may indicate missing relationships.",
+  "instruction": "Analyze the following coverage report for v1.0/01. Identify the highest-priority gaps to address. Focus on entities marked 'uncovered' and unconnected entities that may indicate missing relationships.",
   "layout": "turns",
   "payload": {
-    "coverage_summary": [
-      {
-        "declared": true,
-        "entity_id": "alpha",
-        "kind": "behavior",
-        "obligations": 1,
-        "status": "uncovered"
-      },
-      {
-        "declared": true,
-        "entity_id": "beta",
-        "kind": "behavior",
-        "obligations": 1,
-        "status": "uncovered"
-      }
-    ],
-    "entity_id": "alpha",
+    "coverage_summary": [],
+    "entity_id": "v1.0/01",
     "findings": []
   },
   "roles": [

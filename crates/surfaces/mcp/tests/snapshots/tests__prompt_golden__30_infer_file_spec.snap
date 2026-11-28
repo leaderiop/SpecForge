@@ -12,15 +12,11 @@ expression: "shape(&reply, dir.path())"
     "kinds": [
       {
         "inference_guide": "[guide]",
-        "kind": "feature"
+        "kind": "project"
       },
       {
         "inference_guide": "[guide]",
-        "kind": "journey"
-      },
-      {
-        "inference_guide": "[guide]",
-        "kind": "deliverable"
+        "kind": "requirement"
       },
       {
         "inference_guide": "[guide]",
@@ -28,39 +24,27 @@ expression: "shape(&reply, dir.path())"
       },
       {
         "inference_guide": "[guide]",
-        "kind": "module"
+        "kind": "phase"
       },
       {
         "inference_guide": "[guide]",
-        "kind": "term"
+        "kind": "workstream"
       },
       {
         "inference_guide": "[guide]",
-        "kind": "persona"
+        "kind": "retrospective"
       },
       {
         "inference_guide": "[guide]",
-        "kind": "channel"
+        "kind": "lesson"
       },
       {
         "inference_guide": "[guide]",
-        "kind": "release"
+        "kind": "methodology"
       },
       {
         "inference_guide": "[guide]",
-        "kind": "behavior"
-      },
-      {
-        "inference_guide": "[guide]",
-        "kind": "event"
-      },
-      {
-        "inference_guide": "[guide]",
-        "kind": "type"
-      },
-      {
-        "inference_guide": "[guide]",
-        "kind": "port"
+        "kind": "context"
       },
       {
         "inference_guide": "[guide]",
@@ -68,15 +52,207 @@ expression: "shape(&reply, dir.path())"
       },
       {
         "inference_guide": "[guide]",
-        "kind": "constraint"
+        "kind": "deferred_idea"
       },
       {
         "inference_guide": "[guide]",
-        "kind": "failure_mode"
+        "kind": "phase_spec"
       },
       {
         "inference_guide": "[guide]",
-        "kind": "invariant"
+        "kind": "locked_req"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "interview"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "edge"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "spec_prohibition"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "discussion"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "research"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "finding"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "stack_choice"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "pattern"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "pitfall"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "dont_hand_roll"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "open_question"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "source"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "package_audit"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "plan"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "task"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "checkpoint"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "truth"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "artifact"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "key_link"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "prohibition"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "disposition"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "review"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "review_concern"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "revision_conflict"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "user_setup"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "plan_start"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "summary"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "deliverable"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "deviation"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "commit"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "pause"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "handoff"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "blocker"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "quick_batch"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "verification"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "verify_gap"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "override"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "human_item"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "uat_session"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "uat_test"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "uat_gap"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "validation"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "validation_row"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "wave0_item"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "manual_check"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "milestone_audit"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "broken_window"
+      },
+      {
+        "inference_guide": "[guide]",
+        "kind": "refactor_proposal"
       }
     ],
     "match_mode": "none",

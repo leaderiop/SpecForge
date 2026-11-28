@@ -8,26 +8,21 @@ expression: "shape(&reply, dir.path())"
   "layout": "turns",
   "payload": {
     "high_connectivity": [
-      "inv_session"
+      "v1.0/02",
+      "v1.0/01",
+      "v1.0/03"
     ],
     "matching_entities": [
-      "inv_session"
+      "v1.0/01",
+      "v1.0/02",
+      "v1.0/03"
     ],
     "notices": [],
-    "relationship_paths": [
-      {
-        "edge_types": [
-          "features",
-          "features",
-          "invariants"
-        ],
-        "from_entity": "alpha",
-        "path_length": 3,
-        "to_entity": "inv_session"
-      }
-    ],
+    "relationship_paths": [],
     "starting_points": [
-      "inv_session"
+      "v1.0/02",
+      "v1.0/01",
+      "v1.0/03"
     ],
     "unconnected": []
   },

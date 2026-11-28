@@ -8,66 +8,74 @@ expression: "shape(&reply, dir.path())"
   "layout": "turns",
   "payload": {
     "high_connectivity": [
-      "beta",
-      "feat_login",
-      "inv_session",
-      "alpha",
-      "delta"
+      "v1.0",
+      "v1.0/02",
+      "LOGIN-01",
+      "SESSION-01",
+      "v1.0/01",
+      "v1.0/03"
     ],
     "matching_entities": [
-      "alpha",
-      "beta",
-      "delta",
-      "feat_login",
-      "inv_session"
+      "LOGIN-01",
+      "SESSION-01",
+      "v1.0",
+      "v1.0/01",
+      "v1.0/02",
+      "v1.0/03"
     ],
     "notices": [],
     "relationship_paths": [
       {
         "edge_types": [
-          "features"
+          "requirements"
         ],
-        "from_entity": "alpha",
+        "from_entity": "v1.0/01",
         "path_length": 1,
-        "to_entity": "feat_login"
+        "to_entity": "LOGIN-01"
       },
       {
         "edge_types": [
-          "features",
-          "features"
+          "milestone"
         ],
-        "from_entity": "alpha",
+        "from_entity": "v1.0/01",
+        "path_length": 1,
+        "to_entity": "v1.0"
+      },
+      {
+        "edge_types": [
+          "requirements",
+          "requirements"
+        ],
+        "from_entity": "v1.0/01",
         "path_length": 2,
-        "to_entity": "beta"
+        "to_entity": "v1.0/02"
       },
       {
         "edge_types": [
-          "features",
-          "features",
-          "invariants"
+          "milestone",
+          "milestone"
         ],
-        "from_entity": "alpha",
+        "from_entity": "v1.0/01",
+        "path_length": 2,
+        "to_entity": "v1.0/03"
+      },
+      {
+        "edge_types": [
+          "requirements",
+          "requirements",
+          "requirements"
+        ],
+        "from_entity": "v1.0/01",
         "path_length": 3,
-        "to_entity": "inv_session"
-      },
-      {
-        "edge_types": [
-          "features",
-          "features",
-          "invariants",
-          "invariants"
-        ],
-        "from_entity": "alpha",
-        "path_length": 4,
-        "to_entity": "delta"
+        "to_entity": "SESSION-01"
       }
     ],
     "starting_points": [
-      "beta",
-      "alpha",
-      "delta",
-      "feat_login",
-      "inv_session"
+      "v1.0/02",
+      "v1.0/01",
+      "v1.0/03",
+      "LOGIN-01",
+      "SESSION-01"
     ],
     "unconnected": []
   },

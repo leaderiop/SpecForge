@@ -7,44 +7,9 @@ expression: "shape(&reply, dir.path())"
   "instruction": "Analyze the following coverage report for the entire graph. Identify the highest-priority gaps to address. Focus on entities marked 'uncovered' and unconnected entities that may indicate missing relationships.",
   "layout": "turns",
   "payload": {
-    "coverage_summary": [
-      {
-        "declared": true,
-        "entity_id": "alpha",
-        "kind": "behavior",
-        "obligations": 1,
-        "status": "uncovered"
-      },
-      {
-        "declared": true,
-        "entity_id": "beta",
-        "kind": "behavior",
-        "obligations": 1,
-        "status": "uncovered"
-      },
-      {
-        "declared": false,
-        "entity_id": "delta",
-        "kind": "behavior",
-        "obligations": 0,
-        "status": "uncovered"
-      },
-      {
-        "declared": true,
-        "entity_id": "inv_session",
-        "kind": "invariant",
-        "obligations": 1,
-        "status": "uncovered"
-      }
-    ],
+    "coverage_summary": [],
     "entity_id": "*",
-    "findings": [
-      {
-        "entity_id": "delta",
-        "message": "Entity 'delta' has no verify declarations",
-        "severity": "warning"
-      }
-    ]
+    "findings": []
   },
   "roles": [
     "user",

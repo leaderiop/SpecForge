@@ -4,7 +4,7 @@ expression: invoked
 ---
 [
   {
-    "entityId": "alpha",
+    "entityId": "v1.0/01",
     "promptName": "specforge://prompts/context"
   },
   {

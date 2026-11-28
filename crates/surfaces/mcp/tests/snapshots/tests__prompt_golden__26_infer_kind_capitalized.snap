@@ -9,11 +9,11 @@ expression: "shape(&reply, dir.path())"
       "argument": "scope",
       "code": "invalid_input",
       "data": {
-        "suggestion": "did you mean 'behavior'?"
+        "suggestion": "did you mean 'requirement'?"
       },
-      "message": "unknown entity kind 'Behavior'",
+      "message": "unknown entity kind 'Requirement'",
       "prompt": "specforge://prompts/infer"
     },
-    "message": "unknown entity kind 'Behavior'"
+    "message": "unknown entity kind 'Requirement'"
   }
 }

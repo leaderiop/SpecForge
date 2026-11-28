@@ -8,9 +8,10 @@ expression: "shape(&reply, dir.path())"
   "layout": "turns",
   "payload": {
     "affected_entities": [
-      "beta",
-      "feat_login",
-      "inv_session"
+      "LOGIN-01",
+      "SESSION-01",
+      "v1.0",
+      "v1.0/02"
     ],
     "coverage_gaps": [
       {
@@ -18,30 +19,9 @@ expression: "shape(&reply, dir.path())"
         "missing_link_type": "unresolved_entity",
         "source_entity": "plan",
         "target_entity": "ghost"
-      },
-      {
-        "gap_context": "testable entity 'alpha' (behavior) is not covered by the plan",
-        "missing_link_type": "missing_plan_entry",
-        "source_entity": "plan",
-        "target_entity": "alpha"
-      },
-      {
-        "gap_context": "testable entity 'delta' (behavior) is not covered by the plan",
-        "missing_link_type": "missing_plan_entry",
-        "source_entity": "plan",
-        "target_entity": "delta"
-      },
-      {
-        "gap_context": "testable entity 'inv_session' (invariant) is not covered by the plan",
-        "missing_link_type": "missing_plan_entry",
-        "source_entity": "plan",
-        "target_entity": "inv_session"
       }
     ],
-    "owing_entities": [
-      "beta",
-      "inv_session"
-    ]
+    "owing_entities": []
   },
   "roles": [
     "user",

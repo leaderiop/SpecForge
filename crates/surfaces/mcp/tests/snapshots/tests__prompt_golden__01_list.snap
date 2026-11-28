@@ -93,6 +93,996 @@ expression: "reply[\"result\"]"
       ],
       "description": "Get inference guidance for discovering spec entities from code",
       "name": "specforge://prompts/infer"
+    },
+    {
+      "arguments": [
+        {
+          "description": "(reference of phase)",
+          "name": "phase",
+          "required": true
+        },
+        {
+          "description": "(bool)",
+          "name": "auto",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "text",
+          "required": false
+        }
+      ],
+      "description": "Clarify WHAT a phase delivers with ambiguity scoring; produces a SPEC.md before discuss-phase.",
+      "name": "specforge.gsd.spec_phase"
+    },
+    {
+      "arguments": [
+        {
+          "description": "(reference of phase)",
+          "name": "phase",
+          "required": true
+        }
+      ],
+      "description": "Plan a phase as a vertical MVP slice — user story, SPIDR splitting, then plan-phase",
+      "name": "specforge.gsd.mvp_phase"
+    },
+    {
+      "arguments": [
+        {
+          "description": "(bool)",
+          "name": "auto",
+          "required": false
+        },
+        {
+          "description": "(string)",
+          "name": "idea",
+          "required": false
+        }
+      ],
+      "description": "Initialize a new project with deep context gathering and PROJECT.md",
+      "name": "specforge.gsd.new_project"
+    },
+    {
+      "arguments": [
+        {
+          "description": "(string)",
+          "name": "ws",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "reset_phase_numbers",
+          "required": false
+        },
+        {
+          "description": "(string)",
+          "name": "name",
+          "required": false
+        }
+      ],
+      "description": "Start a new milestone cycle — update PROJECT.md and route to requirements",
+      "name": "specforge.gsd.new_milestone"
+    },
+    {
+      "arguments": [
+        {
+          "description": "(reference of phase)",
+          "name": "phase",
+          "required": true
+        },
+        {
+          "description": "(bool)",
+          "name": "all",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "auto",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "chain",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "batch",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "analyze",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "text",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "power",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "assumptions",
+          "required": false
+        }
+      ],
+      "description": "Gather phase context through adaptive questioning before planning.",
+      "name": "specforge.gsd.discuss_phase"
+    },
+    {
+      "arguments": [
+        {
+          "description": "(reference of phase)",
+          "name": "phase",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "auto",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "research",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "skip_research",
+          "required": false
+        },
+        {
+          "description": "(string)",
+          "name": "research_phase",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "view",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "gaps",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "skip_verify",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "skip_ui",
+          "required": false
+        },
+        {
+          "description": "(string)",
+          "name": "prd",
+          "required": false
+        },
+        {
+          "description": "(string)",
+          "name": "ingest",
+          "required": false
+        },
+        {
+          "description": "(enum: auto, nygard, madr, narrative)",
+          "name": "ingest_format",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "reviews",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "text",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "bounce",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "skip_bounce",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "chunked",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "tdd",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "mvp",
+          "required": false
+        },
+        {
+          "description": "(enum: coarse, standard, fine)",
+          "name": "granularity",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "no_tracer",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "no_reversibility_gates",
+          "required": false
+        }
+      ],
+      "description": "Create detailed phase plan (PLAN.md) with verification loop",
+      "name": "specforge.gsd.plan_phase"
+    },
+    {
+      "arguments": [
+        {
+          "description": "(reference of phase)",
+          "name": "phase",
+          "required": true
+        },
+        {
+          "description": "(bool)",
+          "name": "claude",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "codex",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "coderabbit",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "opencode",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "qwen",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "cursor",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "antigravity",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "agy",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "ollama",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "lm_studio",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "llama_cpp",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "kimi_code",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "text",
+          "required": false
+        },
+        {
+          "description": "(string)",
+          "name": "ws",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "all",
+          "required": false
+        },
+        {
+          "description": "(integer)",
+          "name": "max_cycles",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "override_gate",
+          "required": false
+        }
+      ],
+      "description": "Cross-AI plan convergence - replan until review concerns are resolved.",
+      "name": "specforge.gsd.plan_review_convergence"
+    },
+    {
+      "arguments": [
+        {
+          "description": "(reference of phase)",
+          "name": "phase",
+          "required": true
+        }
+      ],
+      "description": "[BETA] Offload plan phase to Claude Code's ultraplan cloud; review in browser and import back.",
+      "name": "specforge.gsd.ultraplan_phase"
+    },
+    {
+      "arguments": [
+        {
+          "description": "(reference of plan)",
+          "name": "plan",
+          "required": true
+        }
+      ],
+      "description": "Execute a phase prompt (PLAN.md) and create the outcome summary (SUMMARY.md)",
+      "name": "specforge.gsd.execute_plan"
+    },
+    {
+      "arguments": [
+        {
+          "description": "(reference of phase)",
+          "name": "phase",
+          "required": true
+        },
+        {
+          "description": "(integer)",
+          "name": "wave",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "gaps_only",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "interactive",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "tdd",
+          "required": false
+        }
+      ],
+      "description": "SDD phase execution — execute all plans in a phase with dependency-aware wave parallelization",
+      "name": "specforge.gsd.execute_phase"
+    },
+    {
+      "arguments": [
+        {
+          "description": "(reference of phase)",
+          "name": "phase",
+          "required": true
+        },
+        {
+          "description": "(string)",
+          "name": "ws",
+          "required": false
+        }
+      ],
+      "description": "Validate built features through conversational UAT",
+      "name": "specforge.gsd.verify_work"
+    },
+    {
+      "arguments": [
+        {
+          "description": "(reference of phase)",
+          "name": "phase",
+          "required": true
+        }
+      ],
+      "description": "Retroactively audit and fill Nyquist validation gaps for a completed phase",
+      "name": "specforge.gsd.validate_phase"
+    },
+    {
+      "arguments": [
+        {
+          "description": "(reference of phase)",
+          "name": "phase",
+          "required": true
+        },
+        {
+          "description": "(string)",
+          "name": "instructions",
+          "required": false
+        }
+      ],
+      "description": "Generate tests for a completed phase based on UAT criteria and implementation",
+      "name": "specforge.gsd.add_tests"
+    },
+    {
+      "arguments": [],
+      "description": "Cross-phase audit of all outstanding UAT and verification items",
+      "name": "specforge.gsd.audit_uat"
+    },
+    {
+      "arguments": [
+        {
+          "description": "(reference of milestone)",
+          "name": "milestone",
+          "required": true
+        }
+      ],
+      "description": "Audit milestone completion against original intent before archiving",
+      "name": "specforge.gsd.audit_milestone"
+    },
+    {
+      "arguments": [
+        {
+          "description": "(reference of milestone)",
+          "name": "milestone",
+          "required": true
+        }
+      ],
+      "description": "Archive completed milestone and prepare for next version",
+      "name": "specforge.gsd.complete_milestone"
+    },
+    {
+      "arguments": [
+        {
+          "description": "(reference of phase)",
+          "name": "phase",
+          "required": true
+        }
+      ],
+      "description": "Create PR, run review, and prepare for merge after verification passes",
+      "name": "specforge.gsd.ship"
+    },
+    {
+      "arguments": [
+        {
+          "description": "(bool)",
+          "name": "text",
+          "required": false
+        }
+      ],
+      "description": "Smart entry — detect project state and route to the right next GSD action.",
+      "name": "specforge.gsd.next"
+    },
+    {
+      "arguments": [
+        {
+          "description": "(bool)",
+          "name": "forensic",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "next",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "auto",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "converge",
+          "required": false
+        },
+        {
+          "description": "(string)",
+          "name": "do",
+          "required": false
+        }
+      ],
+      "description": "Check progress, advance workflow, or dispatch freeform intent — the unified GSD situational command",
+      "name": "specforge.gsd.progress"
+    },
+    {
+      "arguments": [
+        {
+          "description": "(bool)",
+          "name": "analyze_deps",
+          "required": false
+        }
+      ],
+      "description": "Interactive command center for managing multiple phases from one terminal",
+      "name": "specforge.gsd.manager"
+    },
+    {
+      "arguments": [
+        {
+          "description": "(string)",
+          "name": "task",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "full",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "validate",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "discuss",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "research",
+          "required": false
+        }
+      ],
+      "description": "Execute a quick task with GSD guarantees (atomic commits, state tracking) but skip optional agents",
+      "name": "specforge.gsd.quick"
+    },
+    {
+      "arguments": [
+        {
+          "description": "(string)",
+          "name": "file",
+          "required": false
+        },
+        {
+          "description": "(string)",
+          "name": "jobs",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "validate",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "research",
+          "required": false
+        },
+        {
+          "description": "(string)",
+          "name": "resume",
+          "required": false
+        },
+        {
+          "description": "(string)",
+          "name": "tasks",
+          "required": false
+        }
+      ],
+      "description": "Batch several `/gsd:quick`-shaped tasks together — planned, dispatched, and merged as one run",
+      "name": "specforge.gsd.quick_batch"
+    },
+    {
+      "arguments": [
+        {
+          "description": "(string)",
+          "name": "task",
+          "required": false
+        }
+      ],
+      "description": "Execute a trivial task inline — no subagents, no planning overhead",
+      "name": "specforge.gsd.fast"
+    },
+    {
+      "arguments": [
+        {
+          "description": "(reference of phase)",
+          "name": "from",
+          "required": false
+        },
+        {
+          "description": "(reference of phase)",
+          "name": "to",
+          "required": false
+        },
+        {
+          "description": "(reference of phase)",
+          "name": "only",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "interactive",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "converge",
+          "required": false
+        }
+      ],
+      "description": "Run all remaining phases autonomously — discuss→plan→execute per phase",
+      "name": "specforge.gsd.autonomous"
+    },
+    {
+      "arguments": [
+        {
+          "description": "(bool)",
+          "name": "report",
+          "required": false
+        }
+      ],
+      "description": "Create context handoff when pausing work mid-phase",
+      "name": "specforge.gsd.pause_work"
+    },
+    {
+      "arguments": [],
+      "description": "Resume work from previous session with full context restoration",
+      "name": "specforge.gsd.resume_work"
+    },
+    {
+      "arguments": [
+        {
+          "description": "(reference of phase)",
+          "name": "phase",
+          "required": true
+        },
+        {
+          "description": "(bool)",
+          "name": "claude",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "codex",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "coderabbit",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "opencode",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "qwen",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "cursor",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "antigravity",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "agy",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "ollama",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "lm_studio",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "llama_cpp",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "kimi_code",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "all",
+          "required": false
+        }
+      ],
+      "description": "Request cross-AI peer review of phase plans from external AI CLIs",
+      "name": "specforge.gsd.review"
+    },
+    {
+      "arguments": [],
+      "description": "Review and promote backlog items to active milestone",
+      "name": "specforge.gsd.review_backlog"
+    },
+    {
+      "arguments": [],
+      "description": "Configure GSD workflow toggles and model profile",
+      "name": "specforge.gsd.settings"
+    },
+    {
+      "arguments": [
+        {
+          "description": "(bool)",
+          "name": "advanced",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "integrations",
+          "required": false
+        },
+        {
+          "description": "(enum: quality, balanced, budget, adaptive, inherit)",
+          "name": "profile",
+          "required": false
+        }
+      ],
+      "description": "Configure GSD settings — workflow toggles, advanced knobs, integrations, and model profile",
+      "name": "specforge.gsd.config"
+    },
+    {
+      "arguments": [
+        {
+          "description": "(integer)",
+          "name": "last",
+          "required": false
+        },
+        {
+          "description": "(reference of phase)",
+          "name": "phase",
+          "required": false
+        },
+        {
+          "description": "(reference of plan)",
+          "name": "plan",
+          "required": false
+        }
+      ],
+      "description": "Safe git revert. Roll back phase or plan commits using the phase manifest with dependency checks.",
+      "name": "specforge.gsd.undo"
+    },
+    {
+      "arguments": [
+        {
+          "description": "(string)",
+          "name": "target",
+          "required": false
+        }
+      ],
+      "description": "Create a clean PR branch by filtering out spec-only commits — ready for code review",
+      "name": "specforge.gsd.pr_branch"
+    },
+    {
+      "arguments": [
+        {
+          "description": "(reference of milestone)",
+          "name": "milestone",
+          "required": false
+        }
+      ],
+      "description": "Generate a comprehensive project summary from milestone artifacts for team onboarding and review",
+      "name": "specforge.gsd.milestone_summary"
+    },
+    {
+      "arguments": [
+        {
+          "description": "(reference of phase)",
+          "name": "phase",
+          "required": true
+        }
+      ],
+      "description": "Extract decisions, lessons, patterns, and surprises from completed phase artifacts",
+      "name": "specforge.gsd.extract_learnings"
+    },
+    {
+      "arguments": [
+        {
+          "description": "(string)",
+          "name": "path",
+          "required": false
+        },
+        {
+          "description": "(enum: new, merge)",
+          "name": "mode",
+          "required": false
+        },
+        {
+          "description": "(string)",
+          "name": "manifest",
+          "required": false
+        },
+        {
+          "description": "(enum: auto, interactive)",
+          "name": "resolve",
+          "required": false
+        }
+      ],
+      "description": "Bootstrap or merge a SpecForge spec setup from existing ADRs, PRDs, SPECs, and docs in a repo.",
+      "name": "specforge.gsd.ingest_docs"
+    },
+    {
+      "arguments": [
+        {
+          "description": "(bool)",
+          "name": "fast",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "text",
+          "required": false
+        }
+      ],
+      "description": "Guide existing codebase onboarding through mapping, doc ingest, and planning setup",
+      "name": "specforge.gsd.onboard"
+    },
+    {
+      "arguments": [
+        {
+          "description": "(bool)",
+          "name": "new",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "list",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "remove",
+          "required": false
+        },
+        {
+          "description": "(string)",
+          "name": "repos",
+          "required": false
+        },
+        {
+          "description": "(string)",
+          "name": "path",
+          "required": false
+        },
+        {
+          "description": "(enum: worktree, clone)",
+          "name": "strategy",
+          "required": false
+        },
+        {
+          "description": "(string)",
+          "name": "branch",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "auto",
+          "required": false
+        },
+        {
+          "description": "(string)",
+          "name": "name",
+          "required": false
+        }
+      ],
+      "description": "Manage GSD workspaces — create, list, or remove isolated workspace environments",
+      "name": "specforge.gsd.workspace"
+    },
+    {
+      "arguments": [
+        {
+          "description": "(bool)",
+          "name": "sync",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "reapply",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "next",
+          "required": false
+        },
+        {
+          "description": "(bool)",
+          "name": "rc",
+          "required": false
+        }
+      ],
+      "description": "Update GSD to latest version with changelog display",
+      "name": "specforge.gsd.update"
+    },
+    {
+      "arguments": [
+        {
+          "description": "(string)",
+          "name": "intent",
+          "required": false
+        }
+      ],
+      "description": "codebase intel | map graphify docs learnings mempalace",
+      "name": "specforge.gsd.ns_context"
+    },
+    {
+      "arguments": [
+        {
+          "description": "(string)",
+          "name": "intent",
+          "required": false
+        }
+      ],
+      "description": "exploration capture | explore sketch spike spec capture",
+      "name": "specforge.gsd.ns_ideate"
+    },
+    {
+      "arguments": [
+        {
+          "description": "(string)",
+          "name": "intent",
+          "required": false
+        }
+      ],
+      "description": "config workspace | workstreams thread update ship inbox",
+      "name": "specforge.gsd.ns_manage"
+    },
+    {
+      "arguments": [
+        {
+          "description": "(string)",
+          "name": "intent",
+          "required": false
+        }
+      ],
+      "description": "project lifecycle | milestones audits summary",
+      "name": "specforge.gsd.ns_project"
+    },
+    {
+      "arguments": [
+        {
+          "description": "(string)",
+          "name": "intent",
+          "required": false
+        }
+      ],
+      "description": "quality gates | code review debug audit security eval ui",
+      "name": "specforge.gsd.ns_review"
+    },
+    {
+      "arguments": [
+        {
+          "description": "(string)",
+          "name": "intent",
+          "required": false
+        }
+      ],
+      "description": "workflow | discuss plan execute verify phase progress",
+      "name": "specforge.gsd.ns_workflow"
     }
   ]
 }
