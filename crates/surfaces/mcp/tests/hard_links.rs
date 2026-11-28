@@ -138,16 +138,17 @@ fn init_replaces_a_hard_linked_gitignore() {
 
 #[cfg(unix)]
 #[specforge_test_macros::test(requirement = "INVARIANT-066")]
-fn collect_replaces_a_hard_linked_report() {
+fn collect_replaces_hard_linked_facts() {
+    use crate::operations_mgmt::RUST_TEST_FACTS;
     let project = crate::operations_mgmt::collect_project();
-    let (_outside, victim) = plant(project.path(), "specforge-report.json");
+    let (_outside, victim) = plant(project.path(), RUST_TEST_FACTS);
     let mut server = serve(project.path());
 
     let _ = call_tool(&mut server, "specforge.collect", json!({}));
 
     untouched(&victim);
-    let mine = fs::read_to_string(project.path().join("specforge-report.json")).unwrap();
-    assert!(mine.contains("alpha"), "{mine}");
+    let mine = fs::read_to_string(project.path().join(RUST_TEST_FACTS)).unwrap();
+    assert!(mine.contains("rust:adder#tests::adds"), "{mine}");
 }
 
 #[cfg(unix)]

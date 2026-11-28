@@ -73,27 +73,23 @@ fn collect_writes_no_report_through_a_symlink_that_leaves_the_project() {
     assert_eq!(fs::read_to_string(&victim).unwrap(), "ORIGINAL");
 }
 
-/// R4: a runner's captured output is a link to a file outside.
+/// R4: the report a runner left is a link to a file outside.
 #[cfg(unix)]
 #[specforge_test_macros::test(requirement = "FEATURE-070")]
-fn collect_reads_no_captured_output_through_a_symlink_that_leaves_the_project() {
+fn collect_reads_no_runner_report_through_a_symlink_that_leaves_the_project() {
+    use crate::operations_mgmt::{RUST_TEST_FACTS, RUST_TEST_REPORT, rust_packs_junit};
     let project = crate::operations_mgmt::collect_project();
     let outside = outside();
-    let secret = outside.path().join("secret.txt");
-    fs::write(&secret, "test works ... ok\n").unwrap();
-    fs::remove_file(project.path().join("target/specforge/t.json")).unwrap();
-    link(
-        &secret,
-        &project
-            .path()
-            .join("target/specforge/cargo-test.stdout.txt"),
-    );
+    let secret = outside.path().join("secret.xml");
+    fs::write(&secret, rust_packs_junit()).unwrap();
+    fs::remove_file(project.path().join(RUST_TEST_REPORT)).unwrap();
+    link(&secret, &project.path().join(RUST_TEST_REPORT));
     let mut server = serve(project.path());
 
     let reply = call_tool(&mut server, "specforge.collect", json!({}));
 
     assert_refused(&reply, None);
-    assert!(!project.path().join("specforge-report.json").exists());
+    assert!(!project.path().join(RUST_TEST_FACTS).exists());
 }
 
 /// R2: the manifest's temporary file is a link to a file outside.
