@@ -457,13 +457,12 @@ fn adding_a_builtin_does_not_read_the_registries() {
         {"alias": "main", "url": UNREACHABLE, "default_registry": true},
         {"alias": "main", "url": UNREACHABLE},
     ]));
-    let output = run_spied(&["add", "@specforge/software"], &dir);
-    assert!(output.status.success(), "{}", stderr_of(&output));
-    assert!(
-        !stderr_of(&output).contains("W140"),
-        "{}",
-        stderr_of(&output)
-    );
+    let output = run_spied(&["add", "@code/core"], &dir);
+    let stderr = stderr_of(&output);
+    assert!(output.status.success(), "{stderr}");
+    let config = std::fs::read_to_string(dir.root().join("specforge.json")).unwrap();
+    assert!(config.contains("@code/core"), "{config}");
+    assert!(!stderr.contains("W140"), "{stderr}");
 }
 
 #[test]
@@ -524,7 +523,7 @@ fn builtins_and_local_wasm_install_without_registry() {
     let wasm = dir.root().join("local-ext.wasm");
     std::fs::write(&wasm, greet_wasm()).unwrap();
 
-    for specifier in ["@specforge/product", wasm.to_str().unwrap()] {
+    for specifier in ["@gsd/core", wasm.to_str().unwrap()] {
         let output = spy
             .on(&dir)
             .command(&["add"])
@@ -540,7 +539,7 @@ fn builtins_and_local_wasm_install_without_registry() {
         );
     }
     let config = std::fs::read_to_string(dir.root().join("specforge.json")).unwrap();
-    assert!(config.contains("@specforge/product"), "{config}");
+    assert!(config.contains("@gsd/core"), "{config}");
     let lock = std::fs::read_to_string(dir.root().join("specforge.lock")).unwrap();
     assert!(lock.contains("local:local-ext.wasm"), "{lock}");
     assert_eq!(spy.hits(), 0, "offline installs reached the network");
@@ -671,7 +670,7 @@ fn adding_an_installed_registry_package_shows_no_registry_configuration() {
     let config = serde_json::json!({
         "name": "p",
         "version": "0.1.0",
-        "extensions": ["@specforge/software"],
+        "extensions": ["@code/core"],
         "registries": [
             {"alias": "local", "url": registry.root().as_str(), "default_registry": true},
             {"alias": "local", "url": "http://registry.invalid"},
@@ -1203,7 +1202,7 @@ fn trusting(setup: TrustingSetup) -> Trusting {
     ];
     packages.extend(setup.more);
     let registry = serve(packages);
-    let mut extensions = vec!["@specforge/software".to_string(), "@sdk/greet".to_string()];
+    let mut extensions = vec!["@code/core".to_string(), "@sdk/greet".to_string()];
     let mut entries = vec![specforge_installed::LockFileEntry {
         name: "@sdk/greet".parse().unwrap(),
         version: "0.1.0".parse().unwrap(),

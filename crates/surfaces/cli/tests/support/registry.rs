@@ -136,10 +136,8 @@ pub(crate) fn greet_with(replacements: &[(&str, &str)]) -> Vec<u8> {
 
 /// A project whose only registry is `registry`.
 pub(crate) fn project_on(registry: &LocalRegistry) -> TestProject {
-    TestProject::new()
-        .enabling(&["@specforge/software"])
-        .config(|c| {
-            c["name"] = "p".into();
-            c["registries"] = registry.config_entry();
-        })
+    TestProject::new().enabling(&["@code/core"]).config(|c| {
+        c["name"] = "p".into();
+        c["registries"] = registry.config_entry();
+    })
 }

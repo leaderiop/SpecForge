@@ -21,7 +21,7 @@
     "crates/surfaces/cli/tests/navigation_parity.rs": 1215,
     "crates/surfaces/cli/tests/parity.rs": 1085,
     "crates/surfaces/cli/tests/read_views.rs": 1201,
-    "crates/surfaces/cli/tests/registry.rs": 1523,
+    "crates/surfaces/cli/tests/registry.rs": 1522,
     "crates/surfaces/cli/tests/watch.rs": 911,
     "crates/surfaces/lsp/tests/contracts.rs": 931,
     "crates/surfaces/lsp/tests/reaction.rs": 949,
