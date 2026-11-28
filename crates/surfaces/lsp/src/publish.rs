@@ -43,13 +43,17 @@ impl Publication {
     /// names (the compiled project locates one about entities, ADR 0227),
     /// related information at each other entity's name; one about none on
     /// `edited`, else on the anchor while it is open, else on the first
-    /// open document. Targets: every file with diagnostics, every file
-    /// published before, `edited` and `touched`.
+    /// open document, of those that are the project's own sources (never a
+    /// nested project's document). Targets: every file with diagnostics,
+    /// every file published before, `edited` and `touched`.
     pub fn of(state: &LspState, edited: Option<&str>, touched: &[String]) -> Publication {
         let files = state.files();
+        let sources = state.source_keys();
+        let own = |key: &&str| sources.contains(key);
         let nowhere = edited
-            .or_else(|| files.anchor())
-            .or_else(|| files.open_keys().next())
+            .filter(own)
+            .or_else(|| files.anchor().filter(own))
+            .or_else(|| files.open_keys().find(own))
             .map(str::to_string);
         let diagnostics = state
             .session()

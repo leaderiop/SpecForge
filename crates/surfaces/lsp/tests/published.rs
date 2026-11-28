@@ -197,11 +197,11 @@ async fn a_document_in_a_nested_project_gets_none_of_the_workspace_projects_diag
     let dir = tempfile::TempDir::new().unwrap();
     let root = dir.path().canonicalize().unwrap();
     std::fs::create_dir_all(root.join("sub")).unwrap();
-    // The workspace project reports its define block (W143, on its span). shortcut: not `@gsd/core`, whose
-    // spanless I204 is placed on the nested document (deferred-items, 18-35); use it once that placement is fixed.
+    // The workspace project reports its define block (W143, on its span) and, outside a git repository, I204 on no
+    // span: neither may reach the nested project's document.
     std::fs::write(
         root.join("specforge.json"),
-        r#"{"extensions":["@code/core"]}"#,
+        r#"{"extensions":["@specforge/checks","@gsd/core"]}"#,
     )
     .unwrap();
     let workspace = "define widget {\n  x \"y\"\n}\n";
@@ -217,10 +217,12 @@ async fn a_document_in_a_nested_project_gets_none_of_the_workspace_projects_diag
     let a = uri_of(&root.join("a.spec"));
     session.open(&a, workspace).await;
     let reported = published(&mut session, &a, 1).await;
-    assert!(
-        reported.iter().any(|d| d["code"] == "W143"),
-        "the workspace project reports: {reported:?}"
-    );
+    for code in ["W143", "I204"] {
+        assert!(
+            reported.iter().any(|d| d["code"] == code),
+            "the workspace project reports {code}: {reported:?}"
+        );
+    }
 
     let uri = uri_of(&root.join("sub/b.spec"));
     session.open(&uri, nested).await;

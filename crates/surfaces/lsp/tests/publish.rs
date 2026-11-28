@@ -152,6 +152,46 @@ fn a_diagnostic_about_nothing_goes_on_the_edited_document_else_the_anchor_else_t
 }
 
 #[spec(requirement = "FEATURE-059")]
+fn a_diagnostic_about_nothing_goes_on_none_of_a_nested_projects_documents() {
+    // I002 again; `sub/` is a project of its own, so `sub/b.spec` is not one of this project's documents.
+    let (dir, mut state) = project(
+        &[],
+        &[
+            ("a.spec", "\n"),
+            ("sub/specforge.json", r#"{"extensions":[]}"#),
+            ("sub/b.spec", "\n"),
+        ],
+    );
+    let a = uri(dir.root(), "a.spec");
+    let b = uri(dir.root(), "sub/b.spec");
+    state.open_document(&b, "\n", 1);
+    let about_nothing = |publication: &Publication, file: &str| {
+        codes(publication.files.get(file)).contains(&"I002".to_string())
+    };
+
+    // Edited, the anchor or the only open document: the nested one gets nothing.
+    let publication = Publication::of(&state, Some("sub/b.spec"), &[]);
+    assert!(
+        !about_nothing(&publication, "sub/b.spec"),
+        "{:?}",
+        publication.files
+    );
+    assert_eq!(publication.anchor, None);
+    let publication = Publication::of(&state, None, &[]);
+    assert!(!about_nothing(&publication, "sub/b.spec"));
+
+    // One of the project's own documents open: it goes there, even with the nested one edited.
+    state.open_document(&a, "\n", 1);
+    let publication = Publication::of(&state, Some("sub/b.spec"), &[]);
+    assert!(
+        about_nothing(&publication, "a.spec"),
+        "{:?}",
+        publication.files
+    );
+    assert!(!about_nothing(&publication, "sub/b.spec"));
+}
+
+#[spec(requirement = "FEATURE-059")]
 fn a_publish_clears_files_whose_diagnostics_are_gone() {
     let fixed = "milestone v1.0 \"M\" {\n}\nphase 01 \"A\" {\n  milestone        v1.0\n  slug             \"a\"\n  goal             \"g\"\n  success_criteria [\"a\", \"b\"]\n}\n";
     let broken = fixed.replacen(
