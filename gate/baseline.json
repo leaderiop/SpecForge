@@ -24,7 +24,7 @@
     "crates/surfaces/cli/tests/watch.rs": 911,
     "crates/surfaces/lsp/tests/contracts.rs": 931,
     "crates/surfaces/lsp/tests/reaction.rs": 949,
-    "crates/surfaces/mcp/tests/call_target.rs": 1130,
+    "crates/surfaces/mcp/tests/call_target.rs": 1122,
     "crates/surfaces/mcp/tests/contracts.rs": 3034,
     "crates/surfaces/mcp/tests/mutation_outcome.rs": 1107,
     "crates/surfaces/mcp/tests/operations_mutation.rs": 2197,

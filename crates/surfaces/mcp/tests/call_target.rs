@@ -76,31 +76,19 @@ fn served_root(server: &McpServer) -> Option<PathBuf> {
     server.state().project_root().map(canonical)
 }
 
-/// A project whose Rust tests `@specforge/cargo-test` collects, with the
-/// report an earlier `cargo test` wrote.
+/// The Rust packs' fixture crate, `@rust/test` and its real peers enabled: collecting it runs no command.
 fn collect_project() -> TempDir {
-    let dir = TempDir::new().unwrap();
-    let root = dir.path();
-    let config = json!({
-        "name": "c",
-        "version": "0.1.0",
-        "extensions": ["@specforge/software", "@specforge/testing", "@specforge/cargo-test"]
-    });
-    fs::write(root.join("specforge.json"), config.to_string()).unwrap();
-    fs::write(
-        root.join("app.spec"),
-        "behavior alpha \"Alpha\" {\n  verify unit \"works\"\n}\n",
-    )
-    .unwrap();
-    fs::write(root.join("Cargo.toml"), "").unwrap();
-    fs::create_dir_all(root.join("target/specforge")).unwrap();
-    fs::write(
-        root.join("target/specforge/t.json"),
-        json!({"entries": [{"entity_id": "alpha", "test_name": "works", "status": "passed"}]})
-            .to_string(),
-    )
-    .unwrap();
-    dir
+    let fixture = specforge_repo_root::repo_root().join("crates/app/ops/tests/fixtures/rust-packs");
+    TestProject::copy_of(fixture)
+        .enabling(&[
+            "@specforge/checks",
+            "@gsd/core",
+            "@code/core",
+            "@rust/cargo",
+            "@rust/source",
+            "@rust/test",
+        ])
+        .into_dir()
 }
 
 #[specforge_test(requirement = "INVARIANT-066")]
@@ -133,11 +121,15 @@ fn collect_with_another_path_keeps_serving_this_one() {
         json!({"path": other.path().to_str().unwrap()}),
     );
     assert_eq!(resp["result"]["isError"], false, "{resp}");
-    assert!(other.path().join("specforge-report.json").is_file());
+    let source = &tool_json(&resp)["runners"][1];
+    assert!(
+        source["name"] == "rust-source" && source["facts"].as_u64() > Some(0),
+        "{resp}"
+    );
 
     assert_eq!(served_root(&server), Some(canonical(served.path())));
     assert!(server.state().graph().node("login").is_some());
-    assert!(server.state().graph().node("alpha").is_none());
+    assert!(server.state().graph().node("rs_mark_tests").is_none());
 }
 
 #[specforge_test(requirement = "INVARIANT-066")]
@@ -349,17 +341,23 @@ fn a_path_while_nothing_is_served_serves_it_for_every_tool() {
     assert_eq!(covered, with_path);
 
     for (tool, mut arguments) in path_tool_calls() {
-        let other = project(&["@specforge/software"], "behavior alpha \"Alpha\" {\n}\n");
+        let other = project(
+            &["@code/core", "@specforge/checks"],
+            "behavior alpha \"Alpha\" {\n}\n",
+        );
         arguments["path"] = Value::from(other.path().to_str().unwrap());
         let mut server = serving_nothing();
 
-        call_tool(&mut server, tool, arguments);
+        let reply = call_tool(&mut server, tool, arguments);
 
         assert_eq!(
             served_root(&server),
             Some(canonical(other.path())),
             "{tool} did not serve the project its path names"
         );
+        if tool == "specforge.add_extension" {
+            assert!(tool_text(&reply).contains("\"@code/core\""), "{reply}");
+        }
         if tool == "specforge.rename" {
             // R1b: the rename acted on the project the path names.
             assert!(server.state().graph().node("gamma").is_some(), "{tool}");
@@ -412,21 +410,15 @@ fn a_mutation_on_another_project_does_not_reload_the_served_one() {
         ("specforge.format", json!({})),
         (
             "specforge.add_extension",
-            json!({"specifiers": ["@specforge/software"]}),
+            json!({"specifiers": ["@code/core"]}),
         ),
-        (
-            "specforge.remove_extension",
-            json!({"name": "@specforge/software"}),
-        ),
+        ("specforge.remove_extension", json!({"name": "@code/core"})),
         ("specforge.migrate", json!({})),
     ];
     for (tool, mut arguments) in calls {
         let other = within(
             served.path(),
-            project(
-                &["@specforge/software"],
-                "behavior alpha \"Alpha\" {\n\n\n}\n",
-            ),
+            project(&["@code/core"], "behavior alpha \"Alpha\" {\n\n\n}\n"),
         );
         let mut server = McpServer::new();
         initialize(&mut server, served.path());
@@ -508,12 +500,12 @@ fn a_tool_of_the_served_project_refuses_another_projects_path() {
 fn a_path_inside_the_served_project_names_the_served_project() {
     let dir = TempDir::new().unwrap();
     let config = json!({"name": "a", "version": "0.1.0", "spec_root": "spec",
-        "extensions": ["@specforge/software", "@specforge/governance"]});
+        "extensions": ["@specforge/checks", "@gsd/core"]});
     fs::write(dir.path().join("specforge.json"), config.to_string()).unwrap();
     fs::create_dir_all(dir.path().join("spec")).unwrap();
     fs::write(
         dir.path().join("spec/main.spec"),
-        "behavior login \"Login\" {\n  category command\n  invariants [missing]\n}\n",
+        "phase login \"Login\" {\n  milestone missing\n}\n",
     )
     .unwrap();
     let mut server = McpServer::new();
@@ -617,7 +609,7 @@ fn an_extension_added_to_another_project_is_loaded_when_it_is_brought_up_to_date
     let resp = call_tool(
         &mut server,
         "specforge.add_extension",
-        json!({"path": path, "specifiers": ["@specforge/software"]}),
+        json!({"path": path, "specifiers": ["@code/core"]}),
     );
     assert_eq!(resp["result"]["isError"], false, "{resp}");
     assert_eq!(server.state().session_generation(), generation);
@@ -1042,10 +1034,10 @@ fn a_root_inside_a_project_serves_that_project() {
     assert_eq!(resp["result"]["isError"], false, "{resp}");
 }
 
-/// The project `specforge.json` enables software for; its spec root `spec/`
+/// The project `specforge.json` enables `@code/core` for; its spec root `spec/`
 /// holds a `specforge.spec` (a `spec` block) and `a.spec`.
 fn project_with_a_spec_block() -> TempDir {
-    let p = project(&["@specforge/software"], "");
+    let p = project(&["@code/core"], "");
     fs::remove_file(p.path().join("main.spec")).unwrap();
     fs::create_dir(p.path().join("spec")).unwrap();
     fs::write(p.path().join("spec/specforge.spec"), "spec \"p\" {}\n").unwrap();

@@ -62,15 +62,15 @@ pub fn path_tool_calls() -> Vec<(&'static str, Value)> {
         ),
         (
             "specforge.add_extension",
-            json!({"specifiers": ["@specforge/software"], "dry_run": true}),
+            json!({"specifiers": ["@code/core"], "dry_run": true}),
         ),
         (
             "specforge.remove_extension",
-            json!({"name": "@specforge/software", "dry_run": true}),
+            json!({"name": "@code/core", "dry_run": true}),
         ),
         (
             "specforge.settings_set",
-            json!({"extension": "@specforge/software", "name": "x", "unset": true, "dry_run": true}),
+            json!({"extension": "@specforge/checks", "name": "families.files", "unset": true, "dry_run": true}),
         ),
         ("specforge.migrate", json!({"dry_run": true})),
     ]
