@@ -784,128 +784,221 @@ with its `status` (`passed`, `failed`, `skipped`) and `outcome` (`ok`, `status:4
 
 # Act IV — The worked project
 
-> ⏱️ **~20 minutes.** We build the **todo-app** from scratch, growing the spec one layer at
-> a time and validating at each step. The finished project is at
-> [`examples/todo-app/`](../../examples/todo-app/) — open it to follow along or check your
-> work.
+> ⏱️ **~20 minutes.** We read a complete project one layer at a time: the launch of **Halo**, a desk lamp, kept
+> as a checked roadmap. It is [`examples/roadmap/`](../../examples/roadmap/), `.spec` only, on `@specforge/checks`
+> and `@gsd/core` with no code pack: SpecForge outside software. Every block below is copied from it unchanged; copy
+> the example somewhere and run each command there to follow along.
 
-We'll author in the order recommended by [spec-writing-flow.md](../spec-writing-flow.md):
-**foundation → data → guarantees → boundaries → behavior → product → governance**.
+We'll read it in the order a project is planned: **project → requirements → milestone and phases → decisions and
+discussion → verification**.
 
-### Step 1 — Foundation
+### Step 1 — The project
 
-`specforge.json` declares the extensions; `spec/main.spec` holds the singleton block:
+`specforge.json` declares the extensions:
 
 ```json
-{ "name": "todo-app", "version": "0.1.0", "spec_root": "spec",
-  "extensions": ["@specforge/software", "@specforge/product",
-                 "@specforge/governance", "@specforge/formal", "@specforge/testing"] }
-```
-```spec
-spec "todo-app" { version "0.1.0" }
-```
-```bash
-specforge check     # => 0 errors (an empty-but-valid project)
-```
-
-### Step 2 — Data (`spec/types/task.spec`)
-
-Define the `Task`, its `TaskStatus` union, command payloads, error types, and event
-payloads. (See the file in the example.) After adding it, `specforge check` reports
-warnings like `W002` ("type not referenced by any behavior") — **expected**, because nothing
-uses these types yet. The warnings will clear as we add behaviors. This is the graph telling
-you about unconnected nodes.
-
-### Step 3 — Guarantees (`spec/invariants/task.spec`)
-
-```spec
-invariant task_id_uniqueness "Task ID Uniqueness" {
-  guarantee "No two tasks may share the same id."
-  risk medium
-  verify property "concurrent creation never produces duplicate ids"
+{
+  "name": "roadmap",
+  "version": "1.0.0",
+  "spec_root": "spec",
+  "extensions": [
+    "@specforge/checks",
+    "@gsd/core"
+  ]
 }
 ```
 
-### Step 4 — Boundaries (`spec/ports/task_repository.spec`) and events
-
-Add the `TaskRepository` outbound port and the `task_created` / `task_completed` events.
-
-### Step 5 — Behavior (`spec/behaviors/task.spec`)
-
-This is where it all connects. Each behavior fills in its edges; the `use` lines record which
-files this one depends on:
+`spec/project.spec` holds the one `project` block: what the launch is, the value it must keep, the budget it lives
+within, and the two project decisions it rests on.
 
 ```spec
-use "types/task"
-use "invariants/task"
-use "ports/task_repository"
-use "events/task"
-use "features/task_management"
-
-behavior create_task "Create a Task" {
-  category   command
-  invariants [task_id_uniqueness]
-  types      [Task, CreateTaskCommand, InvalidTitleError]
-  ports      [TaskRepository]
-  produces   [task_created]
-  features   [task_management]
-  contract """
-    When a CreateTaskCommand is received, the system MUST reject an empty title
-    with InvalidTitleError, otherwise persist a Task with a unique id and emit
-    task_created. It MUST return Result<Task, InvalidTitleError>.
-  """
-  verify unit        "empty title is rejected"
-  verify integration "created task is retrievable by id"
+project halo "Halo" {
+  name          "Halo"
+  what          "The launch of Halo, a desk lamp that warms its light through the day and is set with one dial"
+  core_value    "A buyer understands the lamp in five seconds, online or on a shelf"
+  context       "Retail partners want proof of demand before they order, and 40,000 existing customers read the newsletter, so pre-orders open on our own store six weeks before the retail sell-in"
+  key_decisions [D-01, D-02]
+  constraints   [
+    {
+      kind budget
+      what "At most 60,000 EUR of paid media and samples until 2026-12-31"
+      why  "the approved launch budget"
+    }
+  ]
 }
 ```
 
-Once behaviors reference the types, ports, events, and invariants, the earlier `W002`
-warnings disappear. **The graph is now connected.** (The example's file states the `ports` and
-`features` every behavior shares once, in a `defaults behavior { … }` block.)
+A block list item may span several lines, as `constraints` does here.
 
-### Step 6 — Product layer
+### Step 2 — Requirements (`spec/requirements.spec`)
 
-Add the `feature`, `persona`, `channel`, `journey`, `module`, `milestone`, `deliverable`,
-and `term` (see `spec/features/` and `spec/product/` in the example). The behaviors already
-point up to `task_management` via `features [...]`, so the feature is referenced.
+Seven requirements: five `v1`, one `v2`, one out of scope. Each is one testable sentence under a category:
 
-### Step 7 — Governance & formal taste
+```spec
+requirement SALES-01 "Pre-order with a ship week" {
+  text     "The online store takes pre-orders and shows the ship week the logistics plan confirms"
+  category "Sales"
+  tier     v1
+  defined  2026-07-02
+}
 
-Add the `decision`, `constraint`, `failure_mode`, and a `property` (wired to `complete_task`
-via `satisfies`). Final validation:
+requirement SALES-02 "Announce to the newsletter" {
+  text     "The newsletter announces the pre-orders to existing customers on the day they open"
+  category "Sales"
+  tier     v1
+  defined  2026-07-02
+}
+```
+
+The out-of-scope one says why, as `gsd/E105` asks:
+
+```spec
+requirement APP-01 "A companion app" {
+  text     "The lamp can be set from a phone app"
+  category "Out of Scope"
+  tier     out_of_scope
+  reason   "The lamp's promise is one dial and no account"
+  defined  2026-07-02
+}
+```
+
+### Step 3 — Milestone and phases (`spec/v1.0.spec`)
+
+One milestone, `v1.0`, and three phases that deliver every v1 requirement exactly once (`gsd/E101`). The milestone
+needs no field:
+
+```spec
+milestone v1.0 "Halo launch" {
+}
+```
+
+Phase 03 depends on phase 01 (the product must exist before it is sold) and delivers both sales requirements:
+
+```spec
+phase 03 "Pre-orders open" {
+  milestone        v1.0
+  slug             "preorders-open"
+  goal             "Pre-orders open on the web store and the newsletter announces them"
+  depends_on       [01]
+  requirements     [SALES-01, SALES-02]
+  success_criteria [
+    "The store page is live and takes pre-orders",
+    "The ship week on the page matches the logistics plan",
+    "The newsletter goes out the day pre-orders open",
+  ]
+}
+```
+
+`RETAIL-01` is `v2` and sits in no phase: a later milestone will hold it.
+
+### Step 4 — Decisions and a phase's discussion (`spec/discuss.spec`)
+
+The project's two decisions come first:
+
+```spec
+decision D-01 "Pre-orders open online before retail" {
+  text      "Pre-orders open on our own store six weeks before the retail sell-in"
+  rationale "Retail partners want proof of demand, and the pre-order numbers become the sell-in deck's main argument"
+  outcome   pending
+  origin    project
+}
+```
+
+Then what phase 03's discussion settled before planning: its context, a decision scoped by the phase (a second
+`D-01`, which is `v1.0/03/D-01` from outside), and an idea pushed to v2.
+
+```spec
+decision D-01 "Pre-orders close at 80% of the first run" {
+  phase  v1.0/03
+  area   "Stock"
+  text   "Pre-orders close by themselves at 80% of the confirmed first production run, so the ship week never slips"
+  origin context
+}
+```
+
+```spec
+deferred_idea DI1 "A retail display stand" {
+  phase  v1.0/03
+  origin discussion
+  text   "A counter stand that shows the daylight shift in stores"
+  why    "v2, RETAIL-01"
+}
+```
+
+The file also holds `03-CONTEXT` (the phase's boundary, its canonical refs and its patterns) and
+`03-DISCUSSION-LOG`, whose `entries` record each area discussed, the options and the one chosen.
+
+### Step 5 — Verification (`spec/verify.spec`)
+
+```spec
+verification 01-VERIFICATION "Phase 01 verification" {
+  phase v1.0/01
+}
+```
+
+Its status, score and gaps are computed when GSD's verifier records its verdicts; the block only says that phase 01
+has one. Final validation:
 
 ```bash
 specforge check
-#   => 0 errors, 0 warnings, 3 infos   (I080: three entities without an owner)
+```
+```
+info[I204]: not in a git repository: nothing is judged against history
+0 errors, 0 warnings, 1 info
+  I204 (1)
+
+hint: run `specforge explain <code>` for details on any diagnostic code
 ```
 
 ### See what an agent sees
 
 ```bash
 specforge stats
-#   Entities: 30 … Edges: 42 … Declared: 100% of 16 testable
-
-specforge trace task_management
 ```
-```json
-{
-  "entity_id": "task_management", "entity_kind": "feature",
-  "upstream": [
-    { "entity_id": "capture_and_complete", "entity_kind": "journey",  "edge_label": "features", "depth": 1 },
-    { "entity_id": "complete_task",        "entity_kind": "behavior", "edge_label": "features", "depth": 1 },
-    { "entity_id": "core",                 "entity_kind": "module",   "edge_label": "features", "depth": 1 },
-    { "entity_id": "individual",           "entity_kind": "persona",  "edge_label": "key_features", "depth": 1 }
-  ]
-}
+```
+Entities: 20
+  context: 1
+  decision: 4
+  deferred_idea: 1
+  discussion: 1
+  milestone: 1
+  phase: 3
+  project: 1
+  requirement: 7
+  verification: 1
+Edges:    18
+Unconnected: 2
+Declared: 0% of 0 testable
+Diagnostics: 0 errors, 0 warnings, 1 info
 ```
 
-(Shortened: the real output lists every upstream entity, each with a `status`.) From one feature,
-the graph reaches the behaviors that implement it, the journey that exercises it, the persona
-who wants it, and the module that houses it — then onward to the types, ports, events, and
-invariants below. That traceable neighborhood, a few KB of JSON, is what replaces an agent's
-expensive exploration.
+The two unconnected entities are `APP-01` and `RETAIL-01`, the requirements no phase holds (`specforge explore`
+names them). Follow one requirement's thread:
 
-> ✅ **Checkpoint:** you've built a complete, validated, multi-entity project.
+```bash
+specforge trace SALES-01 --partial 2>/dev/null
+```
+```
+SALES-01 (not_run) → no plan → no deliverable
+```
+
+(`2>/dev/null` hides the two `I210` infos you met in Act II: this example loads no code pack.) And read a computed
+value straight from the graph:
+
+```bash
+specforge export --format graph --pick '.nodes[kind=milestone].fields.progress'
+```
+```
+{"percent":0,"phases":3,"phases_complete":0,"plans":0,"plans_complete":0}
+```
+
+`specforge export --format context` gives the whole graph an agent reads (about 8 KB of JSON here), and
+`specforge query SALES-01 --depth 1` its neighborhood: the requirement and phase 03, which delivers it. There is no
+plan, task or commit in this example: they appear when GSD runs on the project, recorded by its commands, and each
+requirement's thread then reaches past "no plan" — to the tests that prove it once a code pack is loaded, as
+`examples/todo-app` showed in Act III.
+
+> ✅ **Checkpoint:** you've read a complete, validated, multi-entity project.
 
 ---
 
@@ -914,29 +1007,31 @@ expensive exploration.
 You can now author and validate real specs. To go from competent to expert:
 
 - **[Best Practices](spec-best-practices.md)** — the prescriptive rules (maximize edges,
-  RFC 2119, one-concept-per-entity, naming) and **named anti-patterns** (God entity, unreferenced
-  node, prose-only behavior, stringly-typed status) with fixes.
+  one-concept-per-entity, naming) and **named anti-patterns** with fixes.
 - **[Cookbook](spec-cookbook.md)** — copy-paste recipes for common modeling tasks.
 - **[Troubleshooting](spec-troubleshooting.md)** — every common diagnostic code, what
   triggers it, and how to fix it.
 - **[Model your domain](model-your-domain.md)** — the same method for kinds that are not software.
 - **[Connect an agent](connect-an-agent.md)** — let Claude or any MCP client read and edit the graph.
+- **[Rust facts](rust-facts.md)** and **[JavaScript facts](javascript-facts.md)** — the code packs, and the tests that
+  prove requirements.
 - **[Field history in CI](ci-field-history.md)** — judge immutable and append-only fields against a branch's base.
-- **[spec-writing-flow.md](../spec-writing-flow.md)** — the phased authoring flow in depth.
 - **[Quick Reference](../quick-reference.md)** & **[Entity Model](../entity-model.md)** —
   the full field/edge/diagnostic reference of record.
 
 And the commands you'll lean on as you author:
 
 ```bash
-specforge check --strict          # CI gate: warnings become errors
-specforge check --severity error  # only the errors (the exit code still counts everything)
-specforge check --severity info   # only the info-level advice
-specforge explain W004            # what does a code mean?
-specforge trace <id>              # traceability chain for an entity
-specforge query <id> --depth 2    # neighborhood at a zoom level
-specforge model                   # the kinds, fields and links your extensions declare
-specforge format                  # auto-format .spec files
+specforge check --strict             # CI gate: warnings become errors
+specforge check --severity error     # only the errors (the exit code still counts everything)
+specforge check --severity info      # only the info-level advice
+specforge explain E006               # what does a code mean?
+specforge new <kind> --help          # the fields of a kind, one flag each
+specforge schema --kind <kind>       # the same fields, with their types, as JSON
+specforge trace <id> --partial       # an entity's thread along its kind's route
+specforge query <id> --depth 2       # neighborhood at a zoom level
+specforge model                      # the kinds, fields and links your extensions declare
+specforge format                     # auto-format .spec files
 ```
 
 Welcome to hero status. The most expensive token is the one spent discovering what should
