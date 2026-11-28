@@ -752,21 +752,13 @@ fn mcp_init_writes_what_cli_init_writes() {
 
 // ── analyze: one payload on both surfaces (wayfinder #41) ───────────────────
 
-/// A project with the testing extension and a `widget` the report can prove.
+/// A `@gsd/core` project with a milestone `widget` the report can name.
 fn analyze_project(proj: &TestProject) {
-    let root = proj.root();
-    std::fs::create_dir_all(root.join("spec")).unwrap();
-    std::fs::write(
-        root.join("specforge.json"),
-        r#"{"name":"cov","spec_root":"spec","extensions":["@specforge/software","@specforge/governance","@specforge/testing"]}"#,
-    )
-    .unwrap();
-    std::fs::write(
-        root.join("spec/a.spec"),
-        "type widget \"Widget\" {\n  id string @unique\n  verify unit \"widget valid\"\n}\n\
-         invariant soft \"Softly unverified\" {\n  guarantee \"x\"\n  risk low\n}\n",
-    )
-    .unwrap();
+    proj.write(
+        "specforge.json",
+        r#"{"name":"cov","spec_root":"spec","extensions":["@specforge/checks","@gsd/core"]}"#,
+    );
+    proj.write("spec/a.spec", "milestone widget \"Widget\" {\n}\n");
 }
 
 /// A test report proving `widget` and, when `orphan` is set, naming an
@@ -836,7 +828,7 @@ fn analyze_payload_is_equal_on_both_surfaces_by_default() {
 
     assert_eq!(code, Some(0));
     assert!(!refused, "{mcp_payload}");
-    assert!(cli_payload["passes"].as_array().unwrap().len() >= 2);
+    assert_eq!(cli_payload["passes"][0]["pass"], "contracts");
     assert!(cli_payload.get("stray_records").is_none(), "{cli_payload}");
     assert_same_analyze_payload(&cli_payload, &mcp_payload);
 }
@@ -845,6 +837,10 @@ fn analyze_payload_is_equal_on_both_surfaces_by_default() {
 fn analyze_payload_is_equal_on_both_surfaces_under_strict() {
     let dir = scratch();
     analyze_project(&dir);
+    // The greet guest's pass reports a code no extension may use, a W150 warning that strict promotes.
+    dir.write("ext/greet.wasm", crate::support::registry::greet_wasm());
+    dir.write("spec/g.spec", "greeting hi \"Hi\" {\n  style warm\n}\n");
+    cli(&dir).run(&["add", "./ext/greet.wasm"]).exits(0);
     let report = analyze_report(dir.root(), None);
 
     let (code, cli_payload, _) = cli_analyze(&dir, &["--strict", "--test-results", &report]);

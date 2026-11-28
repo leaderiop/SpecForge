@@ -10,55 +10,19 @@ fn scratch() -> TestProject {
     TestProject::new().without_config()
 }
 
-/// A Rust project collected by `@specforge/cargo-test`, a fake `cargo` on
-/// `PATH` that writes a report the way `specforge-test` does (and leaves a
-/// marker so tests can tell whether it ran). The consent store is the project's own HOME.
-/// The flow itself is tested in process (`specforge-ops`, `collect::*`); these tests are the CLI's wiring.
+/// A project and the fake tools on its `PATH`, each leaving a marker so tests can tell whether it ran. The
+/// consent store is the project's own HOME. The flow itself is tested in process (`specforge-ops`, `collect::*`);
+/// these tests are the CLI's wiring.
 struct Fixture {
     project: TestProject,
-    /// The directory holding the fake `cargo`, beside the project.
+    /// The directory holding the fake tools, beside the project.
     tools: TempDir,
 }
 
 impl Fixture {
-    fn new() -> Self {
-        let project = TestProject::new()
-            .raw_config(
-                r#"{"name":"demo","version":"0.1.0","extensions":["@specforge/software","@specforge/testing","@specforge/cargo-test"]}"#,
-            )
-            .file(
-                "app.spec",
-                "behavior login \"Login\" {\n  verify unit \"accepts valid credentials\"\n}\n",
-            )
-            .file("Cargo.toml", "");
-
-        let tools = TempDir::new().unwrap();
-        let bin = tools.path().join("bin");
-        std::fs::create_dir_all(&bin).unwrap();
-        let cargo = bin.join("cargo");
-        std::fs::write(
-            &cargo,
-            r#"#!/bin/sh
-touch "$(dirname "$0")/ran"
-mkdir -p "$SPECFORGE_REPORT"
-cat > "$SPECFORGE_REPORT/demo.json" <<'EOF'
-{"entries":[{"entity_id":"login","test_name":"accepts","verify":"accepts valid credentials","status":"passed"}]}
-EOF
-exit 0
-"#,
-        )
-        .unwrap();
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            std::fs::set_permissions(&cargo, std::fs::Permissions::from_mode(0o755)).unwrap();
-        }
-        Fixture { project, tools }
-    }
-
     /// A Rust project collected by `@rust/test` with its real peers, a fake `cargo-nextest` on `PATH` that writes
     /// the JUnit report the run's config file names: one passing case, `demo#tests::accepts`, which the source marks
-    /// with the requirement `login`. It leaves the same marker as `new`.
+    /// with the requirement `login`.
     fn rust() -> Self {
         let project = TestProject::new()
             .raw_config(
@@ -194,38 +158,6 @@ fn yes_runs_the_declared_command() {
         ),
         "{}",
         anchors.stderr
-    );
-}
-
-#[specforge_test(requirement = "FEATURE-128")]
-fn collect_then_analyze_scores_the_recorded_tests() {
-    let fx = Fixture::new();
-    // No process: collect reads the report it is given, and analyze reads what collect wrote.
-    let report = fx.tools.path().join("report.json");
-    std::fs::write(
-        &report,
-        r#"{"entries":[{"entity_id":"login","test_name":"accepts","verify":"accepts valid credentials","status":"passed"}]}"#,
-    )
-    .unwrap();
-    fx.cmd(&[
-        "collect",
-        "--runner",
-        "cargo-test",
-        &format!("--report={}", report.display()),
-    ])
-    .assert()
-    .success();
-    let out = Cli::on(&fx.project)
-        .command(&["analyze", "@specforge/testing:coverage", "--format", "json"])
-        .assert()
-        .success()
-        .get_output()
-        .stdout
-        .clone();
-    let text = String::from_utf8(out).unwrap();
-    assert!(
-        text.contains(r#""entities_proven": 1"#) || text.contains(r#""entities_proven":1"#),
-        "analyze should read specforge-report.json by default: {text}"
     );
 }
 

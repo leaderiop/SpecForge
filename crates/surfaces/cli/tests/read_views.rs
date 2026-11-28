@@ -1165,14 +1165,13 @@ fn builtin_examples_are_well_typed() {
         .iter()
         .map(|d| d["code"].as_str().unwrap())
         .collect();
-    // The placeholders name no entity or file (E003, E010, E016) and leave nested members out
+    // The placeholders name no entity or file (E003, E016) and leave nested members out
     // (E006); the examples also write computed (E082) and harness (E083) fields. Nothing else is
     // wrong: no syntax error (E001), no value of the wrong type (E061).
     assert!(codes.contains(&"E003"), "{report}");
     for code in &codes {
         assert!(
-            matches!(*code, "E003" | "E006" | "E010" | "E016" | "E082" | "E083")
-                || !code.starts_with('E'),
+            matches!(*code, "E003" | "E006" | "E016" | "E082" | "E083") || !code.starts_with('E'),
             "an example is wrong ({code}): {report}"
         );
     }

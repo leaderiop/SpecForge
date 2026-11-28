@@ -2,26 +2,32 @@
 
 use std::path::Path;
 
+use crate::support::registry::greet_wasm;
 use crate::support::{Cli, TestProject};
-use serde_json::Value;
+use serde_json::{Value, json};
 use specforge_test_macros::test as specforge_test;
 
-/// Scaffold a minimal project with the formal and testing extensions
-/// installed and the given main.spec content.
-fn project(spec: &str) -> TestProject {
-    TestProject::new()
-        .raw_config(r#"{"extensions": ["@specforge/formal", "@specforge/testing"]}"#)
-        .file("main.spec", spec)
+/// `gsd_project()` with `@sdk/greet` added from a local file and one greeting: `analyze` runs the host's
+/// `contracts` pass and the guest's `styles`, which reports each greeting.
+fn greet_project() -> TestProject {
+    let dir = gsd_project().file("ext/greet.wasm", greet_wasm()).file(
+        "greetings.spec",
+        "greeting hello \"Hello\" {\n  style warm\n}\n",
+    );
+    Cli::on(&dir).run(&["add", "./ext/greet.wasm"]).exits(0);
+    dir
 }
 
-/// The coverage pass report (owned by @specforge/testing, ADR 0002).
-fn coverage(doc: &serde_json::Value) -> &serde_json::Value {
+/// The names of the passes `analyze <args>` ran, which must exit 0.
+fn passes_run(dir: &TestProject, args: &[&str]) -> Vec<String> {
+    let (doc, code) = json_body(dir, args);
+    assert_eq!(code, 0, "{doc}");
     doc["passes"]
         .as_array()
         .unwrap()
         .iter()
-        .find(|p| p["pass"] == "@specforge/testing:coverage")
-        .unwrap_or_else(|| panic!("no coverage pass in {doc}"))
+        .map(|p| p["pass"].as_str().unwrap().to_string())
+        .collect()
 }
 
 fn json_body(dir: &TestProject, extra_args: &[&str]) -> (serde_json::Value, i32) {
@@ -34,26 +40,22 @@ fn json_body(dir: &TestProject, extra_args: &[&str]) -> (serde_json::Value, i32)
 
 #[test]
 fn analyze_clean_project_exits_zero() {
-    let dir = project(
-        "invariant i1 \"Has obligations\" {\n  guarantee \"always holds\"\n  risk low\n  verify property \"i1 holds under all inputs\"\n}\n",
-    );
-    let (doc, code) = json_body(&dir, &[]);
+    let (doc, code) = json_body(&gsd_project(), &[]);
     assert_eq!(code, 0, "clean project must exit 0: {doc}");
     assert_eq!(doc["ok"], true);
-
-    let summary = &coverage(&doc)["summary"];
-    assert_eq!(summary["invariants"][0]["risk"], "low");
-    assert_eq!(summary["invariants"][0]["total"], 1);
-    assert_eq!(summary["invariants"][0]["without_obligations"], 0);
-    assert_eq!(summary["obligations"], 1);
+    assert_eq!(
+        doc["passes"],
+        json!([{"pass": "contracts", "findings": [], "summary": {
+            "contract_entities": 0, "obligation_references": 0, "unconstrained_entities": 0}}]),
+        "{doc}"
+    );
 }
 
 // Findings follow check's colour rule, on stdout: plain into a pipe,
 // colour-coded when forced, and NO_COLOR wins over forcing.
 #[test]
 fn analyze_colours_findings_only_when_asked() {
-    let dir =
-        project("invariant bad \"Never verified\" {\n  guarantee \"nothing\"\n  risk high\n}\n");
+    let dir = greet_project();
     let stdout = |no_color: Option<&str>, force: Option<&str>| {
         let mut cli = Cli::on(&dir);
         if let Some(v) = no_color {
@@ -63,17 +65,20 @@ fn analyze_colours_findings_only_when_asked() {
             cli = cli.env("CLICOLOR_FORCE", v);
         }
         let output = cli.command(&["analyze"]).output().unwrap();
-        assert_eq!(output.status.code(), Some(1));
+        assert_eq!(output.status.code(), Some(0));
         String::from_utf8(output.stdout).unwrap()
     };
 
     let plain = stdout(None, None);
     assert!(!plain.contains('\x1b'), "{plain:?}");
-    assert!(plain.contains("\n[A002] Error: "), "{plain:?}");
+    assert!(
+        plain.contains("\n[sdk.greet/G900] Advice: greeting 'hello' is warm"),
+        "{plain:?}"
+    );
 
     let colored = stdout(None, Some("1"));
     assert!(
-        colored.contains("\n\x1b[31m[A002] Error:\x1b[0m "),
+        colored.contains("\n\x1b[34m[sdk.greet/G900] Advice:\x1b[0m "),
         "{colored:?}"
     );
 
@@ -119,18 +124,13 @@ fn analyze_unknown_pass_exits_two() {
 
 #[test]
 fn analyze_single_pass_selection() {
-    let dir = project(
-        "invariant only \"Only coverage\" {\n  guarantee \"g\"\n  risk low\n  verify unit \"u1\"\n}\n",
+    let dir = greet_project();
+    assert_eq!(passes_run(&dir, &[]), ["contracts", "@sdk/greet:styles"]);
+    assert_eq!(passes_run(&dir, &["contracts"]), ["contracts"]);
+    assert_eq!(
+        passes_run(&dir, &["@sdk/greet:styles"]),
+        ["@sdk/greet:styles"]
     );
-    let output = Cli::on(&dir)
-        .command(&["analyze", "@specforge/testing:coverage", "--format", "json"])
-        .output()
-        .unwrap();
-    assert_eq!(output.status.code(), Some(0));
-    let doc: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-    let passes = doc["passes"].as_array().unwrap();
-    assert_eq!(passes.len(), 1, "only the requested pass runs");
-    assert_eq!(passes[0]["pass"], "@specforge/testing:coverage");
 }
 
 /// The `available: …` list of an unknown-pass refusal.
@@ -145,19 +145,15 @@ fn available_passes(message: &str) -> &str {
 // operation's refusal, so it runs and refuses what MCP does (ADR 0027 D6).
 #[specforge_test(requirement = "FEATURE-001")]
 fn the_cli_runs_a_pass_an_extension_declares_on_its_own_project() {
-    let tmp = TestProject::new()
-        .raw_config(r#"{"name":"repro","version":"0.1.0","spec_root":"spec","extensions":["@specforge/software","@specforge/testing"]}"#)
-        .file("spec/main.spec", "behavior alpha \"Alpha\" {\n  contract \"The system MUST do alpha\"\n  verify unit \"alpha works\"\n}\n");
-
-    let (doc, code) = json_body(&tmp, &["@specforge/testing:coverage"]);
+    let (doc, code) = json_body(&greet_project(), &["@sdk/greet:styles"]);
     assert_eq!(code, 0, "{doc}");
-    let passes: Vec<&str> = doc["passes"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|p| p["pass"].as_str().unwrap())
-        .collect();
-    assert_eq!(passes, ["@specforge/testing:coverage"], "{doc}");
+    let pass = &doc["passes"][0];
+    assert_eq!(pass["pass"], "@sdk/greet:styles", "{doc}");
+    assert_eq!(pass["findings"][0]["origin"], "@sdk/greet", "{doc}");
+    assert_eq!(
+        pass["findings"][0]["message"], "greeting 'hello' is warm",
+        "{doc}"
+    );
 }
 
 #[specforge_test(requirement = "FEATURE-001")]
