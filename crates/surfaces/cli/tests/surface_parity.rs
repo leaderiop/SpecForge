@@ -63,7 +63,7 @@ const FIXTURES: &[(&str, &str, Then)] = &[
     ("depends_cycle", "main.spec", Then::Nothing),
     ("spec_root_set", "spec/main.spec", Then::ReloadConfig),
     ("exclude", "main.spec", Then::Nothing),
-    ("body_parser_type", "main.spec", Then::Nothing),
+    ("one_criterion", "main.spec", Then::Nothing),
     ("delete_file", "main.spec", Then::Delete("other.spec")),
 ];
 
@@ -556,8 +556,8 @@ fn parity_exclude() {
 }
 
 #[test]
-fn parity_body_parser_type() {
-    assert_parity("body_parser_type");
+fn parity_one_criterion() {
+    assert_parity("one_criterion");
 }
 
 #[test]

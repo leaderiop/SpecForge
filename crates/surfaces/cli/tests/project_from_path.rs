@@ -419,6 +419,12 @@ fn an_extension_command_from_a_subdirectory_is_routed_over_its_project() {
     assert_eq!(from_subdir.exit, Some(0), "{from_subdir:?}");
     let stats: serde_json::Value = serde_json::from_str(&from_subdir.stdout).unwrap();
     assert_eq!(stats["requirements_total"], 1, "{stats}");
+    // From a directory in no project, `--path` naming the subdirectory routes it the same way.
+    let found = project();
+    assert_eq!(
+        stats_at(&found.root().join(SUBDIR))["requirements_total"],
+        1
+    );
 }
 
 /// `gsd stats` for the project `path` names, run from a directory in no project.
@@ -459,20 +465,10 @@ fn a_command_given_a_missing_path_refuses_it_as_file_not_found() {
         assert!(shown.contains("file_not_found"), "{args:?}: {shown}");
         assert!(shown.contains("path not found: nope"), "{args:?}: {shown}");
     }
-    let found = project();
-    assert_eq!(
-        stats_at(&found.root().join(SUBDIR))["requirements_total"],
-        1
-    );
 }
 
 #[specforge_test(requirement = "FEATURE-106")]
 fn an_extension_command_given_a_missing_path_writes_one_error_object() {
-    let found = project();
-    assert_eq!(
-        stats_at(&found.root().join(SUBDIR))["requirements_total"],
-        1
-    );
     let dir = TestProject::new().without_config();
     let out = Cli::on(&dir).bare(&["gsd", "stats", "--path", "nope", "--format", "json"]);
     assert_eq!(out.code, 1, "{}{}", out.stdout, out.stderr);

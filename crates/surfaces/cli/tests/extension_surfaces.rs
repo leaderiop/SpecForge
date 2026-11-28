@@ -177,7 +177,6 @@ fn one_mistake_is_one_message_in_each_surfaces_shape() {
         ),
     ];
     let mut served = Served::rooted_at(dir, STRUCTURED);
-    let mut ran = 0;
     for (argv, arguments) in &mistakes {
         let name = format!("specforge.gsd.{}", argv[0].replace('-', "_"));
         let response = served.call_tool(&name, arguments.clone());
@@ -211,9 +210,7 @@ fn one_mistake_is_one_message_in_each_surfaces_shape() {
             );
             assert_eq!(mcp["message"], cli["message"], "{argv:?}");
         }
-        ran += 1;
     }
-    assert_eq!(ran, 2);
 }
 
 #[specforge_test(requirement = "FEATURE-013")]

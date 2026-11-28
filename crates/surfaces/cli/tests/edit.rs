@@ -1,6 +1,10 @@
 //! The typed-edit verbs (`new`, `set`, `unset`, `link`, `unlink`, `delete`) on a copy of the todo-app example's
 //! `@gsd/core` requirements: each writes the canonical form, a refused edit writes nothing, all it writes is
 //! format-clean (ADR 0151).
+//!
+//! The example is read where it lives, not from a frozen copy, on purpose: these tests pin its text (`TASK-03`'s
+//! block, lines of `spec/project.spec`), and so do the previews (`planned`), so an edit to the example moves them in
+//! the same change.
 
 use crate::support::{Cli, Run, TestProject};
 use specforge_test_macros::test as specforge_test;

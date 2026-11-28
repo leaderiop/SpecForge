@@ -799,7 +799,7 @@ behavior gamma "G" { contract "first" features [alpha] }
         "examples/todo-app",
         "examples/shop",
         "crates/surfaces/cli/tests/fixtures/parity/clean",
-        "crates/surfaces/cli/tests/fixtures/parity/body_parser_type",
+        "crates/surfaces/cli/tests/fixtures/parity/one_criterion",
         "crates/surfaces/cli/tests/fixtures/read_views/rv1",
         "crates/surfaces/cli/tests/fixtures/coverage/fx1",
         "xtask/tests/fixtures/requirement-links",

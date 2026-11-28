@@ -1,6 +1,7 @@
 use crate::support::{Cli, TestProject};
 use specforge_test_macros::test as specforge_test;
 
+/// The example where it lives, not a frozen copy: its review document's snapshot moves with the example, on purpose.
 fn todo_app() -> TestProject {
     TestProject::copy_of(specforge_repo_root::repo_root().join("examples/todo-app"))
 }
