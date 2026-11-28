@@ -26,22 +26,23 @@ declares is E024.
 So the question "what entity types does SpecForge have?" has no fixed answer. It has the kinds your project's
 extensions declare. Change the extensions and the vocabulary changes, with no change to SpecForge itself.
 
-## The builtin kinds: a starter set
+## The builtin kinds
 
-SpecForge ships builtin extensions so a project has a vocabulary on day one. They are examples of what extensions
-do, aimed at software and product work, not a base every project needs. The kinds they declare number
-22, declared by the four builtin extensions below:
+SpecForge ships builtin extensions so a project has a vocabulary on day one: the GSD spec framework (`@gsd/core`), the
+code-fact base (`@code/core`) and its Rust and JavaScript packs, and the generic value checkers (`@specforge/checks`).
+None of them is part of the core; a project loads only the ones its `specforge.json` lists. The kinds an author writes
+number 61, declared by `@gsd/core`. Two more builtins declare kinds a collector writes, never an author:
 
 | Extension | Kinds it declares | For |
 |-----------|-------------------|-----|
-| `@specforge/software` | `behavior`, `event`, `type`, `port` | Software design: contracts, events, data shapes, interfaces |
-| `@specforge/product` | `feature`, `journey`, `deliverable`, `milestone`, `module`, `term`, `persona`, `channel`, `release` | Product planning, in software or anywhere else |
-| `@specforge/governance` | `invariant`, `decision`, `constraint`, `failure_mode` | Rules that must always hold, decisions, measurable limits, risk (FMEA) |
-| `@specforge/formal` | `property`, `axiom`, `protocol`, `refinement`, `process` | Formal methods ([guide](guides/formal-verification.md)) |
+| `@gsd/core` | `project`, `requirement`, `milestone`, `phase`, `workstream`, `retrospective`, `lesson`, `methodology`, `context`, `decision`, `deferred_idea`, `phase_spec`, `locked_req`, `interview`, `edge`, `spec_prohibition`, `discussion`, `research`, `finding`, `stack_choice`, `pattern`, `pitfall`, `dont_hand_roll`, `open_question`, `source`, `package_audit`, `plan`, `task`, `checkpoint`, `truth`, `artifact`, `key_link`, `prohibition`, `disposition`, `review`, `review_concern`, `revision_conflict`, `user_setup`, `plan_start`, `summary`, `deliverable`, `deviation`, `commit`, `pause`, `handoff`, `blocker`, `quick_batch`, `verification`, `verify_gap`, `override`, `human_item`, `uat_session`, `uat_test`, `uat_gap`, `validation`, `validation_row`, `wave0_item`, `manual_check`, `milestone_audit`, `broken_window`, `refactor_proposal` | The GSD spec framework: project, requirements, roadmap, plans, execution, verification ([catalogue](../gsd/core/README.md)) |
+| `@code/core` | `test`, `test_run`, `item`, `package`, `coverage`, `api_item`, `static_finding`, `dependency`, `vulnerability` (collector-written) | Code facts the language packs collect: tests, items, packages, reports |
+| `@specforge/checks` | `check_outcome` (collector-written) | The outcome of a value check, when published |
 
-With the two structural node kinds that makes 2 + 22 = 24 entity kinds in a project that loads all four. Other
-builtins declare no kinds: `@specforge/testing` makes kinds testable (`verify` lines), and `@specforge/cargo-test` and
-`@specforge/vitest` collect test results. The [extension inventory](extension-inventory.md) lists what each one declares.
+With the two structural node kinds that makes 2 + 61 = 63 entity kinds in a project that loads `@gsd/core`. The
+language packs declare no kinds: each collects facts of `@code/core`'s kinds. The
+[extension inventory](extension-inventory.md) lists what each builtin declares, and `specforge schema --kind <kind>`
+prints any kind a project loads.
 
 A pharma team, a marketing team or a team using another spec framework writes its own extension and gets its own
 kinds: `sop`, `batch_record`, `campaign`, `audience`. See the [extension model](extension-model.md).
@@ -143,83 +144,48 @@ missing), not an error; load it and the reference is checked like any other.
 
 ## Edge types
 
-The builtin extensions declare these edge types. Each is written by the field the [quick reference](quick-reference.md) names.
+The builtin extensions declare these edge types. Each is written by the field the [quick reference](quick-reference.md)
+names.
 
-### @specforge/software Edges (15)
+### @gsd/core Edges (117)
 
-| Edge Type | From | To | Semantics |
-|-----------|------|----|-----------|
-| `ExternalRef` | any | any | Entity references an external URI or resource |
-| `References` | any | any | General cross-reference between entities |
-| `BehaviorConsumesEvent` | behavior | event | This behavior consumes these events |
-| `BehaviorEnforcesInvariant` | behavior | invariant | This behavior enforces these invariants |
-| `BehaviorImplementsFeature` | behavior | feature | This behavior implements these features |
-| `BehaviorProducesEvent` | behavior | event | This behavior emits these events |
-| `BehaviorReferencesType` | behavior | type | This behavior uses these types |
-| `BehaviorUsesPort` | behavior | port | This behavior uses these ports |
-| `EventCarriesPayloadType` | event | type | This event has as its payload these types |
-| `MilestoneIncludesBehavior` | milestone | behavior | This milestone delivers these behaviors |
-| `ModuleConsumesPort` | module | port | This module consumes these ports |
-| `ModuleDefinesPort` | module | port | This module defines these ports |
-| `PortReferencesType` | port | type | This port references these types |
-| `TypeComposesType` | type | type | This type composes these types |
-| `TypeExtendsType` | type | type | This type extends these types |
+Some of them, each written by the field it names:
 
-### @specforge/product Edges (20)
+| Edge Type | From | To | Written by |
+|-----------|------|----|------------|
+| `PhaseMilestone` | phase | milestone | `phase.milestone` |
+| `PhaseDependsOn` | phase | phase | `phase.depends_on` |
+| `PhaseRequirements` | phase | requirement | `phase.requirements` |
+| `DecisionPhase` | decision | phase | `decision.phase` |
+| `ResearchPhase` | research | phase | `research.phase` |
+| `PlanPhase` | plan | phase | `plan.phase` |
+| `PlanDependsOn` | plan | plan | `plan.depends_on` |
+| `PlanRequirements` | plan | requirement | `plan.requirements` |
+| `TaskPlan` | task | plan | `task.plan` |
+| `SummaryPlan` | summary | plan | `summary.plan` |
+| `CommitTask` | commit | task | `commit.task` |
+| `VerificationPhase` | verification | phase | `verification.phase` |
+| `BlockerPhase` | blocker | phase | `blocker.phase` |
+| `MilestoneAuditMilestone` | milestone_audit | milestone | `milestone_audit.milestone` |
+| `RequirementSatisfiedBy` | requirement | item | `requirement.satisfied_by` |
 
-| Edge Type | From | To | Semantics |
-|-----------|------|----|-----------|
-| `DeliverableContainsModule` | deliverable | module | This deliverable contains these modules |
-| `DeliverableDependsOn` | deliverable | deliverable | This deliverable depends on these deliverables |
-| `DeliverableSupportsJourney` | deliverable | journey | This deliverable ships these journeys |
-| `DeliverableTrackedByMilestone` | deliverable | milestone | This deliverable is tracked by these milestones |
-| `FeatureDependsOn` | feature | feature | This feature depends on these features |
-| `FeatureRelatesTo` | feature | feature | This feature relates to these features |
-| `JourneyExercisesFeature` | journey | feature | This journey exercises these features |
-| `JourneyTargetsPersona` | journey | persona | This journey is performed by these personas |
-| `JourneyUsesChannel` | journey | channel | This journey uses these channels |
-| `MilestoneDeliversFeature` | milestone | feature | This milestone schedules these features |
-| `MilestoneDependsOn` | milestone | milestone | This milestone depends on these milestones |
-| `MilestoneScopesModule` | milestone | module | This milestone includes these modules |
-| `ModuleContainsFeature` | module | feature | This module implements these features |
-| `ModuleDependsOn` | module | module | This module depends on these modules |
-| `PersonaPrioritizesFeature` | persona | feature | This persona prioritizes these features |
-| `ReleaseCompletesMilestone` | release | milestone | This release targets these milestones |
-| `ReleaseDependsOn` | release | release | This release depends on these releases |
-| `ReleaseIncludesDeliverable` | release | deliverable | This release ships these deliverables |
-| `TermBelongsToModule` | term | module | This term belongs to these modules |
-| `TermReferencesRelatedTerm` | term | term | This term cross-references these terms |
+The [quick reference](quick-reference.md) lists every one, generated from the declarations.
 
-### @specforge/governance Edges (11)
+### @code/core Edges (11)
 
 | Edge Type | From | To | Semantics |
 |-----------|------|----|-----------|
-| `ConstraintConstrainsBehavior` | constraint | behavior | This constraint constrains these behaviors |
-| `ConstraintEnforcedByBehavior` | constraint | behavior | This constraint is enforced by these behaviors |
-| `ConstraintGovernsFeature` | constraint | feature | This constraint governs these features |
-| `ConstraintProtectsInvariant` | constraint | invariant | This constraint protects these invariants |
-| `DecisionAffectsFeature` | decision | feature | This decision affects these features |
-| `DecisionImposesConstraint` | decision | constraint | This decision imposes these constraints |
-| `DecisionProtectsInvariant` | decision | invariant | This decision protects these invariants |
-| `DecisionSupersedesDecision` | decision | decision | This decision supersedes these decisions |
-| `FailureModeAffectsBehavior` | failure_mode | behavior | This failure mode affects these behaviors |
-| `FailureModeTargetsInvariant` | failure_mode | invariant | This failure mode targets these invariants |
-| `FailureModeThreatensFeature` | failure_mode | feature | This failure mode threatens these features |
-
-### @specforge/formal Edges (10)
-
-| Edge Type | From | To | Semantics |
-|-----------|------|----|-----------|
-| `AxiomAssumesInvariant` | axiom | invariant | This axiom assumes these invariants |
-| `BehaviorRefinesBehavior` | behavior | behavior | This behavior refines these behaviors |
-| `BehaviorSatisfiesProperty` | behavior | property | This behavior satisfies these properties |
-| `EventFollowsProtocol` | event | protocol | This event follows these protocols |
-| `EventParticipatesInProcess` | event | process | This event participates in these processes |
-| `ProcessComposesProcess` | process | process | This process composes these processes |
-| `PropertyDependsOnInvariant` | property | invariant | This property depends on these invariants |
-| `RefinementChainsToRefinement` | refinement | refinement | This refinement chains to these refinements |
-| `RefinementRefinesAbstract` | refinement | behavior | This refinement maps from these behaviors |
-| `RefinementRefinesConcrete` | refinement | behavior | This refinement maps to these behaviors |
+| `run_of` | test_run | test | A run of a test |
+| `names` | any | any | An entity a test or an item says it proves or implements |
+| `in_package` | item | package | The package an item is defined in |
+| `uses_package` | package | package | A project package a package depends on |
+| `runs_as` | item | test | The test a function runs as |
+| `covers` | coverage | item | The item a coverage fact reports on |
+| `api_of` | api_item | item | The item an API snapshot's entry is the API of |
+| `found_in` | static_finding | item | The item a static finding lies in |
+| `found_in_package` | static_finding | package | The package a static finding lies in, when no item holds it |
+| `dependency_of` | dependency | package | The project package a dependency is a component of the BOM of |
+| `affects` | vulnerability | package | The project package a vulnerability affects |
 
 ## Validation
 

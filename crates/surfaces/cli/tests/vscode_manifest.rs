@@ -1,7 +1,7 @@
 //! The VS Code client's manifest and sources: every setting, view, script,
 //! command and flag they name is one the client provides and the CLI answers.
 
-use crate::docs_truth::manifest_domain_kinds;
+use crate::support::pinned::{authored_kinds, surviving};
 use crate::support::{Cli, TestProject};
 use specforge_repo_root::repo_root;
 use std::collections::BTreeSet;
@@ -478,28 +478,62 @@ fn vscode_graph_panel_reads_every_field_the_client_posts() {
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
 
+/// A table keyed by kinds in `text`: three or more distinct `kinds` named as `k:`, `"k"` or `'k'` within ten
+/// consecutive lines. A table is contiguous; the same names spread over a file are not one.
+fn kind_table_problems(kinds: &BTreeSet<String>, name: &str, text: &str) -> Vec<String> {
+    let named: Vec<Vec<&String>> = text
+        .lines()
+        .map(|line| {
+            kinds
+                .iter()
+                .filter(|k| {
+                    [format!("{k}:"), format!("\"{k}\""), format!("'{k}'")]
+                        .iter()
+                        .any(|p| line.contains(p.as_str()))
+                })
+                .collect()
+        })
+        .collect();
+    (0..named.len())
+        .find_map(|start| {
+            let window: BTreeSet<&String> = named[start..named.len().min(start + 10)]
+                .iter()
+                .flatten()
+                .copied()
+                .collect();
+            (window.len() >= 3).then(|| {
+                format!(
+                    "{name}:{}: kinds {window:?} are named as keys or literals within ten lines",
+                    start + 1
+                )
+            })
+        })
+        .into_iter()
+        .collect()
+}
+
 /// A kind's icon, colour and order come from its declared symbol kind
-/// (ADR 0268 D4): no source keeps a table keyed by three or more builtin kinds.
+/// (ADR 0268 D4): no source keeps a table keyed by the authored kinds of the surviving builtins.
 #[test]
 fn vscode_client_keeps_no_kind_table() {
-    let kinds = manifest_domain_kinds();
-    let mut problems = Vec::new();
-    for (name, text) in vscode_sources() {
-        let named: Vec<&String> = kinds
-            .iter()
-            .filter(|k| {
-                [format!("{k}:"), format!("\"{k}\""), format!("'{k}'")]
-                    .iter()
-                    .any(|p| text.contains(p.as_str()))
-            })
-            .collect();
-        if named.len() >= 3 {
-            problems.push(format!(
-                "{name}: kinds {named:?} are named as keys or literals"
-            ));
-        }
-    }
+    let kinds = authored_kinds(&surviving());
+    let problems: Vec<String> = vscode_sources()
+        .iter()
+        .flat_map(|(name, text)| kind_table_problems(&kinds, name, text))
+        .collect();
     assert!(problems.is_empty(), "{}", problems.join("\n"));
+}
+
+#[test]
+fn a_planted_kind_table_is_caught() {
+    let kinds = authored_kinds(&surviving());
+    let rows: String = kinds
+        .iter()
+        .take(3)
+        .map(|k| format!("  {k}: 1,\n"))
+        .collect();
+    let planted = format!("const icons = {{\n{rows}}};\n");
+    assert_eq!(kind_table_problems(&kinds, "planted.ts", &planted).len(), 1);
 }
 
 fn specforge_help(args: &[&str]) -> String {

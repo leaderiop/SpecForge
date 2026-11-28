@@ -2,6 +2,7 @@
 //! `Family::Gsd` while the retired builtins still ship; once they are gone it becomes `BUILTINS`, here and nowhere
 //! else (ADR 0394).
 
+use std::collections::BTreeSet;
 use std::path::PathBuf;
 
 use specforge_component::builtins::Family;
@@ -31,12 +32,32 @@ impl Pinned {
     /// The items of the pinned describe answer `file`. Every pinned declaration holds every category's file, so a
     /// missing one (a renamed key) panics instead of reading as no declaration.
     pub fn items(&self, file: &str) -> Vec<serde_json::Value> {
+        self.read(file)["items"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default()
+    }
+
+    /// The pinned handshake: name, version, peers.
+    pub fn handshake(&self) -> serde_json::Value {
+        self.read("handshake.json")
+    }
+
+    fn read(&self, file: &str) -> serde_json::Value {
         let path = self.dir.join(file);
         let raw =
             std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-        let doc: serde_json::Value = serde_json::from_str(&raw).expect("valid describe JSON");
-        doc["items"].as_array().cloned().unwrap_or_default()
+        serde_json::from_str(&raw).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
     }
+}
+
+/// The kinds of `set` an author writes in a `.spec` file: every kind but the facts a collector writes.
+pub fn authored_kinds(set: &[Pinned]) -> BTreeSet<String> {
+    set.iter()
+        .flat_map(|p| p.items("describe_entities.json"))
+        .filter(|item| item["writer"] != "collector")
+        .map(|item| kind_name(&item).to_string())
+        .collect()
 }
 
 /// The name a kind is written with: its keyword, else its name (a kind without a keyword is typed by its name).

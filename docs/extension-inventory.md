@@ -25,34 +25,29 @@ The counts and lists on this page are read from the builtins' pinned declaration
 
 ## At a glance
 
-| Extension | Kinds | Edge types | Adds to other kinds | Peers |
-|-----------|-------|------------|---------------------|-------|
-| `@specforge/product` | 9 | 20 | -- | none |
-| `@specforge/software` | 4 | 15 | `module`, `milestone` | product, governance (both optional) |
-| `@specforge/governance` | 4 | 11 | -- | software, product (both optional) |
-| `@specforge/formal` | 5 | 10 | `behavior`, `event`, `invariant` | software, governance (both optional) |
-| `@specforge/testing` | 0 | 0 | `verify` kinds on 7 kinds | software, governance (both optional) |
-| `@specforge/cargo-test` | 0 | 0 | -- | testing (required) |
-| `@specforge/vitest` | 0 | 0 | -- | testing (required) |
-| `@code/core` | 9 (collector-written) | 11 | -- | none |
-| `@javascript/node-test` | 0 | 0 | -- | code/core (required) |
-| `@rust/cargo` | 0 | 0 | -- | code/core (required) |
-| `@rust/source` | 0 | 0 | -- | code/core, rust/cargo (required) |
-| `@rust/test` | 0 | 0 | -- | code/core, rust/source (required) |
-| `@javascript/source` | 0 | 0 | -- | code/core (required) |
-| `@rust/coverage` | 0 | 0 | -- | code/core, rust/source (required) |
-| `@rust/lint` | 0 | 0 | -- | code/core, rust/source (required) |
-| `@rust/deps` | 0 | 0 | -- | code/core, rust/source (required) |
-| `@rust/api` | 0 | 0 | -- | code/core, rust/source (required) |
-| `@rust/proof` | 0 | 0 | -- | code/core, rust/source (required) |
-| `@javascript/coverage` | 0 | 0 | -- | code/core, javascript/source (required) |
-| `@javascript/lint` | 0 | 0 | -- | code/core, javascript/source (required) |
-| `@javascript/deps` | 0 | 0 | -- | code/core, javascript/source (required) |
-| `@javascript/api` | 0 | 0 | -- | code/core, javascript/source (required) |
-| `@javascript/vitest` | 0 | 0 | -- | code/core, javascript/source (required) |
-| `@javascript/jest` | 0 | 0 | -- | code/core, javascript/source (required) |
-| `@javascript/playwright` | 0 | 0 | -- | code/core, javascript/source (required) |
-| `@specforge/checks` | 1 (collector-written) | 0 | -- | none |
+| Extension | Kinds | Edge types | Peers |
+|-----------|-------|------------|-------|
+| `@gsd/core` | 61 | 117 | `@code/core` (optional), `@specforge/checks` (required) |
+| `@gsd/import` | 0 | 0 | `@gsd/core` (required), `@gsd/security` (optional) |
+| `@code/core` | 9 (collector-written) | 11 | none |
+| `@specforge/checks` | 1 (collector-written) | 0 | none |
+| `@rust/cargo` | 0 | 0 | `@code/core` (required) |
+| `@rust/source` | 0 | 0 | `@code/core` (required), `@rust/cargo` (required) |
+| `@rust/test` | 0 | 0 | `@code/core` (required), `@rust/source` (required) |
+| `@rust/coverage` | 0 | 0 | `@code/core` (required), `@rust/source` (required) |
+| `@rust/lint` | 0 | 0 | `@code/core` (required), `@rust/source` (required) |
+| `@rust/deps` | 0 | 0 | `@code/core` (required), `@rust/source` (required) |
+| `@rust/api` | 0 | 0 | `@code/core` (required), `@rust/source` (required) |
+| `@rust/proof` | 0 | 0 | `@code/core` (required), `@rust/source` (required) |
+| `@javascript/source` | 0 | 0 | `@code/core` (required) |
+| `@javascript/node-test` | 0 | 0 | `@code/core` (required) |
+| `@javascript/vitest` | 0 | 0 | `@code/core` (required), `@javascript/source` (required) |
+| `@javascript/jest` | 0 | 0 | `@code/core` (required), `@javascript/source` (required) |
+| `@javascript/playwright` | 0 | 0 | `@code/core` (required), `@javascript/source` (required) |
+| `@javascript/coverage` | 0 | 0 | `@code/core` (required), `@javascript/source` (required) |
+| `@javascript/lint` | 0 | 0 | `@code/core` (required), `@javascript/source` (required) |
+| `@javascript/deps` | 0 | 0 | `@code/core` (required), `@javascript/source` (required) |
+| `@javascript/api` | 0 | 0 | `@code/core` (required), `@javascript/source` (required) |
 
 Extensions load after the peers they declare; extensions with no peer between them keep the order
 `specforge.json` lists them in (ADR 0041). A required peer must be loaded (E027); an optional one, when loaded,
@@ -65,245 +60,16 @@ must be in the declared version range.
 | `@gsd/*` (the GSD spec framework modelled as extensions) | `@gsd/core` and `@gsd/import` are vendored builtins and `@gsd/security` is built from `gsd/`; the rest are not started ([gsd/README.md](../gsd/README.md)) |
 | BMAD, OpenSpec, SpecKit | Not started |
 
-## @specforge/product
+## Language packs
 
-Product planning and delivery: what is built, for whom, through which channels, when it ships. Nothing in it is
-software-only; a clinic, a course or a campaign has features, personas, journeys and milestones too.
-
-### Entity kinds (9)
-
-| Kind | Description |
-|------|-------------|
-| `feature` | A unit of value, with problem and solution framing |
-| `journey` | One persona's path through some features, on some channels |
-| `deliverable` | Something that ships, bundling journeys and modules |
-| `milestone` | A planning phase with scheduled features and exit criteria |
-| `module` | A structural unit (package, subsystem, workstream) that builds features |
-| `term` | A glossary entry |
-| `persona` | A kind of person who uses what you build |
-| `channel` | The medium people reach it through |
-| `release` | Deliverables and milestones that ship together |
-
-### Edge types (20)
-
-| Edge Type | Source | Target | Semantics |
-|-----------|--------|--------|-----------|
-| `FeatureDependsOn` | feature | feature | This feature depends on that feature |
-| `FeatureRelatesTo` | feature | feature | This feature is related to that feature |
-| `JourneyExercisesFeature` | journey | feature | This UX flow exercises these features |
-| `JourneyTargetsPersona` | journey | persona | This journey is performed by this persona |
-| `JourneyUsesChannel` | journey | channel | This journey occurs through this channel |
-| `DeliverableSupportsJourney` | deliverable | journey | This deliverable ships these journeys |
-| `DeliverableContainsModule` | deliverable | module | This deliverable includes these modules |
-| `DeliverableTrackedByMilestone` | deliverable | milestone | This deliverable targets these milestones |
-| `DeliverableDependsOn` | deliverable | deliverable | This deliverable depends on that deliverable |
-| `MilestoneDeliversFeature` | milestone | feature | This phase schedules these features |
-| `MilestoneScopesModule` | milestone | module | This milestone includes these modules |
-| `MilestoneDependsOn` | milestone | milestone | This milestone depends on that milestone completing first |
-| `ModuleContainsFeature` | module | feature | This module implements these features |
-| `ModuleDependsOn` | module | module | This module depends on that module |
-| `TermReferencesRelatedTerm` | term | term | This term cross-references that term |
-| `TermBelongsToModule` | term | module | This term belongs to this module's domain |
-| `ReleaseIncludesDeliverable` | release | deliverable | This release ships these deliverables |
-| `ReleaseCompletesMilestone` | release | milestone | This release targets these milestones |
-| `ReleaseDependsOn` | release | release | This release depends on that release |
-| `PersonaPrioritizesFeature` | persona | feature | This persona prioritizes this feature |
-
-### Also declares
-
-- A shared field, `tags` (string list), on all nine kinds.
-- 47 rule declarations (unreferenced entities, dependency cycles, missing owners, missing reasons, non-SemVer
-  versions, ...), each listed on its kind's page.
-- Two passes: `lifecycle` (every compile: a completed milestone delivering a feature that is not done, W154, and
-  similar contradictions across entities) and `delivery_evidence` (`specforge analyze`: a `done` feature the
-  recorded tests do not prove, I071).
-- 40 commands, `specforge product <command>` on the CLI and the same names as MCP tools: the list commands
-  (`features`, `journeys`, ...) and graph queries such as `milestone-completion`, `critical-path`,
-  `deliverable-traceability`, `owner-workload`, `coverage-matrix` and `health`. `specforge product --help` lists
-  them all.
-
-## @specforge/software
-
-Software design: behavioral contracts, domain events, data shapes and interfaces. Its product links
-(`features`, and the fields it adds to `module` and `milestone`) need `@specforge/product`; without it they are
-I004 advice and the additions are skipped.
-
-### Entity kinds (4)
-
-| Kind | Description |
-|------|-------------|
-| `behavior` | One operation's contract |
-| `event` | Something the system announces |
-| `type` | A data shape (struct or union) |
-| `port` | An interface contract with typed methods |
-
-### Edge types (15)
-
-| Edge Type | Source | Target | Semantics |
-|-----------|--------|--------|-----------|
-| `References` | any | any | General cross-reference |
-| `BehaviorImplementsFeature` | behavior | feature (product) | This behavior implements this feature |
-| `BehaviorProducesEvent` | behavior | event | This behavior emits these events |
-| `BehaviorConsumesEvent` | behavior | event | This behavior reacts to these events |
-| `BehaviorReferencesType` | behavior | type | This behavior uses these type definitions |
-| `EventCarriesPayloadType` | event | type | This event carries this payload type |
-| `TypeComposesType` | type | type | This type composes or extends that type |
-| `BehaviorUsesPort` | behavior | port | This behavior uses these port interfaces |
-| `BehaviorEnforcesInvariant` | behavior | invariant | This behavior enforces these invariants |
-| `TypeExtendsType` | type | type | This type extends that type (inheritance) |
-| `PortReferencesType` | port | type | This port names this type in a method parameter or return type |
-| `ExternalRef` | any | URI | This entity links to an external reference |
-| `MilestoneIncludesBehavior` | milestone (product) | behavior | This milestone delivers these behaviors |
-| `ModuleConsumesPort` | module (product) | port | This module consumes these ports |
-| `ModuleDefinesPort` | module (product) | port | This module defines these ports |
-
-### Adds to other kinds
-
-| Kind | Owner | Added fields |
-|------|-------|--------------|
-| `module` | `@specforge/product` | `ports` (reference list → port), `ports_defined` (reference list → port) |
-| `milestone` | `@specforge/product` | `behaviors` (reference list → behavior) |
-
-### Also declares
-
-Eight rules (W001, W002, W005–W008, W010, E010). Two are custom validators written in the extension's
-code: milestone behavior references (E010) and type member annotations (W010). The host reports a type name that
-names no type (E004). A starter `.spec` file `specforge init` writes.
-
-## @specforge/governance
-
-Rules that must always hold, decisions, measurable limits and risk. Its links into software and product kinds are optional: without those
-extensions they are I004 advice.
-
-### Entity kinds (4)
-
-| Kind | Description |
-|------|-------------|
-| `invariant` | A rule that must always hold |
-| `decision` | A recorded choice with context, alternatives and consequences |
-| `constraint` | A measurable quality or limit, with metric and threshold |
-| `failure_mode` | An FMEA entry: cause, effect, ratings, mitigation |
-
-### Edge types (11)
-
-| Edge Type | Source | Target | Semantics |
-|-----------|--------|--------|-----------|
-| `DecisionProtectsInvariant` | decision | invariant | This decision protects these invariants |
-| `ConstraintEnforcedByBehavior` | constraint | behavior (software) | This constraint applies to these behaviors |
-| `DecisionSupersedesDecision` | decision | decision | This decision supersedes that decision |
-| `ConstraintConstrainsBehavior` | constraint | behavior (software) | This quality requirement constrains these behaviors |
-| `ConstraintProtectsInvariant` | constraint | invariant | This constraint protects these invariants |
-| `FailureModeTargetsInvariant` | failure_mode | invariant | This failure mode threatens this invariant |
-| `ConstraintGovernsFeature` | constraint | feature (product) | This constraint governs these features |
-| `DecisionAffectsFeature` | decision | feature (product) | This decision affects these features |
-| `FailureModeThreatensFeature` | failure_mode | feature (product) | This failure mode threatens these features |
-| `DecisionImposesConstraint` | decision | constraint | This decision imposes these constraints |
-| `FailureModeAffectsBehavior` | failure_mode | behavior (software) | This failure mode affects these behaviors |
-
-`failure_mode` declares `severity`, `occurrence` and `detection` (and their `post_` forms) as word vocabularies
-(E061 otherwise); a written `rpn` is not checked against them.
-
-One rule (W003): an invariant nothing references.
-
-## @specforge/formal
-
-Formal methods: temporal properties, assumptions, protocols, refinement between specification layers, and
-communicating processes. Requires `@specforge/software`. See [Formal verification](guides/formal-verification.md).
-
-### Entity kinds (5)
-
-| Kind | Description |
-|------|-------------|
-| `property` | A temporal or behavioral assertion (safety, liveness, ...) |
-| `axiom` | Something assumed true without proof |
-| `protocol` | A synchronization contract events share |
-| `refinement` | A mapping from an abstract behavior to a concrete one |
-| `process` | A CSP-style communicating process with an alphabet |
-
-### Edge types (10)
-
-| Edge Type | Source | Target | Semantics |
-|-----------|--------|--------|-----------|
-| `AxiomAssumesInvariant` | axiom | invariant | This axiom assumes this invariant |
-| `BehaviorSatisfiesProperty` | behavior (software) | property | This behavior satisfies this property |
-| `BehaviorRefinesBehavior` | behavior (software) | behavior (software) | This concrete behavior refines this abstract behavior |
-| `EventFollowsProtocol` | event (software) | protocol | This event follows this protocol |
-| `PropertyDependsOnInvariant` | property | invariant | This property depends on this invariant |
-| `RefinementRefinesAbstract` | refinement | behavior (software) | This refinement maps from this abstract behavior |
-| `RefinementRefinesConcrete` | refinement | behavior (software) | This refinement maps to this concrete behavior |
-| `RefinementChainsToRefinement` | refinement | refinement | This refinement chains to that refinement |
-| `EventParticipatesInProcess` | event (software) | process | This event participates in this process |
-| `ProcessComposesProcess` | process | process | This process composes that process |
-
-### Adds to other kinds
-
-| Kind | Owner | Added fields |
-|------|-------|--------------|
-| `behavior` | `@specforge/software` | `requires`, `ensures`, `maintains`, `sync` (blocks), `satisfies` (reference list → property), `abstract` (bool), `refines` (reference → behavior) |
-| `event` | `@specforge/software` | `follows_protocol` (reference list → protocol), `participates_in` (reference list → process), `sync` (block) |
-| `invariant` | `@specforge/governance` | `expression` (string) |
-
-### Passes (5)
-
-| Pass | After | When |
-|------|-------|------|
-| `analysis_available` | resolve | Every compile |
-| `condition_check` | resolve | `specforge analyze` |
-| `layering_verify` | condition_check | `specforge analyze` |
-| `event_graph_analyze` | layering_verify | `specforge analyze` |
-| `coverage_tracking` | event_graph_analyze | `specforge analyze` |
-
-Refinement chains (E041) and process composition (E042) must have no cycle.
-
-## @specforge/testing and the runner extensions
-
-`@specforge/testing` gives `verify [kind] "..."` lines their meaning ([ADR 0002](adr/0002-test-runner-extensions.md)):
-the core grammar parses them, and this extension says which kinds owe test obligations and which verify kinds each
-accepts. It declares no kinds and no edges.
-
-### Verify kinds it adds (7 kinds)
-
-An addition to a kind whose extension is not loaded is skipped silently.
-
-| Kind | Owner | Verify kinds | W004 when it has none |
-|------|-------|--------------|-----------------------|
-| `behavior` | `@specforge/software` | unit, contract, integration, property, performance | yes |
-| `invariant` | `@specforge/governance` | unit, integration, property, performance, mutation | yes |
-| `event` | `@specforge/software` | integration, unit, deadlock_free, liveness | yes |
-| `type` | `@specforge/software` | unit, property | yes |
-| `port` | `@specforge/software` | integration, unit | yes |
-| `constraint` | `@specforge/governance` | unit, integration, property, load, contract | no |
-| `failure_mode` | `@specforge/governance` | unit, integration, property | no |
-
-W009 is a verify kind outside a kind's list.
-
-### The coverage pass
-
-`coverage` (`specforge analyze coverage`) scores intent (A001/A002), counts enforcement, and reads proof from the
-results `specforge collect` records: failing tests (A014), obligations no passing test names (A015), tests naming
-obligations the spec does not declare (A016). `--min` gates CI on proof coverage.
-
-### Runner extensions
-
-Each test runner has its own extension that declares one collector: the files that select it, the command
-`specforge collect` runs (after you approve it, or with `--yes`), where the report lands, and a pure mapping from the
-report. `@specforge/cargo-test` and `@specforge/vitest` require `@specforge/testing` and map the report to entities;
-`@javascript/node-test` and `@rust/test` require `@code/core` and map it to test facts: their collectors answer `test`
-and `test_run`.
+Each pack declares one collector and no kinds: the files that select it, the command `specforge collect` runs (after
+you approve it, or with `--yes`), where the report lands, and a pure mapping from the report into `@code/core` facts.
+The two test runners below map a run to `test` and `test_run` facts.
 
 | Extension | Detected by | How a test names its entity |
 |-----------|-------------|-----------------------------|
-| `@specforge/cargo-test` | `Cargo.toml` | `#[specforge_test(behavior = "...", verify = "...")]`, or tests named `entity_id__obligation_slug` or inside `mod entity_id` ([guide](guides/rust-test-tracing.md)) |
-| `@specforge/vitest` | `vitest.config.*`, `vitest.workspace.*` | `meta: { specforge: { behavior: "...", verify: "..." } }` ([guide](guides/vitest-test-tracing.md)) |
 | `@javascript/node-test` | `package.json` | the entity cites the test: `js:<package>/<file>#<test>` in a `proof` field ([guide](guides/node-test-facts.md)) |
 | `@rust/test` | `Cargo.toml` | the entity cites the test: `rust:<binary id>#<test path>`; a `#[specforge_test(behavior = "...")]` puts the entity in the test's `names` ([guide](guides/rust-facts.md)) |
-
-With cargo-test and vitest, spec files carry no test paths: the link lives in the tests. With node-test it runs the
-other way: the test names nothing, and the entity cites the test's id. With `@rust/test` the entity cites the test's id, and the test's `#[specforge_test]` names the entity back. `specforge init` enables `@specforge/testing` with
-`@specforge/software`, and a runner extension when it finds that runner in the project.
-
-Proof today is test-centred. A general notion of evidence for non-software work (a signed record, an audit
-finding) is future work.
 
 ## @code/core
 
