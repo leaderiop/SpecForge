@@ -447,7 +447,7 @@ fn file_scope_lists_the_entities_anchored_to_the_file() {
     assert_eq!(content["match_mode"], "none");
 }
 
-/// A project on disk, compiled with `@specforge/software` and `@code/core`: behavior
+/// A project on disk, compiled with `@specforge/checks`, `@gsd/core` and `@code/core`: requirement
 /// `alpha` declared in `spec/main.spec`, named by the item `login` collected at `src/login.rs:1`;
 /// `src/other.rs` anchors nothing.
 fn anchored_project() -> (McpServer, tempfile::TempDir) {
@@ -458,13 +458,13 @@ fn anchored_project() -> (McpServer, tempfile::TempDir) {
     std::fs::write(
         root.join("specforge.json"),
         json!({"name": "probe", "version": "0.1.0", "spec_root": "spec",
-               "extensions": ["@specforge/software", "@code/core"]})
+               "extensions": ["@specforge/checks", "@gsd/core", "@code/core"]})
         .to_string(),
     )
     .unwrap();
     std::fs::write(
         root.join("spec/main.spec"),
-        "behavior alpha \"Alpha\" {\n  contract \"first\"\n}\n",
+        "requirement alpha \"Alpha\" {\n  text     \"first\"\n  category \"auth\"\n  tier     v2\n}\n",
     )
     .unwrap();
     std::fs::write(root.join("src/login.rs"), "pub fn login() {}\n").unwrap();
@@ -531,7 +531,7 @@ fn infer_file_scope_agrees_with_find_spec_for_source() {
     }
     let tool = find_spec_for_source(&mut server, "src/login.rs");
     let alpha = &tool["entities"][0];
-    assert_eq!(alpha["kind"], "behavior");
+    assert_eq!(alpha["kind"], "requirement");
     assert_eq!(alpha["line"], 1);
     assert_eq!(alpha["fact_id"], "rust:probe::login");
 }

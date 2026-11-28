@@ -97,16 +97,11 @@ fn graph_resource_has_mime_type() {
     assert_eq!(alpha["fields"]["contract"], "The system MUST do alpha");
 }
 
-/// A project on disk using the builtin `extensions`, served with the
-/// project's own component runtime.
+/// A project on disk using the builtin `extensions` and no spec text (the
+/// schema reads only the extensions), served with the project's own
+/// component runtime.
 fn builtin_project(extensions: &[&str]) -> Served {
-    TestProject::new()
-        .enabling(extensions)
-        .file(
-            "main.spec",
-            "behavior act \"Act\" {\n  contract \"MUST act\"\n}\n",
-        )
-        .serve_components()
+    TestProject::new().enabling(extensions).serve_components()
 }
 
 fn kind_names(schema: &Value) -> Vec<&str> {
@@ -120,7 +115,7 @@ fn kind_names(schema: &Value) -> Vec<&str> {
 
 #[specforge_test(requirement = "FEATURE-073")]
 fn schema_resource_returns_the_graph_protocol_schema() {
-    let mut server = builtin_project(&["@specforge/software"]);
+    let mut server = builtin_project(&["@code/core"]);
 
     let schema: Value = serde_json::from_str(&resource_text(&read_resource(
         &mut server,
@@ -133,17 +128,30 @@ fn schema_resource_returns_the_graph_protocol_schema() {
     );
     assert_eq!(
         schema["extensions"],
-        json!([{"name": "@specforge/software", "version": "1.0.0"}])
+        json!([{"name": "@code/core", "version": "1.4.0"}])
     );
-    assert_eq!(kind_names(&schema), ["behavior", "event", "port", "type"]);
-    let consumes = schema["edge_types"]
+    assert_eq!(
+        kind_names(&schema),
+        [
+            "api_item",
+            "coverage",
+            "dependency",
+            "item",
+            "package",
+            "static_finding",
+            "test",
+            "test_run",
+            "vulnerability"
+        ]
+    );
+    let in_package = schema["edge_types"]
         .as_array()
         .unwrap()
         .iter()
-        .find(|e| e["label"] == "BehaviorConsumesEvent")
-        .unwrap_or_else(|| panic!("no BehaviorConsumesEvent in {schema}"));
-    assert_eq!(consumes["source_kinds"], json!(["behavior"]));
-    assert_eq!(consumes["target_kinds"], json!(["event"]));
+        .find(|e| e["label"] == "in_package")
+        .unwrap_or_else(|| panic!("no in_package in {schema}"));
+    assert_eq!(in_package["source_kinds"], json!(["item"]));
+    assert_eq!(in_package["target_kinds"], json!(["package"]));
 }
 
 // B:expose_context_as_mcp_resource — verify unit "returns context-optimized graph"
@@ -349,30 +357,31 @@ fn graph_refreshes_after_recompilation() {
 
 #[specforge_test(requirement = "FEATURE-073")]
 fn schema_updates_when_extensions_change() {
-    let mut server = builtin_project(&["@specforge/software"]);
+    let mut server = builtin_project(&["@specforge/checks", "@gsd/core"]);
     let read = |server: &mut McpServer| -> Value {
         serde_json::from_str(&resource_text(&read_resource(server, "specforge://schema"))).unwrap()
     };
     let before = read(&mut server);
-    assert!(!kind_names(&before).contains(&"feature"), "{before}");
+    assert!(kind_names(&before).contains(&"requirement"), "{before}");
+    assert!(!kind_names(&before).contains(&"item"), "{before}");
 
-    // Enabling @specforge/product on disk brings its kinds and its
-    // extension entry: the next read reloads the environment.
+    // Enabling @code/core on disk brings its kinds and its extension
+    // entry: the next read reloads the environment.
     server.write(
         "specforge.json",
         &json!({"name": "t", "version": "0.1.0",
-            "extensions": ["@specforge/software", "@specforge/product"]})
+            "extensions": ["@specforge/checks", "@gsd/core", "@code/core"]})
         .to_string(),
     );
     let after = read(&mut server);
-    assert!(kind_names(&after).contains(&"feature"), "{after}");
+    assert!(kind_names(&after).contains(&"item"), "{after}");
     let extensions: Vec<&str> = after["extensions"]
         .as_array()
         .unwrap()
         .iter()
         .map(|e| e["name"].as_str().unwrap())
         .collect();
-    assert!(extensions.contains(&"@specforge/product"), "{after}");
+    assert!(extensions.contains(&"@code/core"), "{after}");
 }
 
 // B:expose_context_as_mcp_resource — verify unit "resource refreshes after recompilation"

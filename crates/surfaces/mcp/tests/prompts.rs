@@ -21,8 +21,8 @@ fn project() -> TestProject {
         .file("inv.spec", GAMMA)
 }
 
-/// `@test/ext` with the software kinds, as @specforge/testing obligates
-/// them: behaviors and invariants must declare obligations, so one that
+/// `@test/ext` with the software kinds, behavior and invariant obligated:
+/// they must declare obligations, so one that
 /// declares none counts toward coverage.
 fn extension() -> TestExtension {
     TestExtension::software()

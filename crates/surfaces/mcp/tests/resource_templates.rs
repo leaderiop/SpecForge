@@ -8,13 +8,14 @@ use specforge_test::prelude::*;
 
 use crate::support::*;
 
-const SOFTWARE: &str = "@specforge/software";
+/// `@gsd/core` with its required peer.
+const GSD: &[&str] = &["@specforge/checks", "@gsd/core"];
 
-const SOURCE: &str = "behavior alpha \"Alpha\" {\n  contract \"The system MUST work.\"\n  verify unit \"works\"\n}\n";
+const SOURCE: &str = "requirement alpha \"Alpha\" {\n  text     \"The system MUST work.\"\n  category \"c\"\n  tier     v2\n}\n";
 
 fn served() -> Served {
     TestProject::new()
-        .enabling(&[SOFTWARE])
+        .enabling(GSD)
         .file("main.spec", SOURCE)
         .serve_components()
 }
@@ -38,6 +39,17 @@ fn assert_refused(server: &mut McpServer, uri: &str, argument: &str) {
 #[specforge_test(requirement = "FEATURE-073")]
 fn an_entity_placeholder_is_a_non_empty_path() {
     let mut server = served();
+    // Positive control: both entity templates expand for the project's requirement.
+    for uri in ["specforge://graph/alpha", "specforge://context/alpha"] {
+        let reply = read_resource(&mut server, uri);
+        assert!(reply["error"].is_null(), "{uri}: {reply}");
+        assert!(
+            reply["result"]
+                .to_string()
+                .contains("The system MUST work."),
+            "{uri}: {reply}"
+        );
+    }
     for uri in [
         "specforge://graph/",
         "specforge://context/",
@@ -62,9 +74,13 @@ fn an_entity_placeholder_is_a_non_empty_path() {
 #[specforge_test(requirement = "FEATURE-064")]
 fn a_kind_placeholder_is_one_non_empty_segment() {
     let mut server = served();
+    // Positive control: the kind template expands for the requirement kind.
+    let reply = read_resource(&mut server, "specforge://entities/requirement");
+    assert!(reply["error"].is_null(), "{reply}");
+    assert!(reply["result"].to_string().contains("alpha"), "{reply}");
     for uri in [
         "specforge://entities/",
-        "specforge://entities/behavior/extra",
+        "specforge://entities/requirement/extra",
     ] {
         assert_refused(&mut server, uri, "kind");
     }
@@ -73,7 +89,7 @@ fn a_kind_placeholder_is_one_non_empty_segment() {
 /// A server whose project holds two ref entities with characters the old charset refused.
 fn served_with_refs() -> Served {
     TestProject::new()
-        .enabling(&[SOFTWARE])
+        .enabling(GSD)
         .file("main.spec", SOURCE)
         .file(
             "refs.spec",
