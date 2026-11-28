@@ -105,9 +105,9 @@ type Manifest "M" {
     );
 }
 
-// B:se_validate_port_methods — the primitives docs/entities/type.md and
-// port.md document (`number`, `integer`, `boolean`, `timestamp`, and
-// `never` for an impossible error channel) are valid port method types.
+// B:se_validate_port_methods — the portable primitives (`number`, `integer`,
+// `boolean`, `timestamp`, and `never` for an impossible error channel) are
+// valid port method types: E004 accepts them (ADR 0282 D1).
 #[specforge_test(requirement = "FEATURE-119")]
 fn port_method_documented_primitives_pass_e004() {
     let ctx = compile_with_fakes(

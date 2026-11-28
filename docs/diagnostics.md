@@ -178,8 +178,11 @@ A name written as a type (a member's type or a member of its union, a port
 method's parameter or return type: any field an extension derives from type
 syntax) is no primitive and names no entity of the field's target kind. A union
 body's variants and a list's items may be an enum's words and are not checked.
-Declare the type, or name a declared type or a primitive (see
-`docs/entities/type.md`).
+Declare the type, or name a declared type of the field's target kind (`specforge
+schema --kind <kind>` prints each field's) or a primitive: `string`, `number`,
+`integer`, `float`, `boolean`, `timestamp`, `date`, `any`, `object`, `void`,
+`never` (an impossible error channel), a Rust scalar such as `i64` or `f64`, or
+a container such as `Vec`, `Option` or `HashMap`.
 
 Owner: core
 Level: error
