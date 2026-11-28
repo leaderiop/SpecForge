@@ -210,9 +210,9 @@ fn init_with_a_builtin_that_requires_another_passes_check() {
         .bare_command(&[
             "init",
             "--name",
-            "needs-testing",
+            "needs-source",
             "--extensions",
-            "@specforge/cargo-test",
+            "@rust/test",
             "--format",
             "json",
         ])
@@ -226,10 +226,11 @@ fn init_with_a_builtin_that_requires_another_passes_check() {
         .iter()
         .map(|e| e.as_str().unwrap())
         .collect();
-    let position = |name: &str| installed.iter().position(|e| *e == name);
-    assert!(
-        position("@specforge/testing") < position("@specforge/cargo-test")
-            && position("@specforge/testing").is_some(),
+    // Each builtin comes after the peers it requires: @rust/test needs @code/core and @rust/source, and
+    // @rust/source needs @rust/cargo.
+    assert_eq!(
+        installed,
+        ["@code/core", "@rust/cargo", "@rust/source", "@rust/test"],
         "{installed:?}"
     );
 
@@ -454,9 +455,9 @@ fn non_interactive_with_extensions() {
             "--name",
             "ext-project",
             "--extensions",
-            "@specforge/software",
+            "@code/core",
             "--extensions",
-            "@specforge/product",
+            "@specforge/checks",
         ])
         .assert()
         .success();
@@ -466,7 +467,7 @@ fn non_interactive_with_extensions() {
     // What it names, and nothing it does not (ADR 0394 D10).
     assert_eq!(
         json["extensions"].to_string(),
-        r#"["@specforge/software","@specforge/product"]"#
+        r#"["@code/core","@specforge/checks"]"#
     );
 }
 
@@ -507,7 +508,7 @@ fn non_interactive_json_all_fields() {
             "--format",
             "json",
             "--extensions",
-            "@specforge/software",
+            "@code/core",
         ])
         .output()
         .unwrap();
@@ -526,7 +527,7 @@ fn non_interactive_json_all_fields() {
 
     assert_eq!(
         json["extensions_installed"].to_string(),
-        r#"["@specforge/software"]"#
+        r#"["@code/core"]"#
     );
 }
 
@@ -747,13 +748,7 @@ fn non_interactive_full_cycle_performance() {
     let start = std::time::Instant::now();
 
     Cli::on(&dir)
-        .bare_command(&[
-            "init",
-            "--name",
-            "ci-perf",
-            "--extensions",
-            "@specforge/software",
-        ])
+        .bare_command(&["init", "--name", "ci-perf", "--extensions", "@code/core"])
         .assert()
         .success();
 
@@ -857,7 +852,7 @@ fn scaffold_new_project_contract_in_init() {
         .failure();
 }
 
-/// The starter file `init --name demo` writes with `extensions` enabled.
+/// The starter file `init --name demo` writes with `extensions` enabled, once `check` passed on the project.
 fn starter_written_for(extensions: &[&str]) -> String {
     let dir = scratch();
     let mut cmd = Cli::on(&dir).bare_command(&[]);
@@ -866,6 +861,11 @@ fn starter_written_for(extensions: &[&str]) -> String {
         cmd.args(["--extensions", ext]);
     }
     cmd.current_dir(dir.root()).assert().success();
+    Cli::on(&dir)
+        .bare_command(&["check"])
+        .current_dir(dir.root())
+        .assert()
+        .code(0);
     fs::read_to_string(dir.root().join("spec").join("hello.spec")).unwrap()
 }
 
@@ -891,32 +891,6 @@ fn declared_starter(extension: &str) -> Option<String> {
 }
 
 #[specforge_test(requirement = "FEATURE-106")]
-fn starter_uses_extension_templates_when_available() {
-    let structural = starter_written_for(&[]);
-    for extension in ["@specforge/software", "@specforge/product"] {
-        let declared = declared_starter(extension)
-            .unwrap_or_else(|| panic!("{extension} declares a starter template"));
-        assert_ne!(declared, structural, "{extension}");
-        assert_eq!(starter_written_for(&[extension]), declared, "{extension}");
-    }
-}
-
-#[specforge_test(requirement = "FEATURE-106")]
-fn first_listed_extension_template_wins() {
-    let software = declared_starter("@specforge/software").unwrap();
-    let product = declared_starter("@specforge/product").unwrap();
-    assert_ne!(software, product);
-    assert_eq!(
-        starter_written_for(&["@specforge/software", "@specforge/product"]),
-        software
-    );
-    assert_eq!(
-        starter_written_for(&["@specforge/product", "@specforge/software"]),
-        product
-    );
-}
-
-#[specforge_test(requirement = "FEATURE-106")]
 fn extensions_without_a_template_get_the_structural_starter() {
     let structural = starter_written_for(&[]);
     assert_eq!(
@@ -931,36 +905,10 @@ fn extensions_without_a_template_get_the_structural_starter() {
          \n\
          spec \"demo\" {\n  version \"0.1.0\"\n}\n"
     );
-    for extension in ["@specforge/governance", "@specforge/testing"] {
+    // @gsd/core comes with the peer it requires, @specforge/checks.
+    for extension in ["@specforge/checks", "@gsd/core", "@code/core"] {
         assert_eq!(declared_starter(extension), None, "{extension}");
         assert_eq!(starter_written_for(&[extension]), structural, "{extension}");
-    }
-}
-
-#[specforge_test(requirement = "FEATURE-106")]
-fn extension_starter_passes_check() {
-    for extension in ["@specforge/software", "@specforge/product"] {
-        let dir = scratch();
-        Cli::on(&dir)
-            .bare_command(&[])
-            .args(["init", "--name", "ext-check", "--extensions", extension])
-            .current_dir(dir.root())
-            .assert()
-            .success();
-
-        // The starter an extension contributes must pass check in the
-        // project it scaffolds.
-        let output = Cli::on(&dir)
-            .bare_command(&["check", "--format", "json"])
-            .output()
-            .unwrap();
-        let diagnostics: Vec<serde_json::Value> = serde_json::from_slice(&output.stdout).unwrap();
-        let errors: Vec<_> = diagnostics
-            .iter()
-            .filter(|d| d["severity"] == "Error")
-            .collect();
-        assert!(errors.is_empty(), "{extension}: {errors:?}");
-        assert_eq!(output.status.code(), Some(0), "{extension}");
     }
 }
 
@@ -1114,25 +1062,6 @@ fn graceful_zero_extension_init_contract_in_init() {
 }
 
 #[specforge_test(requirement = "FEATURE-106")]
-fn init_software_starter_checks_clean() {
-    let dir = scratch();
-    Cli::on(&dir)
-        .bare_command(&[
-            "init",
-            "--name",
-            "demo",
-            "--extensions",
-            "@specforge/software",
-        ])
-        .assert()
-        .success();
-    Cli::on(&dir)
-        .bare_command(&["check", "--format", "json"])
-        .assert()
-        .success();
-}
-
-#[specforge_test(requirement = "FEATURE-106")]
 fn init_ignores_generated_files() {
     let dir = scratch();
     fs::write(
@@ -1161,7 +1090,7 @@ fn extensions_flag_splits_a_comma_separated_list() {
             "--name",
             "listed",
             "--extensions",
-            "@specforge/software,@specforge/product",
+            "@code/core,@specforge/checks",
         ])
         .assert()
         .success();
@@ -1172,7 +1101,7 @@ fn extensions_flag_splits_a_comma_separated_list() {
     // Two entries, not one "a,b" entry.
     assert_eq!(
         config["extensions"],
-        serde_json::json!(["@specforge/software", "@specforge/product"])
+        serde_json::json!(["@code/core", "@specforge/checks"])
     );
     Cli::on(&dir).command(&["check"]).assert().success();
 }

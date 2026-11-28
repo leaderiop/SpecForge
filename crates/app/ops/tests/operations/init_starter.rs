@@ -18,18 +18,20 @@ const STEPS: &[u8] = b"\0asm in-process @x/steps 1.0.0";
 
 /// `@x/tpl`: a `widget` kind whose `category` is an identifier, and a starter that writes one.
 fn runtime() -> InProcessRuntime {
-    InProcessRuntime::new().binary(TPL, || {
-        let mut c = ContributionsBuilder::new(ExtensionMeta::new("@x/tpl", "1.0.0"));
-        c.kind("widget", |k| {
-            k.field("category", |f| {
-                f.field_type(FieldType::Identifier);
-            });
+    InProcessRuntime::new().binary(TPL, tpl)
+}
+
+fn tpl() -> ContributionsBuilder {
+    let mut c = ContributionsBuilder::new(ExtensionMeta::new("@x/tpl", "1.0.0"));
+    c.kind("widget", |k| {
+        k.field("category", |f| {
+            f.field_type(FieldType::Identifier);
         });
-        c.starter_template(
-            "spec \"{project}\" {\n  version \"{version}\"\n}\n\nwidget sample \"Sample\" {\n  category \"auth\"\n}\n",
-        );
-        c
-    })
+    });
+    c.starter_template(
+        "spec \"{project}\" {\n  version \"{version}\"\n}\n\nwidget sample \"Sample\" {\n  category \"auth\"\n}\n",
+    );
+    c
 }
 
 /// `@x/steps`: a `guide` kind whose `steps` is a string list, and a starter that writes two steps.
@@ -176,4 +178,41 @@ fn a_starters_list_field_reads_back_as_a_list_of_its_items() {
     assert!(steps.iter().all(|s| !s.contains('\n')), "{steps:?}");
     let all = compiled.diagnostics();
     assert!(!all.iter().any(|d| d.code == "W159"), "{all:?}");
+}
+
+#[specforge_test_macros::test(requirement = "FEATURE-106")]
+fn the_first_listed_extension_with_a_starter_writes_it() {
+    let scratch = TempDir::new().unwrap();
+    let (tpl_wasm, steps_wasm) = (
+        scratch.path().join("tpl.wasm"),
+        scratch.path().join("steps.wasm"),
+    );
+    std::fs::write(&tpl_wasm, TPL).unwrap();
+    std::fs::write(&steps_wasm, STEPS).unwrap();
+    let both = steps_runtime().binary(TPL, tpl);
+    let (tpl_wasm, steps_wasm) = (
+        tpl_wasm.display().to_string(),
+        steps_wasm.display().to_string(),
+    );
+    for (at, order, written, not_written) in [
+        (
+            "a",
+            [&tpl_wasm, &steps_wasm],
+            "widget sample",
+            "guide onboarding",
+        ),
+        (
+            "b",
+            [&steps_wasm, &tpl_wasm],
+            "guide onboarding",
+            "widget sample",
+        ),
+    ] {
+        let dir = scratch.path().join(at).join("demo");
+        let listed: Vec<String> = order.iter().map(|path| path.to_string()).collect();
+        init_with(&dir, Some("demo"), &listed, &both).unwrap();
+        let starter = std::fs::read_to_string(dir.join("spec/hello.spec")).unwrap();
+        assert!(starter.contains(written), "{listed:?}: {starter}");
+        assert!(!starter.contains(not_written), "{listed:?}: {starter}");
+    }
 }
