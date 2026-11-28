@@ -58,45 +58,49 @@ fn render_output_files_are_named_from_the_project_root() {
     assert_eq!(reply["output_files"], json!(["out/graph.json"]), "{reply}");
 }
 
+/// The report a collect wrote is named from the project root. `@rust/test` answers facts only, so its collect
+/// writes the report when the report still holds that runner's tests: the facts-only answer clears them.
 #[specforge_test(requirement = "FEATURE-070")]
 fn collect_reply_names_the_report_from_the_project_root() {
     let mut server = TestProject::new()
-        .enabling(&[
-            "@specforge/software",
-            "@specforge/governance",
-            "@specforge/testing",
-            "@specforge/cargo-test",
-        ])
-        .file(
-            "app.spec",
-            "behavior alpha \"Alpha\" {\n  verify unit \"works\"\n}\n",
-        )
+        .enabling(&["@code/core", "@rust/cargo", "@rust/source", "@rust/test"])
         .file("Cargo.toml", "")
         .file(
-            "target/specforge/t.json",
-            json!({"entries": [
-                {"entity_id": "alpha", "test_name": "works", "status": "passed"}
-            ]})
-            .to_string(),
+            ".specforge/reports/rust-test.xml",
+            r#"<testsuites><testsuite name="demo" tests="1"><testcase name="tests::works" classname="demo"/></testsuite></testsuites>"#,
+        )
+        .file(
+            "specforge-report.json",
+            json!({"results": {"alpha": {"tests": [{"name": "works", "status": "passed", "runner": "rust-test"}]}}})
+                .to_string(),
         )
         .serve_components();
 
     let reply = tool(&mut server, "specforge.collect", json!({}));
 
     assert_eq!(reply["report"], "specforge-report.json", "{reply}");
+    let written = std::fs::read_to_string(server.root().join("specforge-report.json")).unwrap();
+    let written: Value = serde_json::from_str(&written).unwrap();
+    assert_eq!(
+        written["results"],
+        json!({}),
+        "rust-test's old tests are cleared: {written}"
+    );
 }
 
 const LIMIT: &str = "invariant session_limit \"Limit\" {\n  guarantee \"x\"\n}\n";
 const LOGOUT: &str = "behavior logout \"Logout\" {\n  invariants [sesion_limit]\n}\n";
 
-/// Files named by a request are read into their source key (ADR 0195).
+/// Files named by a request are read into their source key (ADR 0195). `@test/ext` declares the kinds: `behavior`
+/// not testable (no verify-stub fix), and `type`, which the edits create.
 fn named_files() -> Served {
     TestProject::new()
-        .enabling(&["@specforge/software", "@specforge/governance"])
         .config(|c| c["spec_root"] = json!("spec"))
         .file("spec/limit.spec", LIMIT)
         .file("spec/login.spec", LOGOUT)
-        .serve_components()
+        .serve(&[TestExtension::software()
+            .kind("behavior", false)
+            .kind("type", false)])
 }
 
 #[specforge_test_macros::test(requirement = "FEATURE-068")]

@@ -13,15 +13,15 @@ use specforge_ops::read::export::{self, Format, Request};
 use specforge_ops::view::ProjectView;
 use specforge_test::prelude::*;
 
-const SOFTWARE: &str = "@specforge/software";
-const PRODUCT: &str = "@specforge/product";
+const CHECKS: &str = "@specforge/checks";
+const GSD: &str = "@gsd/core";
 
-/// `alpha` then `zeta`, two behaviors declared in that order.
-const SOURCE: &str = "behavior zeta \"Zeta\" {\n  contract \"The system MUST rest.\"\n  verify unit \"rests\"\n}\n\nbehavior alpha \"Alpha\" {\n  contract \"The system MUST work.\"\n  verify unit \"works\"\n}\n";
+/// `zeta` then `alpha`, two requirements declared in that order.
+const SOURCE: &str = "requirement zeta \"Zeta\" {\n  text \"The system MUST rest.\"\n  category \"c\"\n  tier v2\n}\n\nrequirement alpha \"Alpha\" {\n  text \"The system MUST work.\"\n  category \"c\"\n  tier v2\n}\n";
 
 fn project() -> TestProject {
     TestProject::new()
-        .enabling(&[SOFTWARE])
+        .enabling(&[CHECKS, GSD])
         .file("main.spec", SOURCE)
 }
 
@@ -394,27 +394,26 @@ fn subscribing_to_an_unserved_uri_is_refused_as_not_found() {
 
 #[specforge_test(requirement = "INVARIANT-066")]
 fn an_extension_enabled_on_disk_is_callable_by_the_next_request() {
-    let mut server = served();
-    let features =
-        |server: &mut McpServer| call_tool(server, "specforge.product.features", json!({}));
-    let unknown = features(&mut server);
+    let mut server = TestProject::new().enabling(&[CHECKS]).serve_components();
+    let stats = |server: &mut McpServer| call_tool(server, "specforge.gsd.stats", json!({}));
+    let unknown = stats(&mut server);
     assert_eq!(unknown["error"]["code"], -32602, "{unknown}");
     assert_eq!(
         unknown["error"]["message"],
-        "Unknown tool: specforge.product.features"
+        "Unknown tool: specforge.gsd.stats"
     );
 
     // The very next request after the edit finds the tool: the lookup of an
     // extension name brings the served project up to date first.
-    server.write("specforge.json", &config(&[SOFTWARE, PRODUCT]));
-    let known = features(&mut server);
+    server.write("specforge.json", &config(&[CHECKS, GSD]));
+    let known = stats(&mut server);
     assert!(known["error"].is_null(), "{known}");
     assert_eq!(known["result"]["isError"], false, "{known}");
-    assert_eq!(tool_json(&known)["has_more"], false, "{known}");
+    assert_eq!(tool_json(&known)["phases"], json!([]), "{known}");
 
     // And an extension taken off the list is unknown at once.
-    server.write("specforge.json", &config(&[SOFTWARE]));
-    let gone = features(&mut server);
+    server.write("specforge.json", &config(&[CHECKS]));
+    let gone = stats(&mut server);
     assert_eq!(gone["error"]["code"], -32602, "{gone}");
 }
 
@@ -516,8 +515,8 @@ fn a_read_names_the_uri_the_client_read() {
         "specforge://graph",
         "specforge://graph?root=alpha",
         "specforge://graph/alpha",
-        "specforge://context/alpha?kinds=behavior",
-        "specforge://entities/behavior",
+        "specforge://context/alpha?kinds=requirement",
+        "specforge://entities/requirement",
         "specforge://diagnostics",
     ] {
         let (content, _) = resource(&mut server, uri);
@@ -561,7 +560,7 @@ fn the_brief_resource_is_its_export() {
     let root = server.root().to_path_buf();
     for (uri, kinds) in [
         ("specforge://brief", vec![]),
-        ("specforge://brief?kinds=behavior", vec!["behavior"]),
+        ("specforge://brief?kinds=requirement", vec!["requirement"]),
     ] {
         let request = Request {
             format: Some(Format::Brief),
@@ -592,9 +591,9 @@ fn the_graph_resource_is_the_export_text() {
 fn the_entities_resource_lists_what_list_lists() {
     let mut server = served();
     // `zeta` is declared before `alpha`: both answer them sorted by id.
-    let (_, resource_rows) = resource(&mut server, "specforge://entities/behavior");
-    let listed =
-        tool(&mut server, "specforge.list", json!({"kind": "behavior"}))["entities"].clone();
+    let (_, resource_rows) = resource(&mut server, "specforge://entities/requirement");
+    let kind = json!({"kind": "requirement"});
+    let listed = tool(&mut server, "specforge.list", kind)["entities"].clone();
     assert_eq!(resource_rows, listed);
     let ids: Vec<&str> = listed
         .as_array()
@@ -617,15 +616,15 @@ fn a_query_the_resource_cannot_read_is_refused_naming_its_key() {
         ("specforge://graph?depth=1&depth=2", "depth"),
         ("specforge://graph?scope=alpha&root=alpha", "root"),
         ("specforge://graph?max_tokens=-1", "max_tokens"),
-        ("specforge://graph?kinds=behavior&kinds=feature", "kinds"),
+        ("specforge://graph?kinds=requirement&kinds=phase", "kinds"),
         ("specforge://graph?scope=", "scope"),
         ("specforge://graph?depth", "depth"),
         ("specforge://context/alpha?root=zeta", "root"),
         ("specforge://context/alpha?scope=zeta", "scope"),
-        ("specforge://brief?kind=behavior", "kind"),
+        ("specforge://brief?kind=requirement", "kind"),
         ("specforge://schema?scope=alpha", "scope"),
         ("specforge://diagnostics?verbose=1", "verbose"),
-        ("specforge://entities/behavior?limit=1", "limit"),
+        ("specforge://entities/requirement?limit=1", "limit"),
     ] {
         let error = read_error(&mut server, uri);
         assert_eq!(error["code"], -32602, "{uri}: {error}");
@@ -634,7 +633,7 @@ fn a_query_the_resource_cannot_read_is_refused_naming_its_key() {
         assert_eq!(error["data"]["uri"], uri, "{uri}: {error}");
     }
     // A percent-escape is decoded: two kinds, not one unknown kind.
-    let (_, graph) = resource(&mut server, "specforge://graph?kinds=behavior%2Cfeature");
+    let (_, graph) = resource(&mut server, "specforge://graph?kinds=requirement%2Cphase");
     assert_eq!(graph["nodes"].as_array().unwrap().len(), 2);
     let (_, escaped) = resource(&mut server, "specforge://graph?sc%6Fpe=alpha");
     let (_, scoped) = resource(&mut server, "specforge://graph?scope=alpha");
@@ -892,7 +891,7 @@ fn listen_and_subscribe_watch_by_one_rule() {
     );
 
     // A source that does not parse changes the diagnostics, not the graph.
-    server.write("broken.spec", "behavior {\n");
+    server.write("broken.spec", "requirement {\n");
     call_tool(&mut server, "specforge.stats", json!({}));
     let sent = server.take_notifications();
     assert_eq!(

@@ -55,18 +55,18 @@ fn set_mtime(path: &std::path::Path) {
     file.set_modified(old()).unwrap();
 }
 
-/// A project of `files` with `@specforge/software`, every file's mtime old
+/// A project of `files` with `@test/ext`'s behavior and invariant, every file's mtime old
 /// before it is served, so its stamps carry no content hash.
 fn served_old(files: &[(&str, &str)]) -> Served {
     let project = files.iter().fold(
-        TestProject::new().enabling(&["@specforge/software", "@specforge/governance"]),
+        TestProject::new().enabling(&[crate::support::extension::EXT]),
         |project, (file, text)| project.file(file, text),
     );
     set_mtime(&project.root().join("specforge.json"));
     for (file, _) in files {
         set_mtime(&project.root().join(file));
     }
-    project.serve_components()
+    project.serve(&[TestExtension::software()])
 }
 
 /// Rewrite `file` in place with `text` of the same length and restore its

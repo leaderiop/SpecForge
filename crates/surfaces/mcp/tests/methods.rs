@@ -33,12 +33,13 @@ fn project() -> tempfile::TempDir {
     let dir = tempfile::TempDir::new().unwrap();
     std::fs::write(
         dir.path().join("specforge.json"),
-        json!({"name": "t", "version": "0.1.0", "extensions": ["@specforge/software"]}).to_string(),
+        json!({"name": "t", "version": "0.1.0", "extensions": ["@specforge/checks", "@gsd/core"]})
+            .to_string(),
     )
     .unwrap();
     std::fs::write(
         dir.path().join("main.spec"),
-        "behavior alpha \"Alpha\" {\n  contract \"MUST work\"\n}\n",
+        "requirement alpha \"Alpha\" {\n  text \"MUST work\"\n  category \"c\"\n  tier v2\n}\n",
     )
     .unwrap();
     dir

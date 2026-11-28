@@ -47,10 +47,10 @@ fn the_fixture_serves_its_declaration_through_the_registry_build() {
 #[test]
 fn rooted_serves_what_specforge_mcp_serves() {
     let project = TestProject::new()
-        .enabling(&["@specforge/software", "@specforge/governance"])
+        .enabling(&["@specforge/checks", "@gsd/core"])
         .file(
             "main.spec",
-            "behavior alpha \"Alpha\" {\n    contract \"The system MUST do alpha\"\n}\n",
+            "requirement alpha \"Alpha\" {\n  text \"The system MUST do alpha\"\n  category \"c\"\n  tier v2\n}\n",
         );
     let mut by_hand = specforge_mcp::McpServer::with_project_root(project.root().to_path_buf())
         .with_solver(z3_ready());
@@ -60,6 +60,13 @@ fn rooted_serves_what_specforge_mcp_serves() {
     let mut rooted = Served::rooted(project);
     assert_eq!(rooted.tool("specforge.validate", json!({})), expected);
     assert!(rooted.state().graph().node("alpha").is_some());
+    assert!(
+        rooted
+            .state()
+            .registries()
+            .declaration("@gsd/core")
+            .is_some()
+    );
 }
 
 /// The error codes `specforge.validate` lists, in its order.

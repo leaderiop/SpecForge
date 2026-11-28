@@ -183,14 +183,14 @@ fn each_enumerated_argument_advertises_its_table() {
     }
 }
 
-/// A server serving a project on disk: one behavior `alpha`, the software
-/// extension.
+/// A server serving a project on disk: one requirement `alpha`, `@gsd/core`
+/// with its required peer.
 fn served() -> Served {
     TestProject::new()
-        .enabling(&["@specforge/software"])
+        .enabling(&["@specforge/checks", "@gsd/core"])
         .file(
             "main.spec",
-            "behavior alpha \"Alpha\" {\n  contract \"The system MUST work\"\n}\n",
+            "requirement alpha \"Alpha\" {\n  text \"The system MUST work\"\n  category \"c\"\n  tier v2\n}\n",
         )
         .serve_components()
 }

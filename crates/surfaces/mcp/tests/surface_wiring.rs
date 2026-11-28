@@ -683,11 +683,11 @@ fn event_commands_auto_promoted() {
 fn one_runtime_serves_extension_calls_until_the_next_compile() {
     let dir = TempDir::new().unwrap();
     let config = json!({"name": "rt", "version": "0.1.0",
-        "extensions": ["@specforge/software", "@specforge/testing"]});
+        "extensions": ["@specforge/checks", "@gsd/core"]});
     fs::write(dir.path().join("specforge.json"), config.to_string()).unwrap();
     fs::write(
         dir.path().join("main.spec"),
-        "behavior greet \"Greet\" {\n  category command\n  contract \"MUST greet\"\n}\n",
+        "requirement greet \"Greet\" {\n  text \"MUST greet\"\n  category \"c\"\n  tier v2\n}\n",
     )
     .unwrap();
     let mut server = McpServer::new();
@@ -721,7 +721,7 @@ fn one_runtime_serves_extension_calls_until_the_next_compile() {
     // The environment changes on disk: the reload may load other modules,
     // so later calls run in its runtime.
     let config = json!({"name": "rt", "version": "0.1.0",
-        "extensions": ["@specforge/software"]});
+        "extensions": ["@specforge/checks"]});
     fs::write(dir.path().join("specforge.json"), config.to_string()).unwrap();
     call_tool(&mut server, "specforge.validate", json!({}));
     assert!(!std::sync::Arc::ptr_eq(&compiled, &runtime(&server)));
