@@ -113,9 +113,8 @@ fn mcp_result(project: &Project, name: &str, arguments: Value) -> (Value, bool) 
 /// One LSP request, its params built from the project's URIs.
 type Request = (&'static str, Value);
 
-/// The results of `requests`, sent in order to an LSP serving the project
-/// after every `.spec` file is opened, from a client declaring
-/// `capabilities`.
+/// The results of `requests`, sent in order to an LSP serving the project after every `.spec` file
+/// is opened, from a client declaring `capabilities`.
 fn lsp_requests(project: &Project, capabilities: Value, requests: Vec<Request>) -> Vec<Value> {
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
@@ -138,8 +137,7 @@ fn lsp_requests(project: &Project, capabilities: Value, requests: Vec<Request>) 
     })
 }
 
-/// The result of one request ([`lsp_requests`]) from a client declaring no
-/// capabilities.
+/// The result of one request ([`lsp_requests`]) from a client declaring no capabilities.
 fn lsp_request(project: &Project, method: &'static str, params: Value) -> Value {
     lsp_requests(project, json!({}), vec![(method, params)])
         .pop()
@@ -295,8 +293,7 @@ fn mcp_rename_keys(result: &Value) -> Vec<String> {
     keys
 }
 
-/// LSP code actions as `"title kind edit…"`, each edit
-/// `"file L:C-L:C new_text"`, sorted.
+/// LSP code actions as `"title kind edit…"`, each edit `"file L:C-L:C new_text"`, sorted.
 fn lsp_actions(project: &Project, result: &Value) -> Vec<String> {
     let mut keys: Vec<String> = result
         .as_array()
@@ -612,8 +609,7 @@ const CASES: &[Case] = &[
 /// none may be added to excuse a regression.
 const EXPECTED_DIVERGENCES: &[Divergence] = &[];
 
-/// What `surface` should answer to `case` now: its row's `today`, else the
-/// case's target.
+/// What `surface` should answer to `case` now: its row's `today`, else the case's target.
 fn expected(case: &Case, surface: Surface) -> Vec<String> {
     let row = EXPECTED_DIVERGENCES
         .iter()
@@ -998,10 +994,11 @@ fn suggest_fixes_carries_the_code_actions_edits() {
     }
 }
 
-/// The LSP's document symbols are the tree MCP outline returns: entities
-/// in line order, each selecting its name.
+/// The LSP's document symbols are the tree MCP outline returns: entities in line order, each
+/// selecting its name, a method nested under its entity (`ITEM-01`'s `save` in roadmap.spec).
 #[specforge_test(requirement = "FEATURE-078")]
 fn document_symbols_nest_as_the_mcp_outline() {
+    let mut nested = false;
     for (fixture, file) in [
         ("outline", "roadmap.spec"),
         ("nav", "login.spec"),
@@ -1021,7 +1018,9 @@ fn document_symbols_nest_as_the_mcp_outline() {
         let mcp = mcp_outline(&mcp_tool(&p, "specforge.outline", json!({"file": file})));
         assert!(!mcp.is_empty(), "{fixture} {file}: no symbol");
         assert_eq!(lsp_outline(&p, file, &lsp), mcp, "{fixture} {file}");
+        nested |= mcp.iter().any(|symbol| symbol.starts_with("  save "));
     }
+    assert!(nested, "no method nested under its entity");
 }
 
 /// Every row names a case the harness runs, a surface the case answers

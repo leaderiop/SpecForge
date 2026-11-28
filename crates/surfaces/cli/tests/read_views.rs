@@ -14,12 +14,12 @@
 //! `spec/sub/`, the requirement `gamma` the phase lists, so a compile of the sub-path has an entity.
 
 use serde_json::{Value, json};
-use specforge_mcp::testing::{Served, rpc};
+use specforge_mcp::testing::Served;
 use std::path::{Path, PathBuf};
 
 use crate::coverage_corpus::project;
 use crate::support::pairing::{
-    mcp_calls, mcp_on, mcp_responses, normalized, normalized_text, served, without_hashes,
+    mcp_calls, mcp_responses, normalized, normalized_text, served, without_hashes,
 };
 use crate::support::{Cli, TestProject};
 
@@ -635,18 +635,6 @@ fn cli_and_mcp_schema_carry_the_same_version() {
     );
 }
 
-/// A report naming a test of alpha, passed or failed.
-fn record_alpha(root: &Path, status: &str) {
-    std::fs::write(
-        root.join("specforge-report.json"),
-        json!({"runner": "fixture", "results": {"alpha": {"tests": [
-            {"name": "alpha_test", "status": status, "verify": "alpha works"}
-        ]}}})
-        .to_string(),
-    )
-    .unwrap();
-}
-
 #[specforge_test_macros::test(requirement = "FEATURE-025")]
 #[specforge_test_macros::test(requirement = "FEATURE-064")]
 #[specforge_test_macros::test(requirement = "FEATURE-130")]
@@ -665,35 +653,11 @@ fn contract_read_views() {
     assert_traces_agree(&mut tmp);
     let mcp = mcp_calls(
         &mut tmp,
-        &[
-            json!({"name": "specforge.schema", "arguments": {}}),
-            json!({"name": "specforge.coverage", "arguments": {}}),
-        ],
+        &[json!({"name": "specforge.schema", "arguments": {}})],
     );
     assert_eq!(cli_json(&tmp, &["schema", "--path", s(root)]), mcp[0]);
-    assert_eq!(
-        json!(mcp[1]["entities"].as_array().unwrap().len()),
-        stats["testable_count"],
-        "{}",
-        mcp[1]
-    );
-
-    // one_coverage_per_state: within one MCP session the status is the
-    // standing's, whatever the report says (ADR 0394 D5).
-    let mut server = mcp_on(root);
-    let mut alpha_status = || {
-        let rows = rpc::tool(
-            &mut server,
-            "specforge.coverage",
-            json!({"entity_id": "alpha"}),
-        );
-        rows["entities"][0]["status"].as_str().unwrap().to_string()
-    };
-    assert_eq!(alpha_status(), "not_testable");
-    record_alpha(root, "failed");
-    assert_eq!(alpha_status(), "not_testable");
-    record_alpha(root, "passed");
-    assert_eq!(alpha_status(), "not_testable");
+    // The coverage rows and one status per state need a testable kind, which rv1's builtins do not
+    // declare: inspect_views' `the_coverage_rows_are_what_stats_counts_and_a_report_moves_no_status`.
 
     // one_report_rule: a report at the root that cannot be read is an
     // error on analyze, which reads it, from its root or from a sub-path;

@@ -5,6 +5,7 @@ requirement ITEM-01 "Item" {
   text     "An item is saved"
   category "Store"
   tier     v1
+  method save(item: Item) -> Bool
 }
 
 phase 01 "Store" {
