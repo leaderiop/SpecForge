@@ -388,7 +388,8 @@ mod tests {
         );
     }
 
-    /// The plain render groups each enhancement under the kind it targets, naming the extension and what it adds.
+    /// The plain render groups each enhancement under the kind it targets, the kinds sorted, naming the extension and
+    /// what it adds; the extension's row counts its enhancements.
     #[test]
     fn doctor_groups_enhancements_under_their_target_kind() {
         let render = |enhancements| {
@@ -409,22 +410,33 @@ mod tests {
                 failures: 0,
                 signing_key_present: false,
             };
-            render_human(&report, None, &none)
+            let row = report.extensions.iter().find(|e| e.name == "@acme/notes");
+            let count = row.expect("the enhancer's row").enhancement_count;
+            (render_human(&report, None, &none), count)
         };
-        let note = specforge_protocol_types::EntityEnhancementDescriptor {
-            target_kind: "feature".into(),
-            fields: vec![specforge_protocol_types::FieldDescriptor {
-                name: "note".into(),
+        let adding =
+            |kind: &str, field: &str| specforge_protocol_types::EntityEnhancementDescriptor {
+                target_kind: kind.into(),
+                fields: vec![specforge_protocol_types::FieldDescriptor {
+                    name: field.into(),
+                    ..Default::default()
+                }],
                 ..Default::default()
-            }],
-            ..Default::default()
-        };
+            };
 
-        let shown = render(vec![note]);
-        let bare = render(Vec::new());
+        let (shown, count) = render(vec![adding("module", "owner"), adding("feature", "note")]);
+        let (bare, none) = render(Vec::new());
 
+        assert_eq!((count, none), (2, 0));
+        let row = shown.lines().find(|l| l.starts_with("  @acme/notes "));
         assert!(
-            shown.contains("Enhancements by entity kind:\n  feature:\n    @acme/notes: note\n"),
+            row.is_some_and(|l| l.ends_with(" — 2 enhancement(s)")),
+            "{shown}"
+        );
+        assert!(
+            shown.contains(
+                "Enhancements by entity kind:\n  feature:\n    @acme/notes: note\n  module:\n    @acme/notes: owner\n"
+            ),
             "{shown}"
         );
         assert!(
