@@ -58,14 +58,12 @@ impl Catcher {
 
     /// A project whose only registry is this root, called `main`.
     fn project(&self) -> TestProject {
-        TestProject::new()
-            .enabling(&["@specforge/software"])
-            .config(|c| {
-                c["name"] = "p".into();
-                c["registries"] = serde_json::json!([
-                    { "alias": "main", "url": self.root, "default_registry": true }
-                ]);
-            })
+        TestProject::new().enabling(&["@code/core"]).config(|c| {
+            c["name"] = "p".into();
+            c["registries"] = serde_json::json!([
+                { "alias": "main", "url": self.root, "default_registry": true }
+            ]);
+        })
     }
 }
 

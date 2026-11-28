@@ -7,10 +7,10 @@ use assert_cmd::Command;
 use predicates::prelude::*;
 use tempfile::TempDir;
 
-const EXTENSION: &str = "@specforge/cargo-test";
+const EXTENSION: &str = "@rust/test";
 
-/// A Rust project collected by `@specforge/cargo-test`, with a fake `cargo` on `PATH` that writes a report and
-/// leaves a marker, and a directory outside the project that `specforge.json` may name as a root.
+/// A Rust project collected by `@rust/test`, with a fake `cargo-nextest` on `PATH` that writes an empty JUnit
+/// report and leaves a marker, and a directory outside the project that `specforge.json` may name as a root.
 struct Fixture {
     project: TestProject,
     tools: TempDir,
@@ -26,16 +26,14 @@ impl Fixture {
         let tools = TempDir::new().unwrap();
         let bin = tools.path().join("bin");
         std::fs::create_dir_all(&bin).unwrap();
-        let cargo = bin.join("cargo");
+        let cargo = bin.join("cargo-nextest");
         std::fs::write(
             &cargo,
             r#"#!/bin/sh
 touch "$(dirname "$0")/ran"
-mkdir -p "$SPECFORGE_REPORT"
-cat > "$SPECFORGE_REPORT/demo.json" <<'EOF'
-{"entries":[{"entity_id":"login","test_name":"accepts","verify":"accepts valid credentials","status":"passed"}]}
-EOF
-exit 0
+for a; do case "$a" in specforge:*) config="${a#specforge:}";; esac; done
+report=$(sed -n 's/^path = "\(.*\)"$/\1/p' "$config")
+printf '<testsuites><testsuite name="demo" tests="0"></testsuite></testsuites>' > "$report"
 "#,
         )
         .unwrap();
@@ -46,13 +44,13 @@ exit 0
         }
         let project = TestProject::new()
             .raw_config(format!(
-                r#"{{"name":"demo","version":"0.1.0","extensions":["@specforge/software","@specforge/testing","@specforge/cargo-test"]{roots}}}"#
+                r#"{{"name":"demo","version":"0.1.0","extensions":["@code/core","@rust/cargo","@rust/source","@rust/test"]{roots}}}"#
             ))
             .file(
-                "app.spec",
-                "behavior login \"Login\" {\n  verify unit \"accepts valid credentials\"\n}\n",
+                "Cargo.toml",
+                "[package]\nname = \"demo\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
             )
-            .file("Cargo.toml", "");
+            .file("src/lib.rs", "");
         Fixture { project, tools }
     }
 
@@ -96,13 +94,16 @@ fn grants_lists_a_collectors_command_as_in_use_and_not_approved() {
         .success()
         .stdout(predicate::str::contains(format!("{EXTENSION} (builtin)")))
         .stdout(predicate::str::contains(
-            "cargo-test  process cargo test --workspace --no-fail-fast: not approved, in use",
+            "rust-test  process cargo-nextest nextest run --workspace ",
+        ))
+        .stdout(predicate::str::contains(
+            "takes a filter as -E {filter}: not approved, in use",
         ))
         .stderr(predicate::str::contains(format!(
             "warning[W170]: extension '{EXTENSION}': effects not approved on this machine"
         )))
         .stderr(predicate::str::contains(format!(
-            "specforge grants approve {EXTENSION} cargo-test"
+            "specforge grants approve {EXTENSION} rust-test"
         )));
     let listing = fx.json(&["grants", "list", "--format", "json"]);
     let extension = listing["extensions"]
@@ -110,10 +111,10 @@ fn grants_lists_a_collectors_command_as_in_use_and_not_approved() {
         .unwrap()
         .iter()
         .find(|e| e["extension"] == EXTENSION)
-        .expect("cargo-test is listed");
+        .expect("rust-test is listed");
     assert_eq!(extension["provenance"], "builtin");
     let row = &extension["capabilities"][0];
-    assert_eq!(row["name"], "cargo-test");
+    assert_eq!(row["name"], "rust-test");
     assert_eq!(row["port"], "process");
     assert_eq!(row["state"], "not-approved");
     assert_eq!(row["in_use"], true);
@@ -198,7 +199,7 @@ fn an_approved_collector_runs_without_a_terminal_until_revoked() {
         .assert()
         .success()
         .stdout(predicate::str::contains(format!(
-            "Approved {EXTENSION} cargo-test"
+            "Approved {EXTENSION} rust-test"
         )));
     fx.cmd(&["grants"])
         .assert()
@@ -209,13 +210,13 @@ fn an_approved_collector_runs_without_a_terminal_until_revoked() {
 
     let store = fx.json(&["grants", "--store", "--format", "json"]);
     assert_eq!(store["capabilities"][0]["extension"], EXTENSION);
-    assert_eq!(store["capabilities"][0]["scope"], "cargo-test");
+    assert_eq!(store["capabilities"][0]["scope"], "rust-test");
 
-    fx.cmd(&["grants", "revoke", EXTENSION, "cargo-test"])
+    fx.cmd(&["grants", "revoke", EXTENSION, "rust-test"])
         .assert()
         .success()
         .stdout(predicate::str::contains(format!(
-            "Revoked {EXTENSION} cargo-test"
+            "Revoked {EXTENSION} rust-test"
         )));
     fx.cmd(&["collect"])
         .assert()
@@ -292,7 +293,10 @@ fn doctor_and_extensions_list_a_collectors_capability() {
     fx.cmd(&["doctor"])
         .assert()
         .stdout(predicate::str::contains(
-            "      may cargo-test  process cargo test --workspace --no-fail-fast: not approved, in use",
+            "      may rust-test  process cargo-nextest nextest run --workspace ",
+        ))
+        .stdout(predicate::str::contains(
+            "-E {filter}: not approved, in use",
         ))
         .stdout(predicate::str::contains("Grants:"))
         .stdout(predicate::str::contains("[W170]"));
@@ -300,7 +304,7 @@ fn doctor_and_extensions_list_a_collectors_capability() {
         .assert()
         .success()
         .stdout(predicate::str::contains(
-            "      may cargo-test: process cargo test --workspace --no-fail-fast",
+            "      may rust-test: process cargo-nextest nextest run --workspace ",
         ));
     let doctor = fx.json(&["doctor", "--format", "json"]);
     let row = doctor["extensions"]
@@ -308,7 +312,7 @@ fn doctor_and_extensions_list_a_collectors_capability() {
         .unwrap()
         .iter()
         .find(|e| e["name"] == EXTENSION)
-        .expect("cargo-test is listed")["capabilities"][0]
+        .expect("rust-test is listed")["capabilities"][0]
         .clone();
     assert_eq!(row["state"], "not-approved");
 }

@@ -19,24 +19,27 @@ use tempfile::TempDir;
 
 use crate::support::{Cli, TestProject};
 
-/// The project every row runs in: software and product enabled, a provider
-/// configured, an offline registry (nothing listens on port 9), and a spec
-/// whose diagnostics depend on the extensions (E014, E006, W006).
+/// The project every row runs in: `@gsd/core` enabled with its required peer,
+/// a provider configured (on an extension that contributes none, W118), an
+/// offline registry (nothing listens on port 9), and a spec whose diagnostics
+/// depend on the extensions (gsd/W103: a phase with one success criterion).
 const CONFIG: &str = r#"{
   "name": "p",
   "version": "0.1.0",
   "spec_root": "spec",
-  "extensions": ["@specforge/software", "@specforge/product"],
+  "extensions": ["@specforge/checks", "@gsd/core"],
   "registries": [
     { "alias": "offline", "url": "http://127.0.0.1:9", "default_registry": true }
   ],
   "providers": [
-    { "scheme": "file", "alias": "junit", "extension": "@specforge/testing" }
+    { "scheme": "file", "alias": "junit", "extension": "@specforge/checks" }
   ]
 }
 "#;
 
-const SPEC: &str = "feature alpha \"Alpha\" {\n  problem \"Users need alpha\"\n}\n\nbehavior a \"A\" {\n  features [alpha]\n}\n";
+const SPEC: &str = "requirement ALPHA-01 \"Alpha\" {\n  text \"Users need alpha\"\n  category \"c\"\n  tier v1\n}\n\n\
+milestone v1.0 \"One\" {\n}\n\n\
+phase 01 \"Alpha\" {\n  milestone v1.0\n  slug \"alpha\"\n  goal \"Alpha works\"\n  requirements [ALPHA-01]\n  success_criteria [\"Alpha starts\"]\n}\n";
 
 /// The subdirectory every row runs from the second time.
 const SUBDIR: &str = "spec/docs";
@@ -107,7 +110,11 @@ const ROWS: &[Row] = &[
     row("schema", &["schema"], Kind::Read),
     row("model", &["model", "--format", "json"], Kind::Read),
     row("outline", &["outline", "--format", "json"], Kind::Read),
-    row("query", &["query", "alpha", "--format", "json"], Kind::Read),
+    row(
+        "query",
+        &["query", "ALPHA-01", "--format", "json"],
+        Kind::Read,
+    ),
     row("trace", &["trace", "--format", "json"], Kind::Read),
     row("explore", &["explore", "--format", "json"], Kind::Read),
     row("review", &["review", "--format", "json"], Kind::Read),
@@ -144,12 +151,12 @@ const ROWS: &[Row] = &[
         "new",
         &[
             "new",
-            "feature",
-            "beta",
+            "requirement",
+            "BETA-01",
             "Beta",
             "--in",
             "a.spec",
-            "--problem",
+            "--text",
             "Users need beta",
             "--dry-run",
             "--format",
@@ -161,8 +168,8 @@ const ROWS: &[Row] = &[
         "set",
         &[
             "set",
-            "alpha",
-            "problem",
+            "ALPHA-01",
+            "text",
             "Users need alpha now",
             "--dry-run",
             "--format",
@@ -171,7 +178,11 @@ const ROWS: &[Row] = &[
         Kind::Read,
     ),
     row("search", &["search", "foo", "--format", "json"], Kind::Read),
-    row("refs", &["refs", "alpha", "--format", "json"], Kind::Read),
+    row(
+        "refs",
+        &["refs", "ALPHA-01", "--format", "json"],
+        Kind::Read,
+    ),
     row("diff", &["diff", "--format", "json"], Kind::Read),
     row(
         "extensions search",
@@ -180,12 +191,12 @@ const ROWS: &[Row] = &[
     ),
     row(
         "add",
-        &["add", "@specforge/governance", "--format", "json"],
+        &["add", "@code/core", "--format", "json"],
         Kind::Writes,
     ),
     row(
         "remove",
-        &["remove", "@specforge/product", "--format", "json"],
+        &["remove", "@gsd/core", "--format", "json"],
         Kind::Writes,
     ),
     Row {
@@ -215,8 +226,8 @@ const ROWS: &[Row] = &[
     ),
     row("watch", &["watch", "--format", "json"], Kind::Watch),
     row(
-        "product features",
-        &["product", "features", "--format", "json"],
+        "gsd stats",
+        &["gsd", "stats", "--format", "json"],
         Kind::Extension,
     ),
 ];
@@ -403,6 +414,27 @@ fn every_command_from_a_subdirectory_acts_on_its_project() {
 #[specforge_test(requirement = "FEATURE-106")]
 fn an_extension_command_from_a_subdirectory_is_routed_over_its_project() {
     assert_rows(&[Kind::Extension]);
+    let row = ROWS.iter().find(|row| row.name == "gsd stats").unwrap();
+    let (_, _, from_subdir) = compare(row);
+    assert_eq!(from_subdir.exit, Some(0), "{from_subdir:?}");
+    let stats: serde_json::Value = serde_json::from_str(&from_subdir.stdout).unwrap();
+    assert_eq!(stats["requirements_total"], 1, "{stats}");
+}
+
+/// `gsd stats` for the project `path` names, run from a directory in no project.
+fn stats_at(path: &Path) -> serde_json::Value {
+    let nowhere = TestProject::new().without_config();
+    let args = [
+        "gsd",
+        "stats",
+        "--path",
+        path.to_str().unwrap(),
+        "--format",
+        "json",
+    ];
+    let out = Cli::on(&nowhere).bare(&args);
+    assert_eq!(out.code, 0, "{}{}", out.stdout, out.stderr);
+    serde_json::from_str(&out.stdout).unwrap()
 }
 
 #[specforge_test(requirement = "FEATURE-106")]
@@ -418,7 +450,7 @@ fn a_command_given_a_missing_path_refuses_it_as_file_not_found() {
         (&["stats", "--path", "nope", "--format", "json"][..], 2),
         (&["export", "--path", "nope", "--format", "json"][..], 1),
         (&["watch", "--path", "nope", "--format", "json"][..], 1),
-        (&["product", "features", "--path", "nope"][..], 1),
+        (&["gsd", "stats", "--path", "nope"][..], 1),
     ] {
         let out = Cli::on(&dir).bare(args);
         let (stdout, stderr) = (&out.stdout, &out.stderr);
@@ -427,12 +459,22 @@ fn a_command_given_a_missing_path_refuses_it_as_file_not_found() {
         assert!(shown.contains("file_not_found"), "{args:?}: {shown}");
         assert!(shown.contains("path not found: nope"), "{args:?}: {shown}");
     }
+    let found = project();
+    assert_eq!(
+        stats_at(&found.root().join(SUBDIR))["requirements_total"],
+        1
+    );
 }
 
 #[specforge_test(requirement = "FEATURE-106")]
 fn an_extension_command_given_a_missing_path_writes_one_error_object() {
+    let found = project();
+    assert_eq!(
+        stats_at(&found.root().join(SUBDIR))["requirements_total"],
+        1
+    );
     let dir = TestProject::new().without_config();
-    let out = Cli::on(&dir).bare(&["product", "features", "--path", "nope", "--format", "json"]);
+    let out = Cli::on(&dir).bare(&["gsd", "stats", "--path", "nope", "--format", "json"]);
     assert_eq!(out.code, 1, "{}{}", out.stdout, out.stderr);
     assert!(
         out.stdout.is_empty(),
@@ -469,15 +511,18 @@ fn a_file_path_names_the_project_it_is_in() {
 #[specforge_test(requirement = "FEATURE-106")]
 fn a_file_in_a_nested_project_is_checked_by_its_own_project_alone() {
     let tmp = TestProject::new()
-        .raw_config(r#"{"extensions":["@specforge/product"]}"#)
-        .file("a.spec", "feature f \"F\" {\n  problem \"p\"\n}\n")
+        .raw_config(r#"{"extensions":["@specforge/checks","@gsd/core"]}"#)
+        .file(
+            "a.spec",
+            "requirement R-01 \"R\" {\n  category \"c\"\n  tier v1\n}\n",
+        )
         .file(
             "sub/specforge.json",
-            r#"{"extensions":["@specforge/software"]}"#,
+            r#"{"extensions":["@specforge/checks","@gsd/core"]}"#,
         )
         .file(
             "sub/b.spec",
-            "behavior bb_x \"B\" {\n  contract \"MUST b\"\n}\n",
+            "milestone v1.0 \"One\" {\n}\n\nphase 01 \"B\" {\n  milestone v1.0\n  slug \"b\"\n  goal \"B works\"\n  success_criteria [\"B starts\"]\n}\n",
         );
     let root = tmp.root();
     let check = |cwd: &Path, args: &[&str]| {
@@ -504,6 +549,10 @@ fn a_file_in_a_nested_project_is_checked_by_its_own_project_alone() {
     let (code, outer) = check(root, &[]);
     assert_eq!(code, Some(1), "{outer}");
     assert!(
+        entries(&outer).contains(&("E006".to_string(), "a.spec".to_string())),
+        "{outer}"
+    );
+    assert!(
         entries(&outer)
             .iter()
             .all(|(_, file)| !file.starts_with("sub/")),
@@ -514,7 +563,10 @@ fn a_file_in_a_nested_project_is_checked_by_its_own_project_alone() {
         assert_eq!(code, Some(0), "{target}: {inner}");
         assert_eq!(
             entries(&inner),
-            vec![("W006".to_string(), "b.spec".to_string())],
+            vec![
+                ("gsd/W103".to_string(), "b.spec".to_string()),
+                ("I204".to_string(), String::new())
+            ],
             "{target}"
         );
     }

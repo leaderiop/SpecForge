@@ -9,7 +9,7 @@ fn an_extensions_text_reaches_the_terminal_printable() {
     // Same-length patches of greet's help text and of its rule and pass message text.
     let project = TestProject::new()
         .config(|c| c["name"] = "p".into())
-        .enabling(&["@specforge/software"])
+        .enabling(&["@code/core"])
         .file("main.spec", "greeting hello \"Hello\" {\n  style loud\n}\n");
     project.write(
         "greet.wasm",
