@@ -479,4 +479,39 @@ mod tests {
             "{twice}"
         );
     }
+
+    #[specforge_test_macros::test(requirement = "FEATURE-131")]
+    fn each_verify_is_read_with_the_new_kinds_verify_kinds() {
+        let cmd = command(Some(("check", &[])));
+        let matches = cmd
+            .try_get_matches_from([
+                "new",
+                "check",
+                "c1",
+                "C",
+                "--in",
+                "c.spec",
+                "--verify",
+                "unit:twice is once",
+                "--verify",
+                "note: it is undoable",
+            ])
+            .unwrap();
+        let Edit::Create { verify, .. } =
+            edit("check", &[], &["unit".to_string()], &matches).unwrap()
+        else {
+            panic!("new creates");
+        };
+        let obligation = |kind: Option<&str>, text: &str| Obligation {
+            kind: kind.map(String::from),
+            text: text.to_string(),
+        };
+        assert_eq!(
+            verify,
+            [
+                obligation(Some("unit"), "twice is once"),
+                obligation(None, "note: it is undoable"),
+            ]
+        );
+    }
 }

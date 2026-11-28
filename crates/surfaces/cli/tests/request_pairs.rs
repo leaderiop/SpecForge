@@ -359,6 +359,43 @@ const PAIRS: &[Pair] = &[
         arguments: || json!({"dry_run": true, "edits": [{"op": "unlink", "entity_id": "v1.0/02", "field": "requirements", "target": "rule_one"}]}),
     },
     Pair {
+        label: "edit_link_verify",
+        project: edit_project,
+        cli: &[
+            "link",
+            "v1.0/02",
+            "--verify",
+            "unit:delta handles errors",
+            "--dry-run",
+            "--path",
+            "{root}",
+            "--format",
+            "json",
+        ],
+        exit: 0,
+        tool: "specforge.edit",
+        // A phase accepts no verify kind, so `unit:` is part of the text (ADR 0237).
+        arguments: || json!({"dry_run": true, "edits": [{"op": "add_verify", "entity_id": "v1.0/02", "text": "unit:delta handles errors"}]}),
+    },
+    Pair {
+        label: "edit_unlink_verify",
+        project: edit_project,
+        cli: &[
+            "unlink",
+            "v1.0/02",
+            "--verify",
+            "delta works",
+            "--dry-run",
+            "--path",
+            "{root}",
+            "--format",
+            "json",
+        ],
+        exit: 0,
+        tool: "specforge.edit",
+        arguments: || json!({"dry_run": true, "edits": [{"op": "remove_verify", "entity_id": "v1.0/02", "text": "delta works"}]}),
+    },
+    Pair {
         label: "edit_delete",
         project: edit_project,
         cli: &[
@@ -458,11 +495,12 @@ const PAIRS: &[Pair] = &[
     },
 ];
 
-/// `rv1` with a phase that has a mode and a requirement link, and the requirements.
+/// `rv1` with a phase that has a mode, a requirement link and a verify line (W158: a phase accepts none), and the
+/// requirements.
 fn edit_project() -> TestProject {
     rv1().file(
         "spec/more.spec",
-        "phase 02 \"Delta\" {\n  milestone        v1.0\n  slug             \"delta\"\n  goal             \"Delta is done\"\n  mode             standard\n  requirements     [rule_one]\n  success_criteria [\"Delta works\", \"Delta is shipped\"]\n}\n\nrequirement rule_one \"Rule One\" {\n  text     \"One MUST hold\"\n  category \"Core\"\n  tier     v2\n}\n\nrequirement rule_two \"Rule Two\" {\n  text     \"Two MUST hold\"\n  category \"Core\"\n  tier     v2\n}\n",
+        "phase 02 \"Delta\" {\n  milestone        v1.0\n  slug             \"delta\"\n  goal             \"Delta is done\"\n  mode             standard\n  requirements     [rule_one]\n  success_criteria [\"Delta works\", \"Delta is shipped\"]\n  verify           \"delta works\"\n}\n\nrequirement rule_one \"Rule One\" {\n  text     \"One MUST hold\"\n  category \"Core\"\n  tier     v2\n}\n\nrequirement rule_two \"Rule Two\" {\n  text     \"Two MUST hold\"\n  category \"Core\"\n  tier     v2\n}\n",
     )
 }
 
@@ -660,6 +698,8 @@ fn every_edit_verb_is_one_request_on_both_surfaces() {
         "edit_unset",
         "edit_link",
         "edit_unlink",
+        "edit_link_verify",
+        "edit_unlink_verify",
         "edit_delete",
         "edit_delete_unlinking",
     ] {

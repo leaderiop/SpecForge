@@ -378,3 +378,37 @@ impl DeleteArgs {
 
 #[cfg(test)]
 mod human;
+
+#[cfg(test)]
+mod tests {
+    use super::LinkArgs;
+    use clap::Parser;
+
+    #[derive(Parser)]
+    struct Line {
+        #[command(flatten)]
+        args: LinkArgs,
+    }
+
+    fn parsed(words: &[&str]) -> Result<LinkArgs, clap::Error> {
+        Line::try_parse_from(std::iter::once("link").chain(words.iter().copied())).map(|l| l.args)
+    }
+
+    #[specforge_test_macros::test(requirement = "FEATURE-131")]
+    fn a_verify_text_excludes_a_field_and_a_target() {
+        let verify = parsed(&["e", "--verify", "unit:works"]).expect("--verify alone parses");
+        assert_eq!(verify.verify.as_deref(), Some("unit:works"));
+        assert!(verify.field.is_none() && verify.target.is_none());
+        for words in [
+            &["e", "f", "t", "--verify", "x"][..],
+            &["e", "f", "--verify", "x"],
+            &["e", "f"],
+            &["e"],
+        ] {
+            let refused = parsed(words)
+                .err()
+                .unwrap_or_else(|| panic!("{words:?} parsed"));
+            assert_eq!(refused.exit_code(), 2, "{words:?}: {refused}");
+        }
+    }
+}
