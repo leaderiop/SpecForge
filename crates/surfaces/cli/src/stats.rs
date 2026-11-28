@@ -94,4 +94,29 @@ mod tests {
         );
         assert_eq!(capture.stderr(), "");
     }
+
+    /// No surviving builtin declares a testable kind, so the share of
+    /// testable entities that declare an obligation is rendered from a value.
+    #[specforge_test_macros::test(requirement = "FEATURE-025")]
+    fn the_human_report_says_the_declared_share_of_the_testable_entities() {
+        let (terminal, capture) = Terminal::captured("", Facts::PIPED);
+        let stats = Stats {
+            entity_count: 3,
+            entity_counts: Vec::new(),
+            edge_count: 0,
+            unconnected_count: 3,
+            testable_count: 2,
+            declared_count: 1,
+            declared_pct: 50.0,
+            diagnostic_summary: specforge_common::Counts::default(),
+        };
+
+        print_human(&stats, &terminal);
+
+        assert!(
+            capture.stdout().contains("\nDeclared: 50% of 2 testable\n"),
+            "{}",
+            capture.stdout()
+        );
+    }
 }
