@@ -15,8 +15,8 @@ use crate::tool_errors::mcp_error;
 fn previews() -> Vec<(&'static str, Value, Value)> {
     let retitle = json!([{"op": "retitle", "entity_id": "a", "title": "A"}]);
     let rename = json!({"entity_id": "a", "new_name": "b"});
-    let product = json!({"specifiers": ["@specforge/product"]});
-    let remove = json!({"name": "@specforge/product"});
+    let cargo = json!({"specifiers": ["@rust/cargo"]});
+    let remove = json!({"name": "@rust/cargo"});
     let with_dry_run = |mut arguments: Value| {
         arguments["dry_run"] = json!(true);
         arguments
@@ -36,8 +36,8 @@ fn previews() -> Vec<(&'static str, Value, Value)> {
         ),
         (
             "specforge.add_extension",
-            with_dry_run(product.clone()),
-            product,
+            with_dry_run(cargo.clone()),
+            cargo,
         ),
         (
             "specforge.remove_extension",

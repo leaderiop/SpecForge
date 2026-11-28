@@ -183,22 +183,22 @@ fn templated_resources_are_resource_templates() {
     }
 }
 
-/// A 2025-06-18 server over a throwaway project with the software and
-/// testing extensions, holding behavior `alpha`, feature `beta`, a Rust
-/// source file and an inference manifest.
+/// A 2025-06-18 server over a throwaway project with `@gsd/core` and its
+/// required peer, holding requirement `ALPHA-01`, a Rust source file and an
+/// inference manifest.
 fn structured_server() -> (McpServer, tempfile::TempDir) {
     let dir = tempfile::TempDir::new().unwrap();
     let root = dir.path();
     std::fs::write(
         root.join("specforge.json"),
         json!({"name": "t", "version": "0.1.0",
-            "extensions": ["@specforge/software", "@specforge/testing"]})
+            "extensions": ["@specforge/checks", "@gsd/core"]})
         .to_string(),
     )
     .unwrap();
     std::fs::write(
         root.join("test.spec"),
-        "behavior alpha \"Alpha\" {\n  category command\n  contract \"MUST work\"\n  features [beta]\n  verify unit \"works\"\n}\n\nfeature beta \"Beta\" {\n  problem \"Users need it\"\n}\n",
+        "requirement ALPHA-01 \"Alpha\" {\n  text \"Users need alpha\"\n  category \"c\"\n  tier v2\n}\n",
     )
     .unwrap();
     std::fs::create_dir_all(root.join("src")).unwrap();
@@ -260,9 +260,8 @@ fn structured_results_conform_to_each_tool_output_schema() {
     let violations = specforge_common::shape::violations(tool.output_schema().unwrap(), &inputs);
     assert!(violations.is_empty(), "{violations:#?}");
     conforming.insert("specforge.verdict_inputs");
-    // `specforge.settings_set` writes only to an extension that declares settings, which this fixture has none of:
-    // a real result, from a project whose in-process extension declares them (a set, then an unset), is held to the
-    // schema instead.
+    // The fixture only previews an unset of `specforge.settings_set`: a real write, from a project whose in-process
+    // extension declares settings (a set, then an unset), is held to the schema as well.
     let runtime = std::sync::Arc::new(
         specforge_wasm::testing::InProcessRuntime::new()
             .with(specforge_project::testing::settings_extension),

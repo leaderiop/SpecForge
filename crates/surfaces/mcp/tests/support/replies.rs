@@ -7,16 +7,23 @@ use tempfile::TempDir;
 
 use super::{Serve, Served, TestProject, call_tool};
 
-/// A project holding `alpha`, `beta`, an untitled entity that refers to a
-/// ghost, a Rust source file and an inference manifest, served with the
-/// builtin components.
+/// The manifest's extensions: `@gsd/core` with its required peer.
+const GSD: &[&str] = &["@specforge/checks", "@gsd/core"];
+
+/// Requirement `ALPHA-01`, which phase `v1.0/01` lists, and the untitled phase `v1.0/02`, which lists the missing
+/// `ALPHA-02` (E003, its fix replaces it with `ALPHA-01`).
+const TEXT: &str = "requirement ALPHA-01 \"Alpha\" {\n  text \"Users need alpha\"\n  category \"c\"\n  tier v1\n}\n\n\
+milestone v1.0 \"One\" {\n}\n\n\
+phase 01 \"Beta\" {\n  milestone v1.0\n  slug \"beta\"\n  goal \"Beta works\"\n  requirements [ALPHA-01]\n  \
+success_criteria [\"Beta starts\", \"Beta stops\"]\n}\n\n\
+phase 02 {\n  milestone v1.0\n  slug \"ghost\"\n  goal \"Ghost works\"\n  requirements [ALPHA-02]\n  \
+success_criteria [\"Ghost starts\", \"Ghost stops\"]\n}\n";
+
+/// A project holding [`TEXT`], a Rust source file and an inference manifest, served with the builtin components.
 pub fn reading() -> Served {
     TestProject::new()
-        .enabling(&["@specforge/software", "@specforge/testing"])
-        .file(
-            "test.spec",
-            "behavior alpha \"Alpha\" {\n  category command\n  contract \"MUST work\"\n  features [beta]\n  verify unit \"works\"\n}\n\nfeature beta \"Beta\" {\n  problem \"Users need it\"\n}\n\nbehavior untitled_one {\n  category command\n  refines [ghost_ref]\n}\n",
-        )
+        .enabling(GSD)
+        .file("test.spec", TEXT)
         .file("src/lib.rs", "pub fn f() {}\n")
         .file(
             "specforge-infer.json",
@@ -30,55 +37,56 @@ pub fn writing() -> Served {
     let served = reading();
     served.write(
         "misformatted.spec",
-        "behavior gamma \"Gamma\" {\n      contract    \"The system MUST work\"\n}\n",
+        "requirement GAMMA-01 \"Gamma\" {\n      text    \"The system MUST work\"\n  category \"c\"\n  tier v2\n}\n",
     );
     served
 }
 
-/// A project `@specforge/cargo-test` collects from, with the report an
-/// earlier `cargo test` wrote.
+/// A project `@rust/test` collects from with its real peers, with the JUnit report its last run left.
 pub fn collected() -> TempDir {
     TestProject::new()
         .enabling(&[
-            "@specforge/software",
-            "@specforge/testing",
-            "@specforge/cargo-test",
+            "@specforge/checks",
+            "@gsd/core",
+            "@code/core",
+            "@rust/cargo",
+            "@rust/source",
+            "@rust/test",
         ])
         .file(
             "app.spec",
-            "behavior alpha \"Alpha\" {\n  verify unit \"works\"\n}\n",
+            "requirement ALPHA-01 \"Alpha\" {\n  text \"Users need alpha\"\n  category \"c\"\n  tier v2\n}\n",
         )
         .file("Cargo.toml", "")
         .file(
-            "target/specforge/t.json",
-            json!({"entries": [{"entity_id": "alpha", "test_name": "works", "status": "passed"}]})
-                .to_string(),
+            ".specforge/reports/rust-test.xml",
+            r#"<testsuites><testsuite name="demo" tests="1"><testcase name="tests::works" classname="demo"/></testsuite></testsuites>"#,
         )
         .into_dir()
 }
 
 /// Every read of a core tool, as (tool, arguments as JSON text).
 pub const READS: &[(&str, &str)] = &[
-    ("specforge.query", r#"{"entity_id":"alpha"}"#),
+    ("specforge.query", r#"{"entity_id":"ALPHA-01"}"#),
     (
         "specforge.query",
-        r#"{"entity_id":"alpha","format":"brief"}"#,
+        r#"{"entity_id":"ALPHA-01","format":"brief"}"#,
     ),
     (
         "specforge.query",
-        r#"{"entity_id":"alpha","format":"context"}"#,
+        r#"{"entity_id":"ALPHA-01","format":"context"}"#,
     ),
     (
         "specforge.query",
-        r#"{"entity_id":"alpha","include_coverage":true}"#,
+        r#"{"entity_id":"ALPHA-01","include_coverage":true}"#,
     ),
     ("specforge.validate", "{}"),
     ("specforge.analyze", "{}"),
     ("specforge.export", r#"{"format":"brief"}"#),
-    ("specforge.trace", r#"{"entity_id":"alpha"}"#),
+    ("specforge.trace", r#"{"entity_id":"ALPHA-01"}"#),
     (
         "specforge.trace",
-        r#"{"plan":{"plan_id":"p","entries":[{"entity_id":"alpha","action":"implement"},{"entity_id":"nope","action":"implement"}]}}"#,
+        r#"{"plan":{"plan_id":"p","entries":[{"entity_id":"ALPHA-01","action":"implement"},{"entity_id":"nope","action":"implement"}]}}"#,
     ),
     ("specforge.search", r#"{"query":"a"}"#),
     ("specforge.search", r#"{"query":""}"#),
@@ -90,12 +98,12 @@ pub const READS: &[(&str, &str)] = &[
     ("specforge.coverage", "{}"),
     ("specforge.stats", "{}"),
     ("specforge.list", "{}"),
-    ("specforge.inspect", r#"{"entity_id":"alpha"}"#),
-    ("specforge.inspect", r#"{"entity_id":"untitled_one"}"#),
-    ("specforge.find_definition", r#"{"entity_id":"alpha"}"#),
+    ("specforge.inspect", r#"{"entity_id":"ALPHA-01"}"#),
+    ("specforge.inspect", r#"{"entity_id":"v1.0/02"}"#),
+    ("specforge.find_definition", r#"{"entity_id":"ALPHA-01"}"#),
     (
         "specforge.find_references",
-        r#"{"entity_id":"alpha","direction":"both","include_declaration":true}"#,
+        r#"{"entity_id":"ALPHA-01","direction":"both","include_declaration":true}"#,
     ),
     ("specforge.outline", r#"{"file":"test.spec"}"#),
     ("specforge.suggest_fixes", "{}"),
@@ -106,7 +114,10 @@ pub const READS: &[(&str, &str)] = &[
     ("specforge.render", r#"{"format":"brief"}"#),
     ("specforge.infer_progress", "{}"),
     ("specforge.infer_gaps", "{}"),
-    ("specforge.find_implementation", r#"{"entity_id":"alpha"}"#),
+    (
+        "specforge.find_implementation",
+        r#"{"entity_id":"ALPHA-01"}"#,
+    ),
     ("specforge.prompt", r#"{"name":"review"}"#),
     (
         "specforge.find_spec_for_source",
@@ -123,39 +134,39 @@ pub const WRITES: &[(&str, &str)] = &[
     ("specforge.format", "{}"),
     (
         "specforge.rename",
-        r#"{"entity_id":"alpha","new_name":"gamma2","dry_run":true}"#,
+        r#"{"entity_id":"ALPHA-01","new_name":"GAMMA-02","dry_run":true}"#,
     ),
     (
         "specforge.rename",
-        r#"{"entity_id":"alpha","new_name":"gamma2"}"#,
+        r#"{"entity_id":"ALPHA-01","new_name":"GAMMA-02"}"#,
     ),
     (
         "specforge.edit",
-        r#"{"edits":[{"op":"set","entity_id":"alpha","field":"contract","value":"The system MUST work"}],"dry_run":true}"#,
+        r#"{"edits":[{"op":"set","entity_id":"ALPHA-01","field":"text","value":"The system MUST work"}],"dry_run":true}"#,
     ),
     (
         "specforge.edit",
-        r#"{"edits":[{"op":"set","entity_id":"alpha","field":"contract","value":"The system MUST work"}]}"#,
+        r#"{"edits":[{"op":"set","entity_id":"ALPHA-01","field":"text","value":"The system MUST work"}]}"#,
     ),
     ("specforge.init", r#"{"path":"<elsewhere>/new"}"#),
     (
         "specforge.add_extension",
-        r#"{"specifiers":["@specforge/product"],"dry_run":true}"#,
+        r#"{"specifiers":["@rust/cargo"],"dry_run":true}"#,
     ),
     (
         "specforge.add_extension",
-        r#"{"specifiers":["@specforge/governance"]}"#,
+        r#"{"specifiers":["@code/core"]}"#,
     ),
     ("specforge.add_extension", r#"{"specifiers":["<greet>"]}"#),
     ("specforge.add_extension", r#"{"specifiers":["<greet>"]}"#),
     (
         "specforge.remove_extension",
-        r#"{"name":"@specforge/testing","dry_run":true}"#,
+        r#"{"name":"@gsd/core","dry_run":true}"#,
     ),
     ("specforge.migrate", r#"{"dry_run":true}"#),
     (
         "specforge.settings_set",
-        r#"{"extension":"@specforge/software","name":"x","unset":true,"dry_run":true}"#,
+        r#"{"extension":"@specforge/checks","name":"families.files","unset":true,"dry_run":true}"#,
     ),
     (
         "specforge.infer_session",
