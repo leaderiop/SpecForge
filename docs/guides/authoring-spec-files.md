@@ -847,8 +847,6 @@ You can now author and validate real specs. To go from competent to expert:
 - **[spec-writing-flow.md](../spec-writing-flow.md)** — the phased authoring flow in depth.
 - **[Quick Reference](../quick-reference.md)** & **[Entity Model](../entity-model.md)** —
   the full field/edge/diagnostic reference of record.
-- The per-kind **skills** under `.claude/skills/specforge-*-dsl/` carry the deepest
-  field-by-field guidance for each builtin kind.
 
 And the commands you'll lean on as you author:
 
