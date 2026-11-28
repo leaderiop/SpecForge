@@ -1,27 +1,23 @@
 # Extension Inventory
 
 What you get from this page: the catalogue of the extensions that ship with SpecForge, and exactly what each one
-declares. They are a **starter set**: examples of what extensions do, aimed at software and product work. None of
-them is part of the core, a project loads only the ones it lists in `specforge.json`, and your own extensions use
-the same SDK ([extension model](extension-model.md)). One more builtin ships beside the starter set: `@gsd/core`, the
-GSD spec framework, vendored from `gsd/core` (its own catalogue is [gsd/core/README.md](../gsd/core/README.md)); the
-counts and tables below are the starter set's.
+declares. They are the GSD spec framework (`@gsd/core`, with `@gsd/import`), the code-fact base `@code/core` with its
+Rust and JavaScript packs, and `@specforge/checks`, the generic value checkers. None of them is part of the core, a
+project loads only the ones it lists in `specforge.json`, and your own extensions use the same SDK
+([extension model](extension-model.md)).
 
-Together the four vocabulary builtins declare 22 entity kinds and 56 edge types. Four more declare no kinds:
-`@specforge/testing` and the runner extensions `@specforge/cargo-test`, `@specforge/vitest` and
-`@javascript/node-test` handle test obligations and results ([ADR 0002](adr/0002-test-runner-extensions.md)).
-`@code/core`, the first builtin of a family
-(ADR 0328), declares the four collector-written kinds of code facts, tests and their runs, items and packages
-([ADR 0329](adr/0329-code-core-holds-test-facts-and-their-ids.md), [ADR 0347](adr/0347-item-and-package-facts-and-ids-a-scip-symbol-maps-into.md)), and
-`@javascript/node-test` collects them from `node --test`; the Rust packs `@rust/cargo`, `@rust/source` and `@rust/test`
-collect a Rust project's packages, items and nextest tests ([ADR 0348](adr/0348-a-collector-declares-a-config-file-and-the-rust-packs.md)), and
-`@javascript/source` a JavaScript project's packages and items. `@specforge/checks` declares the generic value
-checkers, which any field's `checks` can name ([ADR 0338](adr/0338-one-foundation-extension-holds-the-generic-value-checkers.md)),
-and one collector-written kind, `check_outcome`, which its `checks` collector publishes when named or under
-`checks.publish`.
+`@gsd/core` declares every kind an author writes, and the edges between them. `@code/core`, the first builtin of a
+family (ADR 0328), declares the collector-written kinds of code facts: tests and their runs, items, packages and the
+report kinds ([ADR 0329](adr/0329-code-core-holds-test-facts-and-their-ids.md),
+[ADR 0347](adr/0347-item-and-package-facts-and-ids-a-scip-symbol-maps-into.md)). The language packs declare no kinds:
+each collects facts of `@code/core`'s kinds from a Rust or JavaScript project
+([ADR 0348](adr/0348-a-collector-declares-a-config-file-and-the-rust-packs.md)). `@specforge/checks` declares the
+generic value checkers, which any field's `checks` can name
+([ADR 0338](adr/0338-one-foundation-extension-holds-the-generic-value-checkers.md)), and one collector-written kind,
+`check_outcome`, which its `checks` collector publishes when named or under `checks.publish`.
 
-The counts and lists on this page are read from the builtins' pinned declarations
-(`crates/runtime/component/tests/declarations/`); tests hold the kind count and the edge tables to them.
+The counts on this page are read from the builtins' pinned declarations
+(`crates/runtime/component/tests/declarations/`); a test holds the At a glance table to them, one row per builtin.
 
 ## At a glance
 
@@ -60,16 +56,54 @@ must be in the declared version range.
 | `@gsd/*` (the GSD spec framework modelled as extensions) | `@gsd/core` and `@gsd/import` are vendored builtins and `@gsd/security` is built from `gsd/`; the rest are not started ([gsd/README.md](../gsd/README.md)) |
 | BMAD, OpenSpec, SpecKit | Not started |
 
+## @gsd/core
+
+The GSD spec framework, vendored from `gsd/core`: project, requirements, milestones, phases, plans, tasks, decisions,
+research, execution, verification, UAT and validation, with GSD's checks as rules and its commands, agents, prompts
+and hooks as contributions. Its catalogue, kind by kind, is [gsd/core/README.md](../gsd/core/README.md), and the
+[entity model](entity-model.md) shows a project written with it. It requires `@specforge/checks`, which
+`specforge init --extensions @gsd/core` adds beside it, and takes `@code/core` as an optional peer: loaded, a
+requirement's computed values read the collected commits and tests, and a `[gsd:<id>]` tag in a test's name names the
+entity the test proves.
+
+## @gsd/import
+
+`@gsd/import` imports a GSD project: it reads the project's `.planning/` folder once into one edit plan that writes
+`spec/gsd/`. It declares no kinds, requires `@gsd/core` and takes `@gsd/security` as an optional peer.
+
 ## Language packs
 
-Each pack declares one collector and no kinds: the files that select it, the command `specforge collect` runs (after
-you approve it, or with `--yes`), where the report lands, and a pure mapping from the report into `@code/core` facts.
-The two test runners below map a run to `test` and `test_run` facts.
+Each pack declares no kinds and one collector per report it reads: the files that select it, the command
+`specforge collect` runs (after you approve it, or with `--yes`), where the report lands, and a pure mapping from the
+report into `@code/core` facts.
 
-| Extension | Detected by | How a test names its entity |
-|-----------|-------------|-----------------------------|
-| `@javascript/node-test` | `package.json` | the entity cites the test: `js:<package>/<file>#<test>` in a `proof` field ([guide](guides/node-test-facts.md)) |
-| `@rust/test` | `Cargo.toml` | the entity cites the test: `rust:<binary id>#<test path>`; a `#[specforge_test(behavior = "...")]` puts the entity in the test's `names` ([guide](guides/rust-facts.md)) |
+| Pack | Runs or reads | Writes |
+|------|---------------|--------|
+| `@rust/cargo` | every `Cargo.toml`, with cargo's own manifest model; runs nothing | `package` |
+| `@rust/source` | each cargo target's module tree, with the host's parser | `item` |
+| `@rust/test` | `cargo-nextest` and its JUnit report | `test`, `test_run` |
+| `@rust/coverage` | `cargo llvm-cov` and its LCOV report | `coverage` |
+| `@rust/lint` | `cargo clippy` and its JSON diagnostics | `static_finding` |
+| `@rust/deps` | `cargo-cyclonedx` (a CycloneDX BOM) and `osv-scanner` | `dependency`, `vulnerability` |
+| `@rust/api` | `cargo public-api` | `api_item` |
+| `@rust/proof` | Kani; each proof harness is a test | `test`, `test_run` |
+| `@javascript/source` | every `package.json` and the source files its package owns, with the host's parser; runs nothing | `package`, `item` |
+| `@javascript/node-test` | `node --test` and its JUnit report | `test`, `test_run` |
+| `@javascript/vitest` | vitest | `test`, `test_run` |
+| `@javascript/jest` | jest with jest-junit | `test`, `test_run` |
+| `@javascript/playwright` | Playwright | `test`, `test_run` |
+| `@javascript/coverage` | c8 around `npm test`, and its LCOV report | `coverage` |
+| `@javascript/lint` | ESLint with its SARIF formatter | `static_finding` |
+| `@javascript/deps` | `cyclonedx-npm` and `osv-scanner` | `dependency`, `vulnerability` |
+| `@javascript/api` | api-extractor | `api_item` |
+
+The report packs read a standard report (LCOV, SARIF, CycloneDX, OSV, an API snapshot) through the reader libraries
+the `@code/core` section names. A test names the entity it proves:
+
+| Pack | Detected by | How a test names its entity |
+|------|-------------|-----------------------------|
+| `@javascript/node-test` | `package.json` | a `[gsd:<id>]` tag in the test's name ([guide](guides/node-test-facts.md)) |
+| `@rust/test` | `Cargo.toml` | `#[specforge_test(<kind> = "<id>")]` puts the entity in the test's `names` ([guide](guides/rust-facts.md)) |
 
 ## @code/core
 
