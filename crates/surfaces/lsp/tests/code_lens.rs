@@ -8,21 +8,32 @@ use specforge_lsp::ClientSupport;
 use specforge_project::testing::GSD_ROUTED_SPEC;
 use specforge_test_macros::test as spec;
 
-const TEXT: &str = r#"behavior login "Log \"in\" with {braces}" {
-  contract """
+/// Two requirements with verify statements (the first one's text holds a `verify` line of prose), the second's title
+/// on its own line, and a phase that lists the first.
+const TEXT: &str = r#"requirement AUTH-01 "Log \"in\" with {braces}" {
+  text """
 verify this line is prose, not an obligation
 """
+  category "Auth"
+  tier v1
   verify "rejects a bad password"
 }
-behavior logout
+requirement AUTH-02
   "Log out" {
+  text "t"
+  category "Auth"
+  tier v1
   verify "clears the session"
   verify "is idempotent"
 }
-behavior uses_login "Uses login" {
-  depends_on [login]
+phase 01 "Uses login" {
+  milestone v1.0
+  requirements [AUTH-01]
 }
 "#;
+
+/// The thread lens of a requirement no plan routes.
+const THREAD: &str = "thread: no plan \u{2192} no deliverable";
 
 /// The lens titles of each line, in answer order.
 fn titles_at(lenses: &[Value], line: u64) -> Vec<&str> {
@@ -37,7 +48,7 @@ fn titles_at(lenses: &[Value], line: u64) -> Vec<&str> {
 #[tokio::test]
 async fn a_lens_counts_what_the_compile_reads() {
     let (mut client, uri, _dir) =
-        Session::with_extensions(&["@specforge/software"], "a.spec", TEXT).await;
+        Session::with_extensions(&["@specforge/checks", "@gsd/core"], "a.spec", TEXT).await;
     let reply = client
         .request(
             "textDocument/codeLens",
@@ -49,15 +60,15 @@ async fn a_lens_counts_what_the_compile_reads() {
         .unwrap_or_else(|| panic!("{reply}"));
     assert_eq!(
         titles_at(lenses, 0),
-        ["1 reference", "1 verify statement"],
+        ["1 reference", "1 verify statement", THREAD],
         "{reply}"
     );
     assert_eq!(
-        titles_at(lenses, 6),
-        ["0 references", "2 verify statements"],
+        titles_at(lenses, 8),
+        ["0 references", "2 verify statements", THREAD],
         "{reply}"
     );
-    assert_eq!(titles_at(lenses, 11), ["0 references"], "{reply}");
+    assert_eq!(titles_at(lenses, 16), ["0 references"], "{reply}");
     let login = lenses
         .iter()
         .find(|l| l["command"]["title"] == "1 reference")
@@ -65,7 +76,7 @@ async fn a_lens_counts_what_the_compile_reads() {
     assert_eq!(login["command"]["command"], "specforge.findReferences");
     assert_eq!(
         login["command"]["arguments"],
-        json!([uri, {"line": 0, "character": 9}])
+        json!([uri, {"line": 0, "character": 12}])
     );
 }
 

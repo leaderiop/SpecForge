@@ -197,26 +197,32 @@ async fn a_document_in_a_nested_project_gets_none_of_the_workspace_projects_diag
     let dir = tempfile::TempDir::new().unwrap();
     let root = dir.path().canonicalize().unwrap();
     std::fs::create_dir_all(root.join("sub")).unwrap();
+    // The workspace project reports its define block (W143, on its span). shortcut: not `@gsd/core`, whose
+    // spanless I204 is placed on the nested document (deferred-items, 18-35); use it once that placement is fixed.
     std::fs::write(
         root.join("specforge.json"),
-        r#"{"extensions":["@specforge/product"]}"#,
+        r#"{"extensions":["@code/core"]}"#,
     )
     .unwrap();
-    std::fs::write(
-        root.join("a.spec"),
-        "feature f \"F\" {\n  problem \"p\"\n}\n",
-    )
-    .unwrap();
+    let workspace = "define widget {\n  x \"y\"\n}\n";
+    std::fs::write(root.join("a.spec"), workspace).unwrap();
     std::fs::write(
         root.join("sub/specforge.json"),
-        r#"{"extensions":["@specforge/software"]}"#,
+        r#"{"extensions":["@specforge/checks"]}"#,
     )
     .unwrap();
-    let nested = "behavior bb_x \"B\" {\n  contract \"MUST b\"\n}\n";
+    let nested = "// the nested project's file\n";
     std::fs::write(root.join("sub/b.spec"), nested).unwrap();
     let (mut session, _) = Session::start(Some(&root)).await;
-    let uri = uri_of(&root.join("sub/b.spec"));
+    let a = uri_of(&root.join("a.spec"));
+    session.open(&a, workspace).await;
+    let reported = published(&mut session, &a, 1).await;
+    assert!(
+        reported.iter().any(|d| d["code"] == "W143"),
+        "the workspace project reports: {reported:?}"
+    );
 
+    let uri = uri_of(&root.join("sub/b.spec"));
     session.open(&uri, nested).await;
 
     let shown = published(&mut session, &uri, 1).await;

@@ -1,29 +1,36 @@
-//! The LSP's code actions: what navigation's fixes are, applied to a
-//! document over the wire (the fixes themselves are tested in
-//! specforge-ops).
+//! The LSP's code actions: what navigation's fixes are, applied to a document (the fixes themselves are tested in
+//! specforge-ops). A verify stub is answered in process over a fake's testable kind; the rest go over the wire on
+//! `@gsd/core` texts.
 
+use crate::served::Served;
 use specforge_test_macros::test as spec;
+use tower_lsp::lsp_types::{Position, Range};
+
+/// `@gsd/core` and its required peer.
+const GSD: &[&str] = &["@specforge/checks", "@gsd/core"];
 
 #[spec(requirement = "FEATURE-008")]
 #[spec(requirement = "FEATURE-024")]
-#[tokio::test]
-async fn missing_verify_produces_stub() {
+fn missing_verify_produces_stub() {
     // `first` has no verify statement; `second` follows it in the file.
     let text = "behavior first \"First\" {\n  contract \"c\"\n}\n\n\
                 behavior second \"Second\" {\n  contract \"c\"\n  verify unit \"s\"\n}\n";
-    let (mut client, uri, _dir) = crate::session::Session::with_extensions(
-        &[
-            "@specforge/software",
-            "@specforge/governance",
-            "@specforge/testing",
-        ],
-        "flows.spec",
-        text,
-    )
-    .await;
-
-    let resp = client.code_action(&uri, 0, 0, 8, 0).await;
-    let actions = resp["result"].as_array().cloned().unwrap_or_default();
+    let served = Served::new(&[("flows.spec", text)])
+        .extension("@test/kinds", |c| {
+            c.kind("behavior", |k| {
+                k.testable(true).supports_verify(true);
+                k.field("contract", |f| {
+                    f.field_type(specforge_extension_sdk::prelude::FieldType::String);
+                });
+            });
+        })
+        .open(&["flows.spec"]);
+    let uri = served.uri("flows.spec").to_string();
+    let range = Range::new(Position::new(0, 0), Position::new(8, 0));
+    let actions =
+        specforge_lsp::answers::code_actions(&served.state(), &served.uri("flows.spec"), range);
+    let resp = serde_json::to_value(actions).unwrap();
+    let actions = resp.as_array().cloned().unwrap_or_default();
     let stub = actions
         .iter()
         .find(|a| a["title"] == "Add verify stub for first")
@@ -67,23 +74,16 @@ fn insert(text: &str, edit: &serde_json::Value) -> String {
     )
 }
 
-/// The actions offered at a range are those whose diagnostic or entity
-/// overlaps it: the reference's line offers its fixes and its entity's
-/// verify stub, another entity's line only that entity's.
+/// Phase `01` names milestone `v1.0` (line 1) and phase `02` milestone `v2.0` (line 8), neither of which exists.
+const TWO_DANGLING: &str = "phase 01 \"A\" {\n  milestone        v1.0\n  slug             \"a\"\n  goal             \"g\"\n  success_criteria [\"a\", \"b\"]\n}\n\n\
+                            phase 02 \"B\" {\n  milestone        v2.0\n  slug             \"b\"\n  goal             \"g\"\n  success_criteria [\"a\", \"b\"]\n}\n";
+
+/// The actions offered at a range are those whose diagnostic overlaps it: each reference's line offers its own stub,
+/// the line between the blocks none.
 #[tokio::test]
 async fn actions_are_those_overlapping_the_requested_range() {
-    let text = "behavior login \"Login\" {\n  contract \"c\"\n  invariants [sesion_limit]\n}\n\n\
-                behavior logout \"Logout\" {\n  contract \"c\"\n}\n";
-    let (mut client, uri, _dir) = crate::session::Session::with_extensions(
-        &[
-            "@specforge/software",
-            "@specforge/governance",
-            "@specforge/testing",
-        ],
-        "login.spec",
-        text,
-    )
-    .await;
+    let (mut client, uri, _dir) =
+        crate::session::Session::with_extensions(GSD, "phases.spec", TWO_DANGLING).await;
     let titles = |resp: &serde_json::Value| -> Vec<String> {
         let mut titles: Vec<String> = resp["result"]
             .as_array()
@@ -95,47 +95,39 @@ async fn actions_are_those_overlapping_the_requested_range() {
         titles.sort();
         titles
     };
-    let on_reference = client.code_action(&uri, 2, 0, 2, 29).await;
+    let on_first = client.code_action(&uri, 1, 0, 1, 23).await;
     assert_eq!(
-        titles(&on_reference),
-        // No entity is close to sesion_limit here: no replacement.
-        [
-            "Add verify stub for login",
-            "Create invariant stub for sesion_limit"
-        ],
-        "{on_reference}"
+        titles(&on_first),
+        ["Create milestone stub for v1.0"],
+        "{on_first}"
     );
-    let in_logout = client.code_action(&uri, 6, 0, 6, 1).await;
+    let on_second = client.code_action(&uri, 8, 0, 8, 23).await;
     assert_eq!(
-        titles(&in_logout),
-        ["Add verify stub for logout"],
-        "{in_logout}"
+        titles(&on_second),
+        ["Create milestone stub for v2.0"],
+        "{on_second}"
     );
-    let between = client.code_action(&uri, 4, 0, 4, 0).await;
+    let between = client.code_action(&uri, 6, 0, 6, 0).await;
     assert!(between["result"].is_null(), "{between}");
 }
 
 #[spec(requirement = "FEATURE-059")]
 #[tokio::test]
 async fn lsp_fixes_are_versioned() {
-    let text = "behavior first \"First\" {\n  contract \"c\"\n}\n";
+    let text = "phase 01 \"A\" {\n  milestone        v1.0\n  slug             \"a\"\n  goal             \"g\"\n  success_criteria [\"a\", \"b\"]\n}\n";
     let (mut client, uri, _dir, _) = crate::session::Session::with_extensions_as(
-        &[
-            "@specforge/software",
-            "@specforge/governance",
-            "@specforge/testing",
-        ],
-        "flows.spec",
+        GSD,
+        "phases.spec",
         text,
         serde_json::json!({"workspace": {"workspaceEdit": {"documentChanges": true}}}),
     )
     .await;
-    let resp = client.code_action(&uri, 0, 0, 3, 0).await;
+    let resp = client.code_action(&uri, 0, 0, 6, 0).await;
     let actions = resp["result"].as_array().cloned().unwrap_or_default();
     let stub = actions
         .iter()
-        .find(|a| a["title"] == "Add verify stub for first")
-        .unwrap_or_else(|| panic!("no verify stub action in {resp}"));
+        .find(|a| a["title"] == "Create milestone stub for v1.0")
+        .unwrap_or_else(|| panic!("no milestone stub action in {resp}"));
     let versioned = &stub["edit"]["documentChanges"][0]["textDocument"];
     assert!(versioned["version"].is_number(), "{stub}");
     assert!(stub["edit"]["changes"].is_null(), "{stub}");

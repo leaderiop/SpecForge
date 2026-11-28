@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use crate::session::{Session, uri_of};
 use serde_json::json;
 
-/// A project with the software extension and `main.spec`, and a named pipe at `pipe_name`; the pipe is
+/// A project loading `@code/core` with `main.spec`, and a named pipe at `pipe_name`; the pipe is
 /// released when this drops, so the blocking threads that wait on it end with the test.
 struct PipeProject {
     dir: tempfile::TempDir,
@@ -19,8 +19,7 @@ impl PipeProject {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(
             dir.path().join("specforge.json"),
-            json!({"name": "t", "version": "0.1.0", "extensions": ["@specforge/software"]})
-                .to_string(),
+            json!({"name": "t", "version": "0.1.0", "extensions": ["@code/core"]}).to_string(),
         )
         .unwrap();
         std::fs::write(dir.path().join("main.spec"), "\n").unwrap();
@@ -71,5 +70,5 @@ async fn indexing_ends_though_the_lock_is_a_named_pipe() {
     session.did_open(&uri, "specforge", "\n").await;
     let reply = session.completion(&uri, 0, 0).await;
     let labels = reply["result"].to_string();
-    assert!(labels.contains("\"behavior\""), "{labels}");
+    assert!(labels.contains("\"item\""), "{labels}");
 }

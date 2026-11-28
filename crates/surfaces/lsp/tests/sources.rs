@@ -83,14 +83,10 @@ fn rust_naming(named: &str) -> Served {
     let dir = tempfile::TempDir::new().unwrap();
     fs::write(
         dir.path().join("specforge.json"),
-        r#"{"name":"p","extensions":["@specforge/software","@code/core"]}"#,
+        r#"{"name":"p","extensions":["@code/core"]}"#,
     )
     .unwrap();
-    fs::write(
-        dir.path().join("main.spec"),
-        "behavior alpha \"A\" {\n  contract \"c\"\n}\n",
-    )
-    .unwrap();
+    fs::write(dir.path().join("main.spec"), "\n").unwrap();
     fs::create_dir_all(dir.path().join("src")).unwrap();
     fs::write(dir.path().join("src/lib.rs"), &source).unwrap();
     let mut fact = item("rust:p::run", "src/lib.rs", 2, "function", "public", "run");

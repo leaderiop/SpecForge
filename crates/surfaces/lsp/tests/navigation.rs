@@ -68,7 +68,7 @@ fn goto_import_resolves_relative_and_index_targets() {
         ("types.spec", "term t \"T\" {}\n"),
         (
             "sub/main.spec",
-            "use \"../types\"\nuse \"models\"\nuse \"@specforge/software\"\n",
+            "use \"../types\"\nuse \"models\"\nuse \"@code/core\"\n",
         ),
     ])
     .open(&["sub/main.spec"]);
