@@ -148,8 +148,7 @@ fn an_examples_extension_is_format_checked() {
 
 #[test]
 fn a_staged_starter_template_is_not_format_checked() {
-    // §3.5: a template a blob embeds, and a parser fixture, are formatted or not by their tests' needs. No surviving
-    // guest ships a `.spec` under its `src/` today: the first path stands for one, outside every project's spec dir.
+    // §3.5: a template a blob embeds (none ships today; the path stands for one) and a parser fixture: not checked.
     for path in [
         "extensions/code/core/src/starter.spec",
         "crates/kernel/parser/tests/fixtures/lexemes.spec",
