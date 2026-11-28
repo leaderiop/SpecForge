@@ -29,14 +29,14 @@ expression: out
   "data": {
     "suggestion": "did you mean 'contracts'?"
   },
-  "message": "Unknown analysis pass 'contrakts' (available: all, contracts, @specforge/testing:coverage)",
+  "message": "Unknown analysis pass 'contrakts' (available: all, contracts)",
   "tool": "specforge.analyze"
 }
 == specforge.analyze {"pass":"zzzzzz"}
 {
   "argument": "pass",
   "code": "invalid_input",
-  "message": "Unknown analysis pass 'zzzzzz' (available: all, contracts, @specforge/testing:coverage)",
+  "message": "Unknown analysis pass 'zzzzzz' (available: all, contracts)",
   "tool": "specforge.analyze"
 }
 == specforge.analyze {"test_results":"none.json"}

@@ -7,13 +7,23 @@ use crate::support::*;
 use serde_json::{Value, json};
 use specforge_test::prelude::*;
 
-const BEHAVIORS: &str = "behavior login \"Log in\" {\n  contract \"MUST log in\"\n}\n\nbehavior logout \"Log out\" {\n  contract \"MUST log out\"\n}\n";
+/// `@gsd/core` with its required peer.
+const GSD: &[&str] = &["@specforge/checks", "@gsd/core"];
 
-/// A served project: `@specforge/software` and `@specforge/testing`.
-fn served_with(extensions: &[&str], files: &[(&str, &str)]) -> Served {
+/// Requirements `login` and `logout`, which phase `v1.0/01` lists.
+const REQUIREMENTS: &str = concat!(
+    "requirement login \"Log in\" {\n  text \"Users MUST log in\"\n  category \"auth\"\n  tier v1\n}\n\n",
+    "requirement logout \"Log out\" {\n  text \"Users MUST log out\"\n  category \"auth\"\n  tier v1\n}\n\n",
+    "milestone v1.0 \"One\" {\n}\n\n",
+    "phase 01 \"Sessions\" {\n  milestone v1.0\n  slug \"sessions\"\n  goal \"Sessions work\"\n",
+    "  requirements [login, logout]\n  success_criteria [\"Log in works\", \"Log out works\"]\n}\n",
+);
+
+/// A served project: [`GSD`] over [`REQUIREMENTS`], plus `files`.
+fn served_with(files: &[(&str, &str)]) -> Served {
     let mut project = TestProject::new()
-        .enabling(extensions)
-        .file("main.spec", BEHAVIORS);
+        .enabling(GSD)
+        .file("main.spec", REQUIREMENTS);
     for (path, text) in files {
         project = project.file(path, text);
     }
@@ -58,10 +68,7 @@ fn block(served: &mut Served, label: &str, request: Value, prompt: bool) -> Stri
 #[specforge_test(requirement = "INVARIANT-067")]
 fn validate_analyze_and_trace_refusals_answer_as_pinned() {
     let mut out = String::new();
-    let mut p = served_with(
-        &["@specforge/software", "@specforge/testing"],
-        &[("bad.json", "{not json")],
-    );
+    let mut p = served_with(&[("bad.json", "{not json")]);
     let tool = |p: &mut Served, out: &mut String, name: &str, args: Value| {
         out.push_str(&block(p, name, args, false));
     };
@@ -127,10 +134,7 @@ fn validate_analyze_and_trace_refusals_answer_as_pinned() {
     );
 
     // An unusable recorded report (E045).
-    let mut r = served_with(
-        &["@specforge/software", "@specforge/testing"],
-        &[("specforge-report.json", "{not json")],
-    );
+    let mut r = served_with(&[("specforge-report.json", "{not json")]);
     tool(&mut r, &mut out, "specforge.analyze", json!({}));
 
     insta::assert_snapshot!("validate_analyze_and_trace_refusals", out);
