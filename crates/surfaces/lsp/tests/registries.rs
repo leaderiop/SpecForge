@@ -39,10 +39,17 @@ pub fn kind(c: &mut ContributionsBuilder, name: &str, testable: bool) {
     });
 }
 
-/// Rule W004: entities of `kind` owe obligations, so one that declares no
-/// `verify` is reported and counts toward coverage.
+/// The code of [`obligating`]'s rule, a fake's own (no catalogued code).
+pub const OBLIGATED: &str = "W908";
+
+/// Rule [`OBLIGATED`], catalogued by the extension as "No verify obligations": entities of `kind` owe
+/// obligations, so one that declares no `verify` is reported and counts toward coverage.
 pub fn obligating(c: &mut ContributionsBuilder, kind: &str) {
-    c.rule("W004", |r| {
+    c.code(OBLIGATED, |code| {
+        code.title("No verify obligations")
+            .explanation("Declare a `verify` statement.");
+    });
+    c.rule(OBLIGATED, |r| {
         r.check(CheckKind::NoVerifyStatements)
             .target_kind(kind)
             .field("verify")
