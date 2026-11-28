@@ -7,6 +7,7 @@ pub mod cli;
 pub mod lsp;
 pub mod mcp_process;
 pub mod pairing;
+pub mod pinned;
 pub mod registry;
 pub mod written;
 
