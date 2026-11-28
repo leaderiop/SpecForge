@@ -58,15 +58,3 @@ pub fn z3_hung() -> PathBuf {
         Some("#!/bin/sh\n/bin/sleep 30\necho \"Z3 version 4.13.0 - hung\"\n"),
     )
 }
-
-/// Panics, saying how to install it, unless the real z3 runs: for tests of what
-/// z3 answers.
-pub fn require_z3() {
-    assert!(
-        std::process::Command::new("z3")
-            .arg("--version")
-            .output()
-            .is_ok_and(|o| o.status.success()),
-        "z3 is required for this test: install it (brew install z3 / apt-get install z3); CI installs it"
-    );
-}
