@@ -343,13 +343,17 @@ behavior login \"Log in\" {
 }
 ";
 
+/// `@test/ext` whose behaviors reference invariants through `invariants`.
+fn tokens() -> TestExtension {
+    TestExtension::software().reference("behavior", "invariants", "invariant")
+}
+
 /// A compiled project where `login` references the invariant `token_unique`.
 fn server_with_token_project() -> (Served, std::path::PathBuf) {
     let server = TestProject::new()
-        .enabling(&["@specforge/software", "@specforge/governance"])
         .file("spec/tokens.spec", TOKENS_SPEC)
         .file("spec/login.spec", LOGIN_SPEC)
-        .serve_components();
+        .serve(&[tokens()]);
     assert!(server.state().graph().node("token_unique").is_some());
     let root = server.root().to_path_buf();
     (server, root)
@@ -483,7 +487,7 @@ fn rename_recompiles_files_it_did_not_edit() {
         codes.sort();
         codes
     };
-    let runtime = specforge_project::testing::component_runtime();
+    let runtime = std::sync::Arc::new(crate::support::extension::runtime_of(&[tokens()]));
     let fresh: Vec<Value> = specforge_project::testing::compile_at(&root, Some(runtime))
         .diagnostics()
         .iter()
@@ -533,7 +537,7 @@ fn rename_edits_the_files_under_a_configured_spec_root() {
     let (mut server, root) = server_with_token_project();
     std::fs::write(
         root.join("specforge.json"),
-        r#"{"name":"t","version":"0.1.0","extensions":["@specforge/software","@specforge/governance"],"spec_root":"spec"}"#,
+        r#"{"name":"t","version":"0.1.0","extensions":["@test/ext"],"spec_root":"spec"}"#,
     )
     .unwrap();
     // The next call brings the served project up to date with the config just written.
@@ -721,13 +725,13 @@ fn init_adds_the_requested_extensions_to_the_config() {
     init(
         &mut server,
         json!({"path": dir.path().to_str().unwrap(), "name": "extproject",
-               "extensions": ["@specforge/software"]}),
+               "extensions": ["@code/core"]}),
     );
 
     // What it names, and nothing it does not (ADR 0394 D10).
     assert_eq!(
         read_config(dir.path())["extensions"].to_string(),
-        r#"["@specforge/software"]"#
+        r#"["@code/core"]"#
     );
 }
 
@@ -738,13 +742,13 @@ fn init_extensions_in_result() {
 
     let parsed = init(
         &mut server,
-        json!({"path": dir.path().to_str().unwrap(), "name": "test",
-               "extensions": ["@specforge/software", "@specforge/product"]}),
+        json!({"path": dir.path().to_str().unwrap(), "name": "demo",
+               "extensions": ["@code/core", "@rust/cargo"]}),
     );
 
     assert_eq!(
         parsed["extensions_installed"].to_string(),
-        r#"["@specforge/software","@specforge/product"]"#
+        r#"["@code/core","@rust/cargo"]"#
     );
     assert_eq!(parsed["starter_file"], "spec/hello.spec");
 }
@@ -860,7 +864,7 @@ fn init_rejects_an_unknown_extension() {
     let error = init_error(
         &mut server,
         json!({"path": dir.path().to_str().unwrap(), "name": "test",
-               "extensions": ["@specforge/software", "@specforge/nonexistent"]}),
+               "extensions": ["@code/core", "@acme/nonexistent"]}),
     );
 
     // A new project has no registry: refused as `add` refuses a registry package with none
@@ -870,7 +874,7 @@ fn init_rejects_an_unknown_extension() {
         error["message"]
             .as_str()
             .unwrap()
-            .contains("@specforge/nonexistent"),
+            .contains("@acme/nonexistent"),
         "{error}"
     );
     assert_eq!(error["diagnostic"]["code"], "E063", "{error}");
@@ -902,7 +906,7 @@ fn init_then_validate_has_no_errors() {
     init(
         &mut server,
         json!({"path": dir.path().to_str().unwrap(), "name": "integration",
-               "extensions": ["@specforge/software"]}),
+               "extensions": ["@code/core"]}),
     );
 
     let resp = call_tool(
@@ -1252,7 +1256,7 @@ fn remove_extension_removes_a_wasm_file_entry_by_its_declared_name() {
     std::fs::copy(greet_blob(), root.join("greet.wasm")).unwrap();
     std::fs::write(
         root.join("specforge.json"),
-        json!({"name": "p", "version": "0.1.0", "extensions": ["@specforge/software", "greet.wasm"]})
+        json!({"name": "p", "version": "0.1.0", "extensions": ["@code/core", "greet.wasm"]})
             .to_string(),
     )
     .unwrap();
@@ -1281,7 +1285,7 @@ fn remove_extension_removes_a_wasm_file_entry_by_its_declared_name() {
         json!([{"entity_id": "hello", "kind": "greeting"}]),
         "{parsed}"
     );
-    assert_eq!(config_extensions(root), ["@specforge/software"]);
+    assert_eq!(config_extensions(root), ["@code/core"]);
     assert!(root.join("greet.wasm").is_file(), "the file is the user's");
     assert!(!root.join("specforge.lock").exists());
 }
@@ -1351,7 +1355,7 @@ fn remove_extension_disables_an_enabled_builtin() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(
         dir.path().join("specforge.json"),
-        r#"{"name":"p","version":"0.1.0","extensions":["@specforge/software","@specforge/product"]}"#,
+        r#"{"name":"p","version":"0.1.0","extensions":["@code/core","@rust/cargo"]}"#,
     )
     .unwrap();
     let mut server = McpServer::with_project_root(dir.path().to_path_buf());
@@ -1361,13 +1365,13 @@ fn remove_extension_disables_an_enabled_builtin() {
     let resp = call_tool(
         &mut server,
         "specforge.remove_extension",
-        json!({"name": "@specforge/product"}),
+        json!({"name": "@rust/cargo"}),
     );
 
     let parsed: Value = serde_json::from_str(&tool_text(&resp)).unwrap();
     assert!(parsed["extension"].is_string(), "{parsed}");
-    assert_eq!(parsed["extension"], "@specforge/product");
-    assert_eq!(config_extensions(dir.path()), ["@specforge/software"]);
+    assert_eq!(parsed["extension"], "@rust/cargo");
+    assert_eq!(config_extensions(dir.path()), ["@code/core"]);
 }
 
 // --- specforge.migrate ---
@@ -1916,7 +1920,7 @@ fn add_extension_from_a_registry_reports_a_duplicate_registry_alias() {
     let builtin = call_tool(
         &mut server,
         "specforge.add_extension",
-        json!({"specifiers": ["@specforge/software"], "path": path, "dry_run": true}),
+        json!({"specifiers": ["@code/core"], "path": path, "dry_run": true}),
     );
     assert!(builtin["result"]["_meta"].is_null(), "{builtin}");
 }
@@ -1984,35 +1988,32 @@ fn served_project(extensions: &[&str], files: &[(&str, &str)]) -> (McpServer, te
 
 #[specforge_test(requirement = "INVARIANT-066")]
 fn remove_on_another_project_checks_that_projects_dependents() {
-    // The served project enables cargo-test, which requires testing; the
-    // other enables testing alone.
-    let (mut server, served) = served_project(
-        &["@specforge/testing", "@specforge/cargo-test"],
-        &[("main.spec", "")],
-    );
+    // The served project enables @rust/cargo, which requires @code/core; the
+    // other enables @code/core alone.
+    let (mut server, served) = served_project(&["@code/core", "@rust/cargo"], &[("main.spec", "")]);
     let other = within(served.path(), tempfile::TempDir::new().unwrap());
     std::fs::write(
         other.path().join("specforge.json"),
-        json!({"name": "o", "version": "0.1.0", "extensions": ["@specforge/testing"]}).to_string(),
+        json!({"name": "o", "version": "0.1.0", "extensions": ["@code/core"]}).to_string(),
     )
     .unwrap();
     std::fs::write(other.path().join("main.spec"), "").unwrap();
 
-    // Nothing in the other project requires testing: it can go.
+    // Nothing in the other project requires @code/core: it can go.
     let resp = call_tool(
         &mut server,
         "specforge.remove_extension",
-        json!({"path": other.path().to_str().unwrap(), "name": "@specforge/testing", "dry_run": true}),
+        json!({"path": other.path().to_str().unwrap(), "name": "@code/core", "dry_run": true}),
     );
     assert_eq!(resp["result"]["isError"], false, "{resp}");
     let payload: Value = serde_json::from_str(&tool_text(&resp)).unwrap();
     assert!(payload["extension"].is_string(), "{payload}");
 
-    // In the served project cargo-test still requires it.
+    // In the served project @rust/cargo still requires it.
     let resp = call_tool(
         &mut server,
         "specforge.remove_extension",
-        json!({"name": "@specforge/testing", "dry_run": true}),
+        json!({"name": "@code/core", "dry_run": true}),
     );
     let error = crate::tool_errors::mcp_error(&resp);
     assert_eq!(error["diagnostic"]["code"], "E027", "{error}");
@@ -2053,8 +2054,8 @@ fn rename_plans_on_the_project_as_it_is_on_disk() {
 
 #[specforge_test(requirement = "FEATURE-068")]
 fn add_then_tools_list_shows_the_extension_tools() {
-    let (mut server, _dir) = served_project(&[], &[("main.spec", "")]);
-    let product_tools = |server: &mut McpServer| -> usize {
+    let (mut server, _dir) = served_project(&["@specforge/checks"], &[("main.spec", "")]);
+    let gsd_tools = |server: &mut McpServer| -> usize {
         let req = json!({"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}});
         let resp: Value =
             serde_json::from_str(&server.handle_message(&req.to_string()).unwrap()).unwrap();
@@ -2062,29 +2063,27 @@ fn add_then_tools_list_shows_the_extension_tools() {
             .as_array()
             .unwrap()
             .iter()
-            .filter(|t| t["source"] == "@specforge/product")
+            .filter(|t| {
+                t["source"] == "@gsd/core"
+                    && t["name"].as_str().unwrap().starts_with("specforge.gsd.")
+            })
             .count()
     };
-    assert_eq!(product_tools(&mut server), 0);
+    assert_eq!(gsd_tools(&mut server), 0);
 
     let resp = call_tool(
         &mut server,
         "specforge.add_extension",
-        json!({"specifiers": ["@specforge/product"]}),
+        json!({"specifiers": ["@gsd/core"]}),
     );
     assert_eq!(resp["result"]["isError"], false, "{resp}");
 
     assert!(
-        product_tools(&mut server) > 0,
-        "the installed extension's tools are listed"
+        gsd_tools(&mut server) > 0,
+        "the added extension's tools are listed"
     );
-    assert!(
-        server
-            .state()
-            .registries()
-            .declaration("@specforge/product")
-            .is_some()
-    );
+    let registries = server.state().registries();
+    assert!(registries.declaration("@gsd/core").is_some());
 }
 
 // --- a specforge.json that hides the project's sources ---
@@ -2174,7 +2173,7 @@ fn rename_refuses_a_config_that_does_not_say_which_files_are_its_sources() {
     .unwrap();
     std::fs::write(
         root.join("specforge.json"),
-        r#"{"name":"t","version":"0.1.0","extensions":["@specforge/software","@specforge/governance"],"spec_root":["spec"]}"#,
+        r#"{"name":"t","version":"0.1.0","extensions":["@test/ext"],"spec_root":["spec"]}"#,
     )
     .unwrap();
     // The next call brings the served project up to date with the config just written.

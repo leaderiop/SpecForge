@@ -39,7 +39,7 @@ fn greet(root: &std::path::Path) -> PathBuf {
 }
 
 const GREET: &str = "@sdk/greet";
-const PRODUCT: &str = "@specforge/product";
+const PEERED: &str = "@gsd/core"; // a builtin with a required peer, @specforge/checks
 
 /// A project with no source, served with its own component runtime: what
 /// an add or a removal changes is what the builtins and installs make of it.
@@ -95,7 +95,7 @@ fn enabling_a_builtin_writes_one_file() {
         &mut server,
         &root,
         "specforge.add_extension",
-        json!({"specifiers": [PRODUCT]}),
+        json!({"specifiers": [PEERED]}),
     );
 
     assert_ok(&reply);
@@ -114,14 +114,14 @@ fn disabling_a_builtin_writes_one_file() {
     assert_ok(&call_tool(
         &mut server,
         "specforge.add_extension",
-        json!({"specifiers": [PRODUCT]}),
+        json!({"specifiers": [PEERED]}),
     ));
 
     let (reply, changed) = wrote(
         &mut server,
         &root,
         "specforge.remove_extension",
-        json!({"name": PRODUCT}),
+        json!({"name": PEERED}),
     );
 
     assert_ok(&reply);
@@ -140,7 +140,7 @@ fn enabling_an_enabled_builtin_writes_nothing() {
     assert_ok(&call_tool(
         &mut server,
         "specforge.add_extension",
-        json!({"specifiers": [PRODUCT]}),
+        json!({"specifiers": [PEERED]}),
     ));
     assert_eq!(events(&server, "extension_added").len(), 1);
 
@@ -148,7 +148,7 @@ fn enabling_an_enabled_builtin_writes_nothing() {
         &mut server,
         &root,
         "specforge.add_extension",
-        json!({"specifiers": [PRODUCT]}),
+        json!({"specifiers": [PEERED]}),
     );
 
     assert_ok(&reply);
@@ -174,7 +174,7 @@ fn enabled(root: &Path) -> Vec<Value> {
 fn a_duplicate_add_emits_was_duplicate() {
     let mut server = empty_components();
     let root = server.root().to_path_buf();
-    for specifier in [json!(PRODUCT), json!(greet(&root))] {
+    for specifier in [json!(PEERED), json!(greet(&root))] {
         for _ in 0..2 {
             assert_ok(&call_tool(
                 &mut server,
@@ -190,12 +190,12 @@ fn a_duplicate_add_emits_was_duplicate() {
         .iter()
         .map(|e| (&e["extensionSpecifier"], &e["wasDuplicate"]))
         .collect();
-    let (product, blob) = (json!(PRODUCT), json!(greet(&root)));
+    let (peered, blob) = (json!(PEERED), json!(greet(&root)));
     assert_eq!(
         duplicates,
         [
-            (&product, &json!(false)),
-            (&product, &json!(true)),
+            (&peered, &json!(false)),
+            (&peered, &json!(true)),
             (&blob, &json!(false)),
             // A local blob already installed with these bytes: AlreadyPresent.
             (&blob, &json!(true)),
@@ -207,7 +207,7 @@ fn a_duplicate_add_emits_was_duplicate() {
     assert_ok(&call_tool(
         &mut server,
         "specforge.add_extension",
-        json!({"specifiers": [PRODUCT], "dry_run": true}),
+        json!({"specifiers": [PEERED], "dry_run": true}),
     ));
     assert_eq!(events(&server, "extension_added").len(), since);
 }
@@ -440,7 +440,7 @@ fn infer_session_writes_its_manifest() {
 #[test]
 fn previews_are_no_mutation() {
     let mut server = TestProject::new()
-        .enabling(&["@specforge/software"])
+        .enabling(&["@code/core"])
         .file("test.spec", TEST_SPEC)
         .file("a.spec", UNFORMATTED)
         .file("old.spec", OLD)
@@ -459,7 +459,7 @@ fn previews_are_no_mutation() {
         ),
         (
             "specforge.add_extension",
-            json!({"specifiers": [PRODUCT], "dry_run": true}),
+            json!({"specifiers": [PEERED], "dry_run": true}),
         ),
         (
             "specforge.add_extension",
@@ -467,7 +467,7 @@ fn previews_are_no_mutation() {
         ),
         (
             "specforge.remove_extension",
-            json!({"name": "@specforge/software", "dry_run": true}),
+            json!({"name": "@code/core", "dry_run": true}),
         ),
         ("specforge.migrate", json!({"dry_run": true})),
     ] {
@@ -537,7 +537,7 @@ fn the_domain_event_precedes_the_mutation_event() {
     assert_ok(&call_tool(
         &mut server,
         "specforge.add_extension",
-        json!({"specifiers": [PRODUCT]}),
+        json!({"specifiers": [PEERED]}),
     ));
     assert_eq!(
         event_names_since(
@@ -593,14 +593,14 @@ fn extension_added_names_the_specifier_and_the_total() {
     assert_ok(&call_tool(
         &mut server,
         "specforge.add_extension",
-        json!({"specifiers": [PRODUCT]}),
+        json!({"specifiers": [PEERED]}),
     ));
-    // The product builtin and the builtin peers it requires.
+    // The builtin and the builtin peer it requires.
     let total = enabled(&root).len();
-    assert!(total >= 1);
+    assert_eq!(total, 2, "@gsd/core and @specforge/checks");
     assert_eq!(
         events(&server, "extension_added"),
-        [json!({"extensionSpecifier": PRODUCT, "totalExtensions": total, "wasDuplicate": false})]
+        [json!({"extensionSpecifier": PEERED, "totalExtensions": total, "wasDuplicate": false})]
     );
 
     // A local blob: the specifier as the call gave it, not its declared name.
@@ -624,7 +624,7 @@ fn add_extension_adds_every_specifier_as_one_change() {
         &mut server,
         &root,
         "specforge.add_extension",
-        json!({"specifiers": [PRODUCT, blob, PRODUCT]}),
+        json!({"specifiers": [PEERED, blob, PEERED]}),
     );
 
     assert_ok(&reply);
@@ -636,8 +636,8 @@ fn add_extension_adds_every_specifier_as_one_change() {
         .collect();
     assert_eq!(actions, ["enabled", "installed", "duplicate"], "{payload}");
     let specifiers: Vec<Value> = added.iter().map(|a| a["specifier"].clone()).collect();
-    assert_eq!(specifiers, [json!(PRODUCT), json!(blob), json!(PRODUCT)]);
-    assert_eq!(added[2]["duplicate_of"], PRODUCT, "{payload}");
+    assert_eq!(specifiers, [json!(PEERED), json!(blob), json!(PEERED)]);
+    assert_eq!(added[2]["duplicate_of"], PEERED, "{payload}");
     let three = [
         ".specforge/extensions/@sdk/greet/extension.wasm",
         "specforge.json",
@@ -649,9 +649,9 @@ fn add_extension_adds_every_specifier_as_one_change() {
     assert_eq!(
         events(&server, "extension_added"),
         [
-            json!({"extensionSpecifier": PRODUCT, "totalExtensions": total, "wasDuplicate": false}),
+            json!({"extensionSpecifier": PEERED, "totalExtensions": total, "wasDuplicate": false}),
             json!({"extensionSpecifier": blob, "totalExtensions": total, "wasDuplicate": false}),
-            json!({"extensionSpecifier": PRODUCT, "totalExtensions": total, "wasDuplicate": true}),
+            json!({"extensionSpecifier": PEERED, "totalExtensions": total, "wasDuplicate": true}),
         ]
     );
     assert_eq!(events(&server, "mcp_mutation_completed").len(), 1);
@@ -666,7 +666,7 @@ fn add_extension_adds_every_specifier_as_one_change() {
         &mut server,
         &root,
         "specforge.add_extension",
-        json!({"specifiers": [PRODUCT, missing]}),
+        json!({"specifiers": [PEERED, missing]}),
     );
     let error = crate::tool_errors::mcp_error(&reply);
     assert!(
@@ -680,7 +680,7 @@ fn add_extension_adds_every_specifier_as_one_change() {
     assert!(events(&server, "extension_added").is_empty());
 
     // No specifier, or the one-specifier argument of old: refused before anything runs.
-    for arguments in [json!({"specifiers": []}), json!({"specifier": PRODUCT})] {
+    for arguments in [json!({"specifiers": []}), json!({"specifier": PEERED})] {
         let reply = call_tool(&mut server, "specforge.add_extension", arguments.clone());
         crate::tool_errors::mcp_error(&reply);
         assert!(events(&server, "extension_added").is_empty(), "{arguments}");
@@ -708,9 +708,9 @@ fn project_initialized_counts_the_extensions() {
     assert_eq!(none[0]["projectName"], "newone");
     assert_eq!(none[0]["extensionCount"], 0);
 
-    // A builtin and a local blob: product (and the builtin peers it
+    // A builtin and a local blob: @gsd/core (and the builtin peer it
     // requires), and @sdk/greet.
-    let some = initialized("newtwo", json!([PRODUCT, greet_blob()]));
+    let some = initialized("newtwo", json!([PEERED, greet_blob()]));
     assert_eq!(some[0]["projectName"], "newtwo");
     let count = some[0]["extensionCount"].as_u64().unwrap();
     assert!(count >= 2, "{some:?}");
@@ -729,7 +729,7 @@ fn project_initialized_names_the_starter_file() {
 #[test]
 fn a_write_brings_the_served_project_up_to_date() {
     let mut server = TestProject::new()
-        .enabling(&["@specforge/software"])
+        .enabling(&["@code/core"])
         .file("test.spec", TEST_SPEC)
         .file("a.spec", UNFORMATTED)
         .file("old.spec", OLD)
@@ -741,8 +741,8 @@ fn a_write_brings_the_served_project_up_to_date() {
             "specforge.rename",
             json!({"entity_id": "alpha", "new_name": "omega"}),
         ),
-        ("specforge.add_extension", json!({"specifiers": [PRODUCT]})),
-        ("specforge.remove_extension", json!({"name": PRODUCT})),
+        ("specforge.add_extension", json!({"specifiers": [PEERED]})),
+        ("specforge.remove_extension", json!({"name": PEERED})),
         ("specforge.migrate", json!({})),
     ] {
         let generation = server.state().session_generation();
@@ -825,12 +825,12 @@ fn every_mutation_reply_lists_what_it_wrote() {
     let mut server = empty_components();
     let root = server.root().to_path_buf();
     let add = "specforge.add_extension";
-    let enabled = lists_what_it_wrote(&mut server, &root, add, json!({"specifiers": [PRODUCT]}));
+    let enabled = lists_what_it_wrote(&mut server, &root, add, json!({"specifiers": [PEERED]}));
     assert_eq!(files_written(&enabled), ["specforge.json"]);
-    let again = lists_what_it_wrote(&mut server, &root, add, json!({"specifiers": [PRODUCT]}));
+    let again = lists_what_it_wrote(&mut server, &root, add, json!({"specifiers": [PEERED]}));
     assert_eq!(files_written(&again), Vec::<String>::new());
     let remove = "specforge.remove_extension";
-    lists_what_it_wrote(&mut server, &root, remove, json!({"name": PRODUCT}));
+    lists_what_it_wrote(&mut server, &root, remove, json!({"name": PEERED}));
 
     // Install a local extension, then remove it: module, lock, config.
     let blob = greet(&root);
@@ -919,7 +919,7 @@ fn every_mutation_reply_lists_what_it_wrote() {
 #[test]
 fn a_preview_reply_has_no_files_written() {
     let mut server = TestProject::new()
-        .enabling(&["@specforge/software"])
+        .enabling(&["@code/core"])
         .file("test.spec", TEST_SPEC)
         .file("a.spec", UNFORMATTED)
         .file("old.spec", OLD)
@@ -934,11 +934,11 @@ fn a_preview_reply_has_no_files_written() {
         ),
         (
             "specforge.add_extension",
-            json!({"specifiers": [PRODUCT], "dry_run": true}),
+            json!({"specifiers": [PEERED], "dry_run": true}),
         ),
         (
             "specforge.remove_extension",
-            json!({"name": "@specforge/software", "dry_run": true}),
+            json!({"name": "@code/core", "dry_run": true}),
         ),
         ("specforge.migrate", json!({"dry_run": true})),
     ] {

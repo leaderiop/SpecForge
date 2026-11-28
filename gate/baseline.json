@@ -27,7 +27,7 @@
     "crates/surfaces/mcp/tests/call_target.rs": 1122,
     "crates/surfaces/mcp/tests/contracts.rs": 3034,
     "crates/surfaces/mcp/tests/mutation_outcome.rs": 1107,
-    "crates/surfaces/mcp/tests/operations_mutation.rs": 2197,
+    "crates/surfaces/mcp/tests/operations_mutation.rs": 2196,
     "crates/surfaces/mcp/tests/prompts.rs": 901,
     "crates/surfaces/mcp/tests/subscriptions.rs": 982,
     "crates/surfaces/mcp/tests/surface_call.rs": 921,
