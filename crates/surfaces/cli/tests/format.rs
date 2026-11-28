@@ -806,7 +806,7 @@ pub(crate) const HIDES_SOURCES: [&str; 5] = [
     "[1,2]",                                    // not an object
     r#"{"exclude": "vendor"}"#,                 // exclude not an array
     r#"{"spec_root": ["spec"]}"#,               // spec_root not a string
-    r#"{"spec_root": "spec", "extensions": "@specforge/product"}"#, // extensions not an array
+    r#"{"spec_root": "spec", "extensions": "@code/core"}"#, // extensions not an array
 ];
 
 const MESSY: &str = "behavior messy \"Messy\" {\ncontract \"The system MUST work\"\n}\n";
@@ -848,7 +848,7 @@ fn format_refuses_a_config_that_does_not_say_which_files_are_its_sources() {
         // writes where it does not refuse.
         let copy = TestProject::new().without_config();
         project_with_config(copy.root(), config);
-        let (_, add) = json_of(&copy, &["add", "@specforge/product"]);
+        let (_, add) = json_of(&copy, &["add", "@code/core"]);
 
         for args in [&["format"][..], &["format", "--check"][..]] {
             let (code, json) = json_of(&tmp, args);

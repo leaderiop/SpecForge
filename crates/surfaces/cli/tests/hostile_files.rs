@@ -29,9 +29,8 @@ impl Drop for Reaped {
 
 #[specforge_test(requirement = "FEATURE-028")]
 fn check_reports_a_wasm_file_entry_that_is_a_named_pipe_as_e028_at_once() {
-    let project = TestProject::new().raw_config(
-        r#"{"name":"t","version":"0.1.0","extensions":["@specforge/software","x.wasm"]}"#,
-    );
+    let project = TestProject::new()
+        .raw_config(r#"{"name":"t","version":"0.1.0","extensions":["@code/core","x.wasm"]}"#);
     pipe(&project.root().join("x.wasm"));
     let mut child = Reaped(Cli::on(&project).start(&["check"]));
     let deadline = Instant::now() + Duration::from_secs(20);
@@ -70,7 +69,7 @@ fn check_reports_a_wasm_file_entry_that_is_a_named_pipe_as_e028_at_once() {
 #[specforge_test(requirement = "FEATURE-067")]
 fn mcp_answers_initialize_over_a_project_whose_lock_is_a_named_pipe() {
     let project = TestProject::new()
-        .raw_config(r#"{"name":"t","version":"0.1.0","extensions":["@specforge/software"]}"#);
+        .raw_config(r#"{"name":"t","version":"0.1.0","extensions":["@code/core"]}"#);
     pipe(&project.root().join("specforge.lock"));
     let root = project.root().to_str().unwrap().to_string();
     let mut child = Reaped(Cli::on(&project).start(&["mcp", &root]));

@@ -388,6 +388,52 @@ mod tests {
         );
     }
 
+    /// The plain render groups each enhancement under the kind it targets, naming the extension and what it adds.
+    #[test]
+    fn doctor_groups_enhancements_under_their_target_kind() {
+        let render = |enhancements| {
+            let mut enhancer = declaring_feature_and_uses("@acme/notes");
+            enhancer.entities.clear();
+            enhancer.edges.clear();
+            enhancer.enhancements = enhancements;
+            let project =
+                specforge_project::testing::Assembled::over(specforge_registry::build_registries(
+                    vec![declaring_feature_and_uses("acme"), enhancer],
+                ));
+            let report = specforge_ops::analysis::doctor::diagnose(
+                &ProjectView::of(project.compiled()),
+                &specforge_ops::testing::ScriptedSolver::ready(),
+            );
+            let none = CredentialHealth {
+                lines: Vec::new(),
+                failures: 0,
+                signing_key_present: false,
+            };
+            render_human(&report, None, &none)
+        };
+        let note = specforge_protocol_types::EntityEnhancementDescriptor {
+            target_kind: "feature".into(),
+            fields: vec![specforge_protocol_types::FieldDescriptor {
+                name: "note".into(),
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+
+        let shown = render(vec![note]);
+        let bare = render(Vec::new());
+
+        assert!(
+            shown.contains("Enhancements by entity kind:\n  feature:\n    @acme/notes: note\n"),
+            "{shown}"
+        );
+        assert!(
+            bare.contains("Enhancements by entity kind:\n  none\n")
+                && !bare.contains("@acme/notes: "),
+            "{bare}"
+        );
+    }
+
     // No shipped builtin set produces an extension conflict (all of them
     // together compile clean), so the conflicts come in at the registry
     // build's seam: two declarations that claim one kind and one edge type.
@@ -396,7 +442,7 @@ mod tests {
         let project = specforge_project::testing::Assembled::over(
             specforge_registry::build_registries(vec![
                 declaring_feature_and_uses("acme"),
-                declaring_feature_and_uses("@specforge/product"),
+                declaring_feature_and_uses("@code/core"),
             ]),
         );
         let view = ProjectView::of(project.compiled());
@@ -434,7 +480,8 @@ mod tests {
         let human = render_human(&report, None, &none);
         let section = &human[human.find("Conflicts:").expect("conflicts section")..];
         assert!(
-            section.contains("[ERROR] [E026] entity kind 'feature'"),
+            section.contains("[ERROR] [E026] entity kind 'feature'")
+                && section.contains("'@code/core'"),
             "{human}"
         );
         assert!(

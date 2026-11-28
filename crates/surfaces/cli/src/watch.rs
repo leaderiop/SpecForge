@@ -393,7 +393,7 @@ mod tests {
             changed: vec!["a.spec".to_string()],
             files: 3,
             nodes: 7,
-            extensions: vec!["@specforge/software".to_string()],
+            extensions: vec!["@code/core".to_string()],
         }
     }
 
@@ -530,10 +530,7 @@ mod tests {
         );
         let value: serde_json::Value = serde_json::from_str(&rendered.line).unwrap();
         assert_eq!(value["event"], "extensions_reloaded");
-        assert_eq!(
-            value["extensions"],
-            serde_json::json!(["@specforge/software"])
-        );
+        assert_eq!(value["extensions"], serde_json::json!(["@code/core"]));
         assert_eq!(value["files"], 3);
         assert_eq!(value["nodes"], 7);
         let text = render(
