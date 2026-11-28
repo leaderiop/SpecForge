@@ -526,10 +526,10 @@ fn blobs_fed(repo: &Repo, changes: &ChangeSet) -> Result<Selection, String> {
 /// fixture is `xtask`'s, yet the CLI's proof test and the gate's JUnit merge read it too (ADR 0374 D5). The gate's
 /// tests read the workflows, whose jobs' timeouts and build-time budgets they hold (ADR 0375 D3). The frozen
 /// pre-migration projects (`fixtures/shop`, `fixtures/todo-app`, `fixtures/rust-spec`, byte-identical to the examples
-/// before they moved to `@gsd/core`) are read by absorb's census and by the tests that still assert the old kinds:
-/// the CLI's tests read the todo-app, and `specforge-test`'s schema test the todo-app's recorded report.
-/// They go with absorb (ADR 0394 D20). The migrated
-/// example projects are read by the CLI's example goldens, format corpus and todo-app proof loop (its `junit.xml` too),
+/// before they moved to `@gsd/core`) are read by absorb's census and by `specforge-test`'s schema test, which reads
+/// the todo-app's recorded report. They go with absorb (ADR 0394 D20). The migrated
+/// example projects are read by the CLI's example goldens, format corpus, typed-edit tests and todo-app proof loop
+/// (its `junit.xml` too),
 /// the parser's, grammar's and LSP's spec corpora, the ops published-schema and format tests, and the component test
 /// that lists the examples' extensions; the Rust integration's spec and manifest, beside its member crates, by the same
 /// corpora and the published-schema test. The VS Code extension's sample project is checked by the CLI's example
@@ -560,10 +560,7 @@ const READ_FROM_OUTSIDE: &[(&str, &[&str])] = &[
     ),
     ("fixtures/rust-spec/**", &["xtask"]),
     ("fixtures/shop/**", &["xtask"]),
-    (
-        "fixtures/todo-app/**",
-        &["specforge-cli", "specforge-test", "xtask"],
-    ),
+    ("fixtures/todo-app/**", &["specforge-test", "xtask"]),
     (
         "gsd/core/tests/golden/kinds.json",
         &["specforge-component", "xtask"],
