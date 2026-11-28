@@ -10,6 +10,12 @@ fn todo() -> TestProject {
     TestProject::copy_of(specforge_repo_root::repo_root().join("fixtures/todo-app"))
 }
 
+const PROJECT: &str = "spec/project.spec";
+
+fn todo_example() -> TestProject {
+    TestProject::copy_of(specforge_repo_root::repo_root().join("examples/todo-app"))
+}
+
 fn sf(project: &TestProject, args: &[&str]) -> Run {
     Cli::on(project).run(args)
 }
@@ -21,44 +27,35 @@ fn assert_format_clean(project: &TestProject) {
 
 #[specforge_test(requirement = "FEATURE-131")]
 fn new_writes_the_canonical_block() {
-    let project = todo();
-    let before = project.read(TASKS);
+    let project = todo_example();
+    let before = project.read(PROJECT);
     sf(
         &project,
         &[
             "new",
-            "behavior",
-            "archive_task",
-            "Archive a Task",
+            "requirement",
+            "TASK-04",
+            "Archive a task",
             "--in",
-            "spec/behaviors/task.spec",
+            "spec/project.spec",
+            "--tier",
+            "v1",
             "--category",
-            "command",
-            "--types",
-            "Task,TaskNotFoundError",
-            "--ports",
-            "TaskRepository",
-            "--features",
-            "task_management",
-            "--contract",
-            "When an archive request names a done task, the system MUST mark it archived; an unknown task id MUST return TaskNotFoundError.",
-            "--verify",
-            "unit:archiving an unknown task returns TaskNotFoundError",
+            "Tasks",
+            "--text",
+            "Archiving a done task MUST hide it from the list of open tasks.",
         ],
     )
     .exits(0);
-    // `ports` and `features` equal the file's defaults, so no line is written for them.
+    // The fields in the kind's declared order (text, category, tier), not in the order they were given.
     let block = r#"
-behavior archive_task "Archive a Task" {
-  types    [Task, TaskNotFoundError]
-  category command
-  contract """
-    When an archive request names a done task, the system MUST mark it archived; an unknown task id MUST return TaskNotFoundError.
-  """
-  verify unit "archiving an unknown task returns TaskNotFoundError"
+requirement TASK-04 "Archive a task" {
+  text     "Archiving a done task MUST hide it from the list of open tasks."
+  category "Tasks"
+  tier     v1
 }
 "#;
-    assert_eq!(project.read(TASKS), format!("{before}{block}"));
+    assert_eq!(project.read(PROJECT), format!("{before}{block}"));
     assert_format_clean(&project);
 }
 
