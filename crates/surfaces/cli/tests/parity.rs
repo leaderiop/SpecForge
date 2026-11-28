@@ -70,15 +70,14 @@ const CONFIG: &str = r#"{
   "name": "demo",
   "version": "0.1.0",
   "spec_root": "spec",
-  "extensions": ["@specforge/software", "@specforge/governance"],
+  "extensions": ["@specforge/checks", "@gsd/core"],
   "registries": [
     { "alias": "offline", "url": "http://127.0.0.1:9", "default_registry": true }
   ]
 }
 "#;
 
-const MAIN_SPEC: &str =
-    "behavior alpha \"Alpha\" {\n  category core\n  contract \"The system MUST work\"\n}\n";
+const MAIN_SPEC: &str = "requirement alpha \"Alpha\" {\n  text     \"The system works\"\n  category \"Core\"\n  tier     v2\n}\n";
 
 /// A third-party extension (`@sdk/greet` 0.1.0, contributing `greeting`).
 fn greet_blob() -> PathBuf {
@@ -99,12 +98,21 @@ fn project(proj: &TestProject) {
 
 fn empty(_proj: &TestProject) {}
 
-fn project_with_product_enabled(proj: &TestProject) {
+/// `project` with milestone `v1.0` and its phase `01`, which lists `requirement`.
+fn project_with_phase(proj: &TestProject, requirement: &str) {
+    project(proj);
+    let text = format!(
+        "milestone v1.0 \"First\" {{\n}}\n\nphase 01 \"Start\" {{\n  milestone        v1.0\n  slug             \"start\"\n  goal             \"It starts\"\n  requirements     [{requirement}]\n  success_criteria [\"It runs\", \"It ends\"]\n}}\n"
+    );
+    std::fs::write(proj.root().join("spec/phase.spec"), text).unwrap();
+}
+
+fn project_with_code_enabled(proj: &TestProject) {
     let root = proj.root();
     project(proj);
     let config = CONFIG.replace(
-        r#"["@specforge/software", "@specforge/governance"]"#,
-        r#"["@specforge/software", "@specforge/governance", "@specforge/product"]"#,
+        r#"["@specforge/checks", "@gsd/core"]"#,
+        r#"["@specforge/checks", "@gsd/core", "@code/core"]"#,
     );
     std::fs::write(root.join("specforge.json"), config).unwrap();
 }
@@ -120,16 +128,10 @@ fn project_with_greet_installed(proj: &TestProject) {
     );
 }
 
-/// The project with a reference to an invariant nobody declares: `check`
+/// The project with a phase listing a requirement nobody declares: `check`
 /// reports E003.
 fn project_with_unresolved_reference(proj: &TestProject) {
-    let root = proj.root();
-    project(proj);
-    std::fs::write(
-        root.join("spec/main.spec"),
-        "behavior alpha \"Alpha\" {\n  category core\n  contract \"The system MUST work\"\n  invariants [missing]\n}\n",
-    )
-    .unwrap();
+    project_with_phase(proj, "missing");
 }
 
 fn project_unformatted(proj: &TestProject) {
@@ -137,7 +139,7 @@ fn project_unformatted(proj: &TestProject) {
     project(proj);
     std::fs::write(
         root.join("spec/messy.spec"),
-        "behavior messy \"Messy\" {\ncategory core\ncontract \"The system MUST work\"\n}\n",
+        "requirement messy \"Messy\" {\ntext \"The system works\"\ncategory \"Core\"\ntier v2\n}\n",
     )
     .unwrap();
 }
@@ -147,7 +149,7 @@ fn project_at_old_format(proj: &TestProject) {
     project(proj);
     std::fs::write(
         root.join("spec/old.spec"),
-        "// specforge-format: 0.1\nbehavior old_one \"Old\" {\n  category core\n  contract \"The system MUST work\"\n}\n",
+        "// specforge-format: 0.1\nrequirement old_one \"Old\" {\n  text     \"The system works\"\n  category \"Core\"\n  tier     v2\n}\n",
     )
     .unwrap();
 }
@@ -158,7 +160,7 @@ fn project_with_failing_migration(proj: &TestProject) {
     project(proj);
     std::fs::write(
         root.join("spec/bad.spec"),
-        "// specforge-format: 99.0\nbehavior bad_one \"Bad\" {\n  category core\n  contract \"The system MUST work\"\n}\n",
+        "// specforge-format: 99.0\nrequirement bad_one \"Bad\" {\n  text     \"The system works\"\n  category \"Core\"\n  tier     v2\n}\n",
     )
     .unwrap();
 }
@@ -674,7 +676,7 @@ fn extensions_listings_match() {
     let (cli, mcp) = both_listings(&dir, "extensions", "specforge.extensions");
 
     assert_eq!(normalized(&cli, dir.root()), normalized(&mcp, dir.root()));
-    let greet = &cli["extensions"][0];
+    let greet = &cli["extensions"][1]; // sorted by name: @gsd/core, @sdk/greet, @specforge/checks
     assert_eq!(greet["name"], GREET, "{cli}");
     assert_eq!(greet["status"], "loaded", "{cli}");
     assert_eq!(greet["entity_kinds"], json!(["greeting"]), "{cli}");
@@ -688,7 +690,7 @@ fn providers_listings_match() {
     let mut config: Value = serde_json::from_str(CONFIG).unwrap();
     config["providers"] = json!([
         {"scheme": "gh", "alias": "work", "extension": "@acme/github"},
-        {"scheme": "file", "alias": "local", "extension": "@specforge/software"},
+        {"scheme": "file", "alias": "local", "extension": "@gsd/core"},
     ]);
     std::fs::write(dir.root().join("specforge.json"), config.to_string()).unwrap();
 
@@ -699,7 +701,7 @@ fn providers_listings_match() {
         cli["providers"],
         json!([
             {"scheme": "gh", "alias": "work", "extension": "@acme/github", "status": "extension_not_loaded"},
-            {"scheme": "file", "alias": "local", "extension": "@specforge/software", "status": "not_a_provider"},
+            {"scheme": "file", "alias": "local", "extension": "@gsd/core", "status": "not_a_provider"},
         ])
     );
 }
@@ -716,7 +718,7 @@ fn mcp_init_writes_what_cli_init_writes() {
     let out = cli(&cli_dir).in_dir(&cli_root).bare(&[
         "init",
         "--extensions",
-        "@specforge/software,@specforge/product",
+        "@specforge/checks,@gsd/core",
     ]);
     assert_eq!(out.code, 0, "{}{}", out.stdout, out.stderr);
     let mut server = McpServer::new();
@@ -726,7 +728,7 @@ fn mcp_init_writes_what_cli_init_writes() {
         "tools/call",
         json!({"name": "specforge.init", "arguments": {
             "path": s(&mcp_root),
-            "extensions": ["@specforge/software", "@specforge/product"],
+            "extensions": ["@specforge/checks", "@gsd/core"],
         }}),
     );
     assert_eq!(reply["starter_file"], "spec/hello.spec", "{reply}");
@@ -734,7 +736,7 @@ fn mcp_init_writes_what_cli_init_writes() {
     let files = files_under(&cli_root);
     assert_eq!(
         files.keys().collect::<Vec<_>>(),
-        [".gitignore", "spec/hello.spec"]
+        [".gitattributes", ".gitignore", "spec/hello.spec"]
     );
     assert_eq!(files, files_under(&mcp_root));
     assert_eq!(read_config(&cli_root), read_config(&mcp_root));
@@ -900,18 +902,10 @@ fn analyze_bad_pass_uses_each_surfaces_channel() {
 
 // ── export: depth and kinds narrow the export the same way ─────────────────
 
-/// A project where `alpha` is in a feature and an invariant: three kinds,
-/// and entities one hop from `alpha`.
+/// A project where phase `v1.0/01` lists `alpha` in milestone `v1.0`: three kinds,
+/// and entities one hop from the phase.
 fn export_project(proj: &TestProject) {
-    let root = proj.root();
-    project(proj);
-    std::fs::write(
-        root.join("spec/main.spec"),
-        "behavior alpha \"Alpha\" {\n  category core\n  contract \"The system MUST work\"\n  invariants [law]\n  features [wide]\n}\n\
-         invariant law \"Law\" {\n  guarantee \"x\"\n}\n\
-         feature wide \"Wide\" {\n  problem \"p\"\n}\n",
-    )
-    .unwrap();
+    project_with_phase(proj, "alpha");
 }
 
 /// `specforge export --format brief` with `extra`, and `specforge.export`
@@ -941,22 +935,20 @@ fn export_both_ways(extra: &[&str], arguments: Value) -> (String, String) {
 #[specforge_test_macros::test(requirement = "FEATURE-001")]
 fn export_scoped_depth_kinds() {
     let (cli_text, mcp_text) = export_both_ways(
-        &["--scope", "alpha", "--depth", "1", "--kinds", "invariant"],
-        json!({"scope": "alpha", "depth": 1, "kinds": ["invariant"]}),
+        &["--scope=v1.0/01", "--depth=1", "--kinds=requirement"],
+        json!({"scope": "v1.0/01", "depth": 1, "kinds": ["requirement"]}),
     );
     assert_eq!(cli_text, mcp_text);
-    assert!(cli_text.contains("alpha"), "{cli_text}");
-    assert!(cli_text.contains("law"), "{cli_text}");
-    assert!(!cli_text.contains("wide"), "kinds narrowed it: {cli_text}");
+    assert!(cli_text.contains("\"v1.0/01\""), "{cli_text}");
+    assert!(cli_text.contains("\"alpha\""), "{cli_text}");
+    assert!(!cli_text.contains("First"), "kinds narrowed it: {cli_text}");
 
-    // Without the narrowing the feature is in.
+    // Without the narrowing the milestone is in.
     let (all, _) = export_both_ways(
-        &["--scope", "alpha", "--depth", "1"],
-        json!({
-            "scope": "alpha", "depth": 1
-        }),
+        &["--scope", "v1.0/01", "--depth", "1"],
+        json!({"scope": "v1.0/01", "depth": 1}),
     );
-    assert!(all.contains("wide"), "{all}");
+    assert!(all.contains("First"), "{all}");
 
     // The graph resource reads the same options (ADR 0024 D4).
     let dir = scratch();
@@ -964,7 +956,7 @@ fn export_scoped_depth_kinds() {
     let mut server = mcp_on(dir.root());
     let resource = mcp_document_text(
         &mut server,
-        "specforge://brief?scope=alpha&depth=1&kinds=invariant",
+        "specforge://brief?scope=v1.0/01&depth=1&kinds=requirement",
     );
     assert_eq!(resource.trim_end(), cli_text);
 }
@@ -1036,30 +1028,33 @@ fn doctor_report_is_the_same_on_both_surfaces() {
 
 // ── collect: one outcome on both surfaces ───────────────────────────────────
 
-/// A cargo-test project with a report already on disk: one test proves
-/// `alpha`, one names an entity the project lacks (W115).
+/// A Rust crate with nextest's report already on disk: one test names `alpha`, one names
+/// `omega`, an entity the project lacks.
 fn collect_project(proj: &TestProject) {
     let root = proj.root();
     std::fs::create_dir_all(root.join("spec")).unwrap();
-    std::fs::create_dir_all(root.join("target/specforge")).unwrap();
+    std::fs::create_dir_all(root.join("src")).unwrap();
+    std::fs::create_dir_all(root.join(".specforge/reports")).unwrap();
     std::fs::write(
         root.join("specforge.json"),
-        r#"{"name":"col","spec_root":"spec","extensions":["@specforge/software","@specforge/governance","@specforge/testing","@specforge/cargo-test"]}"#,
+        r#"{"name":"col","spec_root":"spec","extensions":["@specforge/checks","@gsd/core","@code/core","@rust/cargo","@rust/source","@rust/test"]}"#,
+    )
+    .unwrap();
+    std::fs::write(root.join("spec/a.spec"), MAIN_SPEC).unwrap();
+    std::fs::write(
+        root.join("Cargo.toml"),
+        "[package]\nname = \"demo\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[workspace]\n",
     )
     .unwrap();
     std::fs::write(
-        root.join("spec/a.spec"),
-        "behavior alpha \"Alpha\" {\n  verify unit \"works\"\n}\n",
+        root.join("src/lib.rs"),
+        "#[cfg(test)]\nmod tests {\n    #[specforge_test(requirement = \"alpha\")]\n    fn works() {}\n\n    \
+         #[specforge_test(requirement = \"omega\")]\n    fn lost() {}\n}\n",
     )
     .unwrap();
-    std::fs::write(root.join("Cargo.toml"), "").unwrap();
     std::fs::write(
-        root.join("target/specforge/demo.json"),
-        json!({"entries": [
-            {"entity_id": "alpha", "test_name": "works", "verify": "works", "status": "passed"},
-            {"entity_id": "omega", "test_name": "lost", "status": "passed"}
-        ]})
-        .to_string(),
+        root.join(".specforge/reports/rust-test.xml"),
+        r#"<testsuites><testsuite name="demo" tests="2"><testcase name="tests::works" classname="demo"/><testcase name="tests::lost" classname="demo"/></testsuite></testsuites>"#,
     )
     .unwrap();
 }
@@ -1076,10 +1071,15 @@ fn collect_outcome_is_the_same_on_both_surfaces() {
     let cli_doc: Value = out.json();
     let mcp_doc = mcp_tool(mcp_dir.root(), "specforge.collect");
 
-    assert_eq!(cli_doc["diagnostics"][0]["code"], "W115", "{cli_doc}");
+    assert_eq!(cli_doc["runners"][2]["name"], "rust-test", "{cli_doc}");
+    assert_eq!(cli_doc["runners"][2]["files"], 1, "{cli_doc}");
     assert_eq!(cli_doc, mcp_doc);
-    assert_eq!(
-        std::fs::read_to_string(cli_dir.root().join("specforge-report.json")).unwrap(),
-        std::fs::read_to_string(mcp_dir.root().join("specforge-report.json")).unwrap(),
-    );
+    let path = ".specforge/facts/worktree/rust-test.json";
+    let facts = |d: &TestProject| std::fs::read_to_string(d.root().join(path)).unwrap();
+    assert!(facts(&cli_dir).contains("\"alpha\""));
+    assert_eq!(facts(&cli_dir), facts(&mcp_dir));
+    // The test naming `omega` reaches the graph: @code/core reports the orphan.
+    let checked = check(&cli_dir);
+    assert!(checked.to_string().contains("Info code/I402"), "{checked}");
+    assert_eq!(checked, check(&mcp_dir));
 }

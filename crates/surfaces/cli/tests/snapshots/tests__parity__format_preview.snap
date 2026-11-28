@@ -5,13 +5,15 @@ expression: snapshot
 {
   "both": {
     "check": {
-      "diagnostics": [],
+      "diagnostics": [
+        "Info I204"
+      ],
       "ok": true
     },
     "config": {
       "extensions": [
-        "@specforge/software",
-        "@specforge/governance"
+        "@specforge/checks",
+        "@gsd/core"
       ],
       "name": "demo",
       "registries": [
@@ -32,11 +34,11 @@ expression: snapshot
       "diagnostics": [],
       "diffs": [
         {
-          "after": "behavior messy \"Messy\" {\n  category core\n  contract \"The system MUST work\"\n}\n",
-          "before": "behavior messy \"Messy\" {\ncategory core\ncontract \"The system MUST work\"\n}\n",
-          "deletions": 2,
+          "after": "requirement messy \"Messy\" {\n  text     \"The system works\"\n  category \"Core\"\n  tier     v2\n}\n",
+          "before": "requirement messy \"Messy\" {\ntext \"The system works\"\ncategory \"Core\"\ntier v2\n}\n",
+          "deletions": 3,
           "file_path": "spec/messy.spec",
-          "insertions": 2
+          "insertions": 3
         }
       ],
       "dry_run": true,
@@ -44,8 +46,8 @@ expression: snapshot
       "total_checked": 2
     },
     "files": {
-      "spec/main.spec": "behavior alpha \"Alpha\" {\n  category core\n  contract \"The system MUST work\"\n}\n",
-      "spec/messy.spec": "behavior messy \"Messy\" {\ncategory core\ncontract \"The system MUST work\"\n}\n"
+      "spec/main.spec": "requirement alpha \"Alpha\" {\n  text     \"The system works\"\n  category \"Core\"\n  tier     v2\n}\n",
+      "spec/messy.spec": "requirement messy \"Messy\" {\ntext \"The system works\"\ncategory \"Core\"\ntier v2\n}\n"
     },
     "ok": true
   },

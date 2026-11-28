@@ -5,13 +5,15 @@ expression: snapshot
 {
   "both": {
     "check": {
-      "diagnostics": [],
+      "diagnostics": [
+        "Info I204"
+      ],
       "ok": true
     },
     "config": {
       "extensions": [
-        "@specforge/software",
-        "@specforge/governance",
+        "@specforge/checks",
+        "@gsd/core",
         "@sdk/greet"
       ],
       "name": "demo",
@@ -28,9 +30,701 @@ expression: snapshot
     "document": {
       "count": 3,
       "entity_kinds_in_graph": [
-        "behavior"
+        "requirement"
       ],
       "extensions": [
+        {
+          "capabilities": [
+            {
+              "name": "project",
+              "scope": "fs stat in spec,project",
+              "why": "see whether an <automated> command's directory leads out through a link, and what a gate's manifest is"
+            },
+            {
+              "name": "repo",
+              "scope": "git read",
+              "why": "read the branch HEAD is on, and the history gsd-git records commits from"
+            },
+            {
+              "name": "worktree",
+              "scope": "fs read in spec,project",
+              "why": "carry the lines a commit wrote to where they are now, to name the items it changed"
+            }
+          ],
+          "entity_count": 1,
+          "entity_kinds": [
+            "artifact",
+            "blocker",
+            "broken_window",
+            "checkpoint",
+            "commit",
+            "context",
+            "decision",
+            "deferred_idea",
+            "deliverable",
+            "deviation",
+            "discussion",
+            "disposition",
+            "dont_hand_roll",
+            "edge",
+            "finding",
+            "handoff",
+            "human_item",
+            "interview",
+            "key_link",
+            "lesson",
+            "locked_req",
+            "manual_check",
+            "methodology",
+            "milestone",
+            "milestone_audit",
+            "open_question",
+            "override",
+            "package_audit",
+            "pattern",
+            "pause",
+            "phase",
+            "phase_spec",
+            "pitfall",
+            "plan",
+            "plan_start",
+            "prohibition",
+            "project",
+            "quick_batch",
+            "refactor_proposal",
+            "requirement",
+            "research",
+            "retrospective",
+            "review",
+            "review_concern",
+            "revision_conflict",
+            "source",
+            "spec_prohibition",
+            "stack_choice",
+            "summary",
+            "task",
+            "truth",
+            "uat_gap",
+            "uat_session",
+            "uat_test",
+            "user_setup",
+            "validation",
+            "validation_row",
+            "verification",
+            "verify_gap",
+            "wave0_item",
+            "workstream"
+          ],
+          "inputs": [
+            {
+              "input": "facts",
+              "name": "",
+              "owner": "pass:scan",
+              "text": false
+            },
+            {
+              "field": "plan.files_modified",
+              "input": "files",
+              "name": "modified",
+              "owner": "pass:scan",
+              "text": true
+            },
+            {
+              "field": "artifact.path",
+              "input": "files",
+              "name": "artifacts",
+              "owner": "pass:scan",
+              "text": true
+            },
+            {
+              "field": "key_link.from",
+              "input": "files",
+              "name": "links",
+              "owner": "pass:scan",
+              "text": true
+            },
+            {
+              "field": "key_link.to",
+              "input": "files",
+              "name": "link_targets",
+              "owner": "pass:scan",
+              "text": true
+            },
+            {
+              "field": "validation_row.file",
+              "input": "files",
+              "name": "rows",
+              "owner": "pass:scan",
+              "text": false
+            },
+            {
+              "field": "wave0_item.path",
+              "input": "files",
+              "name": "wave0",
+              "owner": "pass:scan",
+              "text": false
+            },
+            {
+              "field": "plan.files_modified",
+              "input": "files",
+              "name": "modified",
+              "owner": "pass:scan_check",
+              "text": true
+            },
+            {
+              "input": "facts",
+              "name": "",
+              "owner": "pass:derive",
+              "text": false
+            },
+            {
+              "field": "task.verify_paths",
+              "input": "files",
+              "name": "targets",
+              "owner": "pass:verify_paths",
+              "text": true
+            },
+            {
+              "input": "facts",
+              "name": "",
+              "owner": "pass:verify_rules",
+              "text": false
+            },
+            {
+              "input": "delta",
+              "name": "",
+              "owner": "pass:stale_truths",
+              "text": false
+            },
+            {
+              "field": "plan.files_deleted",
+              "input": "files",
+              "name": "deleted",
+              "owner": "pass:traceability",
+              "text": false
+            },
+            {
+              "field": "plan.files_modified",
+              "input": "files",
+              "name": "files",
+              "owner": "command:propose_refactor",
+              "text": true
+            },
+            {
+              "input": "state",
+              "name": "",
+              "owner": "command:workstreams",
+              "text": false
+            },
+            {
+              "glob": "package.json",
+              "input": "files",
+              "name": "package_json",
+              "owner": "command:gate_command",
+              "text": true
+            },
+            {
+              "glob": "Makefile",
+              "input": "files",
+              "name": "makefile",
+              "owner": "command:gate_command",
+              "text": true
+            },
+            {
+              "glob": "**/*.py",
+              "input": "files",
+              "name": "python_sources",
+              "owner": "command:gate_command",
+              "text": false
+            },
+            {
+              "glob": "pnpm-lock.yaml",
+              "input": "files",
+              "name": "pnpm_lock",
+              "owner": "command:gate_command",
+              "text": false
+            },
+            {
+              "glob": "yarn.lock",
+              "input": "files",
+              "name": "yarn_lock",
+              "owner": "command:gate_command",
+              "text": false
+            },
+            {
+              "glob": "bun.lock",
+              "input": "files",
+              "name": "bun_lock",
+              "owner": "command:gate_command",
+              "text": false
+            },
+            {
+              "glob": "bun.lockb",
+              "input": "files",
+              "name": "bun_lockb",
+              "owner": "command:gate_command",
+              "text": false
+            },
+            {
+              "glob": "Justfile",
+              "input": "files",
+              "name": "justfile_upper",
+              "owner": "command:gate_command",
+              "text": false
+            },
+            {
+              "glob": "justfile",
+              "input": "files",
+              "name": "justfile_lower",
+              "owner": "command:gate_command",
+              "text": false
+            },
+            {
+              "glob": "Cargo.toml",
+              "input": "files",
+              "name": "cargo_toml",
+              "owner": "command:gate_command",
+              "text": false
+            },
+            {
+              "glob": "go.mod",
+              "input": "files",
+              "name": "go_mod",
+              "owner": "command:gate_command",
+              "text": false
+            },
+            {
+              "glob": "pyproject.toml",
+              "input": "files",
+              "name": "pyproject",
+              "owner": "command:gate_command",
+              "text": false
+            },
+            {
+              "glob": "requirements.txt",
+              "input": "files",
+              "name": "requirements",
+              "owner": "command:gate_command",
+              "text": false
+            },
+            {
+              "glob": "package.json",
+              "input": "files",
+              "name": "package_json_file",
+              "owner": "command:gate_command",
+              "text": false
+            },
+            {
+              "glob": "uv.lock",
+              "input": "files",
+              "name": "uv_lock",
+              "owner": "command:gate_command",
+              "text": false
+            },
+            {
+              "glob": "specforge.json",
+              "input": "files",
+              "name": "manifest",
+              "owner": "command:branch_check",
+              "text": true
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:spec_phase",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:mvp_phase",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:new_project",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:new_milestone",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:discuss_phase",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:plan_phase",
+              "text": false
+            },
+            {
+              "input": "slash_commands",
+              "name": "",
+              "owner": "prompt:plan_phase",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:plan_review_convergence",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:ultraplan_phase",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:execute_plan",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:execute_phase",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:verify_work",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:validate_phase",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:add_tests",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:audit_uat",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:audit_milestone",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:complete_milestone",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:ship",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:next",
+              "text": false
+            },
+            {
+              "input": "slash_commands",
+              "name": "",
+              "owner": "prompt:next",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:progress",
+              "text": false
+            },
+            {
+              "input": "state",
+              "name": "",
+              "owner": "prompt:progress",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:manager",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:quick",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:quick_batch",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:fast",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:autonomous",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:pause_work",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:resume_work",
+              "text": false
+            },
+            {
+              "input": "state",
+              "name": "",
+              "owner": "prompt:resume_work",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:review",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:review_backlog",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:settings",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:config",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:undo",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:pr_branch",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:milestone_summary",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:extract_learnings",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:ingest_docs",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:onboard",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:workspace",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:update",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:ns_context",
+              "text": false
+            },
+            {
+              "input": "slash_commands",
+              "name": "",
+              "owner": "prompt:ns_context",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:ns_ideate",
+              "text": false
+            },
+            {
+              "input": "slash_commands",
+              "name": "",
+              "owner": "prompt:ns_ideate",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:ns_manage",
+              "text": false
+            },
+            {
+              "input": "slash_commands",
+              "name": "",
+              "owner": "prompt:ns_manage",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:ns_project",
+              "text": false
+            },
+            {
+              "input": "slash_commands",
+              "name": "",
+              "owner": "prompt:ns_project",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:ns_review",
+              "text": false
+            },
+            {
+              "input": "slash_commands",
+              "name": "",
+              "owner": "prompt:ns_review",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "prompt:ns_workflow",
+              "text": false
+            },
+            {
+              "input": "slash_commands",
+              "name": "",
+              "owner": "prompt:ns_workflow",
+              "text": false
+            },
+            {
+              "input": "setting",
+              "name": "@gsd/security:security.injection_blocking",
+              "owner": "hook:injection_scanner",
+              "text": false
+            },
+            {
+              "input": "git",
+              "name": "",
+              "owner": "hook:worktree_path_guard",
+              "text": false
+            },
+            {
+              "input": "state",
+              "name": "",
+              "owner": "hook:workflow_guard",
+              "text": false
+            },
+            {
+              "input": "git",
+              "name": "",
+              "owner": "hook:workflow_guard",
+              "text": false
+            },
+            {
+              "input": "state",
+              "name": "",
+              "owner": "hook:context_monitor",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "hook:statusline",
+              "text": false
+            },
+            {
+              "input": "state",
+              "name": "",
+              "owner": "hook:statusline",
+              "text": false
+            },
+            {
+              "input": "git",
+              "name": "status",
+              "owner": "hook:statusline",
+              "text": false
+            },
+            {
+              "input": "graph",
+              "name": "",
+              "owner": "hook:session_state",
+              "text": false
+            },
+            {
+              "input": "state",
+              "name": "",
+              "owner": "hook:session_state",
+              "text": false
+            },
+            {
+              "input": "facts",
+              "name": "",
+              "owner": "collector:gsd-git",
+              "text": false
+            }
+          ],
+          "name": "@gsd/core",
+          "source": "builtin",
+          "status": "loaded",
+          "validation_rules": 25,
+          "version": "1.1.0"
+        },
         {
           "entity_count": 0,
           "entity_kinds": [
@@ -43,31 +737,838 @@ expression: snapshot
           "version": "0.1.0"
         },
         {
+          "capabilities": [
+            {
+              "name": "files",
+              "scope": "fs stat,read,walk in spec,project",
+              "why": "check the files and directories the values name"
+            },
+            {
+              "name": "links",
+              "scope": "http HEAD,GET https,http the hosts the project's values name",
+              "why": "check that the URLs the values name answer"
+            },
+            {
+              "name": "git",
+              "scope": "git read",
+              "why": "check the commits, refs and tracked paths the values name"
+            },
+            {
+              "name": "media-remote",
+              "scope": "http GET https the hosts the project's values name",
+              "why": "read the head or the tail of the remote images, SVGs, PDFs and media files the values name"
+            },
+            {
+              "name": "registries",
+              "scope": "http GET,POST https index.crates.io,crates.io,registry.npmjs.org,pypi.org,api.osv.dev,doi.org,pub.orcid.org",
+              "why": "check that packages, DOIs and ORCID iDs exist, and read the advisories and licences of the packages"
+            }
+          ],
+          "checkers": [
+            {
+              "applies_to": [
+                "string",
+                "string_list"
+              ],
+              "codes": [
+                "E016"
+              ],
+              "name": "file",
+              "scopes": [
+                "files"
+              ]
+            },
+            {
+              "applies_to": [
+                "string",
+                "string_list"
+              ],
+              "codes": [
+                "E016"
+              ],
+              "name": "dir",
+              "scopes": [
+                "files"
+              ]
+            },
+            {
+              "applies_to": [
+                "string",
+                "string_list"
+              ],
+              "codes": [
+                "E016",
+                "W176",
+                "E103"
+              ],
+              "name": "glob",
+              "scopes": [
+                "files"
+              ]
+            },
+            {
+              "applies_to": [
+                "string",
+                "string_list"
+              ],
+              "codes": [
+                "E016",
+                "W176"
+              ],
+              "name": "size",
+              "scopes": [
+                "files"
+              ]
+            },
+            {
+              "applies_to": [
+                "string",
+                "string_list"
+              ],
+              "codes": [
+                "E016",
+                "E096",
+                "E103",
+                "W176"
+              ],
+              "name": "digest",
+              "scopes": [
+                "files"
+              ]
+            },
+            {
+              "applies_to": [
+                "string",
+                "string_list"
+              ],
+              "codes": [
+                "E016",
+                "W176"
+              ],
+              "name": "encoding",
+              "scopes": [
+                "files"
+              ]
+            },
+            {
+              "applies_to": [
+                "string",
+                "string_list"
+              ],
+              "codes": [
+                "E016",
+                "W176",
+                "E103"
+              ],
+              "name": "line_range",
+              "scopes": [
+                "files"
+              ]
+            },
+            {
+              "applies_to": [
+                "string",
+                "string_list"
+              ],
+              "codes": [
+                "E103"
+              ],
+              "name": "email"
+            },
+            {
+              "applies_to": [
+                "string",
+                "string_list"
+              ],
+              "codes": [
+                "E103"
+              ],
+              "name": "semver"
+            },
+            {
+              "applies_to": [
+                "string",
+                "string_list"
+              ],
+              "codes": [
+                "E103"
+              ],
+              "name": "semver_range"
+            },
+            {
+              "applies_to": [
+                "string",
+                "string_list"
+              ],
+              "codes": [
+                "E103"
+              ],
+              "name": "spdx"
+            },
+            {
+              "applies_to": [
+                "string",
+                "string_list",
+                "date"
+              ],
+              "codes": [
+                "E103"
+              ],
+              "name": "iso_date"
+            },
+            {
+              "applies_to": [
+                "string",
+                "string_list"
+              ],
+              "codes": [
+                "E103"
+              ],
+              "name": "iso_duration"
+            },
+            {
+              "applies_to": [
+                "string",
+                "string_list"
+              ],
+              "codes": [
+                "E103"
+              ],
+              "name": "cron"
+            },
+            {
+              "applies_to": [
+                "string",
+                "string_list"
+              ],
+              "codes": [
+                "E103"
+              ],
+              "name": "regex"
+            },
+            {
+              "applies_to": [
+                "string",
+                "string_list"
+              ],
+              "codes": [
+                "E103"
+              ],
+              "name": "uuid"
+            },
+            {
+              "applies_to": [
+                "string",
+                "string_list"
+              ],
+              "codes": [
+                "E103"
+              ],
+              "name": "mime"
+            },
+            {
+              "applies_to": [
+                "string",
+                "string_list"
+              ],
+              "codes": [
+                "E103"
+              ],
+              "name": "bcp47"
+            },
+            {
+              "applies_to": [
+                "string",
+                "string_list"
+              ],
+              "codes": [
+                "E103"
+              ],
+              "name": "iso3166"
+            },
+            {
+              "applies_to": [
+                "string",
+                "string_list"
+              ],
+              "codes": [
+                "E103"
+              ],
+              "name": "iso4217"
+            },
+            {
+              "applies_to": [
+                "string",
+                "string_list"
+              ],
+              "codes": [
+                "E103"
+              ],
+              "name": "iana_tz"
+            },
+            {
+              "applies_to": [
+                "string",
+                "string_list"
+              ],
+              "codes": [
+                "E103"
+              ],
+              "name": "e164"
+            },
+            {
+              "applies_to": [
+                "string",
+                "string_list"
+              ],
+              "codes": [
+                "E103"
+              ],
+              "name": "ip"
+            },
+            {
+              "applies_to": [
+                "string",
+                "string_list"
+              ],
+              "codes": [
+                "E103"
+              ],
+              "name": "cidr"
+            },
+            {
+              "applies_to": [
+                "string",
+                "string_list"
+              ],
+              "codes": [
+                "E103"
+              ],
+              "name": "hostname"
+            },
+            {
+              "applies_to": [
+                "string",
+                "string_list",
+                "integer"
+              ],
+              "codes": [
+                "E103"
+              ],
+              "name": "port"
+            },
+            {
+              "applies_to": [
+                "string",
+                "string_list"
+              ],
+              "codes": [
+                "E103"
+              ],
+              "name": "hex_color"
+            },
+            {
+              "applies_to": [
+                "string",
+                "string_list"
+              ],
+              "codes": [
+                "E103"
+              ],
+              "name": "luhn"
+            },
+            {
+              "applies_to": [
+                "string",
+                "string_list"
+              ],
+              "codes": [
+                "E103"
+              ],
+              "name": "mod11"
+            },
+            {
+              "applies_to": [
+                "string",
+                "string_list"
+              ],
+              "codes": [
+                "E103"
+              ],
+              "name": "mod97"
+            },
+            {
+              "applies_to": [
+                "string",
+                "string_list"
+              ],
+              "codes": [
+                "E103"
+              ],
+              "name": "gtin"
+            },
+            {
+              "applies_to": [
+                "string",
+                "string_list"
+              ],
+              "codes": [
+                "E103"
+              ],
+              "name": "isbn"
+            },
+            {
+              "applies_to": [
+                "string",
+                "string_list"
+              ],
+              "codes": [
+                "E103"
+              ],
+              "name": "iban"
+            },
+            {
+              "applies_to": [
+                "string",
+                "string_list"
+              ],
+              "codes": [
+                "E091",
+                "E092",
+                "E093",
+                "W183",
+                "W182",
+                "W181",
+                "W172",
+                "W173"
+              ],
+              "name": "url",
+              "scopes": [
+                "links"
+              ]
+            },
+            {
+              "applies_to": [
+                "string",
+                "string_list"
+              ],
+              "codes": [
+                "E091",
+                "E092",
+                "E093",
+                "W183",
+                "W182",
+                "W181",
+                "W172",
+                "W173",
+                "E112"
+              ],
+              "name": "url_anchor",
+              "scopes": [
+                "links"
+              ]
+            },
+            {
+              "applies_to": [
+                "string",
+                "string_list"
+              ],
+              "codes": [
+                "E091",
+                "E092",
+                "E093",
+                "W183",
+                "W182",
+                "W181",
+                "W172",
+                "W173",
+                "E104"
+              ],
+              "name": "content_type",
+              "scopes": [
+                "links"
+              ]
+            },
+            {
+              "applies_to": [
+                "string",
+                "string_list"
+              ],
+              "codes": [
+                "E091",
+                "E092",
+                "E093",
+                "W183",
+                "W182",
+                "W181",
+                "W172",
+                "W173"
+              ],
+              "name": "redirect",
+              "scopes": [
+                "links"
+              ]
+            },
+            {
+              "applies_to": [
+                "string",
+                "string_list"
+              ],
+              "codes": [
+                "E091",
+                "E092",
+                "W172",
+                "W178"
+              ],
+              "name": "tls",
+              "scopes": [
+                "links"
+              ]
+            },
+            {
+              "applies_to": [
+                "string",
+                "string_list"
+              ],
+              "codes": [
+                "E103",
+                "W172"
+              ],
+              "name": "dns",
+              "scopes": [
+                "links"
+              ]
+            },
+            {
+              "applies_to": [
+                "string",
+                "string_list"
+              ],
+              "codes": [
+                "E103",
+                "E106"
+              ],
+              "name": "commit",
+              "scopes": [
+                "git"
+              ]
+            },
+            {
+              "applies_to": [
+                "string",
+                "string_list"
+              ],
+              "codes": [
+                "E103",
+                "E106"
+              ],
+              "name": "ref",
+              "scopes": [
+                "git"
+              ]
+            },
+            {
+              "applies_to": [
+                "string",
+                "string_list"
+              ],
+              "codes": [
+                "E103",
+                "E106"
+              ],
+              "name": "file_at",
+              "scopes": [
+                "git"
+              ]
+            },
+            {
+              "applies_to": [
+                "string",
+                "string_list"
+              ],
+              "codes": [
+                "W180"
+              ],
+              "name": "tracked",
+              "scopes": [
+                "git"
+              ]
+            },
+            {
+              "applies_to": [
+                "string",
+                "string_list"
+              ],
+              "codes": [
+                "E016",
+                "E097",
+                "W176"
+              ],
+              "name": "json",
+              "scopes": [
+                "files"
+              ]
+            },
+            {
+              "applies_to": [
+                "string",
+                "string_list"
+              ],
+              "codes": [
+                "E016",
+                "E097",
+                "W176"
+              ],
+              "name": "yaml",
+              "scopes": [
+                "files"
+              ]
+            },
+            {
+              "applies_to": [
+                "string",
+                "string_list"
+              ],
+              "codes": [
+                "E016",
+                "E097",
+                "W176"
+              ],
+              "name": "toml",
+              "scopes": [
+                "files"
+              ]
+            },
+            {
+              "applies_to": [
+                "string",
+                "string_list"
+              ],
+              "codes": [
+                "E016",
+                "E097",
+                "E098",
+                "E103",
+                "W176"
+              ],
+              "name": "pointer",
+              "scopes": [
+                "files"
+              ]
+            },
+            {
+              "applies_to": [
+                "string",
+                "string_list"
+              ],
+              "codes": [
+                "E016",
+                "E098",
+                "W176"
+              ],
+              "name": "markdown_anchor",
+              "scopes": [
+                "files"
+              ]
+            },
+            {
+              "applies_to": [
+                "string",
+                "string_list"
+              ],
+              "codes": [
+                "E016",
+                "E099",
+                "E103",
+                "W172",
+                "W173",
+                "W176",
+                "W177",
+                "W181",
+                "W182"
+              ],
+              "name": "image",
+              "scopes": [
+                "files",
+                "media-remote"
+              ]
+            },
+            {
+              "applies_to": [
+                "string",
+                "string_list"
+              ],
+              "codes": [
+                "E016",
+                "E099",
+                "E103",
+                "W172",
+                "W173",
+                "W176",
+                "W177",
+                "W181",
+                "W182"
+              ],
+              "name": "media",
+              "scopes": [
+                "files",
+                "media-remote"
+              ]
+            },
+            {
+              "applies_to": [
+                "string",
+                "string_list"
+              ],
+              "codes": [
+                "E016",
+                "E099",
+                "E103",
+                "W172",
+                "W173",
+                "W176",
+                "W177",
+                "W181",
+                "W182",
+                "E113"
+              ],
+              "name": "svg",
+              "scopes": [
+                "files",
+                "media-remote"
+              ]
+            },
+            {
+              "applies_to": [
+                "string",
+                "string_list"
+              ],
+              "codes": [
+                "E016",
+                "E099",
+                "E103",
+                "W172",
+                "W173",
+                "W176",
+                "W177",
+                "W181",
+                "W182"
+              ],
+              "name": "pdf",
+              "scopes": [
+                "files",
+                "media-remote"
+              ]
+            },
+            {
+              "applies_to": [
+                "string",
+                "string_list"
+              ],
+              "codes": [
+                "E103",
+                "E105",
+                "W172",
+                "W173",
+                "W181",
+                "W182"
+              ],
+              "name": "package",
+              "scopes": [
+                "registries"
+              ]
+            },
+            {
+              "applies_to": [
+                "string",
+                "string_list"
+              ],
+              "codes": [
+                "E103",
+                "E105",
+                "W172",
+                "W173",
+                "W181",
+                "W182",
+                "W179"
+              ],
+              "name": "advisory",
+              "scopes": [
+                "registries"
+              ]
+            },
+            {
+              "applies_to": [
+                "string",
+                "string_list"
+              ],
+              "codes": [
+                "E103",
+                "E105",
+                "W172",
+                "W173",
+                "W181",
+                "W182",
+                "W179"
+              ],
+              "name": "license_of",
+              "scopes": [
+                "registries"
+              ]
+            },
+            {
+              "applies_to": [
+                "string",
+                "string_list"
+              ],
+              "codes": [
+                "E103",
+                "E105",
+                "W172",
+                "W173",
+                "W181",
+                "W182"
+              ],
+              "name": "doi",
+              "scopes": [
+                "registries"
+              ]
+            },
+            {
+              "applies_to": [
+                "string",
+                "string_list"
+              ],
+              "codes": [
+                "E103",
+                "E105",
+                "W172",
+                "W173",
+                "W181",
+                "W182"
+              ],
+              "name": "orcid",
+              "scopes": [
+                "registries"
+              ]
+            }
+          ],
           "entity_count": 0,
           "entity_kinds": [
-            "constraint",
-            "decision",
-            "failure_mode",
-            "invariant"
+            "check_outcome"
           ],
-          "name": "@specforge/governance",
+          "inputs": [
+            {
+              "input": "check_outcomes",
+              "name": "",
+              "owner": "collector:checks",
+              "text": false
+            }
+          ],
+          "name": "@specforge/checks",
           "source": "builtin",
           "status": "loaded",
-          "validation_rules": 1,
-          "version": "1.0.0"
-        },
-        {
-          "entity_count": 1,
-          "entity_kinds": [
-            "behavior",
-            "event",
-            "port",
-            "type"
-          ],
-          "name": "@specforge/software",
-          "source": "builtin",
-          "status": "loaded",
-          "validation_rules": 8,
+          "validation_rules": 0,
           "version": "1.0.0"
         }
       ],
@@ -81,7 +1582,7 @@ expression: snapshot
     "files": {
       ".specforge/extensions/@sdk/greet/extension.wasm": "<binary>",
       "greet.wasm": "<binary>",
-      "spec/main.spec": "behavior alpha \"Alpha\" {\n  category core\n  contract \"The system MUST work\"\n}\n",
+      "spec/main.spec": "requirement alpha \"Alpha\" {\n  text     \"The system works\"\n  category \"Core\"\n  tier     v2\n}\n",
       "specforge.lock": "{\n  \"lockfile_version\": 1,\n  \"entries\": [\n    {\n      \"name\": \"@sdk/greet\",\n      \"version\": \"0.1.0\",\n      \"source\": \"local:greet.wasm\",\n      \"wasm_hash\": \"[SHA256]\"\n    }\n  ]\n}"
     },
     "ok": true

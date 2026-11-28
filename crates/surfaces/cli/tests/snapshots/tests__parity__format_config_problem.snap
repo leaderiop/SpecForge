@@ -6,7 +6,8 @@ expression: snapshot
   "both": {
     "check": {
       "diagnostics": [
-        "Error E069"
+        "Error E069",
+        "Info I204"
       ],
       "ok": false
     },
@@ -15,8 +16,8 @@ expression: snapshot
         "["
       ],
       "extensions": [
-        "@specforge/software",
-        "@specforge/governance"
+        "@specforge/checks",
+        "@gsd/core"
       ],
       "name": "demo",
       "registries": [
@@ -55,8 +56,9 @@ expression: snapshot
       "total_checked": 2
     },
     "files": {
-      "spec/main.spec": "behavior alpha \"Alpha\" {\n  category core\n  contract \"The system MUST work\"\n}\n",
-      "spec/messy.spec": "behavior messy \"Messy\" {\n  category core\n  contract \"The system MUST work\"\n}\n"
+      ".specforge/write.lock": "",
+      "spec/main.spec": "requirement alpha \"Alpha\" {\n  text     \"The system works\"\n  category \"Core\"\n  tier     v2\n}\n",
+      "spec/messy.spec": "requirement messy \"Messy\" {\n  text     \"The system works\"\n  category \"Core\"\n  tier     v2\n}\n"
     }
   },
   "cli": {

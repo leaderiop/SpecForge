@@ -5,13 +5,15 @@ expression: snapshot
 {
   "both": {
     "check": {
-      "diagnostics": [],
+      "diagnostics": [
+        "Info I204"
+      ],
       "ok": true
     },
     "config": {
       "extensions": [
-        "@specforge/software",
-        "@specforge/governance"
+        "@specforge/checks",
+        "@gsd/core"
       ],
       "name": "demo",
       "registries": [
@@ -38,7 +40,7 @@ expression: snapshot
     },
     "files": {
       "greet.wasm": "<binary>",
-      "spec/main.spec": "behavior alpha \"Alpha\" {\n  category core\n  contract \"The system MUST work\"\n}\n",
+      "spec/main.spec": "requirement alpha \"Alpha\" {\n  text     \"The system works\"\n  category \"Core\"\n  tier     v2\n}\n",
       "specforge.lock": "{\n  \"lockfile_version\": 1,\n  \"entries\": []\n}"
     },
     "ok": true

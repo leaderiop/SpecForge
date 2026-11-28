@@ -26,20 +26,11 @@ pub(super) const SCENARIOS: &[Scenario] = &[
     Scenario {
         name: "add_builtin",
         setup: project,
-        cli: |root| {
-            args(&[
-                "add",
-                "@specforge/product",
-                "--path",
-                &s(root),
-                "--format",
-                "json",
-            ])
-        },
+        cli: |root| args(&["add", "@code/core", "--path", &s(root), "--format", "json"]),
         mcp: |_| {
             (
                 "specforge.add_extension",
-                json!({"specifiers": ["@specforge/product"]}),
+                json!({"specifiers": ["@code/core"]}),
             )
         },
         mcp_rooted: true,
@@ -88,23 +79,18 @@ pub(super) const SCENARIOS: &[Scenario] = &[
     },
     Scenario {
         name: "remove_builtin",
-        setup: project_with_product_enabled,
+        setup: project_with_code_enabled,
         cli: |root| {
             args(&[
                 "remove",
-                "@specforge/product",
+                "@code/core",
                 "--path",
                 &s(root),
                 "--format",
                 "json",
             ])
         },
-        mcp: |_| {
-            (
-                "specforge.remove_extension",
-                json!({"name": "@specforge/product"}),
-            )
-        },
+        mcp: |_| ("specforge.remove_extension", json!({"name": "@code/core"})),
         mcp_rooted: true,
     },
     Scenario {
@@ -120,7 +106,7 @@ pub(super) const SCENARIOS: &[Scenario] = &[
         cli: |root| {
             args(&[
                 "add",
-                "@specforge/product",
+                "@rust/cargo",
                 "--dry-run",
                 "--path",
                 &s(root),
@@ -131,7 +117,7 @@ pub(super) const SCENARIOS: &[Scenario] = &[
         mcp: |_| {
             (
                 "specforge.add_extension",
-                json!({"specifiers": ["@specforge/product"], "dry_run": true}),
+                json!({"specifiers": ["@rust/cargo"], "dry_run": true}),
             )
         },
         mcp_rooted: true,
@@ -142,7 +128,7 @@ pub(super) const SCENARIOS: &[Scenario] = &[
         cli: |root| {
             args(&[
                 "add",
-                "@specforge/software",
+                "@gsd/core",
                 "--dry-run",
                 "--path",
                 &s(root),
@@ -153,18 +139,18 @@ pub(super) const SCENARIOS: &[Scenario] = &[
         mcp: |_| {
             (
                 "specforge.add_extension",
-                json!({"specifiers": ["@specforge/software"], "dry_run": true}),
+                json!({"specifiers": ["@gsd/core"], "dry_run": true}),
             )
         },
         mcp_rooted: true,
     },
     Scenario {
         name: "remove_dry_run",
-        setup: project_with_product_enabled,
+        setup: project_with_code_enabled,
         cli: |root| {
             args(&[
                 "remove",
-                "@specforge/product",
+                "@code/core",
                 "--dry-run",
                 "--path",
                 &s(root),
@@ -175,7 +161,7 @@ pub(super) const SCENARIOS: &[Scenario] = &[
         mcp: |_| {
             (
                 "specforge.remove_extension",
-                json!({"name": "@specforge/product", "dry_run": true}),
+                json!({"name": "@code/core", "dry_run": true}),
             )
         },
         mcp_rooted: true,

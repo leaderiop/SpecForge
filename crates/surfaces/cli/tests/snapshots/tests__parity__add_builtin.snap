@@ -6,15 +6,15 @@ expression: snapshot
   "both": {
     "check": {
       "diagnostics": [
-        "Warning W001"
+        "Info I204"
       ],
       "ok": true
     },
     "config": {
       "extensions": [
-        "@specforge/software",
-        "@specforge/governance",
-        "@specforge/product"
+        "@specforge/checks",
+        "@gsd/core",
+        "@code/core"
       ],
       "name": "demo",
       "registries": [
@@ -32,10 +32,10 @@ expression: snapshot
         {
           "action": "enabled",
           "changed": true,
-          "extension": "@specforge/product",
+          "extension": "@code/core",
           "peers_enabled": [],
           "source": "builtin",
-          "specifier": "@specforge/product"
+          "specifier": "@code/core"
         }
       ],
       "dry_run": false,
@@ -44,7 +44,7 @@ expression: snapshot
       ]
     },
     "files": {
-      "spec/main.spec": "behavior alpha \"Alpha\" {\n  category core\n  contract \"The system MUST work\"\n}\n"
+      "spec/main.spec": "requirement alpha \"Alpha\" {\n  text     \"The system works\"\n  category \"Core\"\n  tier     v2\n}\n"
     },
     "ok": true
   },
