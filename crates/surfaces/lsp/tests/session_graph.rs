@@ -52,11 +52,64 @@ async fn the_graph_request_answers_the_session_graph() {
             && e["label"] == "requirements"),
         "{reply}"
     );
+    // No `@gsd/core` kind declares an icon (see `the_graph_request_sends_each_kinds_declared_icon`).
     assert_eq!(
         reply["result"]["kinds"],
         json!({"milestone": 19, "phase": 19, "requirement": 19}),
         "{reply}"
     );
+}
+
+/// Each icon a kind may declare, and the symbol kind the editor is sent for it.
+const ICONS: [(&str, u32); 12] = [
+    ("Method", 6),
+    ("Struct", 23),
+    ("Class", 5),
+    ("Module", 2),
+    ("Constant", 14),
+    ("Event", 24),
+    ("Interface", 11),
+    ("Property", 7),
+    ("Variable", 13),
+    ("Text", 15),
+    ("Package", 4),
+    ("Folder", 3),
+];
+
+/// The `@gsd/core` kinds above declare no icon, so every one is `Object` (19). An in-process `@test/icons` declares a
+/// kind per icon, plus one with an icon no symbol kind matches and one with none: those two are `Object` too.
+#[spec(requirement = "FEATURE-078")]
+fn the_graph_request_sends_each_kinds_declared_icon() {
+    let kind = |icon: &str| format!("k_{}", icon.to_lowercase());
+    let mut text = String::new();
+    for name in ICONS
+        .iter()
+        .map(|(icon, _)| kind(icon))
+        .chain(["k_sparkle".to_string(), "k_plain".to_string()])
+    {
+        text.push_str(&format!("{name} {name}_1 \"T\" {{}}\n"));
+    }
+    let served = Served::new(&[("a.spec", text.as_str())])
+        .extension("@test/icons", move |c| {
+            for (icon, _) in ICONS {
+                c.kind(&kind(icon), |k| {
+                    k.lsp_icon(icon);
+                });
+            }
+            c.kind("k_sparkle", |k| {
+                k.lsp_icon("Sparkle");
+            });
+            c.kind("k_plain", |_| {});
+        })
+        .open(&["a.spec"]);
+    let reply = specforge_lsp::views::graph(&served.state()).unwrap();
+    let mut expected: serde_json::Map<String, Value> = ICONS
+        .iter()
+        .map(|(icon, symbol)| (kind(icon), json!(symbol)))
+        .collect();
+    expected.insert("k_sparkle".into(), json!(19));
+    expected.insert("k_plain".into(), json!(19));
+    assert_eq!(reply["kinds"], Value::Object(expected), "{reply}");
 }
 
 #[spec(requirement = "FEATURE-078")]

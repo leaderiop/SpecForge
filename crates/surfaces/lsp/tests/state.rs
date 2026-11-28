@@ -115,14 +115,9 @@ fn state_starts_with_empty_registries() {
     assert!(state.registries().rules().is_empty());
 }
 
-/// The builtins whose rules these tests read: `@gsd/core` with its required peer, `@code/core` and `@rust/cargo` (its
-/// peer `@code/core` is listed).
-const BUILTINS: [&str; 4] = [
-    "@code/core",
-    "@specforge/checks",
-    "@gsd/core",
-    "@rust/cargo",
-];
+/// The builtins whose rules these tests read: `@gsd/core` with its required peer. (`@code/core` and the code packs
+/// declare no required field, so no E006 of theirs.)
+const BUILTINS: [&str; 2] = ["@specforge/checks", "@gsd/core"];
 
 /// [`load_patterns_for`] over [`BUILTINS`], asserting each one loaded.
 fn loaded_builtins() -> specforge_registry::RegistryBuild {

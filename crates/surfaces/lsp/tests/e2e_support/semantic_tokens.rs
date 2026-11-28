@@ -139,10 +139,12 @@ fn decode_tokens(init: &Value, data: &[Value]) -> Vec<(u64, u64, u64, String)> {
         .collect()
 }
 
-/// The token types an in-process extension declares reach the editor through
-/// the legend `initialize` advertises; a type no legend carries falls back.
+/// The token types an in-process extension declares are encoded against the
+/// legend `initialize_result` advertises; a type no legend carries falls back.
+/// In process, not over the wire: the e2e `Session` serves only the project's
+/// own runtime, and no surviving builtin declares a semantic token.
 #[spec(requirement = "FEATURE-121")]
-fn e2e_semantic_tokens_declaration_uses_kind_semantic_token() {
+fn semantic_tokens_declaration_uses_kind_semantic_token() {
     let text = "port repo \"Repo\" {\n}\n\ninvariant always \"Always\" {\n}\n\naxiom excluded \"Excluded\" {\n}\n";
     // port -> interface, invariant -> property; axiom -> constant, which no legend carries.
     let served = crate::served::Served::new(&[("test.spec", text)])

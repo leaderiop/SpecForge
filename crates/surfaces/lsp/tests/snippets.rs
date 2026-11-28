@@ -136,16 +136,19 @@ async fn a_field_snippet_is_the_member_set_writes() {
     );
 }
 
-/// A number field's tabstop starts at `0`. No surviving builtin offers a number field to complete, so an in-process
-/// `@test/numbers` declares one.
+/// A number field's tabstop starts at `0`, and a block that declares no members is written open with its one entry
+/// slot as the tabstop. No surviving builtin offers either to complete, so an in-process `@test/numbers` declares them.
 #[spec(requirement = "FEATURE-049")]
-fn a_number_field_snippet_starts_at_zero() {
+fn a_number_field_snippet_starts_at_zero_and_an_untyped_block_opens_on_its_entry() {
     use specforge_extension_sdk::prelude::{ContributionsBuilder, ExtensionMeta, FieldType};
     let runtime = specforge_wasm::testing::InProcessRuntime::new().with(|| {
         let mut c = ContributionsBuilder::new(ExtensionMeta::new("@test/numbers", "1.0.0"));
         c.kind("risk", |k| {
             k.field("rpn", |f| {
                 f.field_type(FieldType::Integer);
+            });
+            k.field("post_mitigation", |f| {
+                f.field_type(FieldType::Block);
             });
         });
         c
@@ -159,6 +162,15 @@ fn a_number_field_snippet_starts_at_zero() {
     let found = crate::completion::complete(text, 1, 2, &ProjectView::of(&project)).1;
     let rpn = item_of(&found, "rpn");
     assert_eq!(rpn.insert_text.as_deref(), Some("rpn ${1:0}"));
+    let block = item_of(&found, "post_mitigation");
+    assert_eq!(
+        block.insert_text.as_deref(),
+        Some("post_mitigation {\n  $1\n}")
+    );
+    assert_eq!(
+        block.insert_text_mode,
+        Some(tower_lsp::lsp_types::InsertTextMode::ADJUST_INDENTATION)
+    );
 }
 
 #[spec(requirement = "FEATURE-049")]
