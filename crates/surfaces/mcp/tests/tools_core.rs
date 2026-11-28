@@ -30,8 +30,8 @@ fn project() -> TestProject {
         })
 }
 
-/// `@test/ext` with the software kinds, as @specforge/testing obligates
-/// them: a testable behavior or invariant must declare obligations (W004),
+/// `@test/ext` with its shared kinds, obligated by the fake's own rule: a
+/// testable behavior or invariant must declare obligations (W904),
 /// so its entities count toward coverage.
 fn extension() -> TestExtension {
     TestExtension::software()
@@ -121,7 +121,7 @@ fn inspect_coverage_status_is_the_coverage_rows() {
 #[specforge_test(requirement = "FEATURE-069")]
 fn inspect_obligated_follows_the_rule_set() {
     let mut server = standings_server();
-    // W004 targets behavior and invariant.
+    // W904 targets behavior and invariant.
     assert_eq!(inspected(&mut server, "alpha")["obligated"], json!(true));
     assert_eq!(
         inspected(&mut server, "gamma_orphan")["obligated"],

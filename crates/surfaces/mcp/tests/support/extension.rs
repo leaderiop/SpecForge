@@ -81,7 +81,7 @@ pub struct TestExtension {
     name: String,
     /// In declaration order.
     kinds: Vec<Kind>,
-    /// Kinds W004 targets (`no_verify_statements` on `verify`).
+    /// Kinds the fake's own rule W904 targets (`no_verify_statements` on `verify`).
     obligated: Vec<String>,
     /// What a `check`-phase pass `report` answers on every compile.
     reported: Vec<PassDiagnostic>,
@@ -115,7 +115,7 @@ impl TestExtension {
         }
     }
 
-    /// The kinds MCP tests share, as `@specforge/software` shapes them:
+    /// The kinds MCP tests share:
     /// `behavior` (testable, accepts `verify`; `contract` string field),
     /// `invariant` (testable, accepts `verify`; `guarantee` string field)
     /// and `feature` (not testable; `behaviors` → behavior and `invariants`
@@ -159,9 +159,9 @@ impl TestExtension {
         self
     }
 
-    /// Entities of `kind` owe obligations: rule W004 (`no_verify_statements`,
-    /// field `verify`) targets it, so one that declares none counts toward
-    /// coverage instead of being exempt.
+    /// Entities of `kind` owe obligations: the fake's rule W904
+    /// (`no_verify_statements`, field `verify`) targets it, so one that
+    /// declares none counts toward coverage instead of being exempt.
     pub fn obligating(mut self, kind: &str) -> Self {
         if !self.obligated.iter().any(|k| k == kind) {
             self.obligated.push(kind.to_string());

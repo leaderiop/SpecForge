@@ -1706,35 +1706,24 @@ fn contract_protocol_error() {
 
 #[specforge_test(requirement = "FEATURE-064")]
 fn contract_validate() {
-    let dir = tempfile::TempDir::new().unwrap();
-    let config = json!({
-        "name": "v",
-        "version": "0.1.0",
-        "extensions": ["@specforge/software", "@specforge/governance", "@specforge/testing"]
-    });
-    std::fs::write(dir.path().join("specforge.json"), config.to_string()).unwrap();
-    std::fs::write(
-        dir.path().join("clean.spec"),
-        "behavior greet \"Greet\" {\n  category command\n  contract \"MUST greet\"\n  verify unit \"greets\"\n}\n",
-    )
-    .unwrap();
-    let mut server = logged(McpServer::new());
-    call(
-        &mut server,
-        "initialize",
-        json!({"projectRoot": dir.path().to_str().unwrap()}),
-    );
+    // `@test/ext` obligates behaviors through its own rule W904; `greet`
+    // declares a verify obligation, so only `wave` is reported.
+    let mut server = TestProject::new()
+        .file(
+            "clean.spec",
+            "behavior greet \"Greet\" {\n  contract \"MUST greet\"\n  verify unit \"greets\"\n}\n",
+        )
+        .serve(&[TestExtension::software().obligating("behavior")]);
 
     // compiler_api_available: a file written after initialize is compiled
     // by the call itself.
-    std::fs::write(
-        dir.path().join("broken.spec"),
-        "behavior wave \"Wave\" {\n  category command\n}\n",
-    )
-    .unwrap();
+    server.write(
+        "broken.spec",
+        "behavior wave \"Wave\" {\n  features [nowhere]\n}\n",
+    );
 
     // diagnostics_returned: every diagnostic, with severity, message, file
-    // and line (the missing contract is an error, the missing verify a
+    // and line (the unresolved reference is an error, the missing verify a
     // warning).
     let resp = call_tool(&mut server, "specforge.validate", json!({}));
     let mut found = tool_json(&resp);
@@ -1746,19 +1735,20 @@ fn contract_validate() {
         found,
         json!([
             {
-                "code": "E006",
-                "title": "Missing required field",
+                "code": "E003",
+                "title": "Unresolved reference",
                 "severity": "Error",
-                "message": "behavior 'wave' is missing required field 'contract'",
-                "span": {"file": "broken.spec", "start_line": 1, "start_col": 1, "end_line": 3, "end_col": 2},
+                "message": "unresolved reference 'nowhere' in entity 'wave'",
+                "span": {"file": "broken.spec", "start_line": 2, "start_col": 13, "end_line": 2, "end_col": 20},
                 "suggestion": null,
                 "file": "broken.spec",
-                "line": 1,
-                "column": 1,
+                "line": 2,
+                "column": 13,
+                "data": {"kind": "unresolved_reference", "target": "nowhere", "entity": "wave", "field": "features"},
             },
             {
-                "code": "W004",
-                "title": "Untested testable entity",
+                "code": "test.ext/W904",
+                "title": "A test finding",
                 "severity": "Warning",
                 "message": "behavior 'wave' is testable but declares no verify obligations",
                 "span": {"file": "broken.spec", "start_line": 1, "start_col": 1, "end_line": 3, "end_col": 2},
@@ -1766,7 +1756,7 @@ fn contract_validate() {
                 "file": "broken.spec",
                 "line": 1,
                 "column": 1,
-                "origin": "@specforge/testing",
+                "origin": "@test/ext",
             },
         ]),
         "{resp}"
@@ -1789,8 +1779,8 @@ fn contract_validate() {
         .map(|d| (d["code"].as_str().unwrap(), d["severity"].as_str().unwrap()))
         .collect();
     assert_eq!(severities.len(), 2, "{strict}");
-    assert!(severities.contains(&("W004", "Error")), "{strict}");
-    assert!(severities.contains(&("E006", "Error")), "{strict}");
+    assert!(severities.contains(&("test.ext/W904", "Error")), "{strict}");
+    assert!(severities.contains(&("E003", "Error")), "{strict}");
     let strict = call_tool(
         &mut server,
         "specforge.validate",
