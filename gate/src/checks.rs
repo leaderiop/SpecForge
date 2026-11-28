@@ -527,7 +527,7 @@ fn blobs_fed(repo: &Repo, changes: &ChangeSet) -> Result<Selection, String> {
 /// tests read the workflows, whose jobs' timeouts and build-time budgets they hold (ADR 0375 D3). The frozen
 /// pre-migration projects (`fixtures/shop`, `fixtures/todo-app`, `fixtures/rust-spec`, byte-identical to the examples
 /// before they moved to `@gsd/core`) are read by absorb's census and by the tests that still assert the old kinds:
-/// the CLI's tests read the todo-app and the shop, and `specforge-test`'s schema test the todo-app's recorded report.
+/// the CLI's tests read the todo-app, and `specforge-test`'s schema test the todo-app's recorded report.
 /// They go with absorb (ADR 0394 D20). The migrated
 /// example projects are read by the CLI's example goldens, format corpus and todo-app proof loop (its `junit.xml` too),
 /// the parser's, grammar's and LSP's spec corpora, the ops published-schema and format tests, and the component test
@@ -559,7 +559,7 @@ const READ_FROM_OUTSIDE: &[(&str, &[&str])] = &[
         ],
     ),
     ("fixtures/rust-spec/**", &["xtask"]),
-    ("fixtures/shop/**", &["specforge-cli", "xtask"]),
+    ("fixtures/shop/**", &["xtask"]),
     (
         "fixtures/todo-app/**",
         &["specforge-cli", "specforge-test", "xtask"],

@@ -2,11 +2,11 @@ use crate::support::{Cli, TestProject};
 use specforge_test_macros::test as specforge_test;
 
 fn todo_app() -> TestProject {
-    TestProject::copy_of(specforge_repo_root::repo_root().join("fixtures/todo-app"))
+    TestProject::copy_of(specforge_repo_root::repo_root().join("examples/todo-app"))
 }
 
 fn shop() -> TestProject {
-    TestProject::copy_of(specforge_repo_root::repo_root().join("fixtures/shop"))
+    TestProject::copy_of(specforge_repo_root::repo_root().join("examples/shop"))
 }
 
 #[specforge_test(requirement = "FEATURE-112")]
@@ -16,8 +16,14 @@ fn todo_app_review_document() {
         .exits(0);
     assert_eq!(
         run.stdout.matches("\n## ").count(),
-        30,
+        9,
         "one section per entity"
+    );
+    assert!(
+        run.stdout
+            .contains("## requirement `TASK-02` — Complete a task"),
+        "{}",
+        run.stdout
     );
     insta::assert_snapshot!("todo_app_review_document", run.stdout);
 }
@@ -27,6 +33,12 @@ fn shop_review_document() {
     let run = Cli::on(&shop())
         .run(&["export", "--format", "markdown"])
         .exits(0);
+    assert!(
+        run.stdout
+            .contains("## requirement `CART-01` — An item enters the cart once"),
+        "{}",
+        run.stdout
+    );
     insta::assert_snapshot!("shop_review_document", run.stdout);
 }
 
@@ -52,12 +64,12 @@ fn markdown_ignores_the_budget_and_the_schema_flags() {
 #[test]
 fn a_written_reference_that_does_not_resolve_is_in_the_document() {
     let project = shop();
-    let source = project.read("spec/cart.spec");
     project.write(
-        "spec/cart.spec",
-        source.replace(
-            "invariants [no_duplicate_items]",
-            "invariants [no_duplicate_items, ghost_inv]",
+        "spec/plan.spec",
+        concat!(
+            "milestone v1 \"First\" {\n}\n\n",
+            "phase 01 \"Cart\" {\n  milestone v1\n  slug \"cart\"\n  goal \"The cart holds items\"\n",
+            "  requirements [CART-01, ghost_req]\n  success_criteria [\"An item enters once\", \"An empty name is refused\"]\n}\n",
         ),
     );
     let run = Cli::on(&project)
@@ -65,7 +77,13 @@ fn a_written_reference_that_does_not_resolve_is_in_the_document() {
         .exits(0);
     assert!(
         run.stdout
-            .contains("| invariants | `ghost_inv` | — | *unresolved* |"),
+            .contains("| requirements | `CART-01` | requirement | An item enters the cart once |"),
+        "{}",
+        run.stdout
+    );
+    assert!(
+        run.stdout
+            .contains("| requirements | `ghost_req` | — | *unresolved* |"),
         "{}",
         run.stdout
     );
@@ -76,56 +94,30 @@ fn complete_task_reads_as_a_review_document() {
     let project = todo_app();
     let run = Cli::on(&project)
         .run(&[
-            "export",
-            "--format",
-            "markdown",
-            "--scope",
-            "complete_task",
-            "--depth",
-            "0",
+            "export", "--format", "markdown", "--scope", "TASK-02", "--depth", "0",
         ])
         .exits(0);
     insta::assert_snapshot!(run.stdout, @r###"
     # Specification
 
-    1 entity around `complete_task` (depth 0).
+    1 entity around `TASK-02` (depth 0).
 
-    ## behavior `complete_task` — Complete a Task
+    ## requirement `TASK-02` — Complete a task
 
-    `spec/behaviors/task.spec:31`
-
-    **contract**
-
-    > When a CompleteTaskCommand is received for an existing task, the system MUST
-    > set the task status to `done`, set completedAt to the current time, and emit
-    > a task_completed event. An unknown task id MUST return TaskNotFoundError.
-    > It MUST return Result\<Task, TaskNotFoundError>.
+    `spec/project.spec:52`
 
     **Fields**
 
     | Field | Value |
     |---|---|
-    | category | command |
+    | category | Tasks |
+    | tier | v1 |
+    | proof | not_run *(computed)* |
+    | status | pending *(computed)* |
 
-    **Links**
+    **text**
 
-    | Field | Entity | Kind | Title |
-    |---|---|---|---|
-    | invariants | `completed_implies_timestamp` | invariant | Completed Tasks Have a Timestamp |
-    | types | `Task` | type | A unit of work the user wants to track |
-    | types | `CompleteTaskCommand` | type | Command payload for completing a task. |
-    | types | `TaskNotFoundError` | type | Error returned when a task id does not resolve. |
-    | produces | `task_completed` | event | Task Completed |
-    | satisfies | `no_lost_completion` | property | Completion is never lost |
-    | ports | `TaskRepository` | port | Persistence boundary for tasks |
-    | features | `task_management` | feature | Task Management |
-
-    **Verify**
-
-    | # | Kind | Obligation |
-    |---|---|---|
-    | 1 | unit | completing an unknown task returns TaskNotFoundError |
-    | 2 | unit | completing a task sets status to done |
-    | 3 | integration | task_completed event fires once per completion |
+    Completing an existing task MUST set its status to `done` and emit a
+    task_completed event, once per completion.
     "###);
 }

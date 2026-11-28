@@ -2,12 +2,14 @@
 
 use serde_json::{Value, json};
 use specforge_test_macros::test as specforge_test;
+use std::collections::BTreeSet;
 
 use crate::support::TestProject;
 use crate::support::pairing::{mcp_calls, served};
 
-/// Every entity of `project`: its context resource (depth 0) against its context prompt.
-fn assert_one_agent_context(project: TestProject) {
+/// Every entity of `project`: its context resource (depth 0) against its context prompt. Returns the names of the
+/// members compared, over all entities.
+fn assert_one_agent_context(project: TestProject) -> BTreeSet<String> {
     let mut served = served(project);
     let listed = mcp_calls(
         &mut served,
@@ -23,6 +25,7 @@ fn assert_one_agent_context(project: TestProject) {
         .map(|e| e["id"].as_str().unwrap().to_string())
         .collect();
     assert!(ids.len() > 1, "{listed}");
+    let mut compared = BTreeSet::new();
     for id in &ids {
         let calls = [
             json!({"method": "resources/read", "params": {"uri": format!("specforge://context/{id}?depth=0")}}),
@@ -36,6 +39,7 @@ fn assert_one_agent_context(project: TestProject) {
                 .unwrap();
         // Every member the prompt carries is in the node once: lifted (a string) or under `fields`.
         let fields = payload["fields"].as_object().unwrap();
+        compared.extend(fields.keys().cloned());
         for (name, value) in fields {
             match node["fields"].get(name) {
                 Some(kept) => assert_eq!(kept, value, "{id}.{name}: {node}"),
@@ -64,19 +68,31 @@ fn assert_one_agent_context(project: TestProject) {
             "{id}"
         );
     }
+    compared
 }
 
 #[specforge_test(requirement = "FEATURE-001")]
 fn the_context_export_and_prompt_carry_the_same_members() {
-    assert_one_agent_context(TestProject::copy_of(
-        specforge_repo_root::repo_root().join("fixtures/todo-app"),
+    let compared = assert_one_agent_context(TestProject::copy_of(
+        specforge_repo_root::repo_root().join("examples/todo-app"),
     ));
-    let project = TestProject::new().raw_config(
-        r#"{"name":"t","version":"0.1.0","extensions":["@specforge/software","@specforge/formal"]}"#,
-    );
+    assert!(compared.contains("text"), "{compared:?}");
+    let project = TestProject::new().enabling(&["@specforge/checks", "@gsd/core"]);
     project.write(
         "app.spec",
-        "behavior save \"Save\" {\n  contract \"The system MUST save\"\n  requires {\n    open \"the store is open\"\n  }\n  ensures {\n    saved \"the record is on disk\"\n  }\n}\nevent stored \"Stored\" {\n  channel  \"store.saved\"\n  category domain\n}\n",
+        concat!(
+            "requirement SAVE-01 \"Save\" {\n  text \"The system MUST save\"\n  category \"Store\"\n  tier v1\n}\n\n",
+            "milestone v1.0 \"One\" {\n  goal \"Records are kept\"\n}\n\n",
+            "phase 01 \"Store\" {\n  milestone v1.0\n  slug \"store\"\n  goal \"The store saves\"\n",
+            "  requirements [SAVE-01]\n  success_criteria [\"the store is open\", \"the record is on disk\"]\n}\n",
+        ),
     );
-    assert_one_agent_context(project);
+    // The phase's list and the requirement's text are authored members, beside the computed ones every gsd entity has.
+    let compared = assert_one_agent_context(project);
+    for member in ["success_criteria", "text"] {
+        assert!(
+            compared.contains(member),
+            "{member} not compared: {compared:?}"
+        );
+    }
 }
