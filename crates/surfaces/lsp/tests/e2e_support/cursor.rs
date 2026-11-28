@@ -1,60 +1,60 @@
 //! What the entity under a cursor is, and what completes there, over a
-//! project with `@specforge/software`.
+//! project with `@gsd/core`.
 
 use super::*;
 
-/// A ref, the behavior its ID's middle word spells, and a behavior
+/// A ref, the requirement its ID's middle word spells, and a requirement
 /// listing the ref (with a `[` inside a string before it).
 const MAIN: &str = concat!(
     "ref gh.issue:42 \"Support Wasm\"\n",
     "\n",
-    "behavior issue \"Issue tracking\" {\n",
-    "  contract \"tracks issues\"\n",
+    "requirement issue \"Issue tracking\" {\n",
+    "  text \"tracks issues\"\n",
     "}\n",
     "\n",
-    "behavior login \"Login\" {\n",
-    "  contract \"see [docs\"\n",
+    "requirement login \"Login\" {\n",
+    "  text \"see [docs\"\n",
     "  refs [gh.issue:42]\n",
     "}\n",
 );
 
 /// Entity IDs written in a comment and in a string.
 const PROSE: &str = concat!(
-    "behavior issue \"Issue tracking\" {\n",
-    "  contract \"tracks issues\"\n",
+    "requirement issue \"Issue tracking\" {\n",
+    "  text \"tracks issues\"\n",
     "}\n",
     "\n",
-    "behavior login \"Login\" {\n",
-    "  contract \"x\"\n",
+    "requirement login \"Login\" {\n",
+    "  text \"x\"\n",
     "}\n",
     "\n",
-    "behavior delta \"Delta\" {\n",
+    "requirement delta \"Delta\" {\n",
     "  // see issue for the details\n",
-    "  description \"reuses login and the contract field\"\n",
+    "  description \"reuses login and the text field\"\n",
     "}\n",
 );
 
 /// Two bodies that differ only by a `[` inside a string.
 const COMP: &str = concat!(
-    "behavior alpha \"Alpha\" {\n",
-    "  contract \"see [docs\"\n",
+    "requirement alpha \"Alpha\" {\n",
+    "  text \"see [docs\"\n",
     "  \n",
     "}\n",
     "\n",
-    "behavior beta \"Beta\" {\n",
-    "  contract \"see docs\"\n",
+    "requirement beta \"Beta\" {\n",
+    "  text \"see docs\"\n",
     "  \n",
     "}\n",
     "\n",
 );
 
-/// A nested block, then a string being typed.
+/// A nested block declaring members, then a string being typed.
 const NEST: &str = concat!(
-    "behavior eps \"Eps\" {\n",
-    "  requires {\n",
+    "milestone eps \"Eps\" {\n",
+    "  abandoned {\n",
     "    \n",
     "  }\n",
-    "  description \"the \"\n",
+    "  goal \"the \"\n",
     "}\n",
 );
 
@@ -72,9 +72,9 @@ fn pos(text: &str, needle: &str, nth: usize, offset: u32) -> (u32, u32) {
     (line, column.encode_utf16().count() as u32 + offset)
 }
 
-/// A server over `text` as `file`, in a project with software.
+/// A server over `text` as `file`, in a project with `@gsd/core`.
 async fn open(file: &str, text: &str) -> (Session, String, tempfile::TempDir) {
-    Session::with_extensions(&["@specforge/software"], file, text).await
+    Session::with_extensions(&["@specforge/checks", "@gsd/core"], file, text).await
 }
 
 /// The hover's markdown at a position, or "" when there is none.
@@ -162,12 +162,12 @@ async fn words_in_prose_name_no_entity() {
 
 /// A string spanning lines whose second line names an entity.
 const MULTI: &str = concat!(
-    "behavior issue \"Issue tracking\" {\n",
-    "  contract \"tracks issues\"\n",
+    "requirement issue \"Issue tracking\" {\n",
+    "  text \"tracks issues\"\n",
     "}\n",
     "\n",
-    "behavior login \"Login\" {\n",
-    "  contract \"first line\n",
+    "requirement login \"Login\" {\n",
+    "  text \"first line\n",
     "  mentions issue and ends\"\n",
     "}\n",
 );
@@ -188,16 +188,16 @@ async fn words_in_a_multi_line_string_name_no_entity() {
 async fn field_help_answers_on_a_field_name_only() {
     let text = PROSE.replace(
         "  description \"reuses",
-        "  contract \"x\"\n  description \"reuses",
+        "  text \"x\"\n  description \"reuses",
     );
     let (mut client, uri, _dir) = open("prose.spec", &text).await;
-    let value = hover_text(&mut client, &uri, pos(&text, "contract field", 0, 1)).await;
-    assert!(!value.contains("**`contract`**"), "{value}");
-    let value = hover_text(&mut client, &uri, pos(&text, "contract \"x\"", 1, 1)).await;
-    assert!(value.contains("**`contract`**"), "{value}");
+    let value = hover_text(&mut client, &uri, pos(&text, "text field", 0, 1)).await;
+    assert!(!value.contains("**`text`**"), "{value}");
+    let value = hover_text(&mut client, &uri, pos(&text, "text \"x\"", 1, 1)).await;
+    assert!(value.contains("**`text`**"), "{value}");
 }
 
-/// A project of `files` with software, served, every file open: the
+/// A project of `files` with `@gsd/core`, served, every file open: the
 /// client, the directory, and each file's URI and text.
 async fn open_project(
     files: &[(&str, &str)],
@@ -208,7 +208,7 @@ async fn open_project(
 ) {
     let dir = specforge_project::testing::TestProject::new()
         .config(|c| c["name"] = "test".into())
-        .enabling(&["@specforge/software"])
+        .enabling(&["@specforge/checks", "@gsd/core"])
         .files(files);
     let root = dir.root().to_str().unwrap();
     let (mut client, _) = Session::launch(Some(root), json!({})).await;
@@ -254,17 +254,17 @@ fn selected<'a>(resp: &Value, opened: &'a [(String, String)]) -> Option<&'a str>
 const PROSE_ONLY: &str = concat!(
     "use { token } from \"types/core\"\n",
     "\n",
-    "behavior delta \"Delta\" {\n",
+    "requirement delta \"Delta\" {\n",
     "  // see issue for the details\n",
-    "  description \"reuses login and the contract field\"\n",
-    "  category command\n",
+    "  description \"reuses login and the text field\"\n",
+    "  tier v2\n",
     "  refs [gh.issue:42]\n",
     "}\n",
     "\n",
-    "type command \"Command\" {}\n",
+    "milestone v2 \"V2\" {}\n",
 );
 
-const CORE: &str = "type token \"Token\" {}\n";
+const CORE: &str = "milestone token \"Token\" {}\n";
 
 #[spec(requirement = "INVARIANT-012")]
 #[tokio::test]
@@ -300,9 +300,9 @@ async fn hover_and_definition_resolve_the_same_entity_everywhere() {
 #[spec(requirement = "INVARIANT-012")]
 #[tokio::test]
 async fn an_enum_value_names_no_entity() {
-    let text = "behavior b \"B\" {\n  category command\n}\n\ntype command \"Command\" {}\n";
+    let text = "requirement b \"B\" {\n  tier v2\n}\n\nmilestone v2 \"V2\" {}\n";
     let (mut client, uri, _dir) = open("enum.spec", text).await;
-    let at = pos(text, "command\n", 0, 2);
+    let at = pos(text, "v2\n", 0, 1);
     let value = hover_text(&mut client, &uri, at).await;
     assert!(!names_an_entity(&value), "{value}");
     let resp = client.goto_definition(&uri, at.0, at.1).await;
@@ -312,7 +312,7 @@ async fn an_enum_value_names_no_entity() {
 #[spec(requirement = "FEATURE-046")]
 #[tokio::test]
 async fn a_use_binding_names_its_entity() {
-    let main = "use { token } from \"types/core\"\n\nbehavior b \"B\" {}\n";
+    let main = "use { token } from \"types/core\"\n\nrequirement b \"B\" {}\n";
     let (mut client, _dir, opened) =
         open_project(&[("main.spec", main), ("types/core.spec", CORE)]).await;
     let uri = &opened[0].0;
@@ -347,7 +347,7 @@ async fn a_bracket_in_a_string_keeps_field_completion() {
     let found = items(&mut client, &uri, 2, 2).await;
     assert!(!found.is_empty());
     assert!(found.iter().all(|i| i["kind"] == 5), "{found:?}");
-    assert!(found.iter().any(|i| i["label"] == "refs"), "{found:?}");
+    assert!(found.iter().any(|i| i["label"] == "category"), "{found:?}");
     // The same answer as the body without the `[`.
     let beta = items(&mut client, &uri, 7, 2).await;
     let labels =
@@ -367,8 +367,11 @@ async fn define_is_not_offered() {
 #[spec(requirement = "FEATURE-026")]
 #[spec(requirement = "FEATURE-049")]
 #[tokio::test]
-async fn nested_blocks_and_strings_complete_nothing() {
+async fn a_nested_block_completes_its_members_and_a_string_nothing() {
     let (mut client, uri, _dir) = open("nest.spec", NEST).await;
-    assert!(items(&mut client, &uri, 2, 4).await.is_empty());
-    assert!(items(&mut client, &uri, 4, 19).await.is_empty());
+    // The block's own members, not the milestone's fields.
+    let found = items(&mut client, &uri, 2, 4).await;
+    let labels: Vec<&str> = found.iter().filter_map(|i| i["label"].as_str()).collect();
+    assert_eq!(labels, ["reason", "ruled_by", "at"], "{found:?}");
+    assert!(items(&mut client, &uri, 4, 12).await.is_empty());
 }

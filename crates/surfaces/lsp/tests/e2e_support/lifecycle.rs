@@ -9,7 +9,7 @@ async fn e2e_initialize_returns_all_capabilities() {
     assert_eq!(resp["result"], expected);
 
     // A project with extensions is offered the same capabilities.
-    let extended = crate::contracts::project_with(&["@specforge/software", "@specforge/testing"]);
+    let extended = crate::contracts::project_with(&["@code/core", "@specforge/checks"]);
     let (_client, init) = Session::start(Some(extended.path())).await;
     assert_eq!(init, expected);
 }

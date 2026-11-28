@@ -1,5 +1,8 @@
 use super::*;
 
+/// The extensions of every project here: `@gsd/core` and its required peer.
+const GSD: &[&str] = &["@specforge/checks", "@gsd/core"];
+
 #[tokio::test]
 async fn e2e_completion_entity_ids() {
     let text = concat!(
@@ -43,13 +46,8 @@ async fn e2e_completion_entity_with_title() {
 
 #[tokio::test]
 async fn e2e_completion_keywords_at_top_level() {
-    let text = "behavior foo \"Foo\" {}\n";
-    let (mut client, uri, _dir) = Session::with_extensions(
-        &["@specforge/software", "@specforge/governance"],
-        "test.spec",
-        text,
-    )
-    .await;
+    let text = "requirement AUTH-01 \"A\" {}\n";
+    let (mut client, uri, _dir) = Session::with_extensions(GSD, "test.spec", text).await;
     // Completion at column 0 (top level, line start)
     let resp = client.completion(&uri, 1, 0).await;
     let result = &resp["result"];
@@ -57,12 +55,12 @@ async fn e2e_completion_keywords_at_top_level() {
     let items = result.as_array().unwrap();
     let labels: Vec<&str> = items.iter().filter_map(|i| i["label"].as_str()).collect();
     assert!(
-        labels.contains(&"behavior"),
-        "Expected 'behavior' keyword, got: {labels:?}"
+        labels.contains(&"requirement"),
+        "Expected 'requirement' keyword, got: {labels:?}"
     );
     assert!(
-        labels.contains(&"type"),
-        "Expected 'type' keyword, got: {labels:?}"
+        labels.contains(&"phase"),
+        "Expected 'phase' keyword, got: {labels:?}"
     );
 }
 
@@ -86,18 +84,9 @@ async fn e2e_completion_no_keywords_inside_block() {
     }
 }
 
-/// Completion items at (line, col) of `text`, with software enabled.
+/// Completion items at (line, col) of `text`, with `@gsd/core` enabled.
 async fn items_at(text: &str, line: u32, col: u32) -> Vec<Value> {
-    let (mut client, uri, _dir) = Session::with_extensions(
-        &[
-            "@specforge/software",
-            "@specforge/governance",
-            "@specforge/testing",
-        ],
-        "test.spec",
-        text,
-    )
-    .await;
+    let (mut client, uri, _dir) = Session::with_extensions(GSD, "test.spec", text).await;
     let resp = client.completion(&uri, line, col).await;
     resp["result"].as_array().cloned().unwrap_or_default()
 }
@@ -110,47 +99,48 @@ fn labels(items: &[Value]) -> Vec<&str> {
 #[spec(requirement = "FEATURE-049")]
 #[tokio::test]
 async fn e2e_completion_offers_the_kinds_fields_inside_a_block() {
-    let items = items_at("behavior login \"L\" {\n  \n}\n", 1, 2).await;
+    let items = items_at("phase 01 \"L\" {\n  \n}\n", 1, 2).await;
 
     let names = labels(&items);
-    assert!(names.contains(&"contract"), "{names:?}");
-    assert!(names.contains(&"invariants"), "{names:?}");
-    let invariants = items.iter().find(|i| i["label"] == "invariants").unwrap();
+    assert!(names.contains(&"goal"), "{names:?}");
+    assert!(names.contains(&"requirements"), "{names:?}");
+    let requirements = items.iter().find(|i| i["label"] == "requirements").unwrap();
     // A reference list scaffolds its brackets.
-    assert_eq!(invariants["insertText"], "invariants [$1]", "{invariants}");
-    assert_eq!(invariants["insertTextFormat"], 2, "{invariants}");
+    assert_eq!(
+        requirements["insertText"], "requirements [$1]",
+        "{requirements}"
+    );
+    assert_eq!(requirements["insertTextFormat"], 2, "{requirements}");
 }
 
 #[spec(requirement = "FEATURE-026")]
 #[spec(requirement = "FEATURE-049")]
 #[tokio::test]
 async fn e2e_completion_fields_follow_the_enclosing_kind() {
-    let items = items_at("invariant unique \"U\" {\n  \n}\n", 1, 2).await;
+    let items = items_at("requirement AUTH-01 \"U\" {\n  \n}\n", 1, 2).await;
 
     let names = labels(&items);
-    assert!(names.contains(&"guarantee"), "{names:?}");
-    assert!(
-        !names.contains(&"contract"),
-        "behavior's field offered: {names:?}"
-    );
+    assert!(names.contains(&"tier"), "{names:?}");
+    assert!(!names.contains(&"goal"), "phase's field offered: {names:?}");
 }
 
 #[spec(requirement = "FEATURE-026")]
 #[spec(requirement = "FEATURE-049")]
 #[tokio::test]
 async fn e2e_completion_offers_no_fields_at_top_level() {
-    let items = items_at("behavior login \"L\" {\n  contract \"c\"\n}\n\n", 3, 0).await;
+    let items = items_at("phase 01 \"L\" {\n  goal \"c\"\n}\n\n", 3, 0).await;
 
     let names = labels(&items);
-    assert!(names.contains(&"behavior"), "{names:?}");
-    assert!(!names.contains(&"contract"), "{names:?}");
-    assert!(!names.contains(&"guarantee"), "{names:?}");
+    assert!(names.contains(&"phase"), "{names:?}");
+    assert!(!names.contains(&"goal"), "{names:?}");
+    assert!(!names.contains(&"tier"), "{names:?}");
 }
 
 #[spec(requirement = "FEATURE-049")]
 #[tokio::test]
 async fn e2e_completion_offers_no_keywords_inside_a_block() {
-    let items = items_at("behavior login \"L\" {\n  \n}\n", 1, 2).await;
+    let items = items_at("phase 01 \"L\" {\n  \n}\n", 1, 2).await;
+    assert!(!items.is_empty(), "the phase's fields are offered");
 
     let keywords: Vec<&Value> = items.iter().filter(|i| i["kind"] == 14).collect();
     assert!(keywords.is_empty(), "{keywords:?}");
@@ -161,34 +151,34 @@ async fn e2e_completion_offers_no_keywords_inside_a_block() {
 async fn e2e_keyword_snippet_scaffolds_required_fields() {
     let items = items_at("\n", 0, 0).await;
 
-    let behavior = items
+    let phase = items
         .iter()
-        .find(|i| i["label"] == "behavior")
-        .unwrap_or_else(|| panic!("no behavior keyword in {items:?}"));
-    assert_eq!(behavior["insertTextFormat"], 2, "{behavior}");
-    let snippet = behavior["insertText"].as_str().unwrap();
+        .find(|i| i["label"] == "phase")
+        .unwrap_or_else(|| panic!("no phase keyword in {items:?}"));
+    assert_eq!(phase["insertTextFormat"], 2, "{phase}");
+    let snippet = phase["insertText"].as_str().unwrap();
     assert!(
-        snippet.starts_with("behavior ${1:id} \"${2:Title}\" {\n"),
+        snippet.starts_with("phase ${1:id} \"${2:Title}\" {\n"),
         "{snippet}"
     );
-    // contract is required on a behavior.
-    assert!(snippet.contains("\n  contract "), "{snippet}");
-    assert_eq!(behavior["detail"], "@specforge/software", "{behavior}");
+    // goal is required on a phase.
+    assert!(snippet.contains("\n  goal "), "{snippet}");
+    assert_eq!(phase["detail"], "@gsd/core", "{phase}");
 }
 
 #[spec(requirement = "FEATURE-049")]
 #[tokio::test]
 async fn a_single_reference_value_completes_ids() {
-    // `extends` is a single reference of a type, to another type.
+    // `milestone` is a single reference of a phase, to a milestone.
     let text = concat!(
-        "type base \"Base\" {}\n",
-        "behavior login \"Login\" {\n  contract \"x\"\n}\n",
-        "type child \"Child\" {\n  extends \n}\n",
+        "milestone v1.0 \"Base\" {}\n",
+        "requirement AUTH-01 \"Login\" {\n  text \"x\"\n}\n",
+        "phase 01 \"Child\" {\n  milestone \n}\n",
     );
-    let items = items_at(text, 5, 10).await;
+    let items = items_at(text, 5, 12).await;
     let names = labels(&items);
-    assert!(names.contains(&"base"), "{names:?}");
-    assert!(!names.contains(&"login"), "only types: {names:?}");
+    assert!(names.contains(&"v1.0"), "{names:?}");
+    assert!(!names.contains(&"AUTH-01"), "only milestones: {names:?}");
     assert!(items.iter().all(|i| i["kind"] == 18), "{items:?}");
 }
 
@@ -198,21 +188,16 @@ async fn scheme_ref_items(insert_replace: bool) -> Vec<Value> {
     let text = concat!(
         "ref gh.issue:42 \"Support Wasm\"\n",
         "\n",
-        "behavior login \"Login\" {\n",
-        "  contract \"x\"\n",
+        "requirement AUTH-01 \"Login\" {\n",
+        "  text \"x\"\n",
         "  refs [gh.is]\n",
         "}\n",
     );
     let capabilities = json!({
         "textDocument": {"completion": {"completionItem": {"insertReplaceSupport": insert_replace}}}
     });
-    let (mut client, uri, _dir, _) = Session::with_extensions_as(
-        &["@specforge/software", "@specforge/governance"],
-        "test.spec",
-        text,
-        capabilities,
-    )
-    .await;
+    let (mut client, uri, _dir, _) =
+        Session::with_extensions_as(GSD, "test.spec", text, capabilities).await;
     let resp = client.completion(&uri, 4, 13).await;
     resp["result"].as_array().cloned().unwrap_or_default()
 }
