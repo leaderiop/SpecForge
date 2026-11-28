@@ -7,11 +7,11 @@ use specforge_mcp::testing::Served;
 use std::fs;
 use tempfile::TempDir;
 
-const OLD: &str = "// specforge-format: 0.9\nbehavior alpha \"Alpha\" {\n}\n";
+const OLD: &str = "// specforge-format: 0.9\nrequirement alpha \"Alpha\" {\n  text \"t\"\n  category \"c\"\n  tier v2\n}\n";
 
 fn old_project() -> TestProject {
     TestProject::new()
-        .enabling(&["@specforge/software"])
+        .enabling(&["@specforge/checks", "@gsd/core"])
         .file("spec/main.spec", OLD)
 }
 

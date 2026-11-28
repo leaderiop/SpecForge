@@ -25,18 +25,18 @@ fn serve(root: &Path) -> McpServer {
     server
 }
 
-/// A project with one source file and no extension.
+/// A project with one `@gsd/core` requirement.
 fn plain_project() -> TempDir {
     let dir = TempDir::new().unwrap();
     fs::create_dir_all(dir.path().join("spec")).unwrap();
     fs::write(
         dir.path().join("specforge.json"),
-        r#"{"name":"p","version":"0.1.0","extensions":["@specforge/software"]}"#,
+        r#"{"name":"p","version":"0.1.0","extensions":["@specforge/checks","@gsd/core"]}"#,
     )
     .unwrap();
     fs::write(
         dir.path().join("spec/main.spec"),
-        "behavior alpha \"Alpha\" {\n  contract \"MUST work\"\n}\n",
+        "requirement alpha \"Alpha\" {\n  text \"The system MUST work\"\n  category \"c\"\n  tier v2\n}\n",
     )
     .unwrap();
     dir
