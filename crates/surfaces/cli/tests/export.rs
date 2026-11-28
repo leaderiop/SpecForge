@@ -64,28 +64,24 @@ fn export_brief_produces_minimal_output() {
 }
 
 #[test]
-fn export_context_includes_contracts() {
-    let dir = TestProject::new().without_config().files(&[
-        (
-            "specforge.json",
-            r#"{"name":"t","version":"0.1.0","extensions":["@specforge/software","@specforge/governance"]}"#,
-        ),
-        ("main.spec", SPEC_CONTENT),
-    ]);
+fn export_context_includes_the_computed_fields() {
+    let dir = TestProject::new()
+        .enabling(&specs::GSD)
+        .file("main.spec", specs::ROADMAP);
 
-    let output = Cli::on(&dir)
-        .command(&["export", "--format=context"])
-        .output()
-        .unwrap();
+    let parsed = Cli::on(&dir)
+        .run(&["export", "--format=context"])
+        .exits(0)
+        .json();
 
-    assert!(output.status.success());
-
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    let parsed: serde_json::Value = serde_json::from_str(&stdout).unwrap();
-
+    // A phase with no plan is not started: `@gsd/core` computes its status.
     let nodes = parsed["nodes"].as_array().unwrap();
-    let alpha = nodes.iter().find(|n| n["id"] == "alpha").unwrap();
-    assert_eq!(alpha["contract"], "The system MUST do alpha");
+    let phase = nodes.iter().find(|n| n["id"] == "v1/01").unwrap();
+    assert_eq!(phase["fields"]["status"], "not_started", "{phase}");
+    assert!(
+        phase["computed"].to_string().contains("\"status\""),
+        "{phase}"
+    );
 }
 
 #[test]
@@ -334,10 +330,9 @@ fn schema_publish_outputs_json_schema() {
 }
 
 #[specforge_test(requirement = "FEATURE-001")]
-fn export_context_keeps_an_invariants_guarantee() {
-    let dir = TestProject::new()
-        .raw_config(r#"{"name":"t","version":"0.1.0","extensions":["@specforge/software","@specforge/governance"]}"#);
-    dir.write("app.spec", "invariant unique_ids \"Unique ids\" {\n  guarantee \"Ids MUST be unique\"\n  risk \"duplicates\"\n}\n");
+fn export_context_keeps_a_decisions_text() {
+    let dir = TestProject::new().enabling(&specs::GSD);
+    dir.write("app.spec", "decision unique_ids \"Unique ids\" {\n  text   \"Ids MUST be unique\"\n  origin project\n}\n");
     let out = Cli::on(&dir)
         .command(&["export", "--format", "context"])
         .assert()
@@ -352,28 +347,30 @@ fn export_context_keeps_an_invariants_guarantee() {
         .iter()
         .find(|n| n["id"] == "unique_ids")
         .unwrap_or_else(|| panic!("no unique_ids in {parsed}"));
-    assert_eq!(node["fields"]["guarantee"], "Ids MUST be unique", "{node}");
-    assert_eq!(node["fields"]["risk"], "duplicates", "{node}");
+    assert_eq!(node["fields"]["text"], "Ids MUST be unique", "{node}");
+    assert_eq!(node["fields"]["origin"], "project", "{node}");
 }
 
 // ── --max-tokens on the graph export ──────────────────────────────────
 
-/// Nine entities, each well over 100 tokens: eight behaviors with long
-/// contracts and a feature linking them all. Two extensions give the export
-/// a schema of real size.
+/// Nine entities, each well over 100 tokens: seven requirements with long texts,
+/// the milestone `v1` and its phase `v1/01` holding them all (its computed fields
+/// make up its size). Two extensions give the export a schema of real size.
 fn budget_project() -> TestProject {
-    const CONFIG: &str = r#"{"name":"t","version":"0.1.0","extensions":["@specforge/software","@specforge/governance","@specforge/product"]}"#;
+    let long = "handle this case with care ".repeat(20);
     let mut spec = String::new();
-    for i in 0..8 {
+    for i in 0..7 {
         spec.push_str(&format!(
-            "behavior b{i} \"Behavior {i}\" {{\n  contract \"The system MUST {}\"\n  features [f]\n}}\n",
-            "handle this case with care ".repeat(20)
+            "requirement B-{i} \"Requirement {i}\" {{\n  text \"The system MUST {long}\"\n  category \"Core\"\n  tier v1\n}}\n"
         ));
     }
-    spec.push_str("feature f \"All behaviors\" {\n  problem \"Eight behaviors implement it: handle this case with care handle this case with care handle this case with care\"\n}\n");
+    spec.push_str(&format!(
+        "milestone v1 \"All requirements\" {{\n  goal \"Seven requirements: {long}\"\n}}\nphase 01 \"All requirements\" {{\n  milestone v1\n  slug \"all\"\n  goal \"Seven requirements: {}\"\n  requirements [B-0, B-1, B-2, B-3, B-4, B-5, B-6]\n  success_criteria [\"x\", \"y\"]\n}}\n",
+        "handle this case with care ".repeat(4)
+    ));
     TestProject::new()
-        .without_config()
-        .files(&[("specforge.json", CONFIG), ("main.spec", &spec)])
+        .enabling(&specs::GSD)
+        .file("main.spec", &spec)
 }
 
 /// `specforge export <dir> --format=graph <args>`: the exit code, stdout and
@@ -497,10 +494,7 @@ fn budget_below_one_entity_yields_an_empty_envelope() {
         .map(|v| v.as_str().unwrap())
         .collect();
     truncated.sort();
-    assert_eq!(
-        truncated,
-        vec!["b0", "b1", "b2", "b3", "b4", "b5", "b6", "b7", "f"]
-    );
+    assert_eq!(truncated, NINE);
 }
 
 /// `specforge export <dir> --format=<format> <args>`: the exit code, stdout and
@@ -622,8 +616,8 @@ impl Format {
     }
 }
 
-/// The matrix: (format, with a schema, scoped to `f`, budget) and what
-/// the export does. `f` reaches every entity, so scoping selects the same nine.
+/// The matrix: (format, with a schema, scoped to `v1/01`, budget) and what
+/// the export does. `v1/01` reaches every entity, so scoping selects the same nine.
 fn expected(format: Format, schema: bool, scoped: bool, budget: Option<usize>) -> Expect {
     const PLAIN: &[&str] = &["schema_version"];
     const V1: &[&str] = &["format_version", "schema_version"];
@@ -644,18 +638,19 @@ fn expected(format: Format, schema: bool, scoped: bool, budget: Option<usize>) -
         (_, Some(5)) => Expect::Fails("E062"),
         (_, Some(_)) if embedded => Expect::Fails("E062"),
         (Format::Graph | Format::Context, Some(_)) => Expect::Truncated {
-            kept: 2,
-            dropped: 7,
+            kept: 1,
+            dropped: 8,
         },
-        (Format::Brief, Some(_)) if schema => Expect::Truncated {
-            kept: 7,
-            dropped: 2,
+        (Format::Brief, Some(_)) => Expect::Truncated {
+            kept: if schema { 6 } else { 7 },
+            dropped: if schema { 3 } else { 2 },
         },
-        (Format::Brief, Some(_)) => Expect::Whole { keys },
     }
 }
 
-const NINE: [&str; 9] = ["b0", "b1", "b2", "b3", "b4", "b5", "b6", "b7", "f"];
+const NINE: [&str; 9] = [
+    "B-0", "B-1", "B-2", "B-3", "B-4", "B-5", "B-6", "v1", "v1/01",
+];
 
 #[test]
 fn the_export_matrix() {
@@ -680,7 +675,7 @@ fn the_export_matrix() {
                         .to_string(),
                     );
                     if scoped {
-                        args.extend(["--scope".to_string(), "f".to_string()]);
+                        args.extend(["--scope".to_string(), "v1/01".to_string()]);
                     }
                     if let Some(budget) = budget {
                         args.extend(["--max-tokens".to_string(), budget.to_string()]);
@@ -772,12 +767,12 @@ fn budget_below_the_empty_envelope_fails() {
 #[specforge_test(requirement = "FEATURE-048")]
 fn publish_refuses_kind_and_format_needs_publish() {
     let dir = TestProject::new()
-        .enabling(&["@specforge/software", "@specforge/governance"])
+        .enabling(&specs::GSD)
         .config(|c| c["spec_root"] = "spec".into())
-        .file("spec/main.spec", specs::SOFTWARE);
+        .file("spec/main.spec", specs::ROADMAP);
     let cli = Cli::on(&dir);
 
-    let kind = cli.run(&["schema", "--publish", "--kind", "behavior"]);
+    let kind = cli.run(&["schema", "--publish", "--kind", "requirement"]);
     assert_eq!(kind.code, 2);
     assert!(kind.stderr.contains("--kind"), "{}", kind.stderr);
 

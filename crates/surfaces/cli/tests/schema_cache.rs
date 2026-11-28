@@ -12,14 +12,13 @@ use std::path::{Path, PathBuf};
 use std::process::Output;
 use std::time::{Duration, Instant};
 
-const SOFTWARE_ONLY: &str =
-    r#"{"name":"t","version":"0.1.0","spec_root":"spec","extensions":["@specforge/software"]}"#;
-const SOFTWARE_AND_GOVERNANCE: &str = r#"{"name":"t","version":"0.1.0","spec_root":"spec","extensions":["@specforge/software","@specforge/governance"]}"#;
+const GSD_ONLY: &str = r#"{"name":"t","version":"0.1.0","spec_root":"spec","extensions":["@specforge/checks","@gsd/core"]}"#;
+const GSD_AND_CODE: &str = r#"{"name":"t","version":"0.1.0","spec_root":"spec","extensions":["@specforge/checks","@gsd/core","@code/core"]}"#;
 
-fn software_project() -> TestProject {
+fn roadmap_project() -> TestProject {
     TestProject::new()
-        .raw_config(SOFTWARE_ONLY)
-        .file("spec/main.spec", specs::SOFTWARE)
+        .raw_config(GSD_ONLY)
+        .file("spec/main.spec", specs::ROADMAP)
 }
 
 /// The JSON a command printed on stdout.
@@ -87,7 +86,7 @@ fn w053_lines(stderr: &str) -> Vec<&str> {
 /// for the schema an older extension set produced), export again and
 /// return the second export's stderr.
 fn export_against_edited_cache(edit: impl FnOnce(&mut Value)) -> String {
-    let dir = software_project();
+    let dir = roadmap_project();
     export_ok(&dir);
     let mut cache = read_cache(&dir);
     edit(&mut cache);
@@ -108,7 +107,7 @@ fn names_in(dir: &Path) -> Vec<String> {
 
 #[specforge_test(requirement = "FEATURE-048")]
 fn first_export_creates_the_schema_cache() {
-    let dir = software_project();
+    let dir = roadmap_project();
     assert!(!cache_path(&dir).exists());
 
     let stderr = export_ok(&dir);
@@ -127,7 +126,7 @@ fn first_export_creates_the_schema_cache() {
 fn first_export_of_a_project_reports_nothing() {
     // Every kind and edge type is new against no previous schema; none of
     // that is breaking, and a project never exported gets no I016.
-    let dir = software_project();
+    let dir = roadmap_project();
     let stderr = export_ok(&dir);
     assert!(w053_lines(&stderr).is_empty(), "{stderr}");
     assert!(!stderr.contains("I016"), "{stderr}");
@@ -135,14 +134,14 @@ fn first_export_of_a_project_reports_nothing() {
 
 #[specforge_test(requirement = "FEATURE-048")]
 fn export_without_a_cache_emits_no_diagnostic() {
-    let dir = software_project();
+    let dir = roadmap_project();
     let stderr = export_ok(&dir);
     assert_eq!(stderr, "", "a first export writes nothing to stderr");
 }
 
 #[test]
 fn an_unchanged_schema_reports_nothing_on_the_next_export() {
-    let dir = software_project();
+    let dir = roadmap_project();
     export_ok(&dir);
     let first = fs::read_to_string(cache_path(&dir)).unwrap();
 
@@ -160,7 +159,7 @@ fn every_export_format_updates_the_cache() {
         &["--format=dot"],
         &["--no-schema"],
     ] {
-        let dir = software_project();
+        let dir = roadmap_project();
         let output = export(&dir, args);
         assert!(output.status.success(), "{args:?}");
         assert_eq!(
@@ -175,7 +174,7 @@ fn every_export_format_updates_the_cache() {
 fn schema_version_negotiation_does_not_change_the_cached_schema() {
     // --schema-version admits a reader's version and relabels nothing: the
     // embedded schema is the one the cache keeps.
-    let dir = software_project();
+    let dir = roadmap_project();
     let output = export(&dir, &["--schema-version", "1.0.0"]);
     assert!(output.status.success());
     assert_eq!(read_cache(&dir)["schema"], generated_schema(&dir));
@@ -187,7 +186,7 @@ fn schema_version_negotiation_does_not_change_the_cached_schema() {
 
 #[test]
 fn a_failed_export_leaves_the_cache_alone() {
-    let dir = software_project();
+    let dir = roadmap_project();
     let output = export(&dir, &["--scope", "no_such_entity"]);
     assert!(!output.status.success());
     assert!(
@@ -210,7 +209,7 @@ fn a_failed_export_leaves_the_cache_alone() {
 
 #[specforge_test(requirement = "FEATURE-048")]
 fn export_replaces_the_cache_atomically() {
-    let dir = software_project();
+    let dir = roadmap_project();
     export_ok(&dir);
     let mut stale = read_cache(&dir);
     stale["schema"]["entity_kinds"]
@@ -243,19 +242,23 @@ fn export_replaces_the_cache_atomically() {
 #[specforge_test(requirement = "FEATURE-048")]
 fn removing_an_extension_warns_on_the_next_export() {
     let dir = TestProject::new()
-        .raw_config(SOFTWARE_AND_GOVERNANCE)
-        .file("spec/main.spec", specs::SOFTWARE);
+        .raw_config(GSD_AND_CODE)
+        .file("spec/main.spec", specs::ROADMAP);
     assert_eq!(export_ok(&dir), "");
+    assert_eq!(
+        kind_mut(&mut read_cache(&dir), "item")["source_extension"],
+        "@code/core"
+    );
 
-    // The upgrade drops governance: its kinds leave the schema.
-    fs::write(dir.root().join("specforge.json"), SOFTWARE_ONLY).unwrap();
+    // The upgrade drops @code/core: its kinds leave the schema.
+    fs::write(dir.root().join("specforge.json"), GSD_ONLY).unwrap();
     let stderr = export_ok(&dir);
 
     let warnings = w053_lines(&stderr);
     assert!(
         warnings
             .iter()
-            .any(|l| l.contains("entity kind `decision` was removed")),
+            .any(|l| l.contains("entity kind `item` was removed")),
         "{stderr}"
     );
     // The export still went out, and the cache now holds the new schema,
@@ -298,20 +301,20 @@ fn a_removed_kind_warns() {
 #[specforge_test(requirement = "FEATURE-048")]
 fn a_removed_field_warns() {
     let stderr = export_against_edited_cache(|cache| {
-        kind_mut(cache, "behavior")["fields"]
+        kind_mut(cache, "requirement")["fields"]
             .as_array_mut()
             .unwrap()
             .push(json!({
                 "name": "legacy_note",
                 "field_type": "string",
                 "required": false,
-                "source_extension": "@specforge/software"
+                "source_extension": "@gsd/core"
             }));
     });
     assert_eq!(
         w053_lines(&stderr),
         vec![
-            "warning[W053]: breaking schema change since the last export: field `legacy_note` was removed from `behavior`"
+            "warning[W053]: breaking schema change since the last export: field `legacy_note` was removed from `requirement`"
         ],
         "{stderr}"
     );
@@ -319,19 +322,19 @@ fn a_removed_field_warns() {
 
 #[specforge_test(requirement = "FEATURE-048")]
 fn a_new_required_field_warns() {
-    // The previous schema had no `contract` on behavior; it is required now.
+    // The previous schema had no `text` on requirement; it is required now.
     let stderr = export_against_edited_cache(|cache| {
-        let fields = kind_mut(cache, "behavior")["fields"]
+        let fields = kind_mut(cache, "requirement")["fields"]
             .as_array_mut()
             .unwrap();
         let before = fields.len();
-        fields.retain(|f| !(f["name"] == "contract" && f["required"] == true));
-        assert_eq!(fields.len(), before - 1, "behavior.contract is required");
+        fields.retain(|f| !(f["name"] == "text" && f["required"] == true));
+        assert_eq!(fields.len(), before - 1, "requirement.text is required");
     });
     assert_eq!(
         w053_lines(&stderr),
         vec![
-            "warning[W053]: breaking schema change since the last export: required field `contract` was added to `behavior`"
+            "warning[W053]: breaking schema change since the last export: required field `text` was added to `requirement`"
         ],
         "{stderr}"
     );
@@ -340,13 +343,13 @@ fn a_new_required_field_warns() {
 #[specforge_test(requirement = "FEATURE-048")]
 fn a_new_optional_field_is_silent() {
     let stderr = export_against_edited_cache(|cache| {
-        let fields = kind_mut(cache, "behavior")["fields"]
+        let fields = kind_mut(cache, "requirement")["fields"]
             .as_array_mut()
             .unwrap();
         let optional = fields
             .iter()
             .position(|f| f["required"] == false)
-            .expect("behavior has an optional field");
+            .expect("requirement has an optional field");
         fields.remove(optional);
     });
     assert_eq!(stderr, "", "an added optional field is not breaking");
@@ -358,7 +361,7 @@ fn a_new_kind_is_silent() {
         cache["schema"]["entity_kinds"]
             .as_array_mut()
             .unwrap()
-            .retain(|k| k["name"] != "port");
+            .retain(|k| k["name"] != "pitfall");
     });
     assert_eq!(stderr, "", "an added kind is not breaking");
 }
@@ -384,7 +387,7 @@ fn a_removed_edge_type_warns() {
 fn a_new_edge_type_is_silent() {
     let stderr = export_against_edited_cache(|cache| {
         let edges = cache["schema"]["edge_types"].as_array_mut().unwrap();
-        assert!(!edges.is_empty(), "software registers edge types");
+        assert!(!edges.is_empty(), "@gsd/core registers edge types");
         edges.remove(0);
     });
     assert_eq!(stderr, "", "an added edge type is not breaking");
@@ -394,7 +397,7 @@ fn a_new_edge_type_is_silent() {
 
 #[test]
 fn check_writes_no_schema_cache() {
-    let dir = software_project();
+    let dir = roadmap_project();
     let output = Cli::on(&dir).command(&["check"]).output().unwrap();
     assert!(output.status.success());
     assert!(!cache_path(&dir).exists(), "check must not write the cache");
@@ -402,7 +405,7 @@ fn check_writes_no_schema_cache() {
     // Nor does it touch a cache an export wrote.
     export_ok(&dir);
     let mut cache = read_cache(&dir);
-    kind_mut(&mut cache, "behavior")["fields"]
+    kind_mut(&mut cache, "requirement")["fields"]
         .as_array_mut()
         .unwrap()
         .push(json!({"name": "legacy_note", "field_type": "string", "required": false, "source_extension": "x"}));
@@ -416,7 +419,7 @@ fn check_writes_no_schema_cache() {
 fn watch_writes_no_schema_cache() {
     use std::io::{BufRead, BufReader};
 
-    let dir = software_project();
+    let dir = roadmap_project();
     let mut child = Cli::on(&dir).spawn(&["watch", "--format", "json"]);
     let stdout = child.take_stdout().unwrap();
     let (tx, rx) = std::sync::mpsc::channel();
@@ -444,8 +447,8 @@ fn watch_writes_no_schema_cache() {
     fs::write(
         dir.root().join("spec").join("main.spec"),
         format!(
-            "{}\ninvariant extra \"Extra\" {{ guarantee \"x\" }}\n",
-            specs::SOFTWARE
+            "{}\nrequirement EXTRA-01 \"Extra\" {{\n  text \"x\"\n  category \"Core\"\n  tier v2\n}}\n",
+            specs::ROADMAP
         ),
     )
     .unwrap();
@@ -487,7 +490,7 @@ fn exported_version(output: &Output) -> Value {
 /// and return the project, the version the second export embedded and the
 /// one it cached.
 fn version_after_edited_cache(edit: impl FnOnce(&mut Value)) -> (TestProject, Value, Value) {
-    let dir = software_project();
+    let dir = roadmap_project();
     export_ok(&dir);
     let mut cache = read_cache(&dir);
     edit(&mut cache);
@@ -506,7 +509,7 @@ fn add_legacy_kind(cache: &mut Value) {
 
 #[specforge_test(requirement = "FEATURE-048")]
 fn a_first_export_is_schema_version_1_0_0() {
-    let dir = software_project();
+    let dir = roadmap_project();
     assert_eq!(exported_version(&export(&dir, &[])), version(1, 0, 0));
     assert_eq!(
         read_cache(&dir)["schema"]["schema_version"],
@@ -532,7 +535,7 @@ fn a_new_kind_bumps_the_exported_minor_version() {
         cache["schema"]["entity_kinds"]
             .as_array_mut()
             .unwrap()
-            .retain(|k| k["name"] != "port");
+            .retain(|k| k["name"] != "pitfall");
     });
     assert_eq!(embedded, version(1, 3, 0));
     assert_eq!(cached, version(1, 3, 0));
@@ -592,10 +595,10 @@ fn export_version_string(output: &Output) -> String {
 
 #[specforge_test(requirement = "FEATURE-048")]
 fn a_changed_required_flag_bumps_the_major_version_and_warns() {
-    let dir = software_project();
+    let dir = roadmap_project();
     export_ok(&dir);
     let mut cache = read_cache(&dir);
-    field_mut(&mut cache, "behavior", "contract")["required"] = json!(false);
+    field_mut(&mut cache, "requirement", "text")["required"] = json!(false);
     write_cache(&dir, &cache);
 
     let output = export(&dir, &[]);
@@ -609,7 +612,7 @@ fn a_changed_required_flag_bumps_the_major_version_and_warns() {
     assert_eq!(
         w053_lines(&stderr),
         vec![
-            "warning[W053]: breaking schema change since the last export: the required flag of field `contract` of `behavior` changed from false to true"
+            "warning[W053]: breaking schema change since the last export: the required flag of field `text` of `requirement` changed from false to true"
         ],
         "{stderr}"
     );
@@ -617,11 +620,10 @@ fn a_changed_required_flag_bumps_the_major_version_and_warns() {
 
 #[specforge_test(requirement = "FEATURE-048")]
 fn an_edge_type_that_loses_a_target_kind_bumps_the_major_version() {
-    let dir = software_project();
+    let dir = roadmap_project();
     export_ok(&dir);
     let mut cache = read_cache(&dir);
-    edge_mut(&mut cache, "BehaviorEnforcesInvariant")["target_kinds"] =
-        json!(["feature", "invariant"]);
+    edge_mut(&mut cache, "ArtifactPlan")["target_kinds"] = json!(["phase", "plan"]);
     write_cache(&dir, &cache);
 
     let output = export(&dir, &[]);
@@ -631,7 +633,7 @@ fn an_edge_type_that_loses_a_target_kind_bumps_the_major_version() {
     assert_eq!(
         w053_lines(&stderr),
         vec![
-            "warning[W053]: breaking schema change since the last export: the target kinds of edge type `BehaviorEnforcesInvariant` lost `feature`"
+            "warning[W053]: breaking schema change since the last export: the target kinds of edge type `ArtifactPlan` lost `phase`"
         ],
         "{stderr}"
     );
@@ -639,7 +641,7 @@ fn an_edge_type_that_loses_a_target_kind_bumps_the_major_version() {
 
 #[specforge_test(requirement = "FEATURE-048")]
 fn an_extension_version_change_bumps_the_patch_version() {
-    let dir = software_project();
+    let dir = roadmap_project();
     export_ok(&dir);
     let mut cache = read_cache(&dir);
     cache["schema"]["extensions"][0]["version"] = json!("0.9.0");
@@ -653,20 +655,17 @@ fn an_extension_version_change_bumps_the_patch_version() {
 
 #[specforge_test(requirement = "FEATURE-048")]
 fn a_requested_version_does_not_relabel_the_export() {
-    let dir = software_project();
+    let dir = roadmap_project();
     export_ok(&dir);
     let mut cache = read_cache(&dir);
     cache["schema"]["entity_kinds"]
         .as_array_mut()
         .unwrap()
-        .retain(|k| k["name"] != "port");
+        .retain(|k| k["name"] != "pitfall");
     write_cache(&dir, &cache);
     assert_eq!(export_version_string(&export(&dir, &[])), "1.1.0");
 
-    let scoped = export(
-        &dir,
-        &["--scope", "parse_input", "--schema-version", "1.0.0"],
-    );
+    let scoped = export(&dir, &["--scope", "PARSE-01", "--schema-version", "1.0.0"]);
 
     assert!(scoped.status.success(), "{scoped:?}");
     let document = json_stdout(&scoped);
@@ -687,7 +686,7 @@ fn a_requested_version_does_not_relabel_the_export() {
 
 #[specforge_test(requirement = "FEATURE-048")]
 fn an_unreadable_cache_restarts_the_version_with_i016() {
-    let dir = software_project();
+    let dir = roadmap_project();
     export_ok(&dir);
     fs::write(cache_path(&dir), r#"{"schema": {"#).unwrap();
 
@@ -711,7 +710,7 @@ fn an_unreadable_cache_restarts_the_version_with_i016() {
 
 #[specforge_test(requirement = "FEATURE-048")]
 fn an_unchanged_schema_keeps_its_version_and_its_hash() {
-    let dir = software_project();
+    let dir = roadmap_project();
     export_ok(&dir);
     let first = read_cache(&dir);
 

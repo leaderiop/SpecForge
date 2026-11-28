@@ -25,9 +25,9 @@ fn plant(dir: &Path, names: &[&str]) -> (TempDir, std::path::PathBuf) {
 #[specforge_test_macros::test(requirement = "INVARIANT-066")]
 fn export_schema_cache_temp_is_not_written_through_a_hard_link() {
     let dir = TestProject::new().raw_config(
-        r#"{"name":"t","version":"0.1.0","spec_root":"spec","extensions":["@specforge/software"]}"#,
+        r#"{"name":"t","version":"0.1.0","spec_root":"spec","extensions":["@specforge/checks","@gsd/core"]}"#,
     )
-    .file("spec/main.spec", specs::SOFTWARE);
+    .file("spec/main.spec", specs::ROADMAP);
     let (_outside, victim) = plant(
         &dir.root().join(".specforge"),
         &[".schema-cache.tmp", "schema-cache.json.tmp"],
