@@ -74,15 +74,15 @@ software-only; a clinic, a course or a campaign has features, personas, journeys
 
 | Kind | Description |
 |------|-------------|
-| [`feature`](entities/feature.md) | A unit of value, with problem and solution framing |
-| [`journey`](entities/journey.md) | One persona's path through some features, on some channels |
-| [`deliverable`](entities/deliverable.md) | Something that ships, bundling journeys and modules |
-| [`milestone`](entities/milestone.md) | A planning phase with scheduled features and exit criteria |
-| [`module`](entities/module.md) | A structural unit (package, subsystem, workstream) that builds features |
-| [`term`](entities/term.md) | A glossary entry |
-| [`persona`](entities/persona.md) | A kind of person who uses what you build |
-| [`channel`](entities/channel.md) | The medium people reach it through |
-| [`release`](entities/release.md) | Deliverables and milestones that ship together |
+| `feature` | A unit of value, with problem and solution framing |
+| `journey` | One persona's path through some features, on some channels |
+| `deliverable` | Something that ships, bundling journeys and modules |
+| `milestone` | A planning phase with scheduled features and exit criteria |
+| `module` | A structural unit (package, subsystem, workstream) that builds features |
+| `term` | A glossary entry |
+| `persona` | A kind of person who uses what you build |
+| `channel` | The medium people reach it through |
+| `release` | Deliverables and milestones that ship together |
 
 ### Edge types (20)
 
@@ -132,10 +132,10 @@ I004 advice and the additions are skipped.
 
 | Kind | Description |
 |------|-------------|
-| [`behavior`](entities/behavior.md) | One operation's contract |
-| [`event`](entities/event.md) | Something the system announces |
-| [`type`](entities/type.md) | A data shape (struct or union) |
-| [`port`](entities/port.md) | An interface contract with typed methods |
+| `behavior` | One operation's contract |
+| `event` | Something the system announces |
+| `type` | A data shape (struct or union) |
+| `port` | An interface contract with typed methods |
 
 ### Edge types (15)
 
@@ -179,10 +179,10 @@ extensions they are I004 advice.
 
 | Kind | Description |
 |------|-------------|
-| [`invariant`](entities/invariant.md) | A rule that must always hold |
-| [`decision`](entities/decision.md) | A recorded choice with context, alternatives and consequences |
-| [`constraint`](entities/constraint.md) | A measurable quality or limit, with metric and threshold |
-| [`failure_mode`](entities/failure-mode.md) | An FMEA entry: cause, effect, ratings, mitigation |
+| `invariant` | A rule that must always hold |
+| `decision` | A recorded choice with context, alternatives and consequences |
+| `constraint` | A measurable quality or limit, with metric and threshold |
+| `failure_mode` | An FMEA entry: cause, effect, ratings, mitigation |
 
 ### Edge types (11)
 

@@ -53,7 +53,7 @@ New here? Start with the [root README](../README.md), then [what SpecForge is fo
 ## Reference
 
 - [Quick reference](quick-reference.md): a one-page cheat sheet of commands, the structural keywords, and every builtin kind's fields and relations (generated).
-- [Entity pages](entities/): one page per builtin kind, plus the structural `spec` and `ref`.
+- [Entity pages](entities/): the structural `spec` and `ref`; `specforge schema --kind <kind>` prints any other kind a project loads.
 - [Diagnostic codes](diagnostics.md): every code with its meaning, owner and fix, generated from the catalog `specforge explain <CODE>` prints.
 
 ## For contributors
