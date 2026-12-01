@@ -1,16 +1,16 @@
 # Model output formats
 
-Every example on this page is real output of `specforge model`, in a project that loads `@specforge/software`
-and `@specforge/product` (`specforge init --extensions @specforge/software,@specforge/product`, which also enables
-`@specforge/testing`), selecting two product kinds:
+Every example on this page is real output of `specforge model`, in a project made with
+`specforge init --extensions @gsd/core` (which loads `@specforge/checks` and `@gsd/core`), selecting two `@gsd/core`
+kinds:
 
 ```bash
-specforge model --kinds term,module --format <FORMAT>
+specforge model --kinds milestone,phase --format <FORMAT>
 ```
 
-The field level is the default, `keys`. Note what the selection does: `module`'s `features` field is listed, but
-the `ModuleContainsFeature` relationship is not drawn, because `feature` is not selected. And `module` lists the
-two fields `@specforge/software` adds to it (`ports`, `ports_defined`).
+The field level is the default, `keys`. Note what the selection does: `phase`'s `requirements` field is listed, but
+the `PhaseRequirements` relationship is not drawn, because `requirement` is not selected; the same holds for
+`milestone`'s `workstream`. A relationship between two selected kinds (`PhaseMilestone`) is drawn from both ends.
 
 ## Markdown (default)
 
@@ -33,72 +33,67 @@ N:M (many-to-many).
 
 | Extension | Version | Entity Kinds | Edge Types |
 |-----------|---------|-------------|------------|
-| @specforge/product | 1.0.0 | 2 | 3 |
-| @specforge/software | 1.0.0 | 0 | 0 |
-| @specforge/testing | 1.0.0 | 0 | 0 |
+| @specforge/checks | 1.0.0 | 0 | 0 |
+| @gsd/core | 1.1.0 | 2 | 2 |
 
-## @specforge/product
+## @gsd/core
 
-### module
-*Enhanced by: @specforge/software*
+### milestone
 
 | Field | Type | Required | Contribution | Source | Description |
 |-------|------|----------|--------------|--------|-------------|
 | id | string | yes |  |  |  |
-| depends_on | reference_list(module) | no | ModuleDependsOn -> module |  | Other modules this module depends on |
-| features | reference_list(feature) | no | ModuleContainsFeature -> feature |  | Features contained within this module |
-| ports | reference_list(port) | no | ModuleConsumesPort -> port | @specforge/software | Port interfaces this module consumes |
-| ports_defined | reference_list(port) | no | ModuleDefinesPort -> port | @specforge/software | Port interfaces this module defines |
+| workstream | reference(workstream) | no | MilestoneWorkstream -> workstream |  | the workstream that scopes it; absent outside one (upstream: the workstream directory that holds its state) |
 
 **Relationships:**
-- module --(ModuleDependsOn)--> module [N:M]
-- module <--(TermBelongsToModule)-- term [N:1]
+- milestone <--(PhaseMilestone)-- phase [N:1]
 
-### term
+### phase
 
 | Field | Type | Required | Contribution | Source | Description |
 |-------|------|----------|--------------|--------|-------------|
 | id | string | yes |  |  |  |
-| definition | string | yes |  |  | The precise meaning of this term in the project's domain |
-| module | reference(module) | no | TermBelongsToModule -> module |  | The module (bounded context) that owns this term's definition |
-| see_also | reference_list(term) | no | TermReferencesRelatedTerm -> term |  | Related terms for cross-referencing |
+| depends_on | reference_list(phase) | no | PhaseDependsOn -> phase |  | Depends on |
+| goal | string | yes |  |  | Goal |
+| milestone | reference(milestone) | yes | PhaseMilestone -> milestone |  | the section it sits in |
+| requirements | reference_list(requirement) | no | PhaseRequirements -> requirement |  | Requirements; the requirement reads its phase back as `phase` |
+| slug | string | yes |  |  | directory NN-slug |
+| success_criteria | string_list | yes |  |  | Success Criteria (2 to 5, gsd/W103) |
 
 **Relationships:**
-- term --(TermBelongsToModule)--> module [N:1]
-- term --(TermReferencesRelatedTerm)--> term [N:M]
+- phase --(PhaseDependsOn)--> phase [N:M]
+- phase --(PhaseMilestone)--> milestone [N:1]
 
-2 entity kinds, 3 edge types across 3 extensions.
+2 entity kinds, 2 edge types across 2 extensions.
 ````
 
 ## Mermaid (`erDiagram`)
 
-Extensions are separated by `%%` comments (Mermaid has no namespaces); a kind another extension enhances says so.
+Extensions are separated by `%%` comments (Mermaid has no namespaces).
 
 ```mermaid
 erDiagram
 
-    %% @specforge/product
+    %% @gsd/core
 
-    %% Enhanced by: @specforge/software
-    module {
+    milestone {
         string id PK
-        reference_list depends_on FK "ModuleDependsOn -> module | Other modules this module depends on"
-        reference_list features FK "ModuleContainsFeature -> feature | Features contained within this module"
-        reference_list ports FK "ModuleConsumesPort -> port | from @specforge/software | Port interfaces this module consumes"
-        reference_list ports_defined FK "ModuleDefinesPort -> port | from @specforge/software | Port interfaces this module defines"
+        reference workstream FK "MilestoneWorkstream -> workstream | the workstream that scopes it; absent outside one (upstream: the workstream directory that holds its state)"
     }
-    term {
+    phase {
         string id PK
-        string definition "The precise meaning of this term in the project's domain"
-        reference module FK "TermBelongsToModule -> module | The module (bounded context) that owns this term's definition"
-        reference_list see_also FK "TermReferencesRelatedTerm -> term | Related terms for cross-referencing"
+        reference_list depends_on FK "PhaseDependsOn -> phase | Depends on"
+        string goal "Goal"
+        reference milestone FK "PhaseMilestone -> milestone | the section it sits in"
+        reference_list requirements FK "PhaseRequirements -> requirement | Requirements; the requirement reads its phase back as `phase`"
+        string slug "directory NN-slug"
+        string_list success_criteria "Success Criteria (2 to 5, gsd/W103)"
     }
 
     %% Relationships
 
-    module }o--o{ module : "ModuleDependsOn"
-    term }o--|| module : "TermBelongsToModule"
-    term }o--o{ term : "TermReferencesRelatedTerm"
+    phase }o--o{ phase : "PhaseDependsOn"
+    phase }o--|| milestone : "PhaseMilestone"
 ```
 
 | Cardinality | Mermaid |
@@ -110,8 +105,9 @@ erDiagram
 
 ## DOT (Graphviz)
 
-Each extension is a dashed cluster in its declared `theme_color`; each kind's header uses the colour its
-declaration gives (`dot_color`). Required fields are bold; reference fields show `-> target`.
+Each extension is a dashed cluster in its declared `theme_color`; each kind's header uses the colour its declaration
+gives (`dot_color`), else the extension's. `@gsd/core` declares neither, so both are the default grey. Required fields
+are bold; reference fields show `-> target`.
 
 ```dot
 digraph model {
@@ -119,71 +115,64 @@ digraph model {
   node [shape=none, fontname="Helvetica"];
   edge [fontname="Helvetica", fontsize=10];
 
-  subgraph cluster_product {
-    label="@specforge/product";
+  subgraph cluster_gsd_core {
+    label="@gsd/core";
     style=dashed;
-    color="#2ecc71";
+    color="#95a5a6";
 
-    module [label=<
+    milestone [label=<
       <table border="1" cellborder="0" cellspacing="0">
-        <tr><td bgcolor="#607D8B" colspan="5"><font color="white"><b>module (+@specforge/software)</b></font></td></tr>
+        <tr><td bgcolor="#95a5a6" colspan="5"><font color="white"><b>milestone</b></font></td></tr>
         <tr><td align="left"><b>id</b></td><td>string</td><td>PK</td><td></td><td></td></tr>
-        <tr><td align="left">depends_on</td><td>reference_list</td><td>-&gt; module</td><td><i>ModuleDependsOn -&gt; module</i></td><td></td></tr>
-        <tr><td align="left">features</td><td>reference_list</td><td>-&gt; feature</td><td><i>ModuleContainsFeature -&gt; feature</i></td><td></td></tr>
-        <tr><td align="left">ports</td><td>reference_list</td><td>-&gt; port</td><td><i>ModuleConsumesPort -&gt; port</i></td><td><font color="gray">@specforge/software</font></td></tr>
-        <tr><td align="left">ports_defined</td><td>reference_list</td><td>-&gt; port</td><td><i>ModuleDefinesPort -&gt; port</i></td><td><font color="gray">@specforge/software</font></td></tr>
+        <tr><td align="left">workstream</td><td>reference</td><td>-&gt; workstream</td><td><i>MilestoneWorkstream -&gt; workstream</i></td><td></td></tr>
       </table>
     >];
 
-    term [label=<
+    phase [label=<
       <table border="1" cellborder="0" cellspacing="0">
-        <tr><td bgcolor="#795548" colspan="5"><font color="white"><b>term</b></font></td></tr>
+        <tr><td bgcolor="#95a5a6" colspan="5"><font color="white"><b>phase</b></font></td></tr>
         <tr><td align="left"><b>id</b></td><td>string</td><td>PK</td><td></td><td></td></tr>
-        <tr><td align="left"><b>definition</b></td><td>string</td><td></td><td></td><td></td></tr>
-        <tr><td align="left">module</td><td>reference</td><td>-&gt; module</td><td><i>TermBelongsToModule -&gt; module</i></td><td></td></tr>
-        <tr><td align="left">see_also</td><td>reference_list</td><td>-&gt; term</td><td><i>TermReferencesRelatedTerm -&gt; term</i></td><td></td></tr>
+        <tr><td align="left">depends_on</td><td>reference_list</td><td>-&gt; phase</td><td><i>PhaseDependsOn -&gt; phase</i></td><td></td></tr>
+        <tr><td align="left"><b>goal</b></td><td>string</td><td></td><td></td><td></td></tr>
+        <tr><td align="left"><b>milestone</b></td><td>reference</td><td>-&gt; milestone</td><td><i>PhaseMilestone -&gt; milestone</i></td><td></td></tr>
+        <tr><td align="left">requirements</td><td>reference_list</td><td>-&gt; requirement</td><td><i>PhaseRequirements -&gt; requirement</i></td><td></td></tr>
+        <tr><td align="left"><b>slug</b></td><td>string</td><td></td><td></td><td></td></tr>
+        <tr><td align="left"><b>success_criteria</b></td><td>string_list</td><td></td><td></td><td></td></tr>
       </table>
     >];
   }
-  module -> module [label="ModuleDependsOn\n[N:M]"];
-  term -> module [label="TermBelongsToModule\n[N:1]"];
-  term -> term [label="TermReferencesRelatedTerm\n[N:M]"];
+  phase -> phase [label="PhaseDependsOn\n[N:M]"];
+  phase -> milestone [label="PhaseMilestone\n[N:1]"];
 }
 ```
 
 ## JSON
 
 The model itself: extensions with their counts, entities with their fields, relationships with their cardinality.
-It is not `specforge schema` (the Graph Protocol schema the model is built from). Here for `--kinds term`:
+It is not `specforge schema` (the Graph Protocol schema the model is built from). A kind that declares a `dot_color`
+carries it here too.
 
 ```json
 {
   "schema_version": "1.0.0",
   "extensions": [
     {
-      "name": "@specforge/product",
-      "version": "1.0.0",
-      "entity_count": 1,
-      "edge_count": 1
-    },
-    {
-      "name": "@specforge/software",
+      "name": "@specforge/checks",
       "version": "1.0.0",
       "entity_count": 0,
       "edge_count": 0
     },
     {
-      "name": "@specforge/testing",
-      "version": "1.0.0",
-      "entity_count": 0,
-      "edge_count": 0
+      "name": "@gsd/core",
+      "version": "1.1.0",
+      "entity_count": 2,
+      "edge_count": 2
     }
   ],
   "entities": [
     {
-      "name": "term",
-      "extension": "@specforge/product",
-      "dot_color": "#795548",
+      "name": "milestone",
+      "extension": "@gsd/core",
       "fields": [
         {
           "name": "id",
@@ -192,40 +181,91 @@ It is not `specforge schema` (the Graph Protocol schema the model is built from)
           "is_primary_key": true
         },
         {
-          "name": "definition",
+          "name": "workstream",
+          "field_type": "reference",
+          "required": false,
+          "description": "the workstream that scopes it; absent outside one (upstream: the workstream directory that holds its state)",
+          "is_primary_key": false,
+          "references": "workstream",
+          "contribution": "MilestoneWorkstream -> workstream"
+        }
+      ]
+    },
+    {
+      "name": "phase",
+      "extension": "@gsd/core",
+      "fields": [
+        {
+          "name": "id",
           "field_type": "string",
           "required": true,
-          "description": "The precise meaning of this term in the project's domain",
+          "is_primary_key": true
+        },
+        {
+          "name": "depends_on",
+          "field_type": "reference_list",
+          "required": false,
+          "description": "Depends on",
+          "is_primary_key": false,
+          "references": "phase",
+          "contribution": "PhaseDependsOn -> phase"
+        },
+        {
+          "name": "goal",
+          "field_type": "string",
+          "required": true,
+          "description": "Goal",
           "is_primary_key": false
         },
         {
-          "name": "module",
+          "name": "milestone",
           "field_type": "reference",
-          "required": false,
-          "description": "The module (bounded context) that owns this term's definition",
+          "required": true,
+          "description": "the section it sits in",
           "is_primary_key": false,
-          "references": "module",
-          "contribution": "TermBelongsToModule -> module"
+          "references": "milestone",
+          "contribution": "PhaseMilestone -> milestone"
         },
         {
-          "name": "see_also",
+          "name": "requirements",
           "field_type": "reference_list",
           "required": false,
-          "description": "Related terms for cross-referencing",
+          "description": "Requirements; the requirement reads its phase back as `phase`",
           "is_primary_key": false,
-          "references": "term",
-          "contribution": "TermReferencesRelatedTerm -> term"
+          "references": "requirement",
+          "contribution": "PhaseRequirements -> requirement"
+        },
+        {
+          "name": "slug",
+          "field_type": "string",
+          "required": true,
+          "description": "directory NN-slug",
+          "is_primary_key": false
+        },
+        {
+          "name": "success_criteria",
+          "field_type": "string_list",
+          "required": true,
+          "description": "Success Criteria (2 to 5, gsd/W103)",
+          "is_primary_key": false
         }
       ]
     }
   ],
   "relationships": [
     {
-      "name": "TermReferencesRelatedTerm",
-      "source": "term",
-      "target": "term",
+      "name": "PhaseDependsOn",
+      "source": "phase",
+      "target": "phase",
       "cardinality": "N:M",
-      "source_field": "see_also"
+      "source_field": "depends_on"
+    },
+    {
+      "name": "PhaseMilestone",
+      "source": "phase",
+      "target": "milestone",
+      "cardinality": "N:1",
+      "source_field": "milestone"
     }
   ]
 }
@@ -241,31 +281,30 @@ relationship.
 // Generated by specforge model
 // Schema version: 1.0.0
 
-// ── @specforge/product ──
+// ── @gsd/core ──
 
-TableGroup product {
-  module
-  term
+TableGroup "@gsd/core" {
+  milestone
+  phase
 }
 
-Table module { // enhanced by: @specforge/software
+Table milestone {
   id varchar [pk]
-  depends_on text [note: 'ModuleDependsOn -> module | Other modules this module depends on']
-  features text [note: 'ModuleContainsFeature -> feature | Features contained within this module']
-  ports text [note: 'ModuleConsumesPort -> port | from @specforge/software | Port interfaces this module consumes']
-  ports_defined text [note: 'ModuleDefinesPort -> port | from @specforge/software | Port interfaces this module defines']
+  workstream varchar [note: 'MilestoneWorkstream -> workstream | the workstream that scopes it; absent outside one (upstream: the workstream directory that holds its state)']
 }
 
-Table term {
+Table phase {
   id varchar [pk]
-  definition varchar [not null, note: 'The precise meaning of this term in the project\'s domain']
-  module varchar [note: 'TermBelongsToModule -> module | The module (bounded context) that owns this term\'s definition']
-  see_also text [note: 'TermReferencesRelatedTerm -> term | Related terms for cross-referencing']
+  depends_on text [note: 'PhaseDependsOn -> phase | Depends on']
+  goal varchar [not null, note: 'Goal']
+  milestone varchar [not null, note: 'PhaseMilestone -> milestone | the section it sits in']
+  requirements text [note: 'PhaseRequirements -> requirement | Requirements; the requirement reads its phase back as `phase`']
+  slug varchar [not null, note: 'directory NN-slug']
+  success_criteria text [not null, note: 'Success Criteria (2 to 5, gsd/W103)']
 }
 
 // ── Relationships ──
 
-Ref ModuleDependsOn: module.depends_on <> module.id
-Ref TermBelongsToModule: term.module > module.id
-Ref TermReferencesRelatedTerm: term.see_also <> term.id
+Ref PhaseDependsOn: phase.depends_on <> phase.id
+Ref PhaseMilestone: phase.milestone > milestone.id
 ```

@@ -15,8 +15,8 @@ default, and which extension added the field), the edge types between kinds with
 extension.
 
 It does not show your entities (the instances): for those use `specforge export`, `specforge query` or
-`specforge trace`. It does not list validation rules: see [diagnostics.md](../diagnostics.md) and the
-[entity pages](../entities/).
+`specforge trace`. It does not list validation rules: see [diagnostics.md](../diagnostics.md), or
+`specforge explain <CODE>` for one code. For one kind's full schema, run `specforge schema --kind <kind>`.
 
 ## Command line
 
