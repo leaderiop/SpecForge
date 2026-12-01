@@ -91,7 +91,7 @@ fn version() -> String {
     name = "specforge",
     version = version(),
     about = "SpecForge compiler",
-    after_help = "Extensions add commands: specforge <extension> <command>, e.g. `specforge product features`.\n`specforge <extension> --help` lists an extension's commands."
+    after_help = "Extensions add commands: specforge <extension> <command>, e.g. `specforge gsd progress-report`.\n`specforge <extension> --help` lists an extension's commands."
 )]
 struct Cli {
     #[command(subcommand)]
@@ -246,7 +246,7 @@ enum Commands {
     /// time runs out first (ADR 0342)
     Wait(verbs::wait::WaitArgs),
     /// An extension's command: `specforge <extension> <command>`, e.g.
-    /// `specforge product features` (the project's extensions declare them)
+    /// `specforge gsd progress-report` (the project's extensions declare them)
     #[command(external_subcommand)]
     External(Vec<String>),
 }

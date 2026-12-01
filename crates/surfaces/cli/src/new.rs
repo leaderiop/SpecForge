@@ -115,7 +115,7 @@ pub(crate) fn command(kind: Option<(&str, &[FieldInfo])>) -> Command {
                 .value_name("KIND")
                 .required_unless_present(HELP)
                 .hide(hidden)
-                .help("The kind of entity (behavior, invariant, …)"),
+                .help("The kind of entity (requirement, phase, …)"),
         )
         .arg(
             Arg::new(ID)

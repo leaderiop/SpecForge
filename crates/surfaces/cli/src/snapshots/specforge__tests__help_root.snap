@@ -70,5 +70,5 @@ Options:
   -V, --version
           Print version
 
-Extensions add commands: specforge <extension> <command>, e.g. `specforge product features`.
+Extensions add commands: specforge <extension> <command>, e.g. `specforge gsd progress-report`.
 `specforge <extension> --help` lists an extension's commands.
