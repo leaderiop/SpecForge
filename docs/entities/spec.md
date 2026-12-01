@@ -47,8 +47,8 @@ specforge remove @code/core
 specforge extensions                    # what is enabled and loaded
 ```
 
-There is no test configuration: each runner pack (`@rust/test`, `@javascript/vitest`, `@javascript/jest`,
-`@javascript/node-test`) declares the command it runs and knows where its results are. `specforge collect` runs them,
+There is no test configuration: each runner pack (`@rust/test`, `@rust/proof`, `@javascript/vitest`,
+`@javascript/jest`, `@javascript/playwright`, `@javascript/node-test`) declares the command it runs and knows where its results are. `specforge collect` runs them,
 and with `@code/core` loaded a requirement's computed `proof` says whether a passing test proves it.
 
 ## Writing rules

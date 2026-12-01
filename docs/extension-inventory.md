@@ -103,7 +103,11 @@ the `@code/core` section names. A test names the entity it proves:
 | Pack | Detected by | How a test names its entity |
 |------|-------------|-----------------------------|
 | `@javascript/node-test` | `package.json` | a `[gsd:<id>]` tag in the test's name ([guide](guides/node-test-facts.md)) |
+| `@javascript/vitest` | `vitest.config.*` | a `[gsd:<id>]` tag in the test's name, read from its JUnit report as node-test reads it |
+| `@javascript/jest` | `jest.config.*` | a `[gsd:<id>]` tag in the test's name, read from its JUnit report as node-test reads it |
+| `@javascript/playwright` | `playwright.config.*` | a `[gsd:<id>]` tag in the test's name, read from its JUnit report as node-test reads it |
 | `@rust/test` | `Cargo.toml` | `#[specforge_test(<kind> = "<id>")]` puts the entity in the test's `names` ([guide](guides/rust-facts.md)) |
+| `@rust/proof` | `Cargo.toml` | a harness takes the `names` `@rust/source` reads on its function, as a `@rust/test` test does |
 
 ## @code/core
 
@@ -181,7 +185,8 @@ parts. The `reports` pass raises `code/W104` to `code/W107` and is sent only the
 An entity is pending while its owner is (its kind's `complete_when`, or its nearest scope ancestor's): its references
 are not checked and its failing tests are not reported, so a test not written yet is TDD, not an error.
 
-`@javascript/node-test` is its first runner pack: its collector `node-test`, detected by a `package.json`, runs
+`@javascript/node-test` is one of its JavaScript runner packs, beside `@javascript/vitest`, `@javascript/jest` and
+`@javascript/playwright`, which read their JUnit reports the same way: its collector `node-test`, detected by a `package.json`, runs
 `node --test` with the `spec` reporter to standard output and the `junit` reporter to `.specforge/reports/node-test.xml`,
 and names each test after the nearest `package.json` with a `name` ([guide](guides/node-test-facts.md)).
 
