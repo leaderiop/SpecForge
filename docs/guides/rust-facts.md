@@ -106,7 +106,7 @@ first `<kind> = "<id>"` of a `#[specforge_test(…)]` names the entity the test
 proves:
 
 ```rust
-#[specforge_test(behavior = "add_numbers")]
+#[specforge_test(requirement = "TASK-01")]
 fn adds() { assert_eq!(add(1, 2), 3); }
 ```
 
