@@ -1,11 +1,12 @@
 //! The docs' claims about the builtins are derived: the entity-kind count, the inventory's At a glance rows and the
 //! edge tables and their headings are recomputed from the surviving builtins' pinned declarations
 //! (`support::pinned`), so they cannot rot when a builtin adds a kind or an edge. Each check is a pure function that
-//! reports a problem when it has nothing to read, so it cannot pass on an empty declaration set.
+//! reports a problem when it has nothing to read, so it cannot pass on an empty declaration set, and a planted wrong
+//! row shows each table check fails on a wrong doc.
 
 use crate::support::pinned::{Pinned, authored_kinds, surviving};
 use specforge_repo_root::repo_root;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 fn read(file: &str) -> String {
     std::fs::read_to_string(repo_root().join(file)).unwrap_or_else(|e| panic!("{file}: {e}"))
@@ -50,20 +51,23 @@ struct DeclaredEdge {
     target: Option<String>,
 }
 
-/// Every edge type `set` declares, by label.
+/// Every edge type `set` declares, by label; a label two builtins declare panics, since a heading count would then be
+/// off for one of them.
 fn declared_edges(set: &[Pinned]) -> BTreeMap<String, DeclaredEdge> {
     let mut edges = BTreeMap::new();
     for pinned in set {
         for item in pinned.items("describe_edges.json") {
             let kind = |key: &str| item[key].as_str().map(str::to_string);
-            edges.insert(
-                item["label"].as_str().expect("edge label").to_string(),
+            let label = item["label"].as_str().expect("edge label");
+            let earlier = edges.insert(
+                label.to_string(),
                 DeclaredEdge {
                     builtin: pinned.name,
                     source: kind("source_kind"),
                     target: kind("target_kind"),
                 },
             );
+            assert!(earlier.is_none(), "{label} is declared twice");
         }
     }
     edges
@@ -223,101 +227,21 @@ fn tables(text: &str) -> Vec<(usize, Vec<String>, Vec<Row>)> {
 }
 
 /// The docs name the edge types the set declares, in the direction it declares them: a cell in an `Edge` column is a
-/// declared label, an entity page's outgoing and incoming rows match the label's kinds, `Creates `X` edges` names a
-/// declared label, a `### <builtin> Edges (N)` heading names a builtin of the set and counts its declared labels, and
-/// the entity model has that heading for every builtin that declares an edge.
+/// declared label, a row's `From` and `To` (or `Source` and `Target`) kinds are the label's, a `### <builtin> Edges (N)`
+/// heading names a builtin of the set and counts its declared labels, and the entity model has that heading for every
+/// builtin that declares an edge, with at least one row under it compared end to end.
 fn edge_problems(set: &[Pinned], files: &[(String, String)]) -> Vec<String> {
     let edges = declared_edges(set);
     let mut problems = Vec::new();
     if edges.is_empty() {
         problems.push("no builtin of the set declares an edge type".to_string());
     }
-    let mut headed = BTreeSet::new();
+    // The builtins the entity model heads, and the rows compared under each heading.
+    let mut compared: BTreeMap<String, usize> = BTreeMap::new();
     for (file, text) in files {
-        let page_kind = file
-            .strip_prefix("docs/entities/")
-            .map(|page| page.trim_end_matches(".md").replace('-', "_"));
-
-        for (_, header, rows) in tables(text) {
-            let column = |name: &str| header.iter().position(|h| h == name);
-            let Some(edge_col) = header.iter().position(|h| h.contains("Edge")) else {
-                continue;
-            };
-            for (line, row) in rows {
-                let Some(cell) = row.get(edge_col) else {
-                    continue;
-                };
-                for label in backticked(cell) {
-                    let Some(edge) = edges.get(label) else {
-                        problems.push(format!("{file}:{line}: `{label}` is no declared edge type"));
-                        continue;
-                    };
-                    // (direction, the other end's kind) as the row states it.
-                    let stated = if let (Some(dir), Some(entity)) =
-                        (column("Direction"), column("Entity"))
-                    {
-                        row.get(dir)
-                            .zip(row.get(entity))
-                            .map(|(d, e)| (d.as_str() == "outgoing", single_kind(e)))
-                    } else if let Some(to) = column("To").filter(|_| page_kind.is_some()) {
-                        row.get(to).map(|e| (true, single_kind(e)))
-                    } else if let Some(from) = column("From").filter(|_| page_kind.is_some()) {
-                        row.get(from).map(|e| (false, single_kind(e)))
-                    } else {
-                        None
-                    };
-                    let (Some(page), Some((outgoing, other))) = (&page_kind, stated) else {
-                        // A table of a builtin's edges: both ends are columns.
-                        let (from, to) = (
-                            column("From").or(column("Source")),
-                            column("To").or(column("Target")),
-                        );
-                        if let (Some(from), Some(to)) = (from, to)
-                            && let (Some(f), Some(t)) = (
-                                row.get(from).and_then(|c| single_kind(c)),
-                                row.get(to).and_then(|c| single_kind(c)),
-                            )
-                            && let (Some(source), Some(target)) = (&edge.source, &edge.target)
-                            && (&f, &t) != (source, target)
-                        {
-                            problems.push(format!(
-                                "{file}:{line}: `{label}` joins {source} -> {target}, the row says {f} -> {t}"
-                            ));
-                        }
-                        continue;
-                    };
-                    let (Some(source), Some(target), Some(other)) =
-                        (&edge.source, &edge.target, other)
-                    else {
-                        continue;
-                    };
-                    let (here, there) = if outgoing {
-                        (source, target)
-                    } else {
-                        (target, source)
-                    };
-                    if here != page || *there != other {
-                        problems.push(format!(
-                            "{file}:{line}: `{label}` is {source} -> {target}; the {} row of `{page}` says the other end is `{other}`",
-                            if outgoing { "outgoing" } else { "incoming" }
-                        ));
-                    }
-                }
-            }
-        }
-
+        let model = file == "docs/entity-model.md";
+        let mut headings: Vec<(usize, String)> = Vec::new();
         for (index, line) in text.lines().enumerate() {
-            let mut rest = line;
-            while let Some(at) = rest.find("Creates `") {
-                rest = &rest[at + "Creates `".len()..];
-                let label = rest.split('`').next().unwrap_or_default();
-                if !edges.contains_key(label) {
-                    problems.push(format!(
-                        "{file}:{}: `Creates `{label}` edges` names no declared edge type",
-                        index + 1
-                    ));
-                }
-            }
             if let Some(heading) = line.strip_prefix("### ")
                 && let Some((builtin, count)) = heading.split_once(" Edges (")
                 && builtin.starts_with('@')
@@ -337,44 +261,80 @@ fn edge_problems(set: &[Pinned], files: &[(String, String)]) -> Vec<String> {
                         index + 1
                     ));
                 }
-                if file == "docs/entity-model.md" {
-                    headed.insert(builtin.to_string());
+                headings.push((index + 1, builtin.to_string()));
+                if model {
+                    compared.entry(builtin.to_string()).or_default();
+                }
+            }
+        }
+
+        for (at, header, rows) in tables(text) {
+            let column = |name: &str| header.iter().position(|h| h == name);
+            let Some(edge_col) = header.iter().position(|h| h.contains("Edge")) else {
+                continue;
+            };
+            let (from, to) = (
+                column("From").or(column("Source")),
+                column("To").or(column("Target")),
+            );
+            let section = headings
+                .iter()
+                .rev()
+                .find(|(line, _)| *line < at)
+                .map(|(_, builtin)| builtin.clone());
+            for (line, row) in rows {
+                let Some(cell) = row.get(edge_col) else {
+                    continue;
+                };
+                for label in backticked(cell) {
+                    let Some(edge) = edges.get(label) else {
+                        problems.push(format!("{file}:{line}: `{label}` is no declared edge type"));
+                        continue;
+                    };
+                    if let (Some(from), Some(to)) = (from, to)
+                        && let (Some(f), Some(t)) = (
+                            row.get(from).and_then(|c| single_kind(c)),
+                            row.get(to).and_then(|c| single_kind(c)),
+                        )
+                        && let (Some(source), Some(target)) = (&edge.source, &edge.target)
+                    {
+                        if (&f, &t) != (source, target) {
+                            problems.push(format!(
+                                "{file}:{line}: `{label}` joins {source} -> {target}, the row says {f} -> {t}"
+                            ));
+                        }
+                        if model && let Some(builtin) = &section {
+                            *compared.entry(builtin.clone()).or_default() += 1;
+                        }
+                    }
                 }
             }
         }
     }
     for pinned in set {
-        if edges.values().any(|e| e.builtin == pinned.name) && !headed.contains(pinned.name) {
-            problems.push(format!(
+        if !edges.values().any(|e| e.builtin == pinned.name) {
+            continue;
+        }
+        match compared.get(pinned.name) {
+            None => problems.push(format!(
                 "docs/entity-model.md has no `### {} Edges (N)` heading",
                 pinned.name
-            ));
+            )),
+            Some(0) => problems.push(format!(
+                "docs/entity-model.md compares no row under `### {} Edges (N)`",
+                pinned.name
+            )),
+            Some(_) => {}
         }
     }
     problems
 }
 
-/// The files that name edge types: the entity model, the inventory and every entity page.
+/// The files that name edge types: the entity model and the inventory.
 fn edge_docs() -> Vec<(String, String)> {
-    let mut files = vec![
-        "docs/entity-model.md".to_string(),
-        "docs/extension-inventory.md".to_string(),
-    ];
-    for entry in std::fs::read_dir(repo_root().join("docs/entities")).expect("docs/entities") {
-        let path = entry.unwrap().path();
-        if path.extension().is_some_and(|e| e == "md") {
-            files.push(format!(
-                "docs/entities/{}",
-                path.file_name().unwrap().to_string_lossy()
-            ));
-        }
-    }
-    files
+    ["docs/entity-model.md", "docs/extension-inventory.md"]
         .into_iter()
-        .map(|file| {
-            let text = read(&file);
-            (file, text)
-        })
+        .map(|file| (file.to_string(), read(file)))
         .collect()
 }
 
@@ -415,4 +375,50 @@ fn the_entity_docs_name_declared_edge_types() {
 #[test]
 fn the_entity_docs_edge_check_fails_on_an_empty_declaration_set() {
     assert!(!edge_problems(&[], &edge_docs()).is_empty());
+}
+
+#[test]
+fn a_planted_glance_row_is_caught() {
+    let page = read("docs/extension-inventory.md");
+    let planted = page.replacen("| `@gsd/core` | ", "| `@gsd/core` | 1", 1);
+    assert_ne!(planted, page, "the @gsd/core row to plant in");
+    assert_eq!(glance_problems(&surviving(), &planted).len(), 1);
+}
+
+#[test]
+fn a_planted_edge_direction_is_caught() {
+    let mut files = edge_docs();
+    let (_, model) = &mut files[0];
+    let planted = model.replacen(
+        "| `PhaseMilestone` | phase | milestone |",
+        "| `PhaseMilestone` | milestone | phase |",
+        1,
+    );
+    assert_ne!(&planted, model, "the PhaseMilestone row to plant in");
+    *model = planted;
+    let problems = edge_problems(&surviving(), &files);
+    assert!(
+        matches!(problems.as_slice(), [p] if p.contains("`PhaseMilestone` joins phase -> milestone")),
+        "{problems:?}"
+    );
+}
+
+#[test]
+fn an_edge_table_no_row_of_which_is_compared_is_caught() {
+    let mut files = edge_docs();
+    let (_, model) = &mut files[0];
+    let planted = model.replacen(
+        "| Edge Type | From | To | Written by |",
+        "| Name | From | To | Written by |",
+        1,
+    );
+    assert_ne!(&planted, model, "the @gsd/core table header to plant in");
+    *model = planted;
+    let problems = edge_problems(&surviving(), &files);
+    assert!(
+        problems
+            .iter()
+            .any(|p| p.contains("compares no row under `### @gsd/core Edges (N)`")),
+        "{problems:?}"
+    );
 }

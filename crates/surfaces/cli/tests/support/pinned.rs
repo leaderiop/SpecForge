@@ -29,13 +29,14 @@ pub fn surviving() -> Vec<Pinned> {
 }
 
 impl Pinned {
-    /// The items of the pinned describe answer `file`. Every pinned declaration holds every category's file, so a
-    /// missing one (a renamed key) panics instead of reading as no declaration.
+    /// The items of the pinned describe answer `file`. Every pinned declaration holds every category's file with an
+    /// `items` array, so a missing file or a missing `items` key (a renamed one) panics instead of reading as no
+    /// declaration.
     pub fn items(&self, file: &str) -> Vec<serde_json::Value> {
         self.read(file)["items"]
             .as_array()
-            .cloned()
-            .unwrap_or_default()
+            .unwrap_or_else(|| panic!("{}: no `items` array", self.dir.join(file).display()))
+            .clone()
     }
 
     /// The pinned handshake: name, version, peers.

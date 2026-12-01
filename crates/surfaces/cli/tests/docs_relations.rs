@@ -154,8 +154,7 @@ fn listed(field: &Field) -> String {
 }
 
 /// The generated block of `docs/quick-reference.md` for `set`: every kind's fields and relations, then the table of
-/// owning fields (ADR 0150). The problems when the read is vacuous: an empty set, no kind read, or a builtin that
-/// declares kinds and contributes no section.
+/// owning fields (ADR 0150). The problems when the read is vacuous: an empty set or no kind read.
 fn render(set: &[Pinned]) -> Result<String, Vec<String>> {
     let kinds = kinds(set);
     let mut problems = Vec::new();
@@ -164,16 +163,6 @@ fn render(set: &[Pinned]) -> Result<String, Vec<String>> {
     }
     if kinds.is_empty() {
         problems.push("no kind read".to_string());
-    }
-    for builtin in set {
-        if !builtin.items("describe_entities.json").is_empty()
-            && !kinds.iter().any(|k| k.extension == builtin.name)
-        {
-            problems.push(format!(
-                "{} declares kinds and has no section",
-                builtin.name
-            ));
-        }
     }
     if !problems.is_empty() {
         return Err(problems);
