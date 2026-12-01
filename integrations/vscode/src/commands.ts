@@ -34,27 +34,34 @@ export function registerCommands(
       const extensions = await vscode.window.showQuickPick(
         [
           {
-            label: "@specforge/software",
-            description: "behavior, event, type, port",
-            picked: true,
-          },
-          {
-            label: "@specforge/product",
-            description:
-              "feature, journey, deliverable, milestone, module, term, persona, channel, release",
-          },
-          {
-            label: "@specforge/governance",
-            description: "invariant, decision, constraint, failure_mode",
-          },
-          {
-            label: "@specforge/formal",
-            description: "property, axiom, protocol, refinement, process",
-          },
-          {
             label: "@gsd/core",
+            picked: true,
             description:
               "artifact, blocker, broken_window, checkpoint, commit, context, decision, deferred_idea, deliverable, deviation, discussion, disposition, dont_hand_roll, edge, finding, handoff, human_item, interview, key_link, lesson, locked_req, manual_check, methodology, milestone, milestone_audit, open_question, override, package_audit, pattern, pause, phase, phase_spec, pitfall, plan, plan_start, prohibition, project, quick_batch, refactor_proposal, requirement, research, retrospective, review, review_concern, revision_conflict, source, spec_prohibition, stack_choice, summary, task, truth, uat_gap, uat_session, uat_test, user_setup, validation, validation_row, verification, verify_gap, wave0_item, workstream",
+          },
+          {
+            label: "@code/core",
+            description: "the code facts: tests, test runs, items, packages, coverage",
+          },
+          {
+            label: "@rust/cargo",
+            description: "Rust packages, read from every Cargo.toml",
+          },
+          {
+            label: "@rust/source",
+            description: "Rust items, read from each cargo target's modules",
+          },
+          {
+            label: "@rust/test",
+            description: "Rust tests and their runs, from cargo-nextest",
+          },
+          {
+            label: "@javascript/source",
+            description: "JavaScript and TypeScript items, read from the source",
+          },
+          {
+            label: "@javascript/vitest",
+            description: "JavaScript tests and their runs, from vitest",
           },
         ],
         {
@@ -185,11 +192,13 @@ export function registerCommands(
     vscode.commands.registerCommand("specforge.addExtension", async () => {
       const ext = await vscode.window.showQuickPick(
         [
-          "@specforge/software",
-          "@specforge/product",
-          "@specforge/governance",
-          "@specforge/formal",
           "@gsd/core",
+          "@code/core",
+          "@rust/cargo",
+          "@rust/source",
+          "@rust/test",
+          "@javascript/source",
+          "@javascript/vitest",
         ],
         { placeHolder: "Select extension to add" }
       );
@@ -199,7 +208,7 @@ export function registerCommands(
 
     vscode.commands.registerCommand("specforge.removeExtension", async () => {
       const ext = await vscode.window.showInputBox({
-        placeHolder: "@specforge/software",
+        placeHolder: "@gsd/core",
         prompt: "Extension to remove",
       });
       if (!ext) return;

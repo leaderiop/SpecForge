@@ -335,79 +335,78 @@ fn vscode_client_asks_only_what_the_server_answers() {
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
 
-/// The init and add pickers offer the builtins that declare kinds a person writes, each with those
-/// kinds, as `builtin-vocabulary.json` lists them: every kind keyword there names each builtin that
-/// declares it (ADR 0369), and the kind is credited to all of them (ADR 0268 D5). The client keeps
-/// the list because Initialize Project runs before a project exists, and this pin fails the moment
-/// a builtin gains or loses a kind. A collector-written kind (ADR 0327) is never authored, so a
-/// builtin declaring only those (`@code/core`) is not offered: the runner pack that writes them
-/// brings it as a peer.
+/// The init and add pickers offer what the CLI `init` enables (ADR 0394 D10): the packs and runner packs it
+/// writes for a Cargo project and for a vitest project, plus every surviving builtin that declares kinds a person
+/// writes, described by those kinds. The client keeps the list because Initialize Project runs before a project
+/// exists, so the expected set is taken from the built binary's `init` and the pinned declarations, and the pin
+/// fails the moment either moves.
 #[test]
-fn vscode_pickers_offer_the_builtins_that_declare_kinds() {
+fn vscode_pickers_offer_what_the_cli_init_enables() {
+    use specforge_component::builtins::Family;
     use std::collections::BTreeMap;
     let commands = vscode_sources()
         .into_iter()
         .find(|(name, _)| name == "commands.ts")
         .expect("commands.ts")
         .1;
-    // Each `label: "@…"` and the `description: "…"` that follows it (maybe on the next line): every
-    // builtin that declares authored kinds, `@gsd/core` among them (ADR 0373 D7).
+    // Each `label: "@…"` and the `description: "…"` that follows it (maybe on the next line).
     let quoted_after = |text: &str, key: &str| -> Option<String> {
         let rest = &text[text.find(key)? + key.len()..];
         let rest = rest.trim_start().strip_prefix('"')?;
         Some(rest[..rest.find('"')?].to_string())
     };
-    let mut offered: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    let mut offered: BTreeMap<String, String> = BTreeMap::new();
     for (at, _) in commands.match_indices("label: \"@") {
         let tail = &commands[at..];
         let label = quoted_after(tail, "label:").expect("a label");
         let description = quoted_after(tail, "description:").expect("a description");
-        offered.insert(label, description.split(", ").map(str::to_string).collect());
+        offered.insert(label, description);
     }
-    let vocabulary: serde_json::Value = serde_json::from_str(
-        &std::fs::read_to_string(
-            repo_root().join("crates/runtime/component/data/builtin-vocabulary.json"),
-        )
-        .expect("builtin-vocabulary.json"),
-    )
-    .expect("valid vocabulary JSON");
-    // The collector-written kinds, from the pinned declarations the vocabulary is generated from.
-    let mut collected: BTreeSet<String> = BTreeSet::new();
-    let pinned = repo_root().join("crates/runtime/component/tests/declarations");
-    for dir in std::fs::read_dir(pinned).expect("the pinned declarations") {
-        let entities = dir
-            .expect("a declaration dir")
-            .path()
-            .join("describe_entities.json");
-        let Ok(text) = std::fs::read_to_string(entities) else {
-            continue;
-        };
-        let entities: serde_json::Value = serde_json::from_str(&text).expect("valid entities JSON");
-        collected.extend(
-            entities["items"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter(|kind| kind["writer"] == "collector")
-                .filter_map(|kind| kind["name"].as_str().map(str::to_string)),
-        );
-    }
-    let mut declared: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
-    for (kind, builtins) in vocabulary["kinds"].as_object().expect("kinds") {
-        if collected.contains(kind) {
-            continue;
-        }
-        for builtin in builtins
-            .as_array()
-            .expect("the builtins that declare the kind")
-        {
-            declared
-                .entry(builtin.as_str().expect("builtin name").to_string())
-                .or_default()
-                .insert(kind.clone());
+
+    // The extensions the built binary's `init` writes where `file` holds `text` (as init_detected.rs builds them).
+    let init = |file: &str, text: &str| -> Vec<String> {
+        let dir = TestProject::new().without_config();
+        std::fs::write(dir.root().join(file), text).unwrap();
+        Cli::on(&dir)
+            .bare_command(&["init", "--name", "demo"])
+            .assert()
+            .success();
+        let written = std::fs::read_to_string(dir.root().join("specforge.json")).unwrap();
+        let json: serde_json::Value = serde_json::from_str(&written).unwrap();
+        serde_json::from_value(json["extensions"].clone()).unwrap()
+    };
+    let mut expected: BTreeSet<String> = init("Cargo.toml", "").into_iter().collect();
+    expected.extend(init(
+        "package.json",
+        r#"{"devDependencies":{"vitest":"^5.0.0"}}"#,
+    ));
+    let mut kinds_of: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    for builtin in &surviving() {
+        let kinds = authored_kinds(std::slice::from_ref(builtin));
+        if !kinds.is_empty() {
+            expected.insert(builtin.name.to_string());
+            kinds_of.insert(builtin.name.to_string(), kinds);
         }
     }
-    assert_eq!(offered, declared, "the Initialize Project picker");
+    assert!(
+        expected.contains("@gsd/core") && expected.contains("@code/core"),
+        "the expected set lost its anchors: {expected:?}"
+    );
+    let labels: BTreeSet<String> = offered.keys().cloned().collect();
+    assert_eq!(labels, expected, "the Initialize Project picker");
+    for (label, description) in &offered {
+        match kinds_of.get(label) {
+            Some(kinds) => assert_eq!(
+                &description
+                    .split(", ")
+                    .map(str::to_string)
+                    .collect::<BTreeSet<_>>(),
+                kinds,
+                "{label}'s description lists its authored kinds"
+            ),
+            None => assert!(!description.trim().is_empty(), "{label} has no description"),
+        }
+    }
 
     // The Add Extension picker lists the same builtins.
     let add = &commands[commands
@@ -419,10 +418,19 @@ fn vscode_pickers_offer_the_builtins_that_declare_kinds() {
         .filter(|w| w.starts_with('@'))
         .map(str::to_string)
         .collect();
-    assert_eq!(
-        listed,
-        declared.keys().cloned().collect::<BTreeSet<_>>(),
-        "the Add Extension picker"
+    assert_eq!(listed, expected, "the Add Extension picker");
+
+    // Every quoted `@…` literal of commands.ts names a surviving builtin.
+    let names = Family::Gsd.names();
+    let stale: Vec<&str> = commands
+        .split('"')
+        .skip(1)
+        .step_by(2)
+        .filter(|w| w.starts_with('@') && !names.contains(w))
+        .collect();
+    assert!(
+        stale.is_empty(),
+        "commands.ts names no surviving builtin: {stale:?}"
     );
 }
 
