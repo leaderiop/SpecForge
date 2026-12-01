@@ -9,8 +9,9 @@ declare: `@gsd/core` for planning work, `@code/core` with the language packs for
 **[best practices](spec-best-practices.md)**.
 
 > 💡 Every snippet here is checked with `specforge check`: together they make one project, a command-line task
-> list started with `specforge init --extensions @gsd/core`, and it checks with 0 errors. References resolve
-> across the whole project; the `use` lines record which files a file depends on.
+> list started with `specforge init --extensions @gsd/core`, and, with an empty `docs/task-model.md` the context
+> names, it checks with 0 errors. References resolve across the whole project; the `use` lines record which files
+> a file depends on.
 
 ## Contents
 
@@ -218,6 +219,9 @@ context 01-CONTEXT "Tasks context" {
   reusable_assets ["src/task.rs"]
 }
 ```
+
+Until `docs/task-model.md` exists, `specforge check` reports
+`[E016] Error: 'docs/task-model.md' does not exist under <project>`.
 
 Attach a checker to any other declared field in `specforge.json`:
 

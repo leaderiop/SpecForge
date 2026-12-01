@@ -63,8 +63,10 @@ the [God-entity anti-pattern](#the-god-entity).
 
 **Do:** load `@code/core` and the runner pack of your language (`@rust/test`, `@javascript/vitest`), and
 let each test name the requirement it proves: `#[specforge_test(requirement = "TASK-01")]` on a Rust test.
-`specforge collect` runs the tests and records which requirements they prove; `specforge trace TASK-01`
-reports the requirement `proven`, `failed` or `no_test`.
+`specforge collect` runs the tests and records which requirements they prove; `specforge trace TASK-01 --partial`
+prints the requirement's computed `proof`, as in `TASK-01 (proven) (passed) → no plan → no deliverable`. Its
+values are `proven`, `failed`, `no_test`, `not_run`, `no_commit` and `no_task`. Without `--partial`, a
+requirement no plan delivers yet prints only `incomplete thread (no plan, no deliverable)`.
 
 **Why:** the test's link is the proof layer of traceability. A requirement's `satisfied_by` and `proof`
 are computed from it; you never write them (writing either is E082). A requirement with no test reads
@@ -153,7 +155,7 @@ it. An unreferenced node is either a missing edge or dead weight.
 
 ### The prose-only requirement
 
-**Looks like:** `requirement R1 { text "handles the user thing" }` — no category, no tier,
+**Looks like:** `requirement R1 "User thing" { text "handles the user thing" }` — no category, no tier,
 no phase, no test.
 
 **Why it's wrong:** it's a comment with extra syntax. It triggers `E006` (the required
