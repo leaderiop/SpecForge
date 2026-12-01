@@ -185,7 +185,7 @@ A file states a kind's shared fields once (ADR 0149): `defaults <kind> { <field>
 
 1. It sits at the top level, before the file's first block (else E078), once per kind; it takes no title, `verify` or `method`.
 2. It applies to every block of that kind in the same file: not another kind, file or importer.
-3. A block that writes a field keeps its own value whole; `ports []` says "none".
+3. A block that writes a field keeps its own value whole; `requirements []` says "none".
 4. A default sets a field the kind declares (else E077, not applied).
 5. A block field equal to its default, and a default no block takes, is W161. A typed edit never writes one.
 6. `defaults` is reserved: never a kind, E013 as an id.
@@ -217,7 +217,7 @@ The five structural keywords belong to the core grammar and exist in every proje
 | Keyword | Node | What it is |
 |---------|------|------------|
 | `spec` | yes | The project's root entity: `spec "name" { version "0.1.0" }`. It configures nothing; configuration is `specforge.json` ([spec](entities/spec.md)) |
-| `ref` | yes | An outside resource, id `scheme.kind:identifier`, title required: `ref gh.issue:42 "..."`. Entities list refs in `refs`; the export labels that edge `refs` ([ref](entities/ref.md)) |
+| `ref` | yes | An outside resource, id `scheme.kind:identifier`, title required: `ref gh.issue:42 "..."`. Prose cites it as `[gh.issue:42]`; only a kind that declares a `refs` field links it, and no builtin kind does, so a ref is W012 ([ref](entities/ref.md)) |
 | `use` | no | An import of another `.spec` file |
 | `define` | no | Reserved; registers nothing (W143) |
 | `defaults` | no | A file's shared field values for one kind (above) |
