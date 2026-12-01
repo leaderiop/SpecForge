@@ -489,7 +489,7 @@ Terms the code, the specs and the docs use with one meaning. Architecture decisi
   applies each update's files to its own, and is then exactly the build of the same files at once; with
   verification on (every debug build) each update is checked against that (ADR 0032).
 - **Cycle**: a set of entities (or files) that reach one another through references (or imports), with one closed
-  walk through all of them, from the smallest id. W061, W113, E041, E042 and the cycle rules each read the one answer
+  walk through all of them, from the smallest id. W061, W113 and the cycle rules each read the one answer
   (`specforge_cycles::cycles`, ADR 0196); which entity the walk starts from never depends on the written order.
 - **Dependency**: an edge `a -> b` says `a` depends on `b`, whatever its label: a written, single or derived
   reference (ADR 0204). Entities on one cycle of dependencies depend on one another and are done together;
@@ -855,7 +855,7 @@ Terms the code, the specs and the docs use with one meaning. Architecture decisi
 
   It **declares** obligations when it has at least one (`Standing::declares_obligations`). It **owes** obligations when a rule applies and nothing exempts it. It **counts** toward coverage
   when testable and owing or declaring (`Standing::counts`), and is **exempt** when testable and neither (its
-  **Coverage status** says so; ADR 0394 D5). W004, stats, plan validation and the verify-stub fix read the standing,
+  **Coverage status** says so; ADR 0394 D5). Stats, plan validation and the verify-stub fix read the standing,
   and every pass reads the same facts from its pass entity (ADR 0269). The pass
   input's `owes_none` is not this word: it says the entity owes none, and such an entity still counts
   when it declares obligations.
@@ -1144,7 +1144,8 @@ Terms the code, the specs and the docs use with one meaning. Architecture decisi
   `$SPECFORGE_TEST_REPORT_DIR` when the caller chose a directory, else in `specforge/` in the cargo target directory
   the binary was built into, never the working directory
   (`schema/specforge-binary-report.schema.json`). It lists the tests that ran, each with its entity, obligation text,
-  module path, duration and status, and `@specforge/cargo-test` reads it during collect. It scores nothing: which
+  module path, duration and status, for a collector that declares it to read during collect (no surviving builtin
+  does: `@rust/test` reads nextest's JUnit report). It scores nothing: which
   obligations are proven is an extension's to judge, over the recorded test report (ADR 0068, ADR 0394 D5).
 - **Stray test record**: a record of the recorded test report naming an entity the graph does not have
   (W097): `analyze` lists it apart from the passes with the closest id, never promotes it under strict,
@@ -1159,10 +1160,6 @@ Terms the code, the specs and the docs use with one meaning. Architecture decisi
   ended as completed or paused; at most one is active (`SessionStatus`). Its steps (start, mark a
   source file analyzed, end) are one management operation, `specforge_ops::read::infer::session`; MCP's
   `specforge.infer_session` is its adapter.
-- **Invariant**: a rule that must always hold (`guarantee`, graded by `risk`), declared by `@specforge/governance`
-  beside the decisions, constraints and failure modes that protect or threaten it; a behavior (software) enforces it,
-  an axiom or property (formal) relies on it, and W003 reports one nothing references. No builtin needs the software
-  extension to state one (ADR 0280).
 - **Inference sources**: the files inference covers: the files the item facts of the compiled graph locate
   (`specforge_ops::read::infer::ITEM_KIND`, each item's first place), under the inference manifest's source roots (the
   project root when none), keyed by the source path rule (root-relative, `/`-separated, no `..`), every recorded path
@@ -1189,7 +1186,7 @@ Terms the code, the specs and the docs use with one meaning. Architecture decisi
   obligation (ADR 0187, amended).
 - **Verify kind**: the word a `verify` statement names before its text (`verify unit "..."`). The ones a kind accepts are
   its kind's (`KindRegistryEntry::allowed_verify_kinds`: declared by the kind, or added by an extension that
-  enhances it); W009 reports another. The CLI's `--verify kind:text` takes the prefix as the kind
+  enhances it). The CLI's `--verify kind:text` takes the prefix as the kind
   only when it is one of them, and names the obligation an entity already writes in either reading (ADR 0237).
 - **Declared**: an entity that declares at least one obligation (ADR 0004 D2-c): stats' `declared_count`. It says nothing of proof; an invariant tally's `without_obligations` counts
   those that declare none.
@@ -1201,15 +1198,7 @@ Terms the code, the specs and the docs use with one meaning. Architecture decisi
   obligations and failing tests only (`CommandInput.evidence`: none, unreadable, or recorded; computed by
   `specforge_ops::extension::command::run` from the project view's recorded report). It judges no proof (ADR 0394
   D5): the wire's `proven` is 0 until the protocol drops it, and proof is collected and judged in the extension.
-  `@specforge/product` aggregates the evidence per feature, the behaviors that implement it (name it in
-  `features`): a feature is **proven** when at least one behavior implements it and every one is proven
-  (`milestone-completion`'s `proven_count`), and its `delivery_evidence` pass reports a done feature that is not
-  proven (I071). Status stays the input of every status query (ADR 0039).
-- **Lifecycle consistency**: what the product kinds' statuses claim across entities, checked by
-  `@specforge/product`'s `lifecycle` pass with every compile: a completed milestone with a feature
-  neither done nor deprecated (W154), a done feature depending on an unfinished one (I063), a
-  milestone due before its dependency (I064), a shipped deliverable tracking an incomplete milestone
-  (I065). Its declarative rules check one entity at a time (ADR 0039).
+  Status stays the input of every status query (ADR 0039).
 - **Missing link**: an expected reference field, from the registries, that a traced entity writes no reference in
   and no edge of carries (`MissingLink`, ADR 0232). A reference that does not resolve is written: E003, never a
   missing link. The only gap a trace reports. Written, like a plan gap, as an `McpTraceGap` row
@@ -1239,8 +1228,6 @@ Terms the code, the specs and the docs use with one meaning. Architecture decisi
   counts). `covered` and `partial` stay in the schema for collected proof the host never writes
   (`specforge_common::coverage::Status`). The coverage view, inspect, the hover and a
   query with coverage write it (ADR 0216).
-- **Coverage item**: formal's word (W035, I008) for an entity that counts toward coverage, read from the pass entity as the
-  host sent it (ADR 0269); no kind is one by kind alone.
 - **Operation**: one user-level command (init, add, remove, …) as a typed request and outcome,
   independent of surface. What its request's values mean (a default, a value standing for another, arguments that
   exclude or need each other) is the operation's, read once in ops; a surface only spells the arguments (ADR 0101); an argument that names an entity, the request's subject or a filter, is refused by the operation when the graph lacks it, and a depth needs the entity it counts from; an argument a surface owns that picks which reader answers (the infer prompt's `scope`) refuses a value it does not know, never reading it as a default.
@@ -1462,8 +1449,8 @@ Terms the code, the specs and the docs use with one meaning. Architecture decisi
   component runtime is the production adapter, and both keep one contract
   (`assert_runtime_contract`). MCP's tests serve every project from a temporary directory through
   it (`tests/support`): no test writes a registry, a graph or a diagnostic into a server (ADR 0025).
-  An extension's own command tests call its commands through it as well, from source
-  (`@specforge/product`'s `extensions/product/src/tests/`, with `ExtensionCalls::run_command`); the
+  An extension's own command tests can call its commands through it as well, from source
+  (`ExtensionCalls::run_command`); the
   component runtime tests a builtin only for what its vendored bytes prove: its declaration snapshots,
   that each command answers through it, and what a native test cannot hold it to (ADR 0013 D8).
 - **Target argument**: a name the call target reads from an MCP call beside the entry's own: `path`, for every
@@ -1808,8 +1795,8 @@ Terms the code, the specs and the docs use with one meaning. Architecture decisi
   read only the files the request names (`Reports`, `--report`). Collect checks only what the mode reads: under
   `--report` the collector's declared report, capture and command are not looked at (ADR 0125 D7).
 - **Risk grading**: the coverage owner's policy for one kind: its entities' risk is tallied, and
-  one with no obligations is A002, an error at the grading's error level
-  (`specforge_coverage::RiskGrading`, supplied by `@specforge/testing`; ADR 0009).
+  one with no obligations is reported at the grading's error level (`specforge_coverage::RiskGrading`, ADR 0009).
+  No surviving builtin supplies one.
 - **Computed value**: the value of a `computed` field, given by a compute pass and held beside the graph (`Computed`),
   never written to a file; written by hand it is E082 (ADR 0287). Shown by every surface, the graph a call receives included (ADR 0299).
 - **Harness value**: the value of a `harness` field, which only a command's plan sets; the **Harness ledger**
