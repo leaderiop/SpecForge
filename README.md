@@ -67,36 +67,37 @@ A **hard skill** is a rule a program enforces. The AI can't skip it, because the
 | **AI models** | Claude or any other agent, driving SpecForge from outside, mostly over MCP | The "brain": bring your own |
 
 <p align="center">
-  <img src="assets/readme/extensions.svg" width="100%" alt="Extensions plug into the SpecForge core, which parses, links and checks and knows no domain: software, product, governance, formal, test runners, and your own, such as pharma quality, medical devices or safety cases.">
+  <img src="assets/readme/extensions.svg" width="100%" alt="Extensions plug into the SpecForge core, which parses, links and checks and knows no domain: the GSD framework, code facts, the Rust packs, the JavaScript packs, value checks, and your own, such as pharma quality, medical devices or safety cases.">
 </p>
 
 The core grammar knows five structural words: `spec`, `ref`, `use`, `define`, `defaults`. Every other word in a
-spec (`behavior`, `persona`, `invariant`, `campaign`, `procedure`) and every rule ("an invariant must be enforced
-by a behavior", "a journey's persona must exist") exists only because an extension declares it.
+spec (`requirement`, `milestone`, `phase`, `decision`, `test`) and every rule ("a v1 requirement sits in exactly one
+phase", "a phase has 2 to 5 success criteria") exists only because an extension declares it.
 
 These extensions ship inside the binary, as a starter set:
 
 | Extension | What it declares |
 |---|---|
-| `@specforge/software` | Behaviors, events, types, and interfaces (ports) |
-| `@specforge/product` | Features, personas, channels, journeys, deliverables, milestones, releases, modules, and your team's vocabulary (terms) |
-| `@specforge/governance` | Rules that must always hold (invariants), decisions, constraints, and failure modes |
-| `@specforge/formal` | Properties and axioms that an SMT solver proves or refutes |
-| `@specforge/testing`, `@specforge/cargo-test`, `@specforge/vitest` | Which of your tests prove which entities |
+| `@gsd/core` | The GSD spec framework: project, requirements, milestones, phases, plans, tasks, decisions and verification, with GSD's checks as rules |
+| `@gsd/import` | Imports an existing GSD project's `.planning/` folder into `spec/gsd/`, once |
+| `@code/core` | Facts about your code: packages, items, tests and test runs, coverage, findings, dependencies. `specforge collect` writes them, never you |
+| `@rust/*` (cargo, source, test, coverage, lint, deps, api, proof) | Read a Rust project and its tools' reports into `@code/core` facts |
+| `@javascript/*` (source, node-test, vitest, jest, playwright, coverage, lint, deps, api) | The same for a JavaScript project |
+| `@specforge/checks` | Value checks on fields (a file exists, a digest matches, …), each decided by a cross-industry standard |
 
-Turn one on with `specforge add @specforge/product`. The full list is in the
+Turn one on with `specforge add @code/core`. The full list is in the
 [extension inventory](docs/extension-inventory.md). To teach SpecForge your own field, see
 [Extending SpecForge](docs/guides/extending-specforge.md) and the [extension SDK](docs/extension-sdk.md).
 
 ## What you can build with it
 
-- **Software spec frameworks.** The builtin software extensions already give agents a checked spec to build
-  against, with tests that name the promise they prove. Methods like GSD, BMAD, OpenSpec and SpecKit are a
-  vocabulary plus rules, so each can become an extension, with its state in checked entities instead of
-  Markdown files. A GSD family (`@gsd/*`) is being designed; the others are not started.
-- **Product and marketing.** Personas, channels, journeys, features and releases in one checked map that an
-  agent can report from ("which channels does this persona use?", "what is unscheduled?"). Campaigns, audiences
-  and claims can be added with your own extension.
+- **Software spec frameworks.** GSD ships as `@gsd/core`: requirements, milestones, phases and plans are checked
+  entities instead of Markdown files, and with `@code/core` and a language pack each test names the requirement it
+  proves. Methods like BMAD, OpenSpec and SpecKit are a vocabulary plus rules too, so each can become an
+  extension; they are not started.
+- **Product planning.** Requirements, milestones and phases in one checked roadmap that an agent can report from
+  ("which requirement is in no phase?"); the [roadmap example](examples/roadmap/) is one. Personas, channels,
+  campaigns and claims can be added with your own extension.
 - **Regulated industries.** Pharma (GxP), medical devices, safety cases: procedures, deviations and approvals
   with the rules an auditor expects, in version control and checked in CI. The AI drafts, the rules check, a
   qualified person signs. You write this extension yourself today; none ships yet.
@@ -237,9 +238,10 @@ It's built to be easy to read. Each block is one thing, with a kind, a name, a t
 filled-in form:
 
 ```spec
-channel email "Email newsletter" {
-  description "The monthly newsletter"
-  status      active
+requirement AUTH-01 "Sign in" {
+  text     "A user signs in with email and password"
+  category "Authentication"
+  tier     v1
 }
 ```
 

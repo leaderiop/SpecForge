@@ -54,7 +54,7 @@ class Specforge < Formula
 
   def caveats
     <<~EOS
-      Formal proofs (@specforge/formal) need the z3 solver on your PATH:
+      specforge analyze --prove needs the z3 solver on your PATH:
         brew install z3
     EOS
   end
