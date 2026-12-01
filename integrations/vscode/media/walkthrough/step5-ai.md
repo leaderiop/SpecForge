@@ -9,7 +9,7 @@ The VS Code command offers three export formats (the CLI also has `markdown`, a 
 | Format | Token Cost | Use Case |
 |--------|-----------|----------|
 | **graph** | Full | Complete JSON graph with all entities, edges, and metadata |
-| **context** | Medium | Every entity's fields and obligations without file and line, for an AI agent |
+| **context** | Medium | Every entity's fields without file and line, its headline on top, for an AI agent |
 | **brief** | Minimal | Each entity's id, kind and title |
 
 ### Exporting from VS Code
@@ -49,12 +49,11 @@ Your agent can use tools like:
 - `specforge.search` -- find entities by name or kind
 - `specforge.list` -- list all entities with filters
 - `specforge.trace` -- follow entity relationships through the graph
-- `specforge.coverage` -- check verification coverage
 - `specforge.query` -- run graph queries
 - `specforge.validate` -- recompile and check the project
 - `specforge.edit` -- make a typed edit that is validated before it lands
 
-Extensions can add their own tools: with `@specforge/product` enabled, the agent also gets product queries such as features, journeys and milestones.
+Extensions add their own commands: with `@gsd/core` enabled, `specforge gsd help` lists its commands (`specforge gsd progress-report` shows each phase's plans), and the agent reads the project's requirements, phases and decisions as entities.
 
 ### Available MCP resources
 
@@ -68,12 +67,12 @@ When an AI agent produces an implementation plan, validate it against your spec:
 specforge trace --plan plan.json
 ```
 
-This checks that the plan covers the right entities, respects dependencies, and does not miss critical behaviors.
+This checks that the plan covers the right entities and respects their dependencies.
 
 ## What is next
 
 - Write more specs as your project grows
 - Use `specforge check` in CI to validate specs on every commit
-- Explore `specforge analyze coverage` to see which entities have verification
+- On a Rust or JavaScript project (`@code/core` and its packs enabled), name a requirement in a test, then run `specforge collect` and `specforge trace` to see which requirements a passing test proves
 - Teach SpecForge your own domain: `specforge extension init` scaffolds an extension that declares your kinds and rules
 - Run **SpecForge: Run Doctor** if anything seems off

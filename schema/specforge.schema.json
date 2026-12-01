@@ -61,7 +61,11 @@
         "type": "string"
       },
       "uniqueItems": true,
-      "default": []
+      "default": [],
+      "examples": [
+        ["@specforge/checks", "@gsd/core"],
+        ["@specforge/checks", "@gsd/core", "@code/core", "@rust/cargo", "@rust/source", "@rust/test"]
+      ]
     },
     "enhancement_policy": {
       "type": "string",
