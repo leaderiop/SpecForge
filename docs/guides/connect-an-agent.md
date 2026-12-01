@@ -71,9 +71,9 @@ without asking to run a test runner); until then `find_implementation` answers n
 rows on the command line.
 
 **Extension commands become tools.** Each command an enabled extension declares is served as
-`specforge.<extension>.<command>`. With `@specforge/product`, an agent can call
-`specforge.product.milestone_completion` or `specforge.product.health` and get the same answer
-`specforge product milestone-completion` prints. Your own extension's commands arrive the same way, the
+`specforge.<extension>.<command>`. With `@gsd/core`, an agent can call
+`specforge.gsd.stats` or `specforge.gsd.progress_report` and get the same answer
+`specforge gsd stats --format json` prints. Your own extension's commands arrive the same way, the
 moment it is installed ([Extending SpecForge](extending-specforge.md#a-command)).
 
 ### Resources and prompts
