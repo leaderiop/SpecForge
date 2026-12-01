@@ -3,8 +3,8 @@
 One page to look things up: the CLI, the configuration file, the five structural keywords, and every entity kind,
 field and relation the builtin extensions declare. Those builtin kinds are a starter set, not SpecForge's own: the
 core knows only `spec`, `ref`, `use`, `define` and `defaults`, and a project's extensions decide every other kind
-([extension model](extension-model.md)). For more, see the [entity model](entity-model.md) or the
-[entity pages](entities/).
+([extension model](extension-model.md)). For more, see the [entity model](entity-model.md); for one kind's full
+schema, run `specforge schema --kind <kind>`.
 
 ---
 
@@ -66,7 +66,6 @@ specforge set <id> <field> <value>   # set a field; `field.entry` edits one entr
 specforge set <id> --title "<title>" # change the header title
 specforge unset <id> <field>         # remove a field
 specforge link <id> <field> <target> # add a reference (on the relation's owning side); unlink removes it
-specforge link <id> --verify unit:"<text>"   # add a verify obligation; unlink removes it
 specforge delete <id> [--unlink-references]  # delete an entity (and, with the flag, every reference to it)
 # Every edit takes --dry-run (print the diff, write nothing), --revision <sha256:..|absent> (refuse the write if the file has changed: stale_revision) and --format json.
 # MCP: specforge.edit takes a list; each item may name a revision. An extension's writing command takes --dry-run too.
