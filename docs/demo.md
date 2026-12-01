@@ -254,8 +254,8 @@ the shop for the next run.
 ## Keep out of a demo (for now)
 
 - Windows: not verified yet.
-- pytest and Playwright projects: no runner pack yet (cargo-nextest, vitest,
-  jest and `node --test` are supported).
+- pytest projects: no runner pack yet (cargo-nextest, vitest, jest, Playwright
+  and `node --test` are supported).
 - A browser screen for business users, or a live connection to a CRM or a
   quality system: neither exists yet (AG-UI and HTTP surfaces are planned).
 - Proof other than test results (a signed review, an executed procedure):

@@ -173,12 +173,14 @@ git clone https://github.com/leaderiop/SpecForge && cd SpecForge
 cargo install --path crates/surfaces/cli
 ```
 
-Prebuilt archives for macOS, Linux and Windows are on the [Releases page](https://github.com/leaderiop/SpecForge/releases). `specforge analyze --prove` also needs the [`z3`](https://github.com/Z3Prover/z3) solver on your `PATH`; everything else works without it.
+Prebuilt archives for macOS, Linux and Windows are on the [Releases page](https://github.com/leaderiop/SpecForge/releases).
 
 </details>
 
 **2. Create a project.** In a Cargo or JavaScript project, plain `specforge init` finds it and turns on its code
-packs and its test runner (`@code/core` with `@rust/*` or `@javascript/*`). For the planning vocabulary
+packs (`@code/core` with `@rust/*` or `@javascript/*`), and its test runner when that is cargo-nextest or vitest
+(`@rust/test`, `@javascript/vitest`). For jest, Playwright or `node --test`, add the runner yourself:
+`specforge add @javascript/jest` (or `@javascript/playwright`, `@javascript/node-test`). For the planning vocabulary
 (requirements, milestones, phases), add `@gsd/core`:
 
 ```bash

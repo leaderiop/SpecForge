@@ -48,7 +48,7 @@ A pharma team, a marketing team or a team using another spec framework writes it
 kinds: `sop`, `batch_record`, `campaign`, `audience`. See the [extension model](extension-model.md).
 
 ```bash
-specforge init                                         # structural core only: spec and ref
+specforge init                                         # structural core (spec and ref), plus the code packs of a Cargo or JavaScript project it finds
 specforge init --extensions @gsd/core                  # the GSD kinds, with their peer @specforge/checks
 specforge add @code/core                               # add a builtin
 specforge add ./my-kinds.wasm                          # or your own extension, as a .wasm file
