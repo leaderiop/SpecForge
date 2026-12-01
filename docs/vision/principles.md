@@ -13,7 +13,7 @@ a wish.
 You don't need to model your whole domain before SpecForge helps. One entity in a `.spec` file is better than
 zero. Ten entities are better than one. A hundred entities with full traceability is transformative.
 
-A single behavior with two verify declarations already gives an AI agent more to work with than a page of prose.
+A single requirement with a test that names it already gives an AI agent more to work with than a page of prose.
 The same holds outside software: one procedure with its required approvals, or one campaign with its audience and
 channel, is already a rule an agent can't skip. Start where the pain is, and grow as the value compounds.
 
@@ -73,8 +73,9 @@ lets an agent see what is done and what is still open, and work on the gap inste
                     └──────────┘
 ```
 
-Today the proof is tests: `verify` obligations that a test runner extension maps to test results through
-`specforge collect`. Other kinds of evidence (a signed review, an executed procedure) are future work.
+Today the proof is tests: a test names the requirement it proves, `specforge collect` stores its result, and the
+requirement's computed `proof` field and `specforge trace` show what is proven. Other kinds of evidence (a signed
+review, an executed procedure) are future work.
 
 **The test:** a project that has fed results back for six months should give agents better answers than the same
 project on day one, because the record of what is proven has grown.
