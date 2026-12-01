@@ -50,7 +50,7 @@ The MCP tool `specforge.model` takes the same parameters and calls the same oper
 | `keys` (default) | The synthetic `id`, every required field, every `reference` and `reference_list` field |
 | `all` | Every field the kind declares, including fields other extensions add and shared fields such as `tags` |
 
-The `id` is synthetic: it stands for the block's id (`behavior create_user`), which is not a declared field.
+The `id` is synthetic: it stands for the block's id (`requirement AUTH-01`), which is not a declared field.
 
 ## Cardinality
 

@@ -93,25 +93,26 @@ fn specforge_json_with_inference_and_registries_loads() {
     );
 }
 
-/// Nothing reads a `coverage` key, in specforge.json or in the `spec`
-/// block: the report path is the project's specforge-report.json (or
-/// `--test-results`). The schema and the docs must not offer one.
+/// Nothing reads a `coverage`, `personas` or `surfaces` key, in specforge.json
+/// or in the `spec` block: the report path is the project's specforge-report.json
+/// (or `--test-results`), and no surviving builtin validates personas or surfaces.
+/// The schema and the docs must not offer one.
 #[test]
 fn no_unread_coverage_config_is_documented() {
     let doc: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(schema_path()).unwrap()).unwrap();
-    assert!(
-        doc["properties"].get("coverage").is_none(),
-        "properties.coverage"
-    );
-    assert!(doc["$defs"].get("coverage").is_none(), "$defs.coverage");
-    assert!(
-        !doc["$comment"]
-            .as_str()
-            .unwrap_or_default()
-            .contains("coverage"),
-        "$comment lists coverage as consumed"
-    );
+    for (key, def) in [
+        ("coverage", "coverage"),
+        ("personas", "persona"),
+        ("surfaces", "surface"),
+    ] {
+        assert!(doc["properties"].get(key).is_none(), "properties.{key}");
+        assert!(doc["$defs"].get(def).is_none(), "$defs.{def}");
+        assert!(
+            !doc["$comment"].as_str().unwrap_or_default().contains(key),
+            "$comment lists {key} as consumed"
+        );
+    }
 
     for doc in ["docs/entities/spec.md", "docs/quick-reference.md"] {
         let text = std::fs::read_to_string(repo_root().join(doc)).unwrap();
