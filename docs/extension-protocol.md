@@ -57,17 +57,16 @@ The handshake is the first call the host makes after loading a Wasm binary. It e
 ```json
 {
   "protocol_version": "2.3.0",
-  "name": "@specforge/software",
-  "version": "1.0.0",
+  "name": "@gsd/core",
+  "version": "1.1.0",
   "peer_dependencies": [
-    { "name": "@specforge/product", "version": "^1.0", "optional": true }
+    { "name": "@code/core", "version": "^1.0", "optional": true },
+    { "name": "@specforge/checks", "version": "^1.0", "optional": false }
   ],
-  "sandbox_policy": { "max_memory_mb": 256, "max_execution_ms": 5000 },
-  "starter_template": "spec \"{project}\" {\n  version \"{version}\"\n}\n",
-  "theme_color": "#4a90d9",
-  "ext_short": "software",
-  "description": "Software design: behaviors, events, types and ports, and the checks that keep them consistent",
-  "keywords": ["design", "contracts"]
+  "sandbox_policy": null,
+  "ext_short": "gsd",
+  "description": "GSD in SpecForge: project, roadmap, plans, execution, verification and their checks",
+  "keywords": ["tracks:gsd-core@1.19.0"]
 }
 ```
 
@@ -78,7 +77,7 @@ Peer dependencies are SemVer ranges read as Cargo reads them; one rule judges th
 - `starter_template`: the text of the starter `.spec` file `specforge init` writes for a project that enables the extension, `{project}` standing for the project's entity id and `{version}` for its version, each filled in escaped as the inside of a `.spec` string (write them between quotes). When several enabled extensions declare one, `init` uses the first listed in `specforge.json`. SDK: `ContributionsBuilder::starter_template`.
 - `migration_hook`: the export `specforge migrate` calls before it writes the migrated files, with their names. SDK: `ContributionsBuilder::migration_hook`.
 - `theme_color`: the hex colour (`#rgb`, `#rrggbb` or `#rrggbbaa`) the `model` and `outline` diagrams draw the extension in; grey otherwise. SDK: `ContributionsBuilder::theme_color`.
-- `ext_short`: the short name that routes the extension's commands, `specforge <ext_short> <command>` on the CLI and `specforge.<ext_short>.<id>` over MCP. Lowercase kebab case (`[a-z][a-z0-9-]*`); a malformed one is E030. Absent, it is the name's last segment (`@specforge/product` is `product`). SDK: `#[extension(short = "...")]`, checked at compile time.
+- `ext_short`: the short name that routes the extension's commands, `specforge <ext_short> <command>` on the CLI and `specforge.<ext_short>.<id>` over MCP. Lowercase kebab case (`[a-z][a-z0-9-]*`); a malformed one is E030. Absent, it is the name's last segment (`@rust/cargo` is `cargo`). SDK: `#[extension(short = "...")]`, checked at compile time.
 - `description` and `keywords`: what a package registry shows for the extension. `specforge publish` uploads them with the rest of the declaration. SDK: `#[extension(description = "...")]`, `ExtensionMeta::keywords`.
 - `providers`: `true` when the extension implements configured providers (a `specforge.json` `providers` entry may name it; W118 otherwise). SDK: `ContributionsBuilder::providers`.
 
@@ -343,26 +342,27 @@ Returns field enhancements that add fields to entity kinds owned by other extens
 
 ### Category: validation_rules
 
-Returns both declarative rules (pattern-based, evaluated by the host) and custom rules (Wasm-backed, evaluated by calling extension exports).
+Returns both declarative rules (pattern-based, evaluated by the host) and custom rules (Wasm-backed, evaluated by calling extension exports). The example is two rules of the `@example/marketing` extension ([`examples/marketing/extension/src/lib.rs`](../examples/marketing/extension/src/lib.rs)).
 
 ```json
 {
   "category": "validation_rules",
   "items": [
     {
-      "code": "W001",
-      "severity": "warning",
-      "message_template": "behavior '{id}' does not implement any feature",
+      "code": "E901",
+      "severity": "error",
+      "message_template": "campaign '{id}' targets no audience",
       "check": "no_outgoing_edges",
-      "target_kind": "behavior",
-      "edge_type": "BehaviorImplementsFeature"
+      "target_kind": "campaign",
+      "edge_type": "CampaignTargetsAudience"
     },
     {
-      "code": "W009",
-      "severity": "warning",
-      "message_template": "{kind} '{id}' has verify kind '{value}' not in allowed set {allowed}",
+      "code": "E903",
+      "severity": "error",
+      "message_template": "campaign '{id}' ends ({value}) before it starts",
       "check": "custom",
-      "wasm_function": "validate__verify_kind_allowlist"
+      "target_kind": "campaign",
+      "wasm_function": "validate__e903"
     }
   ]
 }

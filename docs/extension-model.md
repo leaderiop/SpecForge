@@ -30,35 +30,36 @@ Everything below is a builder call in the extension SDK (`ContributionsBuilder`,
 | Starter file, diagram colour, a migration hook | Conveniences: what `specforge init` writes, how `model` and `outline` draw it | `starter_template`, `theme_color`, `migration_hook_handler` |
 | Typed settings, presets and secrets | What a user sets in `specforge.json`: gates codes, raises their severity, kept out of the graph | `setting`, `preset`, `secret`, `feature_flag` |
 
-Here is the start of a real declaration, `@specforge/governance` declaring the `decision` kind
-([`extensions/governance/src/declaration.rs`](../extensions/governance/src/declaration.rs)):
+Here is a real declaration, `@code/core` declaring the `test_run` kind its runner packs' collectors write
+([`extensions/code/core/src/lib.rs`](../extensions/code/core/src/lib.rs)):
 
 ```rust
-const DECISION_STATUS: Vocabulary =
-    Vocabulary::new(&["proposed", "accepted", "deprecated", "superseded"]);
+/// A test's status: the `TestStatus` names, the one vocabulary of the collect wire.
+const STATUS: Vocabulary = Vocabulary::new(&["passed", "failed", "skipped"]);
 
-c.kind("Decision", |k| {
-    k.keyword("decision")
-        .description("An architectural or design decision with rationale and status");
-    k.field("status", |f| {
-        f.vocabulary(&DECISION_STATUS)
-            .required()
-            .description("Current lifecycle status of the decision")
-            .headline();
+c.kind(RUN_KIND, |k| {
+    k.description(
+        "The run of a test (ADR 0329): run:<test id>, with the status the run gave it",
+    )
+    .collected(&[RUN_SCHEME])
+    .field("test", |f| {
+        referencing(f, RUN_KIND, "test")
+            .field_type(FieldType::Reference)
+            .description("The test this is the run of");
+    })
+    .field(RESULT, |f| {
+        f.vocabulary(&STATUS)
+            .description("What the run said: the test's own status");
+    })
+    .field("duration_ms", |f| {
+        f.field_type(FieldType::Integer)
+            .description("How long the run took, in milliseconds");
     });
-    k.field("decision", |f| {
-        f.field_type(FieldType::String)
-            .required()
-            .description("The decision statement itself")
-            .normative();
-    });
-    // ...
 });
 ```
 
-From that, a project that loads the extension can write `decision use_postgresql "..." { status accepted ... }`;
-a missing `status` is E006, `status maybe` is E061, the editor offers the `status` values as completions, and `specforge model`
-draws the kind.
+From that, a project that loads the extension holds `run:` facts of this kind once a runner pack's collector has run,
+and `specforge schema --kind test_run` prints the kind's fields with the `status` values.
 
 ## How extensions run
 
@@ -85,28 +86,22 @@ project is refused; other project files are readable.
   "name": "clinic-operations",
   "version": "0.1.0",
   "spec_root": "spec",
-  "extensions": ["@specforge/product", "@acme/gxp", "./extensions/sites.wasm"]
+  "extensions": ["@gsd/core", "@acme/gxp", "./extensions/sites.wasm"]
 }
 ```
 
-An entry is a builtin (`@specforge/product`), a package installed from a registry (`@acme/gxp`), or a `.wasm`
+An entry is a builtin (`@gsd/core`), a package installed from a registry (`@acme/gxp`), or a `.wasm`
 file. Use the commands rather than editing by hand: `specforge add`, `specforge remove`, `specforge extensions`.
 Extensions load in peer order: an extension loads after the peers it declares.
 
 ## The builtins are examples
 
-SpecForge ships twenty-eight builtin extensions. Twenty-six are a starter set, aimed at software and product work,
-`@gsd/core` is the GSD spec framework and `@gsd/import` moves a GSD `.planning/` folder into it; all are written with
-the same SDK any extension uses:
+`@gsd/core` is the GSD spec framework and `@gsd/import` moves a GSD `.planning/` folder into it; `@code/core` and the
+`@rust/*` and `@javascript/*` packs turn a project's code, tests and reports into facts; `@specforge/checks` checks
+values. All are written with the same SDK any extension uses:
 
 | Builtin | Shows how to |
 |---------|--------------|
-| `@specforge/product` | Declare a domain vocabulary (9 kinds) and 40 query commands |
-| `@specforge/software` | Declare kinds, enhance another extension's kinds, write custom validators |
-| `@specforge/governance` | Declare kinds that point into other extensions, with optional peers |
-| `@specforge/formal` | Add analysis passes and fields to kinds it does not own |
-| `@specforge/testing` | Declare no kind at all, only `verify` obligations and a coverage pass |
-| `@specforge/cargo-test`, `@specforge/vitest` | Declare a collector for one test runner |
 | `@code/core` | Declare collector-written kinds, a family builtin's own codes, and check passes over facts |
 | `@specforge/checks` | Declare value checkers with scopes and family switches, on a kit a domain pack can link too |
 | `@javascript/node-test` | Declare a collector that reads project files and answers facts, with an extension library (`specforge-code-junit`) |
@@ -125,8 +120,9 @@ the same SDK any extension uses:
 | `@gsd/core` | Ship a whole spec framework as one extension: scoped kinds, judged rules, settings, and the prompts, agents, skills, slash commands and hooks a coding agent's host installs |
 | `@gsd/import` | Declare no kind, only a command that imports history: its plan lands an extension's rule error and refuses a host one or a fact reference naming nothing (`CommandBuilder::imports()`, ADR 0392) |
 
-The [extension inventory](extension-inventory.md) lists exactly what each declares; the
-[entity pages](entities/) document each builtin kind.
+The [extension inventory](extension-inventory.md) lists exactly what each declares, and
+`specforge schema --kind <kind>` prints any kind's fields; the [entity pages](entities/) document the structural
+`spec` and `ref` blocks.
 
 A new check rarely needs a new kind. `@gsd/core` judges a release's breaking API changes and its release evidence with
 computed fields of its existing `milestone` kind and two guards at the milestone close, and declares no `interface` or

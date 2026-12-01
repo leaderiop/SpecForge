@@ -32,7 +32,7 @@ reference registry server you run yourself (`specforge-registry`,
 - With no `registries`, `specforge add @scope/name@version`, `update`,
   `search`, `publish` and `login` (and the MCP `add_extension` tool) fail with
   [E063](diagnostics.md#e063) **before any network call**.
-- Builtin extensions (`specforge add @specforge/product`) and local `.wasm`
+- Builtin extensions (`specforge add @code/core`) and local `.wasm`
   files need no registry.
 
 ## What is verified
