@@ -1,102 +1,115 @@
 # Spec writing flow
 
-A writing order for a software project that uses the builtin extensions (`@specforge/software`, `product`,
-`governance`, with `testing` for proof). It is one method among many: SpecForge itself has no writing order,
-because it has no domain. Another extension set implies its own order. A GSD-style method starts from milestones
-and phases; a quality team starts from procedures.
+A writing order for a project on `@gsd/core`, with `@code/core` and a language pack for proof. It is one method among
+many: SpecForge itself has no writing order, because it has no domain. Another extension set implies its own order;
+a quality team starts from procedures.
 
-The order is the one the [authoring tutorial](guides/authoring-spec-files.md) follows:
-**foundation → data → guarantees → boundaries → behavior → product → governance**. Each step only references
-what earlier steps declared, so `specforge check` stays clean as you go. Run it after every step.
+It is the order of the [authoring guide](guides/authoring-spec-files.md)'s worked project, with plans added:
+**project → requirements → milestone and phases → plans → decisions → verification and proof**. Each step only
+references what earlier steps declared, so `specforge check` stays free of errors as you go. Run it after every step. The
+codes below are the ones `specforge check` printed while this order was followed in a scratch project made with
+`specforge init --extensions @gsd/core,@code/core`.
 
 ```
- foundation ─► data ─► guarantees ─► boundaries ─► behavior ─► product ─► governance
- spec, term    type    invariant     port          behavior    feature    decision
-                                     event                     journey    constraint
-                                                               persona    failure_mode
-                                                               channel    milestone
-                                                               deliverable, module, release
+ project ─► requirements ─► milestone, phases ─► plans ─► decisions ─► verification, proof
+ spec       requirement     milestone            plan      decision     verification
+ project                    phase                task                   (tests, through @code/core)
+                                                 truth
+                                                 artifact
 ```
 
-Cross-cutting: `ref` attaches an external reference (an issue, a design, a document) at any step.
+Cross-cutting: `ref` attaches an external reference (an issue, a design, a document) at any step. Run
+`specforge new <kind> --help` for a kind's fields, or `specforge schema --kind <kind>` for its whole schema.
 
 ---
 
-## 1. Foundation: what is this project, what do we call things?
+## 1. Project: what is this, and what must it never lose?
 
 - `spec`: the project's identity and version. Extensions are listed in `specforge.json`, not in the spec.
-- `term` (product): the words the team uses with one meaning.
+- `project`: what it is (`what`), its `core_value`, the `context` it starts from and its `constraints`.
 
-**Checkpoint:** `specforge check` passes on the empty project.
+**Checkpoint:** `specforge check` passes. A required field left out is E006. A `@gsd/core` project outside a git
+repository also reports I204 (nothing is judged against history); `check` still exits 0.
 
-## 2. Data: what shapes exist?
+## 2. Requirements: what must be true for the user?
 
-- `type` (software): the data shapes the domain needs, with their fields.
+- `requirement`: one testable statement (`text`), its `category` and its `tier` (`v1`, `v2` or `out_of_scope`).
 
-**Checkpoint:** every type is used by something later, or W002 (unreferenced type) says so.
+**Checkpoint:** a tier outside the list is E061; an out-of-scope requirement without a `reason` is gsd/E105.
 
-## 3. Guarantees: what must always be true?
+## 3. Milestone and phases: in which order does it ship?
 
-- `invariant` (governance): a rule that must never be broken, with its `risk` and what proves it (`verify`).
+- `milestone`: a release, such as `v1.0`.
+- `phase`: one step of a milestone, with its `goal`, its `success_criteria` (2 to 5), the phases it `depends_on`
+  and the `requirements` it delivers.
 
-**Checkpoint:** each invariant will be listed in a behavior's `invariants` in step 5; until then W003
-(unenforced invariant) reminds you.
+**Checkpoint:** once any phase exists, every v1 requirement sits in exactly one phase, or gsd/E101 names it; a phase
+with one success criterion is gsd/W103; a phase naming a requirement that does not exist is E003.
 
-## 4. Boundaries: how do parts talk to each other and to the outside?
+## 4. Plans: how is a phase built?
 
-- `port` (software): an interface to another component or an external system.
-- `event` (software): something the system announces, with its `payload` type.
+- `plan`: one unit of work in a phase, with its `type`, `objective`, `files_modified` and the `requirements` it
+  delivers.
+- `task`, `truth`, `artifact`: a plan's steps (each with its `verify`), what a user observes when it is done, and the
+  files it produces.
 
-**Checkpoint:** W005 (unreferenced port) and W007 (event never produced) clear once behaviors use them.
+**Checkpoint:** a plan that names no requirement is gsd/E302, and the requirement it leaves out is gsd/E301 (and
+gsd/W317 lists the gap); a plan with no truth or no artifact is gsd/W309; an `auto` task with no verify is
+gsd/E303. Paths a plan or task names are checked once it completes (I213 counts them until then). The plan's
+judged rules (gsd/W311, gsd/W313, gsd/W315, gsd/W316) stay warnings until a judge records a verdict: see
+[judged rules](guides/judged-rules.md).
 
-## 5. Behavior: what does the system do?
+## 5. Decisions: what was chosen, and why?
 
-- `behavior` (software): one operation's contract, linked to the types, ports, invariants and events it uses
-  (`types`, `ports`, `invariants`, `produces`), with a `verify` line per obligation.
+- `decision`: the choice (`text`), its `rationale`, its `outcome` and where it was recorded (`origin`); the project
+  lists its key decisions in `key_decisions`.
 
-**Checkpoint:** no E003 (unresolved reference); W003, W005 and W007 from earlier steps are gone; with
-`@specforge/testing`, W004 lists entities with nothing to prove them yet.
+**Checkpoint:** a decision without `origin` is E006.
 
-## 6. Product: who is it for, and what ships?
+## 6. Verification and proof: is it done, and does a test show it?
 
-- `persona`, `channel`: who uses it, and through what.
-- `feature`: a unit of value, implemented by behaviors (a behavior lists it in `features`).
-- `journey`: a persona's flow on channels, through features.
-- `module`, `deliverable`, `milestone`, `release`: how it is built, shipped and scheduled.
+- `verification`: a phase's verification report.
+- Proof comes from the code: with `@code/core` and a runner pack, a test names what it proves
+  (`#[specforge_test(requirement = "NOTE-01")]` in Rust, a `[gsd:NOTE-01]` tag in a node test's name), and
+  `specforge collect` runs the tests. A requirement's `proof` is computed, never written: it says how far the
+  requirement's thread reaches (`no_task`, `no_commit`, `not_run`, `no_test`, `failed`, `proven`).
 
-**Checkpoint:** W001 (behavior implements no feature), W008 (unimplemented feature), W041 (unreferenced feature),
-W042 (unreferenced journey), W043 (deliverable without journeys), W044 (unreferenced module) and E007 (module
-dependency cycle) are clear.
+```console
+$ specforge trace NOTE-01 --partial
+NOTE-01 (no_commit) → plan 01-01 → T1 → no commit → TR1 → no deliverable
+```
 
-## 7. Governance: why, within which limits, and what can go wrong?
-
-- `decision`: a significant choice, its context and its consequences.
-- `constraint`: a limit (performance, security, compliance) on what the system does.
-- `failure_mode`: what can go wrong (its `cause` and `effect`), how severe it is, and the invariant it
-  threatens.
-
-**Checkpoint:** `specforge check --strict` passes: no errors, no warnings.
+**Checkpoint:** `specforge trace` shows each requirement's thread; the [demo](demo.md) runs the whole loop to
+`proven` on `examples/shop`. `specforge check --strict` turns every warning into an error, so it passes once the
+judged rules have their verdicts.
 
 ---
 
 ## Iterate
 
-The order is a first pass, not a rule. Writing behaviors reveals new terms and types; writing journeys reveals
-missing features. Go back, add them, and check again. A relation is always written on the field that owns it
-(E079 says when it isn't), and `specforge trace <id>` shows the other side.
+The order is a first pass, not a rule. Writing plans reveals missing requirements; writing decisions reveals
+constraints. Go back, add them, and check again. A relation is always written on the field that owns it (a phase
+lists its requirements; the requirement reads its phase back), and `specforge trace <id>` shows the other side. An
+edit made with `specforge new`, `set` or `link` is refused before anything is written when it would add an error
+(E080), so a step that needs two blocks at once, such as two phases sharing the v1 requirements, is written in the
+file and then checked.
 
 ## What the check catches along the way
 
 | Code | What it catches | From |
 |---|---|---|
-| E002 | Two entities with the same id | core |
 | E003 | A reference to something that doesn't exist | core |
-| E006 | A required field left out | the extension declaring the field |
-| E079 | A relation written on its other side | core |
-| W113 | Files that import each other in a cycle | core |
-| W001, W002, W005, W007, W008 | Behaviors, types, ports, events and features nothing connects | `@specforge/software` |
-| W003 | Invariants nothing references | `@specforge/governance` |
-| W041–W044, E007 | Features, journeys, deliverables and modules nothing connects; module cycles | `@specforge/product` |
-| W004 | An entity with obligations but no proof | `@specforge/testing` |
+| E006 | A required field left out | core |
+| E061 | A value outside the field's list | core |
+| E080 | An edit command that would add an error; nothing is written | core |
+| I204 | A project outside a git repository: nothing is judged against history | core |
+| I213 | Paths checked only once their plan or task completes | core |
+| gsd/E105 | An out-of-scope requirement without a reason | `@gsd/core` |
+| gsd/E101 | A v1 requirement in no phase | `@gsd/core` |
+| gsd/W103 | A phase with fewer than 2 or more than 5 success criteria | `@gsd/core` |
+| gsd/E301, gsd/E302, gsd/W317 | A phase requirement in no plan; a plan naming no requirement; the gaps left open | `@gsd/core` |
+| gsd/W309 | A plan with no truth or no artifact | `@gsd/core` |
+| gsd/E303 | An `auto` task with no verify | `@gsd/core` |
+| gsd/W311, gsd/W313, gsd/W315, gsd/W316 | A plan's judged rules with no verdict yet | `@gsd/core` |
 
 `specforge explain <code>` prints the full text of any code; [diagnostics.md](diagnostics.md) lists them all.
