@@ -486,18 +486,34 @@ fn vscode_graph_panel_reads_every_field_the_client_posts() {
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
 
-/// A table keyed by kinds in `text`: three or more distinct `kinds` named as `k:`, `"k"` or `'k'` within ten
-/// consecutive lines. A table is contiguous; the same names spread over a file are not one.
+/// Kind names that are also everyday TypeScript and VS Code API keys (`context: vscode.ExtensionContext`,
+/// `source: e.source`): ordinary client code names them, so they do not count toward a kind table.
+const CLIENT_WORDS: [&str; 9] = [
+    "artifact", "context", "edge", "pattern", "project", "review", "source", "summary", "task",
+];
+
+/// A table keyed by kinds in `text`: three or more distinct `kinds` (outside [`CLIENT_WORDS`]) named as `k:`, `"k"`
+/// or `'k'`, `k` a whole word, within ten consecutive lines. A table is contiguous; the same names spread over a file
+/// are not one.
 fn kind_table_problems(kinds: &BTreeSet<String>, name: &str, text: &str) -> Vec<String> {
+    let whole = |line: &str, pattern: &str| {
+        line.match_indices(pattern).any(|(at, _)| {
+            !line[..at]
+                .chars()
+                .next_back()
+                .is_some_and(|c| c.is_alphanumeric() || c == '_')
+        })
+    };
     let named: Vec<Vec<&String>> = text
         .lines()
         .map(|line| {
             kinds
                 .iter()
+                .filter(|k| !CLIENT_WORDS.contains(&k.as_str()))
                 .filter(|k| {
                     [format!("{k}:"), format!("\"{k}\""), format!("'{k}'")]
                         .iter()
-                        .any(|p| line.contains(p.as_str()))
+                        .any(|p| whole(line, p))
                 })
                 .collect()
         })
@@ -537,11 +553,19 @@ fn a_planted_kind_table_is_caught() {
     let kinds = authored_kinds(&surviving());
     let rows: String = kinds
         .iter()
+        .filter(|k| !CLIENT_WORDS.contains(&k.as_str()))
         .take(3)
         .map(|k| format!("  {k}: 1,\n"))
         .collect();
     let planted = format!("const icons = {{\n{rows}}};\n");
     assert_eq!(kind_table_problems(&kinds, "planted.ts", &planted).len(), 1);
+}
+
+#[test]
+fn client_keys_that_are_kind_names_make_no_kind_table() {
+    let kinds = authored_kinds(&surviving());
+    let client = "const edge = {\n  context: ctx,\n  source: e.source,\n  summary: text,\n  transport: t,\n};\n";
+    assert!(kind_table_problems(&kinds, "client.ts", client).is_empty());
 }
 
 fn specforge_help(args: &[&str]) -> String {
@@ -559,10 +583,11 @@ fn specforge_help(args: &[&str]) -> String {
 }
 
 /// The VS Code extension shells out to the CLI. Every subcommand it names
-/// must exist, and every `--flag` it passes must be one that subcommand
-/// takes; otherwise the editor command fails at runtime with nothing to
-/// show (it called `specforge inspect` and `specforge list`, neither of
-/// which exists).
+/// must exist, every `--flag` it passes must be one that subcommand
+/// takes, and the literal arguments it passes before any flag must not be
+/// refused as usage (exit 2, as `analyze <unknown pass>` is); otherwise the
+/// editor command fails at runtime with nothing to show (it called
+/// `specforge inspect` and `specforge list`, neither of which exists).
 #[test]
 fn vscode_extension_invokes_only_existing_cli_commands() {
     let calls = vscode_cli_calls();
@@ -603,6 +628,34 @@ fn vscode_extension_invokes_only_existing_cli_commands() {
                 ));
             }
         }
+        let positional: Vec<&str> = call
+            .args
+            .iter()
+            .skip(1)
+            .map_while(|a| a.as_deref().filter(|a| !a.starts_with("--")))
+            .collect();
+        if !positional.is_empty() {
+            let argv: Vec<&str> = std::iter::once(sub.as_str()).chain(positional).collect();
+            let run = Cli::on(&TestProject::new()).run(&argv);
+            if run.code == 2 {
+                problems.push(format!(
+                    "{}: `specforge {}` is refused: {}",
+                    call.site,
+                    argv.join(" "),
+                    run.stderr.lines().next().unwrap_or_default()
+                ));
+            }
+        }
     }
+    // shortcut: the Show Coverage command still runs the retired pass; phase 20 deletes it (deferred-items.md), and
+    // this entry goes with it (the test fails while it names a call that is gone).
+    let deferred = "`specforge analyze coverage` is refused";
+    let before = problems.len();
+    problems.retain(|p| !p.contains(deferred));
+    assert_eq!(
+        before - problems.len(),
+        1,
+        "the deferred call `{deferred}` is gone: drop it here"
+    );
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }

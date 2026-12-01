@@ -16,8 +16,8 @@ const FIRST: &str = "## See it in 60 seconds";
 const END: &str = "## Do I have to learn a new language?";
 /// Install and agent-setup words a scratch directory cannot run; their lines are counted, not run.
 const SKIPPED: [&str; 5] = ["curl", "brew", "cargo", "git", "claude"];
-/// Fewer `specforge` runs than this means the quick start (or this reader) lost its commands.
-const FLOOR: usize = 6;
+/// Fewer `specforge` runs than this means the quick start (or this reader) lost its commands: the README runs 11.
+const FLOOR: usize = 11;
 
 /// A fenced block: its tag, its lines with their 1-based README line, and the section it sits in.
 struct Fence {
@@ -131,6 +131,12 @@ fn run_line(
 ) {
     let at = |what: String| format!("{README}:{n}: {what}");
     let w: Vec<&str> = words.iter().map(String::as_str).collect();
+    if refused.is_some() && w.first() != Some(&"specforge") {
+        outcome.problems.push(at(format!(
+            "the refusal shown after this block belongs to `{}`, which is no specforge command",
+            w.join(" ")
+        )));
+    }
     match w.as_slice() {
         [first, ..] if SKIPPED.contains(first) => outcome.skipped += 1,
         ["mkdir", dir, "&&", "cd", same] if dir == same => {
@@ -139,7 +145,14 @@ fn run_line(
                 outcome.problems.push(at(format!("mkdir {dir}: {e}")));
             }
         }
-        ["cd", dir] => *cwd = cwd.join(dir),
+        ["cd", dir] => {
+            *cwd = cwd.join(dir);
+            if !cwd.is_dir() {
+                outcome
+                    .problems
+                    .push(at(format!("cd {dir}: no such directory")));
+            }
+        }
         ["specforge", args @ ..] => {
             if args.first() == Some(&"init")
                 && let Some(first) = init.replace(n)
@@ -244,4 +257,37 @@ fn a_readme_line_splits_into_words_as_a_shell_would() {
         ["specforge", "new", "x", "a # b"]
     );
     assert_eq!(words("mkdir a && cd a"), ["mkdir", "a", "&&", "cd", "a"]);
+}
+
+#[test]
+fn a_cd_into_no_directory_and_a_refusal_on_a_skipped_line_are_caught() {
+    let project = scratch();
+    let mut cwd = project.root().to_path_buf();
+    let mut outcome = Outcome::default();
+    let refusal = Fence {
+        tag: "text".to_owned(),
+        lines: vec![(2, "error[x]: planted".to_owned())],
+        section: 1,
+    };
+    run_line(
+        1,
+        &words("cd nowhere"),
+        None,
+        &project,
+        &mut cwd,
+        &mut None,
+        &mut outcome,
+    );
+    run_line(
+        1,
+        &words("brew install z3"),
+        Some(&refusal),
+        &project,
+        &mut cwd,
+        &mut None,
+        &mut outcome,
+    );
+    assert_eq!(outcome.problems.len(), 2, "{:?}", outcome.problems);
+    assert!(outcome.problems[0].contains("cd nowhere: no such directory"));
+    assert!(outcome.problems[1].contains("`brew install z3`, which is no specforge command"));
 }
