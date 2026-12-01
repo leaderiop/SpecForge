@@ -18,15 +18,17 @@ codes below are the ones `specforge check` printed while this order was followed
                                                  artifact
 ```
 
-Cross-cutting: `ref` attaches an external reference (an issue, a design, a document) at any step. Run
-`specforge new <kind> --help` for a kind's fields, or `specforge schema --kind <kind>` for its whole schema.
+Cross-cutting: a `ref` names an outside resource (an issue, a design, a document) that prose can cite as
+`[gh.issue:42]`. No `@gsd/core` or `@code/core` kind declares a `refs` field (writing one is W020), so each ref in such
+a project is W012 and fails `specforge check --strict`; see [ref](entities/ref.md). Run `specforge new <kind> --help`
+for a kind's fields, or `specforge schema --kind <kind>` for its whole schema.
 
 ---
 
 ## 1. Project: what is this, and what must it never lose?
 
 - `spec`: the project's identity and version. Extensions are listed in `specforge.json`, not in the spec.
-- `project`: what it is (`what`), its `core_value`, the `context` it starts from and its `constraints`.
+- `project`: its `name`, what it is (`what`), its `core_value`, the `context` it starts from and its `constraints`.
 
 **Checkpoint:** `specforge check` passes. A required field left out is E006. A `@gsd/core` project outside a git
 repository also reports I204 (nothing is judged against history); `check` still exits 0.
@@ -50,12 +52,27 @@ with one success criterion is gsd/W103; a phase naming a requirement that does n
 
 - `plan`: one unit of work in a phase, with its `type`, `objective`, `files_modified` and the `requirements` it
   delivers.
-- `task`, `truth`, `artifact`: a plan's steps (each with its `verify`), what a user observes when it is done, and the
-  files it produces.
+- `task`, `truth`, `artifact`: a plan's steps, what a user observes when it is done, and the files it produces. A
+  task's `verify` is a list of blocks, each a command and the way it fails:
+
+```spec
+task T1 "Write add" {
+  plan   01-01
+  type   auto
+  action "Write add"
+  done   "add works"
+  files  ["src/notes.rs"]
+  verify [ { automated "cargo test" fails_when "add drops the note" } ]
+}
+```
+
+A bare `verify "cargo test"` line is not this field: it is read as a verify statement, which no `@gsd/core` kind
+accepts (W158), and the task still has no verify.
 
 **Checkpoint:** a plan that names no requirement is gsd/E302, and the requirement it leaves out is gsd/E301 (and
-gsd/W317 lists the gap); a plan with no truth or no artifact is gsd/W309; an `auto` task with no verify is
-gsd/E303. Paths a plan or task names are checked once it completes (I213 counts them until then). The plan's
+gsd/W317 lists the gap); a plan with no truth or no artifact is gsd/W309; an `auto` task missing its `files` or any
+verify (`verify`, `verify_text` or `verify_human`) is gsd/E303; a `verify` block with no `fails_when` is gsd/E507.
+Paths a plan or task names are checked once it completes (I213 counts them until then). The plan's
 judged rules (gsd/W311, gsd/W313, gsd/W315, gsd/W316) stay warnings until a judge records a verdict: see
 [judged rules](guides/judged-rules.md).
 
@@ -109,7 +126,8 @@ file and then checked.
 | gsd/W103 | A phase with fewer than 2 or more than 5 success criteria | `@gsd/core` |
 | gsd/E301, gsd/E302, gsd/W317 | A phase requirement in no plan; a plan naming no requirement; the gaps left open | `@gsd/core` |
 | gsd/W309 | A plan with no truth or no artifact | `@gsd/core` |
-| gsd/E303 | An `auto` task with no verify | `@gsd/core` |
+| gsd/E303 | An `auto` task missing its `files` or any verify (`verify`, `verify_text`, `verify_human`) | `@gsd/core` |
+| gsd/E507 | A task's `verify` command with no `fails_when` | `@gsd/core` |
 | gsd/W311, gsd/W313, gsd/W315, gsd/W316 | A plan's judged rules with no verdict yet | `@gsd/core` |
 
 `specforge explain <code>` prints the full text of any code; [diagnostics.md](diagnostics.md) lists them all.
