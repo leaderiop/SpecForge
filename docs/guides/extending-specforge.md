@@ -120,7 +120,8 @@ use specforge_extension_sdk::prelude::*;
 #[specforge_extension_sdk::extension(
     name = "@you/greet",
     version = "0.1.0",
-    short = "Friendly greetings"
+    short = "greet",
+    description = "Friendly greetings"
 )]
 struct Greet;
 
@@ -191,8 +192,8 @@ c.rule("E901", |r| {
 ```
 
 A rule's code is a local code, a letter and three digits (`E901`), and the host
-prints it under your extension's namespace: `@sdk/greet` is `sdk.greet`, so
-`sdk.greet/E901`. The letter states the level (`E` error, `W` warning, `I`
+prints it under your extension's namespace: `@you/greet` is `you.greet`, so
+`you.greet/E901`. The letter states the level (`E` error, `W` warning, `I`
 info) and must match the rule's severity (`E901` above is an error). List every
 code you report with `c.code`, as above: its title and explanation are what
 `specforge explain`, the editor and the JSON output show. A code you do not
