@@ -108,6 +108,7 @@ mod trace;
 mod value_forms;
 mod version;
 mod vscode_manifest;
+mod vscode_teaching;
 mod wait_verb;
 mod watch;
 mod watch_ready;

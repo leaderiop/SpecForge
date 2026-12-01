@@ -151,7 +151,7 @@
           {
             "id": "writeSpec",
             "title": "Write Your First Entity",
-            "description": "Open a .spec file and use snippets to create entities. Type `bhv` + Tab for a behavior, `feat` + Tab for a feature.\n\n[New Spec File](command:specforge.newFile)",
+            "description": "Open a .spec file and use snippets to create entities. Type `req` + Tab for a requirement, `phase` + Tab for a phase.\n\n[New Spec File](command:specforge.newFile)",
             "media": { "markdown": "media/walkthrough/step2-write.md" },
             "completionEvents": ["onLanguage:specforge"]
           },
