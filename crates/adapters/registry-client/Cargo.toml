@@ -24,7 +24,7 @@ http = "1"
 # The contract's check that a `wasm_url` is absolute.
 url = { version = "2.5", optional = true }
 httpdate = "1"
-ed25519-dalek = "2.2.0"
+ed25519-dalek = "3.0.0"
 getrandom = "0.3"
 hex = "0.4.3"
 chrono = "0.4.41"
