@@ -14,8 +14,8 @@
 
 An extension is how SpecForge learns a domain: it declares the entity kinds a project may write, their fields
 and links, the rules they must obey, and the commands and MCP tools that answer questions about them. The
-compiler itself knows none of these; the builtin extensions (`@specforge/software`, `product`, `governance`,
-`formal`, `testing`, the runner and language extensions) are written with this same SDK. For the method of
+compiler itself knows none of these; the builtin extensions (`@gsd/core`, `@code/core`, the `@rust/*` and `@javascript/*`
+packs and `@specforge/checks`) are written with this same SDK. For the method of
 designing a domain before writing one, see [Model your domain](guides/model-your-domain.md).
 
 An extension is a Rust crate compiled to `wasm32-wasip2`, depending on `specforge-extension-sdk` alone (`component_guest!` brings its own bindings).
@@ -252,9 +252,9 @@ specforge_extension_sdk::component_guest!(build = contributions::build);
 
 | Attribute | Required | Description |
 |-----------|----------|-------------|
-| `name` | yes | Scoped package name (e.g., `@specforge/software`) |
+| `name` | yes | Scoped package name (e.g., `@gsd/core`) |
 | `version` | no | Semantic version (default: the crate's `CARGO_PKG_VERSION`) |
-| `short` | no | The name the extension's commands are routed by: `specforge <short> <command>` on the CLI, `specforge.<short>.<id>` over MCP. Lowercase kebab case (`[a-z][a-z0-9-]*`), checked at compile time; absent, the name's last segment (`@specforge/software` is `software`). On the wire, the handshake's `ext_short`. |
+| `short` | no | The name the extension's commands are routed by: `specforge <short> <command>` on the CLI, `specforge.<short>.<id>` over MCP. Lowercase kebab case (`[a-z][a-z0-9-]*`), checked at compile time; absent, the name's last segment (`@rust/cargo` is `cargo`). On the wire, the handshake's `ext_short`. |
 | `description` | no | One line a package registry shows for the extension (the handshake's `description`) |
 
 Everything else the handshake carries is set on the builder: `c.starter_template(..)`, `c.theme_color(..)`, `c.migration_hook_handler(export, |input| ..)`, `c.command_prefix(..)` and `c.providers()` (it implements configured providers), `c.peer(..)` and `c.optional_peer(..)` (a peer requirement), and `ExtensionMeta`'s `c.meta.keywords` and `c.meta.sandbox_policy`. The declaration the builder builds (`ContributionsBuilder::declaration`) is exactly what the host loads and what `specforge publish` uploads (ADR 0012).
@@ -264,7 +264,7 @@ Everything else the handshake carries is set on the builder: `c.starter_template
 A peer requirement is a builder call, `c.peer(name, range)`, or `c.optional_peer(name, range)` for a peer the extension works without:
 
 ```rust
-c.peer("@specforge/product", "^1.0"); // a SemVer requirement; anything else is E073
+c.peer("@code/core", "^1.0"); // a SemVer requirement; anything else is E073
 ```
 
 `specforge add` and `init` enable a required peer that is a builtin along with your extension; a required peer that is not installed, or an installed one at a version your range does not accept (a builtin's included), refuses the install with E027, as `specforge check` would report it.
@@ -375,10 +375,10 @@ decoding the protocol's `ValidatorContext` and encoding its
 `ValidatorVerdict`:
 
 ```rust
-c.rule("W009", |r| {
+c.rule("W901", |r| {
     r.check(CheckKind::Custom)
-        .target_kind("behavior")
-        .message_template("{kind} '{id}' has verify kind '{value}' not in allowed set")
+        .target_kind("greeting")
+        .message_template("{kind} '{id}' greets no one")
         .validate(|context: &ValidatorContext| {
             // Inspect context.entity, context.referenced, context.declared_types.
             ValidatorVerdict::Pass
@@ -690,11 +690,11 @@ the `__pass_<name>` export to it. A pass without `run` panics when the
 extension is built.
 
 ```rust
-c.pass("coverage", |p| {
+c.pass("unused_greetings", |p| {
     p.after("resolve").phase("check").run(|input: &PassInput| {
         input.entities.iter()
-            .filter(|e| e.testable && !e.owes_none && e.verify_texts.is_empty())
-            .map(|e| PassDiagnostic::warning("A001", format!("{} declares nothing", e.id))
+            .filter(|e| e.kind == "greeting" && e.incoming_edge_count == 0)
+            .map(|e| PassDiagnostic::warning("W902", format!("{} is never used", e.id))
                 .with_entity(&e.id))
             .collect::<Vec<_>>()
     });
@@ -737,7 +737,7 @@ c.pass("changed", |p| {
         let Some(delta) = &input.delta else { return Vec::new() };
         delta.nodes.iter()
             .filter(|node| node.change != DeltaChange::Removed)
-            .map(|node| PassDiagnostic::warning("A002", format!("{} changed", node.id)).with_entity(&node.id))
+            .map(|node| PassDiagnostic::warning("W903", format!("{} changed", node.id)).with_entity(&node.id))
             .collect::<Vec<_>>()
     });
 });
@@ -974,8 +974,8 @@ An extension is tested natively (`cargo test`, no wasm build) at three depths:
 specforge-extension-sdk = { version = "0.3.0", features = ["testing"] }   # MockHost, call_every_command
 ```
 
-`specforge-wasm`'s `InProcessRuntime` and `specforge-test` are not published: the builtins in this
-repository take them by path (`extensions/product/Cargo.toml`); an extension outside it tests its
+`specforge-wasm`'s `InProcessRuntime` and `specforge-test` are not published: a test in this
+repository takes them by path; an extension outside it tests its
 declaration with `MockHost` and `call_every_command`, and its commands through
 `specforge extension build` and `validate`. The in-repository harness looks like this:
 
@@ -984,7 +984,7 @@ use specforge_protocol_types::{CommandEvidence, CommandFormat, CommandInput, Raw
 use specforge_test::prelude::*;
 use specforge_wasm::{ExtensionCalls, testing::InProcessRuntime};
 
-#[specforge_test(behavior = "count_widgets", verify = "an empty graph has no widgets")]
+#[specforge_test(requirement = "count_widgets")]
 fn an_empty_graph_has_no_widgets() {
     let runtime = InProcessRuntime::new().with(crate::specforge_extension_build);
     let input = CommandInput {
@@ -1002,7 +1002,6 @@ fn an_empty_graph_has_no_widgets() {
 }
 ```
 
-`@specforge/product`'s `extensions/product/src/tests/host.rs` is a complete harness of this kind.
 The in-process runtime runs the guest unsandboxed, in the test's process: the sandbox, the deadline
 and the component's stack are proven only through the component runtime (`specforge-component`'s
 tests of the vendored blob). A host-side test (of the host, or of how it reads an extension) uses
@@ -1023,7 +1022,7 @@ A builtin is added by name, and a published extension by name and version from a
 ([registry trust](registry-trust.md)):
 
 ```bash
-specforge add @specforge/product
+specforge add @code/core
 specforge add @you/my-ext@0.1.0
 ```
 
@@ -1039,9 +1038,9 @@ struct Gherkin;
 
 impl Contributions for Gherkin {
     fn contribute(c: &mut ContributionsBuilder) {
-        c.peer("@specforge/software", "^1.0");
+        c.peer("@gsd/core", "^1.0");
         c.peer("@specforge/checks", "^1.0");
-        c.enhance("behavior", |e| {
+        c.enhance("requirement", |e| {
             e.field("gherkin", |f| {
                 f.field_type(FieldType::StringList)
                     .description("BDD scenario files")
