@@ -61,20 +61,11 @@
     ],
     "description": "New decision entity (@gsd/core)"
   },
-  "Define Block": {
-    "prefix": ["def", "define"],
-    "body": [
-      "define ${1:type_name} \"${2:Title}\" {",
-      "  ${3:field_name} ${4:field_type}",
-      "}"
-    ],
-    "description": "User-defined type block"
-  },
   "Ref Block": {
     "prefix": ["ref"],
     "body": [
-      "ref ${1:ref_id} \"${2:External Reference}\" {",
-      "  url \"${3:https://example.com}\"",
+      "ref ${1:gh}.${2:issue}:${3:42} \"${4:External Reference}\" {",
+      "  url \"${5:https://example.com}\"",
       "}"
     ],
     "description": "External reference block"

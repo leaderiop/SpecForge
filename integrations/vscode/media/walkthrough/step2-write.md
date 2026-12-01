@@ -54,7 +54,6 @@ Type a prefix and press **Tab** to expand a full template:
 - `dec` + Tab -- a decision
 - `spec` + Tab -- the spec root block
 - `use` + Tab -- a use import (`usefrom` + Tab imports chosen entities)
-- `def` + Tab -- a define block (a user-defined type)
 - `ref` + Tab -- an external reference
 
 Every other kind `@gsd/core` declares is listed by `specforge schema`; `specforge new <kind> --help` shows its fields.

@@ -1,6 +1,7 @@
 //! What the VS Code extension teaches agrees with the declarations and the binary: every kind snippet writes a kind
 //! `@gsd/core` declares, with its required fields and its enum choices; every "`x` + Tab" the walkthrough teaches
-//! expands a snippet; and the walkthrough's spec blocks, written into one file, check clean on a `@gsd/core` project.
+//! expands a snippet; and every snippet as its defaults expand it, like the walkthrough's spec blocks, checks clean on a
+//! `@gsd/core` project.
 
 use crate::support::pinned::{kind_name, surviving};
 use crate::support::{Cli, TestProject};
@@ -8,7 +9,7 @@ use specforge_repo_root::repo_root;
 use std::collections::BTreeSet;
 
 /// The core language's own keywords: a snippet that starts with one writes no declared kind.
-const STRUCTURAL: [&str; 5] = ["spec", "use", "define", "ref", "defaults"];
+const STRUCTURAL: [&str; 4] = ["spec", "use", "ref", "defaults"];
 
 fn read(path: &str) -> String {
     std::fs::read_to_string(repo_root().join(path)).unwrap_or_else(|e| panic!("{path}: {e}"))
@@ -291,4 +292,88 @@ fn walkthrough_spec_blocks_check_clean_on_a_gsd_project() {
         .collect();
     assert!(errors.is_empty(), "{errors:#?}");
     assert_eq!(check.code, 0, "{}", check.stderr);
+}
+
+/// `body` as VS Code inserts it when the user takes every default: `${n:default}` gives its default, `${n|a,b|}` its
+/// first choice and `${TM_FILENAME_BASE}` the file's base name `base`.
+fn expand(body: &str, base: &str) -> String {
+    let mut text = body.replace("${TM_FILENAME_BASE}", base);
+    // The last `${` opens a placeholder with none inside it, so nested defaults expand from the inside out.
+    while let Some(start) = text.rfind("${") {
+        let end = start + text[start..].find('}').expect("a closed placeholder");
+        let inner = &text[start + 2..end];
+        let rest = inner.trim_start_matches(|c: char| c.is_ascii_digit());
+        let value = match rest.chars().next() {
+            Some(':') => rest[1..].to_string(),
+            Some('|') => rest[1..]
+                .split([',', '|'])
+                .next()
+                .unwrap_or_default()
+                .to_string(),
+            _ => panic!("`${{{inner}}}` is no tab stop with a default"),
+        };
+        text.replace_range(start..=end, &value);
+    }
+    text
+}
+
+/// The errors `check` reports when every snippet of `snippets`, expanded with its defaults, is written into one file
+/// of a fresh `@gsd/core` project. A `use` is not standalone: the two `use` snippets import `entity_id` from
+/// `path/to/module`, so the project holds that module too, under the spec root `init` writes.
+fn expanded_snippet_errors(snippets: &serde_json::Value) -> Vec<serde_json::Value> {
+    let expanded: Vec<String> = snippets
+        .as_object()
+        .expect("snippets are an object")
+        .values()
+        .map(|s| expand(&body_lines(s).join("\n"), "snippets"))
+        .collect();
+    let project = TestProject::new()
+        .enabling(&["@specforge/checks", "@gsd/core"])
+        .config(|c| c["spec_root"] = "spec".into())
+        .file("spec/snippets.spec", expanded.join("\n\n") + "\n")
+        .file(
+            "spec/path/to/module.spec",
+            "milestone entity_id \"Imported\" {\n  goal \"What the use snippets import\"\n}\n",
+        );
+    let check = Cli::on(&project).document(&["check"]);
+    check
+        .json
+        .as_array()
+        .expect("check lists its diagnostics")
+        .iter()
+        .filter(|d| d["severity"] == "Error")
+        .cloned()
+        .collect()
+}
+
+#[test]
+fn expand_takes_each_default_and_each_first_choice() {
+    assert_eq!(
+        expand(
+            "spec \"${1:${TM_FILENAME_BASE}}\" ${2|v1,v2|} ${3:a}.${4:b}",
+            "f"
+        ),
+        "spec \"f\" v1 a.b"
+    );
+}
+
+/// Every snippet, expanded as a user who takes every default gets it, checks with no error.
+#[test]
+fn every_snippet_expanded_with_its_defaults_checks_clean() {
+    let snippets = snippets();
+    let count = snippets.as_object().expect("snippets are an object").len();
+    assert!(count >= 8, "only {count} snippet(s)");
+    let errors = expanded_snippet_errors(&snippets);
+    assert!(errors.is_empty(), "{errors:#?}");
+}
+
+#[test]
+fn a_snippet_that_does_not_parse_is_caught() {
+    let mut planted = snippets();
+    planted.as_object_mut().expect("snippets are an object").insert(
+        "Planted".to_string(),
+        serde_json::json!({"prefix": ["zzz"], "body": ["ref ${1:ref_id} \"${2:Title}\" {", "}"]}),
+    );
+    let errors = expanded_snippet_errors(&planted);
+    assert!(errors.iter().any(|d| d["code"] == "E001"), "{errors:#?}");
 }
