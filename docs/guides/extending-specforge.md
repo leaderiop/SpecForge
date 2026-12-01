@@ -19,7 +19,7 @@ This is the extension **tutorial**. Companion reading:
 
 > 💡 **Every code block in this guide is real.** The snippets mirror
 > [`fixtures/greet-extension/`](../../fixtures/greet-extension/) and
-> [`extensions/formal/`](../../extensions/formal/) — extensions that ship in
+> [`extensions/code/core/`](../../extensions/code/core/) — extensions that ship in
 > this repository and are exercised by its test suite.
 
 ---
@@ -33,8 +33,7 @@ This is the extension **tutorial**. Companion reading:
 - [Act III — Vocabulary: kinds, fields, edges, rules](#act-iii--vocabulary-kinds-fields-edges-rules)
   - [A kind](#a-kind)
   - [A validation rule](#a-validation-rule)
-- [Act IV — Contracts and compiler passes](#act-iv--contracts-and-compiler-passes)
-  - [Structured conditions](#structured-conditions)
+- [Act IV — Compiler passes](#act-iv--compiler-passes)
   - [Your first compiler pass](#your-first-compiler-pass)
   - [Ordering passes](#ordering-passes)
   - [A command](#a-command)
@@ -52,8 +51,9 @@ This is the extension **tutorial**. Companion reading:
 ## The bet: vocabulary over forks
 
 The compiler knows no domain. Every kind a project writes — the builtins'
-`behavior`, `feature` and `invariant` included — comes from an extension. The
-builtin extensions describe software and product work well. The moment your domain
+`requirement`, `phase` and `test` included — comes from an extension. The
+builtin extensions describe planned software work and the code that proves it.
+The moment your domain
 talks about something else (batch records, compliance controls, campaigns,
 hardware registers), you have three options:
 
@@ -64,9 +64,9 @@ hardware registers), you have three options:
 
 SpecForge is built on option 3 — the protocol is the *only* mechanism for adding
 domain vocabulary. There is no bypass. The builtin extensions
-(`@specforge/software`, `@specforge/product`, `@specforge/governance`,
-`@specforge/formal`, `@specforge/testing` and the runner extensions) are not
-privileged; they ride the same protocol you are about to use.
+(`@gsd/core`, `@code/core`, the `@rust/*` and `@javascript/*` packs and
+`@specforge/checks`) are not privileged; they are built with the same SDK and
+ride the same protocol you are about to use.
 
 ## What an extension can contribute
 
@@ -161,9 +161,8 @@ Three things happened:
    parser, resolver, and validators all understand it.
 2. **`style` is a constrained enum field.** The compiler rejects values outside
    `warm | formal` at compile time — before your rule engine ever runs.
-3. **`.testable(false)`** tells the tooling that greetings carry no verify
-   obligations, so `specforge stats` and `specforge analyze coverage` exclude
-   them from coverage accounting.
+3. **`.testable(false)`** tells the tooling that no test proves a greeting,
+   so `specforge stats` leaves greetings out of its testable count.
 
 Fields can also be **references** (`field_type(Reference)` / reference lists)
 that create typed edges between entities, and they can carry constraints
@@ -232,30 +231,7 @@ The host checks each rule's shape when your extension loads (and in
 
 ---
 
-# Act IV — Contracts and compiler passes
-
-## Structured conditions
-
-`@specforge/formal` extends `behavior` with contract clauses — `requires`,
-`ensures`, `maintains` — that reference invariants:
-
-```spec
-behavior publish "Publish" {
-  contract "Given a valid graph, the system MUST write the output files."
-
-  requires {
-    graph_valid "the graph compiles without errors"
-  }
-  ensures {
-    artifacts_written "output files exist on disk"
-  }
-
-  verify contract "Publish: artifacts land on disk — artifacts_written"
-}
-```
-
-These are not comments: each block holds named conditions, which
-`specforge analyze`'s formal passes read by name (W096, W039, I011, E031, I014).
+# Act IV — Compiler passes
 
 ## Your first compiler pass
 
@@ -265,46 +241,34 @@ resolved project, and returns diagnostics. You write a plain function:
 ```rust
 use specforge_extension_sdk::{PassDiagnostic, PassEntity, PassInput};
 
-fn pass_condition_check(input: &PassInput) -> Vec<PassDiagnostic> {
-    let mut findings = Vec::new();
-    for entity in &input.entities {
-        if entity.kind != "behavior" {
-            continue;
-        }
-        let requires = non_empty(entity, "requires");
-        let ensures = non_empty(entity, "ensures");
-        if requires && !ensures {
-            findings.push(
-                PassDiagnostic::warning(
-                    "W096",
-                    format!(
-                        "behavior '{}' declares requires but no ensures",
-                        entity.id
-                    ),
-                )
-                .with_suggestion(
-                    "add an ensures clause: a caller's obligation must buy a guarantee",
-                ),
-            );
-        }
-    }
-    findings
+fn pass_unused_greetings(input: &PassInput) -> Vec<PassDiagnostic> {
+    input
+        .entities
+        .iter()
+        .filter(|e| e.kind == "greeting" && unused(e))
+        .map(|e| {
+            PassDiagnostic::warning("W902", format!("greeting '{}' is never used", e.id))
+                .with_entity(&e.id)
+                .with_suggestion("reference it from where it is said, or remove it")
+        })
+        .collect()
 }
 
-fn non_empty(entity: &PassEntity, field: &str) -> bool {
-    entity
-        .fields
-        .get(field)
-        .is_some_and(|v| !v.trim().is_empty())
+fn unused(entity: &PassEntity) -> bool {
+    entity.incoming_edge_count == 0
 }
 ```
 
 Declare the pass with it, so the host knows it exists and the SDK routes its
-`__pass_condition_check` export to it:
+`__pass_unused_greetings` export to it, and catalogue its code as you did the rule's:
 
 ```rust
-c.pass("condition_check", |p| {
-    p.after("resolve").run(pass_condition_check);
+c.code("W902", |d| {
+    d.title("Unused greeting")
+        .explanation("No entity references this greeting: reference it, or remove it.");
+});
+c.pass("unused_greetings", |p| {
+    p.after("resolve").run(pass_unused_greetings);
 });
 ```
 
@@ -326,9 +290,10 @@ Design notes, so your passes age well:
   are its sweet spot. Semantic verification is the host's SMT-backed
   `analyze --prove`, which reads the fields an extension declares with a
   proof role (`f.proof_role("bound")` / `"claim"`).
-- **Codes are yours.** Pick a prefix your extension owns and stay consistent;
-  document your codes the way `@specforge/formal` does
-  ([Entity Model → diagnostics](../entity-model.md)).
+- **Codes are yours.** A pass reports local codes, as a rule does, and lists
+  each with `c.code`; `@code/core` catalogues the codes its passes report the
+  same way ([`extensions/code/core/src/lib.rs`](../../extensions/code/core/src/lib.rs)),
+  and `specforge explain <CODE>` prints what a catalogue says.
 
 ## Ordering passes
 
@@ -532,8 +497,8 @@ for (id, out) in specforge_extension_sdk::testing::call_every_command(&c, &graph
 ```
 
 The shipped extensions test exactly this way — see the `raw_category_tests`
-module in the SDK, the pass tests in `extensions/formal/src/lib.rs` and the
-command tests in `extensions/product/src/tests.rs`.
+module in the SDK, the pass tests in `extensions/code/core/src/tests/proof_findings.rs`
+and the command tests in `gsd/core/src/commands/quick/tests.rs`.
 
 ---
 
