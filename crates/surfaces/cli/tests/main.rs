@@ -83,6 +83,7 @@ mod project_from_path;
 mod publish;
 mod query;
 mod read_views;
+mod readme_quick_start;
 mod refs;
 mod refusal_wire;
 mod registry;

@@ -109,46 +109,42 @@ The [use cases](docs/vision/use-cases.md) say what works today and what is roadm
 
 ## See it in 60 seconds
 
-No agent needed. Install, create a product plan, then try to break it:
+No agent needed. Install, plan a first release with the GSD vocabulary (`@gsd/core`), then try to break it:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/leaderiop/SpecForge/main/install.sh | sh
 mkdir launch-plan && cd launch-plan
-specforge init --extensions @specforge/product     # a persona, a channel, a journey, a milestone
-specforge link onboarding channels email           # point the journey at a channel that doesn't exist
+specforge init --extensions @gsd/core          # requirements, milestones, phases and their rules
+specforge new requirement AUTH-01 "Sign in" --in spec/requirements.spec --tier v1 --category Authentication --text "A user signs in with email and password"
+specforge new milestone v1 "First release" --in spec/roadmap.spec --goal "People can sign in"
+specforge new phase 01 "Sign-in" --in spec/roadmap.spec --milestone v1 --slug sign-in --goal "A user can sign in" --requirements AUTH-01 --success_criteria "A user signs in with email and password" --success_criteria "A wrong password is refused"
+specforge check                                # 0 errors
+specforge review                               # Findings: none
+```
+
+Each `new` prints the lines it writes. Outside a git repository, `check` also notes `info[I204]`: nothing is
+judged against history.
+
+**Now try to break it.** Add a requirement for the next version and leave out its category:
+
+```bash
+specforge new requirement AUTH-02 "Reset password" --in spec/requirements.spec --tier v2 --text "A user resets a lost password by email"
 ```
 
 ```text
 error[E080]: the edit would leave the project with 1 error it does not have; nothing was written
-  error[E003]: unresolved reference 'email' in entity 'onboarding'
+  error[E006]: requirement 'AUTH-02' is missing required field 'category'
 ```
 
-The edit is refused and nothing is written. Declare the channel first, and the same edit goes through:
+The edit is refused and nothing is written: `@gsd/core` says every requirement has a category. Give it one, and the
+same edit goes through:
 
 ```bash
-specforge new channel email "Email newsletter" --in spec/hello.spec --description "The monthly newsletter" --status active
-specforge link onboarding channels email
-specforge product persona-channels developer       # cli, email
+specforge new requirement AUTH-02 "Reset password" --in spec/requirements.spec --tier v2 --category Authentication --text "A user resets a lost password by email"
 ```
 
-An agent makes the same edits over MCP, and gets the same refusals. Hand-written files get the same check:
-
-```bash
-mkdir ../sf-demo && cd ../sf-demo
-specforge init --extensions @specforge/software          # spec/hello.spec, which checks clean
-sed -i.bak 's/\[user_logged_in\]/[user_loged_in]/' spec/hello.spec   # drop one letter
-specforge check
-```
-
-```text
-[E003] Error: unresolved reference 'user_loged_in' in entity 'authenticate_user'
- 20 │   produces [user_loged_in]
-    │ Help: did you mean 'user_logged_in'?
-
-[W007] Warning: event 'user_logged_in' is not produced by any behavior
-
-1 error, 1 warning, 0 infos
-```
+An agent makes the same edits over MCP, and gets the same refusals. Hand-written files get the same check from
+`specforge check`, with a did-you-mean when a name is misspelled.
 
 A reviewer reads. A check resolves. Errors always fail the check; warnings fail it too with
 `specforge check --strict`, which is what you run in CI.
@@ -176,18 +172,19 @@ git clone https://github.com/leaderiop/SpecForge && cd SpecForge
 cargo install --path crates/surfaces/cli
 ```
 
-Prebuilt archives for macOS, Linux and Windows are on the [Releases page](https://github.com/leaderiop/SpecForge/releases). Formal proofs (`@specforge/formal`) also need the [`z3`](https://github.com/Z3Prover/z3) solver on your `PATH`; everything else works without it.
+Prebuilt archives for macOS, Linux and Windows are on the [Releases page](https://github.com/leaderiop/SpecForge/releases). `specforge analyze --prove` also needs the [`z3`](https://github.com/Z3Prover/z3) solver on your `PATH`; everything else works without it.
 
 </details>
 
-**2. Create a project** with the extensions your work needs:
+**2. Create a project.** In a Cargo or JavaScript project, plain `specforge init` finds it and turns on its code
+packs and its test runner (`@code/core` with `@rust/*` or `@javascript/*`). For the planning vocabulary
+(requirements, milestones, phases), add `@gsd/core`:
 
 ```bash
-specforge init --extensions @specforge/software,@specforge/product
+specforge init --extensions @gsd/core
 ```
 
-This writes a `specforge.json` and a first file in `spec/`. In a Cargo or vitest project, it also turns on the
-matching test runner.
+This writes a `specforge.json` and a first file in `spec/`, with the packs of the project it finds as well.
 
 **3. Connect your agent.** SpecForge speaks [MCP](https://modelcontextprotocol.io), so any MCP client can read,
 query and edit the graph. Use an absolute path:
@@ -215,8 +212,8 @@ In Cursor, one click adds it for the open project (`${workspaceFolder}`):
 
 **4. Ask your agent.** For example:
 
-> Write a spec in `spec/` for the feature I described: the behavior, the rules it must never break, the events it
-> emits, and what proves each one. Validate it with the SpecForge tools and fix every error before you show it to me.
+> Write the requirements for the feature I described in `spec/`, then a phase that delivers them. Validate it with
+> the SpecForge tools and fix every error before you show it to me.
 
 **5. Read the result yourself.**
 
@@ -225,9 +222,10 @@ specforge check     # is the graph consistent?
 specforge review    # what is still unproven?
 ```
 
-**6. Link your proof.** For software, each test names the entity and obligation it proves. Follow the
+**6. Link your proof.** For software, each test names the requirement it proves. Follow the
 [Rust](docs/guides/rust-facts.md) or [JavaScript](docs/guides/javascript-facts.md) facts guide, then run
-`specforge collect`. It asks once before running your test command, and records what each test proves.
+`specforge collect`. It asks once before running your test command, records what each test proves, and
+`specforge trace` shows each requirement as `proven`, `failed` or `no_test`.
 
 ## Do I have to learn a new language?
 
