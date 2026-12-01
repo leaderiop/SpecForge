@@ -41,20 +41,22 @@ The editor schema is [schema/specforge.schema.json](../../schema/specforge.schem
 list with commands rather than by hand:
 
 ```bash
-specforge init --extensions @specforge/product,@specforge/governance   # a new project
-specforge add @specforge/software                                       # load one more
-specforge remove @specforge/governance
-specforge extensions                                                    # what is enabled and loaded
+specforge init --extensions @gsd/core   # a new project
+specforge add @code/core                # load one more
+specforge remove @code/core
+specforge extensions                    # what is enabled and loaded
 ```
 
-There is no test configuration: each collector extension (`@specforge/cargo-test`, `@specforge/vitest`) knows
-where its runner's results are, and `specforge analyze coverage --min N` is the proof gate.
+There is no test configuration: each runner pack (`@rust/test`, `@javascript/vitest`, `@javascript/jest`,
+`@javascript/node-test`) declares the command it runs and knows where its results are. `specforge collect` runs them,
+and with `@code/core` loaded a requirement's computed `proof` says whether a passing test proves it.
 
 ## Writing rules
 
 1. **One `spec` block per project.**
 2. **Never configure in it.** `extensions [...]` or `providers {...}` inside `spec` do nothing or fail to parse.
-3. **Personas and channels are entities**: with `@specforge/product` loaded, write `persona` and `channel` blocks.
+3. **What the project is, is an entity**: with `@gsd/core` loaded, write a `project` block (what it is, its core
+   value, its constraints) and a `requirement` block per requirement.
 4. **No `define` blocks.** `define` is reserved but registers nothing (W143). A new kind comes from an extension:
    `specforge extension init` scaffolds one ([Extending SpecForge](../guides/extending-specforge.md)).
 
