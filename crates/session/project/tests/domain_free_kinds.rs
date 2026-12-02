@@ -249,7 +249,7 @@ fn reported(project: TestProject) -> Vec<(String, String)> {
     pairs
 }
 
-#[specforge_test_macros::test(requirement = "FEATURE-044")]
+#[specforge_test_macros::test(requirement = "INVARIANT-149")]
 fn governance_alone_declares_invariant() {
     let pairs = reported(
         TestProject::new()
@@ -275,8 +275,8 @@ fn governance_alone_declares_invariant() {
     assert!(pairs[0].1.contains("'orphan_rule'"), "{pairs:?}");
 }
 
-#[specforge_test_macros::test(requirement = "FEATURE-037")]
-#[specforge_test_macros::test(requirement = "FEATURE-044")]
+#[specforge_test_macros::test(requirement = "FEATURE-016")]
+#[specforge_test_macros::test(requirement = "INVARIANT-149")]
 fn rules_and_lifecycles_check_without_software() {
     let pairs = reported(
         TestProject::new()
@@ -292,7 +292,7 @@ fn rules_and_lifecycles_check_without_software() {
     assert!(pairs[0].1.contains("'batch_lifecycle'"), "{pairs:?}");
 }
 
-#[specforge_test_macros::test(requirement = "FEATURE-044")]
+#[specforge_test_macros::test(requirement = "INVARIANT-149")]
 fn a_software_project_with_governance_keeps_its_rules() {
     let compiled = TestProject::new()
         .enabling(&[DESIGN, GOVERNANCE, FORMAL])

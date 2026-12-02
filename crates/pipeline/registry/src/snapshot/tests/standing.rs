@@ -7,7 +7,7 @@ use crate::snapshot::wire::pass_entity;
 use specforge_common::coverage::Status;
 use specforge_protocol_types::ValidationRuleDescriptor;
 
-#[specforge_test(requirement = "FEATURE-127")]
+#[specforge_test(requirement = "INVARIANT-140")]
 fn a_union_type_owes_no_obligations() {
     let ids = w004_ids(
         "type Status = active | inactive\n\ntype Plain \"Plain\" {\n  id string\n}\n",
@@ -26,7 +26,7 @@ fn an_enum_values_list_is_not_a_union() {
     assert_eq!(ids, ["Feature", "Priority"]);
 }
 
-#[specforge_test(requirement = "FEATURE-127")]
+#[specforge_test(requirement = "INVARIANT-140")]
 fn an_abstract_entity_owes_no_obligations_when_its_kind_declares_the_flag() {
     let source = "behavior base \"Base\" {\n  contract \"The system MUST work\"\n  abstract true\n}\n\n\
                       behavior concrete \"Concrete\" {\n  contract \"The system MUST work\"\n  abstract false\n}\n";

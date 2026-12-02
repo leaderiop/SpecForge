@@ -181,7 +181,6 @@ fn on(extensions: &[&str], spec: &str) -> TestProject {
 
 const ITEMS_CHANGED: &str = "commit c1 \"First\" {\n  items_changed [parse_fn]\n}\n";
 
-#[specforge_test(requirement = "FEATURE-081")]
 #[specforge_test(requirement = "FEATURE-109")]
 fn gsd_without_code_core_treats_item_references_as_soft() {
     let diagnostics = check_document(

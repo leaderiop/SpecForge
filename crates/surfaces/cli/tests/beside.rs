@@ -28,7 +28,7 @@ fn bare(source: &str) -> TestProject {
         .file("spec/main.spec", source)
 }
 
-#[specforge_test(requirement = "FEATURE-126")]
+#[specforge_test(requirement = "FEATURE-128")]
 fn analyze_writes_a_stray_record_only_in_its_document() {
     let p = crate::coverage_gate::seeded().file(
         "specforge-report.json",

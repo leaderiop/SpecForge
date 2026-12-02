@@ -241,7 +241,7 @@ fn obligation_rule(code: &str, target: Option<&str>, field: &str) -> ValidationR
     }
 }
 
-#[spec(requirement = "FEATURE-127")]
+#[spec(requirement = "INVARIANT-140")]
 fn w004_reads_statements_and_the_exemption_not_field_names() {
     // A rule for `behavior` and one for `type` (a union has no body to hold obligations).
     let built = rules(vec![

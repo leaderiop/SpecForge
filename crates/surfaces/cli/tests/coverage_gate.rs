@@ -29,7 +29,7 @@ fn min_is_an_unknown_argument() {
     assert!(stderr.contains("unexpected argument '--min'"), "{stderr}");
 }
 
-#[specforge_test(requirement = "FEATURE-126")]
+#[specforge_test(requirement = "FEATURE-128")]
 fn stray_test_records_warn_with_suggestion() {
     let tmp = seeded();
     // Report proves "widget" and orphans "wodget" (typo of widget).
@@ -79,7 +79,7 @@ fn analyze_json(project: &TestProject, strict: bool) -> (Option<i32>, serde_json
     (out.status.code(), doc)
 }
 
-#[specforge_test(requirement = "FEATURE-126")]
+#[specforge_test(requirement = "FEATURE-128")]
 fn json_carries_stray_records_only_when_records_exist() {
     let tmp = seeded();
     write_report(tmp.root(), &["widget"]);
@@ -95,7 +95,7 @@ fn json_carries_stray_records_only_when_records_exist() {
     );
 }
 
-#[specforge_test(requirement = "FEATURE-126")]
+#[specforge_test(requirement = "FEATURE-128")]
 fn strict_leaves_stray_records_alone() {
     let tmp = seeded();
     write_report(tmp.root(), &["widget", "wodget"]);

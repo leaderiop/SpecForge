@@ -137,7 +137,7 @@ fn w002(compiled: &CompiledProject) -> Vec<String> {
     messages
 }
 
-#[specforge_test(requirement = "FEATURE-119")]
+#[specforge_test(requirement = "FEATURE-047")]
 fn a_type_named_in_a_field_type_is_referenced() {
     let compiled = compile_with_design(
         r#"
@@ -159,7 +159,7 @@ type Holder {
     );
 }
 
-#[specforge_test(requirement = "FEATURE-119")]
+#[specforge_test(requirement = "FEATURE-047")]
 fn a_type_named_in_a_port_method_signature_is_referenced() {
     let compiled = compile_with_design(
         r#"
@@ -182,7 +182,7 @@ port Scanner {
     assert!(w002(&compiled).is_empty(), "{:?}", w002(&compiled));
 }
 
-#[specforge_test(requirement = "FEATURE-119")]
+#[specforge_test(requirement = "FEATURE-047")]
 fn a_primitive_or_generic_wrapper_references_no_type() {
     let compiled = compile_with_design(
         r#"
