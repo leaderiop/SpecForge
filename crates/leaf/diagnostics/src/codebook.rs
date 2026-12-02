@@ -322,10 +322,14 @@ fn first_party(extension: &str, code: &str, level: Level) -> Result<(), CodeMisu
                 title: entry.title,
             });
         }
-        return match entry.level {
-            Level::SetByPass => Ok(()),
-            catalogued if catalogued == level => Ok(()),
-            catalogued => Err(CodeMisuse::WrongLevel { catalogued }),
+        // Only a core code has its level set by its pass (`catalog!` refuses an extension's), so an entry an
+        // extension owns has one level, and the code is reported at it.
+        return if entry.level == level {
+            Ok(())
+        } else {
+            Err(CodeMisuse::WrongLevel {
+                catalogued: entry.level,
+            })
         };
     }
     match retired(code) {

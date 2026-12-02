@@ -49,6 +49,10 @@ macro_rules! catalog {
             $crate::prefix_states($crate::catalog!(@id $ident [$($id)?]), $crate::Level::$level),
             "an E/W/I/A prefix states the code's level"
         );
+        const _: () = assert!(
+            !matches!($crate::Level::$level, $crate::Level::SetByPass),
+            "only a core code has its level set by its pass"
+        );
     };
     ($( $ident:ident $(= $id:literal)? : $level:ident $owner:ident $($machine:ident)?, $title:literal, $explanation:literal; )*) => {
         /// A typed constant for every core code in [`CATALOG`]: `codes::W112`
