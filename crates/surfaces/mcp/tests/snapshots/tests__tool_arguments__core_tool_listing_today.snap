@@ -21,7 +21,7 @@ expression: listing
         },
         "format": {
           "default": "graph",
-          "description": "Output detail level: graph (also json): every entity with its fields, file and line (Graph Protocol); context: every entity's fields, annotations, methods and verify, its headline on top, without file and line, for an agent; brief: id, kind and title",
+          "description": "Output detail level: graph (also json): every entity with its fields, file and line (Graph Protocol); context: every entity's fields, annotations and methods (and its verify obligations, on a kind whose extension accepts verify), its headline on top, without file and line, for an agent; brief: id, kind and title",
           "enum": [
             "graph",
             "context",
@@ -1359,7 +1359,7 @@ expression: listing
         },
         "format": {
           "default": "graph",
-          "description": "Export format: graph (also json): every entity with its fields, file and line (Graph Protocol); context: every entity's fields, annotations, methods and verify, its headline on top, without file and line, for an agent; brief: id, kind and title; dot: Graphviz; markdown: a document a reviewer reads: each entity's statements, fields, links and obligations",
+          "description": "Export format: graph (also json): every entity with its fields, file and line (Graph Protocol); context: every entity's fields, annotations and methods (and its verify obligations, on a kind whose extension accepts verify), its headline on top, without file and line, for an agent; brief: id, kind and title; dot: Graphviz; markdown: a document a reviewer reads: each entity's statements, fields and links (and its verify obligations, on a kind whose extension accepts verify)",
           "enum": [
             "graph",
             "context",
@@ -1954,7 +1954,7 @@ expression: listing
       "properties": {
         "format": {
           "default": "context",
-          "description": "Format of the pack's graph: context: every entity's fields, annotations, methods and verify, its headline on top, without file and line, for an agent; brief: id, kind and title; graph (also json): every entity with its fields, file and line (Graph Protocol)",
+          "description": "Format of the pack's graph: context: every entity's fields, annotations and methods (and its verify obligations, on a kind whose extension accepts verify), its headline on top, without file and line, for an agent; brief: id, kind and title; graph (also json): every entity with its fields, file and line (Graph Protocol)",
           "enum": [
             "context",
             "brief",
@@ -9479,7 +9479,7 @@ expression: listing
       "additionalProperties": false,
       "properties": {
         "format": {
-          "description": "Renderer to use: graph (also json): every entity with its fields, file and line (Graph Protocol); context: every entity's fields, annotations, methods and verify, its headline on top, without file and line, for an agent; brief: id, kind and title; dot: Graphviz; markdown: a document a reviewer reads: each entity's statements, fields, links and obligations",
+          "description": "Renderer to use: graph (also json): every entity with its fields, file and line (Graph Protocol); context: every entity's fields, annotations and methods (and its verify obligations, on a kind whose extension accepts verify), its headline on top, without file and line, for an agent; brief: id, kind and title; dot: Graphviz; markdown: a document a reviewer reads: each entity's statements, fields and links (and its verify obligations, on a kind whose extension accepts verify)",
           "enum": [
             "graph",
             "context",

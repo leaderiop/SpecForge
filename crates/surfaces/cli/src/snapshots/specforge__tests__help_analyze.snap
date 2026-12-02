@@ -29,7 +29,7 @@ Options:
           Test-results report for the extension passes and the stray-record check (default: the project's specforge-report.json, written by `specforge collect`)
 
       --prove
-          Verify declared bounds and claims with an SMT solver (z3)
+          Check the fields an extension gives a proof role with the SMT solver z3: the bounds agree and imply the claims
 
       --prove-timeout <SECONDS>
           Seconds one solver call may take before it is stopped (with --prove)

@@ -22,12 +22,12 @@ pub const PASS_NAMES: &[&str] = &["contracts"];
 
 // ── contracts ───────────────────────────────────────────────────────────────
 
-/// `contracts` — requires/ensures/maintains contract coverage (RES-25).
+/// `contracts` — contract coverage (RES-25).
 ///
-/// A contract-bearing kind (any kind with registered reference fields such as
-/// `requires`/`ensures`/`maintains`) whose entities declare none of them is
-/// reported as unconstrained. Reference existence is already checked by the
-/// compiler (E003) and is not repeated here.
+/// An entity of a kind whose reference fields point at a kind an extension
+/// declares a contract target (`contract_target`), and that holds none of
+/// them, is reported as unconstrained. Reference existence is already checked
+/// by the compiler (E003) and is not repeated here.
 pub fn pass_contracts(
     graph: &Graph,
     kinds: &KindRegistry,
@@ -39,8 +39,7 @@ pub fn pass_contracts(
             continue;
         }
         // A reference to a contract kind (an extension declares which:
-        // `contract_target`, e.g. invariants and formal properties) is a
-        // contract obligation.
+        // `contract_target`) is a contract obligation.
         if entry
             .declared()
             .target_kind
@@ -125,7 +124,7 @@ pub fn run_pass(graph: &Graph, registries: &RegistryBuild, pass: &str) -> Option
                 pass_contracts(graph, registries.kinds(), registries.fields());
             (
                 "contracts",
-                "entities of contract-bearing kinds without requires/ensures/maintains obligations",
+                "entities of a kind whose reference fields point at a kind an extension declares a contract target, holding none of them",
                 findings,
                 summary,
             )

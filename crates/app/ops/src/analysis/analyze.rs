@@ -254,7 +254,7 @@ pub fn analyze(
     if let Some(r) = proved {
         passes_run.push(PassOutcome {
             name: "prove".to_string(),
-            description: "declared bounds and claims verified with an SMT solver".to_string(),
+            description: "the fields an extension gives a proof role, checked with the SMT solver z3: the bounds agree and imply the claims".to_string(),
             findings: r.findings,
             summary: r.summary,
         });

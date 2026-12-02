@@ -157,9 +157,9 @@ enum Commands {
     Set(edit::SetArgs),
     /// Remove a field of an entity
     Unset(edit::UnsetArgs),
-    /// Add a reference (or --verify obligation) to an entity
+    /// Add a reference, or a verify obligation on a kind whose extension accepts verify, to an entity
     Link(edit::LinkArgs),
-    /// Remove a reference (or --verify obligation) from an entity
+    /// Remove a reference, or a verify obligation on a kind whose extension accepts verify, from an entity
     Unlink(edit::LinkArgs),
     /// Delete an entity
     Delete(edit::DeleteArgs),

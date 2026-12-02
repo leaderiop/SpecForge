@@ -17,10 +17,10 @@ Options:
 
           Possible values:
           - graph:    every entity with its fields, file and line (Graph Protocol)
-          - context:  every entity's fields, annotations, methods and verify, its headline on top, without file and line, for an agent
+          - context:  every entity's fields, annotations and methods (and its verify obligations, on a kind whose extension accepts verify), its headline on top, without file and line, for an agent
           - brief:    id, kind and title
           - dot:      Graphviz
-          - markdown: a document a reviewer reads: each entity's statements, fields, links and obligations
+          - markdown: a document a reviewer reads: each entity's statements, fields and links (and its verify obligations, on a kind whose extension accepts verify)
           
           [default: graph]
 

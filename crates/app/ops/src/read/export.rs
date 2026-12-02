@@ -62,7 +62,7 @@ pub(crate) const GRAPH: Choice<Format> = Choice {
 pub(crate) const CONTEXT: Choice<Format> = Choice {
     name: "context",
     aliases: &[],
-    help: "every entity's fields, annotations, methods and verify, its headline on top, without file and line, for an agent",
+    help: "every entity's fields, annotations and methods (and its verify obligations, on a kind whose extension accepts verify), its headline on top, without file and line, for an agent",
     value: Format::Context,
 };
 pub(crate) const BRIEF: Choice<Format> = Choice {
@@ -80,7 +80,7 @@ const DOT: Choice<Format> = Choice {
 const MARKDOWN: Choice<Format> = Choice {
     name: "markdown",
     aliases: &[],
-    help: "a document a reviewer reads: each entity's statements, fields, links and obligations",
+    help: "a document a reviewer reads: each entity's statements, fields and links (and its verify obligations, on a kind whose extension accepts verify)",
     value: Format::Markdown,
 };
 

@@ -40,7 +40,7 @@ pub(crate) struct Args {
     #[arg(long)]
     test_results: Option<PathBuf>,
 
-    /// Verify declared bounds and claims with an SMT solver (z3)
+    /// Check the fields an extension gives a proof role with the SMT solver z3: the bounds agree and imply the claims
     #[arg(long, default_value_t = false)]
     prove: bool,
 

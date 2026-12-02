@@ -21,7 +21,7 @@ Options:
           Format of the pack's graph
 
           Possible values:
-          - context: every entity's fields, annotations, methods and verify, its headline on top, without file and line, for an agent
+          - context: every entity's fields, annotations and methods (and its verify obligations, on a kind whose extension accepts verify), its headline on top, without file and line, for an agent
           - brief:   id, kind and title
           - graph:   every entity with its fields, file and line (Graph Protocol)
           
