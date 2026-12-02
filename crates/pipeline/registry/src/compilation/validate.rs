@@ -4,7 +4,8 @@ use specforge_common::{Diagnostic, codes};
 /// statements, so its entities could never declare the obligations
 /// coverage counts. [`super::build::build_registries`] runs it once the
 /// kinds are populated. A kind that accepts `verify` but is not testable
-/// (a formal `property`) is a deliberate combination, not reported.
+/// (one proved by a pass rather than a test) is a deliberate combination,
+/// not reported.
 pub(crate) fn validate_extension_testability(kind_reg: &crate::KindRegistry) -> Vec<Diagnostic> {
     let mut diagnostics = Vec::new();
 
