@@ -304,6 +304,32 @@ fn the_quick_reference_relations_are_generated() {
     );
 }
 
+/// The hand-written lead-in above the generated block names the builtins that declare kinds in the order the block
+/// lists them (the `BUILTINS` order).
+#[test]
+fn the_quick_reference_lead_in_names_the_builtins_in_the_block_order() {
+    let text = std::fs::read_to_string(repo_root().join("docs/quick-reference.md")).unwrap();
+    let begin = text.find("<!-- relations:begin").expect("the begin marker");
+    let lead_in = &text[text[..begin]
+        .rfind("\n---\n")
+        .expect("the rule above the lead-in")..begin];
+    let mut block: Vec<String> = kinds(&surviving())
+        .into_iter()
+        .map(|k| k.extension)
+        .collect();
+    block.dedup();
+    let mut named = block.clone();
+    named.sort_by_key(|name| {
+        lead_in
+            .find(&format!("`{name}`"))
+            .unwrap_or_else(|| panic!("the lead-in does not name `{name}`"))
+    });
+    assert_eq!(
+        named, block,
+        "the lead-in names the builtins out of the block's order"
+    );
+}
+
 #[test]
 fn the_quick_reference_relations_fail_on_an_empty_declaration_set() {
     let problems = render(&[]).expect_err("an empty declaration set generates nothing");

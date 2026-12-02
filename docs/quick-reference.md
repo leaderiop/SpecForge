@@ -224,9 +224,9 @@ The five structural keywords belong to the core grammar and exist in every proje
 
 ---
 
-Every other kind, field and relation below is generated from the surviving builtins' declarations: the `@gsd/core`
-kinds, then the kinds a collector of `@code/core` or `@specforge/checks` writes (never typed in a `.spec` file);
-the language packs (`@rust/*`, `@javascript/*`) declare none. `specforge schema --kind <kind>` prints one kind as
+Every other kind, field and relation below is generated from the surviving builtins' declarations, builtin by
+builtin: first the kinds a collector of `@code/core` or `@specforge/checks` writes (never typed in a `.spec`
+file), then the `@gsd/core` kinds; the language packs (`@rust/*`, `@javascript/*`) declare none. `specforge schema --kind <kind>` prints one kind as
 your project loads it. A relation is written on its owning field only; the other side is derived (`query` shows it as incoming edges, `trace` as upstream).
 
 <!-- relations:begin (generated: SPECFORGE_BLESS=1 cargo nextest run -p specforge-cli -E 'test(the_quick_reference_relations_are_generated)'; never edit by hand) -->
