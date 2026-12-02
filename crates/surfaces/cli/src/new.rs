@@ -44,9 +44,11 @@ pub(crate) struct Args {
     args: Vec<String>,
 }
 
-/// `new`'s own options, each declared once: `--path` and `--format` as every command declares them.
-fn options() -> Command {
-    Command::new("new")
+/// `new`'s own options, each declared once: `--path` and `--format` as every command declares them. `verify` is
+/// whether the kind accepts a `verify` statement: `None` while the kind is not known yet (`--verify` is declared
+/// hidden, so the first reading parses a line carrying it), `Some(false)` leaves `--verify` out.
+fn options(verify: Option<bool>) -> Command {
+    let mut cmd = Command::new("new")
         .bin_name("specforge new")
         .about(ABOUT)
         .disable_help_flag(true)
@@ -62,41 +64,45 @@ fn options() -> Command {
                 .action(ArgAction::Append)
                 .value_name("NAME=VALUE")
                 .help("Any field of the kind, by name: `--field path=src/a.rs`; the way to set one named like an option; repeat for several"),
-        )
-        .arg(
+        );
+    if verify != Some(false) {
+        cmd = cmd.arg(
             Arg::new(VERIFY)
                 .long(VERIFY)
                 .action(ArgAction::Append)
                 .value_name("KIND:TEXT")
-                .help("A `verify` obligation: `kind:text` when the kind is one of the new kind's verify kinds, else the whole text; repeat for several"),
-        )
-        .arg(
-            Arg::new(REVISION)
-                .long(REVISION)
-                .value_name("REVISION")
-                .help("The revision of the target file (`sha256:<digest>`, or `absent` for a new file); refused with `stale_revision` when the file has changed since"),
-        )
-        .arg(
-            Arg::new(DRY_RUN)
-                .long(DRY_RUN)
-                .action(ArgAction::SetTrue)
-                .help("Print the diff and write nothing"),
-        )
-        .arg(
-            Arg::new(HELP)
-                .short('h')
-                .long(HELP)
-                .action(ArgAction::SetTrue)
-                .help("Print help (with a kind, that kind's field flags)"),
-        )
-        // Declared elsewhere with their own display order: placed after the options above.
-        .arg(ProjectArg::arg().display_order(5))
-        .arg(OutputArg::arg().display_order(6))
+                .hide(verify.is_none())
+                .help("A `verify` obligation: `kind:text` when the kind is one of this kind's verify kinds, else the whole text; repeat for several"),
+        );
+    }
+    cmd.arg(
+        Arg::new(REVISION)
+            .long(REVISION)
+            .value_name("REVISION")
+            .help("The revision of the target file (`sha256:<digest>`, or `absent` for a new file); refused with `stale_revision` when the file has changed since"),
+    )
+    .arg(
+        Arg::new(DRY_RUN)
+            .long(DRY_RUN)
+            .action(ArgAction::SetTrue)
+            .help("Print the diff and write nothing"),
+    )
+    .arg(
+        Arg::new(HELP)
+            .short('h')
+            .long(HELP)
+            .action(ArgAction::SetTrue)
+            .help("Print help (with a kind, that kind's field flags)"),
+    )
+    // Declared elsewhere with their own display order: placed after the options above.
+    .arg(ProjectArg::arg().display_order(5))
+    .arg(OutputArg::arg().display_order(6))
 }
 
-/// The fields that are flags of `new`, and those named like one of its options, which are not.
-fn split(fields: &[FieldInfo]) -> (Vec<&FieldInfo>, Vec<&FieldInfo>) {
-    let options = options();
+/// The fields that are flags of `new`, and those named like one of its options, which are not: for a kind that
+/// accepts no verify statement (`verify` false), a field named `verify` is a flag.
+fn split(fields: &[FieldInfo], verify: bool) -> (Vec<&FieldInfo>, Vec<&FieldInfo>) {
+    let options = options(Some(verify));
     fields.iter().partition(|f| {
         !options
             .get_arguments()
@@ -106,10 +112,11 @@ fn split(fields: &[FieldInfo]) -> (Vec<&FieldInfo>, Vec<&FieldInfo>) {
 
 /// `specforge new`'s command line, the one its help and both of its readings use: `<KIND> <ID> <TITLE>`, its own
 /// options declared once, then either every word after the title (`kind` = `None`: what the line is read with to
-/// find the kind) or that kind's declared fields as flags, leaving out a field named like an option.
-pub(crate) fn command(kind: Option<(&str, &[FieldInfo])>) -> Command {
+/// find the kind) or that kind's declared fields as flags, leaving out a field named like an option. The bool is
+/// whether the kind accepts a `verify` statement ([`edit::accepts_verify`]): `--verify` is offered only then.
+pub(crate) fn command(kind: Option<(&str, &[FieldInfo], bool)>) -> Command {
     let hidden = kind.is_some();
-    let mut cmd = options()
+    let mut cmd = options(kind.map(|(_, _, verify)| verify))
         .arg(
             Arg::new(KIND)
                 .value_name("KIND")
@@ -131,7 +138,7 @@ pub(crate) fn command(kind: Option<(&str, &[FieldInfo])>) -> Command {
                 .hide(hidden)
                 .help("The new entity's title"),
         );
-    let Some((kind, fields)) = kind else {
+    let Some((kind, fields, verify)) = kind else {
         return cmd
             .after_help(
                 "The kind's fields are flags too: `specforge new <kind> --help` lists them.",
@@ -146,7 +153,7 @@ pub(crate) fn command(kind: Option<(&str, &[FieldInfo])>) -> Command {
             );
     };
     cmd = cmd.override_usage(format!("specforge new {kind} <ID> <TITLE> [OPTIONS]"));
-    let (flagged, unflagged) = split(fields);
+    let (flagged, unflagged) = split(fields, verify);
     let unflagged: Vec<&FieldInfo> = unflagged.into_iter().filter(|f| f.settable()).collect();
     if !unflagged.is_empty() {
         let names: Vec<&str> = unflagged.iter().map(|f| f.name.as_str()).collect();
@@ -188,10 +195,14 @@ pub(crate) fn command(kind: Option<(&str, &[FieldInfo])>) -> Command {
     cmd
 }
 
-/// The fields `matches` sets, as the inputs `Create` takes.
-fn inputs(fields: &[FieldInfo], matches: &ArgMatches) -> Result<BTreeMap<String, Input>, OpError> {
+/// The fields `matches` sets, as the inputs `Create` takes; `verify` as [`split`] takes it.
+fn inputs(
+    fields: &[FieldInfo],
+    verify: bool,
+    matches: &ArgMatches,
+) -> Result<BTreeMap<String, Input>, OpError> {
     let mut given: BTreeMap<&str, Vec<String>> = BTreeMap::new();
-    for field in split(fields).0 {
+    for field in split(fields, verify).0 {
         if let Some(values) = matches.get_many::<String>(&field.name) {
             given.insert(&field.name, values.cloned().collect());
         }
@@ -304,8 +315,9 @@ impl Args {
             return Refusal::of(format).report(terminal, &error);
         }
         let fields = edit::fields_of(&view, kind);
+        let accepts = edit::accepts_verify(&view, kind);
         // Second reading: every word, with the kind's fields. The edit, the help and the refusals come from it.
-        let mut cmd = command(Some((kind, &fields)));
+        let mut cmd = command(Some((kind, &fields, accepts)));
         let matches = match cmd
             .clone()
             .no_binary_name(true)
@@ -335,7 +347,8 @@ impl Args {
             .get_one::<OutputFormat>(OutputArg::NAME)
             .copied()
             .unwrap_or(format);
-        match edit(kind, &fields, edit::verify_kinds_of(&view, kind), &matches) {
+        let verify_kinds = accepts.then(|| edit::verify_kinds_of(&view, kind));
+        match edit(kind, &fields, verify_kinds, &matches) {
             Ok(edit) => execute_on(
                 &compiled,
                 vec![edit],
@@ -349,11 +362,12 @@ impl Args {
     }
 }
 
-/// The edit `matches`, the second reading of the line, asks for.
+/// The edit `matches`, the second reading of the line, asks for. `verify_kinds` is `None` for a kind that accepts no
+/// verify statement: `--verify` is then no option, and a value under the id `verify` is a field's, never an obligation.
 fn edit(
     kind: &str,
     fields: &[FieldInfo],
-    verify_kinds: &[String],
+    verify_kinds: Option<&[String]>,
     matches: &ArgMatches,
 ) -> Result<Edit, OpError> {
     let file = matches.get_one::<String>(IN).cloned().ok_or_else(|| {
@@ -363,12 +377,14 @@ fn edit(
             "new needs --in <file>, relative to the project root",
         )
     })?;
-    let verify = matches
-        .get_many::<String>(VERIFY)
-        .into_iter()
-        .flatten()
-        .map(|text| Obligation::parse(text, verify_kinds))
-        .collect();
+    let verify = verify_kinds.map_or_else(Vec::new, |kinds| {
+        matches
+            .get_many::<String>(VERIFY)
+            .into_iter()
+            .flatten()
+            .map(|text| Obligation::parse(text, kinds))
+            .collect()
+    });
     Ok(Edit::Create {
         kind: kind.to_string(),
         id: matches.get_one::<String>(ID).cloned().unwrap_or_default(),
@@ -377,7 +393,7 @@ fn edit(
             .cloned()
             .unwrap_or_default(),
         file,
-        fields: inputs(fields, matches)?,
+        fields: inputs(fields, verify_kinds.is_some(), matches)?,
         verify,
     })
 }
@@ -412,7 +428,7 @@ mod tests {
             written_by("pack", FieldWriter::Context),
             written_by("format", FieldWriter::Computed),
         ];
-        let cmd = command(Some(("decision", &fields)));
+        let cmd = command(Some(("decision", &fields, false)));
         let help = cmd.clone().render_long_help().to_string();
         for listed in ["--text", "--by_hand"] {
             assert!(help.contains(listed), "{listed}: {help}");
@@ -435,7 +451,7 @@ mod tests {
     #[specforge_test_macros::test(requirement = "FEATURE-131")]
     fn a_field_named_like_an_option_of_new_is_no_flag_of_it() {
         let fields = [field("path"), field("format"), field("body")];
-        let mut cmd = command(Some(("doc", &fields)));
+        let mut cmd = command(Some(("doc", &fields, false)));
         let arg = |cmd: &Command, id: &str| cmd.get_arguments().find(|a| a.get_id() == id).cloned();
         assert_eq!(
             arg(&cmd, "path")
@@ -457,14 +473,14 @@ mod tests {
     #[specforge_test_macros::test(requirement = "FEATURE-131")]
     fn a_field_named_like_an_option_is_set_with_field() {
         let fields = [field("path"), field("body")];
-        let cmd = command(Some(("doc", &fields)));
+        let cmd = command(Some(("doc", &fields, false)));
         let help = cmd.clone().render_long_help().to_string();
         assert!(help.contains("--field path=<value>"), "{help}");
         let read = |words: &[&str]| {
             let mut argv = vec!["new", "doc", "d1", "T"];
             argv.extend(words);
             let matches = cmd.clone().try_get_matches_from(argv).unwrap();
-            inputs(&fields, &matches)
+            inputs(&fields, false, &matches)
         };
         let set = read(&["--field", "path=src/a.rs", "--body", "y"]).unwrap();
         assert_eq!(set["path"], Input::One("src/a.rs".into()));
@@ -482,7 +498,7 @@ mod tests {
 
     #[specforge_test_macros::test(requirement = "FEATURE-131")]
     fn each_verify_is_read_with_the_new_kinds_verify_kinds() {
-        let cmd = command(Some(("check", &[])));
+        let cmd = command(Some(("check", &[], true)));
         let matches = cmd
             .try_get_matches_from([
                 "new",
@@ -498,7 +514,7 @@ mod tests {
             ])
             .unwrap();
         let Edit::Create { verify, .. } =
-            edit("check", &[], &["unit".to_string()], &matches).unwrap()
+            edit("check", &[], Some(&["unit".to_string()]), &matches).unwrap()
         else {
             panic!("new creates");
         };
@@ -513,5 +529,65 @@ mod tests {
                 obligation(None, "note: it is undoable"),
             ]
         );
+    }
+
+    #[specforge_test_macros::test(requirement = "FEATURE-131")]
+    fn a_kind_that_accepts_no_verify_refuses_verify() {
+        let refused = command(Some(("check", &[], false)))
+            .try_get_matches_from(["new", "check", "c1", "C", "--verify", "x"])
+            .unwrap_err();
+        assert_eq!(refused.kind(), clap::error::ErrorKind::UnknownArgument);
+    }
+
+    #[specforge_test_macros::test(requirement = "FEATURE-131")]
+    fn the_first_reading_parses_verify_and_its_help_offers_none() {
+        let cmd = command(None);
+        let matches = cmd
+            .clone()
+            .try_get_matches_from(["new", "--verify", "x", "check", "c1", "C"])
+            .unwrap();
+        assert_eq!(
+            matches
+                .get_many::<String>(VERIFY)
+                .map(|v| v.cloned().collect::<Vec<_>>()),
+            Some(vec!["x".to_string()])
+        );
+        let help = cmd.clone().render_long_help().to_string();
+        assert!(
+            !help.lines().any(|l| l.trim_start().starts_with("--verify")),
+            "{help}"
+        );
+    }
+
+    #[specforge_test_macros::test(requirement = "FEATURE-131")]
+    fn a_field_named_verify_is_a_flag_only_of_a_kind_that_accepts_no_verify() {
+        let fields = [field("verify")];
+        let accepting = command(Some(("check", &fields, true)))
+            .render_long_help()
+            .to_string();
+        assert!(accepting.contains("verify: no flag of new"), "{accepting}");
+        let cmd = command(Some(("task", &fields, false)));
+        let help = cmd.clone().render_long_help().to_string();
+        assert!(help.contains("--verify <VALUE>"), "{help}");
+        assert!(!help.contains("no flag of new"), "{help}");
+        let matches = cmd
+            .try_get_matches_from([
+                "new",
+                "task",
+                "t1",
+                "T",
+                "--in",
+                "t.spec",
+                "--verify",
+                "cargo test",
+            ])
+            .unwrap();
+        let Edit::Create { verify, fields, .. } =
+            edit("task", &[field("verify")], None, &matches).unwrap()
+        else {
+            panic!("new creates");
+        };
+        assert!(verify.is_empty(), "{verify:?}");
+        assert_eq!(fields["verify"], Input::One("cargo test".into()));
     }
 }

@@ -315,6 +315,25 @@ fn the_testing_enhancement_makes_ports_and_types_testable() {
 }
 
 #[test]
+fn accepts_verify_answers_what_each_kinds_registry_entry_says() {
+    let c = compile_on(testing(), TESTING, &[("a.spec", "")]);
+    let view = specforge_ops::view::ProjectView::of(&c.project);
+    let accepts = |kind| specforge_ops::authoring::edit::accepts_verify(&view, kind);
+    let mut answers = Vec::new();
+    for (name, entry) in view.registries().kinds().iter() {
+        assert_eq!(accepts(name), entry.supports_verify, "{name}");
+        answers.push(entry.supports_verify);
+    }
+    // Both answers occur, so the loop above cannot pass on an empty registry.
+    assert!(
+        answers.contains(&true) && answers.contains(&false),
+        "{answers:?}"
+    );
+    assert!(accepts("port"));
+    assert!(!accepts("no_such_kind"));
+}
+
+#[test]
 fn the_failure_mode_decision_and_process_texts_are_typed_by_the_vocabulary() {
     let c = compile(&[(
         "a.spec",

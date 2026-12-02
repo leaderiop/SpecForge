@@ -312,6 +312,41 @@ fn new_lists_the_kinds_fields_in_its_help() {
     );
 }
 
+#[specforge_test(requirement = "FEATURE-131")]
+fn new_offers_verify_only_for_a_kind_that_accepts_verify() {
+    let project = todo();
+    // The words of `line`, then `values` (each one word, spaces and all).
+    let run = |line: &str, values: &[&str]| {
+        let mut argv: Vec<&str> = line.split_whitespace().collect();
+        argv.extend(values);
+        sf(&project, &argv)
+    };
+    let offers = |kind: &str| {
+        let help = run(&format!("new {kind} --help"), &[]).exits(0).stdout;
+        help.lines().any(|l| l.trim_start().starts_with("--verify"))
+    };
+    assert!(!offers("requirement"));
+    // `task` accepts no verify statement; its own `verify` field is the flag.
+    assert!(offers("task"));
+    let before = project.read(PROJECT);
+    let refused = run(
+        "new requirement AUTH-09 T --in spec/project.spec --verify x",
+        &[],
+    );
+    assert_eq!(refused.code, 2, "{}{}", refused.stdout, refused.stderr);
+    assert!(refused.stderr.contains("--verify"), "{}", refused.stderr);
+    assert_eq!(project.read(PROJECT), before);
+    // `task`'s `--verify` is its field, written as one, never read as an obligation.
+    let plan = "--in spec/plan.spec --type execute --files_modified a.rs --objective Ship";
+    run(&format!("new plan 01-01 Plan {plan}"), &[]).exits(0);
+    let task = "--in spec/plan.spec --plan 01-01 --type auto --files a.rs --action Act --done Done";
+    let verify = r#"[{"automated":"cargo test","fails_when":"it exits non-zero"}]"#;
+    run(&format!("new task T1 Task {task} --verify"), &[verify]).exits(0);
+    let written = project.read("spec/plan.spec");
+    let field = r#"{ automated "cargo test" fails_when "it exits non-zero" }"#;
+    assert!(written.contains(field), "{written}");
+}
+
 #[test]
 fn a_misspelt_field_flag_is_a_clap_error() {
     let project = todo();
@@ -439,7 +474,7 @@ fn a_field_named_like_an_option_of_new_is_set_with_field() {
         for field in kind["fields"].as_array().unwrap() {
             let field = field["name"].as_str().unwrap();
             if ![
-                "in", "verify", "field", "path", "format", "dry_run", "help", "revision",
+                "in", "field", "path", "format", "dry_run", "help", "revision",
             ]
             .contains(&field)
             {

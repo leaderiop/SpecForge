@@ -270,6 +270,15 @@ pub fn verify_kinds_of<'v>(view: &ProjectView<'v>, kind: &str) -> &'v [String] {
         .map_or(&[], |entry| entry.allowed_verify_kinds.as_slice())
 }
 
+/// Whether `kind` accepts a `verify` statement at all (`KindRegistryEntry::supports_verify`): false for a kind no
+/// loaded extension declares. Not `verify_kinds_of(..).is_empty()`: an empty list also means one taking any text.
+pub fn accepts_verify(view: &ProjectView<'_>, kind: &str) -> bool {
+    view.registries()
+        .kinds()
+        .get(kind)
+        .is_some_and(|entry| entry.supports_verify)
+}
+
 /// The part of a request a refusal is about (ADR 0072). MCP names every one `edits`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EditField {
