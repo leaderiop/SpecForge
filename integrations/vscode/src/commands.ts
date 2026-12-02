@@ -169,10 +169,6 @@ export function registerCommands(
       }
     }),
 
-    vscode.commands.registerCommand("specforge.coverage", () => {
-      inTask(["analyze", "coverage"]);
-    }),
-
     vscode.commands.registerCommand("specforge.outline", async () => {
       try {
         const output = await cliOutput([

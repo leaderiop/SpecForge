@@ -281,11 +281,6 @@
         "category": "SpecForge"
       },
       {
-        "command": "specforge.coverage",
-        "title": "Show Coverage",
-        "category": "SpecForge"
-      },
-      {
         "command": "specforge.trace",
         "title": "Trace Entity",
         "category": "SpecForge"
@@ -383,10 +378,6 @@
         {
           "command": "specforge.inspect",
           "when": "editorLangId == specforge"
-        },
-        {
-          "command": "specforge.coverage",
-          "when": "specforge:hasEntities"
         },
         {
           "command": "specforge.trace",

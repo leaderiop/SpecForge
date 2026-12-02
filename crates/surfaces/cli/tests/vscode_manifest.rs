@@ -137,9 +137,9 @@ fn vscode_extension_builds_every_flag_as_a_literal() {
 /// search the editor command means) is not on it (ADR 0249 D4).
 #[test]
 fn vscode_extension_calls_only_the_commands_it_means() {
-    const CALLED: [&str; 12] = [
-        "analyze", "add", "check", "doctor", "explain", "export", "init", "model", "outline",
-        "remove", "stats", "trace",
+    const CALLED: [&str; 11] = [
+        "add", "check", "doctor", "explain", "export", "init", "model", "outline", "remove",
+        "stats", "trace",
     ];
     let called: BTreeSet<String> = vscode_cli_calls()
         .iter()
@@ -647,15 +647,5 @@ fn vscode_extension_invokes_only_existing_cli_commands() {
             }
         }
     }
-    // shortcut: the Show Coverage command still runs the retired pass; phase 20 deletes it (deferred-items.md), and
-    // this entry goes with it (the test fails while it names a call that is gone).
-    let deferred = "`specforge analyze coverage` is refused";
-    let before = problems.len();
-    problems.retain(|p| !p.contains(deferred));
-    assert_eq!(
-        before - problems.len(),
-        1,
-        "the deferred call `{deferred}` is gone: drop it here"
-    );
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
