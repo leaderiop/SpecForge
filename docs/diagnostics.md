@@ -40,9 +40,9 @@ SPECFORGE_BLESS=1 cargo test -p specforge-diagnostics explain_docs_sync
 A010: Entity without contract obligations
 
 `specforge analyze contracts` found an entity whose kind registers contract
-reference fields (`requires`, `ensures`, `maintains`, ...) that declares none of
-them, so no invariant constrains it. Add the references, or ignore this
-info-level finding for entities that need none.
+reference fields (those pointing at a kind an extension marks `contract_target`)
+that declares none of them, so no contract constrains it. Add the references, or
+ignore this info-level finding for entities that need none.
 
 Owner: core
 Level: set by the analyze pass

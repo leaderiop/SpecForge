@@ -33,11 +33,10 @@ fn an_entity_without_obligations_is_a010() {
         findings[0]["message"],
         "behavior 'alpha' declares no contract obligations"
     );
-    // On the vocabulary, `invariants` is a behavior's one contract field
-    // (the CLI snapshot `tests__parity__analyze.snap` prints the same suggestion).
+    // On the vocabulary, `invariants` is a behavior's one contract field.
     assert_eq!(
         findings[0]["suggestion"],
-        "add requires/ensures/maintains references (registered for 'behavior': invariants)"
+        "add a reference in one of its contract fields, those pointing at a kind marked `contract_target` (registered for 'behavior': invariants)"
     );
     assert_eq!(
         pass["summary"],

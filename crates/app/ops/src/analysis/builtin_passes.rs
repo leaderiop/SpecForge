@@ -96,7 +96,7 @@ pub fn pass_contracts(
                 )
                 .with_span(node.source_span.clone())
                 .with_suggestion(format!(
-                    "add requires/ensures/maintains references (registered for '{}': {})",
+                    "add a reference in one of its contract fields, those pointing at a kind marked `contract_target` (registered for '{}': {})",
                     node.kind.raw,
                     fields
                         .iter()

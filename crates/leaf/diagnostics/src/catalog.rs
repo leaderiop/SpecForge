@@ -25,7 +25,7 @@
 catalog! {
     A010: SetByPass core,
         "Entity without contract obligations",
-        "`specforge analyze contracts` found an entity whose kind registers contract reference fields (`requires`, `ensures`, `maintains`, ...) that declares none of them, so no invariant constrains it. Add the references, or ignore this info-level finding for entities that need none.";
+        "`specforge analyze contracts` found an entity whose kind registers contract reference fields (those pointing at a kind an extension marks `contract_target`) that declares none of them, so no contract constrains it. Add the references, or ignore this info-level finding for entities that need none.";
     E001: Error core,
         "Parse error",
         "A `.spec` file could not be parsed — invalid syntax such as a missing brace, unclosed string, or malformed field at the reported location; the same code also covers an internal reparse failure in the language server, and the formatter's parser producing no syntax tree at all. Fix the syntax at the reported span and re-save.";
