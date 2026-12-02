@@ -462,9 +462,10 @@ mod tests {
     /// What the vocabulary step does with `gsd_core`, a declaration of `@gsd/core`, beside the
     /// pinned builtins (ADR 0369 D1): it does not stop and it writes one vocabulary. No pinned
     /// builtin shares a kind keyword with `@gsd/core` any more (ADR 0394), so a renamed copy of
-    /// `gsd_core` stands in for a second declarer and keeps a keyword with several owners proven.
+    /// `gsd_core` holding only `decision`, `deliverable` and `milestone` stands in for a second
+    /// declarer: those keywords have several owners, every other `@gsd/core` keyword has one.
     /// The shared keywords are computed from the declarations with the vocabulary's own keyword
-    /// rule, never listed here; `decision`, `deliverable` and `milestone` are among them.
+    /// rule, so both the shared and the single-owner case run.
     fn the_step_takes_gsd_core_beside_the_builtins(gsd_core: ExtensionDeclaration) {
         assert_eq!(gsd_core.name(), "@gsd/core");
         let mut declarations = pinned_builtin_declarations().unwrap();
@@ -473,6 +474,10 @@ mod tests {
         // Owners are listed by name, so the second declarer's name sorts after `@gsd/core`.
         let mut second = gsd_core.clone();
         second.handshake.name = "@staged/second".to_string();
+        second.entities.retain(|kind| {
+            let keyword = kind.keyword.as_deref().unwrap_or(&kind.name);
+            ["decision", "deliverable", "milestone"].contains(&keyword)
+        });
         declarations.push(second);
         let old = CandidateVocabulary::of(&declarations).unwrap();
         let staged = CandidateVocabulary::of(std::slice::from_ref(&gsd_core)).unwrap();
@@ -485,12 +490,11 @@ mod tests {
             shared.len(),
             shared.join(", ")
         );
-        for keyword in ["decision", "deliverable", "milestone"] {
-            assert!(
-                shared.contains(&keyword),
-                "'{keyword}' is not shared: {shared:?}"
-            );
-        }
+        assert_eq!(shared, ["decision", "deliverable", "milestone"]);
+        assert!(
+            staged.kind_keywords().count() > shared.len(),
+            "no @gsd/core keyword has a single owner"
+        );
 
         declarations.push(gsd_core);
         let dir = tempfile::tempdir().unwrap();
@@ -507,7 +511,7 @@ mod tests {
         for keyword in staged.kind_keywords() {
             let owners = written.kind_owners(keyword);
             if shared.contains(&keyword) {
-                // `@gsd/core` first, then the old builtins that declare it.
+                // `@gsd/core` first, then the other declarers.
                 let mut expected = vec!["@gsd/core"];
                 expected.extend(old.kind_owners(keyword));
                 assert_eq!(owners, expected, "the shared keyword '{keyword}'");
@@ -519,10 +523,10 @@ mod tests {
             assert_eq!(
                 written.kind_owners(keyword),
                 old.kind_owners(keyword),
-                "the old builtins' keyword '{keyword}'"
+                "the other builtins' keyword '{keyword}'"
             );
         }
-        // `@gsd/core` declares no enhancement: the fields are the old builtins'.
+        // `@gsd/core` declares no enhancement: the fields are the other declarations'.
         assert_eq!(written_fields(&text), written_fields(&old.to_json()));
     }
 
