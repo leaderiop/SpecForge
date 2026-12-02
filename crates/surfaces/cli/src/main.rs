@@ -157,9 +157,9 @@ enum Commands {
     Set(edit::SetArgs),
     /// Remove a field of an entity
     Unset(edit::UnsetArgs),
-    /// Add a reference, or a verify obligation on a kind whose extension accepts verify, to an entity
+    /// Add a reference, or a verify obligation, to an entity (on a kind that accepts no verify, W158 reports it)
     Link(edit::LinkArgs),
-    /// Remove a reference, or a verify obligation on a kind whose extension accepts verify, from an entity
+    /// Remove a reference, or a verify obligation, from an entity (the way to clear W158 on a kind that accepts no verify)
     Unlink(edit::LinkArgs),
     /// Delete an entity
     Delete(edit::DeleteArgs),

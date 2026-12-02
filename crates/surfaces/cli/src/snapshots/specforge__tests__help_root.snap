@@ -35,8 +35,8 @@ Commands:
   new           Create an entity
   set           Set a field (or --title) of an entity
   unset         Remove a field of an entity
-  link          Add a reference, or a verify obligation on a kind whose extension accepts verify, to an entity
-  unlink        Remove a reference, or a verify obligation on a kind whose extension accepts verify, from an entity
+  link          Add a reference, or a verify obligation, to an entity (on a kind that accepts no verify, W158 reports it)
+  unlink        Remove a reference, or a verify obligation, from an entity (the way to clear W158 on a kind that accepts no verify)
   delete        Delete an entity
   update        Update installed extensions to latest compatible versions
   login         Authenticate with a registry

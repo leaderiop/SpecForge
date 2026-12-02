@@ -113,7 +113,8 @@ fn render(view: ProjectView<'_>, args: Args) -> Result<Prompted<Payload>, Box<Mc
     let instruction = format!(
         "Trace the dependency chain for {}. \
          The data below shows all affected entities, the entities in the chain that count \
-         (they owe proof; no test result is read), and the ones that nothing proves ('coverage_gaps'). \
+         (they owe proof; no test result is read), \
+         and the links the chain or the plan is missing ('coverage_gaps'). \
          Check that the entities owing proof on critical paths have passing tests.",
         subject
     );

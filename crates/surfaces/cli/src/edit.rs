@@ -244,8 +244,8 @@ pub(crate) struct LinkArgs {
     #[arg(conflicts_with = "verify")]
     target: Option<String>,
 
-    /// A `verify` obligation, on an entity whose kind's extension accepts verify: `kind:text` when `kind` is one of
-    /// that kind's verify kinds, else the whole text
+    /// A `verify` obligation, on an entity of any kind: `kind:text` when `kind` is one of that kind's verify kinds,
+    /// else the whole text; on a kind that accepts no verify, W158 reports the statements until they are removed
     #[arg(long, value_name = "KIND:TEXT", required_unless_present = "field")]
     verify: Option<String>,
 

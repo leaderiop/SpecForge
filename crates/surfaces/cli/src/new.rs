@@ -1,8 +1,8 @@
 //! `specforge new <kind> <id> "<title>" --in <file> [--<field> <value>]… [--verify kind:text]…`: create an entity
-//! (ADR 0151). The command line is one clap command ([`command`]) read twice with the same builder: once to find the
-//! kind, once with the kind's declared fields as flags, which the project's extensions declare at run time, so
-//! `specforge new behavior --help` lists `--contract`, `--invariants`, … and a misspelt flag gets clap's "did you
-//! mean". The edit, the help and every refusal come from the second reading. An open kind's members are set with
+//! (ADR 0151); `--verify` only on a kind that accepts verify. The command line is one clap command ([`command`]) read
+//! twice with the same builder: once to find the kind, once with the kind's declared fields as flags, which the
+//! project's extensions declare at run time, so `specforge new phase --help` lists `--milestone`, `--slug`, `--goal`, …
+//! and a misspelt flag gets clap's "did you mean". The edit, the help and every refusal come from the second reading. An open kind's members are set with
 //! `specforge set` afterwards. Every option, `--path` included, may stand anywhere.
 
 use crate::edit::execute_on;
