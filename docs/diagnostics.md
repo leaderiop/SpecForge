@@ -451,9 +451,8 @@ E046: Declared bounds are contradictory
 
 `specforge analyze --prove`'s SMT solver found the declared bounds mutually
 unsatisfiable; the cited bounds form the conflicting core. Bounds are the fields
-an extension declares with the `bound` proof role (a governance constraint's
-`metric`, a formal axiom's `expression`). Relax or correct one of the listed
-bounds.
+an extension declares with the `bound` proof role. Relax or correct one of the
+listed bounds.
 
 Owner: core
 Level: error
@@ -2484,9 +2483,10 @@ Level: warning
 ```
 W017: Testable kind lacks verify support
 
-An extension registers an entity kind as `testable` but does not set
-`supportsVerify: true`, so verify statements can't be declared on it. Set
-`supportsVerify: true` in the extension manifest.
+An extension declares an entity kind `testable` but does not declare it
+`supports_verify`, so verify statements can't be written on its entities.
+Declare the kind with `supports_verify` (the SDK's
+`KindBuilder::supports_verify`).
 
 Owner: core
 Level: warning
@@ -2862,13 +2862,12 @@ Level: warning
 W139: Formal claim not entailed by declared bounds
 
 `specforge analyze --prove` found that a declared claim (a field an extension
-gives the `claim` proof role, such as a formal property's or invariant's
-`expression`) isn't guaranteed by the declared bounds: the SMT solver found a
-counterexample that satisfies every bound while violating the claim. The claim
-isn't wrong; the bounds just don't guarantee it yet, and its `verify property`
-obligation stays unproven. Strengthen the declared bounds or weaken the claim.
-Use `--strict` to fail the run on it. This code was E047 until it was renumbered
-to match its severity.
+gives the `claim` proof role) isn't guaranteed by the declared bounds: the SMT
+solver found a counterexample that satisfies every bound while violating the
+claim. The claim isn't wrong; the bounds just don't guarantee it yet, and the
+extension passes `analyze` hands its proved claims to do not count it as proved.
+Strengthen the declared bounds or weaken the claim. Use `--strict` to fail the
+run on it. This code was E047 until it was renumbered to match its severity.
 
 Owner: core
 Level: warning
