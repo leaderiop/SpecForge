@@ -152,7 +152,6 @@ phase 04 "Zero-Entity Core Architecture" {
     FEATURE-140,
     FEATURE-141,
     FEATURE-021,
-    FEATURE-098,
     FEATURE-024,
     FEATURE-025,
   ]
@@ -178,10 +177,7 @@ phase 01 "Wasm Extension Runtime" {
     FEATURE-107,
     FEATURE-013,
     FEATURE-125,
-    FEATURE-100,
     FEATURE-104,
-    FEATURE-102,
-    FEATURE-103,
   ]
   success_criteria [
     "Wasm extensions load, initialize, and validate without errors; Compiled components are cached on disk; a second runtime reuses the cache, and an unwritable cache degrades to no cache with a warning",
@@ -208,8 +204,6 @@ phase 02 "Extension Ecosystem" {
     FEATURE-030,
     FEATURE-110,
     FEATURE-128,
-    FEATURE-089,
-    FEATURE-083,
   ]
   success_criteria [
     "Full install/upgrade/remove lifecycle for Wasm extensions; specforge.lock pins exact versions with SHA256 integrity hashes",

@@ -342,7 +342,7 @@ fn vscode_client_asks_only_what_the_server_answers() {
 /// fails the moment either moves.
 #[test]
 fn vscode_pickers_offer_what_the_cli_init_enables() {
-    use specforge_component::builtins::Family;
+    use specforge_component::builtins::BUILTINS;
     use std::collections::BTreeMap;
     let commands = vscode_sources()
         .into_iter()
@@ -421,7 +421,7 @@ fn vscode_pickers_offer_what_the_cli_init_enables() {
     assert_eq!(listed, expected, "the Add Extension picker");
 
     // Every quoted `@…` literal of commands.ts names a surviving builtin.
-    let names = Family::Gsd.names();
+    let names: Vec<&str> = BUILTINS.iter().map(|builtin| builtin.name).collect();
     let stale: Vec<&str> = commands
         .split('"')
         .skip(1)

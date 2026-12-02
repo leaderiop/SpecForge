@@ -80,8 +80,8 @@ fn assert_checks_as_recorded(project: &TestProject, name: &str) {
 fn a_project_of_every_builtin_checks_identically() {
     // The set that loads into one project (ADR 0369 D3), its spec two `@gsd/core` requirements: one clean, one out
     // of scope with no reason, which `@gsd/core`'s declared rule E105 reports, so the golden shows the checks ran.
-    let names: Vec<&str> = specforge_component::builtins::Family::Gsd
-        .builtins()
+    let names: Vec<&str> = specforge_component::builtins::BUILTINS
+        .iter()
         .map(|builtin| builtin.name)
         .collect();
     let project = TestProject::new().enabling(&names).file(

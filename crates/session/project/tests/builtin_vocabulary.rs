@@ -1,6 +1,6 @@
 //! The builtins' candidate vocabulary is generated beside them (ADR 0122).
 
-use specforge_component::builtins::{BUILTIN_VOCABULARY, BUILTINS, Family};
+use specforge_component::builtins::{BUILTIN_VOCABULARY, BUILTINS};
 use specforge_component::committed::{key_of, pinned_builtin_declarations};
 use specforge_protocol_types::ExtensionDeclaration;
 use specforge_registry::CandidateVocabulary;
@@ -11,10 +11,9 @@ use specforge_registry::CandidateVocabulary;
 fn shared_names() -> &'static [&'static str] {
     static NAMES: std::sync::OnceLock<Vec<&'static str>> = std::sync::OnceLock::new();
     NAMES.get_or_init(|| {
-        Family::Gsd
-            .names()
+        BUILTINS
             .iter()
-            .copied()
+            .map(|builtin| builtin.name)
             .filter(|name| !["@gsd/core", "@gsd/import"].contains(name))
             .collect()
     })

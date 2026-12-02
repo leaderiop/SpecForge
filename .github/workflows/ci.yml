@@ -336,7 +336,7 @@ jobs:
           echo "$line"
 
   windows-subset:
-    # The Windows subset (ADR 0375 D4): the tracked-tree copy, the user's home, absorb. Not one of `cargo gate`'s
+    # The Windows subset (ADR 0375 D4): the tracked-tree copy and the user's home. Not one of `cargo gate`'s
     # shards; a job of its own because, on the Windows effect-plane leg, it would take that leg's cold time past 1,500 s.
     name: Windows subset
     runs-on: windows-latest
@@ -368,8 +368,6 @@ jobs:
         run: cargo nextest run --no-fail-fast -p gate -E 'test(/^checked_tree::/)'
       - name: "Windows subset: USERPROFILE beside HOME"
         run: cargo nextest run --no-fail-fast -p specforge-component --lib -E 'test(/user_compile_cache/)'
-      - name: "Windows subset: absorb"
-        run: cargo nextest run --no-fail-fast -p xtask --bin absorb --test absorb_e2e
       - name: Build-time budget
         shell: bash
         run: |

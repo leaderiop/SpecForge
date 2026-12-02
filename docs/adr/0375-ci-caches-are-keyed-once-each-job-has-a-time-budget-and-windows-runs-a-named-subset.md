@@ -3,7 +3,7 @@
 **Status:** accepted (2026-11-17). Builds on [ADR 0066](0066-one-check-list.md) (one check list, whose shards CI
 runs), [ADR 0335](0335-the-host-owns-every-effect-through-one-effect-plane.md) (the effect plane's legs on the other
 two operating systems) and [ADR 0353](0353-a-pass-reads-the-facts-it-declares.md) D8 (perf is measured, never asserted
-in time). It changes no protocol, SDK or host rule.
+in time). It changes no protocol, SDK or host rule. Amended by [ADR 0394](0394-the-starter-set-retires-and-every-project-that-loads-it-has-one-fate.md) (D4: the Windows subset no longer runs absorb, D20).
 
 ## Context
 
@@ -88,6 +88,9 @@ run, with no cache (1,467 s):
 | `Windows subset: checked_tree` | `cargo nextest run --no-fail-fast -p gate -E 'test(/^checked_tree::/)'` | 4 tests run: 4 passed | the copy of the tracked tree, its times and modes, and a destination over 260 characters |
 | `Windows subset: USERPROFILE beside HOME` | `cargo nextest run --no-fail-fast -p specforge-component --lib -E 'test(/user_compile_cache/)'` | 6 tests run: 6 passed | the user's home (D5), with a drive-letter case that only Windows compiles |
 | `Windows subset: absorb` | `cargo nextest run --no-fail-fast -p xtask --bin absorb --test absorb_e2e` | 96 tests run: 96 passed | absorb's unit and end-to-end tests, including the three symbolic-link refusals and a target over 260 characters |
+
+**Amended by ADR 0394 (2026-12-02):** the windows-subset job no longer runs absorb; absorb, its step and its
+Windows-only nextest override are deleted (ADR 0394 D20). The job runs the first two steps.
 
 Before checkout the job sets `git config --global core.autocrlf false` and `core.longpaths true`, in bash so a failed
 config fails the step, so a checkout keeps the line endings the tests expect and a long path is not cut by git. A

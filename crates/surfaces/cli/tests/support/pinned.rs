@@ -1,11 +1,10 @@
-//! The pinned declarations of the surviving builtins, read the way the docs checks need them. The name source is
-//! `Family::Gsd` while the retired builtins still ship; once they are gone it becomes `BUILTINS`, here and nowhere
-//! else (ADR 0394).
+//! The pinned declarations of the builtins, read the way the docs checks need them. The name source is
+//! `BUILTINS` (ADR 0394).
 
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 
-use specforge_component::builtins::Family;
+use specforge_component::builtins::BUILTINS;
 use specforge_component::committed::key_of;
 use specforge_repo_root::repo_root;
 
@@ -15,15 +14,14 @@ pub struct Pinned {
     dir: PathBuf,
 }
 
-/// Every surviving builtin, in `Family::Gsd` order.
+/// Every builtin, in `BUILTINS` order.
 pub fn surviving() -> Vec<Pinned> {
     let root = repo_root().join("crates/runtime/component/tests/declarations");
-    Family::Gsd
-        .names()
+    BUILTINS
         .iter()
-        .map(|&name| Pinned {
-            name,
-            dir: root.join(key_of(name)),
+        .map(|builtin| Pinned {
+            name: builtin.name,
+            dir: root.join(key_of(builtin.name)),
         })
         .collect()
 }

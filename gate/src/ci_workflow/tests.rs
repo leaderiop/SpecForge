@@ -360,7 +360,7 @@ fn the_timeouts_are_the_decided_ones() {
     assert_eq!(found, decided);
 }
 
-/// The Windows job runs the named subset (ADR 0375 D4): the three filters as written, and line endings and long
+/// The Windows job runs the named subset (ADR 0375 D4, amended by ADR 0394): the two filters as written, and line endings and long
 /// paths set before the checkout.
 #[test]
 fn the_windows_leg_runs_the_named_subset() {
@@ -379,7 +379,6 @@ fn the_windows_leg_runs_the_named_subset() {
     for filter in [
         "cargo nextest run --no-fail-fast -p gate -E 'test(/^checked_tree::/)'",
         "cargo nextest run --no-fail-fast -p specforge-component --lib -E 'test(/user_compile_cache/)'",
-        "cargo nextest run --no-fail-fast -p xtask --bin absorb --test absorb_e2e",
     ] {
         assert!(
             runs.iter().any(|run| run == filter),

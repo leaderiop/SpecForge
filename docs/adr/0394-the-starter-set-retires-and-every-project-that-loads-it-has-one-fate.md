@@ -19,9 +19,10 @@ set: D20),
 [ADR 0372](0372-the-converter-gives-every-old-kind-one-fate-and-writes-gsds-ids.md) D1 (22 kinds, then the table goes
 with absorb: D2),
 [ADR 0373](0373-gsd-core-is-vendored-on-a-pinned-rustc-with-its-load-and-size-measured.md) D7 (the starter-set rules
-end with `Family::Old`: D20) and
+end with `Family::Old`: D20),
 [ADR 0374](0374-the-root-spec-runs-on-gsd-core-and-its-tests-name-requirements.md) D8 (a text-only corpus with no
-project file: D3) and D9 (its premise ends and each project it lists has a fate: D20, D21). **Keeps**
+project file: D3) and D9 (its premise ends and each project it lists has a fate: D20, D21) and
+[ADR 0375](0375-ci-caches-are-keyed-once-each-job-has-a-time-budget-and-windows-runs-a-named-subset.md) D4 (the Windows subset no longer runs absorb: D20). **Keeps**
 [ADR 0372](0372-the-converter-gives-every-old-kind-one-fate-and-writes-gsds-ids.md) D5 (the in-force decision rule
 stands for conversion by hand; only its enforcement goes with absorb: D7). No protocol, SDK or guest-input change
 comes with this decision; the protocol's coverage wire fields stay until a later protocol bump.
@@ -398,11 +399,14 @@ family split.
 ADR 0367 D2's trigger is met at phase 20: every tracked project is then converted, re-based, deleted or text-only
 (D21). absorb, its fixtures, its `windows-subset` CI step and its gate tests go in that commit.
 
-**Old set last present at:** `OLD-SET-SHA`
+**Old set last present at:** `807d271e23775ffdcac1883a896babef91427854`
 
-Phase 20's deletion commit replaces that token with the full SHA of its own parent, the last commit with the old set
-present. No git tag is made (owner rule). Merging with `--merge` keeps that commit on main, so absorb stays runnable
+That is the parent of phase 20's deletion commit, the last commit with the old set present. No git tag is made (owner rule). Merging with `--merge` keeps that commit on main, so absorb stays runnable
 from it.
+
+Running absorb from it: check the commit out beside the working tree with `git worktree add <dir> <SHA>`, run
+`cargo run -p xtask --bin absorb -- --from <project> --to <target>` inside `<dir>` (its builtins and its absorb are the
+old set's), then remove the checkout with `git worktree remove <dir>`.
 
 **Amends** ADR 0369 D3. It read: "A family is one of two sets, defined by name" and "Each of the 11 `load_builtins(`
 call sites loads one set, or states why it loads all." It now reads: there is one set of builtins, every
@@ -430,6 +434,11 @@ are deleted; an invariant converts to a `requirement`
 `@specforge/pytest`, `@specforge/jest` later) peer-depends on `@specforge/testing`". It now reads: testing, cargo-test
 and vitest are deleted; the test runner packs are `@rust/test` and the `@javascript/*` packs, which need no
 `@specforge/testing`.
+
+**Amends** [ADR 0375](0375-ci-caches-are-keyed-once-each-job-has-a-time-budget-and-windows-runs-a-named-subset.md) D4. It read: "On `windows-latest`, `ci.yml` runs three named steps", the third
+`Windows subset: absorb` (`cargo nextest run --no-fail-fast -p xtask --bin absorb --test absorb_e2e`), with a
+Windows-only nextest override for `binary_id(xtask::absorb_e2e)`. It now reads: the `windows-subset` job runs two
+named steps, `checked_tree` and `USERPROFILE beside HOME`; the absorb step and its override are deleted with absorb.
 
 The reason: six invariants tie to the same moment (the catalog in both directions, the orphaned self-spec
 requirements, the pinned declarations, the size budget, the builtin rows and the gate literals), so the deletion is

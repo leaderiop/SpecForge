@@ -131,8 +131,8 @@ fn an_unformatted_guest_is_judged_by_the_hook() {
         .flat_map(|pattern| crate::repo::expand(&this_repo().root, pattern))
         .count();
     assert_eq!(
-        manifests, 43,
-        "twenty-six guests, the @code, @rust and @javascript extension libraries (eight, one, one), four \
+        manifests, 36,
+        "nineteen guests, the @code, @rust and @javascript extension libraries (eight, one, one), four \
          fixtures, the marketing example's extension, the @gsd workspace and its Rust parity fixture (the ledger)"
     );
 }
@@ -376,14 +376,6 @@ fn a_file_outside_the_workspace_that_a_member_tests_read_selects_that_member() {
             "{fixture}"
         );
     }
-    assert_eq!(
-        selection(
-            "tests",
-            Mode::Quick,
-            &["xtask/tests/fixtures/absorb/specforge.json"]
-        ),
-        only(&["xtask"])
-    );
     // The file or directory exists and the readers it names are members of the real workspace (`this_repo` lists a
     // few).
     let repo = Repo::discover().unwrap();
@@ -517,9 +509,8 @@ fn doctests_run_for_the_changed_members_that_hold_one() {
 
 #[test]
 fn quick_runs_the_builtins_check_when_a_recorded_input_changes() {
-    // §3.1: quick passed all four of these edits while `build-blobs --check` failed on them.
+    // §3.1: quick passed these edits while `build-blobs --check` failed on them.
     for path in [
-        "crates/leaf/coverage/src/lib.rs",
         "crates/leaf/protocol-types/src/lib.rs",
         "Cargo.toml",
         "crates/runtime/extension-sdk/src/lib.rs",
@@ -534,17 +525,14 @@ fn quick_runs_the_builtins_check_when_a_recorded_input_changes() {
         selection("builtins", Mode::Quick, &["crates/surfaces/lsp/src/lib.rs"]),
         Selection::Skip
     );
+    // The coverage crate fed only the retired extensions' blobs (ADR 0394): no blob records it now.
     assert_eq!(
         selection(
             "builtins",
             Mode::Quick,
             &["crates/leaf/coverage/src/lib.rs"]
         ),
-        only(&[
-            "extensions/formal",
-            "extensions/product",
-            "extensions/testing"
-        ])
+        Selection::Skip
     );
 }
 

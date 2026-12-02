@@ -383,7 +383,7 @@ fn explain_catalog_matches_emitted_codes() {
         host.len()
     );
     assert!(
-        guests.len() >= 85,
+        guests.len() >= 24,
         "scanner found {} guest code literals; is the workspace root right?",
         guests.len()
     );

@@ -1,6 +1,6 @@
 {
   "file-size": {
-    "crates/app/ops/tests/operations/migrate.rs": 946,
+    "crates/app/ops/tests/operations/migrate.rs": 945,
     "crates/app/ops/tests/operations/navigate.rs": 882,
     "crates/app/ops/tests/operations/schema.rs": 927,
     "crates/kernel/common/tests/present.rs": 1002,

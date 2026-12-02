@@ -460,15 +460,20 @@ mod tests {
     }
 
     /// What the vocabulary step does with `gsd_core`, a declaration of `@gsd/core`, beside the
-    /// pinned builtins (ADR 0369 D1): it does not stop and it writes one vocabulary. The keywords
-    /// `@gsd/core` shares with the old builtins are computed from the declarations with the
-    /// vocabulary's own keyword rule, never listed here; `decision`, `deliverable` and `milestone`
-    /// are among them, and stay shared when later changes remove kinds from `@gsd/core`.
+    /// pinned builtins (ADR 0369 D1): it does not stop and it writes one vocabulary. No pinned
+    /// builtin shares a kind keyword with `@gsd/core` any more (ADR 0394), so a renamed copy of
+    /// `gsd_core` stands in for a second declarer and keeps a keyword with several owners proven.
+    /// The shared keywords are computed from the declarations with the vocabulary's own keyword
+    /// rule, never listed here; `decision`, `deliverable` and `milestone` are among them.
     fn the_step_takes_gsd_core_beside_the_builtins(gsd_core: ExtensionDeclaration) {
         assert_eq!(gsd_core.name(), "@gsd/core");
         let mut declarations = pinned_builtin_declarations().unwrap();
         // Once `@gsd/core` is a builtin itself, the declaration under test replaces its pinned one.
         declarations.retain(|declaration| declaration.name() != "@gsd/core");
+        // Owners are listed by name, so the second declarer's name sorts after `@gsd/core`.
+        let mut second = gsd_core.clone();
+        second.handshake.name = "@staged/second".to_string();
+        declarations.push(second);
         let old = CandidateVocabulary::of(&declarations).unwrap();
         let staged = CandidateVocabulary::of(std::slice::from_ref(&gsd_core)).unwrap();
         let shared: Vec<&str> = staged

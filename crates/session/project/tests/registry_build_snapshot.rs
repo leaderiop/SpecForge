@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use serde_json::{Value, json};
 use specforge_common::Diagnostic;
 use specforge_component::ComponentRuntime;
-use specforge_component::builtins::{BUILTIN_EXTENSIONS, Family};
+use specforge_component::builtins::BUILTIN_EXTENSIONS;
 use specforge_component::committed::key_of;
 use specforge_project::Environment;
 use specforge_protocol_types::{FieldType, SurfaceDescriptor};
@@ -271,10 +271,9 @@ fn digest(env: &Environment) -> Value {
 fn registry_build_of_the_builtins_matches_its_snapshot() {
     let runtime = std::sync::Arc::new(runtime());
     // The set loads together into one registry (ADR 0369 D3): `all_builtins_gsd` pins its twenty-one. Each
-    // builtin alone follows, the retired ones' too until their rows go (ADR 0394).
-    let gsd: Vec<&str> = Family::Gsd.builtins().map(|builtin| builtin.name).collect();
-    insta::assert_json_snapshot!("all_builtins_gsd", digest(&load(&runtime, &gsd)));
+    // builtin alone follows.
     let all: Vec<&str> = BUILTIN_EXTENSIONS.iter().map(|(name, _)| *name).collect();
+    insta::assert_json_snapshot!("all_builtins_gsd", digest(&load(&runtime, &all)));
     // Each is keyed by its whole name (`CommittedBlob::key`, ADR 0328 D4).
     let mut keys = std::collections::BTreeSet::new();
     for name in &all {

@@ -40,13 +40,6 @@ macro_rules! builtins {
 }
 
 builtins! {
-    "@specforge/product" in "product" as "specforge_ext_product.wasm",
-    "@specforge/software" in "software" as "specforge_ext_software.wasm",
-    "@specforge/governance" in "governance" as "specforge_ext_governance.wasm",
-    "@specforge/formal" in "formal" as "specforge_ext_formal.wasm",
-    "@specforge/testing" in "testing" as "specforge_ext_testing.wasm",
-    "@specforge/cargo-test" in "cargo-test" as "specforge_ext_cargo_test.wasm",
-    "@specforge/vitest" in "vitest" as "specforge_ext_vitest.wasm",
     "@code/core" in "code/core" as "specforge_ext_code_core.wasm",
     "@javascript/node-test" in "javascript/node-test" as "specforge_ext_javascript_node_test.wasm",
     "@specforge/checks" in "checks" as "specforge_ext_checks.wasm",
@@ -110,76 +103,12 @@ pub fn load_builtins_for(runtime: &dyn WasmRuntime, requested: &[String]) -> Res
 }
 
 /// Test support: puts every embedded builtin component into a runtime outside the extension load
-/// (`Installed::load`). It is for a test that calls components, never for one that builds a registry
-/// from what it loads: two builtins that declare one kind keyword are E026 in a registry build, so a
-/// registry is built from one [`Family`] and loaded with [`load_family`] (ADR 0369 D3).
+/// (`Installed::load`). The builtins are one set that loads into one registry: no two of them declare
+/// one kind keyword, which a registry build would report as E026 (ADR 0369 D3, ADR 0394).
 #[cfg(feature = "testing")]
 pub fn load_builtins(runtime: &dyn WasmRuntime) -> Result<(), LoadError> {
     for (name, wasm_bytes) in BUILTIN_EXTENSIONS {
         runtime.load(name, wasm_bytes, Provenance::builtin(wasm_bytes))?;
-    }
-    Ok(())
-}
-
-/// The set of builtins that load into one registry (ADR 0369 D3). Two builtins that declare one kind keyword
-/// are E026 in a registry build, so a test that builds a registry from builtins builds it from this set; the
-/// old `@specforge/*` starter set is retired (ADR 0394).
-#[cfg(feature = "testing")]
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Family {
-    /// `@gsd/core` with its peers and the collectors that need `@code/core`.
-    Gsd,
-}
-
-#[cfg(feature = "testing")]
-impl Family {
-    /// The names of the set, as ADR 0369 D3 lists them: `@gsd/core` and `@gsd/import` first, then the
-    /// code packs, their runners and `@specforge/checks`.
-    pub const fn names(self) -> &'static [&'static str] {
-        match self {
-            Family::Gsd => &[
-                "@gsd/core",
-                "@gsd/import",
-                "@code/core",
-                "@javascript/node-test",
-                "@specforge/checks",
-                "@rust/cargo",
-                "@rust/source",
-                "@rust/test",
-                "@javascript/source",
-                "@rust/coverage",
-                "@rust/lint",
-                "@rust/deps",
-                "@rust/api",
-                "@rust/proof",
-                "@javascript/coverage",
-                "@javascript/lint",
-                "@javascript/deps",
-                "@javascript/api",
-                "@javascript/vitest",
-                "@javascript/jest",
-                "@javascript/playwright",
-            ],
-        }
-    }
-
-    /// The builtins of the set this host embeds, in [`BUILTINS`] order.
-    pub fn builtins(self) -> impl Iterator<Item = &'static Builtin> {
-        BUILTINS
-            .iter()
-            .filter(move |builtin| self.names().contains(&builtin.name))
-    }
-}
-
-/// Test support: puts the builtins of `family` into a runtime outside the extension load.
-#[cfg(feature = "testing")]
-pub fn load_family(runtime: &dyn WasmRuntime, family: Family) -> Result<(), LoadError> {
-    for builtin in family.builtins() {
-        runtime.load(
-            builtin.name,
-            builtin.bytes,
-            Provenance::builtin(builtin.bytes),
-        )?;
     }
     Ok(())
 }

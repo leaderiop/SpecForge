@@ -9,12 +9,9 @@ fn fed(paths: &[&str]) -> Vec<String> {
 }
 
 /// The blobs that record their inputs today: the builtins. The fixtures join at the round's re-vendor.
-const BUILTIN_CRATES: [&str; 26] = [
-    "extensions/cargo-test",
+const BUILTIN_CRATES: [&str; 19] = [
     "extensions/checks",
     "extensions/code/core",
-    "extensions/formal",
-    "extensions/governance",
     "extensions/javascript/api",
     "extensions/javascript/coverage",
     "extensions/javascript/deps",
@@ -24,7 +21,6 @@ const BUILTIN_CRATES: [&str; 26] = [
     "extensions/javascript/playwright",
     "extensions/javascript/source",
     "extensions/javascript/vitest",
-    "extensions/product",
     "extensions/rust/api",
     "extensions/rust/cargo",
     "extensions/rust/coverage",
@@ -33,9 +29,6 @@ const BUILTIN_CRATES: [&str; 26] = [
     "extensions/rust/proof",
     "extensions/rust/source",
     "extensions/rust/test",
-    "extensions/software",
-    "extensions/testing",
-    "extensions/vitest",
 ];
 
 /// The builtins that link code-facts. code-facts links code-junit, so these are junit's linkers too.
@@ -145,16 +138,10 @@ fn a_change_to_the_workspace_library_feeds_the_javascript_builtins_that_link_it(
     );
 }
 
+/// The coverage crate fed only the retired extensions' blobs (ADR 0394); it is an inert stub now.
 #[test]
-fn a_change_to_coverage_feeds_the_blobs_that_record_it() {
-    assert_eq!(
-        fed(&["crates/leaf/coverage/src/lib.rs"]),
-        [
-            "extensions/formal",
-            "extensions/product",
-            "extensions/testing"
-        ]
-    );
+fn a_change_to_coverage_feeds_no_blob() {
+    assert!(fed(&["crates/leaf/coverage/src/lib.rs"]).is_empty());
 }
 
 #[test]

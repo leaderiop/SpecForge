@@ -230,6 +230,67 @@ the language packs (`@rust/*`, `@javascript/*`) declare none. `specforge schema 
 your project loads it. A relation is written on its owning field only; the other side is derived (`query` shows it as incoming edges, `trace` as upstream).
 
 <!-- relations:begin (generated: SPECFORGE_BLESS=1 cargo nextest run -p specforge-cli -E 'test(the_quick_reference_relations_are_generated)'; never edit by hand) -->
+### api_item
+> @code/core — One public entry of an API snapshot, written by an api pack's collector (ADR 0388): api:rust:<crate>::<path> (cargo public-api, a trait-impl member ...::<Type as Trait>::m), api:js:<package>::<name path> (api-extractor), the id holding no line, order nor source file (collector-written)
+
+Optional: `accepted_signature`, `accepted_tag`, `accepted_visibility` (enum: public, crate, restricted, private), `change` (enum: added, unchanged, changed, narrowed, removed), `item`, `kind` (enum: module, function, method, field, struct, enum, union, trait, type, const, static, macro, class, interface, variable, namespace, variant, reexport, extern_crate, other), `path`, `signature`, `tag`, `visibility` (enum: public, crate, restricted, private)
+Writes: `item` → item (`api_of`)
+
+### coverage
+> @code/core — What a coverage report (LCOV) says of one item, written by a coverage pack's collector (ADR 0388): cov:<item id> for the innermost item holding the report's lines, cov:@<file> for what no item of a file holds (code/W104) (collector-written)
+
+Optional: `branches_found`, `branches_hit`, `file`, `functions_found`, `functions_hit`, `item`, `lines_found`, `lines_hit`
+Writes: `item` → item (`covers`)
+
+### dependency
+> @code/core — One component of a CycloneDX bill of materials, written by an SBOM pack's collector (ADR 0388): dep:<package id>/<purl without qualifiers and subpath>, or dep:<package id>/@<[group/]name[@version]> for a component with no purl (code/W106); one fact per id, a purl listed twice merged (collector-written)
+
+Optional: `direct`, `name`, `package`, `purl`, `scope` (enum: required, optional, excluded), `version`
+Writes: `package` → package (`dependency_of`)
+
+### item
+> @code/core — A definition a source pack read (ADR 0347): every definition one path reaches is one item, cited by its id, rust:<crate>::<module path>::<name> or js:<package>/<file>::<name>[.<member>] (collector-written)
+
+Optional: `attrs`, `doc`, `file`, `kind`, `names`, `package`, `signature`, `test_id`, `visibility` (enum: public, crate, restricted, private)
+Writes: `package` → package (`in_package`), `test_id` → test (`runs_as`)
+Written on the other side (derived, never a field here): api_item `item` (`api_of`), coverage `item` (`covers`), static_finding `item` (`found_in`), commit `items_changed` (`CommitItemsChanged`), requirement `satisfied_by` (`RequirementSatisfiedBy`)
+
+### package
+> @code/core — A package a manifest pack read (ADR 0347): pkg:cargo/<name>, pkg:cargo/<name>#<dir> or pkg:npm/<name>, a purl without its version (collector-written)
+
+Optional: `depends_on`, `edition`, `engines`, `features`, `name`, `path`, `rust_version`, `targets`, `version`
+Writes: `depends_on` → package (`uses_package`)
+Written on the other side (derived, never a field here): dependency `package` (`dependency_of`), item `package` (`in_package`), static_finding `package` (`found_in_package`), vulnerability `package` (`affects`)
+
+### static_finding
+> @code/core — One result of a SARIF run (a lint or static analysis finding), written by a lint pack's collector (ADR 0388): sarif:<tool>/<rule>#<file>:<line>, #<file> with no line, neither with no location, ~2 on a repeat in document order (collector-written)
+
+Optional: `file`, `item`, `level` (enum: error, warning, note, none, unknown), `line`, `message`, `package`, `rule`, `tool`
+Writes: `item` → item (`found_in`), `package` → package (`found_in_package`)
+
+### test
+> @code/core — A test a runner ran, written by its runner pack's collector (ADR 0329): cite it by its id, js:<package>/<file>#<suite > … > name> or rust:<nextest binary id>#<test path> (collector-written)
+
+Optional: `binary`, `file`, `name`, `names`, `package`, `status` (enum: passed, failed, skipped), `suite`
+Written on the other side (derived, never a field here): item `test_id` (`runs_as`), test_run `test` (`run_of`)
+
+### test_run
+> @code/core — The run of a test (ADR 0329): run:<test id>, with the status the run gave it (collector-written)
+
+Optional: `duration_ms`, `status` (enum: passed, failed, skipped), `test`
+Writes: `test` → test (`run_of`)
+
+### vulnerability
+> @code/core — One OSV record of an osv-scanner report, written by a vulnerability pack's collector (ADR 0388): vuln:<package id>/<OSV id>, one fact per project package the scanned lockfile belongs to and OSV id, the versions of one dependency merged; severity critical, high, medium, low, else unknown (code/W107) (collector-written)
+
+Optional: `aliases`, `osv_id`, `package`, `purl`, `severity` (enum: critical, high, medium, low, unknown), `summary`, `version`
+Writes: `package` → package (`affects`)
+
+### check_outcome
+> @specforge/checks — What one check said of one value (ADR 0336), written by the checks collector: check:<entity>/<field>#<item>@<checker> (collector-written)
+
+Optional: `checker`, `codes`, `digest`, `entity`, `field`, `item`, `observed_at`, `outcome`, `status` (enum: passed, failed, skipped)
+
 ### artifact
 > @gsd/core — A file the plan provides (GSD must_haves.artifacts)
 
@@ -675,73 +736,22 @@ Required: `purpose`
 Optional: `status` (enum: active, complete)
 Written on the other side (derived, never a field here): milestone `workstream` (`MilestoneWorkstream`)
 
-### api_item
-> @code/core — One public entry of an API snapshot, written by an api pack's collector (ADR 0388): api:rust:<crate>::<path> (cargo public-api, a trait-impl member ...::<Type as Trait>::m), api:js:<package>::<name path> (api-extractor), the id holding no line, order nor source file (collector-written)
-
-Optional: `accepted_signature`, `accepted_tag`, `accepted_visibility` (enum: public, crate, restricted, private), `change` (enum: added, unchanged, changed, narrowed, removed), `item`, `kind` (enum: module, function, method, field, struct, enum, union, trait, type, const, static, macro, class, interface, variable, namespace, variant, reexport, extern_crate, other), `path`, `signature`, `tag`, `visibility` (enum: public, crate, restricted, private)
-Writes: `item` → item (`api_of`)
-
-### coverage
-> @code/core — What a coverage report (LCOV) says of one item, written by a coverage pack's collector (ADR 0388): cov:<item id> for the innermost item holding the report's lines, cov:@<file> for what no item of a file holds (code/W104) (collector-written)
-
-Optional: `branches_found`, `branches_hit`, `file`, `functions_found`, `functions_hit`, `item`, `lines_found`, `lines_hit`
-Writes: `item` → item (`covers`)
-
-### dependency
-> @code/core — One component of a CycloneDX bill of materials, written by an SBOM pack's collector (ADR 0388): dep:<package id>/<purl without qualifiers and subpath>, or dep:<package id>/@<[group/]name[@version]> for a component with no purl (code/W106); one fact per id, a purl listed twice merged (collector-written)
-
-Optional: `direct`, `name`, `package`, `purl`, `scope` (enum: required, optional, excluded), `version`
-Writes: `package` → package (`dependency_of`)
-
-### item
-> @code/core — A definition a source pack read (ADR 0347): every definition one path reaches is one item, cited by its id, rust:<crate>::<module path>::<name> or js:<package>/<file>::<name>[.<member>] (collector-written)
-
-Optional: `attrs`, `doc`, `file`, `kind`, `names`, `package`, `signature`, `test_id`, `visibility` (enum: public, crate, restricted, private)
-Writes: `package` → package (`in_package`), `test_id` → test (`runs_as`)
-Written on the other side (derived, never a field here): commit `items_changed` (`CommitItemsChanged`), requirement `satisfied_by` (`RequirementSatisfiedBy`), api_item `item` (`api_of`), coverage `item` (`covers`), static_finding `item` (`found_in`)
-
-### package
-> @code/core — A package a manifest pack read (ADR 0347): pkg:cargo/<name>, pkg:cargo/<name>#<dir> or pkg:npm/<name>, a purl without its version (collector-written)
-
-Optional: `depends_on`, `edition`, `engines`, `features`, `name`, `path`, `rust_version`, `targets`, `version`
-Writes: `depends_on` → package (`uses_package`)
-Written on the other side (derived, never a field here): dependency `package` (`dependency_of`), item `package` (`in_package`), static_finding `package` (`found_in_package`), vulnerability `package` (`affects`)
-
-### static_finding
-> @code/core — One result of a SARIF run (a lint or static analysis finding), written by a lint pack's collector (ADR 0388): sarif:<tool>/<rule>#<file>:<line>, #<file> with no line, neither with no location, ~2 on a repeat in document order (collector-written)
-
-Optional: `file`, `item`, `level` (enum: error, warning, note, none, unknown), `line`, `message`, `package`, `rule`, `tool`
-Writes: `item` → item (`found_in`), `package` → package (`found_in_package`)
-
-### test
-> @code/core — A test a runner ran, written by its runner pack's collector (ADR 0329): cite it by its id, js:<package>/<file>#<suite > … > name> or rust:<nextest binary id>#<test path> (collector-written)
-
-Optional: `binary`, `file`, `name`, `names`, `package`, `status` (enum: passed, failed, skipped), `suite`
-Written on the other side (derived, never a field here): item `test_id` (`runs_as`), test_run `test` (`run_of`)
-
-### test_run
-> @code/core — The run of a test (ADR 0329): run:<test id>, with the status the run gave it (collector-written)
-
-Optional: `duration_ms`, `status` (enum: passed, failed, skipped), `test`
-Writes: `test` → test (`run_of`)
-
-### vulnerability
-> @code/core — One OSV record of an osv-scanner report, written by a vulnerability pack's collector (ADR 0388): vuln:<package id>/<OSV id>, one fact per project package the scanned lockfile belongs to and OSV id, the versions of one dependency merged; severity critical, high, medium, low, else unknown (code/W107) (collector-written)
-
-Optional: `aliases`, `osv_id`, `package`, `purl`, `severity` (enum: critical, high, medium, low, unknown), `summary`, `version`
-Writes: `package` → package (`affects`)
-
-### check_outcome
-> @specforge/checks — What one check said of one value (ADR 0336), written by the checks collector: check:<entity>/<field>#<item>@<checker> (collector-written)
-
-Optional: `checker`, `codes`, `digest`, `entity`, `field`, `item`, `observed_at`, `outcome`, `status` (enum: passed, failed, skipped)
-
 ### Relations
 
 A relation is written on its owning field only; the other side is derived (ADR 0150).
 
 | Owning field | From | To | Edge type | Extension |
 |---|---|---|---|---|
+| `api_item.item` | api_item | item | `api_of` | @code/core |
+| `coverage.item` | coverage | item | `covers` | @code/core |
+| `dependency.package` | dependency | package | `dependency_of` | @code/core |
+| `item.package` | item | package | `in_package` | @code/core |
+| `item.test_id` | item | test | `runs_as` | @code/core |
+| `package.depends_on` | package | package | `uses_package` | @code/core |
+| `static_finding.item` | static_finding | item | `found_in` | @code/core |
+| `static_finding.package` | static_finding | package | `found_in_package` | @code/core |
+| `test_run.test` | test_run | test | `run_of` | @code/core |
+| `vulnerability.package` | vulnerability | package | `affects` | @code/core |
 | `artifact.plan` | artifact | plan | `ArtifactPlan` | @gsd/core |
 | `blocker.gate` | blocker | task | `BlockerGate` | @gsd/core |
 | `blocker.phase` | blocker | phase | `BlockerPhase` | @gsd/core |
@@ -846,16 +856,6 @@ A relation is written on its owning field only; the other side is derived (ADR 0
 | `verify_gap.verification` | verify_gap | verification | `VerifyGapVerification` | @gsd/core |
 | `wave0_item.for` | wave0_item | requirement | `Wave0ItemFor` | @gsd/core |
 | `wave0_item.validation` | wave0_item | validation | `Wave0ItemValidation` | @gsd/core |
-| `api_item.item` | api_item | item | `api_of` | @code/core |
-| `coverage.item` | coverage | item | `covers` | @code/core |
-| `dependency.package` | dependency | package | `dependency_of` | @code/core |
-| `item.package` | item | package | `in_package` | @code/core |
-| `item.test_id` | item | test | `runs_as` | @code/core |
-| `package.depends_on` | package | package | `uses_package` | @code/core |
-| `static_finding.item` | static_finding | item | `found_in` | @code/core |
-| `static_finding.package` | static_finding | package | `found_in_package` | @code/core |
-| `test_run.test` | test_run | test | `run_of` | @code/core |
-| `vulnerability.package` | vulnerability | package | `affects` | @code/core |
 
 Edge types no field writes: `HandoffCompletedWorkTask`, `LessonGraduatedTarget`, `LessonGraduatedUntil`, `MilestoneAuditGapsRequirement`, `MilestoneAuditTechDebtPhase`, `MilestoneCompletionAudit`, `PlanCouplingJustifiedPeer`, `PlanGapClosure`, `SummaryRequiresPhase`, `TaskReversibilitySettledBy`, `UatSessionFollowUpsTest`, `VerificationDeferredAddressedIn`, `VerificationDeferredTruth`, `names`.
 <!-- relations:end -->

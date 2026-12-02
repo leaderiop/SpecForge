@@ -114,8 +114,8 @@ Crates with no SpecForge dependency but the guest wire: the wire itself, the dia
 | Crate | Package | Owns |
 |---|---|---|
 | [`checks-kit`](leaf/checks-kit/) | `specforge-checks-kit` | The bare algorithms, parsers and pinned tables of generic value checks, for @specforge/checks and the domain packs that build on it |
-| [`coverage`](leaf/coverage/) | `specforge-coverage` | The coverage rule of @specforge/testing: which obligations a project's recorded tests prove, per entity and in summary; linked by the extension's Wasm pass and the host surfaces |
-| [`cycles`](leaf/cycles/) | `specforge-cycles` | Which nodes of a directed graph lie on a cycle, and one closed walk through each: the host's W061, W113 and cycle rules and the formal and product guests read it |
+| [`coverage`](leaf/coverage/) | `specforge-coverage` | An inert stub: the coverage rule left with the retired starter set (ADR 0394); the crate stays only because two guest lockfiles still record it, and phase 22 deletes it |
+| [`cycles`](leaf/cycles/) | `specforge-cycles` | Which nodes of a directed graph lie on a cycle, and one closed walk through each: the host's W061, W113 and cycle rules read it |
 | [`diagnostics`](leaf/diagnostics/) | `specforge-diagnostics` | The catalog of SpecForge diagnostic codes: titles, owners, levels and explanations |
 | [`package`](leaf/package/) | `specforge-package` | The host's reading of what an extension package is called, which version is asked for, the SHA-256 that pins its bytes and what its declared peers require (ADR 0036, 0041, 0050, 0243) |
 | [`protocol-types`](leaf/protocol-types/) | `specforge-protocol-types` | The guest wire of the SpecForge extension protocol: the handshake, the describe payloads, the operation payloads, the command-arg rule and the shell-word reader, which the host and every guest compile (ADR 0012, 0013, 0050, 0292) |
@@ -128,6 +128,6 @@ Crates with no SpecForge dependency but the guest wire: the wire itself, the dia
 | [`gate`](../gate/) | `gate` | The repository's check list: every check CI, cargo gate and the pre-commit hook run, each written once (ADR 0066) |
 | [`integrations/rust/specforge-test`](../integrations/rust/specforge-test/) | `specforge-test` | Test traceability for SpecForge — link Rust tests to spec entities |
 | [`integrations/rust/specforge-test-macros`](../integrations/rust/specforge-test-macros/) | `specforge-test-macros` | Proc macros for specforge-test |
-| [`xtask`](../xtask/) | `xtask` | Repository tasks that link the workspace: build-blobs, revendor, check-links, clean-target, perf-report and absorb |
+| [`xtask`](../xtask/) | `xtask` | Repository tasks that link the workspace: build-blobs, revendor, check-links, clean-target and perf-report |
 
 <!-- crate-map:end -->

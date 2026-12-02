@@ -236,9 +236,9 @@ fn schema_rejects_unknown_fields_and_bad_statuses() {
 /// accepts from an external writer, so its schema is held to the recorded
 /// vocabulary: a report `specforge collect` wrote validates, and the same
 /// report in another vocabulary or with a nameless test does not (ADR 0069).
-/// The report is todo-app's, frozen byte-identical in `fixtures/todo-app`
-/// while a CLI test held it equal to what `collect` writes; the writer
-/// stays until a later round (ADR 0394 D8).
+/// The report is the one todo-app's `collect` wrote, kept beside this test
+/// when the frozen fixture projects left (ADR 0394 D20); the writer stays
+/// until a later round (ADR 0394 D8).
 #[test]
 fn the_recorded_report_example_matches_its_schema() {
     let schema = load_schema("specforge-report.schema.json");
@@ -253,7 +253,8 @@ fn the_recorded_report_example_matches_its_schema() {
         }
     }
 
-    let written = specforge_repo_root::repo_root().join("fixtures/todo-app/specforge-report.json");
+    let written = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/specforge-report.json");
     let report: Value = serde_json::from_str(&std::fs::read_to_string(&written).unwrap()).unwrap();
     let mut errors = Vec::new();
     validate(&report, &schema, &schema, "$", &mut errors);

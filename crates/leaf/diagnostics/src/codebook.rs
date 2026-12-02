@@ -412,20 +412,6 @@ mod tests {
     }
 
     #[specforge_test(requirement = "INVARIANT-017")]
-    fn a_graded_code_accepts_any_level() {
-        // The coverage crate's A-codes are graded by its pass.
-        let entry = lookup("A001").expect("A001 is catalogued");
-        assert_eq!(entry.level, Level::SetByPass);
-        for level in [Level::Error, Level::Warning, Level::Info] {
-            assert_eq!(
-                Codebook::default().check(entry.owner, "A001", level),
-                Ok(()),
-                "{level:?}"
-            );
-        }
-    }
-
-    #[specforge_test(requirement = "INVARIANT-017")]
     fn a_retired_code_is_refused_to_a_first_party_extension() {
         let none = Codebook::default();
         assert_eq!(

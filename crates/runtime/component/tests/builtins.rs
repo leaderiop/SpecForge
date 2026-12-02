@@ -3,7 +3,6 @@
     reason = "a test's unwrap is its assertion: a None or an Err fails the test"
 )]
 
-use specforge_component::builtins::Family;
 use specforge_component::{ComponentRuntime, builtins};
 use specforge_protocol_types::DeclaredCategory;
 use specforge_wasm::protocol::load_declaration;
@@ -64,10 +63,10 @@ fn load_all_builtins() {
     builtins::load_builtins(&runtime).expect("failed to load builtins");
 }
 
-/// The surviving set loaded into one runtime, outside the extension load.
+/// The builtins loaded into one runtime, outside the extension load.
 fn surviving_runtime() -> ComponentRuntime {
     let runtime = ComponentRuntime::new();
-    builtins::load_family(&runtime, Family::Gsd).unwrap();
+    builtins::load_builtins(&runtime).unwrap();
     runtime
 }
 

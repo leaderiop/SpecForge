@@ -460,11 +460,10 @@ fn a_hook_receives_the_versions_and_the_migrated_files() {
 fn the_builtin_extensions_hooks_run_without_a_dependency_failure() {
     // The set loaded together, as a project enabling it does (ADR 0369 D3): the peer graph
     // (optional peers included) must sort, or the hooks never run and a migration rolls back.
-    let family = specforge_component::builtins::Family::Gsd;
     let runtime = Arc::new(specforge_component::ComponentRuntime::new());
-    specforge_component::builtins::load_family(runtime.as_ref(), family).unwrap();
-    let declarations: Vec<ExtensionDeclaration> = family
-        .builtins()
+    specforge_component::builtins::load_builtins(runtime.as_ref()).unwrap();
+    let declarations: Vec<ExtensionDeclaration> = specforge_component::builtins::BUILTINS
+        .iter()
         .map(|builtin| {
             specforge_wasm::protocol::load_declaration(runtime.as_ref(), builtin.name)
                 .unwrap()
@@ -481,12 +480,12 @@ fn the_builtin_extensions_hooks_run_without_a_dependency_failure() {
 
     let (_, failures) = invoke_hooks(&build, runtime.as_ref(), &input);
 
-    assert!(failures.is_empty(), "{family:?}: {failures:?}");
+    assert!(failures.is_empty(), "{failures:?}");
     let dependency: Vec<_> = build
         .diagnostics()
         .filter(|d| d.code == "E027" || d.code == "E026")
         .collect();
-    assert!(dependency.is_empty(), "{family:?}: {dependency:?}");
+    assert!(dependency.is_empty(), "{dependency:?}");
 }
 
 #[specforge_test(requirement = "FEATURE-122")]

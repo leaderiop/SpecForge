@@ -4413,10 +4413,7 @@ name = "specforge-coverage"
 version = "0.3.0"
 dependencies = [
  "serde",
- "serde_json",
  "specforge-protocol-types",
- "specforge-test",
- "specforge-test-macros",
 ]
 
 [[package]]
@@ -6957,17 +6954,11 @@ name = "xtask"
 version = "0.1.0"
 dependencies = [
  "gate",
- "insta",
  "proc-macro2",
- "regex",
- "serde",
  "serde_json",
  "specforge-common",
  "specforge-component",
- "specforge-graph",
  "specforge-installed",
- "specforge-ops",
- "specforge-parser",
  "specforge-project",
  "specforge-protocol-types",
  "specforge-registry",
