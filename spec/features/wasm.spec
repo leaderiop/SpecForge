@@ -199,7 +199,7 @@ requirement FEATURE-128 "Test Result Collection" {
     to run each runner in exactly the way SpecForge expects makes the loop
     fragile (ADR 0002).
 
-    Runner extensions (`@specforge/cargo-test`, …) declare a collector: the
+    Runner extensions (`@rust/test`, `@javascript/vitest`, …) declare a collector: the
     project files that select it, the command that runs the runner, where
     the report lands and a pure export that maps the report to entities.
     `specforge collect` detects the collectors that apply, asks the user to

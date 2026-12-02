@@ -3,8 +3,8 @@ requirement FEATURE-151 "vitest Test Facts" {
   tier     v2
   text     """
     A JavaScript project tested with vitest had no runner pack for @code/core:
-    the legacy @specforge/vitest gives entity results from vitest's JSON
-    report, never test facts a spec could cite by id.
+    the former vitest collector (retired, ADR 0394) gave entity results
+    from vitest's JSON report, never test facts a spec could cite by id.
 
     @javascript/vitest runs vitest through npx --no, which never downloads
     it, when the project has a vitest config, with its JUnit reporter
