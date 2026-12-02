@@ -14,7 +14,7 @@ use specforge_project::Environment;
 // `specforge explain`'s command line.
 #[derive(clap::Args)]
 pub(crate) struct Args {
-    /// Diagnostic code (e.g., E001, W010), any case
+    /// Diagnostic code (e.g., E001, W061), any case
     code: String,
 
     #[command(flatten)]

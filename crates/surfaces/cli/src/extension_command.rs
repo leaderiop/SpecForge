@@ -67,7 +67,7 @@ pub fn run(
     let Some((first, rest)) = argv.split_first() else {
         return INVALID_INPUT_EXIT;
     };
-    // `product:features` is `product features`.
+    // `gsd:health` is `gsd health`.
     let (ext, rest) = match first.split_once(':') {
         Some((ext, command)) => {
             let mut rest = rest.to_vec();

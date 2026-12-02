@@ -17,7 +17,7 @@ pub struct Args {
     entity_id: Option<String>,
     /// Only diagnostics in this spec file, relative to the project root
     file_path: Option<String>,
-    /// Only diagnostics with this code, e.g. W001
+    /// Only diagnostics with this code, e.g. W061
     diagnostic_code: Option<String>,
 }
 

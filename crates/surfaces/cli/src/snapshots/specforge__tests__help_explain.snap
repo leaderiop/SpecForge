@@ -8,7 +8,7 @@ Usage: specforge explain [OPTIONS] <CODE>
 
 Arguments:
   <CODE>
-          Diagnostic code (e.g., E001, W010), any case
+          Diagnostic code (e.g., E001, W061), any case
 
 Options:
       --path <PATH>

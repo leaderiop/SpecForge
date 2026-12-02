@@ -3877,7 +3877,7 @@ expression: listing
       "additionalProperties": false,
       "properties": {
         "diagnostic_code": {
-          "description": "Only diagnostics with this code, e.g. W001",
+          "description": "Only diagnostics with this code, e.g. W061",
           "type": "string"
         },
         "entity_id": {
