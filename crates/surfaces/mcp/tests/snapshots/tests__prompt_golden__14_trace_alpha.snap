@@ -4,7 +4,7 @@ expression: "shape(&reply, dir.path())"
 ---
 {
   "description": "Identify traceability gaps for a plan",
-  "instruction": "Trace the dependency chain for entity 'v1.0/01'. The data below shows all affected entities, the entities in the chain that owe proof (they count toward coverage; no test result is read), and coverage gaps. Check that the entities owing proof on critical paths have passing tests.",
+  "instruction": "Trace the dependency chain for entity 'v1.0/01'. The data below shows all affected entities, the entities in the chain that count (they owe proof; no test result is read), and the ones that nothing proves ('coverage_gaps'). Check that the entities owing proof on critical paths have passing tests.",
   "layout": "turns",
   "payload": {
     "affected_entities": [

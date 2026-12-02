@@ -131,7 +131,7 @@ enum Commands {
     Refs(refs::Args),
     /// Name the nodes and edges that changed between two snapshots of the project
     Diff(diff::Args),
-    /// Coverage gaps around an entity, or of the whole project
+    /// Entities that count and that nothing proves, around an entity or in the whole graph
     Review(review::Args),
     /// What to look for in code to write a kind's entities
     InferGuide(infer_guide::Args),

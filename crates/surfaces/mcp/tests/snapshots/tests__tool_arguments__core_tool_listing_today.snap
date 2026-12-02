@@ -4863,7 +4863,7 @@ expression: listing
               ]
             }
           },
-          "description": "The edits, in order: each names its `op` (create, set, unset, append, remove, retitle, link, unlink, add_verify, remove_verify or delete) and what it changes",
+          "description": "The edits, in order: each names its `op` (create, set, unset, append, remove, retitle, link, unlink, add_verify, remove_verify or delete) and what it changes; add_verify and remove_verify apply on a kind that accepts verify (W158)",
           "items": {
             "oneOf": [
               {

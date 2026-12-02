@@ -33,7 +33,7 @@ expression: "listed[\"result\"]"
           "required": false
         }
       ],
-      "description": "Analyze coverage gaps for an entity or the whole graph",
+      "description": "Entities that count and that nothing proves, around an entity or in the whole graph",
       "name": "specforge://prompts/review"
     },
     {
