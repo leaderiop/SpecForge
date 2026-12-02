@@ -139,7 +139,7 @@ What documents it:
 
 What builds and checks it:
 
-- [`gate/`](gate/) (`cargo gate`, the check list), [`xtask/`](xtask/) (build-blobs, revendor, check-links, perf-report),
+- [`gate/`](gate/) (`cargo gate`, the check list), [`xtask/`](xtask/) (build-blobs, revendor, check-links, clean-target, perf-report),
   [`scripts/`](scripts/) (shell helpers the gate and the release run).
 - [`fixtures/`](fixtures/): extension fixtures and the frozen pre-swap spec (`fixtures/old-spec/`), a text-only
   corpus (no manifest, ADR 0394 D3), never edited; [`evaluation/`](evaluation/): the first-attempt accuracy eval, the GSD A/B protocol and the record of

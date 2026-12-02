@@ -1794,9 +1794,6 @@ Terms the code, the specs and the docs use with one meaning. Architecture decisi
   the declared command and read its report (`Run`), read the report it already wrote (`NoRun`, `--no-run`), or
   read only the files the request names (`Reports`, `--report`). Collect checks only what the mode reads: under
   `--report` the collector's declared report, capture and command are not looked at (ADR 0125 D7).
-- **Risk grading**: the coverage owner's policy for one kind: its entities' risk is tallied, and
-  one with no obligations is reported at the grading's error level (`specforge_coverage::RiskGrading`, ADR 0009).
-  No surviving builtin supplies one.
 - **Computed value**: the value of a `computed` field, given by a compute pass and held beside the graph (`Computed`),
   never written to a file; written by hand it is E082 (ADR 0287). Shown by every surface, the graph a call receives included (ADR 0299).
 - **Harness value**: the value of a `harness` field, which only a command's plan sets; the **Harness ledger**

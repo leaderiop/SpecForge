@@ -52,7 +52,7 @@ specforge model                      # render the logical data model
 specforge outline                    # render the extension architecture
 specforge stats                      # project statistics
 specforge explore [<id>]             # starting points, hubs and unconnected entities
-specforge review [<id>]              # coverage gaps around an entity (or the whole project)
+specforge review [<id>]              # entities that count and that nothing proves, around an entity (or the whole project)
 specforge infer-guide [<kind>]       # what to look for in code to write a kind's entities
 
 # Judged rules: what a judge reads before it records a verdict (ADR 0290)

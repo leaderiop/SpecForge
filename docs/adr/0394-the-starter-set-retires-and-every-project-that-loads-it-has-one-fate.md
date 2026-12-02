@@ -253,8 +253,10 @@ The reason: the rule is right for a hand conversion too; only the code that held
 
 The runtime report writer of `integrations/rust/specforge-test` (`atexit.rs`, which writes `specforge-report.json`)
 stays for now: the macro grammar stays, the writer is dropped in a later round, and nothing replaces the old
-cargo-test collector. `integrations/rust/specforge-test/tests/schemas_test.rs:256`, which validates
-`examples/todo-app/specforge-report.json`, is checked when the attributes are rewritten.
+cargo-test collector. `integrations/rust/specforge-test/tests/schemas_test.rs`
+(`the_recorded_report_example_matches_its_schema`), which validates
+`integrations/rust/specforge-test/tests/fixtures/specforge-report.json` (moved there from `fixtures/todo-app` in phase
+20), is checked when the attributes are rewritten.
 
 The reason: the attribute grammar is what the annotated tests carry, and rewriting it belongs with the attributes'
 own change; dropping the writer in this round would widen the round for no reader.
