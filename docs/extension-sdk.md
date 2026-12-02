@@ -949,7 +949,7 @@ cd my-ext
 cargo build --release          # .cargo/config.toml pins --target wasm32-wasip2
 ```
 
-The output `.wasm` file is at `target/wasm32-wasip2/release/specforge_ext_software.wasm`.
+The output `.wasm` file is at `target/wasm32-wasip2/release/my_ext.wasm`.
 
 `specforge extension validate` reports the protocol version the built component speaks (`protocol` under `--format json`).
 

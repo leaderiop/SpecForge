@@ -1,6 +1,6 @@
 # Extension Protocol
 
-The Extension Protocol is how an extension teaches SpecForge a domain. SpecForge's compiler knows no domain: the grammar has five structural keywords (`spec`, `ref`, `use`, `defaults` and the reserved `define`), and every other kind a project writes — the builtin `behavior` and `feature` as much as a third party's `procedure` or `campaign` — enters through this protocol. An extension is a Wasm component; it declares itself, and the host reads that declaration from the binary, never from a file beside it.
+The Extension Protocol is how an extension teaches SpecForge a domain. SpecForge's compiler knows no domain: the grammar has five structural keywords (`spec`, `ref`, `use`, `defaults` and the reserved `define`), and every other kind a project writes — the builtin `requirement` and `phase` of `@gsd/core` as much as a third party's `procedure` or `campaign` — enters through this protocol. An extension is a Wasm component; it declares itself, and the host reads that declaration from the binary, never from a file beside it.
 
 Most authors never see the wire: the [extension SDK](extension-sdk.md) builds the declaration and serves every call from Rust ([tutorial](guides/extending-specforge.md)). This page is the reference underneath, for the host's side and for a guest written in another language.
 
@@ -172,47 +172,45 @@ sent. A key no input defines is W138. Protocol 1.x spelled these as `reads`,
 
 ### Category: entities
 
-Returns entity kind descriptors. Each descriptor declares a DSL keyword, its fields, and metadata for LSP and DOT rendering.
+Returns entity kind descriptors. Each descriptor declares a kind, its fields, and metadata for LSP and DOT rendering.
+The example is `@gsd/core`'s `requirement`, cut to a few of its keys and two of its fields, at the values its pinned
+declaration holds; `@gsd/core` leaves `keyword` unset (the kind is its `name`), and the LSP and DOT keys too.
 
 ```json
 {
   "category": "entities",
   "items": [
     {
-      "name": "Behavior",
-      "keyword": "behavior",
-      "description": "Behavioral contract for a single operation",
-      "testable": true,
+      "name": "requirement",
+      "description": "A requirement, named by its GSD id such as AUTH-01 (GSD REQUIREMENTS.md)",
+      "testable": false,
       "singleton": false,
-      "supports_verify": true,
-      "allowed_verify_kinds": ["smoke", "contract"],
-      "incremental": true,
+      "supports_verify": false,
+      "verify_kinds": [],
       "has_body_parser": false,
       "open_fields": false,
-      "semantic_token": "function",
-      "lsp_icon": "Method",
-      "dot_shape": "box",
-      "dot_color": "#1565C0",
-      "dot_fillcolor": "#E3F2FD",
       "fields": [
         {
-          "name": "contract",
-          "field_type": "block",
+          "name": "text",
+          "field_type": "string",
           "required": true,
-          "description": "The behavioral contract"
+          "description": "the description after the ID"
         },
         {
-          "name": "invariants",
-          "field_type": "reference_list",
-          "edge": "BehaviorEnforcesInvariant",
-          "target_kind": "invariant",
-          "description": "Invariants this behavior enforces"
+          "name": "tier",
+          "field_type": "enum",
+          "enum_values": ["v1", "v2", "out_of_scope"],
+          "required": true,
+          "description": "v1, v2 or Out of Scope (upstream: the heading it sits under)"
         }
       ]
     }
   ]
 }
 ```
+
+`testable`, `supports_verify` and `verify_kinds` (the kinds a `verify` statement may name) stay on the wire until a
+later protocol bump (ADR 0394 D5); no surviving builtin sets them, so they take effect only for a third party's kind.
 
 A kind may add `"scoped_by": "<field>"` (protocol 1.7.0, ADR 0284): the name of one optional `reference` field with a target kind. The target kind then opens a scope, an entity's name is unique within its scope, and its id is its scope's path and its name (`v1.0/03/D-01`). A pass's `PassEntity.id` and edge ends are such paths, so a pass that keys its own tables by id keeps working unchanged.
 
@@ -223,7 +221,8 @@ names custom validators receive as `declared_types`); on a field, `normative`
 (the review document quotes it whole), `headline` (the context export lifts it, as its field text, to the
 node's top level; with `normative`, it is the statement MCP `inspect` reports
 as `contract`) and `exempts_obligations` (an entity that sets it owes no
-`verify` obligations).
+`verify` obligations). `exempts_obligations` stays until a later protocol bump (ADR 0394 D5); no surviving builtin sets it or
+`contract_target`.
 
 Field types (`specforge_protocol_types::FieldType`): `string`, `integer`, `number` (an exact decimal of at most 15
 significant digits, 2.2.0, ADR 0361),
@@ -287,17 +286,16 @@ Returns edge type descriptors. Each descriptor declares a labeled relationship b
   "category": "edges",
   "items": [
     {
-      "label": "BehaviorEnforcesInvariant",
-      "description": "This behavior enforces these invariants",
-      "source_kind": "behavior",
-      "target_kind": "invariant",
-      "edge_style": "dashed",
-      "edge_color": "#C62828",
-      "edge_arrowhead": "normal"
+      "label": "PhaseRequirements",
+      "source_kind": "phase",
+      "target_kind": "requirement"
     }
   ]
 }
 ```
+
+The example is `@gsd/core`'s, a phase's requirements. `description`, `edge_style`, `edge_color` and `edge_arrowhead`
+are optional; `@gsd/core` sets none of them.
 
 ### Category: shared_fields
 
@@ -318,21 +316,21 @@ Returns the field descriptors every entity kind of the extension gets; a kind's 
 
 ### Category: enhancements
 
-Returns field enhancements that add fields to entity kinds owned by other extensions. This is the mechanism for cross-extension composition.
+Returns field enhancements that add fields to entity kinds owned by other extensions. This is the mechanism for cross-extension composition. The example is a third party's `@acme/equipment` adding a field to `procedure`, a kind of another third party's extension.
 
 ```json
 {
   "category": "enhancements",
   "items": [
     {
-      "target_kind": "module",
+      "target_kind": "procedure",
       "fields": [
         {
-          "name": "ports",
+          "name": "instruments",
           "field_type": "reference_list",
-          "edge": "ModuleConsumesPort",
-          "target_kind": "port",
-          "description": "Port interfaces this module consumes"
+          "edge": "ProcedureUsesInstrument",
+          "target_kind": "instrument",
+          "description": "Instruments this procedure uses"
         }
       ]
     }
@@ -803,7 +801,8 @@ without one), `owes_none` meaning it owes no obligations of its own, decided by 
 itself in neither). `entities` holds the authored entities and, from 2.0.0 (ADR 0353), the facts of the kinds the
 pass's `facts` input names: a pass that declares none is sent no fact, and `edges` holds the edges whose two ends it is
 sent; the edge counts stay the graph's. An entity's `id`, and an edge's `source` and `target`, are entity paths: a
-scope's path and a name (`v1.0/03/D-01`), or the name alone in the project scope; a name never holds `/`.
+scope's path and a name (`v1.0/03/D-01`), or the name alone in the project scope; a name never holds `/`. `testable`, `owes_none`, `verify_kinds` and
+`verify_texts` stay until a later protocol bump (ADR 0394 D5); no surviving builtin kind is testable or accepts `verify`.
 The host re-keys `test_results` by path: a key written as a path, a rooted path or a unique short form reaches its
 entity (ADR 0284). A pass answers host diagnostics, bare or as
 `{"diagnostics", "summary"}` (a `PassAnswer`). A diagnostic may carry
@@ -1565,7 +1564,7 @@ All extension exports follow a strict naming convention that the host uses to di
 |--------|---------|---------|
 | `__handshake` | Protocol handshake | `__handshake` |
 | `__describe` | Category description | `__describe` |
-| `cmd__` | CLI command execution | `cmd__product_features` |
+| `cmd__` | CLI command execution | `cmd__health` |
 | `prompt__` | MCP prompt rendering | `prompt__plan_phase` |
 | `render__` | The body of an agent or skill (one export for all) | `render__` |
 | `hook__` | A host hook's answer (ADR 0292) | `hook__write_guard` |
