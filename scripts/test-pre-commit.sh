@@ -45,7 +45,8 @@ printf '\nfn   unformatted_probe( )  {   }\n' >>extensions/checks/src/lib.rs
 git add extensions/checks/src/lib.rs
 expect refused "an unformatted guest"
 
-echo "// a note" >>extensions/code/core/src/starter.spec
+# Unformatted (`specforge format --check` rejects it): only the starter-template exemption lets it pass.
+printf 'requirement   ZZ-02   "X"   {\n}\n' >extensions/code/core/src/starter.spec
 git add extensions/code/core/src/starter.spec
 expect accepted "a staged starter template"
 
