@@ -699,13 +699,13 @@ export that maps the report to entities.
   "category": "collectors",
   "items": [
     {
-      "name": "cargo-test",
-      "input_formats": ["specforge-test-json"],
-      "export": "collect__cargo_test",
+      "name": "rust-test",
+      "input_formats": ["junit-xml"],
+      "export": "collect__rust_test",
       "auto_detect": { "file_patterns": ["Cargo.toml"], "env_vars": [] },
-      "capability": "cargo-test",
-      "report": "target/specforge",
-      "capture": "stdout"
+      "capability": "rust-test",
+      "report": ".specforge/reports/rust-test.xml",
+      "answers": ["test", "test_run"]
     }
   ]
 }
@@ -782,7 +782,7 @@ nothing by itself, this is the only way an outcome becomes a fact.
 
 ### Category: passes
 
-Returns compiler pass descriptors. Each pass declares ordering constraints relative to the built-in resolve phase and other passes.
+Returns compiler pass descriptors. A pass may declare ordering constraints (`after`, `before`) relative to the built-in resolve phase and other passes.
 
 `phase: "check"` makes the pass part of every compile: it runs after the
 graph checks, and its diagnostics join the compile's (`specforge check`,
@@ -893,14 +893,14 @@ pass's declared reads see the files the commit holds (ADR 0300). See
   "category": "passes",
   "items": [
     {
-      "name": "condition_check",
-      "after": "resolve",
-      "description": "Validate structured condition consistency"
+      "name": "waves",
+      "phase": "compute",
+      "computes": ["plan.wave", "plan.autonomous", "plan.strict_wave"]
     },
     {
-      "name": "layering_verify",
-      "after": "condition_check",
-      "description": "Verify specification layering constraints"
+      "name": "scan_check",
+      "phase": "check",
+      "inputs": [{ "input": "files", "name": "modified", "field": "plan.files_modified", "text": true }]
     }
   ]
 }
@@ -1025,8 +1025,10 @@ the host's gate allows for its port) and what it reaches on one `port`:
 {
   "category": "capabilities",
   "items": [
-    { "name": "cargo-test", "why": "run the command whose report the collector 'cargo-test' reads",
-      "call_kinds": ["collect"], "port": "process", "argv": ["cargo", "test", "--workspace", "--no-fail-fast"] },
+    { "name": "rust-test", "why": "run the command whose report the collector 'rust-test' reads",
+      "call_kinds": ["collect"], "port": "process",
+      "argv": ["cargo-nextest", "nextest", "run", "--workspace", "--no-tests=warn",
+               "--tool-config-file", "specforge:{config}", "--profile", "specforge"] },
     { "name": "links", "why": "check that the links the specs write answer", "port": "http",
       "schemes": ["https"], "methods": ["HEAD", "GET"], "hosts": { "list": ["*.example.com"] } },
     { "name": "vendor-docs", "why": "read the vendored docs", "port": "fs", "roots": ["vendor"], "ops": ["stat", "read"] },
@@ -1569,9 +1571,9 @@ All extension exports follow a strict naming convention that the host uses to di
 | `render__` | The body of an agent or skill (one export for all) | `render__` |
 | `hook__` | A host hook's answer (ADR 0292) | `hook__write_guard` |
 | `mcp__` | MCP tool or resource execution | `mcp__model` |
-| `__pass_` | Compiler pass | `__pass_coverage` |
+| `__pass_` | Compiler pass | `__pass_waves` |
 | `__check_values` | Value checks, both phases, one export per extension | `__check_values` |
-| `collect__` | Collector execution | `collect__cargo_test` |
+| `collect__` | Collector execution | `collect__rust_test` |
 | `validate__` | Custom validation logic (a rule's `wasm_function`) | `validate__port_methods` |
 | (any name) | Migration hook (the handshake's `migration_hook`) | `migrate_acme` |
 

@@ -44,15 +44,16 @@ my-ext/
     lib.rs            -- the Contributions impl and component_guest!
 ```
 
-The builtin extensions live in this repository's `extensions/` directory, one crate each: `software`, `product`,
-`governance`, `formal`, `testing`, `rust`, `typescript`, `cargo-test` and `vitest`. Each keeps its declaration in
-`src/` (the software extension's starter file is `src/starter.spec`) and its committed build in `wasm/`.
+The builtin extensions live in this repository's `extensions/` directory: `checks` (`@specforge/checks`), and the
+family packs at `extensions/<family>/<pack>` (`code/core` is `@code/core`, `rust/test` is `@rust/test`,
+`javascript/vitest` is `@javascript/vitest`, ...); `@gsd/core` lives in `gsd/core`. Each keeps its declaration in
+`src/` and its committed build in `wasm/`.
 
 ### Cargo.toml
 
 ```toml
 [package]
-name = "specforge-ext-software"
+name = "my-ext"
 version = "1.0.0"
 edition = "2024"
 
@@ -65,10 +66,11 @@ specforge-extension-sdk = "0.3.0"
 
 That is an outside author's crate. `specforge extension init` writes this dependency line, in a crate that
 is a workspace of its own (`[workspace]`), so it builds inside another cargo workspace. A builtin in
-`extensions/` names the SDK by path instead:
+`extensions/` names the SDK by path instead, `../../` up from `extensions/checks` and `../../../` up from a family
+pack such as `extensions/rust/test`:
 
 ```toml
-specforge-extension-sdk = { path = "../../crates/runtime/extension-sdk" }
+specforge-extension-sdk = { path = "../../../crates/runtime/extension-sdk" }
 ```
 
 ### Building against an unreleased SDK
@@ -559,16 +561,21 @@ write, E080).
 ### Collectors
 
 A test-runner extension declares a collector with `c.collector(name, ...)`
-in `contribute` ([ADR 0002](adr/0002-test-runner-extensions.md)):
+in `contribute` ([ADR 0002](adr/0002-test-runner-extensions.md)). This is `@rust/test`'s, without its environment,
+filter, install line and facts input:
 
 ```rust
-c.collector("cargo-test", |k| {
-    k.input_format("specforge-test-json")
-        .detect_files(&["Cargo.toml"])            // project-root files that select it
-        .run(&["cargo", "test", "--workspace"])  // declares its process capability; `{report}` is the report path
-        .report("target/specforge")               // file, directory or glob, inside the project
-        .capture_stdout()                         // also pass the command's stdout
-        .collect(|input: &CollectInput| Ok(collect(input))); // the handler
+c.collector("rust-test", |k| {
+    k.input_format("junit-xml")
+        .detect_files(&["Cargo.toml"])               // project-root files that select it
+        .run(&[                                      // declares its process capability
+            "cargo-nextest", "nextest", "run", "--workspace",
+            "--tool-config-file", "specforge:{config}", "--profile", "specforge",
+        ])
+        .config("nextest.toml", NEXTEST_TOML)        // written before the run; `{report}` in it is the report path
+        .report(".specforge/reports/rust-test.xml")  // file, directory or glob, inside the project
+        .answers(&["test", "test_run"])              // the collected kinds whose facts it answers
+        .collect(collect);                           // the handler
 });
 ```
 
