@@ -316,9 +316,23 @@ fn the_testing_enhancement_makes_ports_and_types_testable() {
 
 #[test]
 fn accepts_verify_answers_what_each_kinds_registry_entry_says() {
-    let c = compile_on(testing(), TESTING, &[("a.spec", "")]);
+    // `@test/any-text` makes `decision` accept verify with no verify kind: its list is empty, as is the list of a
+    // kind that accepts none, so only `supports_verify` tells the two apart.
+    let runtime = testing().with(|| {
+        let mut c = ContributionsBuilder::new(ExtensionMeta::new("@test/any-text", "1.0.0"));
+        c.enhance("decision", |e| {
+            e.verify_kinds(&[]);
+        });
+        c
+    });
+    let extensions = [TESTING, &["@test/any-text"]].concat();
+    let c = compile_on(runtime, &extensions, &[("a.spec", "")]);
     let view = specforge_ops::view::ProjectView::of(&c.project);
     let accepts = |kind| specforge_ops::authoring::edit::accepts_verify(&view, kind);
+    assert!(accepts("decision"));
+    assert!(specforge_ops::authoring::edit::verify_kinds_of(&view, "decision").is_empty());
+    assert!(!accepts("invariant"));
+    assert!(specforge_ops::authoring::edit::verify_kinds_of(&view, "invariant").is_empty());
     let mut answers = Vec::new();
     for (name, entry) in view.registries().kinds().iter() {
         assert_eq!(accepts(name), entry.supports_verify, "{name}");
