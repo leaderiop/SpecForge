@@ -193,21 +193,22 @@ requirement FEATURE-128 "Test Result Collection" {
   category "Feature"
   tier     v1
   text     """
-    Coverage needs to know which entities the project's tests prove, but
+    A spec needs to name the project's tests and know how they ran, but
     every test runner has its own command and report format. Wiring them
     into the compiler would put runner knowledge in core, and asking users
     to run each runner in exactly the way SpecForge expects makes the loop
     fragile (ADR 0002).
 
-    Runner extensions (`@rust/test`, `@javascript/vitest`, …) declare a collector: the
+    Runner packs (`@rust/test`, `@javascript/vitest`, …) declare a collector: the
     project files that select it, the command that runs the runner, where
-    the report lands and a pure export that maps the report to entities.
-    `specforge collect` detects the collectors that apply, asks the user to
-    approve each command once per project, runs it on the extension's
-    behalf, hands the report to the export and merges the answer into
-    `specforge-report.json`, which `specforge analyze` reads. The compiler
-    still never executes anything, and extensions stay pure wasm; `--no-run`
-    parses an existing report without running anything.
+    the report lands and a pure export that maps the report to `@code/core`
+    test and test_run facts. `specforge collect` detects the collectors that
+    apply, asks the user to approve each command once per project, runs it
+    on the extension's behalf, hands the report to the export and stores the
+    facts it answers under .specforge/facts/, where the checks and passes
+    that ask for test facts read them. The compiler still never executes
+    anything, and extensions stay pure wasm; `--no-run` reads an existing
+    report without running anything.
   """
 }
 

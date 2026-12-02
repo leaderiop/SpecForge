@@ -483,14 +483,14 @@ decision D-094 "Tests Belong to a Testing Extension and One Extension per Runner
   settled true
   origin  project
   text    """
-    A runner-agnostic testing builtin (retired since, ADR 0394) owns the
-    test vocabulary: testability of kinds and their verify kinds
-    (contributed to other extensions' kinds through enhancements),
-    W004/W009, coverage, and the normalized result format. One extension
-    per test runner (the former cargo-test and vitest collectors first)
-    declares a collector:
+    A runner-agnostic testing builtin owned the test vocabulary:
+    testability of kinds and their verify kinds (contributed to other
+    extensions' kinds through enhancements), W004/W009, coverage, and the
+    normalized result format, all retired with it (ADR 0394). One extension
+    per test runner declares a collector (the former cargo-test and vitest
+    collectors first, the @rust/test and @javascript/vitest packs now):
     how to detect the runner, one command to run it, and a pure export that
-    maps its report to entity results. The compiler still never executes
+    maps its report to results (entity results then, test facts now). The compiler still never executes
     anything; `specforge collect` runs a runner extension's declared
     command after per-project consent. Tests link to entities by
     annotation in the runner's own idiom; the spec-side `tests` field is

@@ -25,7 +25,8 @@ requirement FEATURE-115 "Rust Proc Macro Annotation" {
     The #[specforge_test(behavior = "entity_id", verify = "...")] proc
     macro attribute registers the test and wraps its body with a
     Drop-based guard that records pass/fail. Results are written to
-    target/specforge/ for `specforge collect` (the former cargo-test collector).
+    target/specforge/; the former cargo-test collector read them, and no
+    shipped collector does since ADR 0394 (D8).
     Composable with #[tokio::test], #[rstest], etc., which keep
     registering their tests.
   """

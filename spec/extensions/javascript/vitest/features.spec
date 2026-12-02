@@ -12,7 +12,7 @@ requirement FEATURE-151 "vitest Test Facts" {
     test_run fact per test, named js:<package>/<file>#<describe > test>
     after the nearest named package.json, as @javascript/node-test names a
     test; a failed, skipped or passed test keeps its status and time, and a
-    test no named package owns is the collector's error. The legacy pack
-    keeps its collector vitest; this one is javascript-vitest.
+    test no named package owns is the collector's error. The legacy pack's
+    collector was vitest (retired); this one is javascript-vitest.
   """
 }
