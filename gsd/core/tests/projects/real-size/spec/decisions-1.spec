@@ -165,7 +165,7 @@ decision D-001 "Extension Source Resolution" {
   text    """
     Three extension source types: registry (@scope/name@version for npm),
     local (./path for filesystem), and git (git:url#ref for repositories).
-    The specifier format supports both string shorthand ("@specforge/product@^1.0")
+    The specifier format supports both string shorthand ("@acme/ledger@^1.0")
     and object form ({ source: "local", path: "./my-extension" }) in
     specforge.json. Resolution produces a manifest + .wasm binary pair.
   """
@@ -207,10 +207,10 @@ decision D-100 "Zero-Entity Core Architecture" {
     engine: it parses any keyword-name-body block via the generic_entity_block
     grammar rule, resolves references, builds graphs, and validates constraints.
     Extensions declare entity_kinds, edge_types, validation_rules, and testability
-    flags in their manifest. @specforge/software provides 6 entity kinds
-    (behavior, invariant, feature, event, type, port),
-    @specforge/product provides 5, @specforge/governance provides 3 — together
-    reproducing all 14 domain entity kinds (6+5+3). ref remains a core
+    flags in their manifest. The software extension provided 6 entity kinds
+    (behavior, invariant, feature, event, type, port), the product
+    extension 5 and the governance extension 3 (all three retired, ADR 0394),
+    together reproducing all 14 domain entity kinds (6+5+3). ref remains a core
     structural keyword with a dedicated grammar rule. New domain
     extensions: @specforge/atomic-design, @specforge/compliance, @specforge/api-design,
     etc. This is the Terraform-exact model: core has zero domain knowledge.
@@ -250,9 +250,9 @@ decision D-022 "Gherkin as Extension-Declared Field" {
   origin  project
   text    """
     gherkin is removed from the core grammar. It becomes a regular
-    extension-declared field: @specforge/software declares a gherkin field
-    with type string_list and file_reference=true on entity kinds that
-    support BDD traceability. The supportsGherkin manifest flag is removed.
+    extension-declared field: the software extension (retired, ADR 0394)
+    declared a gherkin field with type string_list and file_reference=true
+    on entity kinds that support BDD traceability. The supportsGherkin manifest flag is removed.
     The GherkinList AST type is removed — gherkin fields are parsed as
     standard StringList values. File existence was validated by
     validate_file_reference_paths on any field with file_reference=true;
@@ -479,15 +479,16 @@ decision D-012 "A Project Example's Own Extension Is a Committed Blob" {
   """
 }
 
-decision D-094 "Tests Belong to @specforge/testing and One Extension per Runner" {
+decision D-094 "Tests Belong to a Testing Extension and One Extension per Runner" {
   settled true
   origin  project
   text    """
-    A runner-agnostic @specforge/testing builtin owns the test vocabulary:
-    testability of kinds and their verify kinds (contributed to other
-    extensions' kinds through enhancements), W004/W009, coverage, and the
-    normalized result format. One extension per test runner
-    (@specforge/cargo-test, @specforge/vitest first) declares a collector:
+    A runner-agnostic testing builtin (retired since, ADR 0394) owns the
+    test vocabulary: testability of kinds and their verify kinds
+    (contributed to other extensions' kinds through enhancements),
+    W004/W009, coverage, and the normalized result format. One extension
+    per test runner (the former cargo-test and vitest collectors first)
+    declares a collector:
     how to detect the runner, one command to run it, and a pure export that
     maps its report to entity results. The compiler still never executes
     anything; `specforge collect` runs a runner extension's declared
@@ -501,13 +502,13 @@ decision D-019 "Split Formal Analysis from Software Extension" {
   settled true
   origin  project
   text    """
-    Extract all formal analysis content from @specforge/software into a
-    new @specforge/formal extension. The formal extension operates through
-    entity_enhancements on @specforge/software entities for inline
+    Extract all formal analysis content from the software extension into a
+    new formal extension (both retired since, ADR 0394), which operates through
+    entity_enhancements on the software extension's entities for inline
     condition blocks (requires/ensures/maintains). This follows the
     "extensions over built-ins" principle (P5) and keeps the software
     extension focused on core entity registration. Users opt into formal
-    analysis by installing @specforge/formal and setting warning_level=strict.
+    analysis by installing the formal extension and setting warning_level=strict.
   """
 }
 
@@ -515,7 +516,7 @@ decision D-018 "Expand Formal Extension to 4 Entity Kinds" {
   settled true
   origin  project
   text    """
-    Expand @specforge/formal to 3 entity kinds: property, axiom,
+    Expand the formal extension to 3 entity kinds: property, axiom,
     protocol. All 3 are testable=false, supports_verify=false.
     Add 3 new edge types: AssumedBy (invariant → axiom), Satisfies
     (behavior → property), FollowsProtocol (event → protocol).
@@ -527,7 +528,7 @@ decision D-018 "Expand Formal Extension to 4 Entity Kinds" {
     = 22.
 
     Renumber formal diagnostic codes from W042-W044 to W058-W060 to
-    resolve collision with @specforge/product. New diagnostic range:
+    resolve collision with the product extension. New diagnostic range:
     W058-W068 for the formal extension.
 
     Later (ADR 0040): the range was not kept. W059-W060 were removed
@@ -624,7 +625,7 @@ decision D-063 "Persona and Channel as First-Class Entities" {
   origin  project
   text    """
     Declare persona and channel as first-class entity kinds in
-    @specforge/product. Journeys reference them via JourneyTargetsPersona and
+    the product extension. Journeys reference them via JourneyTargetsPersona and
     JourneyUsesChannel edges. Both are testable=false. Unreferenced detection
     via I046 (persona) and I047 (channel) at info level to support
     incremental adoption.

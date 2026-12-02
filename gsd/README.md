@@ -23,11 +23,12 @@ project state is a `.spec` entity, there is no `.planning/` folder and no Markdo
 └───────────────────────┘  └──────────────────────────────┘  └──────────────────────────┘
 ```
 
-The stack is complete on its own: a GSD project loads only `@gsd/*`, never `@specforge/product`, `governance`,
-`testing`, `cargo-test` or `vitest`. That is policy, not kernel-enforced: `@specforge/product` (`milestone`,
-`deliverable`) and `@specforge/governance` (`decision`) declare kinds `@gsd/core` also declares, and
-loading both is E026 (the first registration wins), so `specforge check` fails on a real clash
-([ADR 0370](../docs/adr/0370-gsd-core-holds-exactly-gsd-cores-kinds-and-fields.md)). Tests are the one thing GSD does
+The stack is complete on its own: a GSD project loads the `@gsd/*` extensions, with `@code/core` and the language
+packs for its code. Two extensions that declare one kind are E026 (the first registration wins), so `specforge check`
+fails on a real clash ([ADR 0370](../docs/adr/0370-gsd-core-holds-exactly-gsd-cores-kinds-and-fields.md)); the
+retired starter set's product and governance extensions, which declared `milestone`, `deliverable` and `decision`
+beside `@gsd/core`, are gone
+([ADR 0394](../docs/adr/0394-the-starter-set-retires-and-every-project-that-loads-it-has-one-fate.md)). Tests are the one thing GSD does
 not collect: a project that records them loads `@code/core` and a runner pack (`@javascript/node-test`, `@rust/test`),
 whose test facts `@gsd/core` reads; a `[gsd:<id>]` tag in a test's name names its entity.
 
