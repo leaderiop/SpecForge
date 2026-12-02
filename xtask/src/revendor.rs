@@ -339,12 +339,12 @@ mod tests {
     /// workspace once however many of its crates commit a blob (ADR 0366 D2).
     #[test]
     fn the_stage_line_names_a_shared_lock_once() {
-        let paths = stage_paths(["extensions/product", "gsd/core", "gsd/security"]);
+        let paths = stage_paths(["extensions/rust/test", "gsd/core", "gsd/security"]);
         assert_eq!(
             paths,
             [
-                "extensions/product/wasm",
-                "extensions/product/Cargo.lock",
+                "extensions/rust/test/wasm",
+                "extensions/rust/test/Cargo.lock",
                 "gsd/core/wasm",
                 "gsd/Cargo.lock",
                 "gsd/security/wasm",

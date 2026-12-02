@@ -41,12 +41,12 @@ cargo fmt --all
 git add crates/kernel/common/src/lib.rs
 expect accepted "a clean stage"
 
-printf '\nfn   unformatted_probe( )  {   }\n' >>extensions/governance/src/lib.rs
-git add extensions/governance/src/lib.rs
+printf '\nfn   unformatted_probe( )  {   }\n' >>extensions/checks/src/lib.rs
+git add extensions/checks/src/lib.rs
 expect refused "an unformatted guest"
 
-echo "// a note" >>extensions/software/src/starter.spec
-git add extensions/software/src/starter.spec
+echo "// a note" >>extensions/code/core/src/starter.spec
+git add extensions/code/core/src/starter.spec
 expect accepted "a staged starter template"
 
 perl -pi -e 's#extras: \(\$\) => \[/\\s/, \$\.comment\]#extras: (\$) => [/\\s/, /;/, \$.comment]#' \
