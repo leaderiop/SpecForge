@@ -310,3 +310,33 @@ fn every_guard_answers_on_every_host() {
         }
     }
 }
+
+/// The commit hook reads the commit behind a wrapper's own options (`nice -n 5`) as it reads a plain one: the same
+/// refusal, on every host.
+#[test]
+fn a_commit_behind_nice_n_is_judged_like_a_plain_one() {
+    let p = taskboard();
+    p.settings(json!({"hooks.community": true}));
+    let home = Home::new();
+    for host in HOSTS {
+        install_in(&p, host, &home);
+    }
+    let judged = |host: &str, command: &str| {
+        let event = shell_event(&p, host, command);
+        let run = run_hook(&p, host, "gsd.validate_commit", &event, &home);
+        let (denied, reason, _) = verdict(host, &run);
+        (denied, reason)
+    };
+    for host in HOSTS {
+        let plain = judged(host, "git commit -m \"added stuff\"");
+        assert!(
+            plain.0 && plain.1.contains("CONVENTIONAL_COMMITS_VIOLATION"),
+            "{host}: {plain:?}"
+        );
+        assert_eq!(
+            judged(host, "nice -n 5 git commit -m \"added stuff\""),
+            plain,
+            "{host}"
+        );
+    }
+}

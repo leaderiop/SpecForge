@@ -7,6 +7,10 @@ use serde_json::Value;
 use specforge_effects::git::{Git, Located, locate_within};
 use specforge_protocol_types::{CommitFact, GitFacts, PathFact, shell};
 
+mod wrappers;
+
+use wrappers::skip_wrappers;
+
 /// The paths a tool's input names: `file_path`, `path`, `notebook_path`, each of `paths` and each file a patch text
 /// names.
 pub fn path_names(input: &Value) -> Vec<String> {
@@ -137,9 +141,9 @@ pub fn shell_commands(input: &Value) -> Vec<Vec<String>> {
 /// The `git commit` a command line makes: its message (`-m` or `--message`, alone or in a cluster of short options such
 /// as `-am`) and whether it amends; none when no command of the line is a commit. A message the commit takes from
 /// elsewhere (`-F`, `-C`, `-c`, `--fixup`, `--squash`, the editor) is none, not empty.
-// shortcut: `git commit` is found by its words (global options and the wrappers `env`, `command`, `sudo`, `exec`,
-// `nohup`, `time` skipped, `sh -c '…'` read); an alias, a script or `xargs` is not seen. The cleanup mode a
-// git config sets is not read.
+// shortcut: `git commit` is found by its words (the wrappers of `WRAPPERS` walked with their options, git's global
+// options skipped, `sh -c '…'` read); an alias, a script, `xargs` and the command `env -S` splits are not seen, and
+// the cleanup mode a git config sets is not read. Upgrade when a commit hook must judge those.
 pub fn commit(input: &Value) -> Option<CommitFact> {
     commit_of_line(input.get("command")?.as_str()?, 0)
 }
@@ -160,7 +164,7 @@ fn commit_of_line(line: &str, depth: usize) -> Option<CommitFact> {
 
 /// The script of `sh -c '…'` (or bash, zsh), the wrappers skipped.
 fn shell_c(words: &[String]) -> Option<&str> {
-    let mut it = words.iter().skip_while(|w| wrapper(w));
+    let mut it = words[skip_wrappers(words)..].iter();
     let name = it.next()?.rsplit('/').next()?;
     if !matches!(name, "sh" | "bash" | "zsh") {
         return None;
@@ -169,14 +173,6 @@ fn shell_c(words: &[String]) -> Option<&str> {
     let mut rest = it.skip_while(|w| flag(w) && !w.ends_with('c'));
     rest.next().filter(|w| flag(w) && w.ends_with('c'))?;
     rest.next().map(String::as_str)
-}
-
-fn wrapper(word: &str) -> bool {
-    (word.contains('=') && !word.starts_with('-'))
-        || matches!(
-            word,
-            "env" | "command" | "sudo" | "exec" | "nohup" | "time" | "nice"
-        )
 }
 
 /// Whether `name` is `--cleanup` or a prefix of it git accepts (at least `--cl`).
@@ -269,16 +265,34 @@ fn commit_fact(globals: &[String], words: &[String]) -> CommitFact {
     }
 }
 
+/// Git's global options whose value is the next word (upstream v1.24.0's `ARGUMENT_TAKING_FLAGS`,
+/// `hooks/lib/git-cmd.js`, the same set as the guest's workflow guard); `--opt=value` is one word.
+const GIT_VALUE_GLOBALS: [&str; 13] = [
+    "-C",
+    "-c",
+    "--git-dir",
+    "--work-tree",
+    "--namespace",
+    "--super-prefix",
+    "--exec-path",
+    "--html-path",
+    "--man-path",
+    "--info-path",
+    "--list-cmds",
+    "--config-env",
+    "--attr-source",
+];
+
 /// The words after `commit` when `words` is `git [global options] commit …`, the wrappers skipped.
 fn commit_args(words: &[String]) -> Option<(&[String], &[String])> {
-    let start = words.iter().take_while(|w| wrapper(w)).count();
+    let start = skip_wrappers(words);
     let mut it = words.iter().enumerate().skip(start);
     if it.next().map(|(_, w)| w.as_str()) != Some("git") {
         return None;
     }
     while let Some((at, word)) = it.next() {
         match word.as_str() {
-            "-C" | "-c" | "--git-dir" | "--work-tree" | "--namespace" => {
+            w if GIT_VALUE_GLOBALS.contains(&w) => {
                 it.next();
             }
             w if w.starts_with('-') => {}
@@ -502,6 +516,118 @@ mod tests {
         assert_eq!(fact.message.as_deref(), Some("wip"));
         let heredoc = "git commit -m \"$(cat <<'EOF'\ngit add -f x, it's\nEOF\n)\"";
         assert_eq!(shell_commands(&json!({"command": heredoc})).len(), 1);
+    }
+
+    fn message_of(line: &str) -> Option<String> {
+        commit_of(line).and_then(|fact| fact.message)
+    }
+
+    #[test]
+    fn a_commit_behind_nice_n_is_found() {
+        for line in [
+            "nice -n 5 git commit -m x",
+            "nice -n5 git commit -m x",
+            "nice --adjustment 5 git commit -m x",
+            "/usr/bin/nice -n 5 git commit -m x",
+            "env -u HOME git commit -m x",
+            "env -i A=1 -u HOME git commit -m x",
+            "stdbuf -oL git commit -m x",
+            "stdbuf -o L git commit -m x",
+            "exec -a name git commit -m x",
+            "sudo -u bob git commit -m x",
+            "sudo -u bob -- git commit -m x",
+            "doas -u bob git commit -m x",
+            "time -o t.txt git commit -m x",
+            "nohup setsid command git commit -m x",
+            "A=1 nice -n 5 B=2 git commit -m x",
+        ] {
+            assert_eq!(message_of(line).as_deref(), Some("x"), "{line}");
+        }
+    }
+
+    #[test]
+    fn a_commit_behind_timeout_with_its_duration_is_found() {
+        for line in [
+            "timeout -k 2 5 git commit -m x",
+            "timeout 5 git commit -m x",
+            "timeout -s KILL 5 git commit -m x",
+            "timeout --kill-after 2 5 git commit -m x",
+            "timeout 5 -- git commit -m x",
+        ] {
+            assert_eq!(message_of(line).as_deref(), Some("x"), "{line}");
+        }
+    }
+
+    #[test]
+    fn a_commit_after_a_value_taking_git_global_is_found() {
+        for line in [
+            "git --attr-source HEAD commit -m x",
+            "git --config-env core.editor=EDITOR commit -m x",
+            "git --super-prefix sub/ commit -m x",
+            "git --namespace ns -C sub commit -m x",
+            "git --attr-source=HEAD commit -m x",
+        ] {
+            assert_eq!(message_of(line).as_deref(), Some("x"), "{line}");
+        }
+    }
+
+    #[test]
+    fn a_status_after_attr_source_is_no_commit() {
+        for line in [
+            "git --attr-source HEAD status",
+            "git --config-env commit=X status",
+        ] {
+            assert!(commit_of(line).is_none(), "{line}");
+        }
+    }
+
+    #[test]
+    fn a_commit_inside_a_wrapped_sh_c_is_found() {
+        for line in [
+            "nice -n 5 sh -c 'git commit -m x'",
+            "timeout -k 2 5 bash -lc 'git commit -m x'",
+            "sudo -u bob sh -c 'git commit -m x'",
+        ] {
+            assert_eq!(message_of(line).as_deref(), Some("x"), "{line}");
+        }
+    }
+
+    #[test]
+    fn sudo_login_is_a_flag_not_a_login_class() {
+        assert_eq!(
+            message_of("sudo --login git commit -m x").as_deref(),
+            Some("x")
+        );
+        assert_eq!(
+            message_of("sudo --login-class staff git commit -m x").as_deref(),
+            Some("x")
+        );
+        // An unambiguous prefix of a valued long option takes the next word, as getopt_long reads it.
+        assert_eq!(
+            message_of("sudo --us bob git commit -m x").as_deref(),
+            Some("x")
+        );
+    }
+
+    #[test]
+    fn a_commit_behind_flock_is_found() {
+        for line in [
+            "flock /tmp/l git commit -m x",
+            "flock -w 5 /tmp/l git commit -m x",
+            "flock --timeout 5 /tmp/l git commit -m x",
+        ] {
+            assert_eq!(message_of(line).as_deref(), Some("x"), "{line}");
+        }
+    }
+
+    #[test]
+    fn a_commit_behind_chroot_or_busybox_is_found() {
+        for line in [
+            "chroot / git commit -m x",
+            "busybox sh -c 'git commit -m x'",
+        ] {
+            assert_eq!(message_of(line).as_deref(), Some("x"), "{line}");
+        }
     }
 
     #[test]
