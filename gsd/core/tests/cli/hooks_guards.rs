@@ -199,6 +199,20 @@ fn secret_read_guard_denies_cat_env_on_three_hosts() {
     }
 }
 
+/// sudo's `-c` takes the next word as its value (gsd-core v1.24.0 #5852): `sudo -c ls cat .env` runs `cat`, and the
+/// guard says it would read `.env`, on every host.
+#[test]
+fn a_sudo_value_flag_hides_no_read() {
+    let (p, home) = installed();
+    for host in HOSTS {
+        let event = shell_event(&p, host, "sudo -c ls cat .env");
+        let run = run_hook(&p, host, "gsd.secret_read_guard", &event, &home);
+        let (denied, reason, _) = verdict(host, &run);
+        assert!(denied, "{host}: {}", run.all());
+        assert!(reason.contains("would read '.env'"), "{host}: {reason}");
+    }
+}
+
 /// Past the span reader's cap the real wasm denies; before it, the guest stack overflowed at about 2500 spans
 /// and the guard's `allow` failure policy let the read through.
 #[test]

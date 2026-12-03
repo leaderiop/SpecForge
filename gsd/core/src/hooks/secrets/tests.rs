@@ -15,6 +15,7 @@ use crate::hooks::{accounting, corpus};
 mod depth;
 mod expansion;
 mod v1_19;
+mod wrappers;
 
 const SUITE: &str = include_str!(gsd_kit::snapshot!("tests/gsd-secret-read-guard.test.cjs"));
 const RECORDING: &str = include_str!(gsd_kit::snapshot!("hook-cases/gsd-secret-read-guard.json"));

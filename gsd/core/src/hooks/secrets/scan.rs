@@ -4,9 +4,11 @@
 //! Anything that runs a nested script (`eval`, `sh -c`, `source <(…)`, `xargs`, `git -c alias.x=!…`, a piped `sh`)
 //! is scanned again, three levels deep.
 //!
-//! gsd-core v1.19.0 (#5627): the command word is found past each wrapper's own options (`WRAPPERS`). What stays
-//! open, as upstream says: a wrapper, or a wrapper option taking a separate value, the table does not list, and
-//! `env -S 'script'` (the split string is skipped as the option's value).
+//! gsd-core v1.19.0 (#5627): the command word is found past each wrapper's own options (`WRAPPERS`). gsd-core
+//! v1.24.0 (#5852): sudo's `-a`, `-c`, `--auth-type` and `--login-class` and doas's `-a` take a value too, and
+//! sudo's exact no-value long options (`flags`) win over a prefix match, so `--login` is never `--login-class`. What
+//! stays open, as upstream says: a wrapper, or a wrapper option taking a separate value, the table does not list,
+//! and `env -S 'script'` (the split string is skipped as the option's value).
 
 use std::collections::BTreeMap;
 
@@ -17,11 +19,13 @@ use super::shell::{Kind, Reading, Token, stopped, tokenize, with_reading};
 pub(super) const MAX_NESTING_DEPTH: usize = 3;
 
 /// What `resolve` steps over after a wrapper: `short` letters and `long` options that take a separate value word,
-/// leading `VAR=value` words (`assigns`) and positional `operands` (timeout's DURATION). From the man pages; a wrong
-/// entry fails open (the option's value becomes the command word).
+/// leading `VAR=value` words (`assigns`) and positional `operands` (timeout's DURATION). `flags` are the long options
+/// that take no value, matched exactly before any prefix of `long` (getopt_long prefers an exact match). From the man
+/// pages; a wrong entry fails open (the option's value becomes the command word).
 struct Wrapper {
     short: &'static str,
     long: &'static [&'static str],
+    flags: &'static [&'static str],
     assigns: bool,
     operands: usize,
 }
@@ -29,6 +33,7 @@ struct Wrapper {
 const BARE: Wrapper = Wrapper {
     short: "",
     long: &[],
+    flags: &[],
     assigns: false,
     operands: 0,
 };
@@ -36,9 +41,11 @@ const WRAPPERS: [(&str, Wrapper); 11] = [
     (
         "sudo",
         Wrapper {
-            short: "CDghpRrTtUu",
+            short: "aCcDghpRrTtUu",
             long: &[
+                "--auth-type",
                 "--close-from",
+                "--login-class",
                 "--chdir",
                 "--group",
                 "--host",
@@ -50,13 +57,32 @@ const WRAPPERS: [(&str, Wrapper); 11] = [
                 "--other-user",
                 "--user",
             ],
+            flags: &[
+                "--askpass",
+                "--background",
+                "--bell",
+                "--edit",
+                "--help",
+                "--list",
+                "--login",
+                "--non-interactive",
+                "--preserve-env",
+                "--preserve-groups",
+                "--remove-timestamp",
+                "--reset-timestamp",
+                "--set-home",
+                "--shell",
+                "--stdin",
+                "--validate",
+                "--version",
+            ],
             ..BARE
         },
     ),
     (
         "doas",
         Wrapper {
-            short: "Cu",
+            short: "aCu",
             ..BARE
         },
     ),
@@ -141,9 +167,12 @@ pub(super) struct Command<'a> {
 /// How many words the wrapper option `word` occupies: 2 when it takes a separate value word, else 1.
 fn option_width(word: &str, w: &Wrapper) -> usize {
     if word.starts_with("--") {
-        // getopt_long accepts any unambiguous prefix (`--adj 5`).
-        let valued =
-            !word.contains('=') && word.len() > 2 && w.long.iter().any(|l| l.starts_with(word));
+        // getopt_long takes an exact match over a longer option it prefixes (`sudo --login` is not
+        // `--login-class`), else any unambiguous prefix (`--adj 5`).
+        let valued = !word.contains('=')
+            && !w.flags.contains(&word)
+            && word.len() > 2
+            && w.long.iter().any(|l| l.starts_with(word));
         return if valued { 2 } else { 1 };
     }
     let valued = word
