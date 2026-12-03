@@ -1,0 +1,101 @@
+//! Ported from gsd-core v1.19.0 hooks/gsd-secret-read-guard.js (the tokenizer's quoting), MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
+//!
+//! gsd-core v1.24.0 #5255 (`zshMathEnd`): zsh lexes `$[ … ]`, and a `$(( … ))` or `(( … ))` that ends in `))`, as
+//! arithmetic before anything else, and in arithmetic a quote is not one, so zsh runs the read in `x$(($"));cat .env`,
+//! `((x' ));cat .env;''` and `echo ${x+$[ } ' ]}; cat $'.env' #'`, where bash and dash see a quote that never closes.
+//! Only zsh's reading (`ansi_c::each_shell`) reads them so; a `$(( ))` whose body holds no quote reads the same either
+//! way and is left to the span readers.
+
+use std::cell::Cell;
+
+use super::ansi_c::{self, Shell};
+use super::shell::{Stop, reading, stop};
+
+/// How many characters the arithmetic readers may read in one judged scan (upstream's `MAX_SCAN_CHARACTERS`, eight
+/// times the longest command). An opener that never closes is read to the end and then read past one character, so
+/// a line of unclosed openers would otherwise take quadratic time; past it the scan stops (`Stop::Arithmetic`).
+pub(super) const MAX_MATH_STEPS: usize = 8 * 1024 * 1024;
+
+// The characters read so far inside `shell::judged`; `None` outside it, where nothing is counted, as its tokens.
+thread_local!(static STEPS: Cell<Option<usize>> = const { Cell::new(None) });
+
+/// Sets the characters read so far, returning the count before (`shell::judged` starts each scan at 0).
+pub(super) fn set_steps(n: Option<usize>) -> Option<usize> {
+    STEPS.replace(n)
+}
+
+/// Charges `n` characters; false, with the scan stopped (`Stop::Arithmetic`), once the budget is spent.
+fn charge(n: usize) -> bool {
+    let Some(before) = STEPS.get() else {
+        return true;
+    };
+    let spent = before.saturating_add(n);
+    STEPS.set(Some(spent));
+    if spent > MAX_MATH_STEPS {
+        stop(Stop::Arithmetic);
+    }
+    spent <= MAX_MATH_STEPS
+}
+
+/// The index of the bracket closing the arithmetic whose opener is at `i` (the `[` of `$[`, or the inner `(` of
+/// `$((` or `((`), counting only the brackets of its own kind. A `((` closes only on `))`, and is taken only when its
+/// body holds a quote: otherwise it reads the same as the `$( )` holding a subshell it may be.
+fn close(s: &[char], i: usize) -> Option<usize> {
+    if reading().shell != Some(Shell::Zsh) || !charge(0) {
+        return None;
+    }
+    let (open, shut) = if s.get(i) == Some(&'[') {
+        ('[', ']')
+    } else {
+        ('(', ')')
+    };
+    let mut depth = 0usize;
+    let end = (i..s.len()).find(|&p| {
+        if s[p] == open {
+            depth += 1;
+        } else if s[p] == shut {
+            depth -= 1;
+        }
+        depth == 0
+    });
+    if !charge(end.map_or(s.len(), |p| p + 1) - i) {
+        return None;
+    }
+    let p = end?;
+    if open == '[' {
+        return Some(p);
+    }
+    (s.get(p + 1) == Some(&')') && s[i..p].iter().any(|&c| c == '\'' || c == '"')).then_some(p + 1)
+}
+
+/// zsh's `$[ … ]` after the run of `$` at `i`: where the run ends (the `[`) and the `]` that closes it, if one does.
+/// zsh lexes `$[` at any run's last `$`, but inside double quotes it pairs the run first (`"$$[ " ]"` is the PID, a
+/// `[` and a quote that closes), so there only an odd run opens it. `None` when no `[` follows the run, or under
+/// another reading.
+pub(super) fn bracket(s: &[char], i: usize, in_dq: bool) -> Option<(usize, Option<usize>)> {
+    let run = ansi_c::dollar_run(s, i);
+    if reading().shell != Some(Shell::Zsh) || s.get(run.end) != Some(&'[') {
+        return None;
+    }
+    let opens = !in_dq || run.dollars % 2 == 1;
+    Some((run.end, opens.then(|| close(s, run.end)).flatten()))
+}
+
+/// The `)` closing a `(( … ))` or `$(( … ))` whose inner `(` is at `i`, when zsh takes it as arithmetic.
+pub(super) fn double_paren(s: &[char], i: usize) -> Option<usize> {
+    (s.get(i) == Some(&'(')).then(|| close(s, i)).flatten()
+}
+
+/// Inside a span's body, where reading resumes past the arithmetic after the run of `$` at `i`: a `$[ … ]`, or out of
+/// double quotes a `$(( … ))`. `None` when the run opens neither.
+pub(super) fn skip(s: &[char], i: usize, in_dq: bool) -> Option<usize> {
+    if let Some((open, end)) = bracket(s, i, in_dq) {
+        return Some(end.map_or(open, |e| e + 1));
+    }
+    let run = ansi_c::dollar_run(s, i);
+    let opens = !in_dq && s.get(run.end) == Some(&'(');
+    opens
+        .then(|| double_paren(s, run.end + 1))
+        .flatten()
+        .map(|e| e + 1)
+}

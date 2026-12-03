@@ -11,7 +11,8 @@
 use std::cell::{Cell, RefCell};
 
 use super::ansi_c::{self, Shell};
-use super::shell::{backtick_end, brace_close, find, paren_close, reading, sub};
+use super::shell::{find, reading, sub};
+use super::spans::{backtick_end, brace_close, paren_close};
 
 #[derive(Clone)]
 pub(super) struct Tag {

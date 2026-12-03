@@ -428,13 +428,14 @@ pub(super) fn tag_word(
     saw_span.then(|| (tag, i.min(s.len())))
 }
 
-/// Whether `command` holds a form the shells read differently: `$'`, `$"`, `$${` or `$$(`, line continuations joined
-/// first (bash joins them before it reads a quote).
+/// Whether `command` holds a form the shells read differently: `$'`, `$"`, `$${` or `$$(`, or a quote beside `((` or
+/// `$[` (zsh's arithmetic, `zsh_math`), line continuations joined first (bash joins them before it reads a quote).
 pub(super) fn reads_each_way(command: &str) -> bool {
     let joined = command.replace("\\\n", "");
     ["$'", "$\"", "$${", "$$("]
         .iter()
         .any(|form| joined.contains(form))
+        || (joined.contains(['\'', '"']) && (joined.contains("((") || joined.contains("$[")))
 }
 
 /// Runs the scan `f` of `command` under bash's, zsh's and dash's readings and then the plain one, until one finds

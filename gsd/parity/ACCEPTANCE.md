@@ -292,6 +292,11 @@ Not verified:
   variants". Upstream answers such a word as a read of the word itself (`paramVariantsMatch`, #6132), so its reason
   names a file no command reads. A `claude` operand whose brace list expands past 64 words is denied the same way,
   as `brace-list-too-complex` (`secrets/debugger.rs`), where upstream counts it as a debugger launch (#6439).
+- `[zsh-arithmetic-in-span]` Under zsh's reading the secret guard takes `$[ … ]`, and a `$(( … ))` holding a quote, as
+  arithmetic inside a `$( )` span's body too (`secrets/spans.rs`, `paren_close`; `secrets/zsh_math.rs`), as zsh 5.9
+  lexes it: `true || echo $( echo $[ ' ] ); cat .env; ' ]'` and `true || echo $( echo $(( ' )) ); cat .env; ' ))'`
+  are denied. Upstream reads arithmetic only where a span opens (`zshMathEnd` from `findParenClose`'s first
+  character, #5255), so inside the body the quote hides the read and it allows them.
 
 ## Needs a change outside `gsd/`
 

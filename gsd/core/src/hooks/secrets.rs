@@ -10,7 +10,7 @@
 //! #6114 and #6433 (what find, xargs and watch run: `rereaders`), #6182 (what cat and tee print into a shell, and
 //! the names fed to xargs: `feeds`), #5825 (the `@file` fields of gh and httpie: `feeds`), #6136 (a script nested
 //! past three levels is denied: `rereaders`) and #5514 (the command an `env -S` string splits into: `env_split`) and #5255 (a `$'…'` word read as bash,
-//! zsh and dash read it: `ansi_c`).
+//! zsh and dash read it: `ansi_c`; zsh's arithmetic, where a quote is not one: `zsh_math`).
 
 mod ansi_c;
 mod debugger;
@@ -24,8 +24,10 @@ mod params;
 mod rereaders;
 mod scan;
 mod shell;
+mod spans;
 #[cfg(test)]
 mod tests;
+mod zsh_math;
 
 use specforge_extension_sdk::prelude::*;
 
@@ -68,6 +70,12 @@ fn deny(code: &str, tool: &str, target: &str) -> HookOutput {
              without the defaults, or split the command.",
             params::MAX_PARAM_VARIANTS,
             params::MAX_PARAM_LEVELS
+        ),
+        "command-too-complex" if target == "arithmetic" => format!(
+            "Secret read guard (gsd.secret_read_guard): this Bash command holds zsh arithmetic openers ($[, $(( or \
+             (( beside a quote) that take more than {} characters to read and is denied rather than read, because \
+             what it runs cannot be checked for secret-file reads. Close each opener, or split the command.",
+            zsh_math::MAX_MATH_STEPS
         ),
         "command-too-complex" => format!(
             "Secret read guard (gsd.secret_read_guard): this Bash command takes more than {} tokens to read \
@@ -175,6 +183,9 @@ pub(super) fn secret_read_guard(f: &Facts) -> HookOutput {
                 Some(shell::Stop::Complex) => return deny("command-too-complex", tool, ""),
                 Some(shell::Stop::Variants) => {
                     return deny("command-too-complex", tool, "variants");
+                }
+                Some(shell::Stop::Arithmetic) => {
+                    return deny("command-too-complex", tool, "arithmetic");
                 }
                 None => {}
             }

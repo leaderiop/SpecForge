@@ -90,6 +90,67 @@ cat .env",
     );
 }
 
+/// zsh takes `$[ … ]`, and a `$(( … ))` or `(( … ))` ending in `))`, as arithmetic, where a quote is not a quote
+/// (gsd-core v1.24.0 #5255, `zshMathEnd`); zsh 5.9 runs the read in every deny row. The `true ||` rows keep zsh from
+/// evaluating the arithmetic, whose error would stop the line.
+#[test]
+fn a_quote_in_zsh_arithmetic_hides_no_read() {
+    let rows = [
+        // upstream's three rows
+        (r#"x$(($"));cat .env"#, "read .env"),
+        ("((x' ));cat .env;''", "read .env"),
+        ("echo ${x+$[ } ' ]}; cat $'.env' #'", "read .env"),
+        // `$[ … ]` after any run of `$`; inside double quotes only after an odd run (`"$$"` is the PID there)
+        (r#"echo "$[ " ]"; cat .env"#, "read .env"),
+        (r#"echo "$$$[ " ]"; cat .env"#, "read .env"),
+        (r#"true || echo "$$[ " ]; cat .env; " ]""#, "read .env"),
+        ("true || echo $[ ' ]; cat .env", "read .env"),
+        ("true || echo $$[ ' ]; cat .env", "read .env"),
+        ("true || echo ${x:-$[ ' ]}; cat .env", "read .env"),
+        (r#"echo ${x:-"$[ " ]"}; cat .env"#, "read .env"),
+        ("true || echo $(( $[ ' ] )); cat .env", "read .env"),
+        ("true || echo $$(( ' )); cat .env", "read .env"),
+        ("false && ((x' ));cat .env;''", "read .env"),
+        // inside a `$( )` too, which zsh lexes as it lexes the line
+        (r#"echo "$( echo "$[ " ]" )"; cat .env"#, "read .env"),
+        ("true || echo $( echo $[ ' ] ); cat .env; ' ]'", "read .env"),
+        (
+            "true || echo $( echo $(( ' )) ); cat .env; ' ))'",
+            "read .env",
+        ),
+        // the spawn check reads the same way
+        (r#"x$(($"));claude --agent gsd-debugger -p x"#, "spawn"),
+        // benign
+        ("echo $[ 1 + 2 ]", "allow"),
+        ("(( x = 2 )); echo ok", "allow"),
+        (r#"echo $(( "1" ))"#, "allow"),
+        (r#"echo "$[ " ]""#, "allow"),
+        ("echo $(( 1 )) '.env'", "allow"),
+    ];
+    let missed = misses(&rows);
+    assert!(
+        missed.is_empty(),
+        "{} of {}: {missed:#?}",
+        missed.len(),
+        rows.len()
+    );
+}
+
+/// An arithmetic opener that never closes is read to the end once per opener: the reading charges what it reads, and
+/// past the budget the command is denied as too complex rather than read for minutes.
+#[test]
+fn unclosed_zsh_arithmetic_is_read_within_a_budget() {
+    let command = format!("{}'", "$[".repeat(400_000));
+    let started = std::time::Instant::now();
+    let got = said(&command);
+    assert!(got.contains("zsh arithmetic openers"), "{got}");
+    assert!(
+        started.elapsed() < std::time::Duration::from_secs(20),
+        "{:?}",
+        started.elapsed()
+    );
+}
+
 #[test]
 fn the_debugger_named_in_ansi_c_quoting_is_a_spawn() {
     let rows = [
