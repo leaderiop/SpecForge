@@ -7,6 +7,7 @@
 
 use super::v1_24::bash;
 use super::*;
+use crate::hooks::secrets::ansi_c::{Shell, decode};
 
 /// What the guard says of `command`: `read <file>`, `spawn`, `unterminated`, `undecodable`, `allow`, or the reason of
 /// another denial.
@@ -167,5 +168,41 @@ fn the_debugger_named_in_ansi_c_quoting_is_a_spawn() {
         "{} of {}: {missed:#?}",
         missed.len(),
         rows.len()
+    );
+}
+
+/// gsd-core v1.24.0's `tests/fixtures/ansi-c-decode-oracle.json` (#5255): 1200 `$'…'` spans, each with the bytes GNU
+/// bash 5.2 and zsh 5.9 gave a child process for it (cut at the first NUL, as an argument is), or null where the shell
+/// refused the line. Both decoders give those bytes for every row.
+#[test]
+fn the_decoders_match_the_shells_on_upstreams_oracle() {
+    let oracle: serde_json::Value = serde_json::from_str(include_str!(gsd_kit::snapshot!(
+        "tests/fixtures/ansi-c-decode-oracle.json"
+    )))
+    .expect("the oracle is JSON");
+    let rows = oracle["cases"].as_array().expect("the oracle's cases");
+    assert_eq!(rows.len(), 1200, "rows in the oracle");
+    let hex = |bytes: Vec<u8>| {
+        let cut = bytes.iter().position(|&b| b == 0).unwrap_or(bytes.len());
+        bytes[..cut]
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect::<String>()
+    };
+    let mut wrong = Vec::new();
+    for row in rows {
+        let raw = row[0].as_str().expect("a raw span");
+        for (shell, name, want) in [(Shell::Bash, "bash", &row[1]), (Shell::Zsh, "zsh", &row[2])] {
+            let got = decode(raw, shell).map(hex);
+            if got.as_deref() != want.as_str() {
+                wrong.push(format!("{name} $'{raw}': {got:?}, the shell gave {want}"));
+            }
+        }
+    }
+    assert!(
+        wrong.is_empty(),
+        "{} of 2400 differ:\n{}",
+        wrong.len(),
+        wrong.join("\n")
     );
 }
