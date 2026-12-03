@@ -145,6 +145,71 @@ fn find_exec_xargs_and_watch_run_their_command() {
     assert!(differ.is_empty(), "{}", differ.join("\n"));
 }
 
+/// A shell reads its options as its manual says, wherever the script follows them: a `c` anywhere in a `-` or `+`
+/// cluster, `o`/`O` taking the next word, options after `-c`, up to `--` or `-`; the script is the first word after
+/// them. su's and fish's `--command`, fish's `-C`, flock's `FILE -c CMD` (its `$SHELL -c`) and chroot's valued long
+/// options hide none either. Each shell row printed the file under bash 5.3, zsh 5.9, dash and ksh93 in a scratch
+/// directory; the flock, su and fish rows follow util-linux's and fish's sources (none runs on the oracle host).
+#[test]
+fn a_shells_option_grammar_finds_its_script() {
+    let mut rows: Vec<(&str, &str)> = [
+        "bash -ce 'cat .env'",
+        "bash -cx 'cat .env'",
+        "bash -cl 'cat .env'",
+        "zsh -cf 'cat .env'",
+        "bash -c -- 'cat .env'",
+        "bash -c -e 'cat .env'",
+        "zsh -c -- 'cat .env'",
+        "dash -c -- 'cat .env'",
+        "sh -c -- 'cat .env'",
+        "ksh -c -- 'cat .env'",
+        "ksh -cx 'cat .env'",
+        "bash -c -o errexit 'cat .env'",
+        "bash -co errexit 'cat .env'",
+        "bash -c +o errexit 'cat .env'",
+        "bash -c -O extglob 'cat .env'",
+        "bash -cO extglob 'cat .env'",
+        "bash +c 'cat .env'",
+        "bash -c - 'cat .env'",
+        "zsh -c - 'cat .env'",
+        "zsh -c --no-rcs 'cat .env'",
+        "zsh --emulate sh -c 'cat .env'",
+        "tcsh -cf 'cat .env'",
+        "echo x | xargs bash -cl 'cat .env'",
+        "echo x | xargs bash -c -- 'cat .env'",
+        "echo .env | xargs -I{} bash -cl 'cat {}'",
+        "flock /tmp/lk -c 'cat .env'",
+        "flock /tmp/lk --command 'cat .env'",
+        "flock -w 1 /tmp/lk -c 'cat .env'",
+        "chroot --userspec u:g / sh -c 'cat .env'",
+        "chroot --groups g / sh -c 'cat .env'",
+        "su -lc 'cat .env'",
+        "su --command 'cat .env'",
+        "su --command='cat .env'",
+        "su root -c 'cat .env'",
+        "fish --command 'cat .env'",
+        "fish -C 'cat .env'",
+    ]
+    .into_iter()
+    .map(|c| (c, "read .env"))
+    .collect();
+    rows.extend([
+        ("bash -cl 'claude --agent gsd-debugger -p x'", "spawn"),
+        ("zsh -c -- 'claude --agent gsd-debugger -p x'", "spawn"),
+        (
+            "flock /tmp/lk -c 'claude --agent gsd-debugger -p x'",
+            "spawn",
+        ),
+        ("bash -cl 'echo hi'", "allow"),
+        ("bash -c -- 'cat notes.txt'", "allow"),
+        ("flock /tmp/lk -c 'echo hi'", "allow"),
+        ("chroot --userspec u:g / sh -c 'echo hi'", "allow"),
+        ("bash -o errexit script.sh", "allow"),
+    ]);
+    let differ = misses(&rows);
+    assert!(differ.is_empty(), "{}", differ.join("\n"));
+}
+
 #[test]
 fn watch_options_with_a_value_do_not_hide_the_command() {
     let mut rows: Vec<(&str, &str)> = [

@@ -96,11 +96,96 @@ const WATCH_LONG_OPTIONS: [&str; 15] = [
     "version",
 ];
 
-pub(super) fn is_dash_c(text: &str) -> bool {
-    text.len() >= 2
-        && text.starts_with('-')
-        && text.ends_with('c')
-        && text[1..].chars().all(|c| c.is_ascii_alphabetic())
+/// A shell's long options that take the next word as their value: bash's `--rcfile` and `--init-file`, zsh's
+/// `--emulate`, and the ones whose value is a script (`SCRIPT_OPTIONS`).
+const SHELL_LONG_VALUED: [&str; 3] = ["--rcfile", "--init-file", "--emulate"];
+/// The long options whose value a shell runs as its script: su's and fish's `--command`, su's `--session-command`
+/// and fish's `--init-command`.
+const SCRIPT_OPTIONS: [&str; 3] = ["--command", "--session-command", "--init-command"];
+/// The letters of an option cluster that each take the next word as their value, in turn: `o` and `O` (`-o errexit`,
+/// `+O extglob`, `-eo pipefail`) and ksh's `R`.
+const SHELL_VALUE_LETTERS: &str = "oOR";
+
+/// A word of letters after a `-` or a `+`: a shell's option cluster.
+fn cluster(text: &str) -> Option<&str> {
+    let letters = text.strip_prefix(['-', '+'])?;
+    (!letters.is_empty() && letters.chars().all(|c| c.is_ascii_alphabetic())).then_some(letters)
+}
+
+/// A shell's words as bash, sh, dash, zsh and ksh read them (checked on bash 5.3, zsh 5.9, dash and ksh93): option
+/// clusters, a `c` or an `s` anywhere in one (`-lc`, `-cx`, `+c`), each `o`, `O` or `R` letter taking the next word,
+/// and long options, up to `--` or `-` or the first other word.
+pub(super) struct ShellArgs {
+    /// A `c` in a cluster: the first word after the options is the script.
+    pub command: bool,
+    /// An `s` in a cluster: the script is the input, the words after the options its parameters.
+    pub stdin: bool,
+    /// The first word after the options: the script, else the script file.
+    pub operand: Option<usize>,
+}
+
+pub(super) fn shell_args(ops: &[&Token]) -> ShellArgs {
+    let (mut command, mut stdin, mut k) = (false, false, 0);
+    while let Some(word) = ops.get(k) {
+        let text = word.text.as_str();
+        k += 1;
+        if text == "--" || text == "-" {
+            break;
+        }
+        if text.starts_with("--") {
+            k += usize::from(SHELL_LONG_VALUED.contains(&text) || SCRIPT_OPTIONS.contains(&text));
+            continue;
+        }
+        let Some(letters) = cluster(text) else {
+            k -= 1;
+            break;
+        };
+        for c in letters.chars() {
+            command |= c == 'c';
+            stdin |= c == 's';
+            k += usize::from(SHELL_VALUE_LETTERS.contains(c));
+        }
+    }
+    ShellArgs {
+        command,
+        stdin,
+        operand: (k < ops.len()).then_some(k),
+    }
+}
+
+/// The scripts a shell's words can hand it: with a `c` cluster, the first word after the options (`shell_args`); and,
+/// so that no shell's grammar hides one, the word after any word that is or ends a `c` cluster (tcsh's, su's and fish's
+/// `-c` take the next word whatever it is, and upstream reads the word after any `-…c`), the value of a long option
+/// that names a script (`--command X`, `--command=X`) and of fish's `-C`.
+pub(super) fn shell_scripts(ops: &[&Token]) -> Vec<String> {
+    let args = shell_args(ops);
+    let mut found: Vec<&str> = args
+        .operand
+        .filter(|_| args.command)
+        .map(|k| ops[k].text.as_str())
+        .into_iter()
+        .collect();
+    for (k, word) in ops.iter().enumerate() {
+        let text = word.text.as_str();
+        let attached = SCRIPT_OPTIONS
+            .iter()
+            .find_map(|o| text.strip_prefix(o)?.strip_prefix('='));
+        if let Some(script) = attached {
+            found.push(script);
+        } else if SCRIPT_OPTIONS.contains(&text)
+            || text == "-C"
+            || cluster(text).is_some_and(|l| l.contains('c'))
+        {
+            found.extend(ops.get(k + 1).map(|w| w.text.as_str()));
+        }
+    }
+    // each text once: a script scanned twice would spend the scan budget twice
+    let mut seen = std::collections::HashSet::new();
+    found
+        .into_iter()
+        .filter(|s| seen.insert(*s))
+        .map(str::to_string)
+        .collect()
 }
 
 /// What a command runs again.
@@ -122,14 +207,11 @@ pub(super) fn reruns<'a>(cmd: &Command<'a>, launches: usize) -> Vec<Rerun<'a>> {
     let mut runs = if base == "eval" {
         vec![Rerun::Script(joined(ops))]
     } else if SHELL_INTERPRETERS.contains(&base) {
-        match ops.iter().position(|w| is_dash_c(&w.text)) {
-            Some(c) => ops
-                .get(c + 1)
-                .map(|script| Rerun::Script(script.text.clone()))
-                .into_iter()
-                .collect(),
-            None => vec![Rerun::ShellInput(ops.clone())],
+        let mut runs: Vec<Rerun> = shell_scripts(ops).into_iter().map(Rerun::Script).collect();
+        if !shell_args(ops).command {
+            runs.push(Rerun::ShellInput(ops.clone()));
         }
+        runs
     } else {
         match base {
             "xargs" => xargs_sub(ops)

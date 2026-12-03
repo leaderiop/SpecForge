@@ -16,7 +16,7 @@
 
 use super::names::{last_segment, names_secret_operand};
 use super::params;
-use super::rereaders::{SHELL_INTERPRETERS, is_dash_c, xargs_sub};
+use super::rereaders::{SHELL_INTERPRETERS, shell_args, shell_scripts, xargs_sub};
 use super::scan::{
     Command, NON_READING, Segments, find_secret_read, operand_names_secret, operand_secret, resolve,
 };
@@ -206,17 +206,27 @@ fn xargs_shell_scripts(
     words: &[String],
     depth: usize,
 ) -> Option<String> {
-    let c = shell_operands.iter().position(|w| is_dash_c(&w.text))?;
-    let script = shell_operands.get(c + 1).map(|w| w.text.as_str());
+    let scripts = shell_scripts(shell_operands);
+    if scripts.is_empty() && !shell_args(shell_operands).command {
+        return None;
+    }
+    // a `-c` with no script after it runs each word xargs hands on
+    let scripts: Vec<Option<&str>> = if scripts.is_empty() {
+        vec![None]
+    } else {
+        scripts.iter().map(|s| Some(s.as_str())).collect()
+    };
     words.iter().find_map(|w| {
         let word = xargs_unquoted(w);
-        let text = match (script, replace) {
-            (None, _) => word,
-            (Some(s), Some(r)) if s == r => word,
-            (Some(s), Some(r)) if !r.is_empty() && s.contains(r) => s.replace(r, &word),
-            _ => return None,
-        };
-        find_secret_read(&text, depth + 1)
+        scripts.iter().find_map(|&script| {
+            let text = match (script, replace) {
+                (None, _) => word.clone(),
+                (Some(s), Some(r)) if s == r => word.clone(),
+                (Some(s), Some(r)) if !r.is_empty() && s.contains(r) => s.replace(r, &word),
+                _ => return None,
+            };
+            find_secret_read(&text, depth + 1)
+        })
     })
 }
 

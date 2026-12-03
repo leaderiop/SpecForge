@@ -23,7 +23,7 @@ use super::git::{name_only, scan_git_config};
 use super::heredoc;
 use super::names::{last_segment, names_secret_operand};
 use super::params::{self, find_secret_read_with_defaults};
-use super::rereaders::{MAX_NESTING_DEPTH, Rerun, Unread, hold, reruns, too_deep};
+use super::rereaders::{MAX_NESTING_DEPTH, Rerun, Unread, hold, reruns, shell_args, too_deep};
 use super::shell::{Kind, Reading, Token, reading, stopped, tokenize, with_reading};
 
 /// What `resolve` steps over after a wrapper: `short` letters and `long` options that take a separate value word,
@@ -163,6 +163,7 @@ const WRAPPERS: [(&str, Wrapper); 18] = [
     (
         "chroot",
         Wrapper {
+            long: &["--userspec", "--groups"],
             operands: 1,
             ..BARE
         },
@@ -182,7 +183,6 @@ pub(super) const NON_READING: [&str; 16] = [
     "test", "[", "[[", "ls", "stat", "touch", "rm", "chmod", "chown", "mkdir", "basename",
     "dirname", "realpath", "file", "echo", "printf",
 ];
-const SHELL_VALUE_FLAGS: [&str; 6] = ["-o", "-O", "+o", "+O", "--rcfile", "--init-file"];
 /// bash's reserved words that may stand before a simple command where a command starts (`{` is a separator here, and
 /// `time` a wrapper).
 const RESERVED: [&str; 9] = [
@@ -367,6 +367,15 @@ pub(super) fn resolve<'a>(words: &[&'a Token], split: &'a mut Vec<Token>) -> Opt
         program |= !modifier;
         pending.pop();
         skip_wrapper_args(&mut pending, words, split, w);
+        // `flock FILE -c CMD` runs `$SHELL -c CMD` (util-linux): the shell stands before the `-c`
+        if let Some(&top) = pending.last()
+            && base == "flock"
+            && matches!(at(words, split, top).text.as_str(), "-c" | "--command")
+        {
+            let (seg, level) = (at(words, split, top).seg, at(words, split, top).split);
+            split.push(Token::split_word("sh".into(), seg, level));
+            pending.push(At::Split(split.len() - 1));
+        }
     }
     let head = pending.pop()?;
     let split: &'a [Token] = split;
@@ -463,27 +472,8 @@ fn scan_shell_input(
     segs: &Segments,
     depth: usize,
 ) -> Option<String> {
-    let mut m = 0;
-    let mut file = None;
-    while let Some(word) = operands.get(m) {
-        let text = word.text.as_str();
-        if SHELL_VALUE_FLAGS.contains(&text) {
-            m += 2;
-            continue;
-        }
-        if text.len() > 1
-            && text.starts_with('-')
-            && text.contains('s')
-            && text[1..].chars().all(|c| c.is_ascii_alphabetic())
-        {
-            break;
-        }
-        if !text.starts_with('-') {
-            file = Some(word);
-            break;
-        }
-        m += 1;
-    }
+    let args = shell_args(operands);
+    let file = args.operand.filter(|_| !args.stdin).map(|k| operands[k]);
     if let Some(f) = file {
         return f
             .procsub
