@@ -100,14 +100,16 @@ Three run in the gate: `parity_roster` (what exists; a Ported module's file name
 `parity_rules` (every code fires and stays silent; the gate-cutover verdicts) and `parity_scenario` plus the goldens
 (the taskboard twin answers as gsd-tools did). The fourth, `upgrade` (what a newer gsd-core changes), is a procedure,
 not a gate step: `gsd/parity/upgrade.sh <gsd-core-dir> <tag> [<from-tag>]` writes
-`gsd/parity/backlog/<tag>.md`. `backlog/v1.19.0.md` holds the 173 changes of 1.19.0 against 1.18.0, none unowned, and
-what became of each; `backlog/v1.24.0.md` holds the 478 changes of 1.24.0 against 1.19.0, none unowned, the port spans
-they touch, and one row per upstream change of the adoption map with where it landed or what it waits for.
+`gsd/parity/backlog/<tag>.md`, one per tracked tag, each against the tag before it. `backlog/v1.24.0.md` holds the 478
+changes of 1.24.0, none unowned; the 604 port spans they touch, each with where it stands after the move (585 wait as
+`resync` for phase 22's re-port, 18 still hold upstream's text, one was re-blessed at the move); and one row per
+upstream change of the release notes from 1.20.0 to 1.24.0 (384), with the commit it landed in or why not. The backlog
+before it holds the 173 changes of its tag and what became of each.
 
 ## Verified and not verified
 
 Verified by tests in the gate: the roster counts above, the install goldens for Claude Code, Codex and Cursor, the
-taskboard goldens (19), the hook cases recorded from the upstream hook files, and the version marker (the install and render goldens hold `VERSION`; the handshake carries the crate's version, `1.1.0`). The taskboard goldens and the security vault goldens (17) are recorded on 1.19.0 (`backlog/v1.19.0.md`, "Re-recorded on 1.19.0"); the secret-read guard's three hook-case recordings are 1.24.0's, and its suites wait in `PENDING_RESYNC` for their re-port; the three injection recordings are 1.18.0's, which 1.19.0 did not change; 1.24.0 changed the scanner and its suites, and the 1.18.0 calls still replay and account against them (`upstream/v1.24.0/SOURCE.md`, r44 T2).
+taskboard goldens (19), the hook cases recorded from the upstream hook files, and the version marker (the install and render goldens hold `VERSION`; the handshake carries the crate's version, `1.1.0`). The taskboard goldens and the security vault goldens (17) are still the recordings the previous backlog lists under "Re-recorded on" (`goldens/taskboard`, `goldens/vault`), made before the move; phase 22 re-records them on 1.24.0. The secret-read guard's three hook-case recordings are 1.24.0's (G3, `backlog/v1.24.0.md`, "Re-recorded on 1.24.0"), and its three suites replay and account with no entry in `PENDING_RESYNC`; the three injection recordings are 1.18.0's; 1.24.0 changed the scanner and its suites, and the 1.18.0 calls still replay and account against them (`upstream/v1.24.0/SOURCE.md`, r44 T2).
 
 Not verified:
 
