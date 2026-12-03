@@ -5,6 +5,7 @@
 //! command-valued `git -c` keys (`alias.x=!…`, `diff.external`), whose value is a script to scan.
 
 use super::names::last_segment;
+use super::programs;
 use super::rereaders::xargs_args;
 use super::scan::find_secret_read;
 use super::shell::Token;
@@ -209,6 +210,10 @@ pub(super) fn name_only(base: &str, operands: &[&Token]) -> Vec<usize> {
         search_operands(spec, operands)
     } else if base == "xargs" {
         xargs_search_operands(operands)
+    } else if base == "sed" || base == "gsed" {
+        programs::sed_operands(operands)
+    } else if matches!(base, "awk" | "gawk" | "mawk" | "nawk") {
+        programs::awk_operands(operands)
     } else if base == "cp" || base == "mv" {
         let mut positional = Vec::new();
         let mut end_of_options = false;
@@ -239,6 +244,13 @@ fn git_pathspecs(operands: &[&Token]) -> Vec<usize> {
         return Vec::new();
     };
     let (flags, requires): (&[&str], Option<&str>) = match operands[sub].text.as_str() {
+        // `git grep`'s pattern, as grep's (its pathspecs and revisions stay reads)
+        "grep" => {
+            return search_operands(&GREP, &operands[sub + 1..])
+                .into_iter()
+                .map(|k| k + sub + 1)
+                .collect();
+        }
         "check-ignore" => (CHECK_IGNORE_FLAGS, None),
         "ls-files" => (LS_FILES_FLAGS, None),
         "rm" => (RM_FLAGS, Some("--cached")),
@@ -271,12 +283,15 @@ struct SearchSpec {
     no_short: &'static str,
     value_short: &'static str,
     pattern_short: &'static str,
+    /// The pattern options whose value is the pattern itself (`-e`), a name; the other pattern options name a file.
+    expr_short: &'static str,
     name_short: &'static str,
     no_long: &'static [&'static str],
     /// Each with the number of words it takes (`jq --arg NAME VALUE` takes two).
     value_long: &'static [(&'static str, usize)],
     optional_long: &'static [&'static str],
     pattern_long: &'static [&'static str],
+    expr_long: &'static [&'static str],
     name_long: &'static [&'static str],
     negated_long: &'static [&'static str],
     /// grep's `-NUM` context count may sit in a short cluster.
@@ -288,6 +303,7 @@ const GREP: SearchSpec = SearchSpec {
     // `-C` is not here: BSD grep takes an optional count, so `grep -C 3 .env` reads `.env` there
     value_short: "mABdD",
     pattern_short: "ef",
+    expr_short: "e",
     name_short: "",
     no_long: &[
         "extended-regexp",
@@ -340,6 +356,7 @@ const GREP: SearchSpec = SearchSpec {
     ],
     optional_long: &["color", "colour"],
     pattern_long: &["regexp", "file"],
+    expr_long: &["regexp"],
     name_long: &["exclude", "exclude-dir"],
     negated_long: &[],
     digits: true,
@@ -349,6 +366,7 @@ const RG: SearchSpec = SearchSpec {
     no_short: "iSsnNlcowxvuUFHIPzabqp0.",
     value_short: "mABCjMrtTEd",
     pattern_short: "ef",
+    expr_short: "e",
     // `-g` selects files unless its glob starts with `!`
     name_short: "g",
     no_long: &[
@@ -411,6 +429,7 @@ const RG: SearchSpec = SearchSpec {
     ],
     optional_long: &["color"],
     pattern_long: &["regexp", "file"],
+    expr_long: &["regexp"],
     name_long: &[],
     negated_long: &["glob", "iglob"],
     digits: false,
@@ -420,6 +439,7 @@ const JQ: SearchSpec = SearchSpec {
     no_short: "nrjascCMSeRhV",
     value_short: "L",
     pattern_short: "f",
+    expr_short: "",
     name_short: "",
     no_long: &[
         "null-input",
@@ -456,6 +476,7 @@ const JQ: SearchSpec = SearchSpec {
     ],
     optional_long: &[],
     pattern_long: &["from-file"],
+    expr_long: &[],
     name_long: &[],
     negated_long: &[],
     digits: false,
@@ -514,6 +535,9 @@ fn search_operands(spec: &SearchSpec, operands: &[&Token]) -> Vec<usize> {
             } else if spec.pattern_long.contains(&name) {
                 pattern_supplied = true;
                 k += usize::from(value.is_none());
+                if spec.expr_long.contains(&name) {
+                    exempt.push(k);
+                }
             } else if let Some((_, words)) = spec.value_long.iter().find(|(o, _)| *o == name) {
                 if value.is_none() {
                     k += words;
@@ -552,6 +576,9 @@ fn search_operands(spec: &SearchSpec, operands: &[&Token]) -> Vec<usize> {
                     }
                 } else if rest.is_empty() {
                     k += 1;
+                }
+                if spec.expr_short.contains(ch) {
+                    exempt.push(k);
                 }
                 break;
             }

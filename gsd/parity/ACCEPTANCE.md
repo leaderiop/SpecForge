@@ -313,6 +313,14 @@ Not verified:
   .{e,}nv`, `{cat,.env}`, `cat < {.env,}` and `grep -if{.env,x} pat f` (`-f .env`) read `.env`. Upstream expands
   braces only for the `claude --agent` scan (#6439), so it allows them. A word past 64 expansions or 256 letter ranges,
   or a command whose expansions pass 4 MiB, is denied as `brace-list-too-complex`.
+- `[program-operands]` The secret guard reads a pattern, script or program that opens no file as a name, as it reads a
+  search pattern (#5884): an `-e`/`--regexp` value of grep and rg, `git grep`'s pattern, a sed script whose commands
+  only edit the text (`s`, `y`, `p`, `d`, branches and the like, under GNU's and BSD's reading of `-i`), and an awk
+  program with no `getline`, `system`, pipe, `ARGV`, `ARGC` or `@` directive (`secrets/git.rs`,
+  `secrets/programs.rs`). So `grep -e '\.env' f`, `git grep '\.env'`, `awk '/\.env/' f` and
+  `sed -i '' 's/\.env/.env.local/' f` are allowed; upstream judges each such word as a path and denies them. Run on a
+  scratch directory holding a fake `.env`, none of them reads it. A script or program that can open a file
+  (`sed '1r ./.env'`, an awk `getline`), a `-f` script file and every file operand stay judged as before.
 - `[zsh-arithmetic-in-span]` Under zsh's reading the secret guard takes `$[ … ]`, and a `$(( … ))` holding a quote, as
   arithmetic inside a `$( )` span's body too (`secrets/spans.rs`, `paren_close`; `secrets/zsh_math.rs`), as zsh 5.9
   lexes it: `true || echo $( echo $[ ' ] ); cat .env; ' ]'` and `true || echo $( echo $(( ' )) ); cat .env; ' ))'`

@@ -86,3 +86,67 @@ fn a_backslash_splits_a_path_unless_the_word_is_a_regex() {
         assert_eq!(read(command), None, "{command}");
     }
 }
+
+/// An `-e`/`--regexp` pattern, `git grep`'s pattern, a sed script and an awk program are names when they open no file
+/// (`[program-operands]`): `sed 's/\.env/x/' f` reads `f` only. A script that can open one (`sed r`, `R`, `e`, the
+/// `e` flag; awk's `getline`, `system`, a pipe, `ARGV`), a `-f` script file and every file operand stay reads.
+#[test]
+fn a_pattern_script_or_program_that_opens_no_file_is_a_name() {
+    let allowed = [
+        r"grep -e '\.env' -e x README.md",
+        r"grep --regexp='\.env' README.md",
+        r"grep --regexp '\.env' README.md",
+        "grep -e .env README.md",
+        "grep -ie.env README.md",
+        r"rg -e '\.env' src",
+        r"git grep -n '\.env'",
+        "git grep .env",
+        "git -C . grep -e .env -- '*.md'",
+        r"git --no-pager grep -i '\.env' src",
+        r"awk '/\.env/' README.md",
+        "awk '/.env/' README.md",
+        r"awk -F: '/\.env/ {print $1}' README.md",
+        "awk -v x=1 '/.env/' README.md",
+        "/usr/bin/awk -- '/.env/' README.md",
+        r"sed -i '' 's/\.env/.env.local/' README.md",
+        r"sed -i 's/\.env/.env.local/' README.md",
+        r"sed -i.bak 's/\.env/.env.local/' README.md",
+        r"sed -n '/\.env/p' README.md",
+        r"sed -e 's/\.env/x/' -e 's/a/b/' README.md",
+        r"sed --expression='s/\.env/x/' README.md",
+        r"sed -E 's/\.env$/x/' README.md",
+        r"sed 'y/abc/xyz/;/\.env/d' README.md",
+        r"sed -n '/\.env/{p;q}' README.md",
+        r"sed '1,/\.env/!d' README.md",
+    ];
+    let wrongly: Vec<_> = allowed
+        .iter()
+        .filter_map(|c| read(c).map(|why| format!("{c}: {why}")))
+        .collect();
+    assert!(wrongly.is_empty(), "denied: {wrongly:#?}");
+    let denied = [
+        "grep -e x .env",
+        "grep --regexp=x -- .env",
+        "git grep x -- .env",
+        "git grep -f .env",
+        "git grep -e x .env",
+        "awk -f .env README.md",
+        "awk '/x/' .env",
+        "awk 1 .env",
+        r#"awk 'BEGIN{getline<"x"}/.env/' README.md"#,
+        "awk '/x/' -v y=1 .env",
+        "sed -f .env README.md",
+        "sed --file=.env README.md",
+        "sed 's/a/b/' .env",
+        "sed -i '' 's/a/b/' .env",
+        "sed -e 's/a/b/' .env",
+        "sed '1r/.env' README.md",
+        "sed '1r./.env' README.md",
+        "sed 's/x/y/e;/.env/' README.md",
+        "sed '/x/p' -e 's/a/b/' .env",
+        "sed -l 5 '/.env/' README.md",
+        "sed -i .env README.md",
+    ];
+    let missed: Vec<_> = denied.iter().filter(|c| read(c).is_none()).collect();
+    assert!(missed.is_empty(), "allowed: {missed:#?}");
+}

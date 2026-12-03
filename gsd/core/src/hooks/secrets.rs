@@ -26,6 +26,7 @@ mod names;
 mod param_reader;
 mod params;
 mod printf;
+mod programs;
 mod rereaders;
 mod scan;
 mod shell;
