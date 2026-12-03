@@ -484,11 +484,10 @@ fn scan_shell_input(
         .map(|k| operands[k])
         .filter(|f| !feeds::is_stdin_path(&f.text));
     if let Some(f) = file {
-        return f
-            .procsub
-            .as_deref()
-            .and_then(feeds::procsub_printed)
-            .and_then(|src| find_secret_read_with_defaults(&src, depth + 1));
+        let texts = f.procsub.as_deref().and_then(feeds::procsub_printed);
+        return texts?
+            .iter()
+            .find_map(|src| find_secret_read_with_defaults(src, depth + 1));
     }
     scan_input(input, s, segs, depth)
 }
@@ -506,7 +505,10 @@ fn scan_input(input: Input, s: usize, segs: &Segments, depth: usize) -> Option<S
             return Some(hit);
         }
     }
-    feeds::piped_text(s, segs).and_then(|src| find_secret_read_with_defaults(&src, depth + 1))
+    let texts = feeds::piped_text(s, segs)?;
+    texts
+        .iter()
+        .find_map(|src| find_secret_read_with_defaults(src, depth + 1))
 }
 
 /// The first secret file `command` reads, as it is written: under each reading of its dollar-quoting when it holds
@@ -585,9 +587,9 @@ fn scan_command(command: &str, depth: usize) -> Option<String> {
                     .and_then(feeds::procsub_printed);
                 if t.text.ends_with("<<<") {
                     here_strings.push(target.text.clone());
-                } else if let Some(text) = fed {
+                } else if let Some(texts) = fed {
                     // a `<` from a process substitution feeds stdin what it prints, as a here-string does
-                    here_strings.push(text);
+                    here_strings.extend(texts);
                 } else if t.read && names_secret_operand(&target.text) {
                     return Some(target.text.clone());
                 } else if t.read && params::matching(&target.text, names_secret_operand).is_some() {
@@ -705,8 +707,10 @@ fn judge_command(
                     return Some(hit);
                 }
             } else if let Some(inner) = &w.procsub {
-                if let Some(src) = feeds::procsub_printed(inner)
-                    && let Some(hit) = find_secret_read_with_defaults(&src, depth + 1)
+                if let Some(texts) = feeds::procsub_printed(inner)
+                    && let Some(hit) = texts
+                        .iter()
+                        .find_map(|src| find_secret_read_with_defaults(src, depth + 1))
                 {
                     return Some(hit);
                 }

@@ -24,6 +24,7 @@ mod heredoc;
 mod names;
 mod param_reader;
 mod params;
+mod printf;
 mod rereaders;
 mod scan;
 mod shell;

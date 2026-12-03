@@ -5,7 +5,7 @@
 //! command-valued `git -c` keys (`alias.x=!…`, `diff.external`), whose value is a script to scan.
 
 use super::names::last_segment;
-use super::rereaders::xargs_sub;
+use super::rereaders::xargs_args;
 use super::scan::find_secret_read;
 use super::shell::Token;
 
@@ -572,7 +572,7 @@ fn search_operands(spec: &SearchSpec, operands: &[&Token]) -> Vec<usize> {
 /// appends from its input follow the sub-command's own, so they never turn the pattern into a file, whereas
 /// `xargs cp src .env` would make `.env` a source.
 fn xargs_search_operands(operands: &[&Token]) -> Vec<usize> {
-    let Some(sub) = xargs_sub(operands).0 else {
+    let Some(sub) = xargs_args(operands).sub else {
         return Vec::new();
     };
     let Some(spec) = search_spec(&last_segment(&operands[sub].text).to_lowercase()) else {

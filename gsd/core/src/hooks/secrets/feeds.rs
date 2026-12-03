@@ -16,7 +16,8 @@
 
 use super::names::{last_segment, names_secret_operand};
 use super::params;
-use super::rereaders::{SHELL_INTERPRETERS, shell_args, shell_scripts, xargs_sub};
+use super::printf;
+use super::rereaders::{SHELL_INTERPRETERS, shell_args, shell_scripts, xargs_args};
 use super::scan::{
     Command, NON_READING, Segments, find_secret_read, operand_names_secret, operand_secret, resolve,
 };
@@ -30,15 +31,15 @@ pub(super) struct Input<'a> {
 }
 
 impl Input<'_> {
-    /// The text the feeds hand stdin, bodies then strings joined by a newline, or none when nothing is fed.
-    fn text(self) -> Option<String> {
-        let parts: Vec<&str> = self
+    /// The texts the feeds hand stdin, each on its own (the shell feeds the last), or none when nothing is fed.
+    fn texts(self) -> Option<Vec<String>> {
+        let parts: Vec<String> = self
             .heredocs
             .iter()
-            .map(|h| h.text.as_str())
-            .chain(self.here_strings.iter().map(String::as_str))
+            .map(|h| h.text.clone())
+            .chain(self.here_strings.iter().cloned())
             .collect();
-        (!parts.is_empty()).then(|| parts.join("\n"))
+        (!parts.is_empty()).then_some(parts)
     }
 }
 
@@ -74,7 +75,7 @@ pub(super) fn is_stdin_path(path: &str) -> bool {
 
 /// What a bare `cat` prints: its stdin, fed by a heredoc or here-string, unless a file operand other than `-` (or a
 /// name of stdin) means it reads no stdin.
-fn cat_printed(cmd: &Command, input: Input) -> Option<String> {
+fn cat_printed(cmd: &Command, input: Input) -> Option<Vec<String>> {
     let stdin = |w: &&Token| w.text == "-" || is_stdin_path(&w.text);
     let mut named = cmd
         .operands
@@ -85,25 +86,20 @@ fn cat_printed(cmd: &Command, input: Input) -> Option<String> {
     if named.peek().is_some() && !named.any(|w| stdin(&w)) {
         return None;
     }
-    input.text()
+    input.texts()
 }
 
-/// The text `words` print, which a shell may read from a pipe or a process substitution: echo's and printf's
-/// operands, and what a bare `cat` or a `tee` prints from the heredoc or here-string fed to it. Any other source
-/// (`cat gen.sh`, `curl …`) is not knowable.
-pub(super) fn printed(words: &[&Token], input: Input) -> Option<String> {
+/// The texts `words` print, which a shell or xargs may read from a pipe or a process substitution: what echo and
+/// printf print (one text per shell that prints it differently, `printf`), and what a bare `cat` or a `tee` prints
+/// from the heredoc or here-string fed to it. Any other source (`cat gen.sh`, `curl …`) is not knowable.
+pub(super) fn printed(words: &[&Token], input: Input) -> Option<Vec<String>> {
     let mut split = Vec::new();
     let cmd = resolve(words, &mut split)?;
-    let join = |ops: &[&Token]| {
-        ops.iter()
-            .map(|w| w.text.as_str())
-            .collect::<Vec<_>>()
-            .join(" ")
-    };
+    let ops: Vec<&str> = cmd.operands.iter().map(|w| w.text.as_str()).collect();
     match cmd.base.as_str() {
         "cat" => cat_printed(&cmd, input),
         // tee prints its stdin; the files it names are outputs
-        "tee" => input.text(),
+        "tee" => input.texts(),
         "echo" => {
             let skip = cmd
                 .operands
@@ -114,15 +110,15 @@ pub(super) fn printed(words: &[&Token], input: Input) -> Option<String> {
                         && w.text[1..].chars().all(|c| "neE".contains(c))
                 })
                 .count();
-            Some(join(&cmd.operands[skip..]))
+            Some(printf::echo(&ops[skip..]))
         }
-        "printf" => Some(join(&cmd.operands)),
+        "printf" => printf::printf(&ops),
         _ => None,
     }
 }
 
 /// What the first command of a process substitution (`<(…)`) prints, with the heredocs and here-strings it opens.
-pub(super) fn procsub_printed(inner: &str) -> Option<String> {
+pub(super) fn procsub_printed(inner: &str) -> Option<Vec<String>> {
     let (tokens, _) = tokenize(inner);
     let first: Vec<&Token> = tokens
         .iter()
@@ -143,9 +139,9 @@ pub(super) fn procsub_printed(inner: &str) -> Option<String> {
     printed(&command_words(&first), input)
 }
 
-/// The text piped into segment `s`, when it is knowable: what the nearest segment before the pipe prints, read
+/// The texts piped into segment `s`, when they are knowable: what the nearest segment before the pipe prints, read
 /// through a `tee` or a bare `cat` that only passes on the text piped into it. Each step goes to an earlier segment.
-pub(super) fn piped_text(s: usize, segs: &Segments) -> Option<String> {
+pub(super) fn piped_text(s: usize, segs: &Segments) -> Option<Vec<String>> {
     let mut seg = s;
     loop {
         let (op, prev) = segs.preceding(seg);
@@ -165,7 +161,7 @@ pub(super) fn piped_text(s: usize, segs: &Segments) -> Option<String> {
         }
         let mut split = Vec::new();
         let cmd = resolve(&words, &mut split)?;
-        let passes_on = input.text().is_none()
+        let passes_on = input.texts().is_none()
             && (cmd.base == "tee"
                 || cmd.base == "cat"
                     && cmd
@@ -184,29 +180,22 @@ fn xargs_unquoted(text: &str) -> String {
     text.chars().filter(|c| !"\"'\\".contains(*c)).collect()
 }
 
-/// xargs's replace string among its options before the sub-command at `sub`: `-I STR`, `-ISTR`, `-i[STR]`,
-/// `--replace[=STR]` (`{}` by default), or none.
-fn xargs_replace_str(operands: &[&Token], sub: usize) -> Option<String> {
-    for (i, word) in operands[..sub].iter().enumerate() {
-        let t = word.text.as_str();
-        if t == "-I" {
-            return operands.get(i + 1).map(|v| v.text.clone());
+/// The words xargs reads from `text`: split at blanks, at NULs (`-0`) and at the `-d` delimiter, and each whole line
+/// too, which `-I`, `-L` and `-d` hand on as one word. The delimiter's escapes are printf's (`-d '\n'`, `-d '\x2c'`).
+fn xargs_words(text: &str, delimiter: Option<&str>) -> Vec<String> {
+    let delimiter = delimiter.and_then(|d| {
+        let decoded = printf::printf(&["%b", d])?.into_iter().next()?;
+        decoded.chars().next()
+    });
+    let mut words = Vec::new();
+    for line in text.split(|c| c == '\n' || c == '\0' || Some(c) == delimiter) {
+        let fields = params::split_outside(line);
+        if fields.len() > 1 {
+            words.push(line.trim().to_string());
         }
-        if t == "-i" || t == "--replace" {
-            return Some("{}".into());
-        }
-        if let Some(r) = t.strip_prefix("--replace=") {
-            return Some(if r.is_empty() { "{}" } else { r }.into());
-        }
-        if let Some(r) = t
-            .strip_prefix("-I")
-            .or_else(|| t.strip_prefix("-i"))
-            .filter(|r| !r.is_empty())
-        {
-            return Some(r.into());
-        }
+        words.extend(fields);
     }
-    None
+    words
 }
 
 /// `… | xargs [-I STR] SHELL -c [SCRIPT]`: each word xargs reads, as it hands it on, is the script (no script, or
@@ -252,9 +241,10 @@ pub(super) fn xargs_input(
     segs: &Segments,
     depth: usize,
 ) -> Option<String> {
-    let (sub, arg_file) = xargs_sub(operands);
-    let sub = sub?;
-    if arg_file || NON_READING.contains(&last_segment(&operands[sub].text).to_lowercase().as_str())
+    let args = xargs_args(operands);
+    let sub = args.sub?;
+    if args.arg_file
+        || NON_READING.contains(&last_segment(&operands[sub].text).to_lowercase().as_str())
     {
         return None;
     }
@@ -263,7 +253,7 @@ pub(super) fn xargs_input(
     let shell = started
         .as_ref()
         .filter(|c| SHELL_INTERPRETERS.contains(&c.base.as_str()));
-    let replace = xargs_replace_str(operands, sub);
+    let replace = args.replace;
     let judge = |words: &[String]| {
         shell
             .and_then(|sh| xargs_shell_scripts(&sh.operands, replace.as_deref(), words, depth))
@@ -277,12 +267,13 @@ pub(super) fn xargs_input(
                     .cloned()
             })
     };
+    let words = |text: &str| xargs_words(text, args.delimiter.as_deref());
     let fed: Vec<String> = input
         .here_strings
         .iter()
         .map(String::as_str)
         .chain(input.heredocs.iter().map(|h| h.text.as_str()))
-        .flat_map(params::split_outside)
+        .flat_map(words)
         .collect();
     if let Some(hit) = judge(&fed) {
         return Some(hit);
@@ -290,6 +281,10 @@ pub(super) fn xargs_input(
     let (op, prev) = segs.preceding(s);
     if !matches!(op, Some("|" | "|&")) {
         return None;
+    }
+    // what is piped in, when it is knowable, else the names the command before the pipe is given (`find … | xargs`)
+    if let Some(texts) = piped_text(s, segs) {
+        return texts.iter().find_map(|t| judge(&words(t)));
     }
     let piped_words = segs.words_of(prev?);
     let mut piped_split = Vec::new();

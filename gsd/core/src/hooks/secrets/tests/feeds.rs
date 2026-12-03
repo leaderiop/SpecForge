@@ -162,6 +162,100 @@ fn a_here_string_fed_to_xargs_is_its_input() {
     assert!(differ.is_empty(), "{}", differ.join("\n"));
 }
 
+/// What is piped into xargs is the text the command before it prints, as printf formats it and echo prints it, read
+/// through a `cat` or `tee` that passes it on, and split as xargs splits it; xargs's options are read as BSD and GNU
+/// xargs read them. Each read row printed a fake `.env` under bash 5.3, zsh 5.9, dash and ksh93 with macOS xargs in a
+/// scratch directory, under at least the shell whose printer the row names (an escape row under the shells that decode
+/// it), but the GNU-only rows (`-i`, `-l`, `-d`, the long options), which follow GNU findutils' option table.
+#[test]
+fn the_names_piped_into_xargs_are_the_text_it_reads() {
+    let mut rows: Vec<(&str, &str)> = [
+        "printf '.env\\n' | xargs cat",
+        "printf '.e%s\\n' nv | xargs cat",
+        "printf '.en\\x76' | xargs cat",
+        "printf '%.4s\\n' .envx | xargs cat",
+        "printf '%5s' .env | xargs cat",
+        "printf '%s' .e nv | xargs cat",
+        "printf '%c%c%c%c' . e n v | xargs cat",
+        "printf '.%xnv' 14 | xargs cat",
+        "printf '.%cnv' env | xargs cat",
+        "printf '%b' '.en\\0166' | xargs cat",
+        "printf '%b' '.env\\cfoo' | xargs cat",
+        "printf '.env\\cfoo' | xargs cat",
+        "printf -- '.env' | xargs cat",
+        "printf '.e\\156v' | xargs cat",
+        // the escapes one printer decodes and another keeps: dash's printf keeps `\x27` (no quote), and macOS's
+        // /bin/echo, dash's and zsh's echo stop at `\c`
+        "/bin/echo '.env\\c' | xargs cat",
+        "echo '.env\\c' | xargs cat",
+        "printf '\\x27; cat .env' | sh",
+        "printf '.env\\0' | xargs -0 cat",
+        "printf 'x\\0.env\\0' | xargs -0 cat",
+        "echo '.env x' | xargs cat",
+        "echo '.en\\0166' | xargs cat",
+        "echo '.en\\x76' | xargs cat",
+        "echo -e '.en\\x76' | xargs cat",
+        // a `cat` or `tee` passes the text piped into it on
+        "echo .env | cat | xargs cat",
+        "echo .env | tee /dev/null | xargs cat",
+        "cat <<EOF | xargs cat\n.env\nEOF",
+        // a shell reads printf's text, as xargs does
+        "printf 'cat .e%s' nv | bash",
+        "printf 'cat .env\\n' | sh",
+        // BSD's -J, -R and -S take a value, as a cluster's last value letter takes the next word
+        "echo x | xargs -J % sh -c 'cat .env'",
+        "echo x | xargs -R 1 -I % sh -c 'cat .env'",
+        "echo x | xargs -S 255 -I % sh -c 'cat .env'",
+        "echo '\"cat .env\"' | xargs -J % sh -c %",
+        "echo x | xargs -tn 1 sh -c 'cat .env'",
+        "echo x | xargs -n1 -- sh -c 'cat .env'",
+        // GNU's -i, -l and -e take only an attached value; its long options take the next word, by any prefix
+        "echo x | xargs -i sh -c 'cat .env'",
+        "echo x | xargs -l sh -c 'cat .env'",
+        "echo x | xargs --max-args 1 sh -c 'cat .env'",
+        "echo x | xargs --max-procs 2 sh -c 'cat .env'",
+        "echo x | xargs --max-a 1 sh -c 'cat .env'",
+        "echo x | xargs --process-slot-var V sh -c 'cat .env'",
+        "printf 'a,.env' | xargs -d, cat",
+        "printf 'a,.env' | xargs --delimiter , cat",
+    ]
+    .into_iter()
+    .map(|c| (c, "read .env"))
+    .collect();
+    // the denial names the word as xargs reads it, before it removes the backslashes
+    rows.extend([
+        ("printf '.%Xnv' 14 | xargs cat", "read .Env"),
+        ("printf '.\\env\\n' | xargs cat", "read .\\env"),
+        ("/usr/bin/printf '.\\env' | xargs cat", "read .\\env"),
+    ]);
+    rows.extend(
+        [
+            "printf 'notes\\n' | xargs cat",
+            "printf '.env.example\\n' | xargs cat",
+            "printf '.%x%c' 14 nv | xargs cat",
+            "echo '.e nv' | xargs cat",
+            "echo x | xargs -J % sh -c 'echo %'",
+            "echo x | xargs -i sh -c 'echo {}'",
+            "echo .env | cat notes | xargs cat",
+            "printf -v x .env | xargs cat",
+            "printf '%s\\n' notes.md README.md | xargs cat",
+            "echo x | xargs --max-args 1 sh -c 'echo hi'",
+        ]
+        .map(|c| (c, "allow")),
+    );
+    let differ = misses(&rows);
+    assert!(differ.is_empty(), "{}", differ.join("\n"));
+    // a format reused past 2 MiB of text is not read in part: the command is too complex
+    let big = format!(
+        "printf '{}%s' {}| xargs cat",
+        "a".repeat(100_000),
+        "x ".repeat(100)
+    );
+    assert!(said(&big).contains("tokens to read"), "{}", said(&big));
+    let many = format!("printf '%s\\n' {}.env | xargs cat", "a ".repeat(50_000));
+    assert_eq!(said(&many), "read .env");
+}
+
 #[test]
 fn a_gh_or_httpie_file_field_reads_its_file() {
     // the reason names the word upstream names: the `-F`/`--field` word, or the httpie item

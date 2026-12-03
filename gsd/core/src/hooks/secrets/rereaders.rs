@@ -71,8 +71,33 @@ pub(super) fn held<T>(f: impl FnOnce() -> T) -> (T, Option<Unread>) {
 pub(super) const SHELL_INTERPRETERS: [&str; 10] = [
     "bash", "sh", "zsh", "dash", "ksh", "su", "ash", "fish", "csh", "tcsh",
 ];
-/// xargs's options that take a separate value word (`--opt=value` is one word); `-a` also replaces its input.
-const XARGS_VALUE_FLAGS: [&str; 10] = ["-n", "-I", "-i", "-L", "-l", "-P", "-s", "-d", "-E", "-a"];
+/// xargs's option letters that take a value, the rest of the word or else the next word: GNU's and BSD's (`-J`, `-R`,
+/// `-S` are BSD's, `-a`, `-d` GNU's).
+const XARGS_VALUE_LETTERS: &str = "aEIJLnPRSsd";
+/// GNU xargs's option letters whose value is optional: only the rest of the word (`-i` alone takes none).
+const XARGS_OPTIONAL_LETTERS: &str = "eil";
+/// GNU xargs's long options, each with whether it takes a value (the next word, or after `=`); the others take one
+/// only after `=`. getopt_long takes any unambiguous prefix (`--max-a 1`).
+const XARGS_LONG: [(&str, bool); 18] = [
+    ("arg-file", true),
+    ("delimiter", true),
+    ("max-args", true),
+    ("max-chars", true),
+    ("max-procs", true),
+    ("process-slot-var", true),
+    ("eof", false),
+    ("replace", false),
+    ("max-lines", false),
+    ("null", false),
+    ("open-tty", false),
+    ("interactive", false),
+    ("no-run-if-empty", false),
+    ("verbose", false),
+    ("show-limits", false),
+    ("exit", false),
+    ("version", false),
+    ("help", false),
+];
 /// find's actions that run a command, up to a `;` or `+` word.
 const FIND_ACTIONS: [&str; 4] = ["-exec", "-execdir", "-ok", "-okdir"];
 /// procps-ng watch's short options that take a separate value word (`-n 5`; `-n5` carries it).
@@ -214,8 +239,8 @@ pub(super) fn reruns<'a>(cmd: &Command<'a>, launches: usize) -> Vec<Rerun<'a>> {
         runs
     } else {
         match base {
-            "xargs" => xargs_sub(ops)
-                .0
+            "xargs" => xargs_args(ops)
+                .sub
                 .map(|sub| Rerun::Command(ops[sub..].to_vec()))
                 .into_iter()
                 .collect(),
@@ -246,28 +271,97 @@ fn joined(words: &[&Token]) -> String {
         .join(" ")
 }
 
-/// `(sub, arg_file)`: the index of xargs's sub-command among its operands, and whether `-a`/`--arg-file` replaces its
-/// input: `-a -` names stdin, which it does not replace (`[xargs-arg-file-stdin]`).
-pub(super) fn xargs_sub(operands: &[&Token]) -> (Option<usize>, bool) {
-    let mut arg_file = false;
-    let mut m = 0;
-    while let Some(word) = operands.get(m) {
-        let t = word.text.as_str();
-        if t == "-a" || t == "--arg-file" {
-            arg_file |= operands.get(m + 1).is_none_or(|v| v.text != "-");
-            m += 2;
-        } else if let Some(file) = t.strip_prefix("--arg-file=") {
-            arg_file |= file != "-";
-            m += 1;
-        } else if XARGS_VALUE_FLAGS.contains(&t) {
-            m += 2;
-        } else if t.starts_with('-') {
-            m += 1;
-        } else {
-            return (Some(m), arg_file);
+/// What xargs's options say, read as getopt reads them for GNU and BSD xargs: in a cluster the first letter that
+/// takes a value takes the rest of the word, or else the next word (`-tn 1`), up to `--` or the first other word.
+#[derive(Default)]
+pub(super) struct Xargs {
+    /// The index of the sub-command among the operands.
+    pub sub: Option<usize>,
+    /// Whether `-a`/`--arg-file` replaces its input: `-a -` names stdin, which it does not (`[xargs-arg-file-stdin]`).
+    pub arg_file: bool,
+    /// The replace string: `-I STR`, `-J STR`, `-i[STR]`, `--replace[=STR]` (`{}` by default).
+    pub replace: Option<String>,
+    /// The input delimiter of `-d`/`--delimiter`, as written.
+    pub delimiter: Option<String>,
+}
+
+impl Xargs {
+    fn set(&mut self, option: char, value: Option<&str>) {
+        match option {
+            'a' => self.arg_file |= value != Some("-"),
+            'I' | 'J' => self.replace = value.map(str::to_string),
+            'i' => self.replace = Some(value.filter(|v| !v.is_empty()).unwrap_or("{}").into()),
+            'd' => self.delimiter = value.map(str::to_string),
+            _ => {}
         }
     }
-    (None, arg_file)
+}
+
+/// xargs's long option `name` names, or the first of those it is a prefix of.
+fn xargs_long(name: &str) -> Option<(&'static str, bool)> {
+    let found = XARGS_LONG.iter().find(|(o, _)| *o == name);
+    found
+        .or_else(|| {
+            XARGS_LONG
+                .iter()
+                .find(|(o, _)| !name.is_empty() && o.starts_with(name))
+        })
+        .copied()
+}
+
+pub(super) fn xargs_args(operands: &[&Token]) -> Xargs {
+    let mut x = Xargs::default();
+    let mut k = 0;
+    while let Some(word) = operands.get(k) {
+        let t = word.text.as_str();
+        k += 1;
+        if t == "--" {
+            break;
+        }
+        if t == "-" || !t.starts_with('-') {
+            k -= 1;
+            break;
+        }
+        let value = |k: &mut usize| {
+            *k += 1;
+            operands.get(*k - 1).map(|v| v.text.as_str())
+        };
+        if let Some(long) = t.strip_prefix("--") {
+            let (name, attached) = long
+                .split_once('=')
+                .map_or((long, None), |(n, v)| (n, Some(v)));
+            let Some((name, takes)) = xargs_long(name) else {
+                continue;
+            };
+            let v = attached.or_else(|| if takes { value(&mut k) } else { None });
+            let short = match name {
+                "arg-file" => 'a',
+                "replace" => 'i',
+                "delimiter" => 'd',
+                _ => continue,
+            };
+            x.set(short, v);
+            continue;
+        }
+        for (i, c) in t.char_indices().skip(1) {
+            let rest = &t[i + c.len_utf8()..];
+            if XARGS_VALUE_LETTERS.contains(c) {
+                let v = if rest.is_empty() {
+                    value(&mut k)
+                } else {
+                    Some(rest)
+                };
+                x.set(c, v);
+                break;
+            }
+            if XARGS_OPTIONAL_LETTERS.contains(c) {
+                x.set(c, Some(rest));
+                break;
+            }
+        }
+    }
+    x.sub = (k < operands.len()).then_some(k);
+    x
 }
 
 /// The command of each `-exec`, `-execdir`, `-ok` and `-okdir` action.
