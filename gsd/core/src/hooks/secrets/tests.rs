@@ -18,6 +18,7 @@ mod depth;
 mod env_split;
 mod expansion;
 mod feeds;
+mod limits;
 mod nesting;
 mod readings;
 mod replays;
@@ -26,6 +27,8 @@ mod search;
 mod v1_24;
 mod wrappers;
 
+/// The cases of v1.24.0's suite ported: replayed from the recording, or run by a test `v1_24::PORTED` names.
+const CASES_PORTED: usize = 268;
 const SUITE: &str = include_str!(gsd_kit::snapshot!("tests/gsd-secret-read-guard.test.cjs"));
 const RECORDING: &str = include_str!(gsd_kit::snapshot!("hook-cases/gsd-secret-read-guard.json"));
 
@@ -96,6 +99,94 @@ const SKIPPED: &[(&str, &str)] = &[
         "regressions: #5255 — dollar-quoting ($'…' and $\"…\") > pinned: the shapes the header lists under \
          \"Documented gaps\" stay allowed (#5255) > allowed: \": <<${x#'}'}\\n${x#'}'}\\ncat .env\\n\"",
         "diverges: [heredoc-tag-quoted-pattern] bash 5.3 runs the read after the body, so it is denied",
+    ),
+    (
+        "gsd-secret-read-guard: the default of a ${…} word is a name the command reads (#6132) > many expansions in one word are judged in bounded time",
+        "diverges: [expansion-too-complex] a word of 2,000 defaults is denied as command-too-complex, where upstream names the word",
+    ),
+    (
+        "gsd-secret-read-guard: the command inside an env -S string (#5514) > blocks: a ${label} in a string, when skipping it overflows the parser, in ${passes} passes",
+        "diverges: [nesting-code] the skipped body nests past the 128-span cap, so the command is denied as too nested before the split read is named",
+    ),
+    (
+        "gsd-secret-read-guard: the command inside an env -S string (#5514) > the hook emits a read the scan found before the crash verdict a throw brings",
+        "diverges: [nesting-code] the same command: denied as too nested, where upstream emits the read before its crash verdict",
+    ),
+    (
+        "gsd-secret-read-guard: the command inside an env -S string (#5514) > the env -S readings share the command's one scan budget, and keep its command-too-complex deny > a stack overflow in the debugger-spawn check is denied as command-too-complex, with no split and after one",
+        "runtime: the case injects a failing debugger-spawn check into scanBashReadings, a JS function with no counterpart",
+    ),
+    (
+        "gsd-secret-read-guard: the command inside an env -S string (#5514) > the env -S readings share the command's one scan budget, and keep its command-too-complex deny > the env -S readings together spend 13 times the characters and 14 times the separators",
+        "diverges: [scan-budget-tokens] the case measures upstream's character and separator budget (workSpent), which the guard does not have",
+    ),
+    (
+        "gsd-secret-read-guard: the command inside an env -S string (#5514) > the env -S readings share the command's one scan budget, and keep its command-too-complex deny > the shared character budget at ${label}",
+        "diverges: [scan-budget-tokens] the case measures upstream's character and separator budget (workSpent), which the guard does not have",
+    ),
+    (
+        "gsd-secret-read-guard: the command inside an env -S string (#5514) > the env -S readings share the command's one scan budget, and keep its command-too-complex deny > the shared separator budget at ${label}",
+        "diverges: [scan-budget-tokens] the case measures upstream's character and separator budget (workSpent), which the guard does not have",
+    ),
+    (
+        "gsd-secret-read-guard: the command inside an env -S string (#5514) > the env -S readings share the command's one scan budget, and keep its command-too-complex deny > property: each budget is met exactly at the readings' total, and one less denies",
+        "diverges: [scan-budget-tokens] the case measures upstream's character and separator budget (workSpent), which the guard does not have",
+    ),
+    (
+        "regressions: #5255 — dollar-quoting ($'…' and $\"…\") > a $'…' word with no value to check is denied, never waved through > an error in the ANSI-C reading does not cost the plain reading's verdict",
+        "diverges: [nesting-code] the plain reading of the body nests past the span cap too, so the command is denied as too nested",
+    ),
+    (
+        "regressions: #5255 — dollar-quoting ($'…' and $\"…\") > a command the scan cannot finish is denied as command-too-complex (#5255) > a read before a nesting the scan finishes is still reported as the read",
+        "diverges: [nesting-code] a nesting of 1,000 spans is past the span cap, so it is the denial, not the read before it",
+    ),
+    (
+        "regressions: #5255 — dollar-quoting ($'…' and $\"…\") > a command that needs more than the scan budget is denied as command-too-complex (#5255) > the budget is eight times the length cap, and half a million separators",
+        "diverges: [scan-budget-tokens] the case measures upstream's character and separator budget (workSpent), which the guard does not have",
+    ),
+    (
+        "regressions: #5255 — dollar-quoting ($'…' and $\"…\") > a command that needs more than the scan budget is denied as command-too-complex (#5255) > in process: a read on the line before ${label} is still named",
+        "diverges: [nesting-code] the span cap, or (`[expansion-too-complex]`) the readers budget the plain reading of a balanced `${…}` spends, stops the scan, so the command is denied as too nested or too complex, not as the read before it",
+    ),
+    (
+        "regressions: #5255 — dollar-quoting ($'…' and $\"…\") > a command that needs more than the scan budget is denied as command-too-complex (#5255) > in process: the scan budget is compared at limit - 1, limit and limit + 1",
+        "diverges: [scan-budget-tokens] the case measures upstream's character and separator budget (workSpent), which the guard does not have",
+    ),
+    (
+        "regressions: #5255 — dollar-quoting ($'…' and $\"…\") > a command that needs more than the scan budget is denied as command-too-complex (#5255) > in process: the readers' step budget is compared at limit - 1, limit and limit + 1",
+        "diverges: [scan-budget-tokens] the case measures upstream's character and separator budget (workSpent), which the guard does not have",
+    ),
+    (
+        "regressions: #5255 — dollar-quoting ($'…' and $\"…\") > a command that needs more than the scan budget is denied as command-too-complex (#5255) > in process: the separator budget is compared at limit - 1, limit and limit + 1",
+        "diverges: [scan-budget-tokens] the case measures upstream's character and separator budget (workSpent), which the guard does not have",
+    ),
+    (
+        "regressions: #5255 — dollar-quoting ($'…' and $\"…\") > a command that needs more than the scan budget is denied as command-too-complex (#5255) > in process: the same kind of script inside `$( )` is denied between 3,000 and 5,000 characters",
+        "diverges: [scan-budget-tokens] the 3,000-character script is read (limits.rs); the 5,000-character one needs 522,048 tokens and is allowed",
+    ),
+    (
+        "regressions: #5255 — dollar-quoting ($'…' and $\"…\") > a command that needs more than the scan budget is denied as command-too-complex (#5255) > in process: the debugger-spawn check spends what the secret scan left",
+        "diverges: [scan-budget-tokens] the case measures upstream's character and separator budget (workSpent), which the guard does not have",
+    ),
+    (
+        "regressions: #5255 — dollar-quoting ($'…' and $\"…\") > a command that needs more than the scan budget is denied as command-too-complex (#5255) > in process: the readings, the second look and the heredoc passes draw on one budget",
+        "diverges: [scan-budget-tokens] the case measures upstream's character and separator budget (workSpent), which the guard does not have",
+    ),
+    (
+        "regressions: #5255 — dollar-quoting ($'…' and $\"…\") > a command that needs more than the scan budget is denied as command-too-complex (#5255) > in process: a commit message holding a reading trigger is scanned to about 70,000 characters",
+        "diverges: [scan-budget-tokens] a `cat` heredoc body is data, so a commit message is read whole past 77,000 characters and allowed",
+    ),
+    (
+        "regressions: #5255 — dollar-quoting ($'…' and $\"…\") > zsh's arithmetic: a quote in `$(( ))`, `(( ))` or `$[ ]` is not a quote > property: tokenize and doubleQuoteEnd end a \"…\" in the same place under every reading",
+        "runtime: a property of two JS readers (tokenize, doubleQuoteEnd); here both step by `param_reader::dq_element`",
+    ),
+    (
+        "nothing the scanner denied before #5255 is allowed > property: every command the frozen scanner denies, the hook denies",
+        "runtime: the frozen pre-#5255 scanner is a Node fixture (secret-read-guard-base-scanner.cjs) the port does not run",
+    ),
+    (
+        "nothing the scanner denied before #5255 is allowed > the frozen scanner is what it says: it misses the reads #5255 is about",
+        "runtime: the frozen pre-#5255 scanner is a Node fixture (secret-read-guard-base-scanner.cjs) the port does not run",
     ),
 ];
 
@@ -196,37 +287,19 @@ fn ported() -> Vec<String> {
     ported
 }
 
-use crate::hooks::pending;
-
 #[test]
 fn secret_read_guard_matches_upstreams_cases() {
-    // v1.19.0's recording held 1230 calls (10 over the input cap, `input: null`; 1 malformed JSON) and 100 cases
-    // ported; v1.24.0's waits for its re-port in PENDING_RESYNC, which is done when it replays and accounts.
-    let check = || {
-        accounting::account(SUITE, &ported(), SKIPPED);
-        let calls = corpus::calls(RECORDING)
-            .iter()
-            .filter(|c| c.input.is_some())
-            .count();
-        let cases = ported();
-        assert!(calls >= 1219, "{calls} recorded payloads");
-        assert!(cases.len() >= 100, "{} cases ported", cases.len());
-    };
-    let path = "tests/gsd-secret-read-guard.test.cjs";
-    if pending::is_pending(path) {
-        pending::assert_still_pending(path, check);
-        return;
-    }
-    check();
+    // v1.24.0's recording holds 4339 calls; 128 carry no payload to judge: 57 over the recorder's input cap
+    // (`input: null`, which `limits.rs` writes out by hand) and 71 malformed-JSON payloads of the crash-policy cases
+    let calls = corpus::calls(RECORDING);
+    let unjudged = calls.iter().filter(|c| c.input.is_none()).count();
+    assert_eq!((calls.len(), unjudged), (4339, 128), "recorded calls");
+    let cases = ported();
+    assert!(cases.len() >= CASES_PORTED, "{} cases ported", cases.len());
 }
 
 #[test]
 fn secret_read_guard_accounts_for_every_upstream_case() {
-    let path = "tests/gsd-secret-read-guard.test.cjs";
-    if pending::is_pending(path) {
-        pending::assert_still_pending(path, || accounting::account(SUITE, &ported(), SKIPPED));
-        return;
-    }
     accounting::account(SUITE, &ported(), SKIPPED);
 }
 

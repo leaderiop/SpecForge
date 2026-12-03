@@ -46,7 +46,8 @@ fn inputs() -> Vec<(&'static str, String)> {
         ("127 closed spans, 1 MB", closed),
         ("too complex: bodies + 3.2", bash32),
         ("too complex: bodies + tag", tag),
-        ("too complex: 1 MiB of ;", dense),
+        // read whole under the token budget: the read after it is named
+        ("1 MiB of ; then a read", dense),
         ("1 MiB command", format!("echo {}", "a".repeat(MIB - 5))),
         ("1 MiB spaces + injection", body),
         ("1 MiB userinfo line", userinfo),
@@ -187,7 +188,7 @@ fn no_guard_traps_on_a_hostile_input() {
                 let named = if name.starts_with("$(") {
                     "deeper than 128 levels"
                 } else if name.starts_with("too complex") {
-                    "more than 262144 tokens"
+                    "more than 524288 tokens"
                 } else {
                     ""
                 };

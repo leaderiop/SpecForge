@@ -206,3 +206,114 @@ fn the_decoders_match_the_shells_on_upstreams_oracle() {
         wrong.join("\n")
     );
 }
+
+/// A decoded span as a child process gets it: cut at the first NUL, read lossily.
+fn as_child(bytes: Option<Vec<u8>>) -> Option<String> {
+    bytes.map(|b| {
+        let cut = b.iter().position(|&c| c == 0).unwrap_or(b.len());
+        String::from_utf8_lossy(&b[..cut]).into_owned()
+    })
+}
+
+/// `${JSON.stringify(raw)} is ${JSON.stringify(bash)} to bash and ${JSON.stringify(zsh)} to zsh`: each branch the
+/// oracle exercises, named. zsh's values are compared at their first NUL, where a child's argument ends.
+#[test]
+fn each_decoder_branch_gives_the_shells_value() {
+    let fffd = '\u{fffd}';
+    let rows: [(&str, &str, Option<String>); 23] = [
+        (r"\cA", "\x01", Some("cA".into())),
+        (r"\c?", "\x7f", Some("c?".into())),
+        (r"\c\\", "\x1c", Some("c\\".into())),
+        (r"\x{2e}", ".", Some("\0{2e}".into())),
+        (r"\x{4142}", "B", Some("\0{4142}".into())),
+        (r"\x{41zz}", "Azz}", Some("\0{41zz}".into())),
+        (r"\U0000002e", ".", Some(".".into())),
+        (r"\U", "\\U", Some("\0".into())),
+        (r"\u", "\\u", Some("\0".into())),
+        (r"\x", "\\x", Some("\0".into())),
+        (r"\x 4", "\\x 4", Some("\x04".into())),
+        (r"\x-1", "\\x-1", Some(fffd.to_string())),
+        (r"a\0b", "a", Some("a\0b".into())),
+        (r"\0101", "\x081", Some("\x081".into())),
+        (r"\777", "\u{fffd}", Some(fffd.to_string())),
+        (r"x\xc3/", "x\u{fffd}/", Some("x\u{fffd}/".into())),
+        (r"\ud800", "\u{fffd}\u{fffd}\u{fffd}", None),
+        (r"\U7fffffff", &"\u{fffd}".repeat(6), None),
+        (r"\U80000000", "", None),
+        (r"\.env", "\\.env", Some(".env".into())),
+        (r"\C-@", "\\C-@", Some("\0".into())),
+        (r"\C-a", "\\C-a", Some("\x01".into())),
+        (r"\M-\C-@", "\\M-\\C-@", Some(fffd.to_string())),
+    ];
+    let cut = |v: &str| v.split('\0').next().unwrap_or_default().to_string();
+    let mut wrong = Vec::new();
+    for (raw, bash, zsh) in rows {
+        let (b, z) = (
+            as_child(decode(raw, Shell::Bash)),
+            as_child(decode(raw, Shell::Zsh)),
+        );
+        if b.as_deref() != Some(cut(bash).as_str()) {
+            wrong.push(format!("bash {raw}: {b:?}, want {bash:?}"));
+        }
+        if z != zsh.as_deref().map(cut) {
+            wrong.push(format!("zsh {raw}: {z:?}, want {zsh:?}"));
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// `property: an escape-spelled string decodes to itself in bash and zsh` and `property: text with no backslash and
+/// no NUL is its own value in both shells`, over every character of the Basic Multilingual Plane (and every 97th
+/// beyond it for the second) rather than upstream's 2,000 draws: each spelling, followed by digits an escape could
+/// take, decodes back.
+#[test]
+fn an_escape_spelled_or_plain_string_decodes_to_itself() {
+    let spell = |ch: char, form: u8| -> String {
+        let cp = u32::from(ch);
+        match form {
+            0 if ch == '\\' => "\\\\".into(),
+            0 if ch == '\'' => "\\'".into(),
+            0 => ch.to_string(),
+            1 => format!("\\u{cp:04x}"),
+            2 => format!("\\U{cp:08x}"),
+            3 if cp < 0x80 => format!("\\x{cp:02x}"),
+            _ if cp < 0x80 => format!("\\{cp:03o}"),
+            _ => format!("\\u{cp:04x}"),
+        }
+    };
+    let mut wrong = Vec::new();
+    for ch in (1..=0xffff_u32).filter_map(char::from_u32) {
+        for form in 0..5 {
+            let raw = format!("{}7f", spell(ch, form));
+            let want = format!("{ch}7f");
+            for shell in [Shell::Bash, Shell::Zsh] {
+                if as_child(decode(&raw, shell)).as_deref() != Some(want.as_str()) {
+                    wrong.push(format!("{shell:?} {raw:?}"));
+                }
+            }
+        }
+    }
+    for ch in (1..=0x10_ffff_u32)
+        .filter(|cp| *cp <= 0xffff || cp % 97 == 0)
+        .filter_map(char::from_u32)
+        .filter(|ch| *ch != '\\')
+    {
+        let text = format!("a{ch}b");
+        for shell in [Shell::Bash, Shell::Zsh] {
+            if as_child(decode(&text, shell)).as_deref() != Some(text.as_str()) {
+                wrong.push(format!("{shell:?} plain {text:?}"));
+            }
+        }
+    }
+    assert!(
+        wrong.is_empty(),
+        "{} differ, first: {}",
+        wrong.len(),
+        wrong
+            .iter()
+            .take(10)
+            .cloned()
+            .collect::<Vec<_>>()
+            .join("\n")
+    );
+}

@@ -81,9 +81,10 @@ pub(super) fn with_shell<T>(shell: Option<Shell>, f: impl FnOnce() -> T) -> T {
 pub(super) const MAX_SPAN_DEPTH: usize = 128;
 
 /// How many tokens one call's scan reads across all its rescans (nested scripts, heredoc bodies) and readings. Each
-/// rescan tokenizes again, so 600 KB of heredoc bodies ran past the 5000 ms budget. A call at the limit takes under
-/// 1 s end to end (0.65-0.83 s measured); a real command reads a few thousand.
-pub(super) const MAX_SCAN_TOKENS: usize = 1 << 18;
+/// rescan tokenizes again, so 600 KB of heredoc bodies ran past the 5000 ms budget. A real command reads a few
+/// thousand; the reach gsd-core v1.24.0 documents, a 30,000-character case-block script read from a heredoc and a
+/// 3,000-character one inside `$( )`, needs 520,836 and 317,760.
+pub(super) const MAX_SCAN_TOKENS: usize = 1 << 19;
 
 /// Why a scan stopped before it read the whole command; the guard denies the command under that name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

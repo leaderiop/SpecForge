@@ -115,8 +115,13 @@ const B32: &str = ": $(cat <<E\n)\ncat .env\nE\n)\n";
 fn a_scan_past_its_work_limit_is_denied_as_too_complex() {
     let rows = [
         (heavy(300_000) + B32, "too-complex"),
-        ("a;".repeat(MAX_SCAN_TOKENS) + "cat .env", "too-complex"),
-        (";".repeat(1024 * 1024 - 8) + "cat .env", "too-complex"),
+        // a word and a separator a unit: one past the limit, under the length cap
+        (
+            "a;".repeat(MAX_SCAN_TOKENS / 2 + 1) + "cat .env",
+            "too-complex",
+        ),
+        // a megabyte of separators is read whole, under the limit
+        (";".repeat(1024 * 1024 - 8) + "cat .env", "read .env"),
         (heavy(1000) + B32, "read .env"),
         // four scripts deep: two heredocs fed to bash, two `$( )`
         (heavy(1000), "too-deep"),

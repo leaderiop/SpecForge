@@ -32,6 +32,8 @@ fn literal(rest: &str) -> Option<String> {
     let mut out = String::new();
     while let Some(c) = chars.next() {
         match c {
+            // a template's `\${` is literal text, not a placeholder: the escape stays for `literals`
+            '\\' if quote == '`' && chars.as_str().starts_with('$') => out.push('\\'),
             '\\' => out.extend(chars.next()),
             c if c == quote => return Some(out),
             c => out.push(c),
@@ -89,11 +91,18 @@ pub fn cases(src: &str) -> Vec<Case> {
 }
 
 /// The literal runs of `pattern`, a static title in which each `${…}` stands for any text: one more than its `${…}`s.
-/// A `${` whose braces never close is literal text (a quoted title naming `${`, as `holds a `${` that never closes`).
+/// A `${` whose braces never close is literal text (a quoted title naming `${`, as `holds a `${` that never closes`),
+/// and so is a template's escaped `\${`.
 fn literals(pattern: &str) -> Vec<String> {
     let mut parts: Vec<String> = vec![String::new()];
     let mut rest = pattern;
     while let Some(at) = rest.find("${") {
+        if let Some(before) = rest[..at].strip_suffix('\\') {
+            parts.last_mut().expect("a part").push_str(before);
+            parts.last_mut().expect("a part").push_str("${");
+            rest = &rest[at + 2..];
+            continue;
+        }
         parts.last_mut().expect("a part").push_str(&rest[..at]);
         let mut depth = 0;
         let mut end = None;
@@ -127,7 +136,7 @@ pub fn instance_of(pattern: &str, text: &str) -> bool {
     let parts = literals(pattern);
     let (first, last) = (&parts[0], &parts[parts.len() - 1]);
     if parts.len() == 1 {
-        return pattern == text;
+        return *first == text;
     }
     if !text.starts_with(first.as_str())
         || !text.ends_with(last.as_str())
@@ -191,9 +200,10 @@ pub fn account(suite: &str, ported: &[String], skipped: &[(&str, &str)]) {
             .iter()
             .filter(|(p, _)| c.path.starts_with(p))
             .count();
-        let instances = skipped
-            .iter()
-            .any(|(p, _)| !c.path.starts_with(p) && skips(&c.path, p));
+        // an entry that names a case of its own is not an instance of another template
+        let instances = skipped.iter().any(|(p, _)| {
+            !c.path.starts_with(p) && !all.iter().any(|d| d.path == *p) && skips(&c.path, p)
+        });
         let by_skip = whole + usize::from(instances);
         match (by_port, by_skip) {
             (true, 0) | (false, 1) => {}
@@ -256,6 +266,21 @@ fn the_case_with_more_literal_text_wins() {
     assert_eq!(
         case_of(&all, "blocks \"cat .env\"").path,
         "blocks ${JSON.stringify(cmd)}"
+    );
+}
+
+#[test]
+fn an_escaped_dollar_in_a_template_is_literal() {
+    let all = cases(
+        "test(`allows: \\${NAME} ${label}`, () => {});\ntest(`allows: ${label}`, () => {});\n",
+    );
+    assert_eq!(
+        case_of(&all, "allows: a benign string").path,
+        "allows: ${label}"
+    );
+    assert_eq!(
+        case_of(&all, "allows: ${NAME} quoted").path,
+        "allows: \\${NAME} ${label}"
     );
 }
 

@@ -280,7 +280,10 @@ Not verified:
   second (#6136; it has no span cap) and `split-string-too-deep` for the third (#5514). The reason names the limit
   passed. A command whose innermost body is past the limit, and whose body at the limit holds a read #5513's earlier
   tag reading sees (`echo $(echo $(echo $(echo $(cat <<$'E'` CR, `(`, `E`, `); cat .env`), is denied as that read,
-  where upstream answers `nesting-too-deep` under every reading (its test pins it).
+  where upstream answers `nesting-too-deep` under every reading (its test pins it). A command whose `$( )` spans nest
+  past 128 is denied as `command-too-nested` even where a read comes before them (`cat .env; ` and 1,000 `"$(`, or a
+  `bash -c` body past the cap beside an `env -S 'cat .env'`), where upstream, whose stack holds such a nesting, names
+  the read.
 - `[env-split-string-reserved-word]` The secret guard steps over a shell reserved word where a command starts (`!`,
   `if`, `then`, `else`, `elif`, `while`, `until`, `do`, `coproc`; `secrets/scan.rs`, `resolve`), so the command behind
   it is read like any other: `if true; then env -S 'cat .env'; fi`, `! env -S 'cat .env'` and
@@ -308,6 +311,15 @@ Not verified:
   bash 5.3 ends the heredoc at that body line and runs `cat .env` (measured in a scratch directory; zsh 5.9 and dash
   read no file). Upstream lists the shape under its v1.24.0 header's "Documented gaps" and its test pins it allowed
   (#5255).
+- `[scan-budget-tokens]` The secret guard's scan budget counts tokens: 524288 across a command's nested scripts,
+  heredoc bodies and readings (`secrets/shell.rs`, `MAX_SCAN_TOKENS`), and the readers' 8 MiB of steps
+  (`secrets/zsh_math.rs`). Upstream's counts 8 MiB of characters and 512 Ki separators per command, shared by its
+  readings (`MAX_SCAN_CHARACTERS`, `MAX_SCAN_SEPARATORS`, `workSpent`), so its tests of that budget at limit - 1, limit
+  and limit + 1, and of each reading's share, have no counterpart here. The guard reads the reach upstream documents,
+  a 30,000-character case-block script read from a heredoc and a 3,000-character one inside `$( )`, and denies the
+  40,000-character one; it also reads, and allows, a 5,000-character script inside `$( )` (522,048 tokens) and a commit
+  message whose `cat` heredoc body is past 77,000 characters (the body is data), which upstream denies as
+  `command-too-complex`. Neither reads a file.
 - `[secret-read-exempt-inert]` `hooks.secret_read_exempt` is declared and read by nothing: the secret-read guard does
   not read the HEAD tree, so a listed file is still denied where upstream allows an exempted file committed at HEAD
   (#4432; `tests/cli/hooks_guards.rs`, `an_exempt_listed_secret_is_still_denied`). Upstream's exemptions suite tests a

@@ -44,6 +44,12 @@ pub(super) fn hold(why: Unread) {
     }
 }
 
+/// Whether the scan so far holds a `$'…'` word with no value: the secret scan's block, which upstream emits before a
+/// launch the spawn check would find.
+pub(super) fn holds_unreadable_span() -> bool {
+    matches!(HELD.get(), Some(Unread::Unterminated | Unread::Undecodable))
+}
+
 /// Whether a script at `depth` is past the limit; a non-empty one is held as too nested (an empty one runs nothing).
 pub(super) fn too_deep(script: &str, depth: usize) -> bool {
     let past = depth > MAX_NESTING_DEPTH;

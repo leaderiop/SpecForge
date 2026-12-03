@@ -94,8 +94,15 @@ pub(super) fn names_secret_operand(tok: &str) -> bool {
     named(tok) || tok.split_whitespace().any(|w| w.contains('\\') && named(w))
 }
 
-/// `glob` with its braces expanded; none when there are more than 64 alternatives.
+/// The brace groups a glob may hold: `{}` x 50,000 overflowed upstream's stack and is `glob-too-complex` there.
+const MAX_BRACE_GROUPS: usize = 256;
+
+/// `glob` with its braces expanded; none when there are more than 64 alternatives or `MAX_BRACE_GROUPS` groups.
 pub(super) fn expand_braces(glob: &str) -> Option<Vec<String>> {
+    // each group is one level of this recursion: past the cap the glob is too complex, as upstream's stack overflow is
+    if glob.matches('{').count() > MAX_BRACE_GROUPS {
+        return None;
+    }
     let chars: Vec<char> = glob.chars().collect();
     let Some(open) = chars.iter().position(|&c| c == '{') else {
         return Some(vec![glob.to_string()]);

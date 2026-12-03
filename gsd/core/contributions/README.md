@@ -395,7 +395,7 @@ No host is run, so Codex and Cursor stay drafts. The table cross-checks the inst
   reads the raw `command`, not shell words, and denies a command nested past 128 `$( )` spans (in double quotes or in
   a heredoc tag) as `command-too-nested`: upstream's reader recurses without a cap, and a stack overflow lands in its
   fail-open catch (`ON_CRASH = HOOK_ON_CRASH.ALLOW`, `hooks/gsd-secret-read-guard.js:138-140`). It also denies a
-  command whose scan reads more than 262144 tokens across its nested scripts, heredoc bodies and readings as
+  command whose scan reads more than 524288 tokens across its nested scripts, heredoc bodies and readings as
   `command-too-complex`; upstream has no such bound, so a large command runs into its hook's timeout. It reads the
   `$( )` and backtick bodies inside a parameter expansion (`echo ${x:-$(cat .env)}` is denied), which upstream's
   lexer skips by jumping from `${` to the next `}` (`hooks/gsd-secret-read-guard.js:695-701`).

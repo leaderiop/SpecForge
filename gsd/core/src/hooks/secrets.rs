@@ -181,9 +181,10 @@ pub(super) fn secret_read_guard(f: &Facts) -> HookOutput {
                         scan::find_secret_read(&command, 0)
                             .or_else(|| scan::find_secret_read_under_other_readings(&command))
                             .map(|hit| ("secret-read", hit))
-                            // a stopped scan is denied as such: the spawn check, which counts no tokens, does not run
+                            // a stopped scan is denied as such, and a `$'…'` word with no value is the secret scan's
+                            // block: the spawn check, which counts no tokens, does not run after either
                             .or_else(|| {
-                                if shell::stopped() {
+                                if shell::stopped() || rereaders::holds_unreadable_span() {
                                     return None;
                                 }
                                 shell::untallied(|| {

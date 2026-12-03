@@ -1,14 +1,13 @@
 //! Ported from gsd-core v1.24.0 tests/gsd-secret-read-guard.test.cjs, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
 //!
-//! What the v1.19.0 recording cannot replay of that suite (#5627, #5628, #5046, #5513): the calls over the recorder's
-//! input cap, written out by hand, and upstream's properties walked over their whole domain rather than one run's
-//! draws. Each row is a Bash command and the answer upstream's test asserts. The rows are the previous tracked
-//! release's (v1.19.0) until `tests/gsd-secret-read-guard.test.cjs` leaves `PENDING_RESYNC`, when its re-port
-//! brings them to v1.24.0's suite.
+//! What the v1.24.0 recording cannot replay of that suite: the calls over the recorder's input cap, written out by
+//! hand, the "in process" cases that call the scan directly, run here through the hook, and upstream's properties
+//! walked over their whole domain rather than one run's draws. Each row is a Bash command and the answer upstream's
+//! test asserts; `PORTED` names, for the accounting, the test that runs each case.
 
 use super::*;
 
-/// The cases of v1.19.0's suite whose calls are too long for the recording (over `REC_INPUT_MAX`), by the test that
+/// The cases of v1.24.0's suite the recording does not replay (over `REC_INPUT_MAX`, or in process), by the test that
 /// runs them: the accounting counts them as ported.
 pub const PORTED: &[(&str, &[&str])] = &[
     (
@@ -27,6 +26,108 @@ pub const PORTED: &[(&str, &[&str])] = &[
             "gsd-secret-read-guard: bundled short-flag clusters (#5046) > dense value, ${n} units: `.env` x N is blocked",
         ],
     ),
+    (
+        "limits::long_runs_of_one_shape_are_judged_whole",
+        &[
+            "gsd-secret-read-guard: gh api fields and httpie request items that read a file (#5825) > a long operand is judged in linear time",
+            "gsd-secret-read-guard: a lone brace among arguments is an ordinary word (#6438) > many reserved words, redirections and assignments before a brace are judged in linear time",
+            "gsd-secret-read-guard: a lone brace among arguments is an ordinary word (#6438) > many lone braces in one segment are judged in linear time",
+            "gsd-secret-read-guard: a heredoc left waiting by a substitution closed on its line (#5515) > many line continuations after many pending tags are judged in linear time",
+            "gsd-secret-read-guard: a heredoc left waiting by a substitution closed on its line (#5515) > many orphans in one command are judged in linear time",
+            "gsd-secret-read-guard: the default of a ${…} word is a name the command reads (#6132) > allows: ${label}",
+        ],
+    ),
+    (
+        "limits::an_env_split_string_is_judged_whole_however_long",
+        &[
+            "gsd-secret-read-guard: gsd-debugger CLI spawn (#5214) > a reading that cannot finish is not read as no launch (#5441)",
+            "gsd-secret-read-guard: the command inside an env -S string (#5514) > blocks: ${label}, 1 MiB, in one pass",
+            "gsd-secret-read-guard: the command inside an env -S string (#5514) > blocks: a read with a 1,000,000-slash word in an env -S string, in two passes",
+            "gsd-secret-read-guard: the command inside an env -S string (#5514) > blocks: a ${label} after a string whose split overflows the parser, in one pass",
+            "gsd-secret-read-guard: the command inside an env -S string (#5514) > blocks: a launch after a string only the other dialects read slowly, in one pass",
+            "gsd-secret-read-guard: the command inside an env -S string (#5514) > blocks: a launch after a deeply nested env -S chain, in one pass",
+            "gsd-secret-read-guard: the command inside an env -S string (#5514) > the env -S readings share the command's one scan budget, and keep its command-too-complex deny > a command that spends the budget only under a splitting reading is denied as command-too-complex",
+            "gsd-secret-read-guard: the command inside an env -S string (#5514) > the env -S readings share the command's one scan budget, and keep its command-too-complex deny > an env -S string whose split command overflows the debugger-spawn tokenizer is denied as command-too-complex",
+            "gsd-secret-read-guard: the command inside an env -S string (#5514) > the env -S readings share the command's one scan budget, and keep its command-too-complex deny > a command that spends most of the budget under the first reading gets no fresh budget for the next",
+            "gsd-secret-read-guard: the command inside an env -S string (#5514) > the env -S readings share the command's one scan budget, and keep its command-too-complex deny > with no env -S option, a block that is not a read or a launch is emitted as next emits it",
+        ],
+    ),
+    (
+        "limits::a_scan_that_cannot_finish_is_denied_and_a_read_before_it_named",
+        &[
+            "regressions: #5255 — dollar-quoting ($'…' and $\"…\") > a $'…' word with no value to check is denied, never waved through > in process: a megabyte of `$` is read once, not once per character",
+            "regressions: #5255 — dollar-quoting ($'…' and $\"…\") > a command the scan cannot finish is denied as command-too-complex (#5255) > a nesting deep enough to overflow the stack is denied, with or without a read before it",
+            "regressions: #5255 — dollar-quoting ($'…' and $\"…\") > a command the scan cannot finish is denied as command-too-complex (#5255) > an overflow in an ANSI-C reading is denied when no reading finds a read",
+            "regressions: #5255 — dollar-quoting ($'…' and $\"…\") > a command the scan cannot finish is denied as command-too-complex (#5255) > an overflow in the debugger-spawn scan is denied too",
+            "regressions: #5255 — dollar-quoting ($'…' and $\"…\") > a command the scan cannot finish is denied as command-too-complex (#5255) > in process: findSecretRead returns command-too-complex, and the next command is judged on its own",
+            "regressions: #5255 — dollar-quoting ($'…' and $\"…\") > a command that needs more than the scan budget is denied as command-too-complex (#5255) > in process: a megabyte of `${unit}` spends the separator budget and is command-too-complex",
+            "regressions: #5255 — dollar-quoting ($'…' and $\"…\") > a command that needs more than the scan budget is denied as command-too-complex (#5255) > in process: a megabyte of `${unit}` spends the budget and is command-too-complex",
+            "regressions: #5255 — dollar-quoting ($'…' and $\"…\") > a command that needs more than the scan budget is denied as command-too-complex (#5255) > in process: a read only the dollar-quoting readings decode, before ${label}, is command-too-complex",
+            "regressions: #5255 — dollar-quoting ($'…' and $\"…\") > a command that needs more than the scan budget is denied as command-too-complex (#5255) > in process: a read before 200,000 unclosed `$[` in a ${…} is still named",
+            "regressions: #5255 — dollar-quoting ($'…' and $\"…\") > a command that needs more than the scan budget is denied as command-too-complex (#5255) > in process: 200,000 unclosed `$[` in a ${…} spend the budget and are command-too-complex",
+            "regressions: #5255 — dollar-quoting ($'…' and $\"…\") > a command that needs more than the scan budget is denied as command-too-complex (#5255) > in process: a read after two dollar-quoted `$( )` levels around a 200,000-separator operand is still named",
+            "regressions: #5255 — dollar-quoting ($'…' and $\"…\") > a command that needs more than the scan budget is denied as command-too-complex (#5255) > in process: the budget is per command",
+            "regressions: #5255 — dollar-quoting ($'…' and $\"…\") > a command that needs more than the scan budget is denied as command-too-complex (#5255) > in process: a budget spent by an earlier command does not carry to the next",
+        ],
+    ),
+    (
+        "limits::a_command_at_the_length_cap_is_scanned_and_one_past_it_is_not",
+        &[
+            "regressions: #5255 — dollar-quoting ($'…' and $\"…\") > boundaries (#5255) > ${label}: LIMIT - 1 and LIMIT are scanned, LIMIT + 1 is command-too-large",
+        ],
+    ),
+    (
+        "limits::a_parameter_body_the_shell_closes_leaves_the_read_after_it_visible",
+        &[
+            "regressions: #5255 — dollar-quoting ($'…' and $\"…\") > ${…} is read past its quotes, spans and substitutions (#5255) > in process: the second look keeps its verdict when it spends the budget",
+            "regressions: #5255 — dollar-quoting ($'…' and $\"…\") > ${…} is read past its quotes, spans and substitutions (#5255) > in process: the second look keeps its verdict when its plain scan spends its budget",
+            "regressions: #5255 — dollar-quoting ($'…' and $\"…\") > ${…} is read past its quotes, spans and substitutions (#5255) > in process: a ${…} holding 130,000 backtick spans is scanned, not command-too-complex",
+            "regressions: #5255 — dollar-quoting ($'…' and $\"…\") > ${…} is read past its quotes, spans and substitutions (#5255) > property: a ${…} body of pieces the shell closes leaves the read after it visible",
+        ],
+    ),
+    (
+        "limits::the_scan_answers_each_shape_of_result",
+        &[
+            "findSecretRead returns one result shape (#5255) > ${JSON.stringify(cmd)} -> ${JSON.stringify(want)}",
+        ],
+    ),
+    (
+        "limits::a_grep_glob_of_fifty_thousand_braces_is_too_complex",
+        &[
+            "regressions: #5255 — dollar-quoting ($'…' and $\"…\") > a command the scan cannot finish is denied as command-too-complex (#5255) > a Grep glob whose braces overflow the stack is denied as glob-too-complex",
+        ],
+    ),
+    (
+        "limits::a_script_of_upstreams_documented_reach_is_scanned",
+        &[
+            "regressions: #5255 — dollar-quoting ($'…' and $\"…\") > a command that needs more than the scan budget is denied as command-too-complex (#5255) > in process: a case-block script a shell reads from a heredoc is denied between 30,000 and 40,000 characters",
+        ],
+    ),
+    (
+        "nesting::a_script_nested_past_three_levels_is_denied",
+        &[
+            "regressions: #5255 — dollar-quoting ($'…' and $\"…\") > a body nested past MAX_NESTING_DEPTH is denied by name, never allowed unscanned (#6136) > ${label}: 1 to 3 layers scan, 4, 5, 6 and 10 are nesting-too-deep",
+        ],
+    ),
+    (
+        "ansi_c::the_decoders_match_the_shells_on_upstreams_oracle",
+        &[
+            "decodeAnsiC against bash 5.2 and zsh 5.9 > agrees with the committed oracle on all ${oracle.cases.length} spans, both shells",
+        ],
+    ),
+    (
+        "ansi_c::each_decoder_branch_gives_the_shells_value",
+        &[
+            "decodeAnsiC against bash 5.2 and zsh 5.9 > ${JSON.stringify(raw)} is ${JSON.stringify(bash)} to bash and ${JSON.stringify(zsh)} to zsh",
+        ],
+    ),
+    (
+        "ansi_c::an_escape_spelled_or_plain_string_decodes_to_itself",
+        &[
+            "decodeAnsiC against bash 5.2 and zsh 5.9 > property: an escape-spelled string decodes to itself in bash and zsh",
+            "decodeAnsiC against bash 5.2 and zsh 5.9 > property: text with no backslash and no NUL is its own value in both shells",
+        ],
+    ),
 ];
 
 /// What upstream's test asserts of a command.
@@ -38,6 +139,13 @@ pub(super) enum Want {
     Debugger,
     /// Denied unscanned as too large.
     TooLarge,
+    /// Denied with a reason holding this text.
+    Says(&'static str),
+}
+
+/// Denied as a command the scan cannot finish: upstream's `command-too-complex`.
+pub(super) fn too_complex() -> Want {
+    Want::Says("is denied rather than read")
 }
 
 pub(super) fn read(path: &str) -> Want {
@@ -65,6 +173,7 @@ fn misses(rows: Vec<(String, Want)>) -> Vec<String> {
                 Want::Read(path) => denied && reason.contains(&format!("would read '{path}'")),
                 Want::Debugger => denied && reason.contains("'--agent gsd-debugger'"),
                 Want::TooLarge => denied && reason.contains("over 1048576 characters"),
+                Want::Says(text) => denied && reason.contains(text),
             };
             let shown: String = command.chars().take(120).collect();
             (!ok).then(|| {
