@@ -124,23 +124,58 @@ pub(super) fn phases<'a>(call: &CommandCall<'a>, milestone: &GraphNode) -> Vec<P
     found
 }
 
-/// The phase `name` names (`05`, `05.1`, `999.1`) among `phases`.
-pub(super) fn find<'a, 'p>(phases: &'p [Phase<'a>], name: &str) -> Result<&'p Phase<'a>, String> {
+/// The phase `name` names (`05`, `05.1`, `999.1`) among `phases`, the phases of `ms`. A phase another milestone holds
+/// is named with that milestone and `ms` (upstream #5893), not reported as missing.
+pub(super) fn find<'a, 'p>(
+    call: &CommandCall<'a>,
+    ms: &GraphNode,
+    phases: &'p [Phase<'a>],
+    name: &str,
+) -> Result<&'p Phase<'a>, String> {
     let number = Number::parse(name).ok_or_else(|| format!("'{name}' is not a phase number"))?;
-    phases
+    if let Some(phase) = phases.iter().find(|p| p.number == number) {
+        return Ok(phase);
+    }
+    let mut holders: Vec<&str> = call
+        .graph()
+        .nodes()
         .iter()
-        .find(|p| p.number == number)
-        .ok_or_else(|| format!("no phase '{name}' in this milestone"))
+        .filter(|n| {
+            n.kind == "phase"
+                && n.id
+                    .rsplit('/')
+                    .next()
+                    .and_then(Number::parse)
+                    .is_some_and(|n| n == number)
+        })
+        .filter_map(|n| support::target(call.graph(), &n.id, "milestone"))
+        .filter(|m| *m != ms.id)
+        .collect();
+    holders.sort_unstable();
+    holders.dedup();
+    Err(match holders.as_slice() {
+        [] => format!("no phase '{name}' in this milestone"),
+        many => format!(
+            "phase '{name}' is in milestone {}, but this edits milestone {}: --milestone names the milestone to edit",
+            many.join(", "),
+            ms.id
+        ),
+    })
 }
 
 /// The phase `name` names; a backlog phase is only a target of `--remove` and `--promote`.
-pub(super) fn target<'a, 'p>(phases: &'p [Phase<'a>], name: &str) -> Result<&'p Phase<'a>, String> {
+pub(super) fn target<'a, 'p>(
+    call: &CommandCall<'a>,
+    ms: &GraphNode,
+    phases: &'p [Phase<'a>],
+    name: &str,
+) -> Result<&'p Phase<'a>, String> {
     if Number::parse(name).is_some_and(Number::backlog) {
         return Err(format!(
             "phase '{name}' is a backlog phase: only --remove and --promote act on 999.x"
         ));
     }
-    find(phases, name)
+    find(call, ms, phases, name)
 }
 
 /// What a phase's name sets, for `--add` and `--edit` alike: its title, the name a person calls it by (ADR 0387), and
@@ -263,7 +298,7 @@ fn insert(
     all: &[Phase<'_>],
     after: &str,
 ) -> Result<CommandOutput, String> {
-    let after = target(all, after)?;
+    let after = target(call, ms, all, after)?;
     let taken = |k: u32| {
         all.iter()
             .any(|p| p.number.whole == after.number.whole && p.number.decimal == Some(k))
@@ -282,7 +317,7 @@ fn edit(
     all: &[Phase<'_>],
     name: &str,
 ) -> Result<CommandOutput, String> {
-    let phase = target(all, name)?;
+    let phase = target(call, ms, all, name)?;
     let mut plan = call.plan();
     let mut set = Vec::new();
     if let Some(v) = given(call, "name")? {
@@ -306,7 +341,7 @@ fn edit(
     if let Some(names) = texts(call, "depends_on")? {
         let ids = names
             .iter()
-            .map(|n| target(all, n).map(|p| p.node.id.clone()))
+            .map(|n| target(call, ms, all, n).map(|p| p.node.id.clone()))
             .collect::<Result<Vec<_>, _>>()?;
         plan.set(&phase.node.id, "depends_on", json!(ids));
         set.push("depends_on");
