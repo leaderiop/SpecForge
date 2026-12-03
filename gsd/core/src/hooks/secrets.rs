@@ -85,6 +85,13 @@ fn deny(code: &str, tool: &str, target: &str) -> HookOutput {
              word cannot be checked for a secret-file name. Spell the word with plain quotes, or let the command \
              decode the bytes itself (printf '\\xNN')."
             .into(),
+        // upstream counts such a list as a launch (`[expansion-too-complex]`)
+        "brace-list-too-complex" => format!(
+            "Debugger spawn guard (gsd.secret_read_guard): this Bash command hands claude an operand whose brace \
+             list expands to more than {} words and is denied rather than read, because the agent it names cannot \
+             be checked for a debugger launch. Spell the operand without the brace list.",
+            names::MAX_GLOB_ALTERNATIVES
+        ),
         "glob-too-complex" => format!(
             "Secret read guard (gsd.secret_read_guard): the Grep glob '{target}' expands to more than 64 \
              alternatives and cannot be checked for secret-file matches. Use a narrower glob."
@@ -187,6 +194,7 @@ pub(super) fn secret_read_guard(f: &Facts) -> HookOutput {
                 Some(Unread::Splits) => return deny("command-too-nested", tool, "splits"),
                 Some(Unread::Unterminated) => return deny("ansi-c-unterminated", tool, ""),
                 Some(Unread::Undecodable) => return deny("ansi-c-undecodable", tool, ""),
+                Some(Unread::Braces) => return deny("brace-list-too-complex", tool, ""),
                 None => {}
             }
         }

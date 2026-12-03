@@ -3,11 +3,19 @@
 //! The `--agent gsd-debugger` of a `claude` CLI spawn: a debugger started in a shell runs detached and returns nothing.
 //! What a command runs again comes from `rereaders`, as for the secret scan, so a debugger an `eval`, a shell's
 //! `-c`, `watch`, xargs's sub-command or a find action starts is a spawn (`[debugger-reads-rereaders]`).
+//!
+//! gsd-core v1.24.0 #6439 (`expandOperandWord`, `debuggerAgentInOperands`): bash expands `{a,b}` and `{a..z}` before
+//! `claude` reads its argv, so every operand is expanded into the words bash would produce before the `--agent` scan:
+//! `claude --agent {gsd-debugger,x}` and `claude {--agent,gsd-debugger}` start the debugger. A quoted word is expanded
+//! too, as upstream does: the tokenizer drops the quote marks, and no real agent name holds a brace. A list past the
+//! expander's 64 alternatives cannot be ruled out: upstream counts it as a launch, here it is held as too complex
+//! (`[expansion-too-complex]`).
 
 use std::collections::BTreeMap;
 
 use super::ansi_c;
-use super::rereaders::{Rerun, reruns, too_deep};
+use super::names::{MAX_GLOB_ALTERNATIVES, expand_braces};
+use super::rereaders::{Rerun, Unread, hold, reruns, too_deep};
 use super::scan::{Command, resolve};
 use super::shell::{Kind, Token, tokenize};
 
@@ -82,14 +90,78 @@ fn spawn_of(cmd: &Command, depth: usize, launches: usize) -> Option<String> {
     if cmd.base != "claude" && cmd.base != "claude.exe" {
         return None;
     }
-    let operands = &cmd.operands;
-    for (k, o) in operands.iter().enumerate() {
-        if o.text == "--agent" {
-            if let Some(v) = operands.get(k + 1).filter(|v| is_debugger(&v.text)) {
-                return Some(v.text.clone());
+    let mut expanded = Vec::with_capacity(cmd.operands.len());
+    for o in &cmd.operands {
+        let Some(words) = expand_operand_word(&o.text) else {
+            hold(Unread::Braces);
+            return None;
+        };
+        expanded.push(words);
+    }
+    debugger_agent_in(&expanded)
+}
+
+/// `text` as bash expands its braces: `{a,b}` lists, and a letter range `{a..z}` (any step taken as 1, a superset);
+/// `None` past 64 words.
+fn expand_operand_word(text: &str) -> Option<Vec<String>> {
+    let Some((start, end, from, to)) = letter_range(text) else {
+        return expand_braces(text);
+    };
+    let mut out = Vec::new();
+    for c in from.min(to)..=from.max(to) {
+        out.extend(expand_operand_word(&format!(
+            "{}{c}{}",
+            &text[..start],
+            &text[end..]
+        ))?);
+        if out.len() > MAX_GLOB_ALTERNATIVES {
+            return None;
+        }
+    }
+    Some(out)
+}
+
+/// The first `{X..Y}` or `{X..Y..N}` of `text` with letter ends: its byte span and its ends.
+fn letter_range(text: &str) -> Option<(usize, usize, char, char)> {
+    let b = text.as_bytes();
+    (0..b.len()).find_map(|i| {
+        let at = |k: usize| b.get(i + k).copied();
+        let letter = |k: usize| at(k).filter(u8::is_ascii_alphabetic);
+        let (from, to) = (letter(1)?, letter(4)?);
+        (at(0)? == b'{' && at(2)? == b'.' && at(3)? == b'.').then_some(())?;
+        let mut k = 5;
+        if at(k) == Some(b'.') && at(k + 1) == Some(b'.') {
+            k += 2 + usize::from(at(k + 2) == Some(b'-'));
+            let digits = b[(i + k).min(b.len())..]
+                .iter()
+                .take_while(|c| c.is_ascii_digit())
+                .count();
+            if digits == 0 {
+                return None;
             }
-        } else if let Some(v) = o.text.strip_prefix("--agent=").filter(|v| is_debugger(v)) {
-            return Some(v.to_string());
+            k += digits;
+        }
+        (at(k)? == b'}').then_some((i, i + k + 1, char::from(from), char::from(to)))
+    })
+}
+
+/// The `--agent` value of a debugger launch among the expanded operands: the next word of the same operand's
+/// expansion when there is one (`{--agent,x}`), else any word of the next operand's (a superset: `--agent
+/// {x,gsd-debugger}` hands claude only `x` as the value).
+fn debugger_agent_in(expanded: &[Vec<String>]) -> Option<String> {
+    for (i, words) in expanded.iter().enumerate() {
+        for (j, text) in words.iter().enumerate() {
+            if text == "--agent" {
+                let candidates = match words.get(j + 1) {
+                    Some(next) => std::slice::from_ref(next),
+                    None => expanded.get(i + 1).map_or(&[][..], Vec::as_slice),
+                };
+                if let Some(hit) = candidates.iter().find(|c| is_debugger(c)) {
+                    return Some(hit.clone());
+                }
+            } else if let Some(v) = text.strip_prefix("--agent=").filter(|v| is_debugger(v)) {
+                return Some(v.to_string());
+            }
         }
     }
     None

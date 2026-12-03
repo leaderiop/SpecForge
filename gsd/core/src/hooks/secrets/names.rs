@@ -4,7 +4,7 @@
 //! one. A glob is judged per brace alternative, against the names a secret file may take.
 
 const NON_SECRET_ENV_SUFFIXES: [&str; 4] = ["example", "sample", "template", "dist"];
-const MAX_GLOB_ALTERNATIVES: usize = 64;
+pub(super) const MAX_GLOB_ALTERNATIVES: usize = 64;
 const GLOB_PROBES: [&str; 10] = [
     ".env",
     ".secrets",
@@ -60,7 +60,7 @@ pub(super) fn names_secret(tok: &str) -> bool {
 }
 
 /// `glob` with its braces expanded; none when there are more than 64 alternatives.
-fn expand_braces(glob: &str) -> Option<Vec<String>> {
+pub(super) fn expand_braces(glob: &str) -> Option<Vec<String>> {
     let chars: Vec<char> = glob.chars().collect();
     let Some(open) = chars.iter().position(|&c| c == '{') else {
         return Some(vec![glob.to_string()]);

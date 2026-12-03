@@ -288,7 +288,8 @@ Not verified:
   word whose `${name:-word}` defaults expand to more than 4096 variants (256 for a script), nest past 32 levels, or
   pass 256 KiB of word or 2 MB of variants (`secrets/params.rs`), whose reason says "expand to more than 4096
   variants". Upstream answers such a word as a read of the word itself (`paramVariantsMatch`, #6132), so its reason
-  names a file no command reads.
+  names a file no command reads. A `claude` operand whose brace list expands past 64 words is denied the same way,
+  as `brace-list-too-complex` (`secrets/debugger.rs`), where upstream counts it as a debugger launch (#6439).
 
 ## Needs a change outside `gsd/`
 

@@ -17,10 +17,12 @@ fn said(command: &str) -> String {
     if let Some((_, rest)) = reason.split_once("would read '") {
         return format!("read {}", rest.split('\'').next().unwrap_or_default());
     }
-    if reason.contains("'--agent gsd-debugger'") {
+    if reason.contains("launches the debugger as a CLI process") {
         "spawn".into()
     } else if reason.contains("expand to more than 4096 variants") {
         "too-complex".into()
+    } else if reason.contains("brace list") {
+        "braces-too-complex".into()
     } else {
         reason
     }
@@ -315,4 +317,49 @@ fn a_heredoc_opened_in_a_closed_substitution_stays_pending() {
         ("echo $(cat <<EOF) x\nit's\nEOF", "allow"),
         ("echo $(cat <<EOF) x\n.env\nEOF", "allow"),
     ]));
+}
+
+#[test]
+fn a_brace_list_after_agent_names_the_debugger() {
+    let list = |n: usize| {
+        (0..n)
+            .map(|i| format!("a{i}"))
+            .collect::<Vec<_>>()
+            .join(",")
+    };
+    let mut cases: Vec<(String, &str)> = [
+        ("claude --agent {gsd-debugger,x} -p x", "spawn"),
+        ("claude --agent gsd-{debugger,x} -p x", "spawn"),
+        ("claude --agent={gsd-debugger,x} -p x", "spawn"),
+        ("claude -p x --agent={x,gsd-debugger}", "spawn"),
+        ("claude --agent {gsd:gsd-debugger,x} -p x", "spawn"),
+        ("claude --agent {x,{y,gsd-debugger}} -p x", "spawn"),
+        ("claude {--agent,gsd-debugger} -p x", "spawn"),
+        ("claude --{agent,x}=gsd-debugger -p x", "spawn"),
+        ("claude --agent{,=gsd-debugger} -p x", "spawn"),
+        (r#"claude --agent {"gsd-debugger",x} -p x"#, "spawn"),
+        ("claude --agent {'gsd-debugger',x} -p x", "spawn"),
+        (r#"claude --agent "gsd-"{debugger,x} -p x"#, "spawn"),
+        ("claude --agent gsd-debugge{a..z} -p x", "spawn"),
+        ("claude --agent gsd-debugge{r..r} -p x", "spawn"),
+        ("bash -c 'claude --agent {gsd-debugger,x} -p x'", "spawn"),
+        ("claude --agent {gsd-planner,x} -p x", "allow"),
+        ("claude --agent {gsd-planner,gsd-executor} -p x", "allow"),
+        ("claude --agent gsd-debugger{-extra,-more} -p x", "allow"),
+        ("claude --agent gsd-debugge{a..q} -p x", "allow"),
+        ("echo --agent {gsd-debugger,x}", "allow"),
+    ]
+    .iter()
+    .map(|&(c, w)| (c.to_string(), w))
+    .collect();
+    cases.extend([
+        (format!("claude --agent {{{}}} -p x", list(64)), "allow"),
+        (format!("claude --agent {{{}}} -p x", list(63)), "allow"),
+        // past the expander's cap the agent cannot be checked
+        (
+            format!("claude --agent {{{}}} -p x", list(65)),
+            "braces-too-complex",
+        ),
+    ]);
+    holds(&cases);
 }

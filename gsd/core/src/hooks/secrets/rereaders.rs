@@ -20,14 +20,16 @@ use super::shell::Token;
 pub(super) const MAX_NESTING_DEPTH: usize = 3;
 
 /// What of a command a scan could not read: past a limit, the scripts or started commands nested in it, or its
-/// `env -S` strings; or a `$'…'` word with no value to check, one that never closes or does not decode (gsd-core
-/// v1.24.0 #5255, `ansi-c-unterminated` and `ansi-c-undecodable`).
+/// `env -S` strings; a `$'…'` word with no value to check, one that never closes or does not decode (gsd-core
+/// v1.24.0 #5255, `ansi-c-unterminated` and `ansi-c-undecodable`); or a `claude` operand whose brace list expands past
+/// what the spawn check reads (#6439).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Unread {
     Scripts,
     Splits,
     Unterminated,
     Undecodable,
+    Braces,
 }
 
 thread_local! {
