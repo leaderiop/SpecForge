@@ -193,7 +193,7 @@
       "license": "MIT",
       "path": "commands/gsd/secure-phase.md",
       "upstream": "gsd-core",
-      "version": "v1.19.0"
+      "version": "v1.24.0"
     },
     "digest": "sha256:a070c90857a2a4d991566a375fc53043bb574e4ce022d63e7ae347589abf82ba",
     "judged": [

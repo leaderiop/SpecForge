@@ -87,7 +87,8 @@ fn every_readme_name_is_a_row_with_its_kinds() {
     assert_eq!(ours, readme);
 }
 
-/// Every `.planning/<path>` literal of the vendored release's prompts: `gsd-core`, `commands` and `agents`.
+/// Every `.planning/<path>` literal of the vendored release's prompts: `gsd-core`, `commands` and `agents`; a path under
+/// `${PLANNING_ROOT}`, the root gsd-core resolves for the active workstream since v1.24.0, is read as one under `.planning/`.
 fn snapshot_literals() -> BTreeSet<String> {
     fn walk(dir: &Path, out: &mut Vec<std::path::PathBuf>) {
         let entries = std::fs::read_dir(dir).unwrap_or_else(|e| panic!("{}: {e}", dir.display()));
@@ -110,6 +111,9 @@ fn snapshot_literals() -> BTreeSet<String> {
         let Ok(text) = std::fs::read_to_string(&file) else {
             continue;
         };
+        let text = text
+            .replace("\"${PLANNING_ROOT}\"/", ".planning/")
+            .replace("${PLANNING_ROOT}/", ".planning/");
         for (at, _) in text.match_indices(".planning/") {
             let run: String = text[at..].chars().take_while(|c| name(*c)).collect();
             let run = run.trim_end_matches('.');
@@ -126,14 +130,23 @@ fn snapshot_literals() -> BTreeSet<String> {
 const NOT_STATE: &[(&str, &str)] = &[
     ("*.md", "every Markdown file of a folder, not one file"),
     ("*", "every entry of a folder"),
-    ("*-*", "a glob of phase directories"),
     ("config.json", "settings, not a state-file pattern"),
     ("phases", "the folder of phase directories, not a file"),
-    ("XX-name", "a placeholder phase directory"),
     ("XX-current", "a placeholder phase directory"),
     ("03-auth", "an example phase directory"),
     ("999*", "a glob of backlog phase directories"),
     ("My", "a path cut at its space, in a comment about that cut"),
+    ("$OWN", "a shell variable that holds a handoff file's name"),
+    (
+        "${CONTINUE_NAME}",
+        "a shell variable that holds a continue-here file's name",
+    ),
+    (
+        "${HANDOFF_FILE}",
+        "a shell variable that holds a handoff file's name",
+    ),
+    ("*${PHASE_NUMBER}*", "a glob of one phase's directories"),
+    ("}", "a brace group cut at its close"),
     ("{spikes", "a brace list cut at its comma"),
     ("ROADMAP.md_", "a pattern fragment in a comment"),
     (

@@ -61,7 +61,7 @@
     "",
     "Parse flags from `02 --codex`:"
   ],
-  "bytes": 64860,
+  "bytes": 64933,
   "end": [
     "- [ ] At least one external CLI invoked successfully",
     "- [ ] The review round recorded with its concerns",
@@ -186,18 +186,18 @@
     "",
     "Generic-agent workaround (multi_agent_v1 schema — NO agent_type field):"
   ],
-  "lines": 1132,
+  "lines": 1134,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
       "license": "MIT",
       "path": "commands/gsd/review.md",
       "upstream": "gsd-core",
-      "version": "v1.19.0"
+      "version": "v1.24.0"
     },
-    "digest": "sha256:9c798af3127cf94e91b68b9daeac6d56852e4314d6f5dfbf6a5cfeb092869ec1",
+    "digest": "sha256:c006c1e84dcd436e6bdaf12ffed9af0f5da67e2ea468a4b964fa29b8766e894b",
     "prompt": "@gsd/core@VERSION:review",
     "subject": "v1.0/02"
   },
-  "sha256": "9c798af3127cf94e91b68b9daeac6d56852e4314d6f5dfbf6a5cfeb092869ec1"
+  "sha256": "c006c1e84dcd436e6bdaf12ffed9af0f5da67e2ea468a4b964fa29b8766e894b"
 }

@@ -1,4 +1,4 @@
-//! The parity roster (D-r44-17): every item of the tracked gsd-core's inventory manifest, its 45 capabilities and its
+//! The parity roster (D-r44-17): every item of the tracked gsd-core's inventory manifest, its 47 capabilities and its
 //! configuration keys is accounted in one place, against one table of SpecForge's. Commands are compared by
 //! `roster.rs`, configuration keys by `settings_roster.rs`; this file maps those families to their tables so the
 //! whole snapshot is accounted together, and holds the tables of the rest.
@@ -208,9 +208,9 @@ fn agents_match_the_snapshot() {
         .iter()
         .filter_map(|a| a.strip_suffix(".compact"))
         .collect();
-    assert_eq!((all.len(), base.len(), compact.len()), (64, 35, 29));
+    assert_eq!((all.len(), base.len(), compact.len()), (65, 36, 29));
     let owners = agent_owners();
-    assert_eq!(owners.len(), 35, "the table totals 35");
+    assert_eq!(owners.len(), 36, "the table totals 36");
     let core: BTreeSet<&str> = owners
         .iter()
         .filter(|(_, o)| *o == "@gsd/core")
@@ -265,7 +265,7 @@ fn prompt_assets_match_the_snapshot() {
             }
         }
     }
-    assert_eq!((items, not_embedded, NOT_EMBEDDED.len()), (297, 78, 78));
+    assert_eq!((items, not_embedded, NOT_EMBEDDED.len()), (306, 87, 87));
     let seen: BTreeSet<(&str, &str)> = NOT_EMBEDDED.iter().map(|(f, i, _)| (*f, *i)).collect();
     assert_eq!(seen.len(), NOT_EMBEDDED.len(), "a row twice");
     let commands: BTreeSet<&str> = ROSTER
@@ -311,7 +311,7 @@ fn a_later_row_says_why() {
 #[test]
 fn cli_modules_match_the_snapshot() {
     let modules = family("cli_modules");
-    assert_eq!(modules.len(), 288);
+    assert_eq!(modules.len(), 309);
     let owned: BTreeSet<&str> = EXTENSIONS.into_iter().collect();
     let mut uncited = Vec::new();
     for (pattern, module) in MODULES {
@@ -377,7 +377,7 @@ fn readme_capabilities() -> Vec<String> {
 #[test]
 fn capabilities_match_the_snapshot() {
     let ids: Vec<String> = serde_json::from_str(CAPABILITY_IDS).expect("capability ids");
-    assert_eq!(ids.len(), 45);
+    assert_eq!(ids.len(), 47);
     let mut rows = readme_capabilities();
     rows.sort();
     assert_eq!(
@@ -404,7 +404,7 @@ fn config_keys_match_the_snapshot() {
             .map(String::as_str),
     );
     // `settings_roster.rs` accounts each of them: declared, owned elsewhere or not applicable
-    assert_eq!(keys.len(), 212);
+    assert_eq!(keys.len(), 228);
 }
 
 /// Whether `header` names the module `pattern` (`phase.cjs`, or a prefix row `profile*`) as a whole file name: the
@@ -459,11 +459,11 @@ fn the_acceptance_counts_match() {
         .collect();
     assert_eq!(by["commands"], ROSTER.len());
     assert_eq!(by["hooks"], HOOK_ROSTER.len());
-    assert_eq!(by["cli_modules"], 288);
+    assert_eq!(by["cli_modules"], 309);
     let assets: usize = ASSET_FAMILIES.iter().map(|f| by[*f]).sum();
-    assert_eq!(assets, 297);
-    assert_eq!(by["agents"], 64);
-    assert_eq!(by.values().sum::<usize>(), 72 + 64 + 29 + 288 + 297);
+    assert_eq!(assets, 306);
+    assert_eq!(by["agents"], 65);
+    assert_eq!(by.values().sum::<usize>(), 72 + 65 + 29 + 309 + 306);
     let rows: [(&str, accept::Counts); 9] = [
         ("Commands", accept::commands()),
         ("Agents", accept::agents()),
@@ -484,10 +484,10 @@ fn the_acceptance_counts_match() {
     }
     // the totals the plan names
     assert_eq!(accept::hooks(), [29, 16, 0, 11, 2]);
-    assert_eq!(accept::capabilities(), [45, 17, 10, 0, 18]);
+    assert_eq!(accept::capabilities(), [47, 17, 11, 0, 19]);
     assert_eq!(accept::gate_cutover(), [171, 93, 51, 14, 13]);
-    assert_eq!(accept::codes(), [75, 75, 0, 0, 0]);
-    assert_eq!(accept::config_keys()[0], 212);
+    assert_eq!(accept::codes(), [77, 77, 0, 0, 0]);
+    assert_eq!(accept::config_keys()[0], 228);
 }
 
 /// Each family's "Where" file in ACCEPTANCE.md exists.

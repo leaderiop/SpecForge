@@ -38,7 +38,7 @@
     "| `/gsd-mempalace-recall` | not served on this project |",
     "| `/gsd-mempalace-capture` | not served on this project |"
   ],
-  "bytes": 10373,
+  "bytes": 10446,
   "end": [
     "}",
     "```",
@@ -163,17 +163,17 @@
     "  \"features.thinking_partner\": false,",
     "  \"gates.confirm_milestone_scope\": true,"
   ],
-  "lines": 216,
+  "lines": 218,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
       "license": "MIT",
       "path": "commands/gsd/ns-context.md",
       "upstream": "gsd-core",
-      "version": "v1.19.0"
+      "version": "v1.24.0"
     },
-    "digest": "sha256:4cb5582cc80492d7b97a205641e6dcc86d7dd25ee5560656662d6c87337de707",
+    "digest": "sha256:c25581188f9df94381407c10c7a0a725e2cf4e8a6b93afbeb1a9015233e846d1",
     "prompt": "@gsd/core@VERSION:ns_context"
   },
-  "sha256": "4cb5582cc80492d7b97a205641e6dcc86d7dd25ee5560656662d6c87337de707"
+  "sha256": "c25581188f9df94381407c10c7a0a725e2cf4e8a6b93afbeb1a9015233e846d1"
 }

@@ -47,7 +47,7 @@
     "| `/gsd-review` | prompt `specforge.gsd.review` (served by @gsd/core) |",
     "| `/gsd-ui-phase` | not served on this project |"
   ],
-  "bytes": 10788,
+  "bytes": 10861,
   "end": [
     "Route to the appropriate quality / review skill based on the user's intent.",
     "`gsd-code-review-fix` was absorbed by `/gsd-code-review --fix` in #2790.",
@@ -172,17 +172,17 @@
     "  \"features.thinking_partner\": false,",
     "  \"gates.confirm_milestone_scope\": true,"
   ],
-  "lines": 225,
+  "lines": 227,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
       "license": "MIT",
       "path": "commands/gsd/ns-review.md",
       "upstream": "gsd-core",
-      "version": "v1.19.0"
+      "version": "v1.24.0"
     },
-    "digest": "sha256:5a90e4216c713d07f76b0132c76b89f0d0146531f3557de37a8de4df5b069a52",
+    "digest": "sha256:8e341a65c86000c19d9cc58c38e3e26b285d44b3e8f1d20b069fc337b878d7f6",
     "prompt": "@gsd/core@VERSION:ns_review"
   },
-  "sha256": "5a90e4216c713d07f76b0132c76b89f0d0146531f3557de37a8de4df5b069a52"
+  "sha256": "8e341a65c86000c19d9cc58c38e3e26b285d44b3e8f1d20b069fc337b878d7f6"
 }

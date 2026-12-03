@@ -1,10 +1,10 @@
-//! Ported from gsd-core v1.19.0 tests/gsd-secret-read-guard.test.cjs, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
+//! Ported from gsd-core v1.24.0 tests/gsd-secret-read-guard.test.cjs, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
 //!
 //! gsd-core v1.24.0 #5852 ("sudo/doas value options the wrapper table missed"): sudo's `-a`, `-c`, `--auth-type`
 //! and `--login-class` and doas's `-a` take the next word as their value, so the command is the word after it; and
 //! sudo's no-value `--login` is not a prefix of the valued `--login-class`.
 
-use super::v1_19::bash;
+use super::v1_24::bash;
 use super::*;
 
 /// What the guard says of `command`: `read .env`, `spawn`, `allow`, or the reason of another denial.

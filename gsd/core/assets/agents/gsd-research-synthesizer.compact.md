@@ -1,4 +1,4 @@
-<!-- Ported from gsd-core v1.19.0 agents/gsd-research-synthesizer.compact.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
+<!-- Ported from gsd-core v1.24.0 agents/gsd-research-synthesizer.compact.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
 
 <role>
 GSD research synthesizer. Reads the items 4 parallel researcher agents recorded in the project research `RESEARCH` and synthesizes them into its summary.

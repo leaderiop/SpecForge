@@ -69,6 +69,7 @@ pub const OWNERS: &[(&str, &[&str])] = &[
             // The search availability flags `brave_search` … `jina` and `serply_search`: all eight are in SECRETS.
             "brave_search",
             "jina",
+            "serply_search",
         ],
     ),
     (
@@ -88,6 +89,8 @@ pub const OWNERS: &[(&str, &[&str])] = &[
             "workflow.ui_review",
             "workflow.live_dom_uat",
             "workflow.ui_interaction_capture",
+            "workflow.deep_verify",
+            "workflow.deep_verify_all_phases",
         ],
     ),
     (
@@ -131,6 +134,8 @@ pub const SECRETS: &[(&str, &str)] = &[
 ];
 
 const NO_PLANNING: &str = "there is no .planning/: spec/gsd/ is source and is committed like code";
+const NO_HARNESS: &str =
+    "only a harness reads them, and there is no specforged harness (ADR 0394 D16)";
 const HOST_FILES: &str = "host files are rendered by `specforge install`, which owns their paths";
 
 /// settings.md's "Not applicable" keys (tokens as in [`OWNERS`]), each with its reason.
@@ -163,6 +168,8 @@ pub const NOT_APPLICABLE: &[(&str, &str)] = &[
         "claude_orchestration.min_agent_sdk_version",
         "gsd-core ignores it since v1.21.0 (#6070), and nothing here reads it",
     ),
+    ("workflow.cross_runtime_execution", NO_HARNESS),
+    ("execute.models.*", NO_HARNESS),
     (
         "graphify.*",
         "graphify is absorbed: SpecForge is the graph, compiled on every change",

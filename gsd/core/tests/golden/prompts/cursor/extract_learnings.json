@@ -61,7 +61,7 @@
     "",
     "Track which optional artifacts are missing for the `missing_artifacts` frontmatter field."
   ],
-  "bytes": 21807,
+  "bytes": 21880,
   "end": [
     "",
     "---------------------------------------------------------------",
@@ -186,18 +186,18 @@
     "<name> <value>`.",
     ""
   ],
-  "lines": 487,
+  "lines": 489,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
       "license": "MIT",
       "path": "commands/gsd/extract-learnings.md",
       "upstream": "gsd-core",
-      "version": "v1.19.0"
+      "version": "v1.24.0"
     },
-    "digest": "sha256:4e65553c7e571d8cb0e7586fbe06d73438bf0f56cf01ffbc1e4b9b3cd211ac57",
+    "digest": "sha256:7fa49c00139ebf75a2fa53665475e653962e81ad25ad6d0797508c85db87b7ff",
     "prompt": "@gsd/core@VERSION:extract_learnings",
     "subject": "v1.0/02"
   },
-  "sha256": "4e65553c7e571d8cb0e7586fbe06d73438bf0f56cf01ffbc1e4b9b3cd211ac57"
+  "sha256": "7fa49c00139ebf75a2fa53665475e653962e81ad25ad6d0797508c85db87b7ff"
 }

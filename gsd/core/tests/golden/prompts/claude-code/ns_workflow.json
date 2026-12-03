@@ -61,7 +61,7 @@
     "| `/gsd-mvp-phase` | prompt `specforge.gsd.mvp_phase` (served by @gsd/core) |",
     "| `/gsd-quick` | prompt `specforge.gsd.quick` (served by @gsd/core) |"
   ],
-  "bytes": 12042,
+  "bytes": 12115,
   "end": [
     "| Advance to the next logical step | gsd-progress |",
     "| Open the state-aware smart-entry launcher | gsd-next |",
@@ -186,17 +186,17 @@
     "  \"features.thinking_partner\": false,",
     "  \"gates.confirm_milestone_scope\": true,"
   ],
-  "lines": 240,
+  "lines": 242,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
       "license": "MIT",
       "path": "commands/gsd/ns-workflow.md",
       "upstream": "gsd-core",
-      "version": "v1.19.0"
+      "version": "v1.24.0"
     },
-    "digest": "sha256:03562f2d0196c04cbdd27916082738e6a2940cec3a19bec4c29c96c07cd27541",
+    "digest": "sha256:97f47d39a36990809f3d099de0cf7877a99626ea5b9d5bcbdff156b92ee49e31",
     "prompt": "@gsd/core@VERSION:ns_workflow"
   },
-  "sha256": "03562f2d0196c04cbdd27916082738e6a2940cec3a19bec4c29c96c07cd27541"
+  "sha256": "97f47d39a36990809f3d099de0cf7877a99626ea5b9d5bcbdff156b92ee49e31"
 }

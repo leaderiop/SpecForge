@@ -61,7 +61,7 @@
     "operator's explicit flag overrides this gate for that run. Standalone invocation carries no such",
     "flag and remains gated by the config below."
   ],
-  "bytes": 67521,
+  "bytes": 67594,
   "end": [
     "- `## Self-Check: FAILED` (summary self-check)",
     "",
@@ -186,16 +186,16 @@
     "  \"features.thinking_partner\": false,",
     "  \"gates.confirm_milestone_scope\": true,"
   ],
-  "lines": 1116,
+  "lines": 1118,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
       "license": "MIT",
       "path": "commands/gsd/plan-review-convergence.md",
       "upstream": "gsd-core",
-      "version": "v1.19.0"
+      "version": "v1.24.0"
     },
-    "digest": "sha256:94062e7d937995968fc9373d187b60eebb7d89dbbcea3e48467972e576a07a90",
+    "digest": "sha256:1a2bcb23fc679593c08263ef840569f596599af83ae9559b096ed099204b67ec",
     "prompt": "@gsd/core@VERSION:plan_review_convergence",
     "steps": [
       {
@@ -211,5 +211,5 @@
     ],
     "subject": "v1.0/02"
   },
-  "sha256": "94062e7d937995968fc9373d187b60eebb7d89dbbcea3e48467972e576a07a90"
+  "sha256": "1a2bcb23fc679593c08263ef840569f596599af83ae9559b096ed099204b67ec"
 }

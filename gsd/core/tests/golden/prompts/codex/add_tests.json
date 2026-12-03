@@ -61,7 +61,7 @@
     "Read from the answer: the node whose `id` is `$PHASE_ID` is the phase (its number is the last segment of that id; its name is its `title`). `response_language` is a setting: `specforge settings --format json --extension @gsd/core`.",
     ""
   ],
-  "bytes": 30967,
+  "bytes": 31040,
   "end": [
     "",
     "---",
@@ -186,18 +186,18 @@
     "",
     "Generic-agent workaround (multi_agent_v1 schema — NO agent_type field):"
   ],
-  "lines": 686,
+  "lines": 688,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
       "license": "MIT",
       "path": "commands/gsd/add-tests.md",
       "upstream": "gsd-core",
-      "version": "v1.19.0"
+      "version": "v1.24.0"
     },
-    "digest": "sha256:33fddd18807ea74d69762d0d3a7b79359858f1fc6c4ce4089376e87b84dbde59",
+    "digest": "sha256:ec789a08db5d77765ec05ec28e37aa392b894bf8223e76a89ba3649244729e49",
     "prompt": "@gsd/core@VERSION:add_tests",
     "subject": "v1.0/02"
   },
-  "sha256": "33fddd18807ea74d69762d0d3a7b79359858f1fc6c4ce4089376e87b84dbde59"
+  "sha256": "ec789a08db5d77765ec05ec28e37aa392b894bf8223e76a89ba3649244729e49"
 }

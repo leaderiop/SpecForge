@@ -1,10 +1,10 @@
-//! Ported from gsd-core v1.19.0 tests/gsd-secret-read-guard.test.cjs, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
+//! Ported from gsd-core v1.24.0 tests/gsd-secret-read-guard.test.cjs, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
 //!
-//! The suite's every call to the hook is replayed: `parity/upstream/v1.19.0/hook-cases/gsd-secret-read-guard.json`
+//! The suite's every call to the hook is replayed: `parity/upstream/v1.24.0/hook-cases/gsd-secret-read-guard.json`
 //! holds the payloads upstream's tests sent and the answers upstream's hook gave (recorded by
 //! `gsd/parity/record-hook-cases.cjs`). Each is run through `secret_read_guard`, which must deny exactly where
 //! upstream blocked and name the same file. The calls too long to record (over 2000 characters: the 1 MiB limit,
-//! the 20000-unit dense values) are written out below and in `v1_19`; the rest are skipped by describe block, each
+//! the 20000-unit dense values) are written out below and in `v1_24`; the rest are skipped by describe block, each
 //! with its reason.
 
 use serde_json::Value;
@@ -19,8 +19,9 @@ mod env_split;
 mod expansion;
 mod feeds;
 mod nesting;
+mod replays;
 mod rereaders;
-mod v1_19;
+mod v1_24;
 mod wrappers;
 
 const SUITE: &str = include_str!(gsd_kit::snapshot!("tests/gsd-secret-read-guard.test.cjs"));
@@ -42,14 +43,6 @@ const SKIPPED: &[(&str, &str)] = &[
     (
         "gsd-secret-read-guard: scope and crash policy > malformed JSON fails OPEN (declared HOOK_ON_CRASH.ALLOW)",
         "runtime: the kernel reads the event and applies on_failure, which is deny here (F7: SpecForge fails closed)",
-    ),
-    (
-        "gsd-secret-read-guard: command-valued git config (#5045) > Git config script respects scan-depth boundary: 4",
-        "security: v1.19.0 allowed past depth 3 (fail open); v1.24.0 #6136 denies it as nesting-too-deep, as we do",
-    ),
-    (
-        "gsd-secret-read-guard: command-valued git config (#5045) > Git config behind shells respects scan-depth boundary: 4",
-        "security: v1.19.0 allowed past depth 3 (fail open); v1.24.0 #6136 denies it as nesting-too-deep, as we do",
     ),
 ];
 
@@ -124,28 +117,35 @@ fn ported() -> Vec<String> {
     }
     ported.push("gsd-secret-read-guard: Bash allows > allows benign commands at exactly 1 MiB and 1 MiB - 1".into());
     ported.extend(
-        v1_19::PORTED
+        v1_24::PORTED
             .iter()
             .flat_map(|(_, cases)| cases.iter().map(ToString::to_string)),
     );
     ported
 }
 
+use crate::hooks::pending;
+
 #[test]
 fn secret_read_guard_matches_upstreams_cases() {
-    // 1230 calls recorded: 10 over the input cap (`input: null`), 1 malformed JSON; 100 cases ported (the two
-    // Git config boundary cases are skipped for their depth-4 call)
-    let calls = corpus::calls(RECORDING)
-        .iter()
-        .filter(|c| c.input.is_some())
-        .count();
-    let cases = ported();
-    assert!(calls >= 1219, "{calls} recorded payloads");
-    assert!(cases.len() >= 100, "{} cases ported", cases.len());
+    // v1.19.0's recording held 1230 calls (10 over the input cap, `input: null`; 1 malformed JSON) and 100 cases
+    // ported; v1.24.0's waits for its re-port in PENDING_RESYNC.
+    let check = || {
+        let calls = corpus::calls(RECORDING)
+            .iter()
+            .filter(|c| c.input.is_some())
+            .count();
+        let cases = ported();
+        assert!(calls >= 1219, "{calls} recorded payloads");
+        assert!(cases.len() >= 100, "{} cases ported", cases.len());
+    };
+    let path = "tests/gsd-secret-read-guard.test.cjs";
+    if pending::is_pending(path) {
+        pending::assert_still_pending(path, check);
+        return;
+    }
+    check();
 }
-
-#[path = "../../../tests/common/pending.rs"]
-mod pending;
 
 #[test]
 fn secret_read_guard_accounts_for_every_upstream_case() {
@@ -161,7 +161,7 @@ fn secret_read_guard_accounts_for_every_upstream_case() {
 /// verb and its walk flags, and a search pattern is an operand.
 #[test]
 fn a_search_pattern_naming_a_secret_reads_as_an_operand() {
-    let denied = |command: &str| v1_19::bash(command).decision == Some(Decision::Deny);
+    let denied = |command: &str| v1_24::bash(command).decision == Some(Decision::Deny);
     for command in [
         r"specforge files search '\.env' file.md",
         "specforge files search --hidden --no-ignore KEY .env",

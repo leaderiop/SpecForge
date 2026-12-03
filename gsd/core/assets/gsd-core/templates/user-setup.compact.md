@@ -1,4 +1,4 @@
-<!-- Ported from gsd-core v1.19.0 gsd-core/templates/user-setup.compact.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
+<!-- Ported from gsd-core v1.24.0 gsd-core/templates/user-setup.compact.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
 # User Setup Template
 
 Template for the `user_setup` entities of a plan - human-required configuration that Claude cannot automate.

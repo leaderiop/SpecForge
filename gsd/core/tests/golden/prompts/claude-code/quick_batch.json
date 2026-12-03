@@ -61,7 +61,7 @@
     "Read all files referenced by the invoking prompt's execution_context before starting.",
     "</required_reading>"
   ],
-  "bytes": 23773,
+  "bytes": 23846,
   "end": [
     "(inline or `--file`), create the batch (`quick-batch create`), resolve",
     "capacity/isolation, and dispatch wave-by-wave.",
@@ -186,16 +186,16 @@
     "  \"features.thinking_partner\": false,",
     "  \"gates.confirm_milestone_scope\": true,"
   ],
-  "lines": 472,
+  "lines": 474,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
       "license": "MIT",
       "path": "commands/gsd/quick-batch.md",
       "upstream": "gsd-core",
-      "version": "v1.19.0"
+      "version": "v1.24.0"
     },
-    "digest": "sha256:685220ff57ceb61d1998ba287a8f64feeb9f5f0147a7d5f57f0c624b98dccec0",
+    "digest": "sha256:613bf53097a661a936b98e28c64c67d1bab323ea9112a99eb318f24525c8ea50",
     "prompt": "@gsd/core@VERSION:quick_batch",
     "steps": [
       {
@@ -263,5 +263,5 @@
       }
     ]
   },
-  "sha256": "685220ff57ceb61d1998ba287a8f64feeb9f5f0147a7d5f57f0c624b98dccec0"
+  "sha256": "613bf53097a661a936b98e28c64c67d1bab323ea9112a99eb318f24525c8ea50"
 }

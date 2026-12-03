@@ -1,4 +1,4 @@
-//! Ported from gsd-core v1.19.0 src/probe-core.cts, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
+//! Ported from gsd-core v1.24.0 src/probe-core.cts, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
 //!
 //! The probe engine's generic half: a probe row's resolution lifecycle (`status` × `verification`), the check of a
 //! resolution against a probe's vocabularies, and the merge of resolutions onto proposed rows with its coverage

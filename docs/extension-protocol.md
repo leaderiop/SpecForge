@@ -66,7 +66,7 @@ The handshake is the first call the host makes after loading a Wasm binary. It e
   "sandbox_policy": null,
   "ext_short": "gsd",
   "description": "GSD in SpecForge: project, roadmap, plans, execution, verification and their checks",
-  "keywords": ["tracks:gsd-core@1.19.0"]
+  "keywords": ["tracks:gsd-core@1.24.0"]
 }
 ```
 

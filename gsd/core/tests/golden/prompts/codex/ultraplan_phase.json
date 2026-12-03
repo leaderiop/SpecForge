@@ -61,7 +61,7 @@
     "fi",
     "```"
   ],
-  "bytes": 29195,
+  "bytes": 29268,
   "end": [
     "| Phase | Status | Plans | Progress |",
     "|-------|--------|-------|----------|",
@@ -186,16 +186,16 @@
     "",
     "Generic-agent workaround (multi_agent_v1 schema — NO agent_type field):"
   ],
-  "lines": 736,
+  "lines": 738,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
       "license": "MIT",
       "path": "commands/gsd/ultraplan-phase.md",
       "upstream": "gsd-core",
-      "version": "v1.19.0"
+      "version": "v1.24.0"
     },
-    "digest": "sha256:1963f44c7ac9ec13e7109a9fb478c78c9904fe75f187dabf61a1a55742cec469",
+    "digest": "sha256:2f45175a056e79be0ca5ae05617701d03482d7543ffa336e710b8d187d62b1b9",
     "prompt": "@gsd/core@VERSION:ultraplan_phase",
     "steps": [
       {
@@ -213,5 +213,5 @@
     ],
     "subject": "v1.0/02"
   },
-  "sha256": "1963f44c7ac9ec13e7109a9fb478c78c9904fe75f187dabf61a1a55742cec469"
+  "sha256": "2f45175a056e79be0ca5ae05617701d03482d7543ffa336e710b8d187d62b1b9"
 }

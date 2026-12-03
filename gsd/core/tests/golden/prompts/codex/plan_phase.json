@@ -61,7 +61,7 @@
     "collapsing plan roles into the orchestrator context.",
     ""
   ],
-  "bytes": 127152,
+  "bytes": 127225,
   "end": [
     "- `--gaps` — Gap closure mode (reads VERIFICATION.md, skips research)",
     "- `--skip-verify` — Skip verification loop",
@@ -186,16 +186,16 @@
     "",
     "Generic-agent workaround (multi_agent_v1 schema — NO agent_type field):"
   ],
-  "lines": 2124,
+  "lines": 2126,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
       "license": "MIT",
       "path": "commands/gsd/plan-phase.md",
       "upstream": "gsd-core",
-      "version": "v1.19.0"
+      "version": "v1.24.0"
     },
-    "digest": "sha256:f38e1953c2319575119f84b1208795b116a820bf33c2fa218ef62a1bff573d93",
+    "digest": "sha256:70bc23df74a9647a01f5a127e2cdf373f1b77f7886d76980e8c6ecbd7e7c0f42",
     "prompt": "@gsd/core@VERSION:plan_phase",
     "steps": [
       {
@@ -247,5 +247,5 @@
     ],
     "subject": "v1.0/02"
   },
-  "sha256": "f38e1953c2319575119f84b1208795b116a820bf33c2fa218ef62a1bff573d93"
+  "sha256": "70bc23df74a9647a01f5a127e2cdf373f1b77f7886d76980e8c6ecbd7e7c0f42"
 }

@@ -61,7 +61,7 @@
     "CONFIG=$(specforge settings)",
     "```"
   ],
-  "bytes": 46105,
+  "bytes": 46178,
   "end": [
     "Branch: {branch} → ${BASE_BRANCH}",
     "Commits: {count}",
@@ -186,16 +186,16 @@
     "  \"features.thinking_partner\": false,",
     "  \"gates.confirm_milestone_scope\": true,"
   ],
-  "lines": 815,
+  "lines": 817,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
       "license": "MIT",
       "path": "commands/gsd/ship.md",
       "upstream": "gsd-core",
-      "version": "v1.19.0"
+      "version": "v1.24.0"
     },
-    "digest": "sha256:d7ca2e31c5bc07038fb3b5e8ada2a577b541f3e8073949993993219a3fbee5c7",
+    "digest": "sha256:503ef967552b686fb1148a25166199dbe9cb9b5705cdd853140c70132f8444b4",
     "prompt": "@gsd/core@VERSION:ship",
     "steps": [
       {
@@ -215,5 +215,5 @@
     ],
     "subject": "v1.0/01"
   },
-  "sha256": "d7ca2e31c5bc07038fb3b5e8ada2a577b541f3e8073949993993219a3fbee5c7"
+  "sha256": "503ef967552b686fb1148a25166199dbe9cb9b5705cdd853140c70132f8444b4"
 }

@@ -61,7 +61,7 @@
     "```",
     ""
   ],
-  "bytes": 12577,
+  "bytes": 12650,
   "end": [
     "</step>",
     "",
@@ -186,17 +186,17 @@
     "  \"features.thinking_partner\": false,",
     "  \"gates.confirm_milestone_scope\": true,"
   ],
-  "lines": 314,
+  "lines": 316,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
       "license": "MIT",
       "path": "commands/gsd/fast.md",
       "upstream": "gsd-core",
-      "version": "v1.19.0"
+      "version": "v1.24.0"
     },
-    "digest": "sha256:baf24a05232a2eb44a6f7f661f2d9e0b461918f7dd05562965c6b3e080431afb",
+    "digest": "sha256:1474d7181081afd94c613f787756d208a6aea3424c41ffebc1529d59d1aea2f7",
     "prompt": "@gsd/core@VERSION:fast"
   },
-  "sha256": "baf24a05232a2eb44a6f7f661f2d9e0b461918f7dd05562965c6b3e080431afb"
+  "sha256": "1474d7181081afd94c613f787756d208a6aea3424c41ffebc1529d59d1aea2f7"
 }

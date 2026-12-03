@@ -61,7 +61,7 @@
     "- **Default**: no detectable context → the project's handoff, note the ambiguity in `<current_state>`",
     ""
   ],
-  "bytes": 27835,
+  "bytes": 27908,
   "end": [
     "To resume: $gsd-resume-work",
     "",
@@ -186,16 +186,16 @@
     "",
     "Generic-agent workaround (multi_agent_v1 schema — NO agent_type field):"
   ],
-  "lines": 574,
+  "lines": 576,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
       "license": "MIT",
       "path": "commands/gsd/pause-work.md",
       "upstream": "gsd-core",
-      "version": "v1.19.0"
+      "version": "v1.24.0"
     },
-    "digest": "sha256:edeed9c364db3be09721f251addf26d04d6cbdf539b1fdd4e3628fa9821e4125",
+    "digest": "sha256:d47235f0acaafc6ca89260367dc1552606d5569158716753acde4c8c55aab038",
     "prompt": "@gsd/core@VERSION:pause_work",
     "steps": [
       {
@@ -207,5 +207,5 @@
       }
     ]
   },
-  "sha256": "edeed9c364db3be09721f251addf26d04d6cbdf539b1fdd4e3628fa9821e4125"
+  "sha256": "d47235f0acaafc6ca89260367dc1552606d5569158716753acde4c8c55aab038"
 }

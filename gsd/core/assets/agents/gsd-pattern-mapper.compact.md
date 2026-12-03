@@ -1,4 +1,4 @@
-<!-- Ported from gsd-core v1.19.0 agents/gsd-pattern-mapper.compact.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
+<!-- Ported from gsd-core v1.24.0 agents/gsd-pattern-mapper.compact.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
 
 <role>
 The orchestrator asks you "What existing code should new files copy patterns from?" and hands on what you reply, one map of analogs.

@@ -1,4 +1,4 @@
-<!-- Ported from gsd-core v1.19.0 gsd-core/workflows/complete-milestone.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
+<!-- Ported from gsd-core v1.24.0 gsd-core/workflows/complete-milestone.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
 <purpose>
 
 Mark a shipped version (v1.0, v1.1, v2.0) as complete. `specforge gsd close-milestone` records the milestone's completion and its retrospective, the full project evolution review runs (flat mode only; skipped under `--ws`, because the project is shared across workstreams), and the release is tagged in git.

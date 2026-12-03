@@ -1,7 +1,7 @@
 //! The command substitutions inside a parameter expansion, a divergence from gsd-core: upstream's lexer
 //! jumps from `${` to the next `}` and reads nothing inside, so `echo ${x:-$(cat .env)}` is allowed there.
 
-use super::v1_19::bash;
+use super::v1_24::bash;
 use super::*;
 
 fn denied_as_read(command: &str) -> bool {

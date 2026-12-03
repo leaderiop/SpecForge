@@ -1,11 +1,11 @@
-//! Ported from gsd-core v1.19.0 tests/gsd-secret-read-guard.test.cjs, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
+//! Ported from gsd-core v1.24.0 tests/gsd-secret-read-guard.test.cjs, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
 //!
 //! gsd-core v1.24.0 #5514 ("the command inside an env -S string"): `env -S STRING` splits STRING into words by env's
 //! own rules, in each of its seven readings, and the words stand where the option stood: they are the command env
 //! runs, never a shell script. A string split out of a string nested past three is too nested. A reserved word in
 //! front of `env` hides nothing here, where upstream lets it through (`[env-split-string-reserved-word]`).
 
-use super::v1_19::bash;
+use super::v1_24::bash;
 use super::*;
 
 /// What the guard says of `command`: `read <file>`, `spawn`, `too-nested`, `allow`, or the reason of another denial.

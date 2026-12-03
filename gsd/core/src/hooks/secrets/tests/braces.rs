@@ -1,10 +1,10 @@
-//! Ported from gsd-core v1.19.0 tests/gsd-secret-read-guard.test.cjs, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
+//! Ported from gsd-core v1.24.0 tests/gsd-secret-read-guard.test.cjs, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
 //!
 //! gsd-core v1.24.0 #6438 (a lone brace among arguments is an ordinary word), #6132 (the default of a `${…}` word is
 //! a name the command reads), #6433 (an escaped quote in a double-quoted backtick) and #5515 (a heredoc left waiting
 //! by a substitution closed on its line).
 
-use super::v1_19::bash;
+use super::v1_24::bash;
 use super::*;
 
 /// What the guard says of `command`: `read <file>`, `spawn`, `too-complex`, `allow`, or the reason of another denial.

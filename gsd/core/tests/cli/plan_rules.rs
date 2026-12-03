@@ -374,6 +374,46 @@ fn an_action_for_now_static_is_e312() {
     );
 }
 
+/// Task T1 of plan 01-01 with one acceptance criterion.
+fn criterion(text: &str) -> Project {
+    let p = project("plan");
+    p.edit(
+        "spec/plans.spec",
+        "  done   \"Tasks can be added and listed\"",
+        &format!("  acceptance [\"{text}\"]\n  done   \"Tasks can be added and listed\""),
+    );
+    p
+}
+
+/// gsd-core v1.24.0's rule B1 (#4309), end to end: a criterion whose baseline already holds at HEAD.
+#[test]
+fn a_criterion_already_true_at_head_is_e325_end_to_end() {
+    let p = criterion("`grep -c add src/tasks.js` [HEAD=1 EXPECT==1]");
+    assert_eq!(p.codes(), ["gsd/E325"]);
+    assert!(only(&p, "gsd/E325").contains(
+        "task 'v1.0/01/01-01/T1': the criterion '[HEAD=1 EXPECT==1]' in `acceptance` already holds at HEAD (1 == 1)"
+    ));
+    strict_fails(&p, "E325");
+    // one that fails at HEAD, or that records its guard's mutation, is silent
+    let p = criterion("`grep -c add src/tasks.js` [HEAD=0 EXPECT==1]");
+    assert_eq!(p.codes(), CLEAN);
+    let p = criterion("[HEAD=1 EXPECT==1 GUARD MUTATION: test/tasks.test.js]");
+    assert_eq!(p.codes(), CLEAN);
+}
+
+/// Rule B2 (#4309), end to end: a free-form baseline comment, and a notation that cannot be read.
+#[test]
+fn a_legacy_baseline_or_an_unreadable_notation_is_w326_end_to_end() {
+    let p = criterion("`grep -c add src/tasks.js` # baseline at HEAD: 1");
+    assert_eq!(p.codes(), ["gsd/W326"]);
+    assert!(
+        only(&p, "gsd/W326").contains("a free-form `# baseline at HEAD:` comment in `acceptance`")
+    );
+    let p = criterion("[HEAD=one EXPECT==1]");
+    assert_eq!(p.codes(), ["gsd/W326"]);
+    assert!(only(&p, "gsd/W326").contains("cannot be read"));
+}
+
 #[test]
 fn a_version_and_a_hit_its_decision_states_are_not_e312() {
     let p = with(&phase_1_decision("Ship the v1 only"));

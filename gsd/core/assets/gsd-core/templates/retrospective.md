@@ -1,4 +1,4 @@
-<!-- Ported from gsd-core v1.19.0 gsd-core/templates/retrospective.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
+<!-- Ported from gsd-core v1.24.0 gsd-core/templates/retrospective.md, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD -->
 # Project Retrospective
 
 *One retrospective per milestone, created when the milestone closes. Lessons feed forward into future planning.*

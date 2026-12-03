@@ -26,7 +26,7 @@
     "4. Tell the user to restart the host, so that it reads the new skills.",
     "</process>"
   ],
-  "bytes": 19278,
+  "bytes": 19351,
   "end": [
     "  \"effort.routing_tier_defaults.heavy\": \"xhigh\",",
     "  \"effort.routing_tier_defaults.light\": \"low\",",
@@ -151,10 +151,10 @@
     "",
     "Generic-agent workaround (multi_agent_v1 schema — NO agent_type field):"
   ],
-  "lines": 322,
+  "lines": 324,
   "payload": {
-    "digest": "sha256:0b6f052fd49a9ecc75cb5a23fffe1593d83ef65a287d8fa2bd6dd84cfca5533b",
+    "digest": "sha256:0a45b1bf832c6139014a3c4fb797fbaa1c145f8d384eaa717458d939eccc25bb",
     "prompt": "@gsd/core@VERSION:update"
   },
-  "sha256": "0b6f052fd49a9ecc75cb5a23fffe1593d83ef65a287d8fa2bd6dd84cfca5533b"
+  "sha256": "0a45b1bf832c6139014a3c4fb797fbaa1c145f8d384eaa717458d939eccc25bb"
 }

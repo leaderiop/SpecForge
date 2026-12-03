@@ -61,7 +61,7 @@
     "",
     "Examples:"
   ],
-  "bytes": 48683,
+  "bytes": 48756,
   "end": [
     "- question: \"How thorough should planning be?\"",
     "- header: \"Depth\"",
@@ -186,17 +186,17 @@
     "<name> <value>`.",
     ""
   ],
-  "lines": 1145,
+  "lines": 1147,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
       "license": "MIT",
       "path": "commands/gsd/undo.md",
       "upstream": "gsd-core",
-      "version": "v1.19.0"
+      "version": "v1.24.0"
     },
-    "digest": "sha256:753333af575982b7790e9e3490dca36e6ecde22ae1c31e98acca7498c83cc7f7",
+    "digest": "sha256:3f9c895f0eff86f820cdc05ec40ec8fbf16a77882f0d053fc35af83319743465",
     "prompt": "@gsd/core@VERSION:undo"
   },
-  "sha256": "753333af575982b7790e9e3490dca36e6ecde22ae1c31e98acca7498c83cc7f7"
+  "sha256": "3f9c895f0eff86f820cdc05ec40ec8fbf16a77882f0d053fc35af83319743465"
 }

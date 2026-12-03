@@ -36,7 +36,7 @@
     "| `/gsd-spike` | not served on this project |",
     "| `/gsd-spec-phase` | prompt `specforge.gsd.spec_phase` (served by @gsd/core) |"
   ],
-  "bytes": 10182,
+  "bytes": 10255,
   "end": [
     "  \"parallelization.skip_checkpoints\": true,",
     "  \"parallelization.task_level\": false",
@@ -161,17 +161,17 @@
     "  \"features.thinking_partner\": false,",
     "  \"gates.confirm_milestone_scope\": true,"
   ],
-  "lines": 214,
+  "lines": 216,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
       "license": "MIT",
       "path": "commands/gsd/ns-ideate.md",
       "upstream": "gsd-core",
-      "version": "v1.19.0"
+      "version": "v1.24.0"
     },
-    "digest": "sha256:204ca810bc18684b1fb1c0b6af923a373ff29ed274fbb035821bc83090dfe67d",
+    "digest": "sha256:7ff4d8c24c88f0d257c0c9646700c468cdff6ad4e6e07733f504ff529a1ec086",
     "prompt": "@gsd/core@VERSION:ns_ideate"
   },
-  "sha256": "204ca810bc18684b1fb1c0b6af923a373ff29ed274fbb035821bc83090dfe67d"
+  "sha256": "7ff4d8c24c88f0d257c0c9646700c468cdff6ad4e6e07733f504ff529a1ec086"
 }

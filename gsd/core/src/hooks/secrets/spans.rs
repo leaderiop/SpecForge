@@ -1,4 +1,4 @@
-//! Ported from gsd-core v1.19.0 hooks/gsd-secret-read-guard.js (`findParenClose`, `backtickEnd`, `backtickBody` and the substitution readers), MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
+//! Ported from gsd-core v1.24.0 hooks/gsd-secret-read-guard.js (`findParenClose`, `backtickEnd`, `backtickBody` and the substitution readers), MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
 //!
 //! The readers of a span inside a command line: where a `$( )`, a `${ }` or a backtick span ends, and the commands
 //! its body runs, which the scan reads on their own.

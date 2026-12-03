@@ -61,7 +61,7 @@
     "# the commands below are specforge commands: there is no launcher to define",
     ""
   ],
-  "bytes": 71566,
+  "bytes": 71639,
   "end": [
     "</section_rules>",
     "",
@@ -186,16 +186,16 @@
     "",
     "Generic-agent workaround (multi_agent_v1 schema — NO agent_type field):"
   ],
-  "lines": 1269,
+  "lines": 1271,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
       "license": "MIT",
       "path": "commands/gsd/verify-work.md",
       "upstream": "gsd-core",
-      "version": "v1.19.0"
+      "version": "v1.24.0"
     },
-    "digest": "sha256:2fc635ab3354fedf0333df41808dcd7ece4fd02c7bb79297f16327e514595cba",
+    "digest": "sha256:6add0db5adc5e337d4083c8c1a8e91bd1c078d9d0784bb8ca4855298a1f88598",
     "prompt": "@gsd/core@VERSION:verify_work",
     "steps": [
       {
@@ -218,5 +218,5 @@
     ],
     "subject": "v1.0/02"
   },
-  "sha256": "2fc635ab3354fedf0333df41808dcd7ece4fd02c7bb79297f16327e514595cba"
+  "sha256": "6add0db5adc5e337d4083c8c1a8e91bd1c078d9d0784bb8ca4855298a1f88598"
 }

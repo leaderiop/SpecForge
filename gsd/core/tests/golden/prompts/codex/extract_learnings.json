@@ -61,7 +61,7 @@
     "",
     "Track which optional artifacts are missing for the `missing_artifacts` frontmatter field."
   ],
-  "bytes": 29543,
+  "bytes": 29616,
   "end": [
     "",
     "---------------------------------------------------------------",
@@ -186,18 +186,18 @@
     "",
     "Generic-agent workaround (multi_agent_v1 schema — NO agent_type field):"
   ],
-  "lines": 586,
+  "lines": 588,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
       "license": "MIT",
       "path": "commands/gsd/extract-learnings.md",
       "upstream": "gsd-core",
-      "version": "v1.19.0"
+      "version": "v1.24.0"
     },
-    "digest": "sha256:c6362b90cc7e6bcc677c8646f5a5205db9c3698160fe0706aa2319cfcd26e593",
+    "digest": "sha256:e3ed533be75004ed7e9c2bfda1e3483f150b80e964404a9896d6754dbccfaec5",
     "prompt": "@gsd/core@VERSION:extract_learnings",
     "subject": "v1.0/02"
   },
-  "sha256": "c6362b90cc7e6bcc677c8646f5a5205db9c3698160fe0706aa2319cfcd26e593"
+  "sha256": "e3ed533be75004ed7e9c2bfda1e3483f150b80e964404a9896d6754dbccfaec5"
 }

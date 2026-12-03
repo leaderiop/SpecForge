@@ -3,7 +3,7 @@
 //! `command-too-nested`, and one at the cap is judged as before: a read in it is the denial, and a benign one is too
 //! nested for its scripts (past `MAX_NESTING_DEPTH`, gsd-core v1.24.0 #6136), not for its spans.
 
-use super::v1_19::bash;
+use super::v1_24::bash;
 use super::*;
 use shell::{MAX_SCAN_TOKENS, MAX_SPAN_DEPTH};
 

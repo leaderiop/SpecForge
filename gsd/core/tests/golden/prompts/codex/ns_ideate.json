@@ -36,7 +36,7 @@
     "| `$gsd-spike` | not served on this project |",
     "| `$gsd-spec-phase` | prompt `specforge.gsd.spec_phase` (served by @gsd/core) |"
   ],
-  "bytes": 18651,
+  "bytes": 18724,
   "end": [
     "  \"parallelization.skip_checkpoints\": true,",
     "  \"parallelization.task_level\": false",
@@ -161,17 +161,17 @@
     "",
     "Generic-agent workaround (multi_agent_v1 schema — NO agent_type field):"
   ],
-  "lines": 332,
+  "lines": 334,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
       "license": "MIT",
       "path": "commands/gsd/ns-ideate.md",
       "upstream": "gsd-core",
-      "version": "v1.19.0"
+      "version": "v1.24.0"
     },
-    "digest": "sha256:79b0efa93f30bae43c9173179db8bb82b4f1a47291a5c3fb59e0aa2f681409ac",
+    "digest": "sha256:5ffe944ac48cbb938c9478930c2ab98058674631f7d4cc505488e53781cec617",
     "prompt": "@gsd/core@VERSION:ns_ideate"
   },
-  "sha256": "79b0efa93f30bae43c9173179db8bb82b4f1a47291a5c3fb59e0aa2f681409ac"
+  "sha256": "5ffe944ac48cbb938c9478930c2ab98058674631f7d4cc505488e53781cec617"
 }

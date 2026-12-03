@@ -316,6 +316,35 @@ fn an_example_env_file_is_read() {
     assert!(verdict("claude-code", &read("config/.env.production")).0);
 }
 
+/// `hooks.secret_read_exempt` is declared and read by nothing (D-17, ACCEPTANCE `[secret-read-exempt-inert]`): a file
+/// it lists is still denied, on every host, and so is it under a value that is no list. gsd-core v1.24.0 (#4432) lets
+/// a listed file through when it is committed at HEAD; here that waits for a kernel ADR giving the host a read of the
+/// HEAD tree.
+#[test]
+fn an_exempt_listed_secret_is_still_denied() {
+    let (p, home) = installed();
+    for exempt in [json!([".env.production"]), json!(".env.production")] {
+        p.settings(json!({ "hooks.secret_read_exempt": exempt }));
+        let check = p.run(&["check"]);
+        assert_eq!(
+            check.code,
+            i32::from(!exempt.is_array()),
+            "{exempt}: {}",
+            check.all()
+        );
+        for host in HOSTS {
+            let event = shell_event(&p, host, "cat .env.production");
+            let run = run_hook(&p, host, "gsd.secret_read_guard", &event, &home);
+            let (denied, reason, _) = verdict(host, &run);
+            assert!(denied, "{exempt} {host}: {}", run.all());
+            assert!(
+                reason.contains("would read '.env.production'"),
+                "{host}: {reason}"
+            );
+        }
+    }
+}
+
 #[test]
 fn secret_read_guard_judges_a_grep_by_path_and_glob() {
     let (p, home) = installed();

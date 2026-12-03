@@ -2,12 +2,12 @@
 //! default (model: `spec/settings.md`).
 //!
 //! The roster is the tracked gsd-core's: `config-schema.manifest.json` and the `config` of every capability, as
-//! frozen in `gsd/parity/upstream/v1.19.0/`, plus the keys only `docs/CONFIGURATION.md` lists (the last rows).
+//! frozen in `gsd/parity/upstream/v1.24.0/`, plus the keys only `docs/CONFIGURATION.md` lists (the last rows).
 //! A default is GSD's own (`config-defaults.manifest.json`, then the capability's, then the docs); a key GSD leaves
 //! unset, or marks unset with an empty string or `-1` in a capability, has none (a `-1` lane setting is still accepted). Nothing here reads a setting: each
 //! is inert until the round that gives its behaviour (README, "Build order").
 //!
-//! gsd-core modules this file ports: config-schema.cjs.
+//! gsd-core modules this file ports: config-schema.cjs, config-schema-defaults.cjs.
 
 use specforge_extension_sdk::SettingBuilder;
 
@@ -222,6 +222,7 @@ pub const KEYS: &[Key] = &[
     n("hooks.context_critical_threshold", 0, Some(99), Some(25), "Percent of context left at or below which the monitor reports critical (GSD refuses 100: no warning could be above it)."),
     n("hooks.context_warning_threshold", 1, Some(100), Some(35), "Percent of context left at or below which the monitor warns (GSD refuses 0: no critical could be below it)."),
     b("hooks.context_warnings", Some(true), "Warn about context window usage."),
+    l("hooks.secret_read_exempt", Some(&[]), "Paths the secret-read guard would let agents read; it exempts nothing until a kernel ADR gives the host a read of the HEAD tree (the guard does not read it)."),
     b("hooks.workflow_guard", Some(false), "Warn when files are edited outside a GSD workflow."),
     b("jina", None, "Override auto-detection of Jina API availability."),
     i("learnings.max_inject", 0, None, Some(10), "Maximum number of cross-project learnings injected into each planner prompt."),
@@ -253,6 +254,16 @@ pub const KEYS: &[Key] = &[
     b("refactor.trigger_strict", Some(false), "Record an untriaged refactor proposal as an open broken-windows entry."),
     e("resolve_model_ids", &["aliases", "ids", "omit"], Some("aliases"), "How agent models are named: tier aliases, full model IDs, or left out for a non-Claude runtime."),
     s("response_language", None, "Language of agent responses."),
+    i("review.context_window_tokens.antigravity", -1, None, None, "Context window in tokens the Antigravity reviewer lane's default prompt cap is derived from (65%); 0 disables the derived cap."),
+    i("review.context_window_tokens.claude", -1, None, None, "Context window in tokens the Claude reviewer lane's default prompt cap is derived from (65%); 0 disables the derived cap."),
+    i("review.context_window_tokens.codex", -1, None, None, "Context window in tokens the Codex reviewer lane's default prompt cap is derived from (65%); 0 disables the derived cap."),
+    i("review.context_window_tokens.cursor", -1, None, None, "Context window in tokens the Cursor reviewer lane's default prompt cap is derived from (65%); 0 disables the derived cap."),
+    i("review.context_window_tokens.kimi-code", -1, None, None, "Context window in tokens the Kimi Code reviewer lane's default prompt cap is derived from (65%); 0 disables the derived cap."),
+    i("review.context_window_tokens.llama_cpp", -1, None, None, "Context window in tokens the llama.cpp reviewer lane's default prompt cap is derived from (65%); 0 disables the derived cap."),
+    i("review.context_window_tokens.lm_studio", -1, None, None, "Context window in tokens the LM Studio reviewer lane's default prompt cap is derived from (65%); 0 disables the derived cap."),
+    i("review.context_window_tokens.ollama", -1, None, None, "Context window in tokens the Ollama reviewer lane's default prompt cap is derived from (65%); 0 disables the derived cap."),
+    i("review.context_window_tokens.opencode", -1, None, None, "Context window in tokens the OpenCode reviewer lane's default prompt cap is derived from (65%); 0 disables the derived cap."),
+    i("review.context_window_tokens.qwen", -1, None, None, "Context window in tokens the Qwen Code reviewer lane's default prompt cap is derived from (65%); 0 disables the derived cap."),
     l("review.default_reviewers", None, "Reviewers /gsd-review uses when none are named."),
     s("review.effort.claude", None, "Reasoning effort for the Claude reviewer lane."),
     s("review.effort.codex", None, "Reasoning effort for the Codex reviewer lane."),
@@ -291,6 +302,7 @@ pub const KEYS: &[Key] = &[
     i("review.timeouts.ollama", -1, None, None, "Outer wall-clock timeout override (seconds) for the Ollama reviewer lane."),
     i("review.timeouts.opencode", -1, None, None, "Outer wall-clock timeout override (seconds) for the OpenCode reviewer lane."),
     s("runtime", None, "Active runtime for runtime-aware profile resolution."),
+    b("serply_search", None, "Override auto-detection of Serply search availability."),
     l("ship.pr_body_sections", Some(&[]), "Extra sections the ship step adds to the pull request body."),
     e("statusline.context_position", &["end", "front"], Some("end"), "Where the context meter sits: end of the line or front."),
     b("statusline.show_context_tokens", Some(false), "Show the absolute token count after the context meter."),
@@ -299,6 +311,7 @@ pub const KEYS: &[Key] = &[
     b("statusline.show_state_freshness", Some(false), "Show how many commits back the GSD state is."),
     e("statusline.state_format", &["full", "compact"], Some("full"), "GSD-state segment format: full or compact."),
     b("tavily_search", None, "Override auto-detection of Tavily Search API availability."),
+    b("workflow.advisor_prefilter", Some(false), "Run the advisor pre-filter at verify:post and ship:pre."),
     b("workflow.agent_hint_routing", Some(true), "Route each plan to a specialist executor."),
     b("workflow.assumption_delta", Some(true), "Enable the assumption-delta architecture checkpoint during planning."),
     b("workflow.auto_advance", Some(false), "Auto-chain discuss → plan → execute without stopping."),

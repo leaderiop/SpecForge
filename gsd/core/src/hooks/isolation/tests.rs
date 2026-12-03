@@ -1,4 +1,4 @@
-//! Ported from gsd-core v1.19.0 tests/gsd-agent-isolation-guard.test.cjs and tests/worktree-safety.test.cjs (the `bug #260: gsd-worktree-path-guard.js` and `#1342` blocks), MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
+//! Ported from gsd-core v1.24.0 tests/gsd-agent-isolation-guard.test.cjs and tests/worktree-safety.test.cjs (the `bug #260: gsd-worktree-path-guard.js` and `#1342` blocks), MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
 //!
 //! Upstream's cases run the hook in a temp project with a sentinel file, the runtime registry and real git worktrees.
 //! None of those is a fact here, so a case is ported when what it decides is a fact (the tool, the `isolation`
@@ -401,8 +401,17 @@ fn worktree_path_guard_accounts_for_every_upstream_case() {
     );
     let mut ported = safety_ported();
     ported.extend(crate::hooks::community::tests::resolve_subject_ported());
+    let path = "tests/worktree-safety.test.cjs";
+    if pending::is_pending(path) {
+        pending::assert_still_pending(path, || {
+            accounting::account(SAFETY_SUITE, &ported, &skipped)
+        });
+        return;
+    }
     accounting::account(SAFETY_SUITE, &ported, &skipped);
 }
+
+use crate::hooks::pending;
 
 /// The main checkout by a relative path is still the main checkout. The kernel resolves the real path
 /// and the repository (so the case of the path no longer matters: git names the repository, not a prefix).

@@ -1,4 +1,4 @@
-<!-- Ported from gsd-core v1.19.0 gsd-core/templates/SECURITY.md, MIT, Copyright (c) 2026 Open GSD; see gsd/security/LICENSE-GSD -->
+<!-- Ported from gsd-core v1.24.0 gsd-core/templates/SECURITY.md, MIT, Copyright (c) 2026 Open GSD; see gsd/security/LICENSE-GSD -->
 # Phase {N} — Security
 
 > Per-phase security contract: threat register, accepted risks, and audit trail.

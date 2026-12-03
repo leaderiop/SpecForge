@@ -61,7 +61,7 @@
     "- \"If you had to cut 50%, what's the irreducible core?\"",
     "- \"What would make this phase a success even without the nice-to-haves?\""
   ],
-  "bytes": 52779,
+  "bytes": 52852,
   "end": [
     "<context>",
     "Phase number: the `<arguments>` block (required)",
@@ -186,16 +186,16 @@
     "  \"features.thinking_partner\": false,",
     "  \"gates.confirm_milestone_scope\": true,"
   ],
-  "lines": 936,
+  "lines": 938,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
       "license": "MIT",
       "path": "commands/gsd/spec-phase.md",
       "upstream": "gsd-core",
-      "version": "v1.19.0"
+      "version": "v1.24.0"
     },
-    "digest": "sha256:190acd87d557a0a682a6ef3f4f43e9127049e6668822c328c548642623462262",
+    "digest": "sha256:5b4e78e1c20dfaf69c977de66bd2b29a780f308bfb18a8760fe488be43ddbf5c",
     "judged": [
       {
         "outcomes": [
@@ -235,5 +235,5 @@
     ],
     "subject": "v1.0/02"
   },
-  "sha256": "190acd87d557a0a682a6ef3f4f43e9127049e6668822c328c548642623462262"
+  "sha256": "5b4e78e1c20dfaf69c977de66bd2b29a780f308bfb18a8760fe488be43ddbf5c"
 }

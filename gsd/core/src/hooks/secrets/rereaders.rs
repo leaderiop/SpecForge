@@ -1,4 +1,4 @@
-//! Ported from gsd-core v1.19.0 hooks/gsd-secret-read-guard.js (the rescans of `findSecretRead` and `findDebuggerCliSpawn`), MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
+//! Ported from gsd-core v1.24.0 hooks/gsd-secret-read-guard.js (the rescans of `findSecretRead` and `findDebuggerCliSpawn`), MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
 //!
 //! What a command runs besides reading its own operands: the script an `eval` or a shell's `-c` reads, a shell's
 //! input, and the command another program starts. The secret scan and the debugger-spawn scan both take a command's

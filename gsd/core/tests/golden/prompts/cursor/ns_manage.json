@@ -61,7 +61,7 @@
     "| `/gsd-surface` | command `specforge gsd surface` (served by @gsd/core) |",
     "| `/gsd-help` | command `specforge gsd help` (served by @gsd/core) |"
   ],
-  "bytes": 12482,
+  "bytes": 12555,
   "end": [
     "| Process inbox items | gsd-inbox |",
     "| Create a clean PR branch | gsd-pr-branch |",
@@ -186,17 +186,17 @@
     "<name> <value>`.",
     ""
   ],
-  "lines": 258,
+  "lines": 260,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
       "license": "MIT",
       "path": "commands/gsd/ns-manage.md",
       "upstream": "gsd-core",
-      "version": "v1.19.0"
+      "version": "v1.24.0"
     },
-    "digest": "sha256:f509bc2923053179e74cf0b3b550861b1f7552a77c7df81e7c8d9c9ff1a68a97",
+    "digest": "sha256:33b27b37ad7877592344fd1dfe26c458bdf2c0dfd99f77ee8b1013ed5ce84cca",
     "prompt": "@gsd/core@VERSION:ns_manage"
   },
-  "sha256": "f509bc2923053179e74cf0b3b550861b1f7552a77c7df81e7c8d9c9ff1a68a97"
+  "sha256": "33b27b37ad7877592344fd1dfe26c458bdf2c0dfd99f77ee8b1013ed5ce84cca"
 }

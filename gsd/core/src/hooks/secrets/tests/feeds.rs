@@ -1,10 +1,10 @@
-//! Ported from gsd-core v1.19.0 tests/gsd-secret-read-guard.test.cjs, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
+//! Ported from gsd-core v1.24.0 tests/gsd-secret-read-guard.test.cjs, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
 //!
 //! gsd-core v1.24.0 #6182 ("a heredoc or here-string that cat prints into a shell"): the text a bare `cat` or `tee`
 //! prints from a heredoc or here-string is the script of the shell it is piped into, or that a process substitution
 //! hands `bash` or `source`, and a shell's `-s` keeps its stdin as the script.
 
-use super::v1_19::bash;
+use super::v1_24::bash;
 use super::*;
 
 /// What the guard says of `command`: `read <what the reason names>`, `allow`, or the reason of another denial.

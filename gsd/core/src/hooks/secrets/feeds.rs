@@ -1,4 +1,4 @@
-//! Ported from gsd-core v1.19.0 hooks/gsd-secret-read-guard.js (`reconstructedScript`, `reconstructedProcsub`), MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
+//! Ported from gsd-core v1.24.0 hooks/gsd-secret-read-guard.js (`reconstructedScript`, `reconstructedProcsub`), MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
 //!
 //! What a command hands the next one: the text it prints into a pipe or a process substitution, which a shell there
 //! runs as its script.

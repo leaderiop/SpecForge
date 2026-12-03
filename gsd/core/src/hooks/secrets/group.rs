@@ -1,4 +1,4 @@
-//! Ported from gsd-core v1.19.0 hooks/gsd-secret-read-guard.js (the tokenizer's separators), MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
+//! Ported from gsd-core v1.24.0 hooks/gsd-secret-read-guard.js (the tokenizer's separators), MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
 //!
 //! gsd-core v1.24.0 #6438 (`braceStartsGroup`): `{` and `}` are reserved words, which open or close a group only where
 //! a command may start. Anywhere else they are ordinary words (`printf '%s|' cat { x }` prints `cat|{|x|}|`; `cat {

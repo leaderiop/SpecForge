@@ -61,7 +61,7 @@
     "Set:",
     "- `TEXT_MODE=true` if `--text` is present or `text_mode` is true. When `TEXT_MODE` is active, replace every `conversational prompting` call below with a plain-text numbered list and ask the user to type their choice number — required for non-Claude runtimes (OpenAI Codex, Antigravity, etc.) where `conversational prompting` is not available."
   ],
-  "bytes": 31532,
+  "bytes": 31605,
   "end": [
     "- options: Quick (3-5 phases, skip research) | Standard (5-8 phases, default) | Comprehensive (8-12 phases, deep research)",
     "",
@@ -186,16 +186,16 @@
     "<name> <value>`.",
     ""
   ],
-  "lines": 812,
+  "lines": 814,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
       "license": "MIT",
       "path": "commands/gsd/onboard.md",
       "upstream": "gsd-core",
-      "version": "v1.19.0"
+      "version": "v1.24.0"
     },
-    "digest": "sha256:a3136b6c4d9efb3706bad2b5217f0f9f0abf7064a33fa59b0170b82de035e2a6",
+    "digest": "sha256:a6624331cfbb11845de0b0e5b3ebf9f0939a11e2c501b412a2212c0950ae6812",
     "prompt": "@gsd/core@VERSION:onboard",
     "steps": [
       {
@@ -215,5 +215,5 @@
       }
     ]
   },
-  "sha256": "a3136b6c4d9efb3706bad2b5217f0f9f0abf7064a33fa59b0170b82de035e2a6"
+  "sha256": "a6624331cfbb11845de0b0e5b3ebf9f0939a11e2c501b412a2212c0950ae6812"
 }

@@ -1,4 +1,4 @@
-//! Ported from gsd-core v1.19.0 tests/probe-core.test.cjs and tests/edge-probe.test.cjs, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
+//! Ported from gsd-core v1.24.0 tests/probe-core.test.cjs and tests/edge-probe.test.cjs, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
 //!
 //! One test per upstream describe block, each upstream case a row of it; edge-probe's blocks are `edge/tests.rs`, on
 //! the helpers here. `UPSTREAM_CASES` names each ported case of both suites by

@@ -33,10 +33,10 @@ fn specforge_settings_lists_gsd_core_defaults() {
     let defaults = listed(&p, false);
     assert_eq!(
         defaults.len(),
-        149,
+        151,
         "settings with a default (15 of them the balanced profile's model_overrides, 10 the surface clusters)"
     );
-    for detected in ["brave_search", "firecrawl", "exa_search"] {
+    for detected in ["brave_search", "firecrawl", "exa_search", "serply_search"] {
         assert!(
             !defaults.contains_key(detected),
             "{detected} is detected, not defaulted"
@@ -64,8 +64,8 @@ fn specforge_settings_lists_gsd_core_defaults() {
     let all = listed(&p, true);
     assert_eq!(
         all.len(),
-        222,
-        "196 keys (the 10 surface clusters among them), 11 families and the 15 model_overrides the profile presets (listed in place of the family)"
+        235,
+        "209 keys (the 10 surface clusters among them), 11 families and the 15 model_overrides the profile presets (listed in place of the family)"
     );
     assert!(all.contains_key("models.*") && all.contains_key("review.reviewer_instances.*.*"));
 }
@@ -228,6 +228,41 @@ fn min_agent_sdk_version_is_no_setting() {
     assert_ne!(set.code, 0, "{}", set.all());
     assert!(set.all().contains(key), "{}", set.all());
     assert!(!listed(&p, true).contains_key(key), "{key} is listed");
+}
+
+/// `hooks.secret_read_exempt` is GSD's list of paths (D-17): `settings set` takes one path as a one-item list, and a
+/// settings file that writes anything but a list is refused.
+#[test]
+fn secret_read_exempt_takes_a_list() {
+    let p = project("empty");
+    p.settings(serde_json::json!({}));
+    let key = "hooks.secret_read_exempt";
+    let set = p.run(&["settings", "set", "@gsd/core", key, ".env.production"]);
+    assert_eq!(set.code, 0, "{}", set.all());
+    assert_eq!(
+        listed(&p, false).get(key),
+        Some(&serde_json::json!([".env.production"]))
+    );
+    let (code, out) = checked(serde_json::json!({ key: [".env.production"] }));
+    assert_eq!(code, 0, "{out}");
+    let (code, out) = checked(serde_json::json!({ key: ".env.production" }));
+    assert_eq!(code, 1, "{out}");
+    assert!(out.contains("E086"), "{out}");
+}
+
+/// The line `specforge import` prints for a gsd-core config that sets `serply_search` (`gsd/import/src/settings.rs`)
+/// is taken, and the flag has no default: GSD detects it from the key (D-49).
+#[test]
+fn the_imported_serply_search_line_is_taken() {
+    let p = project("empty");
+    p.settings(serde_json::json!({}));
+    assert!(!listed(&p, false).contains_key("serply_search"));
+    let set = p.run(&["settings", "set", "@gsd/core", "serply_search", "true"]);
+    assert_eq!(set.code, 0, "{}", set.all());
+    assert_eq!(
+        listed(&p, false).get("serply_search"),
+        Some(&serde_json::json!(true))
+    );
 }
 
 #[test]

@@ -1,4 +1,4 @@
-//! The 78 workflow, reference, mode, step, detail and template items of the inventory manifest that `@gsd/core` does
+//! The 87 workflow, reference, mode, step, detail and template items of the inventory manifest that `@gsd/core` does
 //! not embed (D-r44-17): each has the extension that owns it, the typed command that replaced it, or a reason.
 
 /// Why an upstream prompt asset is not in `src/prompts/assets.rs`.
@@ -14,13 +14,14 @@ pub enum Why {
     Later(&'static str),
 }
 
-use Why::{Command, NotApplicable, Owned};
+use Why::{Command, Later, NotApplicable, Owned};
 
 const OPS: &str = "@gsd/ops";
 const AI: &str = "@gsd/ai";
 const CODEBASE: &str = "@gsd/codebase";
 const UI: &str = "@gsd/ui";
 const UPDATES: &str = "specforge updates extensions through its lockfile (/gsd-update, D-r43-16)";
+const EXECUTE: &str = "a step v1.24.0 splits out of execute-phase; the phase 22 re-port of execute-phase embeds it (UPG-05)";
 const SUB_REPOS: &str = "per-repository releases over planning.sub_repos; a sub-repository is another SpecForge project (settings.md)";
 
 /// `(family, item, why)`, in the manifest's order within each family.
@@ -93,6 +94,7 @@ pub const NOT_EMBEDDED: &[(&str, &str, Why)] = &[
             "the taxonomy of .planning artifacts; the artifacts here are the kinds of `spec/kinds`",
         ),
     ),
+    ("references", "cicd-review-patterns.md", Owned(OPS)),
     ("references", "common-bug-patterns.md", Owned(OPS)),
     ("references", "debugger-bug-taxonomy.md", Owned(OPS)),
     ("references", "debugger-fix-acceptance.md", Owned(OPS)),
@@ -115,6 +117,7 @@ pub const NOT_EMBEDDED: &[(&str, &str, Why)] = &[
             "commits .planning files through gsd-tools' `commit`; spec files are committed with the user's own git and the gsd-git collector reads the commits",
         ),
     ),
+    ("references", "necessity-review.md", Owned(OPS)),
     (
         "references",
         "offer-next.md",
@@ -135,10 +138,24 @@ pub const NOT_EMBEDDED: &[(&str, &str, Why)] = &[
             "the planner's rule for `workflow.human_verify_mode`; the setting is declared and the planner agent body carries the rule",
         ),
     ),
+    (
+        "references",
+        "planner-verify-command-validation.md",
+        Later(
+            "the planner's verify-command validation reference; the phase 22 re-port of gsd-planner embeds it (UPG-05)",
+        ),
+    ),
     ("references", "sketch-interactivity.md", Owned(OPS)),
     ("references", "sketch-theme-system.md", Owned(OPS)),
     ("references", "sketch-tooling.md", Owned(OPS)),
     ("references", "sketch-variant-patterns.md", Owned(OPS)),
+    (
+        "references",
+        "tdd-gate-dispatch.md",
+        Later(
+            "the TDD gate dispatch reference of execute-phase; the phase 22 re-port of execute-phase embeds it (UPG-05)",
+        ),
+    ),
     ("references", "thinking-models-debug.md", Owned(OPS)),
     ("references", "ui-consideration-probe.md", Owned(UI)),
     ("references", "user-profiling.md", Owned(OPS)),
@@ -170,6 +187,35 @@ pub const NOT_EMBEDDED: &[(&str, &str, Why)] = &[
         "workflow_steps",
         "docs-update/steps/dispatch-monorepo-packages.md",
         Owned(CODEBASE),
+    ),
+    (
+        "workflow_steps",
+        "execute-phase/steps/cross-runtime-executor-dispatch.md",
+        NotApplicable(
+            "dispatches a plan to a foreign executor runtime; there is no specforged harness (ADR 0394 D16)",
+        ),
+    ),
+    (
+        "workflow_steps",
+        "execute-phase/steps/post-wave-requirements.md",
+        Later(EXECUTE),
+    ),
+    (
+        "workflow_steps",
+        "execute-phase/steps/pre-execute-gate-hooks.md",
+        Later(EXECUTE),
+    ),
+    (
+        "workflow_steps",
+        "execute-phase/steps/tdd-gate-split-dispatch.md",
+        Later(EXECUTE),
+    ),
+    (
+        "workflow_steps",
+        "plan-phase/steps/plan-pre-dispatch.md",
+        Later(
+            "the planner's pre-dispatch validation step; the phase 22 re-port of plan-phase embeds it (UPG-05)",
+        ),
     ),
     (
         "workflow_steps",

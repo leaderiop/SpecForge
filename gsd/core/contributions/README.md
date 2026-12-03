@@ -300,8 +300,8 @@ rule's `judge` names one of these agents (K7), and its rendered file lists the r
 | @gsd/codebase | `gsd-codebase-mapper`, `gsd-doc-verifier`, `gsd-doc-writer`, `gsd-intel-updater` | 4 |
 | @gsd/ops | `gsd-code-fixer`, `gsd-code-reviewer`, `gsd-debug-session-manager`, `gsd-debugger`, `gsd-mempalace-curator`, `gsd-user-profiler` | 6 |
 | @gsd/security | `gsd-security-auditor` | 1 |
-| @gsd/ui | `gsd-dom-verifier`, `gsd-ui-auditor`, `gsd-ui-checker`, `gsd-ui-researcher` | 4 |
-| **total** | | **35** |
+| @gsd/ui | `gsd-behavior-verifier`, `gsd-dom-verifier`, `gsd-ui-auditor`, `gsd-ui-checker`, `gsd-ui-researcher` | 5 |
+| **total** | | **36** |
 
 ### Which agent judges which rule
 

@@ -1,11 +1,11 @@
-//! Ported from gsd-core v1.19.0 tests/gsd-secret-read-guard.test.cjs, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
+//! Ported from gsd-core v1.24.0 tests/gsd-secret-read-guard.test.cjs, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
 //!
 //! gsd-core v1.24.0 #5255 and #5264 ("dollar-quoting is read as bash, zsh and dash read it"): a `$'…'` word is the
 //! value bash or zsh decodes, and dash reads its `$` as a literal; the line is scanned under each reading and then as
 //! before, and any reading's read or spawn denies. A `$'…'` word with no value to check, one that never closes or does
 //! not decode, is denied by name.
 
-use super::v1_19::bash;
+use super::v1_24::bash;
 use super::*;
 
 /// What the guard says of `command`: `read <file>`, `spawn`, `unterminated`, `undecodable`, `allow`, or the reason of

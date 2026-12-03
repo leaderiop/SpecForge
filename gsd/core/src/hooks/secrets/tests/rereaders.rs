@@ -1,11 +1,11 @@
-//! Ported from gsd-core v1.19.0 tests/gsd-secret-read-guard.test.cjs, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
+//! Ported from gsd-core v1.24.0 tests/gsd-secret-read-guard.test.cjs, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
 //!
 //! gsd-core v1.24.0 #6114 ("strings re-interpreted by find, xargs and watch") and #6433 ("watch value options"): a
 //! command another program starts (a find action, xargs's sub-command behind a wrapper, `watch -x`) and the script
 //! `watch` hands `sh -c` are read as the commands they become. The spawn of the debugger through any of them is
 //! denied too, which upstream's spawn check does not read (`[debugger-reads-rereaders]`, #6147).
 
-use super::v1_19::bash;
+use super::v1_24::bash;
 use super::*;
 
 /// What the guard says of `command`: `read <file>`, `spawn`, `allow`, or the reason of another denial.

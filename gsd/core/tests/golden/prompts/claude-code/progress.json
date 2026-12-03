@@ -61,7 +61,7 @@
     "DISCUSS_MODE=\"discuss\"   # workflow.discuss_mode (the settings)",
     "```"
   ],
-  "bytes": 69841,
+  "bytes": 69914,
   "end": [
     "| 3     | ○      | 0/2   | 0%       |",
     "```",
@@ -186,16 +186,16 @@
     "  \"features.thinking_partner\": false,",
     "  \"gates.confirm_milestone_scope\": true,"
   ],
-  "lines": 1646,
+  "lines": 1648,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
       "license": "MIT",
       "path": "commands/gsd/progress.md",
       "upstream": "gsd-core",
-      "version": "v1.19.0"
+      "version": "v1.24.0"
     },
-    "digest": "sha256:63477a2ad4d76a13514283e3135f5c6c4f5d9bba129896dbe853494275ff70d6",
+    "digest": "sha256:b1d517bcb226e97d623bc0425fd9d758d9fb12d8d40021456df731b284b0fbf1",
     "prompt": "@gsd/core@VERSION:progress",
     "steps": [
       {
@@ -207,5 +207,5 @@
       }
     ]
   },
-  "sha256": "63477a2ad4d76a13514283e3135f5c6c4f5d9bba129896dbe853494275ff70d6"
+  "sha256": "b1d517bcb226e97d623bc0425fd9d758d9fb12d8d40021456df731b284b0fbf1"
 }

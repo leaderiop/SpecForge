@@ -61,7 +61,7 @@
     "- User chose which areas to discuss",
     "- Each selected area explored until satisfied"
   ],
-  "bytes": 20338,
+  "bytes": 20411,
   "end": [
     "",
     "Context files are resolved in-workflow using `init phase-op` and roadmap/state tool calls.",
@@ -186,16 +186,16 @@
     "",
     "Generic-agent workaround (multi_agent_v1 schema — NO agent_type field):"
   ],
-  "lines": 366,
+  "lines": 368,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
       "license": "MIT",
       "path": "commands/gsd/discuss-phase.md",
       "upstream": "gsd-core",
-      "version": "v1.19.0"
+      "version": "v1.24.0"
     },
-    "digest": "sha256:8ad9abd3d640e2e480d6ef97733afd3df090966e4472ce77e3bb08702949ddbe",
+    "digest": "sha256:aa18129f150ca1a79b5e6f137b97cb16fc6ea9135dfaed14cbe1f6b323c270a1",
     "prompt": "@gsd/core@VERSION:discuss_phase",
     "steps": [
       {
@@ -216,5 +216,5 @@
     ],
     "subject": "v1.0/02"
   },
-  "sha256": "8ad9abd3d640e2e480d6ef97733afd3df090966e4472ce77e3bb08702949ddbe"
+  "sha256": "aa18129f150ca1a79b5e6f137b97cb16fc6ea9135dfaed14cbe1f6b323c270a1"
 }

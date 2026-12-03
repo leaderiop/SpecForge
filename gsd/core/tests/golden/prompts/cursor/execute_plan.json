@@ -61,7 +61,7 @@
     "```",
     ""
   ],
-  "bytes": 42785,
+  "bytes": 42858,
   "end": [
     "SUMMARY_COUNT=$(specforge gsd progress-report --phase \"$PHASE_ID\" --pick '.phases[0].summaries')",
     "```",
@@ -186,16 +186,16 @@
     "<name> <value>`.",
     ""
   ],
-  "lines": 704,
+  "lines": 706,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
       "license": "MIT",
       "path": "gsd-core/workflows/execute-plan.md",
       "upstream": "gsd-core",
-      "version": "v1.19.0"
+      "version": "v1.24.0"
     },
-    "digest": "sha256:09516d0413d9280f1549db815c856045bc27ee91085247b3fb509f57adca65d1",
+    "digest": "sha256:2a129689ab99f2df668c94555f2d716bd15ae9a4f0c06e814dd704ea1d3e09fe",
     "prompt": "@gsd/core@VERSION:execute_plan",
     "steps": [
       {
@@ -258,5 +258,5 @@
     ],
     "subject": "v1.0/02/02-01"
   },
-  "sha256": "09516d0413d9280f1549db815c856045bc27ee91085247b3fb509f57adca65d1"
+  "sha256": "2a129689ab99f2df668c94555f2d716bd15ae9a4f0c06e814dd704ea1d3e09fe"
 }

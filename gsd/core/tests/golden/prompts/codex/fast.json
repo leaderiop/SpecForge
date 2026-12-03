@@ -61,7 +61,7 @@
     "```",
     ""
   ],
-  "bytes": 21059,
+  "bytes": 21132,
   "end": [
     "</step>",
     "",
@@ -186,17 +186,17 @@
     "",
     "Generic-agent workaround (multi_agent_v1 schema — NO agent_type field):"
   ],
-  "lines": 432,
+  "lines": 434,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
       "license": "MIT",
       "path": "commands/gsd/fast.md",
       "upstream": "gsd-core",
-      "version": "v1.19.0"
+      "version": "v1.24.0"
     },
-    "digest": "sha256:da3345e48f689282b76afc6591c789ebce42a030f076253f8d519a83cbc3360f",
+    "digest": "sha256:29a4b74a0ff09ea98e3577685730178bfb8bd4a1c76add8951611c19d67b217a",
     "prompt": "@gsd/core@VERSION:fast"
   },
-  "sha256": "da3345e48f689282b76afc6591c789ebce42a030f076253f8d519a83cbc3360f"
+  "sha256": "29a4b74a0ff09ea98e3577685730178bfb8bd4a1c76add8951611c19d67b217a"
 }

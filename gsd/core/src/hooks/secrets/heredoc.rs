@@ -1,4 +1,4 @@
-//! Ported from gsd-core v1.19.0 hooks/gsd-secret-read-guard.js (`readHeredocTag`, `consumeHeredocBodies`), MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
+//! Ported from gsd-core v1.24.0 hooks/gsd-secret-read-guard.js (`readHeredocTag`, `consumeHeredocBodies`), MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
 //!
 //! The heredocs of a shell line: a tag read inside a `$( )` span, and the bodies tags open. gsd-core v1.24.0 #5515
 //! (`orphanHeredocs`): a heredoc opened in a `$( )` or `<( )` that closes before any newline still waits for its

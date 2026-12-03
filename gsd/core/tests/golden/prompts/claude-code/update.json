@@ -26,7 +26,7 @@
     "4. Tell the user to restart the host, so that it reads the new skills.",
     "</process>"
   ],
-  "bytes": 10809,
+  "bytes": 10882,
   "end": [
     "  \"effort.routing_tier_defaults.heavy\": \"xhigh\",",
     "  \"effort.routing_tier_defaults.light\": \"low\",",
@@ -151,10 +151,10 @@
     "  \"features.thinking_partner\": false,",
     "  \"gates.confirm_milestone_scope\": true,"
   ],
-  "lines": 204,
+  "lines": 206,
   "payload": {
-    "digest": "sha256:7452e3fd0f93b9cc0f65f6136edeb11d19e0705310b78827fb996c8472b1f66f",
+    "digest": "sha256:20000c5f80777c7774cca6bfa7c84e3b54848258f28e4a3ba237674954283e2a",
     "prompt": "@gsd/core@VERSION:update"
   },
-  "sha256": "7452e3fd0f93b9cc0f65f6136edeb11d19e0705310b78827fb996c8472b1f66f"
+  "sha256": "20000c5f80777c7774cca6bfa7c84e3b54848258f28e4a3ba237674954283e2a"
 }

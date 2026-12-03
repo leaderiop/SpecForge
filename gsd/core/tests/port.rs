@@ -1,4 +1,4 @@
-//! The port against the vendored upstream files (gsd-core v1.19.0): every `@gsd/core` and `@gsd/security` asset is
+//! The port against the vendored upstream files (gsd-core v1.24.0): every `@gsd/core` and `@gsd/security` asset is
 //! mapped span by span, and `port.lock` is the map (ADR 0332); the agents' frontmatter and the commands their bodies
 //! name.
 
@@ -70,6 +70,7 @@ fn the_port_lock_maps_every_asset() {
 
 /// No span waits for its re-port. Ignored only between a snapshot move and its last re-port, never on main.
 #[test]
+#[ignore = "spans wait in port.lock for the re-port of gsd-core v1.24.0"]
 fn no_span_waits_for_resync() {
     let waiting: Vec<String> = port_map::lock_rows()
         .into_iter()

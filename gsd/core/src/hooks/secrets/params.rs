@@ -1,4 +1,4 @@
-//! Ported from gsd-core v1.19.0 hooks/gsd-secret-read-guard.js (the operand check of `findSecretRead`), MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
+//! Ported from gsd-core v1.24.0 hooks/gsd-secret-read-guard.js (the operand check of `findSecretRead`), MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
 //!
 //! gsd-core v1.24.0 #6132 (`paramVariants`, `paramVariantsMatch`, `paramOperatorEnd`, `paramCloseIndex`,
 //! `unquoteParamWord`, `findSecretReadWithDefaults`, `splitOutsideParams`): a word holding `${name<op>WORD}` expands

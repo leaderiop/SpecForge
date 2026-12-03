@@ -61,7 +61,7 @@
     "  \"summary\": \"Phase 2 of 5 · 60% · executing\",",
     "  \"signals\": { \"...\": \"...\" },"
   ],
-  "bytes": 23027,
+  "bytes": 23100,
   "end": [
     "## Anti-Patterns",
     "",
@@ -186,16 +186,16 @@
     "  \"features.thinking_partner\": false,",
     "  \"gates.confirm_milestone_scope\": true,"
   ],
-  "lines": 550,
+  "lines": 552,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
       "license": "MIT",
       "path": "commands/gsd/next.md",
       "upstream": "gsd-core",
-      "version": "v1.19.0"
+      "version": "v1.24.0"
     },
-    "digest": "sha256:f9380c27cb83f9c98fb8966bcef216d83b6ce09921ab2e0027a76bd25e253142",
+    "digest": "sha256:7b3c89d6175d835ec35f6cfab7bc32f9f9d03be0dadfb507e53bbdfe2be438fe",
     "prompt": "@gsd/core@VERSION:next",
     "steps": [
       {
@@ -207,5 +207,5 @@
       }
     ]
   },
-  "sha256": "f9380c27cb83f9c98fb8966bcef216d83b6ce09921ab2e0027a76bd25e253142"
+  "sha256": "7b3c89d6175d835ec35f6cfab7bc32f9f9d03be0dadfb507e53bbdfe2be438fe"
 }

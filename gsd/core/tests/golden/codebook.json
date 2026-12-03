@@ -234,6 +234,18 @@
       "title": "Verify command not checked"
     },
     {
+      "code": "E325",
+      "docs": "https://github.com/leaderiop/SpecForge/blob/main/gsd/core/spec/rules.md#plan",
+      "explanation": "A task's baseline notation [HEAD=<value> EXPECT<op><value>] does not already hold at HEAD, unless it records GUARD MUTATION: <ref>. It is an error.",
+      "title": "Criterion already holds at HEAD"
+    },
+    {
+      "code": "W326",
+      "docs": "https://github.com/leaderiop/SpecForge/blob/main/gsd/core/spec/rules.md#plan",
+      "explanation": "A task's criteria hold no free-form `# baseline at HEAD:` comment and no baseline notation that cannot be read. It is a warning.",
+      "title": "Baseline not checked"
+    },
+    {
       "code": "E507",
       "docs": "https://github.com/leaderiop/SpecForge/blob/main/gsd/core/spec/rules.md#plan",
       "explanation": "Each task's verify commands name their failing direction (fails_when), one statement per automated. It is an error.",

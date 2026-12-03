@@ -61,7 +61,7 @@
     "CONFIG=$(specforge settings)",
     "```"
   ],
-  "bytes": 54596,
+  "bytes": 54669,
   "end": [
     "Branch: {branch} → ${BASE_BRANCH}",
     "Commits: {count}",
@@ -186,16 +186,16 @@
     "",
     "Generic-agent workaround (multi_agent_v1 schema — NO agent_type field):"
   ],
-  "lines": 933,
+  "lines": 935,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
       "license": "MIT",
       "path": "commands/gsd/ship.md",
       "upstream": "gsd-core",
-      "version": "v1.19.0"
+      "version": "v1.24.0"
     },
-    "digest": "sha256:d5af832c8424a80377836c53c5ec3f09bda07e82ba662f72928f53440f52e6c2",
+    "digest": "sha256:1cb85e192d3f795e6dcc32d2e455ef543b5cdc469d65b30b502ccce586d965a4",
     "prompt": "@gsd/core@VERSION:ship",
     "steps": [
       {
@@ -215,5 +215,5 @@
     ],
     "subject": "v1.0/01"
   },
-  "sha256": "d5af832c8424a80377836c53c5ec3f09bda07e82ba662f72928f53440f52e6c2"
+  "sha256": "1cb85e192d3f795e6dcc32d2e455ef543b5cdc469d65b30b502ccce586d965a4"
 }

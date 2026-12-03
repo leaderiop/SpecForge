@@ -61,7 +61,7 @@
     "",
     "In the shell blocks above, `$MILESTONE` is `v1.0` and `$PROJECT` is `taskboard`."
   ],
-  "bytes": 19914,
+  "bytes": 19987,
   "end": [
     "",
     "3. **Present the list to the user** via AskUserQuestion:",
@@ -186,16 +186,16 @@
     "",
     "Generic-agent workaround (multi_agent_v1 schema — NO agent_type field):"
   ],
-  "lines": 357,
+  "lines": 359,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
       "license": "MIT",
       "path": "commands/gsd/review-backlog.md",
       "upstream": "gsd-core",
-      "version": "v1.19.0"
+      "version": "v1.24.0"
     },
-    "digest": "sha256:258ea64edcea77b86cac3f6ff7eb64504d3a9d42bca52d553c05d9a0b9cd424a",
+    "digest": "sha256:d34c87f1cd7e5822d3cdbb3f2219add23431a29f92e8880fb559ebff2ef304a7",
     "prompt": "@gsd/core@VERSION:review_backlog",
     "steps": [
       {
@@ -207,5 +207,5 @@
       }
     ]
   },
-  "sha256": "258ea64edcea77b86cac3f6ff7eb64504d3a9d42bca52d553c05d9a0b9cd424a"
+  "sha256": "d34c87f1cd7e5822d3cdbb3f2219add23431a29f92e8880fb559ebff2ef304a7"
 }

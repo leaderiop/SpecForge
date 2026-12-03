@@ -16,7 +16,7 @@ pub mod spelling;
 #[macro_export]
 macro_rules! tracked_version {
     () => {
-        "1.19.0"
+        "1.24.0"
     };
 }
 

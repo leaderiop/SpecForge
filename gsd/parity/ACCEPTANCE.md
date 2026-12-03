@@ -1,7 +1,7 @@
-# Acceptance: `@gsd/core` 1.1.0 against gsd-core 1.19.0
+# Acceptance: `@gsd/core` 1.1.0 against gsd-core 1.24.0
 
 This is the checklist for the core program (r36 to r44). Each row counts the items of one family of the vendored
-inventory (`parity/upstream/v1.19.0/`): how many `@gsd/core` builds, how many another `@gsd/*` extension owns, how many
+inventory (`parity/upstream/v1.24.0/`): how many `@gsd/core` builds, how many another `@gsd/*` extension owns, how many
 do not apply to SpecForge, and how many are named and not built. `core/tests/parity_roster.rs`
 (`the_acceptance_counts_match`) computes every number from the tables the checks already hold and fails when this file
 disagrees. Every row but Capabilities is computed from tables of code; Capabilities is parsed from the capability table of
@@ -10,14 +10,14 @@ disagrees. Every row but Capabilities is computed from tables of code; Capabilit
 | Family | Total | Built | Owned later | Not applicable | Named open | Where |
 |---|---|---|---|---|---|---|
 | Commands | 72 | 50 | 22 | 0 | 0 | `core/tests/common/roster.rs` |
-| Agents | 64 | 25 | 39 | 0 | 0 | `core/src/agents/roster.rs` |
+| Agents | 65 | 25 | 40 | 0 | 0 | `core/src/agents/roster.rs` |
 | Hooks | 29 | 16 | 0 | 11 | 2 | `core/src/hooks/roster.rs` |
-| Capabilities | 45 | 17 | 10 | 0 | 18 | `core/README.md` capability table |
-| Workflows and references | 297 | 234 | 53 | 10 | 0 | `core/tests/parity_roster/assets.rs` |
-| CLI modules | 288 | 170 | 21 | 97 | 0 | `core/tests/parity_roster/modules.rs` |
-| Config keys | 212 | 160 | 35 | 17 | 0 | `core/spec/settings.md` |
+| Capabilities | 47 | 17 | 11 | 0 | 19 | `core/README.md` capability table |
+| Workflows and references | 306 | 234 | 55 | 11 | 6 | `core/tests/parity_roster/assets.rs` |
+| CLI modules | 309 | 177 | 21 | 111 | 0 | `core/tests/parity_roster/modules.rs` |
+| Config keys | 228 | 173 | 37 | 18 | 0 | `core/spec/settings.md` |
 | Gate-cutover verdicts | 171 | 93 | 51 | 14 | 13 | `core/tests/parity_rules/cutover.rs` |
-| Codes | 75 | 75 | 0 | 0 | 0 | `core/tests/parity_rules/evidence.rs` |
+| Codes | 77 | 77 | 0 | 0 | 0 | `core/tests/parity_rules/evidence.rs` |
 
 Concepts (the model: phases, plans, milestones, requirements, decisions, UAT, verification) are the kinds of
 `core/spec/*.md`; they have no inventory family, so no count. They are exercised by every row above.
@@ -67,7 +67,7 @@ Concepts (the model: phases, plans, milestones, requirements, decisions, UAT, ve
   `progress_report` prints. The taskboard and ledger twins show it (`core/tests/cli/flow_taskboard.rs`): with a
   dependency dropped, two plans that share a path run in different strict waves, and the thread still passes.
 
-## `@gsd/security` 1.0.0 against gsd-core 1.19.0
+## `@gsd/security` 1.0.0 against gsd-core 1.24.0
 
 Plan 16. The same families for the security items of the vendored inventory; `security/tests/parity_roster.rs`
 (`the_acceptance_counts_match`) computes every number from its tables and `security/tests/parity_rules.rs` checks the
@@ -101,12 +101,13 @@ Three run in the gate: `parity_roster` (what exists; a Ported module's file name
 (the taskboard twin answers as gsd-tools did). The fourth, `upgrade` (what a newer gsd-core changes), is a procedure,
 not a gate step: `gsd/parity/upgrade.sh <gsd-core-dir> <tag> [<from-tag>]` writes
 `gsd/parity/backlog/<tag>.md`. `backlog/v1.19.0.md` holds the 173 changes of 1.19.0 against 1.18.0, none unowned, and
-what became of each.
+what became of each; `backlog/v1.24.0.md` holds the 478 changes of 1.24.0 against 1.19.0, none unowned, the port spans
+they touch, and one row per upstream change of the adoption map with where it landed or what it waits for.
 
 ## Verified and not verified
 
 Verified by tests in the gate: the roster counts above, the install goldens for Claude Code, Codex and Cursor, the
-taskboard goldens (19), the hook cases recorded from the upstream hook files, and the version marker (the install and render goldens hold `VERSION`; the handshake carries the crate's version, `1.1.0`). The taskboard goldens, the security vault goldens (17) and the secret-read guard's hook cases are recorded on 1.19.0 (`backlog/v1.19.0.md`, "Re-recorded on 1.19.0"); the three injection recordings are 1.18.0's, which 1.19.0 did not change.
+taskboard goldens (19), the hook cases recorded from the upstream hook files, and the version marker (the install and render goldens hold `VERSION`; the handshake carries the crate's version, `1.1.0`). The taskboard goldens and the security vault goldens (17) are recorded on 1.19.0 (`backlog/v1.19.0.md`, "Re-recorded on 1.19.0"); the secret-read guard's three hook-case recordings are 1.24.0's, and its suites wait in `PENDING_RESYNC` for their re-port; the three injection recordings are 1.18.0's, which 1.19.0 did not change; 1.24.0 changed the scanner and its suites, and the 1.18.0 calls still replay and account against them (`upstream/v1.24.0/SOURCE.md`, r44 T2).
 
 Not verified:
 
@@ -297,6 +298,10 @@ Not verified:
   lexes it: `true || echo $( echo $[ ' ] ); cat .env; ' ]'` and `true || echo $( echo $(( ' )) ); cat .env; ' ))'`
   are denied. Upstream reads arithmetic only where a span opens (`zshMathEnd` from `findParenClose`'s first
   character, #5255), so inside the body the quote hides the read and it allows them.
+- `[secret-read-exempt-inert]` `hooks.secret_read_exempt` is declared and read by nothing: the secret-read guard does
+  not read the HEAD tree, so a listed file is still denied where upstream allows an exempted file committed at HEAD
+  (#4432; `tests/cli/hooks_guards.rs`, `an_exempt_listed_secret_is_still_denied`). Upstream's exemptions suite tests a
+  library that is inert here, so it is accounted with no recording and 0 guard calls (`secrets/tests/replays.rs`).
 
 ## Needs a change outside `gsd/`
 

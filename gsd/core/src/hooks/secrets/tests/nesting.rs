@@ -1,4 +1,4 @@
-//! Ported from gsd-core v1.19.0 tests/gsd-secret-read-guard.test.cjs, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
+//! Ported from gsd-core v1.24.0 tests/gsd-secret-read-guard.test.cjs, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
 //!
 //! gsd-core v1.24.0 #6136 ("a body nested past MAX_NESTING_DEPTH is denied by name, never allowed unscanned"): a
 //! script nested past three levels is not read, so the command is denied as too nested, unless a read found elsewhere
@@ -6,7 +6,7 @@
 //! `nesting-too-deep`, ours `command-too-nested` (`[nesting-code]`).
 
 use super::super::{debugger, rereaders};
-use super::v1_19::bash;
+use super::v1_24::bash;
 use super::*;
 
 /// What the guard says of `command`: `read <file>`, `spawn`, `too-nested`, `allow`, or the reason of another denial.

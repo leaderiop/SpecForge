@@ -1,6 +1,6 @@
 //! The configuration roster: every key of the tracked gsd-core is declared by `@gsd/core`, owned by another `@gsd/*`
 //! extension, or not applicable, per `spec/settings.md` (parity check "roster"). The snapshot is
-//! `gsd/parity/upstream/v1.19.0/`, so the check runs offline.
+//! `gsd/parity/upstream/v1.24.0/`, so the check runs offline.
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -196,8 +196,8 @@ fn every_core_key_of_the_manifest_is_declared_with_its_default() {
     assert_eq!(doubly, Vec::<&str>::new(), "keys claimed twice");
     assert_eq!(
         (universe.len(), core.len()),
-        (212, 160),
-        "the roster of v{}: 212 keys, 160 of them core",
+        (228, 173),
+        "the roster of v{}: 228 keys, 173 of them core",
         gsd_kit::tracked_version!()
     );
 
@@ -232,7 +232,7 @@ fn every_core_key_of_the_manifest_is_declared_with_its_default() {
     assert_eq!(
         (statics.len(), families.len()),
         (core.len() - CONTAINERS.len() + DOCS_ONLY.len(), 12),
-        "158 manifest and capability keys, 18 only the docs list, and 12 families"
+        "171 manifest and capability keys, 18 only the docs list, and 12 families"
     );
 
     // Defaults: a capability's own (an empty string or -1 is its "unset"), then the defaults manifest's.
@@ -468,7 +468,7 @@ fn the_settings_workflow_counts_the_settings_of_its_section_layout() {
 
 /// One key of the Not applicable table, as a line names it: a key by its last name (not `planning`, not a `<..>`
 /// placeholder) in any case and anywhere in the line, so `sub_repos` also finds `SUB_REPOS` and `handle_sub_repos`; a
-/// family `x.*` by a member written after it (`x.y`), by its object key quoted or bare (`"x":`, `x: {`, `x = {`), or
+/// family `x.*` by a member written after it (`x.y`, or a placeholder `x.<y>`), by its object key quoted or bare (`"x":`, `x: {`, `x = {`), or
 /// named as settings (`the x settings`, `x config`). A bare `x` alone is not a key: `graphify` is also the
 /// `/gsd-graphify` command's name, and `capabilities` a word of plain prose.
 struct NotApplicable {
@@ -484,7 +484,7 @@ fn not_applicable_matchers() -> Vec<NotApplicable> {
             let pattern = match token.strip_suffix(".*") {
                 Some(family) => {
                     let family = regex::escape(family);
-                    let member = format!(r"\b{family}\.[a-z_]");
+                    let member = format!(r"\b{family}\.[a-z_<]");
                     let quoted = format!(r#""{family}"\s*:"#);
                     let named =
                         r"\s+(?:settings?|config(?:uration)?|section|block|keys?|options?)\b";

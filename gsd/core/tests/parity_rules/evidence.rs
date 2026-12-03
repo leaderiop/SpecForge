@@ -9,7 +9,7 @@ pub enum Evidence {
     },
 }
 
-pub const RULE_EVIDENCE: [(&str, Evidence); 75] = [
+pub const RULE_EVIDENCE: [(&str, Evidence); 77] = [
     (
         "E101",
         Evidence::Tests {
@@ -273,6 +273,20 @@ pub const RULE_EVIDENCE: [(&str, Evidence); 75] = [
         "W324",
         Evidence::Tests {
             fires: "a_dynamic_path_is_w324",
+            silent: "the_clean_twin_is_silent_for_the_unjudged_codes",
+        },
+    ),
+    (
+        "E325",
+        Evidence::Tests {
+            fires: "e325_fires_on_a_criterion_already_true_at_head",
+            silent: "e325_is_silent_on_a_criterion_that_fails_at_head",
+        },
+    ),
+    (
+        "W326",
+        Evidence::Tests {
+            fires: "a_legacy_baseline_comment_is_w326",
             silent: "the_clean_twin_is_silent_for_the_unjudged_codes",
         },
     ),

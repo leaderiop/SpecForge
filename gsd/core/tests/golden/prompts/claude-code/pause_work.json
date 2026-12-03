@@ -61,7 +61,7 @@
     "- **Default**: no detectable context → the project's handoff, note the ambiguity in `<current_state>`",
     ""
   ],
-  "bytes": 19337,
+  "bytes": 19410,
   "end": [
     "To resume: /gsd-resume-work",
     "",
@@ -186,16 +186,16 @@
     "  \"features.thinking_partner\": false,",
     "  \"gates.confirm_milestone_scope\": true,"
   ],
-  "lines": 456,
+  "lines": 458,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
       "license": "MIT",
       "path": "commands/gsd/pause-work.md",
       "upstream": "gsd-core",
-      "version": "v1.19.0"
+      "version": "v1.24.0"
     },
-    "digest": "sha256:b10643b5d3871e69409642ceecc05018f7a4d53f1c5f24062b3c3d33e3fa7e33",
+    "digest": "sha256:5875192af9219878b9afa6a0e354f9ea1ef17db200e50d14a49bd08cf547759d",
     "prompt": "@gsd/core@VERSION:pause_work",
     "steps": [
       {
@@ -207,5 +207,5 @@
       }
     ]
   },
-  "sha256": "b10643b5d3871e69409642ceecc05018f7a4d53f1c5f24062b3c3d33e3fa7e33"
+  "sha256": "5875192af9219878b9afa6a0e354f9ea1ef17db200e50d14a49bd08cf547759d"
 }

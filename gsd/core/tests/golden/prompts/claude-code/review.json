@@ -61,7 +61,7 @@
     "",
     "Parse flags from `02 --codex`:"
   ],
-  "bytes": 56363,
+  "bytes": 56436,
   "end": [
     "- [ ] At least one external CLI invoked successfully",
     "- [ ] The review round recorded with its concerns",
@@ -186,18 +186,18 @@
     "  \"features.thinking_partner\": false,",
     "  \"gates.confirm_milestone_scope\": true,"
   ],
-  "lines": 1014,
+  "lines": 1016,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
       "license": "MIT",
       "path": "commands/gsd/review.md",
       "upstream": "gsd-core",
-      "version": "v1.19.0"
+      "version": "v1.24.0"
     },
-    "digest": "sha256:843f7682a8f367bd15d897706993d1a7b8ab8cd69fa230ef35405e5d628e2dde",
+    "digest": "sha256:188282c1fd59fd7025ba584c1902e51f5d4052bfe39ba49485b4d5fef623885c",
     "prompt": "@gsd/core@VERSION:review",
     "subject": "v1.0/02"
   },
-  "sha256": "843f7682a8f367bd15d897706993d1a7b8ab8cd69fa230ef35405e5d628e2dde"
+  "sha256": "188282c1fd59fd7025ba584c1902e51f5d4052bfe39ba49485b4d5fef623885c"
 }

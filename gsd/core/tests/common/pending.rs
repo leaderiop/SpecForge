@@ -9,7 +9,15 @@
     reason = "each test crate that includes this module uses some of it"
 )]
 
-pub const PENDING_RESYNC: &[&str] = &[];
+pub const PENDING_RESYNC: &[&str] = &[
+    "tests/gsd-secret-read-guard-regex-escape.test.cjs",
+    "tests/gsd-secret-read-guard-search-operands.test.cjs",
+    "tests/gsd-secret-read-guard.test.cjs",
+    "tests/gsd-statusline.test.cjs",
+    "tests/perf-317-context-monitor-fs.test.cjs",
+    "tests/secret-read-exemptions.test.cjs",
+    "tests/worktree-safety.test.cjs",
+];
 
 pub fn is_pending(path: &str) -> bool {
     PENDING_RESYNC.contains(&path)

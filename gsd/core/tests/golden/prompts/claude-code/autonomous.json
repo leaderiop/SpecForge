@@ -61,7 +61,7 @@
     "```",
     ""
   ],
-  "bytes": 55684,
+  "bytes": 55757,
   "end": [
     "- Missing Next Up block after completions",
     "",
@@ -186,16 +186,16 @@
     "  \"features.thinking_partner\": false,",
     "  \"gates.confirm_milestone_scope\": true,"
   ],
-  "lines": 1225,
+  "lines": 1227,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
       "license": "MIT",
       "path": "commands/gsd/autonomous.md",
       "upstream": "gsd-core",
-      "version": "v1.19.0"
+      "version": "v1.24.0"
     },
-    "digest": "sha256:bd5dc24aceb8512de7bc215e7e0b53a955c396266e7930daf634f9809c138af0",
+    "digest": "sha256:28798f583342fc2a78d9e9f9245dbfd8accceb60f7f2e15ef6882c291a2aed97",
     "prompt": "@gsd/core@VERSION:autonomous",
     "steps": [
       {
@@ -242,5 +242,5 @@
       }
     ]
   },
-  "sha256": "bd5dc24aceb8512de7bc215e7e0b53a955c396266e7930daf634f9809c138af0"
+  "sha256": "28798f583342fc2a78d9e9f9245dbfd8accceb60f7f2e15ef6882c291a2aed97"
 }

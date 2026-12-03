@@ -2,6 +2,7 @@
 
 mod citations;
 pub(crate) mod commits;
+mod criterion_baseline;
 mod cross_plan;
 mod decision_coverage;
 pub(crate) mod derive;
@@ -72,6 +73,7 @@ pub fn declare(c: &mut ContributionsBuilder) {
     cross_plan::declare(c);
     decision_coverage::declare(c);
     fails_when::declare(c);
+    criterion_baseline::declare(c);
     file_scope::declare(c);
     wave_collision::declare(c);
     scope::declare(c);

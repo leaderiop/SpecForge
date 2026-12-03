@@ -197,14 +197,19 @@ fn the_secret_guard_fails_closed_with_no_switch() {
     assert_eq!(guard.tools, ["read", "search", "shell"]);
 }
 
-/// The code of the hooks' source: each `src/hooks/**/*.rs` but the tests, comments left out.
+/// The code of the hooks' source: each `src/hooks/**/*.rs` but the tests (a `tests.rs` and the modules under a `tests/`
+/// folder), comments left out.
 fn hook_sources() -> Vec<(String, String)> {
     let mut out = Vec::new();
     for path in files::under(&root().join("src/hooks")) {
         let tests = matches!(
             path.file_name().and_then(|n| n.to_str()),
             Some("tests.rs" | "accounting.rs" | "corpus.rs")
-        );
+        ) || path
+            .strip_prefix(root())
+            .unwrap_or(&path)
+            .components()
+            .any(|c| c.as_os_str() == "tests");
         if path.extension().is_some_and(|e| e == "rs") && !tests {
             let text = std::fs::read_to_string(&path).expect("a source");
             // comments cite upstream's files (`hooks/gsd-read-guard.js`); only the code can name a command

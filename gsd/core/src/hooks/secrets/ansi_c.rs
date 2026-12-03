@@ -1,4 +1,4 @@
-//! Ported from gsd-core v1.19.0 hooks/gsd-secret-read-guard.js (the tokenizer's quoting), MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
+//! Ported from gsd-core v1.24.0 hooks/gsd-secret-read-guard.js (the tokenizer's quoting), MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
 //!
 //! gsd-core v1.24.0 #5255 and #5264 (`READINGS`, `decodeAnsiC`, `decodeAnsiCBash`, `decodeAnsiCZsh`, `dollarRun`,
 //! `opensAnsiC`, `ownsQuote`, `ansiCQuoteEnd`, `ansiCTagWord`, `readsEachWay`): dollar-quoting is read as the shell

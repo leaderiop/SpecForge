@@ -61,7 +61,7 @@
     "If no active validate-phase step hook exists: exit with \"Nyquist validation is disabled. Enable via $gsd-settings.\"",
     ""
   ],
-  "bytes": 29032,
+  "bytes": 29105,
   "end": [
     "```",
     "GSD > PHASE {N} VALIDATED (PARTIAL)",
@@ -186,16 +186,16 @@
     "",
     "Generic-agent workaround (multi_agent_v1 schema — NO agent_type field):"
   ],
-  "lines": 549,
+  "lines": 551,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
       "license": "MIT",
       "path": "commands/gsd/validate-phase.md",
       "upstream": "gsd-core",
-      "version": "v1.19.0"
+      "version": "v1.24.0"
     },
-    "digest": "sha256:8c4fc34297417ee2fe3da39c7b01bbe7be451d0154cd61d254c73a515003ad28",
+    "digest": "sha256:ad1944892bce2e2a1c949896158912209cef92b09282d2707dc1754e7df6da47",
     "prompt": "@gsd/core@VERSION:validate_phase",
     "steps": [
       {
@@ -220,5 +220,5 @@
     ],
     "subject": "v1.0/02"
   },
-  "sha256": "8c4fc34297417ee2fe3da39c7b01bbe7be451d0154cd61d254c73a515003ad28"
+  "sha256": "ad1944892bce2e2a1c949896158912209cef92b09282d2707dc1754e7df6da47"
 }

@@ -61,7 +61,7 @@
     "DISCUSS_MODE=\"discuss\"   # workflow.discuss_mode (the settings)",
     "```"
   ],
-  "bytes": 78083,
+  "bytes": 78156,
   "end": [
     "| 3     | ○      | 0/2   | 0%       |",
     "```",
@@ -186,16 +186,16 @@
     "",
     "Generic-agent workaround (multi_agent_v1 schema — NO agent_type field):"
   ],
-  "lines": 1732,
+  "lines": 1734,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
       "license": "MIT",
       "path": "commands/gsd/progress.md",
       "upstream": "gsd-core",
-      "version": "v1.19.0"
+      "version": "v1.24.0"
     },
-    "digest": "sha256:cfa6f568c96629b4fd8de3176d0b0ad0b5232a0ba8ff71b695c884f15c5b0c82",
+    "digest": "sha256:3d5ac0e10aa3ad6d577b8659a41aa66df3caa5b5356409d70c87c5c870e011bd",
     "prompt": "@gsd/core@VERSION:progress",
     "steps": [
       {
@@ -207,5 +207,5 @@
       }
     ]
   },
-  "sha256": "cfa6f568c96629b4fd8de3176d0b0ad0b5232a0ba8ff71b695c884f15c5b0c82"
+  "sha256": "3d5ac0e10aa3ad6d577b8659a41aa66df3caa5b5356409d70c87c5c870e011bd"
 }

@@ -1,4 +1,4 @@
-//! Ported from gsd-core v1.19.0 hooks/gsd-secret-read-guard.js (the wrapper walk of `resolveCommand`), MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
+//! Ported from gsd-core v1.24.0 hooks/gsd-secret-read-guard.js (the wrapper walk of `resolveCommand`), MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
 //!
 //! gsd-core v1.24.0 #5514 (`splitEnvString`, `ENV_S_READINGS`): `env -S STRING` (`--split-string`) splits STRING into
 //! words by env's own rules, not the shell's, and runs them as its command. The words stand where the option stood (`scan::resolve`); they are argv, never a shell script,

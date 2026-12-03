@@ -61,7 +61,7 @@
     "",
     "Examples:"
   ],
-  "bytes": 56341,
+  "bytes": 56414,
   "end": [
     "- question: \"How thorough should planning be?\"",
     "- header: \"Depth\"",
@@ -186,17 +186,17 @@
     "",
     "Generic-agent workaround (multi_agent_v1 schema — NO agent_type field):"
   ],
-  "lines": 1240,
+  "lines": 1242,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
       "license": "MIT",
       "path": "commands/gsd/undo.md",
       "upstream": "gsd-core",
-      "version": "v1.19.0"
+      "version": "v1.24.0"
     },
-    "digest": "sha256:66afc3b87763ca09c81fc31dd423d0fbf8731233bfa759257486939540f0b30f",
+    "digest": "sha256:8c0fbb39ccc35ea94f2c2b5e958544b5bbcff6c54ef338579d0c1e50414e62eb",
     "prompt": "@gsd/core@VERSION:undo"
   },
-  "sha256": "66afc3b87763ca09c81fc31dd423d0fbf8731233bfa759257486939540f0b30f"
+  "sha256": "8c0fbb39ccc35ea94f2c2b5e958544b5bbcff6c54ef338579d0c1e50414e62eb"
 }

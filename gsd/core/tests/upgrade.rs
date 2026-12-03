@@ -84,12 +84,32 @@ const NOT_IN_MANIFEST: &[(&str, &str)] = &[
         "MODULES router rows (not applicable): typed `specforge gsd` commands replaced gsd-tools' argv router",
     ),
     (
+        "gsd-core/bin/shared/model-catalog.json",
+        "ported in src/settings/models.rs: the snapshot vendors it (SOURCE.md) and tests/models.rs reads that copy",
+    ),
+    (
+        "gsd-core/bin/shared/runtime-aliases.manifest.json",
+        "host: `specforge install` names each host it renders for; MODULES `runtime-*` (host: specforge install)",
+    ),
+    (
+        "gsd-core/bin/verify-reapply-patches.cjs",
+        "not applicable: the hunk check of /gsd-reapply-patches, whose workflow is NOT_EMBEDDED (install refuses an edited file)",
+    ),
+    (
         "gsd-core/bin/shared/config-*",
         "settings roster: spec/settings.md and the `(roster)` config rows",
     ),
     (
         "gsd-core/templates/DEBUG.md",
         "owned by @gsd/ops: the template of NOT_EMBEDDED `debug.md`",
+    ),
+    (
+        "gsd-core/templates/README.md",
+        "not applicable: the registry of the .planning/ root artifacts gsd-health reads; the kinds are typed .spec files",
+    ),
+    (
+        "gsd-core/templates/continue-here.md",
+        "not applicable: the .continue-here.md handoff template; a handoff is the `handoff` entity (src/kinds/execute.rs)",
     ),
     (
         "gsd-core/templates/config.json",
@@ -99,10 +119,22 @@ const NOT_IN_MANIFEST: &[(&str, &str)] = &[
         "gsd-core/workflows/section-manifest.json",
         "not applicable: the data of MODULES `section-manifest.cjs`",
     ),
+    (
+        "gsd-core/templates/summary.compact.md",
+        "later: the compact SUMMARY.md template execute-plan names; the phase 22 re-port of execute-plan embeds it (UPG-05)",
+    ),
     ("hooks/hooks.json", HOOK_REGISTRATION),
     ("hooks/managed-hooks-registry.cjs", HOOK_REGISTRATION),
     ("hooks/lib/*", HOOK_LIBRARY),
+    ("tests/fixtures/gate-cutover/arms.cjs", GATE_CUTOVER_BUILDER),
+    (
+        "tests/fixtures/gate-cutover/fail-read-preload.cjs",
+        GATE_CUTOVER_BUILDER,
+    ),
 ];
+
+/// The two fixture builders beside the gate-cutover verdicts.
+const GATE_CUTOVER_BUILDER: &str = "not applicable: the fixture builders of the gate-cutover verdicts (the arm catalogue, the read preload); each verdict is a GATE_CUTOVER row";
 
 fn not_in_manifest(path: &str) -> Option<String> {
     NOT_IN_MANIFEST
@@ -218,7 +250,8 @@ fn owner(family: &str, item: &str) -> Option<String> {
                     Class::Diverges(_) => "diverges",
                 };
                 format!("GATE_CUTOVER ({word})")
-            }),
+            })
+            .or_else(|| not_in_manifest(&format!("tests/fixtures/gate-cutover/{item}"))),
         _ => None,
     }
 }

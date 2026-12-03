@@ -61,7 +61,7 @@
     "# the commands below are specforge commands: there is no launcher to define",
     ""
   ],
-  "bytes": 63864,
+  "bytes": 63937,
   "end": [
     "</section_rules>",
     "",
@@ -186,16 +186,16 @@
     "<name> <value>`.",
     ""
   ],
-  "lines": 1170,
+  "lines": 1172,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
       "license": "MIT",
       "path": "commands/gsd/verify-work.md",
       "upstream": "gsd-core",
-      "version": "v1.19.0"
+      "version": "v1.24.0"
     },
-    "digest": "sha256:63ac4e4bab0f0693fe8419e0ee96bea9f47647fe140f80a96db2be20d32ff14f",
+    "digest": "sha256:0e7ca94f2c6a3b7e2bcbd92aad4a371bd85edb1330d07ed3d205331d67fdde9a",
     "prompt": "@gsd/core@VERSION:verify_work",
     "steps": [
       {
@@ -218,5 +218,5 @@
     ],
     "subject": "v1.0/02"
   },
-  "sha256": "63ac4e4bab0f0693fe8419e0ee96bea9f47647fe140f80a96db2be20d32ff14f"
+  "sha256": "0e7ca94f2c6a3b7e2bcbd92aad4a371bd85edb1330d07ed3d205331d67fdde9a"
 }

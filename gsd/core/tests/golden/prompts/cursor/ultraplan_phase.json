@@ -61,7 +61,7 @@
     "fi",
     "```"
   ],
-  "bytes": 21438,
+  "bytes": 21511,
   "end": [
     "| Phase | Status | Plans | Progress |",
     "|-------|--------|-------|----------|",
@@ -186,16 +186,16 @@
     "<name> <value>`.",
     ""
   ],
-  "lines": 639,
+  "lines": 641,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
       "license": "MIT",
       "path": "commands/gsd/ultraplan-phase.md",
       "upstream": "gsd-core",
-      "version": "v1.19.0"
+      "version": "v1.24.0"
     },
-    "digest": "sha256:3a1e9a5290c61808a41954ce8c7b3222d110a40f727d9be03ce5fb750c072f89",
+    "digest": "sha256:321ad452d594adae947c22eddae56a274fe14351b775179345303b1a2a7a52a3",
     "prompt": "@gsd/core@VERSION:ultraplan_phase",
     "steps": [
       {
@@ -213,5 +213,5 @@
     ],
     "subject": "v1.0/02"
   },
-  "sha256": "3a1e9a5290c61808a41954ce8c7b3222d110a40f727d9be03ce5fb750c072f89"
+  "sha256": "321ad452d594adae947c22eddae56a274fe14351b775179345303b1a2a7a52a3"
 }

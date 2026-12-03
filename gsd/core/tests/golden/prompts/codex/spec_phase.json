@@ -61,7 +61,7 @@
     "- \"If you had to cut 50%, what's the irreducible core?\"",
     "- \"What would make this phase a success even without the nice-to-haves?\""
   ],
-  "bytes": 61283,
+  "bytes": 61356,
   "end": [
     "<context>",
     "Phase number: the `<arguments>` block (required)",
@@ -186,16 +186,16 @@
     "",
     "Generic-agent workaround (multi_agent_v1 schema — NO agent_type field):"
   ],
-  "lines": 1054,
+  "lines": 1056,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
       "license": "MIT",
       "path": "commands/gsd/spec-phase.md",
       "upstream": "gsd-core",
-      "version": "v1.19.0"
+      "version": "v1.24.0"
     },
-    "digest": "sha256:4d46a2e61533f0fbce4a80fe89db6fc9ea3595bacdd886622631d4069c6169c3",
+    "digest": "sha256:bfa59748c13a26f4318fd539ac08ee35aaf628920426fb2048b0d72ebb8aeffd",
     "judged": [
       {
         "outcomes": [
@@ -235,5 +235,5 @@
     ],
     "subject": "v1.0/02"
   },
-  "sha256": "4d46a2e61533f0fbce4a80fe89db6fc9ea3595bacdd886622631d4069c6169c3"
+  "sha256": "bfa59748c13a26f4318fd539ac08ee35aaf628920426fb2048b0d72ebb8aeffd"
 }

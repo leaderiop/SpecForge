@@ -61,7 +61,7 @@
     "Resolve the milestone's audit, the `milestone_audit` entity this workflow records into. A re-audit reuses it; the first audit creates `<milestone>/A1`, before the integration checker is spawned, since its verdict is recorded on it:",
     ""
   ],
-  "bytes": 28370,
+  "bytes": 28443,
   "end": [
     "",
     "<success_criteria>",
@@ -186,16 +186,16 @@
     "  \"features.thinking_partner\": false,",
     "  \"gates.confirm_milestone_scope\": true,"
   ],
-  "lines": 618,
+  "lines": 620,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
       "license": "MIT",
       "path": "commands/gsd/audit-milestone.md",
       "upstream": "gsd-core",
-      "version": "v1.19.0"
+      "version": "v1.24.0"
     },
-    "digest": "sha256:5c1f394642901a9d592438cb04a748b57436a61e79365bd08851b67fca4bd5d0",
+    "digest": "sha256:23f162498acc88a760675ed9a630b6d96ea95694af2f0ecccadfaa0eb66e6a46",
     "prompt": "@gsd/core@VERSION:audit_milestone",
     "steps": [
       {
@@ -218,5 +218,5 @@
     ],
     "subject": "v1.0"
   },
-  "sha256": "5c1f394642901a9d592438cb04a748b57436a61e79365bd08851b67fca4bd5d0"
+  "sha256": "23f162498acc88a760675ed9a630b6d96ea95694af2f0ecccadfaa0eb66e6a46"
 }

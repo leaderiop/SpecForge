@@ -6,6 +6,16 @@ use std::path::Path;
 
 /// `(command stem, our hint)`: upstream's hint says `[phase]` or takes free text where the prompt has typed arguments.
 const ADAPTED: &[(&str, &str)] = &[
+    // v1.24.0's `[--interactive=exceptions|all]` reviews re-grafted patches hunk by hunk (#5836): not applicable, as
+    // specforge updates extensions through its lockfile and install refuses an edited file (adopt-v1.20 #14)
+    ("update", "[--sync | --reapply | --next | --rc]"),
+    // v1.24.0's `[--role <text>]` (#6796) names a per-session pause, which comes later (adopt-v1.24 #7)
+    ("pause-work", "[--report]"),
+    // v1.24.0 adds `[--on-escalation ask|exit]` (#6493), which the re-port of the convergence prompt brings in
+    (
+        "plan-review-convergence",
+        "<phase> [--claude] [--codex] [--coderabbit] [--opencode] [--qwen] [--cursor] [--antigravity] [--agy] [--ollama] [--lm-studio] [--llama-cpp] [--kimi-code] [--text] [--ws <name>] [--all] [--max-cycles N]",
+    ),
     ("extract-learnings", "<phase>"),
     ("milestone-summary", "[--milestone <version>]"),
     ("pr-branch", "[--target <branch>]"),

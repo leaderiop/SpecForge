@@ -61,7 +61,7 @@
     "",
     "If `summary.parse_gap_files` is greater than 0, render this section FIRST (before the `## UAT Audit Report` below, or standalone if `total_items` is also 0). Filter `results` for entries with `parse_gap: true`:"
   ],
-  "bytes": 14184,
+  "bytes": 14257,
   "end": [
     "",
     "In a phase's label, `{N}` is the phase's number, the last segment of its `id` (`v1.0/03` gives `03`).",
@@ -186,16 +186,16 @@
     "  \"features.thinking_partner\": false,",
     "  \"gates.confirm_milestone_scope\": true,"
   ],
-  "lines": 331,
+  "lines": 333,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
       "license": "MIT",
       "path": "commands/gsd/audit-uat.md",
       "upstream": "gsd-core",
-      "version": "v1.19.0"
+      "version": "v1.24.0"
     },
-    "digest": "sha256:d4b23c90b04c6f650bf8e2eea78acea358f960fcf11f06dd8fdeb49deb2a9187",
+    "digest": "sha256:b3fe44fa585c215771450832cf9a9c711c1a918b144ecd2d893089388c2c92c8",
     "prompt": "@gsd/core@VERSION:audit_uat",
     "steps": [
       {
@@ -207,5 +207,5 @@
       }
     ]
   },
-  "sha256": "d4b23c90b04c6f650bf8e2eea78acea358f960fcf11f06dd8fdeb49deb2a9187"
+  "sha256": "b3fe44fa585c215771450832cf9a9c711c1a918b144ecd2d893089388c2c92c8"
 }

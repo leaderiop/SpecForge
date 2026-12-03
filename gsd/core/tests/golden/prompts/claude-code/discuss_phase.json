@@ -61,7 +61,7 @@
     "- User chose which areas to discuss",
     "- Each selected area explored until satisfied"
   ],
-  "bytes": 11830,
+  "bytes": 11903,
   "end": [
     "",
     "Context files are resolved in-workflow using `init phase-op` and roadmap/state tool calls.",
@@ -186,16 +186,16 @@
     "  \"features.thinking_partner\": false,",
     "  \"gates.confirm_milestone_scope\": true,"
   ],
-  "lines": 248,
+  "lines": 250,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
       "license": "MIT",
       "path": "commands/gsd/discuss-phase.md",
       "upstream": "gsd-core",
-      "version": "v1.19.0"
+      "version": "v1.24.0"
     },
-    "digest": "sha256:3a375de6e857d88ab7300bc02f44df1f315ca2227bdfb040ab43fd90cb49d964",
+    "digest": "sha256:46eb62843c4e47e72d4bb8d09b5b77366c0a3202e75609c585b8e9bec0cca880",
     "prompt": "@gsd/core@VERSION:discuss_phase",
     "steps": [
       {
@@ -216,5 +216,5 @@
     ],
     "subject": "v1.0/02"
   },
-  "sha256": "3a375de6e857d88ab7300bc02f44df1f315ca2227bdfb040ab43fd90cb49d964"
+  "sha256": "46eb62843c4e47e72d4bb8d09b5b77366c0a3202e75609c585b8e9bec0cca880"
 }

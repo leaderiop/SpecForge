@@ -61,7 +61,7 @@
     "",
     "**Always available:**"
   ],
-  "bytes": 19852,
+  "bytes": 19925,
   "end": [
     "```",
     "</file>",
@@ -186,16 +186,16 @@
     "  \"features.thinking_partner\": false,",
     "  \"gates.confirm_milestone_scope\": true,"
   ],
-  "lines": 457,
+  "lines": 459,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
       "license": "MIT",
       "path": "commands/gsd/milestone-summary.md",
       "upstream": "gsd-core",
-      "version": "v1.19.0"
+      "version": "v1.24.0"
     },
-    "digest": "sha256:78143435420a8425f41fc0b387b3aae1d8b377a344244ce8b60f11160f0ed578",
+    "digest": "sha256:f97cd2b1ce65d96722cc19bd3c3e93b52b8e386c09a0c0c945ca9ec0a6cbec81",
     "prompt": "@gsd/core@VERSION:milestone_summary",
     "steps": [
       {
@@ -207,5 +207,5 @@
       }
     ]
   },
-  "sha256": "78143435420a8425f41fc0b387b3aae1d8b377a344244ce8b60f11160f0ed578"
+  "sha256": "f97cd2b1ce65d96722cc19bd3c3e93b52b8e386c09a0c0c945ca9ec0a6cbec81"
 }

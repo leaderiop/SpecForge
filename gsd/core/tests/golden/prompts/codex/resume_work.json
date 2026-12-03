@@ -61,7 +61,7 @@
     "</step>",
     ""
   ],
-  "bytes": 29308,
+  "bytes": 29381,
   "end": [
     "",
     "</process>",
@@ -186,16 +186,16 @@
     "",
     "Generic-agent workaround (multi_agent_v1 schema — NO agent_type field):"
   ],
-  "lines": 645,
+  "lines": 647,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
       "license": "MIT",
       "path": "commands/gsd/resume-work.md",
       "upstream": "gsd-core",
-      "version": "v1.19.0"
+      "version": "v1.24.0"
     },
-    "digest": "sha256:c5cf687aa47de37b02b14cfbcb1ab31d2b64ac36f16f3d02cc0d544d64f53bad",
+    "digest": "sha256:e18d1de66560971da799426d8c3ba06909586d6af084d4761324abeb6554d2bf",
     "prompt": "@gsd/core@VERSION:resume_work",
     "steps": [
       {
@@ -207,5 +207,5 @@
       }
     ]
   },
-  "sha256": "c5cf687aa47de37b02b14cfbcb1ab31d2b64ac36f16f3d02cc0d544d64f53bad"
+  "sha256": "e18d1de66560971da799426d8c3ba06909586d6af084d4761324abeb6554d2bf"
 }

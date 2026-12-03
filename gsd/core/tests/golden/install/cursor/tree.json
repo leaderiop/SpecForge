@@ -1,63 +1,63 @@
 {
   ".cursor/agents/gsd-advisor-researcher.md": {
     "bytes": 7383,
-    "sha256": "ad5743b2c94471760951eaa147da4d56d648f7f32c806ef4e36a74865d3c7078"
+    "sha256": "b7fb0942fbe1cfea285b53b94808d51c5efe33b6e5f6697b27c141f26557cc7f"
   },
   ".cursor/agents/gsd-assumptions-analyzer.md": {
     "bytes": 7571,
-    "sha256": "cd4a63aeb59d652e8493fb95b87f6a180c90e1b4df63994a9e26653e532a9f00"
+    "sha256": "39b6703e91ce6095bc269deca0cecf2a51860f05fa96b330701d2777355bb9c6"
   },
   ".cursor/agents/gsd-doc-classifier.md": {
     "bytes": 13609,
-    "sha256": "c212205e49d4d6969a61903145f3d91b872a1ec4424e9bf8572c5bd77fb2c545"
+    "sha256": "3be7d1c29116ab18747cfc67fc01ef6d13ce26910e8b91ac3cf9c8eebf0104d4"
   },
   ".cursor/agents/gsd-doc-synthesizer.md": {
     "bytes": 15157,
-    "sha256": "e4371d53f9976c5aff66aeb5a92d540ecc4e07e1167b39aead90a900dd18b6ca"
+    "sha256": "52dae2b68e9457027f1d38c30b557ec8cb9d2e716a2244a77648e23ea2a0100f"
   },
   ".cursor/agents/gsd-executor.md": {
     "bytes": 48921,
-    "sha256": "bb044e014c521a6cd10914bdae3dc1a428f18f3fe9e83611d539b94f0ee61940"
+    "sha256": "e6dba3df27c1ba5d9b5db02afb85db73ff46ab0d57466e1bd98050c3f62b1b35"
   },
   ".cursor/agents/gsd-integration-checker.md": {
     "bytes": 21015,
-    "sha256": "9f691083faf4fd8b32793d62b809765c880066e6afcef61549f37e5a9b342b88"
+    "sha256": "08034b7a608b90f355d7d62507be8f8e93fd1ef3ba65368a4b404ffa9345d0b7"
   },
   ".cursor/agents/gsd-nyquist-auditor.md": {
     "bytes": 10227,
-    "sha256": "27f63114700aedd3a464aa03e9d2f705ffe99cc8c81bbb88d726b88cecfe10eb"
+    "sha256": "c42f303fa13b11f6b5bbda4eb1a5f233243e13110b136c80f73e49a7d2a3a131"
   },
   ".cursor/agents/gsd-pattern-mapper.md": {
     "bytes": 15244,
-    "sha256": "e41cb084a53d141fa518bc2e76dce4a0031b705176d2d999d9ae99c332b1bd7e"
+    "sha256": "763a7e3942d2f39a3b2e34e629f2c984a8755d5683d10d35aeb95855d79d0dfc"
   },
   ".cursor/agents/gsd-phase-researcher.md": {
     "bytes": 50370,
-    "sha256": "9db9fef31b85f04ac6d27aab02be8776bf9f2b1b0d60510cf6edb95d617b0baf"
+    "sha256": "77b2ce3540cb97d1830cbe97599ccb90a39ea154d4def81d4e84546c15b11ee4"
   },
   ".cursor/agents/gsd-plan-checker.md": {
     "bytes": 53797,
-    "sha256": "452dbf36c707b9a31982f136c88b0b27a1794a0ecc06fc942a837776684b03ee"
+    "sha256": "0df3cc115caadaead6681e558a393d2837be2a20186abe344034f06540467819"
   },
   ".cursor/agents/gsd-planner.md": {
     "bytes": 56735,
-    "sha256": "990652cee5f25a4dd65e5c344a82f8917c8f962362516c5496b80e24a612cc05"
+    "sha256": "77709fa480b281a7391dd5df216a328a15edcff4f3ad5b0f3496db028cf75f07"
   },
   ".cursor/agents/gsd-project-researcher.md": {
     "bytes": 16602,
-    "sha256": "c4a175c49e78b3635d0269807fb4f9ff9e9c927e7956822d6259fb67ca747b42"
+    "sha256": "1d0aab99c1d70d64a68f090124f0510162239b82b3a9d29dc32319e8f081e36f"
   },
   ".cursor/agents/gsd-research-synthesizer.md": {
     "bytes": 11977,
-    "sha256": "1ba1ddd318bc5ff4a45df0fcdd29775bb6b8a9a927e8192d2406c496a7cfa496"
+    "sha256": "047ba97559f816f75a66c9bf9269645707f4375819ae0233ab8d08576101ae3f"
   },
   ".cursor/agents/gsd-roadmapper.md": {
     "bytes": 24870,
-    "sha256": "eb5371c154fbe90dfe3402e80432a2c978fdc24454a14011a523cd29304f0061"
+    "sha256": "1468c95cfe5dbe9875320bc804c536388985e53892e10f368d9806024c12db9b"
   },
   ".cursor/agents/gsd-verifier.md": {
     "bytes": 58442,
-    "sha256": "bdb22eb96c1caf44aff1a454fa481467c9c5d4e7e1bd9073647c6a417ef91e41"
+    "sha256": "894c675b43b687c7335d79fbe32e4a4199abf84dc37b54a24233b2f54905326f"
   },
   ".cursor/hooks.json": {
     "bytes": 2050,
@@ -69,202 +69,202 @@
   },
   ".cursor/skills/gsd-add-tests/SKILL.md": {
     "bytes": 907,
-    "sha256": "43cb72d96af6af17eb05794e740b846ee7cd3f772e08a4bfa23da6dbb48b7829"
+    "sha256": "5f62f34ee44e234c263298a4585710a2b43f00c23a253a45feaa1ec2a14ee60c"
   },
   ".cursor/skills/gsd-audit-milestone/SKILL.md": {
     "bytes": 927,
-    "sha256": "f365008015998b10f9efe89a6b5720b24bccc3d98382c5a210cc3a3e616d1d3d"
+    "sha256": "6a98a34f2d34394cb1c873c8ca48a87a8c43838e917bc0f8fbaeadd0055f17cd"
   },
   ".cursor/skills/gsd-audit-uat/SKILL.md": {
     "bytes": 893,
-    "sha256": "f100221a9b3136a06887f64c75392975766d0448143ebce4ba0377fd9b49b7da"
+    "sha256": "457dbd92a0eb5a189b18e8a7dfd425b78cc03fdfc195f5cdb4642dd0ab986814"
   },
   ".cursor/skills/gsd-autonomous/SKILL.md": {
     "bytes": 913,
-    "sha256": "953a2d4730c3d72e203586fb770669993c023bf73d8725b83ffa812a2aee3fc4"
+    "sha256": "e667f007dd9d86dc7143eed3f0704620f27a174e94715237a133b018edf85af4"
   },
   ".cursor/skills/gsd-cleanup/SKILL.md": {
     "bytes": 937,
-    "sha256": "c3a4b0ff885196216792a293f394b9d0ec2555838157dcd9417919ca7f39e8b7"
+    "sha256": "3284674384262230652c31ab175093c47b7797ffae286522c60ee37ddb6a7714"
   },
   ".cursor/skills/gsd-complete-milestone/SKILL.md": {
     "bytes": 931,
-    "sha256": "6b803d81a36b681ecd8e893e9d1a4b0bdefd9429f7c9fa5c24cd5cb824272f0c"
+    "sha256": "0fa05a0894236606a9e942e37eb45776a70f72d8a5586d9ddb2d1bf8edd2c5fa"
   },
   ".cursor/skills/gsd-config/SKILL.md": {
     "bytes": 909,
-    "sha256": "7de7f8f8ac4c4f8684d76da2652e43dfdb34a0a6b60ec52b54d1f4bd06e33105"
+    "sha256": "7f54f6bc105bf7a4a6d711cc53c8f7245e400de6e0f3feb4e60b953f02046971"
   },
   ".cursor/skills/gsd-discuss-phase/SKILL.md": {
     "bytes": 916,
-    "sha256": "32958c4aeda0685ea2fbc9eedb6e631c65f8e96e9455059e4cdee52798ceac11"
+    "sha256": "be387f80c9c03f94bcf7ee98fab5d996d9e44d4fdd706bdf969e2ab4076e82d6"
   },
   ".cursor/skills/gsd-execute-phase/SKILL.md": {
     "bytes": 947,
-    "sha256": "2e9d192ee76319957c6e59a0a19207d59352b75e9b986f32d27fbf8e7e43dea5"
+    "sha256": "f9d7e317c2ab04a56225b1d45d04b5ea391be4290d092c2bc946ae978d1878bb"
   },
   ".cursor/skills/gsd-extract-learnings/SKILL.md": {
     "bytes": 952,
-    "sha256": "8344930d934a3fb71a1b5ad2d21f2f71a5c0546b179af634b433b92a8330412f"
+    "sha256": "dd71c13741f7b9c682164f706fa0b9e0643ee69eccff0b532e70068127456956"
   },
   ".cursor/skills/gsd-fast/SKILL.md": {
     "bytes": 875,
-    "sha256": "f591fcb5f21c5f02a834236a0e9a07970229d259ed1c300c258394584ace25e7"
+    "sha256": "24c2d48335a74d45f059e8c18393ea1ed1ca6c0ddac7e918f9852725464af1fb"
   },
   ".cursor/skills/gsd-health/SKILL.md": {
     "bytes": 957,
-    "sha256": "f4a86b012e2d4b24317554b45fd98ecc978df0b8b3db609c3cdeb28a701da9c0"
+    "sha256": "7538c9dfdcb671266ab55a365889100910c961ec7c48db99116d309b7a4fd4be"
   },
   ".cursor/skills/gsd-help/SKILL.md": {
     "bytes": 915,
-    "sha256": "f88936252a664733e9936ddd422cdf30e8cd38956fe5f3bc0d91302408e011d0"
+    "sha256": "f5b83b9d2211c88a0370315f6b79b607a860046fcd318ed4d2acb04a30189b42"
   },
   ".cursor/skills/gsd-ingest-docs/SKILL.md": {
     "bytes": 934,
-    "sha256": "8cc5714831a9faf8c07a75a39b11857ada29a1c91215350dc0baabdaf675060c"
+    "sha256": "8875ae49b1b2571b3b216c3f9190a35e6b361b030cb476bd4027abff17cea36a"
   },
   ".cursor/skills/gsd-manager/SKILL.md": {
     "bytes": 893,
-    "sha256": "6e8d0f6813b9e1267c600344939416f7f8c0e6ec90b5f844f2b7215b03407f53"
+    "sha256": "c4c37e0aa9610997ffbf079bf4eb469681cc3974e5aedc1601e6f92269462599"
   },
   ".cursor/skills/gsd-milestone-summary/SKILL.md": {
     "bytes": 966,
-    "sha256": "10d90550e328f1e7d89a2ad1cc5696938145017d0140218a1d85326b5ef8767c"
+    "sha256": "f81fde682f1bad1a0318c917fa70ad3db03fd3b6b6b138c232bd76ea24583435"
   },
   ".cursor/skills/gsd-mvp-phase/SKILL.md": {
     "bytes": 917,
-    "sha256": "c835bbce4bb3b66545b1dea234d1a191565544f0578893e486b7363a6261b28a"
+    "sha256": "24889fdc5d57bca24a97c69ad7c16493cfa650be00480ccc245ac66d792165f9"
   },
   ".cursor/skills/gsd-new-milestone/SKILL.md": {
     "bytes": 927,
-    "sha256": "459db7d81509c7d993dc14cecfd0a71fa1bc198a9e9f20bd9582d4f55e8606ee"
+    "sha256": "793cdc4c8d2d9d0acadae4f1826fa9d3f83c381c54e727b019b4bb2e5078205a"
   },
   ".cursor/skills/gsd-new-project/SKILL.md": {
     "bytes": 907,
-    "sha256": "8451ec732a6026df91936026bb61da40df29aa953ab95acffb16080bcfdca464"
+    "sha256": "91882aeb53634dc657cef4a6a567d7687829d83f3bad1d3b9527f2cd86e1c430"
   },
   ".cursor/skills/gsd-next/SKILL.md": {
     "bytes": 883,
-    "sha256": "a28a3d04a536f1037aed3d54bbfd800ea0de988faf0cb6b931b8c890c041482a"
+    "sha256": "2ddb012750030cc4abc0f2cf6567a25aac017e32da2ad863fb6333b143698725"
   },
   ".cursor/skills/gsd-ns-context/SKILL.md": {
     "bytes": 889,
-    "sha256": "f239b7df2028399f8e0c9b79a1f11be20bd65d277dc5658cd9b2485fbc08d9ad"
+    "sha256": "b46d3d7ae1869d8a805fad6a4ff0d4869d8ff2f50213f5a51abf249d94b6f920"
   },
   ".cursor/skills/gsd-ns-ideate/SKILL.md": {
     "bytes": 885,
-    "sha256": "81ccf4b88f0921fc5fdb5e4f0143e1b7622e57f508a025259250a5251a28277d"
+    "sha256": "09a1a6d6b34813898f16c2f5651e12c2dfd0dead40a916c071ae2b2d3a8f5677"
   },
   ".cursor/skills/gsd-ns-manage/SKILL.md": {
     "bytes": 885,
-    "sha256": "3a7f009fc821a3abe00683ee8601fe618fc4d29a5d8e00323894f88187619958"
+    "sha256": "090adfb6650cec71bf4b5139f1bab167fe20faeaa559f560beb69de714eef311"
   },
   ".cursor/skills/gsd-ns-project/SKILL.md": {
     "bytes": 880,
-    "sha256": "07fcc5488826f04adb45bcbe33030542e2d8d4b74e8feb9ae0d3f42e05a1dae5"
+    "sha256": "8428f2e38d270cd7d51f858558b7b072b7a1ffedf9ed7add76bc229623db717b"
   },
   ".cursor/skills/gsd-ns-review/SKILL.md": {
     "bytes": 886,
-    "sha256": "e74993b16eddc8d205d13f6e5cc3d1709292d7be22ed333b8fd702ae4f15dcd5"
+    "sha256": "39aeb656a72d471358c83d24f3683d88b286338a51e60f7c9fa9257565433afe"
   },
   ".cursor/skills/gsd-ns-workflow/SKILL.md": {
     "bytes": 893,
-    "sha256": "3e6ae0d851e89e82ab5d5358106d659eb54bd919279b10233382c9fb342baf54"
+    "sha256": "b21ec77742c51a1b5f4373ba108cd51683d2a21b654748ee36cbc28928e50cea"
   },
   ".cursor/skills/gsd-onboard/SKILL.md": {
     "bytes": 902,
-    "sha256": "e48b08ee2e1fc5db38dbd30d9372aa74ff177daee62c60f2e780557bacb543b6"
+    "sha256": "e102dc490e6facbe965e82aef1399fe5d6f0114d417235e8333e80fa35d3d787"
   },
   ".cursor/skills/gsd-pause-work/SKILL.md": {
     "bytes": 885,
-    "sha256": "f1577c822bb07e09427bbcf1822e0229e85686d2afa7a6ecaafa12a9ceae7930"
+    "sha256": "4745d8fc08bee87c2d74c18d8ec6c3450fe4c2ccefe1c3e739e63453c1ea63a5"
   },
   ".cursor/skills/gsd-phase/SKILL.md": {
     "bytes": 945,
-    "sha256": "37f14f40669a7b69994291b3113b670a73f6137e0a5ea1ffd42ac4bb40558fbc"
+    "sha256": "6529d3de2d28f688d0aec9a39bbd7c303b94345974cfb6414a3dac25b8500d87"
   },
   ".cursor/skills/gsd-plan-phase/SKILL.md": {
     "bytes": 894,
-    "sha256": "ce91f0cff5e953ba3a01ea10c316b3a0e853a001976b9f35b2e0f75333a801b5"
+    "sha256": "2744fec8890050f0120c4fb02ecc4353c7051f106bc9d8642bd3e6edc9b0a300"
   },
   ".cursor/skills/gsd-plan-review-convergence/SKILL.md": {
     "bytes": 970,
-    "sha256": "3b1f453486477a6249a7ffacf2bdd81ef3c5d17ea00a57d71d861346266c5700"
+    "sha256": "9186d6f4d9f2b364fb4554b9bf4d678ae76cf2607540c6e4905dc188f2d4071b"
   },
   ".cursor/skills/gsd-pr-branch/SKILL.md": {
     "bytes": 917,
-    "sha256": "f34197f7220e953dd15b50d96b442063865f0e34e4871632d26e8171c9dbb97a"
+    "sha256": "528324b7e558bbddc9edb6b87e5682f350349637b888fb52fabbfbf8b73c76f4"
   },
   ".cursor/skills/gsd-progress/SKILL.md": {
     "bytes": 928,
-    "sha256": "0c6ccd781b603ae1b910156a51f59005ddb21a014571e63a04a5bc2c0ec335e5"
+    "sha256": "a92d2c9c18e585e180dae3f17bd8c8762ab1dbf8cd270c0285f242ee6cca0635"
   },
   ".cursor/skills/gsd-quick-batch/SKILL.md": {
     "bytes": 937,
-    "sha256": "261cf9321c42881f17758b6bf58487ff052d96cbb20fb878dd4d3b26610ca1b5"
+    "sha256": "78209e366879e009b65c78da7f7593640ecc581f9f8469a5f4dca72959438042"
   },
   ".cursor/skills/gsd-quick/SKILL.md": {
     "bytes": 908,
-    "sha256": "ea0372a128bdb200fe0be18d3acfc2a1ae66dee0bbf8a6c1e05fdb64d7cac218"
+    "sha256": "6e6e3ef8e8f4dd8b72ef6811c710f82f3c1fd60815427fdfc967d408a0d97146"
   },
   ".cursor/skills/gsd-resume-work/SKILL.md": {
     "bytes": 903,
-    "sha256": "82dc39616b6db1b81de38345eaf6efd1ffb8f46387d00e6d2ddb94aef7a53483"
+    "sha256": "6c712930d31c9258ab61db9d0632bcec3c60d2579aa31eb7fd40a219763fa77e"
   },
   ".cursor/skills/gsd-review-backlog/SKILL.md": {
     "bytes": 907,
-    "sha256": "17109052c4696a699487984d41d218d9782553287a37124024058ad5e233d0a0"
+    "sha256": "b9acbffe79d6357b062fa664d7d3bb69adf1edb411fad87cf7d1a3992021c2cd"
   },
   ".cursor/skills/gsd-review/SKILL.md": {
     "bytes": 880,
-    "sha256": "6cc6ab7d012db82affd57183b483cd2648b57f5efa889e46ad786fda17e88122"
+    "sha256": "3ca67fb108d8935ae6adf38899a0b884bdc799e62fb57e0a4096c772c283207a"
   },
   ".cursor/skills/gsd-settings/SKILL.md": {
     "bytes": 873,
-    "sha256": "c99c9c0f9458a3bc10056895215522362b9bff1cbe17f76cd1e00cf49a0a7eda"
+    "sha256": "4772dcbff3190b87d9b7723be70e1d4148ca05d51fd7dfc1667094a742f64ba9"
   },
   ".cursor/skills/gsd-ship/SKILL.md": {
     "bytes": 875,
-    "sha256": "f75d872a9d555da517979fd09b01dd04926cdad6cff6b5d31bf309cf4d8fd78a"
+    "sha256": "54eb815626433aa0a8adb0c5705293ae357039ee3cde74242c6b3e073bae2930"
   },
   ".cursor/skills/gsd-spec-phase/SKILL.md": {
     "bytes": 929,
-    "sha256": "b355c622bdaacd020d4fd62a7deb617180d3608a50d987c50beae1bac1452e21"
+    "sha256": "ea62c24f1b807814c51585b485526a90278859d028379b14cf1a5d46977b3c5d"
   },
   ".cursor/skills/gsd-stats/SKILL.md": {
     "bytes": 951,
-    "sha256": "e90d95416211e80fe429b1067ea9300bd4c91aa17e7361ff4a753b3f7a88c2b5"
+    "sha256": "cd7b113e6c1bd7f5fd636a482c02be80870dd9b6e09da1f8ec4b1ebb6595caa5"
   },
   ".cursor/skills/gsd-surface/SKILL.md": {
     "bytes": 948,
-    "sha256": "0af041c171a582feb0c9bfd5cc1423d907d687847d8295e17066ae16e5eab085"
+    "sha256": "253c05553fad00a331440561ffb55dbe6bc280c3ac455603882f680984c40e0d"
   },
   ".cursor/skills/gsd-ultraplan-phase/SKILL.md": {
     "bytes": 956,
-    "sha256": "92b20ef868112a49f58662ab9bd1069538ab2f47c5fcf8ccede2b3b62e017926"
+    "sha256": "d96482c1b073feac247020dbe5a441ed3abda7e15709e46dc5d617d4f34ed85e"
   },
   ".cursor/skills/gsd-undo/SKILL.md": {
     "bytes": 902,
-    "sha256": "4a06687e785b55d70fb40f7f887e8494db6349204a3519e48bf680ba5447c725"
+    "sha256": "2f2d53fb69e29f96b14ff03efcf982dcf2324203207d7664c9980b4bd9b5b12a"
   },
   ".cursor/skills/gsd-update/SKILL.md": {
     "bytes": 866,
-    "sha256": "072080ce08c6965bad965bcf65df3fe905bfd630f93739f5ec12d56d7564654e"
+    "sha256": "23010d5ce12d574509ed1668c47c5e6a66eff7fd9473e28bfdd63deaa26b27c5"
   },
   ".cursor/skills/gsd-validate-phase/SKILL.md": {
     "bytes": 929,
-    "sha256": "7fed0b96b7750ba84a3af67f94fe1bd9b72225c0cbf86e0b1cba85a99d73ccf4"
+    "sha256": "a0bd462a5ed2a49860abb06bac8f0e10d6b82d565d064630084f1e42e7845819"
   },
   ".cursor/skills/gsd-verify-work/SKILL.md": {
     "bytes": 890,
-    "sha256": "eadc9da5eab7df8377a6d84fa1272ebac0a1b840b661e718cad392d0ef736398"
+    "sha256": "32f4ffeae0beb01c486d3571202cc2655535f4494c9719d4637d722b82483211"
   },
   ".cursor/skills/gsd-workspace/SKILL.md": {
     "bytes": 913,
-    "sha256": "1ee74ef3611a34e9cdc14de56fff0b3da57808e5400cfad430748c8e7245df3a"
+    "sha256": "9426a22afc12fc9b44de26fdbadc36c7068819ba27a5800dcec1c71667dfc77a"
   },
   ".cursor/skills/gsd-workstreams/SKILL.md": {
     "bytes": 983,
-    "sha256": "5de15253e948cd763372a3c3c5c3e44b5907b9e9e411aace351ac418417445b6"
+    "sha256": "69a9306ae3c93ca60b0151c7c573b610ca740fb68c44272a442fb12323c1f0e8"
   }
 }

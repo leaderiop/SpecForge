@@ -61,7 +61,7 @@
     "  test -f \"{MANIFEST_PATH}\" || echo \"MANIFEST_NOT_FOUND\"",
     "fi"
   ],
-  "bytes": 45101,
+  "bytes": 45174,
   "end": [
     "1. **Its own check list per bucket** — which conditions are BLOCKER vs WARNING vs INFO. These are domain-specific (plan ingestion checks are not doc ingestion checks).",
     "2. **The loaded context** — what it reads (ROADMAP.md, PROJECT.md, REQUIREMENTS.md, CONTEXT.md, intel files) before running checks.",
@@ -186,16 +186,16 @@
     "<name> <value>`.",
     ""
   ],
-  "lines": 1025,
+  "lines": 1027,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
       "license": "MIT",
       "path": "commands/gsd/ingest-docs.md",
       "upstream": "gsd-core",
-      "version": "v1.19.0"
+      "version": "v1.24.0"
     },
-    "digest": "sha256:1bee789c7368429f02f6cb4e7c48b167b3b532e1d142c1e7afa3e37af82b1bc8",
+    "digest": "sha256:ecd5637e6b3a72e58db8a3f683af38b2eb71a311ad86098f9386dd928f83cfba",
     "prompt": "@gsd/core@VERSION:ingest_docs",
     "steps": [
       {
@@ -215,5 +215,5 @@
       }
     ]
   },
-  "sha256": "1bee789c7368429f02f6cb4e7c48b167b3b532e1d142c1e7afa3e37af82b1bc8"
+  "sha256": "ecd5637e6b3a72e58db8a3f683af38b2eb71a311ad86098f9386dd928f83cfba"
 }

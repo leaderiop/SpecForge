@@ -300,7 +300,9 @@ fn the_conversions_equal_upstreams_compiled_converters_on_the_probe() {
 fn claude_keeps_a_bare_claude_home_as_a_default_install_does() {
     let text = "falling back to git toplevel / $HOME/.claude.\n${CLAUDE_CONFIG_DIR:-$HOME/.claude} and ~/.claude\n";
     assert_eq!(to_claude(text), text);
-    assert!(SOURCE.contains("if (normalizedPathPrefix === '$HOME/.claude') return match;"));
+    assert!(SOURCE.contains(
+        "(match: string) => (normalizedPathPrefix === '$HOME/.claude' ? match : normalizedPathPrefix)"
+    ));
 }
 
 /// A test tag, `[gsd:<id>]` (`specforge_code_junit::names` reads no other spelling), as each host's rendered preamble

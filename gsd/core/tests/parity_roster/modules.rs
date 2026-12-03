@@ -1,4 +1,4 @@
-//! The 288 `get-shit-done/bin/lib` modules of the inventory manifest and what became of each (D-r44-17): the file of
+//! The 309 `get-shit-done/bin/lib` modules of the inventory manifest and what became of each (D-r44-17): the file of
 //! `@gsd/core` that ports it, the `specforge` command that is its host half, the extension that owns it, or why it does
 //! not apply. A name ending in `*` is a prefix; every module matches exactly one row.
 
@@ -78,9 +78,16 @@ pub const MODULES: &[(&str, Module)] = &[
             "checks the CLI against the installed package version; the handshake carries `tracks` (D-r44-20)",
         ),
     ),
+    ("cli-surface.cjs", NotApplicable(ROUTER)),
     ("clock.cjs", Ported("src/time.rs")),
     ("clusters.cjs", Ported("src/commands/complexity/mod.rs")),
     ("code-review-*", Owned("@gsd/ops")),
+    (
+        "code-unit-cap.cjs",
+        NotApplicable(
+            "a surrogate-safe UTF-16 length cut; a Rust string is UTF-8 and is cut on a char boundary",
+        ),
+    ),
     ("codex-agent-toml.cjs", Host("specforge install")),
     ("command-aliases.cjs", Ported("src/slash.rs")),
     (
@@ -98,9 +105,17 @@ pub const MODULES: &[(&str, Module)] = &[
         "complexity-trigger.cjs",
         Ported("src/commands/complexity/mod.rs"),
     ),
+    (
+        "config-file-read.cjs",
+        NotApplicable(
+            "the bounded reader of a .planning config.json; settings live in specforge.json, which the kernel reads",
+        ),
+    ),
+    ("config-schema-defaults.cjs", Ported("src/settings/keys.rs")),
     ("config-schema.cjs", Ported("src/settings/keys.rs")),
     ("config-loader.cjs", Ported("src/settings/mod.rs")),
     ("config-types.cjs", Ported("src/settings/mod.rs")),
+    ("config-value-resolver.cjs", Host("specforge settings")),
     ("config.cjs", Ported("src/settings/mod.rs")),
     ("configuration.cjs", Ported("src/settings/mod.rs")),
     ("context-composer.cjs", Ported("src/commands/digest.rs")),
@@ -115,10 +130,26 @@ pub const MODULES: &[(&str, Module)] = &[
     ),
     ("coverage.cjs", Ported("src/passes/decision_coverage.rs")),
     (
+        "criterion-baseline.cjs",
+        Ported("src/passes/criterion_baseline.rs"),
+    ),
+    (
+        "criterion-replay.cjs",
+        NotApplicable(
+            "re-runs the command behind a baseline notation; SpecForge checks the spec it compiles and replays no run (ADR 0394 D15)",
+        ),
+    ),
+    (
         "decision-coverage-support.cjs",
         Ported("src/passes/decision_coverage.rs"),
     ),
     ("decisions.cjs", Ported("src/passes/decision_coverage.rs")),
+    (
+        "dispatch-isolation.cjs",
+        NotApplicable(
+            "the vocabulary of how a harness isolates same-wave executors; no harness spawns an executor here (ADR 0394 D16)",
+        ),
+    ),
     ("docs.cjs", Owned("@gsd/codebase")),
     ("drift.cjs", Owned("@gsd/codebase")),
     ("edge-probe.cjs", Ported("src/probe/edge.rs")),
@@ -126,6 +157,12 @@ pub const MODULES: &[(&str, Module)] = &[
     ("estimate-cli.cjs", Ported("src/commands/complexity/mod.rs")),
     ("eval-command-router.cjs", NotApplicable(ROUTER)),
     ("eval.cjs", Owned("@gsd/ai")),
+    (
+        "executor-type.cjs",
+        NotApplicable(
+            "the executor type a dispatch-isolation record names; no harness spawns an executor here (ADR 0394 D16)",
+        ),
+    ),
     (
         "exit-code-registry.cjs",
         NotApplicable("gsd-tools' process exit codes; a command returns a typed result"),
@@ -185,6 +222,12 @@ pub const MODULES: &[(&str, Module)] = &[
     ("git-info-exclude.cjs", NotApplicable(PLANNING_DIR)),
     ("graphify-command-router.cjs", NotApplicable(ROUTER)),
     ("graphify.cjs", Owned("@gsd/codebase")),
+    (
+        "gsd-tool-dir.cjs",
+        NotApplicable(
+            "the tool-owned .gsd/ directory for the isolation sentinel and the fork-probe cache; no harness spawns an executor here (ADR 0394 D16)",
+        ),
+    ),
     ("gsd2-import.cjs", Owned("@gsd/import")),
     (
         "handshake-serialized.cjs",
@@ -193,6 +236,18 @@ pub const MODULES: &[(&str, Module)] = &[
     ("health-diagnostic*", Ported("src/commands/reports.rs")),
     ("hook-bus.cjs", Host("specforge hook")),
     ("host-*", Host("specforge install")),
+    (
+        "http-body-cap.cjs",
+        NotApplicable(
+            "a bounded body read for the reachability probes of gsd-tools; the host's http port caps every body it reads",
+        ),
+    ),
+    (
+        "in-process-cli.cjs",
+        NotApplicable(
+            "a test seam that runs the gsd-tools CLI in one process; a command here is a typed call of the extension",
+        ),
+    ),
     ("init-command-router.cjs", NotApplicable(ROUTER)),
     ("init.cjs", Ported("src/commands/digest.rs")),
     ("install-*", Host("specforge install")),
@@ -200,6 +255,12 @@ pub const MODULES: &[(&str, Module)] = &[
     ("installer-*", Host("specforge install")),
     ("intel-command-router.cjs", NotApplicable(ROUTER)),
     ("intel.cjs", Owned("@gsd/codebase")),
+    (
+        "invocation-scope.cjs",
+        NotApplicable(
+            "clears the module-level caches of a CommonJS CLI run many times in one process: helpers of the CommonJS runtime",
+        ),
+    ),
     ("io.cjs", NotApplicable("helpers of the CommonJS runtime")),
     ("jsonc-edit.cjs", Host("specforge install")),
     ("learnings.cjs", Ported("src/kinds/learning.rs")),
@@ -231,6 +292,7 @@ pub const MODULES: &[(&str, Module)] = &[
     ("package-legitimacy.cjs", Ported("src/judged.rs")),
     ("pattern.cjs", Ported("src/passes/scan/patterns.rs")),
     ("phase-command-router.cjs", NotApplicable(ROUTER)),
+    ("phase-entry-grammar.cjs", NotApplicable(DOCUMENT)),
     ("phases-command-router.cjs", NotApplicable(ROUTER)),
     ("phase-estimation.cjs", Ported("src/commands/phase.rs")),
     ("phase-id-card.cjs", Ported("src/commands/phase.rs")),
@@ -256,6 +318,7 @@ pub const MODULES: &[(&str, Module)] = &[
         "prohibition-enforcement.cjs",
         Ported("src/passes/plan_shape.rs"),
     ),
+    ("project-context.cjs", NotApplicable(PLANNING_DIR)),
     (
         "project-root.cjs",
         NotApplicable("finds the project root; the kernel resolves `specforge.json`"),
@@ -279,6 +342,7 @@ pub const MODULES: &[(&str, Module)] = &[
     ),
     ("roadmap-command-router.cjs", NotApplicable(ROUTER)),
     ("roadmap-parser.cjs", Ported("src/passes/roadmap.rs")),
+    ("roadmap-progress.cjs", NotApplicable(DOCUMENT)),
     ("roadmap-upgrade.cjs", Ported("src/passes/roadmap.rs")),
     ("roadmap.cjs", Ported("src/passes/roadmap.rs")),
     ("runtime-*", Host("specforge install")),
@@ -297,6 +361,13 @@ pub const MODULES: &[(&str, Module)] = &[
             "compares package versions for the updater; specforge resolves extension versions",
         ),
     ),
+    (
+        "session-store.cjs",
+        NotApplicable(
+            "the HANDOFF.json files of a paused session under .planning; a pause and its handoff are typed entities (src/kinds)",
+        ),
+    ),
+    ("settings-jsonc.cjs", Host("specforge install")),
     ("shell-command-projection.cjs", Host("specforge install")),
     ("smart-entry.cjs", Ported("src/commands/smart_entry.rs")),
     ("spec-section.cjs", Host("specforge query")),
