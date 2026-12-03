@@ -65,6 +65,46 @@ fn codex_conversion_matches_upstreams_vectors() {
     assert_eq!(n("Claude.md stays"), "Claude.md stays");
 }
 
+/// #5715 / #5906: Claude Code's own `.claude`-prefixed files are no config dir. The look-alike forms of
+/// `tests/path-replacement.test.cjs` (`default-install output for .claude look-alikes`, `.claude.json and .claude.d
+/// style names keep their bytes`, `.claude-plugin and .claudeignore are left alone`) stay byte-identical through the
+/// Codex and Cursor conversions; the config dir itself is still rewritten.
+#[test]
+fn claude_json_and_claude_plugin_survive_the_codex_and_cursor_conversions() {
+    for form in [
+        "~/.claude.json",
+        "~/.claude-plugin",
+        "$HOME/.claude.json",
+        "$HOME/.claude-plugin",
+        "./.claude.json",
+        "~/.claude-plugin/q",
+        "./.claude-plugin/x",
+        ".claude-plugin/plugin.json",
+        "$HOME/.claude.d/x",
+        "~/.claude-",
+        "~/.claudex",
+        "$HOME/.claudex",
+        "./.claude-x",
+        "./.claudex",
+    ] {
+        assert_eq!(codex_paths(form), form, "codex");
+        assert_eq!(bare_dot_claude(form), form, "bare");
+        assert_eq!(cursor_paths(form), form, "cursor");
+    }
+    assert_eq!(
+        codex_paths(
+            "~/.claude/x, $HOME/.claude/y, ./.claude/z, .claude/skills/q, ~/.claude and ~/.claude."
+        ),
+        "~/.codex/x, $HOME/.codex/y, ./.codex/z, .codex/skills/q, ~/.codex and ~/.codex."
+    );
+    assert_eq!(
+        cursor_paths(
+            "~/.claude/x, $HOME/.claude/y, ./.claude/z, ~/.claude, $HOME/.claude and ./.claude."
+        ),
+        "~/.cursor/x, ~/.cursor/y, ./.cursor/z, ~/.cursor, ~/.cursor and ./.cursor."
+    );
+}
+
 /// The skill mentions of `convertSlashCommandsToCodexSkillMentions` (#712).
 #[test]
 fn codex_skill_mentions_leave_paths_alone() {
@@ -238,6 +278,8 @@ fn claude_gets_hyphen_names_and_no_other_runtimes_notes() {
 /// two goldens were written by:
 /// `m.convertClaudeToCodexMarkdown(probe)` and
 /// `m._applyRuntimeRewrites(m.convertClaudeToCursorMarkdown(probe), 'cursor', '~/.cursor/', true)`.
+/// One form of the Codex golden is ours, not v1.18.0's: `~/.claude-work/x` keeps its bytes, as #5715's config-dir
+/// boundary (`CLAUDE_HOME_BARE_BOUNDARY`) has it, where that converter's `\b` made it `~/.codex-work/x`.
 #[test]
 fn the_conversions_equal_upstreams_compiled_converters_on_the_probe() {
     let probe = include_str!("../../../tests/golden/host/probe.md");

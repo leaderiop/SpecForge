@@ -186,7 +186,9 @@ The assets are upstream's text; where the spec has no counterpart a line was def
 - The ledger scope in `ship` (`ship.md`, the broken-window step) is the milestone's (`"$MILESTONE" --depth 2`: every phase of it), not upstream's project-wide file: the graph links a window to its phase, not to the project. The `windows_enforce` gate (E512) still refuses on an open window anywhere in the project.
 - Cursor: upstream's section A (the Claude-only blocks) is dropped, and `~/.claude` paths read `~/.cursor`. Codex maps
   an agent's effort to `high` as upstream does (`gsd/kit/tests/golden/host/` holds the probe and both conversions, made with
-  upstream's converters).
+  upstream's converters). Both keep a `.claude`-prefixed name that is not the config dir (Claude Code's own
+  `~/.claude.json` and `~/.claude-plugin`, a `~/.claude-work`) byte for byte, by #5715's config-dir boundary, where
+  v1.18.0's Codex converter renamed it.
 - The twin has no commit, broken-window, human-item, methodology or lesson data, so the query tests do not reach them.
 - The goldens (`tests/golden/prompts/`) are hashes plus the first 80 lines, the 60 lines after the preamble, the last 40 and
   the counts, not the whole text.

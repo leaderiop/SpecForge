@@ -362,8 +362,8 @@ fn codex_paths(content: &str) -> String {
     ] {
         c = c.replace(from, to);
     }
-    c = replace_bounded(&c, "$HOME/.claude", "$HOME/.codex", false, true);
-    c = replace_bounded(&c, "~/.claude", "~/.codex", false, true);
+    c = replace_config_dir(&c, "$HOME/.claude", "$HOME/.codex");
+    c = replace_config_dir(&c, "~/.claude", "~/.codex");
     c = bare_dot_claude(&c);
     replace_bounded(&c, ".claudeignore", ".codexignore", false, true)
 }
@@ -509,13 +509,19 @@ pub fn to_cursor(content: &str) -> String {
     cursor_paths(&brand_swap(&c, "Cursor"))
 }
 
-/// `from` -> `to` where no word character or `-` follows (JavaScript's `(?![\w-])`).
-fn replace_not_followed(text: &str, from: &str, to: &str) -> String {
+/// `from` -> `to` where the config dir ends: no word character, `-`, or `.` and a word character follows
+/// (`CLAUDE_HOME_BARE_BOUNDARY`, `(?![\w-]|\.\w)`, #5715), so Claude Code's own `.claude.json`, `.claude-plugin` and
+/// `.claude.d` keep their bytes (#5906).
+fn replace_config_dir(text: &str, from: &str, to: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
     while let Some(at) = rest.find(from) {
-        let next = rest[at + from.len()..].chars().next();
-        let ok = !next.is_some_and(|c| is_word(c) || c == '-');
+        let mut next = rest[at + from.len()..].chars();
+        let ok = match next.next() {
+            Some(c) if is_word(c) || c == '-' => false,
+            Some('.') => !next.next().is_some_and(is_word),
+            _ => true,
+        };
         out.push_str(&rest[..at]);
         out.push_str(if ok { to } else { from });
         rest = &rest[at + from.len()..];
@@ -540,7 +546,7 @@ fn cursor_paths(content: &str) -> String {
         ("$HOME/.claude", "~/.cursor"),
         ("./.claude", "./.cursor"),
     ] {
-        c = replace_not_followed(&c, from, to);
+        c = replace_config_dir(&c, from, to);
     }
     c
 }
