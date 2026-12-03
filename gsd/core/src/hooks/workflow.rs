@@ -172,6 +172,11 @@ pub(super) fn workflow_guard(f: &Facts) -> HookOutput {
     {
         return HookOutput::default();
     }
+    // No session, no marker to read: a subagent's input reaches the hook with its session withheld (the hosts
+    // adapter), and upstream skips subagents.
+    if f.session.is_none() {
+        return HookOutput::default();
+    }
     let file = ["file_path", "path"]
         .iter()
         .find_map(|k| f.input_str(k).filter(|s| !s.is_empty()))

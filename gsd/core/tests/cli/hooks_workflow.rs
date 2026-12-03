@@ -75,6 +75,37 @@ fn an_edit_outside_a_workflow_is_warned() {
     }
 }
 
+/// D-23: an Edit whose input names no session has no marker to read (a subagent's, its session withheld) and is not
+/// warned.
+#[test]
+fn an_edit_with_no_session_gets_no_advisory() {
+    let p = guarded();
+    let home = installed(&p);
+    let input = json!({"file_path": "src/app.js", "old_string": "a", "new_string": "b"});
+    let mut event: Value = serde_json::from_str(&tool_event(
+        &p,
+        "claude-code",
+        "pre",
+        tool_name("claude-code", "edit"),
+        &input,
+        None,
+    ))
+    .expect("a JSON event");
+    event
+        .as_object_mut()
+        .expect("an object")
+        .remove("session_id");
+    let run = run_hook(
+        &p,
+        "claude-code",
+        "gsd.workflow_guard",
+        &event.to_string(),
+        &home,
+    );
+    let advice = verdict("claude-code", &run).2;
+    assert!(!advice.contains("WORKFLOW ADVISORY"), "{advice}");
+}
+
 #[test]
 fn an_edit_inside_a_workflow_is_silent() {
     for host in ["claude-code", "codex"] {

@@ -32,6 +32,7 @@ fn edit_of(class: &str, file: &str, session: Option<Value>) -> Facts<'static> {
             Value::Object(m) => Some(m),
             _ => None,
         }),
+        session: Some("s1".into()),
         ..Facts::default()
     }
 }
@@ -245,6 +246,17 @@ fn what_upstream_exempts_is_silent() {
     none.input = json!({});
     none.paths.clear();
     assert!(!advises(&none));
+}
+
+/// An input with no session has no marker to read: a subagent's, whose session the host adapter withholds (upstream
+/// skips subagents), is not warned. With a session and no marker the advisory holds.
+#[test]
+fn a_write_with_no_session_is_not_warned() {
+    let mut f = edit_of("write", "src/app.js", None);
+    f.session = None;
+    assert_eq!(workflow_guard(&f), HookOutput::default());
+    f.session = Some("s1".into());
+    assert!(advises(&f));
 }
 
 #[test]
