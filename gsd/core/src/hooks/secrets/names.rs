@@ -1,7 +1,8 @@
 //! Ported from gsd-core v1.24.0 hooks/gsd-secret-read-guard.js and hooks/lib/filename-classification.js, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
 //!
 //! Which names are secret files (`.env`, `.env.<suffix>`, `.secrets`; not a template), and which Grep globs can select
-//! one. A glob is judged per brace alternative, against the names a secret file may take.
+//! one. A glob is judged per brace alternative, against the names a secret file may take; a shell word's braces are
+//! expanded as bash expands them (`expand_operand_word`, gsd-core v1.24.0 #6439's `expandOperandWord`).
 
 const NON_SECRET_ENV_SUFFIXES: [&str; 4] = ["example", "sample", "template", "dist"];
 pub(super) const MAX_GLOB_ALTERNATIVES: usize = 64;
@@ -140,6 +141,86 @@ pub(super) fn expand_braces(glob: &str) -> Option<Vec<String>> {
         }
     }
     Some(out)
+}
+
+/// `text` as bash expands its braces: each letter range `{X..Y}` or `{X..Y..N}` (any step taken as 1, a superset), then
+/// the `{a,b}` lists (`expand_braces`); `None` past 64 words or `MAX_BRACE_GROUPS` ranges. The ranges are read left to
+/// right, one pass over the word per layer (a range a substitution forms, as in `{{a..b}..c}`, is the next layer's), so
+/// a word of many ranges costs a few passes, not a copy of the word per range.
+pub(super) fn expand_operand_word(text: &str) -> Option<Vec<String>> {
+    let mut layer = vec![text.to_string()];
+    let mut ranges = 0;
+    loop {
+        let mut next = Vec::with_capacity(layer.len());
+        let mut changed = false;
+        for word in &layer {
+            let mut words = vec![String::new()];
+            let mut rest = word.as_str();
+            while let Some((start, end, from, to)) = letter_range(rest) {
+                changed = true;
+                ranges += 1;
+                let letters = from.min(to)..=from.max(to);
+                let n = letters.clone().count();
+                if ranges > MAX_BRACE_GROUPS
+                    || (next.len() + words.len()) * n > MAX_GLOB_ALTERNATIVES
+                {
+                    return None;
+                }
+                let before = &rest[..start];
+                if n == 1 {
+                    for w in &mut words {
+                        w.push_str(before);
+                        w.push(from);
+                    }
+                } else {
+                    words = words
+                        .iter()
+                        .flat_map(|w| letters.clone().map(move |c| format!("{w}{before}{c}")))
+                        .collect();
+                }
+                rest = &rest[end..];
+            }
+            next.extend(words.into_iter().map(|w| w + rest));
+        }
+        layer = next;
+        if !changed {
+            break;
+        }
+    }
+    let mut out = Vec::new();
+    for word in layer {
+        for alt in expand_braces(&word)? {
+            out.push(alt);
+            if out.len() > MAX_GLOB_ALTERNATIVES {
+                return None;
+            }
+        }
+    }
+    Some(out)
+}
+
+/// The first `{X..Y}` or `{X..Y..N}` of `text` with letter ends: its byte span and its ends.
+fn letter_range(text: &str) -> Option<(usize, usize, char, char)> {
+    let b = text.as_bytes();
+    (0..b.len()).find_map(|i| {
+        let at = |k: usize| b.get(i + k).copied();
+        let letter = |k: usize| at(k).filter(u8::is_ascii_alphabetic);
+        let (from, to) = (letter(1)?, letter(4)?);
+        (at(0)? == b'{' && at(2)? == b'.' && at(3)? == b'.').then_some(())?;
+        let mut k = 5;
+        if at(k) == Some(b'.') && at(k + 1) == Some(b'.') {
+            k += 2 + usize::from(at(k + 2) == Some(b'-'));
+            let digits = b[(i + k).min(b.len())..]
+                .iter()
+                .take_while(|c| c.is_ascii_digit())
+                .count();
+            if digits == 0 {
+                return None;
+            }
+            k += digits;
+        }
+        (at(k)? == b'}').then_some((i, i + k + 1, char::from(from), char::from(to)))
+    })
 }
 
 enum Piece {

@@ -367,3 +367,27 @@ fn a_brace_list_after_agent_names_the_debugger() {
     ]);
     holds(&cases);
 }
+
+/// A word of letter ranges is read in one pass, however many it holds: 4,000 `{a..a}`, and the 1 MiB command of them,
+/// are past the 256 ranges the expander reads and denied as too complex in bounded time, where each range was one
+/// level of recursion that copied the word (quadratic) and about 4,000 overflowed the stack. Under the cap each range
+/// still expands.
+#[test]
+fn a_word_of_many_letter_ranges_is_read_in_one_pass() {
+    let ranges = |n: usize| format!("claude --agent x{} -p x", "{a..a}".repeat(n));
+    let started = std::time::Instant::now();
+    holds(&[
+        (ranges(4_000), "braces-too-complex"),
+        (ranges((MAX_COMMAND_LENGTH - 30) / 6), "braces-too-complex"),
+        (ranges(256), "allow"),
+        (
+            "claude --agent {g..g}{s..s}{d..d}-{c..e}ebugger -p x".into(),
+            "spawn",
+        ),
+    ]);
+    assert!(
+        started.elapsed() < std::time::Duration::from_secs(10),
+        "{:?}",
+        started.elapsed()
+    );
+}
