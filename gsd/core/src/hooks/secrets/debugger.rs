@@ -6,7 +6,7 @@
 
 use std::collections::BTreeMap;
 
-use super::rereaders::{MAX_NESTING_DEPTH, Rerun, reruns};
+use super::rereaders::{Rerun, reruns, too_deep};
 use super::scan::{Command, resolve};
 use super::shell::{Kind, Token, tokenize};
 
@@ -16,12 +16,13 @@ fn is_debugger(value: &str) -> bool {
 
 /// The agent name of the first `claude --agent gsd-debugger` in `command`, scanned like `find_secret_read`.
 pub(super) fn find_debugger_spawn(command: &str, depth: usize) -> Option<String> {
+    if too_deep(command, depth) {
+        return None;
+    }
     let (tokens, nested) = tokenize(command);
-    if depth < MAX_NESTING_DEPTH {
-        for sub in &nested {
-            if let Some(hit) = find_debugger_spawn(sub, depth + 1) {
-                return Some(hit);
-            }
+    for sub in &nested {
+        if let Some(hit) = find_debugger_spawn(sub, depth + 1) {
+            return Some(hit);
         }
     }
     let mut by_seg: BTreeMap<usize, Vec<&Token>> = BTreeMap::new();
@@ -58,7 +59,7 @@ pub(super) fn find_debugger_spawn(command: &str, depth: usize) -> Option<String>
 /// The agent name of the debugger `cmd` starts, itself or through what it runs again; `launches` counts the commands
 /// that started it.
 fn spawn_of(cmd: &Command, depth: usize, launches: usize) -> Option<String> {
-    for run in reruns(cmd, depth, launches) {
+    for run in reruns(cmd, launches) {
         let hit = match run {
             Rerun::Script(script) => find_debugger_spawn(&script, depth + 1),
             Rerun::Command(words) => {

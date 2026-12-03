@@ -146,7 +146,8 @@ fn specificity(pattern: &str) -> usize {
 }
 
 /// Panics unless `ported` and `skipped` account for every case of `suite`, both ways. An entry of `ported` is a case's
-/// title or its full path; an entry of `skipped` is a full path or a prefix of one (a `describe` block), with a reason.
+/// title or its full path; an entry of `skipped` is a full path, a prefix of one (a `describe` block) or an instance of
+/// a template title (`… boundary: 4` of `… boundary: ${n}`), with a reason.
 pub fn account(suite: &str, ported: &[String], skipped: &[(&str, &str)]) {
     let all = cases(suite);
     assert!(!all.is_empty(), "the suite holds no case");
@@ -179,10 +180,7 @@ pub fn account(suite: &str, ported: &[String], skipped: &[(&str, &str)]) {
     let ported: BTreeSet<&str> = ported.iter().map(String::as_str).collect();
     for c in &all {
         let by_port = ported.contains(c.path.as_str()) || ported.contains(c.title.as_str());
-        let by_skip = skipped
-            .iter()
-            .filter(|(p, _)| c.path.starts_with(p))
-            .count();
+        let by_skip = skipped.iter().filter(|(p, _)| skips(&c.path, p)).count();
         match (by_port, by_skip) {
             (true, 0) | (false, 1) => {}
             (false, 0) => problems.push(format!("neither ported nor skipped: {}", c.path)),
@@ -196,7 +194,7 @@ pub fn account(suite: &str, ported: &[String], skipped: &[(&str, &str)]) {
         }
     }
     for (p, _) in skipped {
-        if !all.iter().any(|c| c.path.starts_with(p)) {
+        if !all.iter().any(|c| skips(&c.path, p)) {
             problems.push(format!("skipped but not in the suite: {p}"));
         }
     }
@@ -206,6 +204,11 @@ pub fn account(suite: &str, ported: &[String], skipped: &[(&str, &str)]) {
         problems.len(),
         problems.join("\n")
     );
+}
+
+/// Whether the skip entry `entry` names the case at `path`: the case, a `describe` around it, or one instance of it.
+fn skips(path: &str, entry: &str) -> bool {
+    path.starts_with(entry) || path.contains("${") && instance_of(path, entry)
 }
 
 /// The static case a recorded call belongs to: the one whose title pattern matches, the most specific on a tie.

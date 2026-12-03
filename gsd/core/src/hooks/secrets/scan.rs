@@ -2,8 +2,9 @@
 //!
 //! Which operand of which command of a shell line reads a secret file, and the spawn of the debugger as a CLI process.
 //! Anything that runs a nested script (`eval`, `sh -c`, `source <(…)`, `xargs`, `git -c alias.x=!…`, a piped `sh`)
-//! is scanned again, three levels deep; a command another program starts (`xargs sudo sh -c`, `find -exec`,
-//! `watch -x`) is judged as the command it is (`rereaders`, gsd-core v1.24.0 #6114).
+//! is scanned again, three levels deep, and a deeper one is held as too nested (gsd-core v1.24.0 #6136); a command
+//! another program starts (`xargs sudo sh -c`, `find -exec`, `watch -x`) is judged as the command it is (`rereaders`,
+//! gsd-core v1.24.0 #6114).
 //!
 //! gsd-core v1.19.0 (#5627): the command word is found past each wrapper's own options (`WRAPPERS`). gsd-core
 //! v1.24.0 (#5852): sudo's `-a`, `-c`, `--auth-type` and `--login-class` and doas's `-a` take a value too, and
@@ -16,7 +17,7 @@ use std::collections::BTreeMap;
 use super::feeds::{self, Input};
 use super::git::{name_only, scan_git_config};
 use super::names::{last_segment, names_secret};
-use super::rereaders::{MAX_NESTING_DEPTH, Rerun, reruns};
+use super::rereaders::{Rerun, reruns, too_deep};
 use super::shell::{Kind, Reading, Token, stopped, tokenize, with_reading};
 
 /// What `resolve` steps over after a wrapper: `short` letters and `long` options that take a separate value word,
@@ -373,18 +374,16 @@ fn scan_shell_input(
 
 /// The first secret file `command` reads, as it is written.
 pub(super) fn find_secret_read(command: &str, depth: usize) -> Option<String> {
-    if stopped() {
+    if stopped() || too_deep(command, depth) {
         return None;
     }
     let (tokens, nested) = tokenize(command);
     if stopped() {
         return None;
     }
-    if depth < MAX_NESTING_DEPTH {
-        for sub in &nested {
-            if let Some(hit) = find_secret_read(sub, depth + 1) {
-                return Some(hit);
-            }
+    for sub in &nested {
+        if let Some(hit) = find_secret_read(sub, depth + 1) {
+            return Some(hit);
         }
     }
     let mut segs = Segments {
@@ -457,8 +456,7 @@ fn judge_command(
     if base == "source" || base == "." {
         for w in operands {
             if let Some(inner) = &w.procsub {
-                if depth < MAX_NESTING_DEPTH
-                    && let Some(src) = feeds::procsub_printed(inner)
+                if let Some(src) = feeds::procsub_printed(inner)
                     && let Some(hit) = find_secret_read(&src, depth + 1)
                 {
                     return Some(hit);
@@ -469,7 +467,7 @@ fn judge_command(
         }
         return None;
     }
-    for run in reruns(cmd, depth, launches) {
+    for run in reruns(cmd, launches) {
         let hit = match run {
             Rerun::Script(script) => find_secret_read(&script, depth + 1),
             Rerun::ShellInput(operands) => scan_shell_input(&operands, input, s, segs, depth),
@@ -485,15 +483,13 @@ fn judge_command(
     if base == "eval" {
         return None;
     }
-    if depth < MAX_NESTING_DEPTH {
-        let hit = match base {
-            "xargs" => feeds::xargs_input(operands, input, s, segs, depth),
-            "git" | "git.exe" => scan_git_config(operands, depth),
-            _ => None,
-        };
-        if hit.is_some() {
-            return hit;
-        }
+    let hit = match base {
+        "xargs" => feeds::xargs_input(operands, input, s, segs, depth),
+        "git" | "git.exe" => scan_git_config(operands, depth),
+        _ => None,
+    };
+    if hit.is_some() {
+        return hit;
     }
     if let Some(hit) = feeds::request_item(cmd) {
         return Some(hit);

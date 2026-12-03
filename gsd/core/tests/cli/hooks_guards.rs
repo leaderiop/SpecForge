@@ -227,6 +227,21 @@ fn a_here_string_piped_into_bash_is_read() {
     }
 }
 
+/// A script nested past three levels is not read, so a benign one is denied as too nested (gsd-core v1.24.0 #6136),
+/// on every host.
+#[test]
+fn a_script_nested_four_deep_is_denied() {
+    let (p, home) = installed();
+    let command = r#"bash -c "bash -c \"bash -c 'bash -c \\\"echo hi\\\"'\"""#;
+    for host in HOSTS {
+        let event = shell_event(&p, host, command);
+        let run = run_hook(&p, host, "gsd.secret_read_guard", &event, &home);
+        let (denied, reason, _) = verdict(host, &run);
+        assert!(denied, "{host}: {}", run.all());
+        assert!(reason.contains("nested past 3 scripts"), "{host}: {reason}");
+    }
+}
+
 /// Past the span reader's cap the real wasm denies; before it, the guest stack overflowed at about 2500 spans
 /// and the guard's `allow` failure policy let the read through.
 #[test]

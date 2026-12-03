@@ -141,6 +141,34 @@ fn sub(s: &[char], a: usize, b: usize) -> String {
         .collect()
 }
 
+/// The end of a backtick span whose body starts at `i`: the first backtick no backslash escapes. Inside backticks a
+/// backslash escapes the next character, so a nested pair is written \`…\` (gsd-core v1.24.0 #6136, `backtickEnd`).
+fn backtick_end(s: &[char], mut i: usize) -> Option<usize> {
+    while i < s.len() {
+        match s[i] {
+            '\\' => i += 2,
+            '`' => return Some(i),
+            _ => i += 1,
+        }
+    }
+    None
+}
+
+/// The script a backtick span in `s[a..b]` runs: `\\`, `\`` and `\$` lose their backslash (#6136, `backtickBody`).
+fn backtick_body(s: &[char], a: usize, b: usize) -> String {
+    let body = &s[a.min(s.len())..b.clamp(a.min(s.len()), s.len())];
+    let mut out = String::with_capacity(body.len());
+    let mut k = 0;
+    while let Some(&c) = body.get(k) {
+        if c == '\\' && body.get(k + 1).is_some_and(|n| "\\`$".contains(*n)) {
+            k += 1;
+        }
+        out.extend(body.get(k));
+        k += 1;
+    }
+    out
+}
+
 #[derive(Clone)]
 struct Tag {
     tag: String,
@@ -192,7 +220,7 @@ fn read_heredoc_tag(s: &[char], mut i: usize, depth: usize) -> (Tag, (usize, usi
             let end = match (words, c, s.get(i + 1)) {
                 (true, '$', Some('(')) => Some(paren_close(s, i + 2, depth + 1)),
                 (true, '$', Some('{')) => Some(brace_close(s, i + 2, depth + 1, &mut Vec::new())),
-                (true, '`', _) => Some(find(s, '`', i + 1).unwrap_or(s.len() - 1)),
+                (true, '`', _) => Some(backtick_end(s, i + 1).unwrap_or(s.len() - 1)),
                 _ => None,
             };
             i = end.map_or(i + 1, |e| e + 1);
@@ -260,14 +288,14 @@ fn paren_close(s: &[char], mut i: usize, depth: usize) -> usize {
                 } else if s[i] == '$' && s.get(i + 1) == Some(&'(') {
                     i = paren_close(s, i + 2, depth + 1) + 1;
                 } else if s[i] == '`' {
-                    i = find(s, '`', i + 1).map_or(s.len(), |j| j + 1);
+                    i = backtick_end(s, i + 1).map_or(s.len(), |j| j + 1);
                 } else {
                     i += 1;
                 }
             }
             i += 1;
         } else if ch == '`' {
-            i = find(s, '`', i + 1).map_or(s.len(), |j| j + 1);
+            i = backtick_end(s, i + 1).map_or(s.len(), |j| j + 1);
         } else if ch == '<'
             && reading().bodies_skipped_in_spans
             && s.get(i + 1) == Some(&'<')
@@ -325,8 +353,8 @@ fn brace_close(s: &[char], mut i: usize, depth: usize, nested: &mut Vec<String>)
             }
             ('$', Some('{')) => i = brace_close(s, i + 2, depth + 1, nested),
             ('`', _) => {
-                let e = find(s, '`', i + 1).unwrap_or(s.len());
-                nested.push(sub(s, i + 1, e));
+                let e = backtick_end(s, i + 1).unwrap_or(s.len());
+                nested.push(backtick_body(s, i + 1, e));
                 i = e;
             }
             ('}', _) if !quoted => return i,
@@ -347,8 +375,8 @@ fn substitutions(body: &str, nested: &mut Vec<String>) {
             nested.push(sub(&s, i + 2, e));
             i = e + 1;
         } else if s[i] == '`' {
-            let e = find(&s, '`', i + 1).unwrap_or(s.len());
-            nested.push(sub(&s, i + 1, e));
+            let e = backtick_end(&s, i + 1).unwrap_or(s.len());
+            nested.push(backtick_body(&s, i + 1, e));
             i = e + 1;
         } else {
             i += 1;
@@ -447,8 +475,8 @@ pub(super) fn tokenize(src: &str) -> (Vec<Token>, Vec<String>) {
                         lx.nested.push(sub(&s, i + 2, e));
                         i = e + 1;
                     } else if c == '`' {
-                        let e = find(&s, '`', i + 1).unwrap_or(s.len());
-                        lx.nested.push(sub(&s, i + 1, e));
+                        let e = backtick_end(&s, i + 1).unwrap_or(s.len());
+                        lx.nested.push(backtick_body(&s, i + 1, e));
                         i = e + 1;
                     } else {
                         lx.buf.push(c);
@@ -483,8 +511,8 @@ pub(super) fn tokenize(src: &str) -> (Vec<Token>, Vec<String>) {
             }
             '`' => {
                 lx.has_word = true;
-                let e = find(&s, '`', i + 1).unwrap_or(s.len());
-                lx.nested.push(sub(&s, i + 1, e));
+                let e = backtick_end(&s, i + 1).unwrap_or(s.len());
+                lx.nested.push(backtick_body(&s, i + 1, e));
                 lx.literal_in_tag(&s, i, e + 1);
                 i = e + 1;
             }

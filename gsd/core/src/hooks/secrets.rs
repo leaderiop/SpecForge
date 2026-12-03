@@ -23,6 +23,7 @@ mod tests;
 use specforge_extension_sdk::prelude::*;
 
 use super::facts::Facts;
+use rereaders::MAX_NESTING_DEPTH;
 
 const MAX_COMMAND_LENGTH: usize = 1024 * 1024;
 const PATTERN: &str = ".env, .env.<suffix> (except .env.example/.sample/.template/.dist), .secrets";
@@ -32,6 +33,14 @@ fn deny(code: &str, tool: &str, target: &str) -> HookOutput {
         "command-too-large" => format!(
             "Secret read guard (gsd.secret_read_guard): this Bash command is over {MAX_COMMAND_LENGTH} characters and \
              cannot be checked for secret-file reads. Split it into smaller commands."
+        ),
+        // one code for every nesting limit, where upstream has `nesting-too-deep` and `split-string-too-deep`
+        // (`[nesting-code]`): `target` names the limit passed
+        "command-too-nested" if target == "scripts" => format!(
+            "Secret read guard (gsd.secret_read_guard): this Bash command runs a script or a command nested past \
+             {MAX_NESTING_DEPTH} scripts (a shell's -c, eval, a substitution, a command xargs, find or watch starts) \
+             and is denied rather than read, because the innermost one cannot be checked for secret-file reads. \
+             Flatten it or split it into smaller commands."
         ),
         "command-too-nested" => format!(
             "Secret read guard (gsd.secret_read_guard): this Bash command nests command substitutions or heredocs \
@@ -113,21 +122,29 @@ pub(super) fn secret_read_guard(f: &Facts) -> HookOutput {
             if command.len() > MAX_COMMAND_LENGTH {
                 return deny("command-too-large", tool, "");
             }
-            let (hit, stop) = shell::judged(|| {
-                scan::find_secret_read(&command, 0)
-                    .or_else(|| scan::find_secret_read_under_other_readings(&command))
+            let ((hit, stop), deep) = rereaders::held(|| {
+                shell::judged(|| {
+                    scan::find_secret_read(&command, 0)
+                        .or_else(|| scan::find_secret_read_under_other_readings(&command))
+                })
             });
             // Judged before the read: a stopped scan did not read the rest, so no hit is no evidence.
             match stop {
-                Some(shell::Stop::Nested) => return deny("command-too-nested", tool, ""),
+                Some(shell::Stop::Nested) => return deny("command-too-nested", tool, "spans"),
                 Some(shell::Stop::Complex) => return deny("command-too-complex", tool, ""),
                 None => {}
             }
             if let Some(hit) = hit {
                 return deny("secret-read", tool, &hit);
             }
-            if let Some(spawn) = debugger::find_debugger_spawn(&command, 0) {
+            let (spawn, spawn_deep) =
+                rereaders::held(|| debugger::find_debugger_spawn(&command, 0));
+            if let Some(spawn) = spawn {
                 return deny("debugger-cli-spawn", tool, &spawn);
+            }
+            // what lies past a nesting limit is not read: denied unless a read or a spawn found elsewhere is the denial
+            if deep.or(spawn_deep).is_some() {
+                return deny("command-too-nested", tool, "scripts");
             }
         }
         _ => {}

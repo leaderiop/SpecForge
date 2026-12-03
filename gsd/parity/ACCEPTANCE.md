@@ -272,6 +272,11 @@ Not verified:
   so a here-string, a heredoc or a pipe that feeds it names files the sub-command reads (`secrets/rereaders.rs`,
   `xargs_sub`). Upstream reads any `-a` as a file that replaces stdin (`xargsSubCommand`), so it allows
   `echo .env | xargs -a - cat`.
+- `[nesting-code]` The secret guard answers one code, `command-too-nested`, for every nesting limit: a command nested
+  past 128 `$( )` spans, and a script or a started command nested past three levels (`secrets/rereaders.rs`,
+  `MAX_NESTING_DEPTH`), whose reason says "nested past 3 scripts". Upstream answers `nesting-too-deep` for the second
+  (#6136; it has no span cap) and `split-string-too-deep` for an `env -S` string nested past three. The reason names
+  the limit passed.
 
 ## Needs a change outside `gsd/`
 

@@ -15,6 +15,7 @@ use crate::hooks::{accounting, corpus};
 mod depth;
 mod expansion;
 mod feeds;
+mod nesting;
 mod rereaders;
 mod v1_19;
 mod wrappers;
@@ -39,10 +40,31 @@ const SKIPPED: &[(&str, &str)] = &[
         "gsd-secret-read-guard: scope and crash policy > malformed JSON fails OPEN (declared HOOK_ON_CRASH.ALLOW)",
         "runtime: the kernel reads the event and applies on_failure, which is deny here (F7: SpecForge fails closed)",
     ),
+    (
+        "gsd-secret-read-guard: command-valued git config (#5045) > Git config script respects scan-depth boundary: 4",
+        "security: v1.19.0 allowed past depth 3 (fail open); v1.24.0 #6136 denies it as nesting-too-deep, as we do",
+    ),
+    (
+        "gsd-secret-read-guard: command-valued git config (#5045) > Git config behind shells respects scan-depth boundary: 4",
+        "security: v1.19.0 allowed past depth 3 (fail open); v1.24.0 #6136 denies it as nesting-too-deep, as we do",
+    ),
 ];
+
+/// Whether a recorded call belongs to a case `SKIPPED` names, or lies under one: it is not judged.
+fn skipped(path: &str) -> bool {
+    SKIPPED.iter().any(|(p, _)| {
+        path == *p
+            || path
+                .strip_prefix(p)
+                .is_some_and(|rest| rest.starts_with(" > "))
+    })
+}
 
 /// The answer a recorded call expects of our hook: deny with upstream's typed `code` and `path`, or allow.
 fn judge(call: &corpus::Call) -> Option<Result<(), String>> {
+    if skipped(&call.path) {
+        return None;
+    }
     let facts = corpus::claude_facts(call.input.as_ref()?)?;
     let answer = secret_read_guard(&facts);
     let blocked = call.status == 2;
@@ -108,14 +130,15 @@ fn ported() -> Vec<String> {
 
 #[test]
 fn secret_read_guard_matches_upstreams_cases() {
-    // 1230 calls recorded: 10 over the input cap (`input: null`), 1 malformed JSON; 102 cases ported
+    // 1230 calls recorded: 10 over the input cap (`input: null`), 1 malformed JSON; 100 cases ported (the two
+    // Git config boundary cases are skipped for their depth-4 call)
     let calls = corpus::calls(RECORDING)
         .iter()
         .filter(|c| c.input.is_some())
         .count();
     let cases = ported();
     assert!(calls >= 1219, "{calls} recorded payloads");
-    assert!(cases.len() >= 102, "{} cases ported", cases.len());
+    assert!(cases.len() >= 100, "{} cases ported", cases.len());
 }
 
 #[path = "../../../tests/common/pending.rs"]

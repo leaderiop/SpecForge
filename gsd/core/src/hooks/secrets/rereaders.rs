@@ -8,12 +8,49 @@
 //! gsd-core v1.24.0 #6114 (`scanFindActions`, `scanLaunchedCommand`, `scanWatch`, xargs's sub-command through the
 //! wrapper table, ash, fish, csh and tcsh) and #6433 (watch's `-q`/`--equexit` value).
 
+use std::cell::Cell;
+
 use super::scan::Command;
 use super::shell::Token;
 
-/// How many nested scripts the scans read one inside another, and how many commands started one by another. A run
-/// past either is not returned, and the line is judged without it.
+/// How many nested scripts the scans read one inside another, and how many commands started one by another. Past
+/// either nothing is read: the command is held as too nested (gsd-core v1.24.0 #6136, `readEachWay`), and denied
+/// unless a read or a spawn found elsewhere in it is the denial.
 pub(super) const MAX_NESTING_DEPTH: usize = 3;
+
+/// Which limit a command passed: the scripts or started commands nested in it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Deep {
+    Scripts,
+}
+
+thread_local! {
+    /// The limit the scan running inside `held` found passed, the first one.
+    static HELD: Cell<Option<Deep>> = const { Cell::new(None) };
+}
+
+/// Holds `why`: what lies past the limit is not read, so the command is too nested unless something else denies it.
+pub(super) fn hold(why: Deep) {
+    if HELD.get().is_none() {
+        HELD.set(Some(why));
+    }
+}
+
+/// Whether a script at `depth` is past the limit; a non-empty one is held as too nested (an empty one runs nothing).
+pub(super) fn too_deep(script: &str, depth: usize) -> bool {
+    let past = depth > MAX_NESTING_DEPTH;
+    if past && !script.trim().is_empty() {
+        hold(Deep::Scripts);
+    }
+    past
+}
+
+/// Runs the scan `f` with nothing held, and says which limit it found passed, if any.
+pub(super) fn held<T>(f: impl FnOnce() -> T) -> (T, Option<Deep>) {
+    let outer = HELD.replace(None);
+    let out = f();
+    (out, HELD.replace(outer))
+}
 
 /// The shells that run a script from `-c`, a file operand or their input (a heredoc, a here-string, a pipe). `su`
 /// is here for `su [user] -c 'cmd'`.
@@ -63,11 +100,9 @@ pub(super) enum Rerun<'a> {
     Command(Vec<&'a Token>),
 }
 
-/// What `cmd` runs again, read `depth` scripts and `launches` started commands deep.
-pub(super) fn reruns<'a>(cmd: &Command<'a>, depth: usize, launches: usize) -> Vec<Rerun<'a>> {
-    if depth >= MAX_NESTING_DEPTH {
-        return Vec::new();
-    }
+/// What `cmd` runs again, `launches` started commands deep. A script is returned at any depth (its scan holds it when
+/// it is past the limit); a command started past `MAX_NESTING_DEPTH` launches is held here.
+pub(super) fn reruns<'a>(cmd: &Command<'a>, launches: usize) -> Vec<Rerun<'a>> {
     let ops = &cmd.operands;
     let base = cmd.base.as_str();
     let mut runs = if base == "eval" {
@@ -94,7 +129,13 @@ pub(super) fn reruns<'a>(cmd: &Command<'a>, depth: usize, launches: usize) -> Ve
         }
     };
     if launches >= MAX_NESTING_DEPTH {
-        runs.retain(|run| !matches!(run, Rerun::Command(_)));
+        runs.retain(|run| match run {
+            Rerun::Command(words) if !words.is_empty() => {
+                hold(Deep::Scripts);
+                false
+            }
+            _ => true,
+        });
     }
     runs
 }
