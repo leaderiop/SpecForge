@@ -9,7 +9,8 @@
 
 use serde_json::{Map, Value, json};
 
-/// The twelve points of the loop host contract (`loop-host-contract.cjs`).
+/// The thirteen points of the loop host contract (`loop-host-contract.cjs`; v1.24.0 adds the review step's
+/// `review:pre`).
 pub const POINTS: &[&str] = &[
     "discuss:pre",
     "discuss:post",
@@ -23,6 +24,7 @@ pub const POINTS: &[&str] = &[
     "verify:post",
     "ship:pre",
     "ship:post",
+    "review:pre",
 ];
 
 /// What `render` answers: `{activeHooks, skippedHooks}`.
@@ -185,6 +187,19 @@ mod tests {
         let out = render(&capability(), setting, point).expect("a point");
         assert_eq!(out["skippedHooks"], json!([]));
         out["activeHooks"].as_array().expect("a list").clone()
+    }
+
+    /// loop-host-contract.cjs v1.24.0 adds the review step's `review:pre` after `ship:post`; an unknown point is still
+    /// refused with the list of all thirteen.
+    #[test]
+    fn review_pre_is_a_loop_point() {
+        assert_eq!(active("review:pre", &none), Vec::<Value>::new());
+        let refused = render(&capability(), &none, "review:post").unwrap_err();
+        assert!(
+            refused.ends_with("ship:pre, ship:post, review:pre"),
+            "{refused}"
+        );
+        assert_eq!(POINTS.len(), 13);
     }
 
     #[test]
