@@ -306,6 +306,33 @@ fn secret_read_guard_matches_upstreams_cases() {
     assert!(cases.len() >= CASES_PORTED, "{} cases ported", cases.len());
 }
 
+/// The calls of v1.24.0's recording `judge` replays (`Some`): the rest are skipped cases, crash-policy calls and calls
+/// with no payload. A `judge` that skips too much, or a payload `claude_facts` stops reading, lowers it.
+const CALLS_JUDGED: usize = 4024;
+
+#[test]
+fn the_replay_judges_every_call_it_can() {
+    let judged = corpus::calls(RECORDING)
+        .iter()
+        .filter(|c| judge(c).is_some())
+        .count();
+    assert_eq!(judged, CALLS_JUDGED, "calls judged");
+}
+
+/// The replay's positive control: the recording with its first replayed allow flipped to upstream's block (status 2)
+/// fails the replay.
+#[test]
+#[should_panic(expected = "1 calls differ")]
+fn the_replay_fails_when_a_recorded_answer_flips() {
+    let first = corpus::calls(RECORDING)
+        .iter()
+        .position(|c| c.status == 0 && judge(c) == Some(Ok(())))
+        .expect("a replayed allow");
+    let mut recorded: Vec<Value> = serde_json::from_str(RECORDING).expect("a recording is JSON");
+    recorded[first]["status"] = 2.into();
+    corpus::replay(SUITE, &Value::from(recorded).to_string(), judge);
+}
+
 #[test]
 fn secret_read_guard_accounts_for_every_upstream_case() {
     accounting::account(SUITE, &ported(), SKIPPED);
