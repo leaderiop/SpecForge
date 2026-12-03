@@ -216,6 +216,37 @@ impl Ctx<'_> {
             .ok_or_else(|| format!("cargo reported no `{bin}` executable"))
     }
 
+    /// Build `specforge` with the `source-builtins` feature under the `gsd-source` profile, embedding the source-built
+    /// `@gsd/core` (`core`) and `@gsd/import` (`import`) components (absolute paths), and return where cargo put it, from
+    /// `cargo build`'s own artifact message (`judge::executable_of`): the binary the gsd suite drives (ADR 0395).
+    pub fn specforge_from_source(&self, core: &Path, import: &Path) -> Result<PathBuf, String> {
+        let mut cmd = self.cmd("cargo");
+        // `-p`, never `--workspace`: only the CLI takes the feature, and no workspace build may see it.
+        cmd.args([
+            "build",
+            "-q",
+            "--locked",
+            "--profile",
+            "gsd-source",
+            "-p",
+            "specforge-cli",
+            "--bin",
+            "specforge",
+            "--features",
+            "specforge-cli/source-builtins",
+            "--message-format",
+            "json-render-diagnostics",
+        ])
+        .env("SPECFORGE_SOURCE_GSD_CORE_WASM", core)
+        .env("SPECFORGE_SOURCE_GSD_IMPORT_WASM", import);
+        let (built, messages) = self.capture(&mut cmd)?;
+        if !built {
+            return Err("building the source-built specforge binary failed".to_string());
+        }
+        judge::executable_of(&messages, "specforge")
+            .ok_or_else(|| "cargo reported no `specforge` executable".to_string())
+    }
+
     /// `<target_dir>/ext`: one target directory for every guest.
     pub fn ext_target(&self) -> PathBuf {
         self.repo.target_dir.join("ext")

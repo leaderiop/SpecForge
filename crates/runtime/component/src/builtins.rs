@@ -8,6 +8,8 @@ use specforge_wasm::{LoadError, Provenance, WasmRuntime};
 /// `extensions/<dir>` is `@specforge/<dir>`, and `extensions/<family>/<pack>` is `@<family>/<pack>`
 /// (ADR 0328 D3). Two crates live outside `extensions/` and are named in their rows: `@gsd/core` at
 /// `gsd/core` and `@gsd/import` at `gsd/import`, both in the gsd workspace (ADR 0366 D1, ADR 0391 D12).
+/// Under the feature `source-builtins` those two rows embed the source-built components their variables name, for the
+/// gsd suite's test binary only (ADR 0395).
 pub struct Builtin {
     pub name: &'static str,
     /// Its crate, from the repository root: `extensions/<dir>`, `extensions/<family>/<pack>`, or
@@ -17,12 +19,35 @@ pub struct Builtin {
     pub bytes: &'static [u8],
 }
 
+/// A named row's bytes: its vendored blob `<path>/wasm/<artifact>`.
+#[cfg(not(feature = "source-builtins"))]
+macro_rules! at_bytes {
+    ($path:literal, $artifact:literal, $env:literal) => {
+        include_bytes!(concat!("../../../../", $path, "/wasm/", $artifact))
+    };
+}
+
+/// A named row's bytes under `source-builtins`: the source-built component at the absolute path its variable holds. An
+/// unset variable is a compile error, never a fallback to the vendored blob (ADR 0395).
+#[cfg(feature = "source-builtins")]
+macro_rules! at_bytes {
+    ($path:literal, $artifact:literal, $env:literal) => {
+        include_bytes!(env!($env))
+    };
+}
+
+#[cfg(all(feature = "source-builtins", not(debug_assertions)))]
+compile_error!(
+    "source-builtins builds the gsd suite's test binary (ADR 0395); a release never carries it"
+);
+
 /// The rows by the naming rule, then after a `;` the rows that name their crate's path from the
-/// repository root (`"<name>" at "<path>" as "<artifact>"`, ADR 0366 D1).
+/// repository root and the variable that holds its source build under `source-builtins`
+/// (`"<name>" at "<path>" as "<artifact>" from "<variable>"`, ADR 0366 D1, ADR 0395).
 macro_rules! builtins {
     (
         $($name:literal in $dir:literal as $artifact:literal),* $(,)?;
-        $($oname:literal at $opath:literal as $oartifact:literal),* $(,)?
+        $($oname:literal at $opath:literal as $oartifact:literal from $oenv:literal),* $(,)?
     ) => {
         /// Every builtin this host embeds, in the order `init` and the listings use.
         pub const BUILTINS: &[Builtin] = &[$(Builtin {
@@ -34,7 +59,7 @@ macro_rules! builtins {
             name: $oname,
             crate_dir: $opath,
             artifact: $oartifact,
-            bytes: include_bytes!(concat!("../../../../", $opath, "/wasm/", $oartifact)),
+            bytes: at_bytes!($opath, $oartifact, $oenv),
         },)*];
     };
 }
@@ -59,8 +84,8 @@ builtins! {
     "@javascript/vitest" in "javascript/vitest" as "specforge_ext_javascript_vitest.wasm",
     "@javascript/jest" in "javascript/jest" as "specforge_ext_javascript_jest.wasm",
     "@javascript/playwright" in "javascript/playwright" as "specforge_ext_javascript_playwright.wasm";
-    "@gsd/core" at "gsd/core" as "gsd_core.wasm",
-    "@gsd/import" at "gsd/import" as "gsd_import.wasm",
+    "@gsd/core" at "gsd/core" as "gsd_core.wasm" from "SPECFORGE_SOURCE_GSD_CORE_WASM",
+    "@gsd/import" at "gsd/import" as "gsd_import.wasm" from "SPECFORGE_SOURCE_GSD_IMPORT_WASM",
 }
 
 /// (name, bytes) of every builtin, read from [`BUILTINS`]: what the extension load reads

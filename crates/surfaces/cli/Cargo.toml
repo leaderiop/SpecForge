@@ -24,6 +24,10 @@ path = "tests/main.rs"
 name = "specforge"
 path = "src/main.rs"
 
+[features]
+# The gsd suite's test binary: `@gsd/core` and `@gsd/import` built from `gsd/`, never a release (ADR 0395).
+source-builtins = ["specforge-component/source-builtins"]
+
 [dependencies]
 clap = { workspace = true, features = ["string"] }
 clap_complete = { workspace = true }

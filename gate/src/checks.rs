@@ -262,7 +262,7 @@ pub static CHECKS: &[Check] = &[
     },
     Check {
         name: "gsd",
-        proves: "the @gsd workspace is clippy-clean for native and wasm, @gsd/core and @gsd/security build to wasm32-wasip2, and their unit, declaration and black-box tests pass against the specforge binary",
+        proves: "the @gsd workspace is clippy-clean for native and wasm, @gsd/core, @gsd/import and @gsd/security build to wasm32-wasip2, and their unit, declaration and black-box tests pass against the specforge built on the first two (ADR 0395)",
         reach: Reach::Quick,
         trigger: Trigger::Paths(crate::gsd::TRIGGER),
         compiles: true,

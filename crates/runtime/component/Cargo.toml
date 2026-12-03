@@ -13,6 +13,8 @@ autotests = false
 # committed blob and its wire answers.
 # `fixtures`: the wat-built bridge components the runtime's tests load.
 testing = ["dep:serde_json", "dep:specforge-repo-root", "dep:wat"]
+# The gsd suite's test build embeds the source-built `@gsd/core` and `@gsd/import` (ADR 0395), never a release.
+source-builtins = []
 
 [dependencies]
 specforge-wasm = { path = "../wasm" }

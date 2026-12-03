@@ -31,8 +31,8 @@ builtins          quick      computed: a file some blob's inputs.json records
                              every committed blob was built from the sources it recorded
 guests            quick      extensions/**, examples/*/extension/**, crates/**, integrations/rust/**, Cargo.toml, .config/nextest-guests.toml
                              each guest's tests pass under nextest, each run writing its JUnit report under target/nextest/<profile>/junit-guests/ (ADR 0393 D1), and it is clippy-clean for wasm and native, and each example's extension is clippy-clean for wasm
-gsd               quick      gsd/**, evaluation/gsd-ab/**, crates/**, Cargo.toml, Cargo.lock, extensions/**/*.wasm (after rustfmt) [compiles]
-                             the @gsd workspace is clippy-clean for native and wasm, @gsd/core and @gsd/security build to wasm32-wasip2, and their unit, declaration and black-box tests pass against the specforge binary
+gsd               quick      gsd/**, evaluation/gsd-ab/**, crates/**, Cargo.toml, Cargo.lock, .cargo/config.toml, extensions/**/*.wasm (after rustfmt) [compiles]
+                             the @gsd workspace is clippy-clean for native and wasm, @gsd/core, @gsd/import and @gsd/security build to wasm32-wasip2, and their unit, declaration and black-box tests pass against the specforge built on the first two (ADR 0395)
 audit             quick      **/Cargo.lock
                              no lockfile holds an unsound or yanked dependency
 build             quick      computed: a workspace member, or a file outside it that a member's tests read; the root manifest, lockfile or nextest config [compiles]

@@ -2,8 +2,9 @@
 //! D5), and with [`Project::with_extension`] another `@gsd/*` beside it.
 //!
 //! `SPECFORGE_BIN` is the binary and `GSD_SECURITY_WASM` the `@gsd/security` component; a missing one fails the test
-//! naming the command that builds it. An edit to `gsd/core` reaches these tests once it is re-vendored and the binary
-//! rebuilt.
+//! naming the commands that build them. The binary embeds the source build of `@gsd/core` and `@gsd/import`: the `gsd`
+//! check builds it with the `source-builtins` feature under the profile `gsd-source` (ADR 0395), so every test sees the
+//! commit under test.
 
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
@@ -30,7 +31,7 @@ pub use judged::{Book, is_judged, judged, unjudged};
 mod measures;
 pub use measures::{Freshness, Verdict};
 
-pub(crate) const HOW_TO_BUILD: &str = "build it: (cd <repo> && cargo build --profile test -p specforge-cli) and (cd gsd && cargo build -p gsd-security --release --target wasm32-wasip2), then set SPECFORGE_BIN and GSD_SECURITY_WASM to the artifacts";
+pub(crate) const HOW_TO_BUILD: &str = "build them: in gsd/, cargo build --locked -p gsd-core -p gsd-import -p gsd-security --release --target wasm32-wasip2; then at the repository root, with SPECFORGE_SOURCE_GSD_CORE_WASM and SPECFORGE_SOURCE_GSD_IMPORT_WASM set to the absolute paths of the gsd_core.wasm and gsd_import.wasm just built, cargo build --locked --profile gsd-source -p specforge-cli --bin specforge --features specforge-cli/source-builtins; then set SPECFORGE_BIN to target/gsd-source/specforge and GSD_SECURITY_WASM to the gsd_security.wasm, both absolute";
 
 fn required(var: &str) -> PathBuf {
     match std::env::var_os(var).map(|value| existing_file(var, &value)) {

@@ -493,23 +493,32 @@ fn every_fixture_is_its_pinned_tree() {
     }
 }
 
-/// OPERATOR.md builds the binary and the components with the commands the tests' build hint names.
+/// OPERATOR.md builds what arm B runs: the `specforge` a release ships, without the `source-builtins` feature, so it
+/// embeds the vendored `@gsd/core` and `@gsd/import` (the suite's own binary is the source build, ADR 0395), and
+/// `@gsd/security` from `gsd/` as the suite builds it.
 #[test]
-fn the_operator_builds_what_the_tests_load() {
+fn the_operator_builds_the_shipped_binary_and_the_security_component() {
+    const SHIPPED: &str = "cargo build --profile test -p specforge-cli";
+    const SECURITY: &str = "cargo build -p gsd-security --release --target wasm32-wasip2";
     let path = ab_dir().join("OPERATOR.md");
     let operator =
         std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    let commands: Vec<&str> = HOW_TO_BUILD
-        .split("(cd ")
-        .skip(1)
-        .filter_map(|part| part.split_once(" && ")?.1.split_once(')'))
-        .map(|(command, _)| command)
-        .collect();
-    assert_eq!(commands.len(), 2, "{HOW_TO_BUILD}");
-    for command in commands {
+    for command in [SHIPPED, SECURITY] {
         assert!(
             operator.contains(command),
             "OPERATOR.md does not build with `{command}`"
+        );
+    }
+    for test_build in ["source-builtins", "SPECFORGE_SOURCE_", "gsd-source"] {
+        assert!(
+            !operator.contains(test_build),
+            "OPERATOR.md builds the suite's test binary (`{test_build}`), not the shipped one"
+        );
+    }
+    for part in ["-p gsd-security", "--release --target wasm32-wasip2"] {
+        assert!(
+            HOW_TO_BUILD.contains(part) && SECURITY.contains(part),
+            "the suite and OPERATOR.md build @gsd/security alike: `{part}`\n{HOW_TO_BUILD}"
         );
     }
 }

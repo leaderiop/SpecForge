@@ -30,7 +30,8 @@ jobs:
     # The lint shard fails when `cargo gate list` holds a check no shard names.
     name: Check list (${{ matrix.shard }})
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    # 45, not ADR 0375's 40: the gsd shard's budget below needs it (ADR 0395).
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -42,9 +43,12 @@ jobs:
           # The @gsd workspace on a runner of its own: its builds and black-box tests run beside lint and specs.
           - shard: gsd
             checks: gsd
-            budget: 2040
+            # It builds specforge on the source wasm of @gsd/core and @gsd/import (ADR 0395): its 1,605 s cold run
+            # scaled by the local cold ratio after/before that switch (820 s / 695 s) is 1,894 s, times 1.25 is 2,400.
+            budget: 2400
             # Its shared-key names what it holds, the workspace crates too: rust-cache never saves over a key it
-            # restored whole, so a key once saved without them would never gain them.
+            # restored whole, so a key once saved without them would never gain them. `target/gsd-source` (the suite's
+            # specforge) is a profile directory of `. -> target`, so these paths already cache it (ADR 0395).
             cache: gsd-crates
             workspaces: |
               . -> target
