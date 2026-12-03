@@ -47,7 +47,7 @@ const DOCS_DEFAULTS: &[&str] = &[
 
 /// Search availability flags the defaults manifest gives `false`: GSD detects them from the key's presence when they
 /// are unset (`config-new-project`), so a default of `false` here would read as "forced off". Declared without one.
-const DETECTED_FLAGS: &[&str] = &["brave_search", "firecrawl", "exa_search"];
+const DETECTED_FLAGS: &[&str] = &["brave_search", "firecrawl", "exa_search", "serply_search"];
 
 /// Manifest keys that are objects: they are declared through their members, not as a setting of their own.
 const CONTAINERS: &[&str] = &["agent_tools", "review.max_prompt_tokens_per_reviewer"];

@@ -182,6 +182,32 @@ fn settings_lines_never_print_a_secret_of_any_shape() {
     assert!(!all.contains("SECRET") && !all.contains("4242"), "{all}");
 }
 
+/// A Serply key, a string or held in an object, is reported by its variable like Brave's, never printed.
+#[test]
+fn a_serply_search_key_is_never_printed() {
+    for config in [
+        json!({"serply_search": "sk-SECRET-SERPLY"}),
+        json!({"serply_search": {"api_key": "sk-SECRET-SERPLY"}}),
+        json!({"serply_search.api_key": "sk-SECRET-SERPLY"}),
+    ] {
+        let (lines, entries) = run(config.clone(), &[]);
+        assert_eq!(
+            lines,
+            ["specforge settings set @gsd/core serply_search true"],
+            "{config}"
+        );
+        assert_eq!(entries.len(), 1, "{entries:?}");
+        let (key, _, reason) = &entries[0];
+        assert_eq!(key, "serply_search");
+        assert!(
+            reason.contains("SERPLY_API_KEY") && reason.contains("not printed"),
+            "{reason}"
+        );
+        let all = format!("{lines:?}{entries:?}");
+        assert!(!all.contains("SECRET"), "{all}");
+    }
+}
+
 #[test]
 fn settings_lines_report_what_has_no_line() {
     let (lines, entries) = run(

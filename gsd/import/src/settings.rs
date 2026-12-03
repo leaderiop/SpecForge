@@ -66,7 +66,7 @@ pub const OWNERS: &[(&str, &[&str])] = &[
             "parallelization",
             // The key `parallelization` is the shorthand for.
             "parallelization.enabled",
-            // The search availability flags `brave_search` … `jina`: all seven are in SECRETS.
+            // The search availability flags `brave_search` … `jina` and `serply_search`: all eight are in SECRETS.
             "brave_search",
             "jina",
         ],
@@ -127,6 +127,7 @@ pub const SECRETS: &[(&str, &str)] = &[
     ("ref_search", "REF_API_KEY"),
     ("perplexity", "PERPLEXITY_API_KEY"),
     ("jina", "JINA_API_KEY"),
+    ("serply_search", "SERPLY_API_KEY"),
 ];
 
 const NO_PLANNING: &str = "there is no .planning/: spec/gsd/ is source and is committed like code";

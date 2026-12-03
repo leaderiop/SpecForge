@@ -181,7 +181,7 @@ fn a_secret_is_never_listed_with_its_value() {
         .find(|e| e["extension"] == "@gsd/core")
         .expect("@gsd/core is listed");
     let secrets = core["secrets"].as_array().expect("secrets");
-    assert_eq!(secrets.len(), 8);
+    assert_eq!(secrets.len(), 9);
     let set: Vec<&str> = secrets
         .iter()
         .filter(|s| s["set"] == true)
