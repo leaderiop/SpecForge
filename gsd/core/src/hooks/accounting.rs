@@ -196,13 +196,10 @@ pub fn account(suite: &str, ported: &[String], skipped: &[(&str, &str)]) {
     for c in &all {
         let by_port = ported.contains(c.path.as_str()) || ported.contains(c.title.as_str());
         // the instances a template case skips one by one are one skip of it; a whole-case skip counts each time
-        let whole = skipped
-            .iter()
-            .filter(|(p, _)| c.path.starts_with(p))
-            .count();
+        let whole = skipped.iter().filter(|(p, _)| names(p, &c.path)).count();
         // an entry that names a case of its own is not an instance of another template
         let instances = skipped.iter().any(|(p, _)| {
-            !c.path.starts_with(p) && !all.iter().any(|d| d.path == *p) && skips(&c.path, p)
+            !names(p, &c.path) && !all.iter().any(|d| d.path == *p) && skips(&c.path, p)
         });
         let by_skip = whole + usize::from(instances);
         match (by_port, by_skip) {
@@ -232,7 +229,14 @@ pub fn account(suite: &str, ported: &[String], skipped: &[(&str, &str)]) {
 
 /// Whether the skip entry `entry` names the case at `path`: the case, a `describe` around it, or one instance of it.
 fn skips(path: &str, entry: &str) -> bool {
-    path.starts_with(entry) || path.contains("${") && instance_of(path, entry)
+    names(entry, path) || path.contains("${") && instance_of(path, entry)
+}
+
+/// Whether the skip entry `entry` names `path` (a case's or a call's): the path itself, a `describe` around it, or a
+/// case whose title starts with the entry (`… > CONTROL: ` names each `CONTROL:` case). The accounting and a replay's
+/// `judge` read an entry by this one rule, so a case the accounting counts as skipped has no call judged.
+pub fn names(entry: &str, path: &str) -> bool {
+    path.starts_with(entry)
 }
 
 /// The static case a recorded call belongs to: the one whose title pattern matches, the most specific on a tie. Cases

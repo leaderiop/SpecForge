@@ -309,12 +309,22 @@ const REPLAYED_IN_PART: &[(&str, &str)] = &[(
 
 /// Whether a recorded call belongs to a case `SKIPPED` names, or lies under one: it is not judged.
 fn skipped(path: &str) -> bool {
-    SKIPPED.iter().any(|(p, _)| {
-        path == *p
-            || path
-                .strip_prefix(p)
-                .is_some_and(|rest| rest.starts_with(" > "))
-    })
+    skipped_by(SKIPPED, path)
+}
+
+/// Whether one of `entries` names the call at `path`, as the accounting reads an entry.
+fn skipped_by(entries: &[(&str, &str)], path: &str) -> bool {
+    entries.iter().any(|(p, _)| accounting::names(p, path))
+}
+
+/// `judge` reads a skip entry as the accounting does: `d > blocks: x` names the case `d > blocks: xy` for both, so no
+/// case is counted as skipped while its calls are still judged.
+#[test]
+fn judge_reads_a_skip_entry_as_the_accounting_does() {
+    let entries = [("d > blocks: x", "runtime: one entry, two cases")];
+    let suite = "describe('d', () => {\n  test('blocks: x', () => {});\n  test('blocks: xy', () => {});\n});\n";
+    accounting::account(suite, &[], &entries);
+    assert!(skipped_by(&entries, "d > blocks: xy"));
 }
 
 /// The answer a recorded call expects of our hook: deny with upstream's typed `code` and `path`, or allow.
