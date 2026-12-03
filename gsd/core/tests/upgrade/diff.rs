@@ -184,6 +184,52 @@ pub fn backlog(
     rows
 }
 
+const SPANS: &str = "## Port spans the tag changes";
+const HAND: &str = "## Beyond the manifest";
+
+/// A backlog re-written over `existing`: `fresh`, then the existing file's text from its line `## Beyond the manifest`
+/// to its end (written by hand), byte for byte. `after_the_move` (`tracks` names the new tag), the existing file's port
+/// spans replace the fresh ones: the lock then holds the new tag's line numbers while the diff names the old tag's,
+/// so the first run's spans are the true ones (parity README, step 6).
+pub fn kept(existing: Option<&str>, fresh: &str, after_the_move: bool) -> String {
+    let Some(old) = existing else {
+        return fresh.to_string();
+    };
+    let mut out = fresh.to_string();
+    if after_the_move && let (Some(at), Some(was)) = (line_at(&out, SPANS), line_at(old, SPANS)) {
+        let end = section_end(&out, at);
+        out.replace_range(at..end, &old[was..section_end(old, was)]);
+    }
+    if let Some(hand) = line_at(old, HAND) {
+        out = format!("{}\n\n{}", out.trim_end_matches('\n'), &old[hand..]);
+    }
+    out
+}
+
+/// The byte offset of the line `line` in `text`.
+fn line_at(text: &str, line: &str) -> Option<usize> {
+    let mut at = 0;
+    for l in text.split_inclusive('\n') {
+        if l.trim_end_matches('\n') == line {
+            return Some(at);
+        }
+        at += l.len();
+    }
+    None
+}
+
+/// The end of the section whose heading line starts at `from`: the next `## ` heading, or the end of `text`.
+fn section_end(text: &str, from: usize) -> usize {
+    let mut at = from;
+    for (k, l) in text[from..].split_inclusive('\n').enumerate() {
+        if k > 0 && l.starts_with("## ") {
+            return at;
+        }
+        at += l.len();
+    }
+    text.len()
+}
+
 /// The backlog as `gsd/parity/backlog/<tag>.md`, with the port spans (`port.lock` rows) the tag's changes touch.
 pub fn render(tag: &str, tracked: &str, rows: &[Row], spans: &[&super::port_map::Row]) -> String {
     let mut out = format!("# Parity backlog: gsd-core {tag} against {tracked}\n\n");

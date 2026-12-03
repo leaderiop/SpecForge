@@ -231,6 +231,46 @@ fn upgrade_diff_of_the_tracked_release_is_empty() {
     assert_eq!(tracked(), concat!("v", gsd_kit::tracked_version!()));
 }
 
+/// `upgrade.sh` re-writing a backlog keeps the part written by hand: the existing file from its line
+/// `## Beyond the manifest` to its end, byte for byte, after the fresh table.
+#[test]
+fn a_rewritten_backlog_keeps_what_was_written_by_hand() {
+    let fresh = "# Parity backlog: gsd-core v1.24.0 against v1.19.0\n\n| new row |\n\n\
+                 ## Port spans the tag changes\n\nNone.\n";
+    let hand =
+        "## Beyond the manifest\n\nWritten by hand.\n\n### Follow-ups\n\n- **F1** a follow-up\n";
+    let old = format!(
+        "# Parity backlog: old\n\n| old row |\n\n## Port spans the tag changes\n\n| old |\n\n{hand}"
+    );
+    assert_eq!(
+        diff::kept(Some(&old), fresh, false),
+        format!("{fresh}\n{hand}")
+    );
+    assert_eq!(diff::kept(Some("# no hand section\n"), fresh, false), fresh);
+    assert_eq!(diff::kept(None, fresh, false), fresh);
+}
+
+/// After the move (`tracks` names the new tag) the lock holds the new tag's line numbers while the diff names the old
+/// tag's, so a re-write keeps the first run's port spans (parity README, step 6) as well as the hand section.
+#[test]
+fn a_backlog_rewritten_after_the_move_keeps_its_first_port_spans() {
+    let spans = "## Port spans the tag changes\n\n| `a.md` | 1+2 | own | g |\n\n";
+    let old = format!("# old\n\n| old row |\n\n{spans}## Beyond the manifest\n\nby hand\n");
+    let fresh =
+        "# new\n\n| new row |\n\n## Port spans the tag changes\n\n| `a.md` | 9+2 | own | g |\n";
+    assert_eq!(
+        diff::kept(Some(&old), fresh, true),
+        format!("# new\n\n| new row |\n\n{spans}## Beyond the manifest\n\nby hand\n")
+    );
+    // before the move the fresh spans stand
+    assert_eq!(
+        diff::kept(Some(&old), fresh, false),
+        format!("{fresh}\n## Beyond the manifest\n\nby hand\n")
+    );
+    // an old file with no spans section leaves the fresh one
+    assert_eq!(diff::kept(Some("# old\n"), fresh, true), fresh);
+}
+
 #[test]
 fn a_changed_upstream_file_lands_in_the_backlog_with_its_owner() {
     let old = snapshot();
@@ -480,9 +520,13 @@ fn write_the_backlog() {
     }
     let out = core_dir().join("../parity/backlog");
     std::fs::create_dir_all(&out).expect("the backlog dir");
+    let path = out.join(format!("{tag}.md"));
+    // a re-write keeps the hand section and, once `tracks` moved, the first run's port spans (README, step 6)
+    let existing = std::fs::read_to_string(&path).ok();
+    let fresh = diff::render(&tag, &from, &rows, &spans);
     std::fs::write(
-        out.join(format!("{tag}.md")),
-        diff::render(&tag, &from, &rows, &spans),
+        &path,
+        diff::kept(existing.as_deref(), &fresh, from != tracked()),
     )
     .expect("the backlog");
     let kinds: BTreeSet<&str> = rows.iter().map(|r| r.change).collect();

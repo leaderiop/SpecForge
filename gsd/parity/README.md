@@ -114,10 +114,11 @@ As the move from 1.18.0 to 1.19.0 did it (round `gsd-upgrade-1.19.0`):
 5. **Re-record** the taskboard goldens (above), the security goldens (`record-security.sh`), the ledger goldens (`record-ledger.sh`) and the hook cases
    (`record-hook-cases.cjs`) on the new tag. These run upstream under node; review the diff of the goldens.
 6. **Close the backlog.** `upgrade.sh <dir> <tag> <old-tag>` (the optional third argument is the tag to diff from,
-   needed once `tracks` names the new tag) re-writes `backlog/<tag>.md`; it must have no `unowned` row. Its port-span
-   section reads the lock in the old tag's line numbers, so keep step 1's and record against it how the re-ports
-   worked through each span. Append by hand what each upstream change meant and where it landed, and what stays open
-   (`backlog/v1.19.0.md`).
+   needed once `tracks` names the new tag) re-writes `backlog/<tag>.md`; it must have no `unowned` row. A re-write
+   keeps what the file holds from `## Beyond the manifest` to its end and, once `tracks` names the new tag, step 1's
+   port-span section in place of the new one, whose lock lines no longer match the diff (`write_the_backlog`,
+   `diff::kept`), so a re-run loses neither. Record against step 1's spans how the re-ports worked through each, and
+   append by hand what each upstream change meant and where it landed, and what stays open (`backlog/v1.19.0.md`).
 
 ### How the taskboard was made
 
