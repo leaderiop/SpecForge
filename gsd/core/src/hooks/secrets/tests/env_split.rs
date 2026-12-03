@@ -186,6 +186,16 @@ fn a_dash_env_reads_is_not_zshs_modifier() {
         ("sudo - cat .env", "read .env"),
         ("- cat .env", "read .env"),
         ("- echo .env", "allow"),
+        // POSIX's `-`, env's `-i`, among its options: macOS env runs the command after it (each printed the file in
+        // a scratch directory), and GNU env reads a `-` after `--` so too
+        ("env - bash -c 'cat .env'", "read .env"),
+        ("env - sh -c 'cat .env'", "read .env"),
+        ("env -i - sh -c 'cat .env'", "read .env"),
+        ("env - - sh -c 'cat .env'", "read .env"),
+        ("env -u X - sh -c 'cat .env'", "read .env"),
+        ("env -- - sh -c 'cat .env'", "read .env"),
+        ("env - echo .env", "allow"),
+        ("env - claude --agent gsd-debugger -p x", "spawn"),
     ]
     .into_iter()
     .map(|(command, want)| (command.to_string(), want))

@@ -262,11 +262,15 @@ fn at<'t>(words: &[&'t Token], split: &'t [Token], a: At) -> &'t Token {
 /// read with the next one last. A split option's string is split under the reading in force (`env_split`) and its
 /// words pushed where it stood, so env goes on reading options among them; the unsplit reading skips it as a value.
 fn skip_wrapper_args(pending: &mut Vec<At>, words: &[&Token], split: &mut Vec<Token>, w: &Wrapper) {
-    let mut options_ended = false;
+    let (mut options_ended, mut assigned) = (false, false);
     while let Some(&top) = pending.last() {
         let word = at(words, split, top);
         let text = word.text.as_str();
         if w.assigns && is_assignment(text) {
+            assigned = true;
+            pending.pop();
+        } else if w.assigns && !options_ended && !assigned && text == "-" {
+            // POSIX's `-`, env's `-i`: macOS env takes one anywhere among its options (`env -u X - cmd`)
             pending.pop();
         } else if !options_ended && text == "--" {
             options_ended = true;
@@ -353,7 +357,8 @@ pub(super) fn resolve<'a>(words: &[&'a Token], split: &'a mut Vec<Token>) -> Opt
         pending.pop();
     }
     // zsh's modifiers are the shell's: after a wrapper that runs a program they are that program's name (`env -- -
-    // cat .env` runs a `-`, and a `-` among env's options is env's `-i`)
+    // cat .env` runs a `-` on macOS, which `rereaders` also reads as GNU env's `-i`; a `-` among env's options is its
+    // `-i`, `skip_wrapper_args`)
     let mut program = false;
     while let Some(word) = text(&pending, split) {
         let base = last_segment(&word).to_lowercase();

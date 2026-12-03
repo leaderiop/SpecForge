@@ -220,6 +220,8 @@ pub(super) fn reruns<'a>(cmd: &Command<'a>, launches: usize) -> Vec<Rerun<'a>> {
                 .into_iter()
                 .collect(),
             "find" | "find.exe" => find_actions(ops),
+            // a `-` after env's `--`: macOS env runs a program `-`, GNU env reads it as `-i` and runs what follows
+            "-" => vec![Rerun::Command(ops.clone())],
             "watch" => watch(ops).into_iter().collect(),
             _ => Vec::new(),
         }
