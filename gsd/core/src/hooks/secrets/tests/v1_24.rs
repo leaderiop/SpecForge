@@ -60,6 +60,7 @@ pub const PORTED: &[(&str, &[&str])] = &[
             "regressions: #5255 — dollar-quoting ($'…' and $\"…\") > a command the scan cannot finish is denied as command-too-complex (#5255) > an overflow in an ANSI-C reading is denied when no reading finds a read",
             "regressions: #5255 — dollar-quoting ($'…' and $\"…\") > a command the scan cannot finish is denied as command-too-complex (#5255) > an overflow in the debugger-spawn scan is denied too",
             "regressions: #5255 — dollar-quoting ($'…' and $\"…\") > a command the scan cannot finish is denied as command-too-complex (#5255) > in process: findSecretRead returns command-too-complex, and the next command is judged on its own",
+            "gsd-secret-read-guard: host opt-in to deny on its own failure (#5784) > opted in: a command nested deep enough to overflow the stack is still command-too-complex",
             "regressions: #5255 — dollar-quoting ($'…' and $\"…\") > a command that needs more than the scan budget is denied as command-too-complex (#5255) > in process: a megabyte of `${unit}` spends the separator budget and is command-too-complex",
             "regressions: #5255 — dollar-quoting ($'…' and $\"…\") > a command that needs more than the scan budget is denied as command-too-complex (#5255) > in process: a megabyte of `${unit}` spends the budget and is command-too-complex",
             "regressions: #5255 — dollar-quoting ($'…' and $\"…\") > a command that needs more than the scan budget is denied as command-too-complex (#5255) > in process: a read only the dollar-quoting readings decode, before ${label}, is command-too-complex",
@@ -107,6 +108,7 @@ pub const PORTED: &[(&str, &[&str])] = &[
         "nesting::a_script_nested_past_three_levels_is_denied",
         &[
             "regressions: #5255 — dollar-quoting ($'…' and $\"…\") > a body nested past MAX_NESTING_DEPTH is denied by name, never allowed unscanned (#6136) > ${label}: 1 to 3 layers scan, 4, 5, 6 and 10 are nesting-too-deep",
+            "gsd-secret-read-guard: host opt-in to deny on its own failure (#5784) > opted in: a body nested past MAX_NESTING_DEPTH is still nesting-too-deep",
         ],
     ),
     (

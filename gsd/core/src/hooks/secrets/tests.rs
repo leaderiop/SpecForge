@@ -31,7 +31,7 @@ mod wrappers;
 
 /// The cases of v1.24.0's suite ported: replayed from the recording, or run by a test `v1_24::PORTED` names (267 since
 /// `[operand-brace-expansion]` skipped `grep -if{.env,x} pat f`).
-const CASES_PORTED: usize = 267;
+const CASES_PORTED: usize = 289;
 const SUITE: &str = include_str!(gsd_kit::snapshot!("tests/gsd-secret-read-guard.test.cjs"));
 const RECORDING: &str = include_str!(gsd_kit::snapshot!("hook-cases/gsd-secret-read-guard.json"));
 
@@ -53,13 +53,113 @@ const SKIPPED: &[(&str, &str)] = &[
         "runtime: the kernel reads the event and applies on_failure, which is deny here (F7: SpecForge fails closed)",
     ),
     (
-        "gsd-secret-read-guard: host opt-in to deny on its own failure (#5784)",
-        "diverges: [guard-always-fail-closed] the host's opt-in, the crash fixtures loaded by NODE_OPTIONS and the \
-         guard-error causes test a crash policy the guard does not have: it always denies on its own failure",
+        "gsd-secret-read-guard: host opt-in to deny on its own failure (#5784) > only the exact value deny opts in",
+        "diverges: [guard-always-fail-closed] a malformed payload is the kernel's, which denies on the hook's failure; \
+        no value of the variable opts in or out",
     ),
     (
-        "gsd-secret-read-guard: hooks.secret_read_exempt (#4432)",
+        "gsd-secret-read-guard: host opt-in to deny on its own failure (#5784) > the guard-error causes are exactly the \
+         three failure paths",
+        "diverges: [guard-always-fail-closed] GUARD_ERROR_CAUSE names the causes of a crash policy the guard does not \
+         have: it always denies on its own failure",
+    ),
+    (
+        "gsd-secret-read-guard: host opt-in to deny on its own failure (#5784) > property: any value other than \
+        exactly deny keeps a crash fail-open",
+        "diverges: [guard-always-fail-closed] a malformed payload is the kernel's, which denies on the hook's failure; \
+        no value of the variable opts in or out",
+    ),
+    (
+        "gsd-secret-read-guard: host opt-in to deny on its own failure (#5784) > opted in: malformed JSON (the outer \
+        catch) blocks as guard-error",
+        "runtime: the kernel reads the event and applies on_failure, which is deny here (F7: SpecForge fails closed)",
+    ),
+    (
+        "gsd-secret-read-guard: host opt-in to deny on its own failure (#5784) > opted in: a reading that fails blocks \
+        as guard-error, after its diagnostic",
+        "diverges: [guard-always-fail-closed] the crash fixture NODE_OPTIONS loads makes upstream's guard fail; ours \
+        reads the command, so it answers as for any other call",
+    ),
+    (
+        "gsd-secret-read-guard: host opt-in to deny on its own failure (#5784) > opted in: a stack overflow after the \
+        scans is still command-too-complex, not guard-error",
+        "diverges: [guard-always-fail-closed] the crash fixture NODE_OPTIONS loads makes upstream's guard fail; ours \
+        reads the command, so it answers as for any other call",
+    ),
+    (
+        "gsd-secret-read-guard: host opt-in to deny on its own failure (#5784) > opted in: a stack overflow on a Read \
+        blocks as guard-error, cause hook-error, not command-too-complex",
+        "diverges: [guard-always-fail-closed] the crash fixture NODE_OPTIONS loads makes upstream's guard fail; ours \
+        reads the command, so it answers as for any other call",
+    ),
+    (
+        "gsd-secret-read-guard: host opt-in to deny on its own failure (#5784) > opted in: an error after the scans \
+        that is not an overflow blocks as guard-error, cause hook-error",
+        "diverges: [guard-always-fail-closed] the crash fixture NODE_OPTIONS loads makes upstream's guard fail; ours \
+        reads the command, so it answers as for any other call",
+    ),
+    (
+        "gsd-secret-read-guard: host opt-in to deny on its own failure (#5784) > opted in: an error inside the scans \
+        that is not an overflow blocks as guard-error, cause hook-error",
+        "diverges: [guard-always-fail-closed] the crash fixture NODE_OPTIONS loads makes upstream's guard fail; ours \
+        reads the command, so it answers as for any other call",
+    ),
+    (
+        "gsd-secret-read-guard: host opt-in to deny on its own failure (#5784) > unset: the same overflow after the \
+        scans is command-too-complex",
+        "diverges: [guard-always-fail-closed] the crash fixture NODE_OPTIONS loads makes upstream's guard fail; ours \
+        reads the command, so it answers as for any other call",
+    ),
+    (
+        "gsd-secret-read-guard: hooks.secret_read_exempt (#4432) > Bash absolute path honors the exemption",
         "diverges: [secret-read-exempt-inert] an exempted file committed at HEAD is still denied",
+    ),
+    (
+        "gsd-secret-read-guard: hooks.secret_read_exempt (#4432) > Bash exemption requires a read-only command line",
+        "diverges: [secret-read-exempt-inert] an exempted file committed at HEAD is still denied",
+    ),
+    (
+        "gsd-secret-read-guard: hooks.secret_read_exempt (#4432) > Bash exemption: an env -S string is judged under \
+        the reading that splits it (#5514)",
+        "diverges: [secret-read-exempt-inert] an exempted file committed at HEAD is still denied",
+    ),
+    (
+        "gsd-secret-read-guard: hooks.secret_read_exempt (#4432) > Grep path honors the exemption",
+        "diverges: [secret-read-exempt-inert] an exempted file committed at HEAD is still denied",
+    ),
+    (
+        "gsd-secret-read-guard: hooks.secret_read_exempt (#4432) > an exempt operand does not end the scan",
+        "diverges: [secret-read-exempt-inert] the exempted file is still denied, so it is the read named, not the .env \
+        after it",
+    ),
+    (
+        "gsd-secret-read-guard: hooks.secret_read_exempt (#4432) > exemption is not .env-specific",
+        "diverges: [secret-read-exempt-inert] an exempted file committed at HEAD is still denied",
+    ),
+    (
+        "gsd-secret-read-guard: hooks.secret_read_exempt (#4432) > missing cwd falls back to the process cwd",
+        "diverges: [secret-read-exempt-inert] an exempted file committed at HEAD is still denied",
+    ),
+    (
+        "gsd-secret-read-guard: hooks.secret_read_exempt (#4432) > one listed committed file is readable",
+        "diverges: [secret-read-exempt-inert] an exempted file committed at HEAD is still denied",
+    ),
+    (
+        "gsd-secret-read-guard: hooks.secret_read_exempt (#4432) > option-value absolute path honors the exemption",
+        "diverges: [secret-read-exempt-inert] an exempted file committed at HEAD is still denied",
+    ),
+    (
+        "gsd-secret-read-guard: hooks.secret_read_exempt (#4432) > relative Read path resolves against the payload cwd",
+        "diverges: [secret-read-exempt-inert] an exempted file committed at HEAD is still denied",
+    ),
+    (
+        "gsd-secret-read-guard: hooks.secret_read_exempt (#4432) > two listed files each readable, unlisted .env \
+        blocked",
+        "diverges: [secret-read-exempt-inert] an exempted file committed at HEAD is still denied",
+    ),
+    (
+        "gsd-secret-read-guard: hooks.secret_read_exempt (#4432) > Kimi ReadFile honors the exemption",
+        "runtime: Kimi's ReadFile tool has no renderer here",
     ),
     (
         "gsd-secret-read-guard: the default of a ${…} word is a name the command reads (#6132) > blocks: a default past \
@@ -198,6 +298,15 @@ const SKIPPED: &[(&str, &str)] = &[
     ),
 ];
 
+/// Cases accounted as skipped whose calls are still replayed: each holds a call the replay cannot judge, and its other
+/// calls must agree.
+const REPLAYED_IN_PART: &[(&str, &str)] = &[(
+    "gsd-secret-read-guard: host opt-in to deny on its own failure (#5784) > opted in: verdicts on a parsed payload are \
+     unchanged",
+    "runtime: its null payload is the kernel's to read, a payload with no tool is no tool event; its two parsed \
+     payloads are replayed",
+)];
+
 /// Whether a recorded call belongs to a case `SKIPPED` names, or lies under one: it is not judged.
 fn skipped(path: &str) -> bool {
     SKIPPED.iter().any(|(p, _)| {
@@ -210,8 +319,7 @@ fn skipped(path: &str) -> bool {
 
 /// The answer a recorded call expects of our hook: deny with upstream's typed `code` and `path`, or allow.
 fn judge(call: &corpus::Call) -> Option<Result<(), String>> {
-    // a host's opt-in to deny on the hook's own failure (#5784): ours always does (`[guard-always-fail-closed]`)
-    if skipped(&call.path) || call.env.get("GSD_SECRET_READ_GUARD_ON_CRASH").is_some() {
+    if skipped(&call.path) {
         return None;
     }
     let facts = corpus::claude_facts(call.input.as_ref()?)?;
@@ -308,7 +416,7 @@ fn secret_read_guard_matches_upstreams_cases() {
 
 /// The calls of v1.24.0's recording `judge` replays (`Some`): the rest are skipped cases, crash-policy calls and calls
 /// with no payload. A `judge` that skips too much, or a payload `claude_facts` stops reading, lowers it.
-const CALLS_JUDGED: usize = 4024;
+const CALLS_JUDGED: usize = 4142;
 
 #[test]
 fn the_replay_judges_every_call_it_can() {
@@ -335,7 +443,7 @@ fn the_replay_fails_when_a_recorded_answer_flips() {
 
 #[test]
 fn secret_read_guard_accounts_for_every_upstream_case() {
-    accounting::account(SUITE, &ported(), SKIPPED);
+    accounting::account(SUITE, &ported(), &[SKIPPED, REPLAYED_IN_PART].concat());
 }
 
 /// The guard reads `specforge files` as it reads any command: an operand that names a secret is a read, whatever the

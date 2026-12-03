@@ -14,8 +14,6 @@ pub struct Call {
     pub input: Option<Value>,
     pub status: i64,
     pub out: Value,
-    /// The environment the call ran under (the recorder's `GSD_*` variables), an empty object when none.
-    pub env: Value,
 }
 
 pub fn calls(recording: &str) -> Vec<Call> {
@@ -44,7 +42,6 @@ pub fn calls(recording: &str) -> Vec<Call> {
                     .and_then(|s| serde_json::from_str(s).ok()),
                 status: c["status"].as_i64().unwrap_or(-1),
                 out: c["stdout"].clone(),
-                env: c["env"].clone(),
             }
         })
         .collect()
