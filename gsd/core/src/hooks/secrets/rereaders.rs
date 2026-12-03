@@ -1,0 +1,212 @@
+//! Ported from gsd-core v1.19.0 hooks/gsd-secret-read-guard.js (the rescans of `findSecretRead` and `findDebuggerCliSpawn`), MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
+//!
+//! What a command runs besides reading its own operands: the script an `eval` or a shell's `-c` reads, a shell's
+//! input, and the command another program starts. The secret scan and the debugger-spawn scan both take a command's
+//! reruns from here, so every re-reader reaches both. Upstream's spawn check reads no xargs, find or watch
+//! sub-command (#6147); ours does (`[debugger-reads-rereaders]`).
+//!
+//! gsd-core v1.24.0 #6114 (`scanFindActions`, `scanLaunchedCommand`, `scanWatch`, xargs's sub-command through the
+//! wrapper table, ash, fish, csh and tcsh) and #6433 (watch's `-q`/`--equexit` value).
+
+use super::scan::Command;
+use super::shell::Token;
+
+/// How many nested scripts the scans read one inside another, and how many commands started one by another. A run
+/// past either is not returned, and the line is judged without it.
+pub(super) const MAX_NESTING_DEPTH: usize = 3;
+
+/// The shells that run a script from `-c`, a file operand or their input (a heredoc, a here-string, a pipe). `su`
+/// is here for `su [user] -c 'cmd'`.
+const SHELL_INTERPRETERS: [&str; 10] = [
+    "bash", "sh", "zsh", "dash", "ksh", "su", "ash", "fish", "csh", "tcsh",
+];
+/// xargs's options that take a separate value word (`--opt=value` is one word); `-a` also replaces its input.
+const XARGS_VALUE_FLAGS: [&str; 10] = ["-n", "-I", "-i", "-L", "-l", "-P", "-s", "-d", "-E", "-a"];
+/// find's actions that run a command, up to a `;` or `+` word.
+const FIND_ACTIONS: [&str; 4] = ["-exec", "-execdir", "-ok", "-okdir"];
+/// procps-ng watch's short options that take a separate value word (`-n 5`; `-n5` carries it).
+const WATCH_VALUE_SHORT: &str = "nq";
+/// procps-ng watch's long options; getopt_long takes any unambiguous prefix (`--int 1`, `--equ 2`, `--ex`).
+const WATCH_LONG_OPTIONS: [&str; 15] = [
+    "beep",
+    "color",
+    "no-color",
+    "differences",
+    "errexit",
+    "chgexit",
+    "equexit",
+    "exec",
+    "help",
+    "interval",
+    "no-linewrap",
+    "precise",
+    "no-rerun",
+    "no-title",
+    "version",
+];
+
+fn is_dash_c(text: &str) -> bool {
+    text.len() >= 2
+        && text.starts_with('-')
+        && text.ends_with('c')
+        && text[1..].chars().all(|c| c.is_ascii_alphabetic())
+}
+
+/// What a command runs again.
+pub(super) enum Rerun<'a> {
+    /// A script a shell reads: an `eval`'s operands joined, a shell's `-c` operand, or the command `watch` joins and
+    /// hands `sh -c`.
+    Script(String),
+    /// A shell given no `-c`, by its operands: it runs a script file or its input (a heredoc, a here-string, a pipe).
+    ShellInput(Vec<&'a Token>),
+    /// The words of a command another program starts: xargs's sub-command, a find action, `watch -x`'s command.
+    Command(Vec<&'a Token>),
+}
+
+/// What `cmd` runs again, read `depth` scripts and `launches` started commands deep.
+pub(super) fn reruns<'a>(cmd: &Command<'a>, depth: usize, launches: usize) -> Vec<Rerun<'a>> {
+    if depth >= MAX_NESTING_DEPTH {
+        return Vec::new();
+    }
+    let ops = &cmd.operands;
+    let base = cmd.base.as_str();
+    let mut runs = if base == "eval" {
+        vec![Rerun::Script(joined(ops))]
+    } else if SHELL_INTERPRETERS.contains(&base) {
+        match ops.iter().position(|w| is_dash_c(&w.text)) {
+            Some(c) => ops
+                .get(c + 1)
+                .map(|script| Rerun::Script(script.text.clone()))
+                .into_iter()
+                .collect(),
+            None => vec![Rerun::ShellInput(ops.clone())],
+        }
+    } else {
+        match base {
+            "xargs" => xargs_sub(ops)
+                .0
+                .map(|sub| Rerun::Command(ops[sub..].to_vec()))
+                .into_iter()
+                .collect(),
+            "find" | "find.exe" => find_actions(ops),
+            "watch" => watch(ops).into_iter().collect(),
+            _ => Vec::new(),
+        }
+    };
+    if launches >= MAX_NESTING_DEPTH {
+        runs.retain(|run| !matches!(run, Rerun::Command(_)));
+    }
+    runs
+}
+
+fn joined(words: &[&Token]) -> String {
+    words
+        .iter()
+        .map(|w| w.text.as_str())
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// `(sub, arg_file)`: the index of xargs's sub-command among its operands, and whether `-a`/`--arg-file` replaces its
+/// input.
+pub(super) fn xargs_sub(operands: &[&Token]) -> (Option<usize>, bool) {
+    let mut arg_file = false;
+    let mut m = 0;
+    while let Some(word) = operands.get(m) {
+        let t = word.text.as_str();
+        if t == "-a" || t == "--arg-file" {
+            arg_file = true;
+            m += 2;
+        } else if t.starts_with("--arg-file=") {
+            arg_file = true;
+            m += 1;
+        } else if XARGS_VALUE_FLAGS.contains(&t) {
+            m += 2;
+        } else if t.starts_with('-') {
+            m += 1;
+        } else {
+            return (Some(m), arg_file);
+        }
+    }
+    (None, arg_file)
+}
+
+/// The command of each `-exec`, `-execdir`, `-ok` and `-okdir` action.
+fn find_actions<'a>(ops: &[&'a Token]) -> Vec<Rerun<'a>> {
+    let mut runs = Vec::new();
+    let mut i = 0;
+    while i < ops.len() {
+        if FIND_ACTIONS.contains(&ops[i].text.as_str()) {
+            let end = ops[i + 1..]
+                .iter()
+                .position(|w| w.text == ";" || w.text == "+")
+                .map_or(ops.len(), |p| i + 1 + p);
+            runs.push(Rerun::Command(ops[i + 1..end].to_vec()));
+            i = end;
+        }
+        i += 1;
+    }
+    runs
+}
+
+/// watch's long option `name` names, or none when it names none or more than one.
+fn watch_long_option(name: &str) -> Option<&'static str> {
+    if name.is_empty() {
+        return None;
+    }
+    if let Some(exact) = WATCH_LONG_OPTIONS.iter().find(|o| **o == name) {
+        return Some(exact);
+    }
+    let mut prefixed = WATCH_LONG_OPTIONS.iter().filter(|o| o.starts_with(name));
+    match (prefixed.next(), prefixed.next()) {
+        (Some(one), None) => Some(one),
+        _ => None,
+    }
+}
+
+/// `watch [options] command…`: without `-x`/`--exec` the words are joined and run by `sh -c` (their quotes are removed
+/// a second time), with it they are the command.
+fn watch<'a>(ops: &[&'a Token]) -> Option<Rerun<'a>> {
+    let (mut exec, mut k) = (false, 0);
+    while let Some(word) = ops.get(k) {
+        let text = word.text.as_str();
+        if text == "--" {
+            k += 1;
+            break;
+        }
+        if !text.starts_with('-') || text == "-" {
+            break;
+        }
+        k += 1;
+        if let Some(long) = text.strip_prefix("--") {
+            let (name, attached) = long
+                .split_once('=')
+                .map_or((long, false), |(n, _)| (n, true));
+            match watch_long_option(name) {
+                Some("exec") => exec = true,
+                Some("interval" | "equexit") if !attached => k += 1,
+                _ => {}
+            }
+            continue;
+        }
+        for (i, c) in text.char_indices().skip(1) {
+            // `-d[VALUE]`: an optional value is attached, so the rest of the word is not options
+            if c == 'd' {
+                break;
+            }
+            if c == 'x' {
+                exec = true;
+            }
+            if WATCH_VALUE_SHORT.contains(c) {
+                k += usize::from(i + 1 == text.len());
+                break;
+            }
+        }
+    }
+    let rest = ops.get(k..).filter(|rest| !rest.is_empty())?;
+    Some(if exec {
+        Rerun::Command(rest.to_vec())
+    } else {
+        Rerun::Script(joined(rest))
+    })
+}

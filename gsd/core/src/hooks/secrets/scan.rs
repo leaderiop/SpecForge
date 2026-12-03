@@ -2,7 +2,8 @@
 //!
 //! Which operand of which command of a shell line reads a secret file, and the spawn of the debugger as a CLI process.
 //! Anything that runs a nested script (`eval`, `sh -c`, `source <(…)`, `xargs`, `git -c alias.x=!…`, a piped `sh`)
-//! is scanned again, three levels deep.
+//! is scanned again, three levels deep; a command another program starts (`xargs sudo sh -c`, `find -exec`,
+//! `watch -x`) is judged as the command it is (`rereaders`, gsd-core v1.24.0 #6114).
 //!
 //! gsd-core v1.19.0 (#5627): the command word is found past each wrapper's own options (`WRAPPERS`). gsd-core
 //! v1.24.0 (#5852): sudo's `-a`, `-c`, `--auth-type` and `--login-class` and doas's `-a` take a value too, and
@@ -14,9 +15,8 @@ use std::collections::BTreeMap;
 
 use super::git::{name_only, scan_git_config};
 use super::names::{last_segment, names_secret};
+use super::rereaders::{MAX_NESTING_DEPTH, Rerun, reruns, xargs_sub};
 use super::shell::{Kind, Reading, Token, stopped, tokenize, with_reading};
-
-pub(super) const MAX_NESTING_DEPTH: usize = 3;
 
 /// What `resolve` steps over after a wrapper: `short` letters and `long` options that take a separate value word,
 /// leading `VAR=value` words (`assigns`) and positional `operands` (timeout's DURATION). `flags` are the long options
@@ -37,7 +37,7 @@ const BARE: Wrapper = Wrapper {
     assigns: false,
     operands: 0,
 };
-const WRAPPERS: [(&str, Wrapper); 11] = [
+const WRAPPERS: [(&str, Wrapper); 14] = [
     (
         "sudo",
         Wrapper {
@@ -131,15 +131,31 @@ const WRAPPERS: [(&str, Wrapper); 11] = [
         },
     ),
     ("setsid", BARE),
+    // `busybox sh -c`, `chroot NEWROOT cmd` and `flock FILE cmd` run the command that follows (#6114)
+    ("busybox", BARE),
+    (
+        "chroot",
+        Wrapper {
+            operands: 1,
+            ..BARE
+        },
+    ),
+    (
+        "flock",
+        Wrapper {
+            short: "wE",
+            long: &["--timeout", "--wait", "--conflict-exit-code"],
+            operands: 1,
+            ..BARE
+        },
+    ),
     ("exec", Wrapper { short: "a", ..BARE }),
 ];
 const NON_READING: [&str; 16] = [
     "test", "[", "[[", "ls", "stat", "touch", "rm", "chmod", "chown", "mkdir", "basename",
     "dirname", "realpath", "file", "echo", "printf",
 ];
-pub(super) const SHELL_INTERPRETERS: [&str; 6] = ["bash", "sh", "zsh", "dash", "ksh", "su"];
 const SHELL_VALUE_FLAGS: [&str; 6] = ["-o", "-O", "+o", "+O", "--rcfile", "--init-file"];
-const XARGS_VALUE_FLAGS: [&str; 10] = ["-n", "-I", "-i", "-L", "-l", "-P", "-s", "-d", "-E", "-a"];
 
 fn is_assignment(text: &str) -> bool {
     let Some((name, _)) = text.split_once('=') else {
@@ -149,13 +165,6 @@ fn is_assignment(text: &str) -> bool {
         .next()
         .is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
         && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
-}
-
-pub(super) fn is_dash_c(text: &str) -> bool {
-    text.len() >= 2
-        && text.starts_with('-')
-        && text.ends_with('c')
-        && text[1..].chars().all(|c| c.is_ascii_alphabetic())
 }
 
 /// A command word after its assignments and prefixes: its basename and its operands.
@@ -334,19 +343,21 @@ impl Segments<'_> {
     }
 }
 
-fn scan_shell_interpreter(
+/// What a segment feeds its command besides a pipe: its heredoc bodies and here-strings.
+#[derive(Clone, Copy, Default)]
+struct Input<'a> {
+    heredocs: &'a [&'a Token],
+    here_strings: &'a [String],
+}
+
+/// A shell given no `-c`: the script file it runs (a `<( )` rebuilt), else its input.
+fn scan_shell_input(
     operands: &[&Token],
-    heredocs: &[&Token],
-    here_strings: &[String],
+    input: Input,
     s: usize,
     segs: &Segments,
     depth: usize,
 ) -> Option<String> {
-    if let Some(c) = operands.iter().position(|w| is_dash_c(&w.text)) {
-        return operands
-            .get(c + 1)
-            .and_then(|script| find_secret_read(&script.text, depth + 1));
-    }
     let mut m = 0;
     let mut file = None;
     while m < operands.len() {
@@ -367,12 +378,12 @@ fn scan_shell_interpreter(
             .and_then(reconstructed_procsub)
             .and_then(|src| find_secret_read(&src, depth + 1));
     }
-    for h in heredocs {
+    for h in input.heredocs {
         if let Some(hit) = find_secret_read(&h.text, depth + 1) {
             return Some(hit);
         }
     }
-    for hs in here_strings {
+    for hs in input.here_strings {
         if let Some(hit) = find_secret_read(hs, depth + 1) {
             return Some(hit);
         }
@@ -387,33 +398,11 @@ fn scan_shell_interpreter(
     None
 }
 
-fn scan_xargs(operands: &[&Token], s: usize, segs: &Segments, depth: usize) -> Option<String> {
-    let (mut arg_file, mut sub) = (false, None);
-    let mut m = 0;
-    while m < operands.len() {
-        let t = operands[m].text.as_str();
-        if t == "-a" || t == "--arg-file" {
-            arg_file = true;
-            m += 2;
-        } else if t.starts_with("--arg-file=") {
-            arg_file = true;
-            m += 1;
-        } else if XARGS_VALUE_FLAGS.contains(&t) {
-            m += 2;
-        } else if t.starts_with('-') {
-            m += 1;
-        } else {
-            sub = Some(m);
-            break;
-        }
-    }
-    let sub = sub?;
-    let sub_base = last_segment(&operands[sub].text).to_lowercase();
-    if SHELL_INTERPRETERS.contains(&sub_base.as_str())
-        && let Some(hit) = scan_shell_interpreter(&operands[sub + 1..], &[], &[], s, segs, depth)
-    {
-        return Some(hit);
-    }
+/// `… | xargs cat`: the words of the command before the pipe are the names xargs hands its sub-command. The
+/// sub-command keeps its exemption only as written: a wrapper in front (`xargs sudo ls`) does not exempt it.
+fn xargs_piped_names(operands: &[&Token], s: usize, segs: &Segments) -> Option<String> {
+    let (sub, arg_file) = xargs_sub(operands);
+    let sub_base = last_segment(&operands[sub?].text).to_lowercase();
     if arg_file || NON_READING.contains(&sub_base.as_str()) {
         return None;
     }
@@ -489,72 +478,79 @@ pub(super) fn find_secret_read(command: &str, depth: usize) -> Option<String> {
         let Some(cmd) = resolve(&words) else {
             continue;
         };
-        let operands = &cmd.operands;
-        let base = cmd.base.as_str();
-        if base == "eval" {
-            if depth < MAX_NESTING_DEPTH {
-                let script = operands
-                    .iter()
-                    .map(|w| w.text.as_str())
-                    .collect::<Vec<_>>()
-                    .join(" ");
-                if let Some(hit) = find_secret_read(&script, depth + 1) {
-                    return Some(hit);
-                }
-            }
-            continue;
-        }
-        if base == "source" || base == "." {
-            for w in operands {
-                if let Some(inner) = &w.procsub {
-                    if depth < MAX_NESTING_DEPTH
-                        && let Some(src) = reconstructed_procsub(inner)
-                        && let Some(hit) = find_secret_read(&src, depth + 1)
-                    {
-                        return Some(hit);
-                    }
-                } else if operand_names_secret(&w.text) {
-                    return Some(w.text.clone());
-                }
-            }
-            continue;
-        }
-        if depth < MAX_NESTING_DEPTH {
-            let hit = if base == "xargs" {
-                scan_xargs(operands, s, &segs, depth)
-            } else {
-                None
-            };
-            let hit = hit.or_else(|| {
-                if SHELL_INTERPRETERS.contains(&base) {
-                    let here = heredocs.get(&s).map(Vec::as_slice).unwrap_or_default();
-                    scan_shell_interpreter(operands, here, &here_strings, s, &segs, depth)
-                } else {
-                    None
-                }
-            });
-            let hit = hit.or_else(|| {
-                if base == "git" || base == "git.exe" {
-                    scan_git_config(operands, depth)
-                } else {
-                    None
-                }
-            });
-            if hit.is_some() {
-                return hit;
-            }
-        }
-        if NON_READING.contains(&base) {
-            continue;
-        }
-        let exempt = name_only(base, operands);
-        for (k, o) in operands.iter().enumerate() {
-            if !exempt.contains(&k) && operand_names_secret(&o.text) {
-                return Some(o.text.clone());
-            }
+        let input = Input {
+            heredocs: heredocs.get(&s).map(Vec::as_slice).unwrap_or_default(),
+            here_strings: &here_strings,
+        };
+        if let Some(hit) = judge_command(&cmd, input, s, &segs, depth, 0) {
+            return Some(hit);
         }
     }
     None
+}
+
+/// The first secret file `cmd`, the command of segment `s`, reads: in what it runs again (`rereaders`), in its
+/// script and names, or as an operand. `launches` counts the commands that started it (a find action's `find`).
+fn judge_command(
+    cmd: &Command,
+    input: Input,
+    s: usize,
+    segs: &Segments,
+    depth: usize,
+    launches: usize,
+) -> Option<String> {
+    let operands = &cmd.operands;
+    let base = cmd.base.as_str();
+    if base == "source" || base == "." {
+        for w in operands {
+            if let Some(inner) = &w.procsub {
+                if depth < MAX_NESTING_DEPTH
+                    && let Some(src) = reconstructed_procsub(inner)
+                    && let Some(hit) = find_secret_read(&src, depth + 1)
+                {
+                    return Some(hit);
+                }
+            } else if operand_names_secret(&w.text) {
+                return Some(w.text.clone());
+            }
+        }
+        return None;
+    }
+    for run in reruns(cmd, depth, launches) {
+        let hit = match run {
+            Rerun::Script(script) => find_secret_read(&script, depth + 1),
+            Rerun::ShellInput(operands) => scan_shell_input(&operands, input, s, segs, depth),
+            // the input a segment feeds is its launcher's, not the started command's
+            Rerun::Command(words) => resolve(&words).and_then(|started| {
+                judge_command(&started, Input::default(), s, segs, depth, launches + 1)
+            }),
+        };
+        if hit.is_some() {
+            return hit;
+        }
+    }
+    if base == "eval" {
+        return None;
+    }
+    if depth < MAX_NESTING_DEPTH {
+        let hit = match base {
+            "xargs" => xargs_piped_names(operands, s, segs),
+            "git" | "git.exe" => scan_git_config(operands, depth),
+            _ => None,
+        };
+        if hit.is_some() {
+            return hit;
+        }
+    }
+    if NON_READING.contains(&base) {
+        return None;
+    }
+    let exempt = name_only(base, operands);
+    operands
+        .iter()
+        .enumerate()
+        .find(|&(k, o)| !exempt.contains(&k) && operand_names_secret(&o.text))
+        .map(|(_, o)| o.text.clone())
 }
 
 /// The same scan under the other readings of a heredoc (#5513): bash 3.2's `$( )` span, then the earlier tag

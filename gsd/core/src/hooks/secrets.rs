@@ -6,11 +6,13 @@
 //! ends and the next begins. Starting `gsd-debugger` as a CLI process is refused too.
 //!
 //! gsd-core modules this file ports: secrets.cjs. With gsd-core v1.19.0's #5627 (wrapper options, linear walk),
-//! #5046 (bundled short flags) and #5513 (heredoc readings).
+//! #5046 (bundled short flags) and #5513 (heredoc readings), and gsd-core v1.24.0's #5852 (sudo and doas values),
+//! #6114 and #6433 (what find, xargs and watch run: `rereaders`).
 
 mod debugger;
 mod git;
 mod names;
+mod rereaders;
 mod scan;
 mod shell;
 #[cfg(test)]

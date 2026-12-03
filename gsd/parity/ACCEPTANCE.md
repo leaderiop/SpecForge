@@ -259,6 +259,10 @@ Not verified:
   commit body, where upstream's verify gate also reads the files the summaries list and the commits' bodies
   (`src/gate-decision-coverage-verify.cts`). The gate-cutover verdict `decision-coverage-verify-final` stays unreproduced
   for that reason (`core/tests/parity_rules/cutover.rs`).
+- `[debugger-reads-rereaders]` The secret guard's spawn check reads every command a re-reader runs, as the secret-read
+  scan does (one helper, `secrets/rereaders.rs`): the debugger started by xargs's sub-command, a `find -exec` action,
+  `watch` or `watch -x` is denied. Upstream's spawn check reads none of those sub-commands (#6147, the v1.24.0 header
+  of `gsd-secret-read-guard.js`), so it allows them.
 
 ## Needs a change outside `gsd/`
 

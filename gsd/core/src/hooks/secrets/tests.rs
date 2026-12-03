@@ -14,6 +14,7 @@ use crate::hooks::{accounting, corpus};
 
 mod depth;
 mod expansion;
+mod rereaders;
 mod v1_19;
 mod wrappers;
 
