@@ -10,6 +10,8 @@ pub enum Why {
     Command(&'static str),
     /// Not part of `@gsd/core`, with the reason.
     NotApplicable(&'static str),
+    /// Work an adoption row leaves for a later round, with the reason.
+    Later(&'static str),
 }
 
 use Why::{Command, NotApplicable, Owned};

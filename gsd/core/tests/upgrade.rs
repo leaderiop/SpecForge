@@ -120,6 +120,16 @@ fn suite_porters() -> &'static BTreeMap<String, Vec<String>> {
     PORTERS.get_or_init(|| citations::suite_porters(core_dir().parent().expect("gsd/")))
 }
 
+/// The backlog's owner text of a `NOT_EMBEDDED` row.
+fn not_embedded_owner(why: &Why) -> String {
+    match why {
+        Why::Owned(ext) => format!("NOT_EMBEDDED: owned by {ext}"),
+        Why::Command(name) => format!("NOT_EMBEDDED: the command `{name}`"),
+        Why::NotApplicable(_) => "NOT_EMBEDDED: not applicable".to_string(),
+        Why::Later(_) => "NOT_EMBEDDED: later".to_string(),
+    }
+}
+
 /// Which table of `@gsd/core` claims `item` of `family`, if any.
 fn owner(family: &str, item: &str) -> Option<String> {
     match family {
@@ -175,11 +185,7 @@ fn owner(family: &str, item: &str) -> Option<String> {
             NOT_EMBEDDED
                 .iter()
                 .find(|(f, i, _)| *f == family && *i == item)
-                .map(|(_, _, why)| match why {
-                    Why::Owned(ext) => format!("NOT_EMBEDDED: owned by {ext}"),
-                    Why::Command(name) => format!("NOT_EMBEDDED: the command `{name}`"),
-                    Why::NotApplicable(_) => "NOT_EMBEDDED: not applicable".to_string(),
-                })
+                .map(|(_, _, why)| not_embedded_owner(why))
                 .or_else(|| not_in_manifest(&format!("{base}{item}")))
         }
         "templates" => {
@@ -229,6 +235,13 @@ fn upgrade_diff_of_the_tracked_release_is_empty() {
     let text = diff::render(&tracked(), &tracked(), &rows, &[]);
     assert!(text.contains("Nothing changed"), "{text}");
     assert_eq!(tracked(), concat!("v", gsd_kit::tracked_version!()));
+}
+
+/// A later row is owned in the backlog by its own disposition, not by another's.
+#[test]
+fn a_later_row_is_owned_in_the_backlog() {
+    let later = Why::Later("the advisor pre-filter capability waits for its round");
+    assert_eq!(not_embedded_owner(&later), "NOT_EMBEDDED: later");
 }
 
 /// `upgrade.sh` re-writing a backlog keeps the part written by hand: the existing file from its line

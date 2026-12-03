@@ -278,14 +278,34 @@ fn prompt_assets_match_the_snapshot() {
             family(fam).contains(&item.to_string()),
             "{fam}: {item} is not upstream's"
         );
-        match why {
-            Why::Owned(ext) => assert!(EXTENSIONS.contains(ext), "{item}: {ext}"),
-            Why::Command(name) => {
-                assert!(commands.contains(name), "{item}: no core command {name}")
-            }
-            Why::NotApplicable(reason) => assert!(reason.len() > 30, "{item}: a reason"),
-        }
+        assert_eq!(why_is_sound(why, &commands), Ok(()), "{item}");
     }
+}
+
+/// Whether a `NOT_EMBEDDED` row's disposition holds: its extension is one, its command is a core command, its reason
+/// is a sentence.
+fn why_is_sound(why: &Why, commands: &BTreeSet<&str>) -> Result<(), String> {
+    match why {
+        Why::Owned(ext) if !EXTENSIONS.contains(ext) => Err(format!("no extension {ext}")),
+        Why::Command(name) if !commands.contains(name) => Err(format!("no core command {name}")),
+        Why::NotApplicable(reason) | Why::Later(reason) if reason.len() <= 30 => {
+            Err(format!("no reason: {reason}"))
+        }
+        _ => Ok(()),
+    }
+}
+
+/// A later row says why it waits, as a not-applicable row does, and ACCEPTANCE counts it named and not built.
+#[test]
+fn a_later_row_says_why() {
+    let commands = BTreeSet::new();
+    let reason = "waits for a later round, soon.";
+    assert_eq!(reason.len(), 30);
+    let short = Why::Later(reason);
+    assert!(why_is_sound(&short, &commands).is_err());
+    let said = Why::Later("the advisor pre-filter capability waits for its round");
+    assert_eq!(why_is_sound(&said, &commands), Ok(()));
+    assert_eq!(accept::column(&said), 4, "named and not built");
 }
 
 #[test]

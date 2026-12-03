@@ -78,12 +78,23 @@ pub fn capabilities() -> Counts {
     counts(built, owned, 0, open)
 }
 
+/// The column of [`Counts`] a `NOT_EMBEDDED` row is counted in: a replacing command is built, a later row is named
+/// and not built.
+pub fn column(why: &Why) -> usize {
+    match why {
+        Why::Command(_) => 1,
+        Why::Owned(_) => 2,
+        Why::NotApplicable(_) => 3,
+        Why::Later(_) => 4,
+    }
+}
+
 pub fn assets() -> Counts {
-    let (mut built, mut owned, mut na) = (0, 0, 0);
+    let mut by = [0; 5];
     for fam in ASSET_FAMILIES {
         for item in family(fam) {
             if embedded().contains(asset_path(fam, &item).as_str()) {
-                built += 1;
+                by[1] += 1;
                 continue;
             }
             let why = NOT_EMBEDDED
@@ -91,14 +102,10 @@ pub fn assets() -> Counts {
                 .find(|(f, i, _)| *f == fam && *i == item)
                 .map(|(_, _, why)| why)
                 .expect("a NOT_EMBEDDED row");
-            match why {
-                Why::Command(_) => built += 1,
-                Why::Owned(_) => owned += 1,
-                Why::NotApplicable(_) => na += 1,
-            }
+            by[column(why)] += 1;
         }
     }
-    counts(built, owned, na, 0)
+    counts(by[1], by[2], by[3], by[4])
 }
 
 pub fn cli_modules() -> Counts {
