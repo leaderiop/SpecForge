@@ -16,11 +16,12 @@
 
 use std::collections::BTreeMap;
 
+use super::ansi_c;
 use super::env_split;
 use super::feeds::{self, Input};
 use super::git::{name_only, scan_git_config};
 use super::names::{last_segment, names_secret};
-use super::rereaders::{Deep, MAX_NESTING_DEPTH, Rerun, hold, reruns, too_deep};
+use super::rereaders::{MAX_NESTING_DEPTH, Rerun, Unread, hold, reruns, too_deep};
 use super::shell::{Kind, Reading, Token, stopped, tokenize, with_reading};
 
 /// What `resolve` steps over after a wrapper: `short` letters and `long` options that take a separate value word,
@@ -302,7 +303,7 @@ fn push_split(
     d: env_split::Dialect,
 ) {
     if level + 1 > MAX_NESTING_DEPTH {
-        hold(Deep::Splits);
+        hold(Unread::Splits);
         return;
     }
     for text in env_split::split(value, d).into_iter().rev() {
@@ -476,11 +477,17 @@ fn scan_shell_input(
     feeds::piped_text(s, segs).and_then(|src| find_secret_read(&src, depth + 1))
 }
 
-/// The first secret file `command` reads, as it is written.
+/// The first secret file `command` reads, as it is written: under each reading of its dollar-quoting when it holds
+/// some (`ansi_c::each_shell`).
 pub(super) fn find_secret_read(command: &str, depth: usize) -> Option<String> {
     if stopped() || too_deep(command, depth) {
         return None;
     }
+    ansi_c::each_shell(command, || scan_command(command, depth))
+}
+
+/// One reading of `find_secret_read`.
+fn scan_command(command: &str, depth: usize) -> Option<String> {
     let (tokens, nested) = tokenize(command);
     if stopped() {
         return None;
@@ -621,6 +628,7 @@ pub(super) fn find_secret_read_under_other_readings(command: &str) -> Option<Str
             let r = Reading {
                 bodies_skipped_in_spans,
                 tags_as_words,
+                ..Reading::DEFAULT
             };
             with_reading(r, || find_secret_read(command, 0))
         },

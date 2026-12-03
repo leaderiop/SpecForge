@@ -9,8 +9,10 @@
 //! #5046 (bundled short flags) and #5513 (heredoc readings), and gsd-core v1.24.0's #5852 (sudo and doas values),
 //! #6114 and #6433 (what find, xargs and watch run: `rereaders`), #6182 (what cat and tee print into a shell, and
 //! the names fed to xargs: `feeds`), #5825 (the `@file` fields of gh and httpie: `feeds`), #6136 (a script nested
-//! past three levels is denied: `rereaders`) and #5514 (the command an `env -S` string splits into: `env_split`).
+//! past three levels is denied: `rereaders`) and #5514 (the command an `env -S` string splits into: `env_split`) and #5255 (a `$'…'` word read as bash,
+//! zsh and dash read it: `ansi_c`).
 
+mod ansi_c;
 mod debugger;
 mod env_split;
 mod feeds;
@@ -25,7 +27,7 @@ mod tests;
 use specforge_extension_sdk::prelude::*;
 
 use super::facts::Facts;
-use rereaders::{Deep, MAX_NESTING_DEPTH};
+use rereaders::{MAX_NESTING_DEPTH, Unread};
 
 const MAX_COMMAND_LENGTH: usize = 1024 * 1024;
 const PATTERN: &str = ".env, .env.<suffix> (except .env.example/.sample/.template/.dist), .secrets";
@@ -61,6 +63,16 @@ fn deny(code: &str, tool: &str, target: &str) -> HookOutput {
              cannot be checked for secret-file reads. Split it into smaller commands.",
             shell::MAX_SCAN_TOKENS
         ),
+        // upstream's `ansi-c-unterminated` and `ansi-c-undecodable` (#5255)
+        "ansi-c-unterminated" => "Secret read guard (gsd.secret_read_guard): this Bash command holds an unterminated \
+             $'…' word: its quote never closes, so the rest of the command cannot be checked for secret-file reads. \
+             Close the quote, or use plain quotes."
+            .into(),
+        "ansi-c-undecodable" => "Secret read guard (gsd.secret_read_guard): this Bash command holds a $'…' escape no \
+             shell decodes to one value (a NUL, which shells cut differently, or a code point zsh refuses), so the \
+             word cannot be checked for a secret-file name. Spell the word with plain quotes, or let the command \
+             decode the bytes itself (printf '\\xNN')."
+            .into(),
         "glob-too-complex" => format!(
             "Secret read guard (gsd.secret_read_guard): the Grep glob '{target}' expands to more than 64 \
              alternatives and cannot be checked for secret-file matches. Use a narrower glob."
@@ -153,10 +165,13 @@ pub(super) fn secret_read_guard(f: &Facts) -> HookOutput {
             if let Some(spawn) = spawn {
                 return deny("debugger-cli-spawn", tool, &spawn);
             }
-            // what lies past a nesting limit is not read: denied unless a read or a spawn found elsewhere is the denial
+            // what a scan could not read (past a nesting limit, a `$'…'` word with no value) denies unless a read or a
+            // spawn found elsewhere is the denial
             match deep.or(spawn_deep) {
-                Some(Deep::Scripts) => return deny("command-too-nested", tool, "scripts"),
-                Some(Deep::Splits) => return deny("command-too-nested", tool, "splits"),
+                Some(Unread::Scripts) => return deny("command-too-nested", tool, "scripts"),
+                Some(Unread::Splits) => return deny("command-too-nested", tool, "splits"),
+                Some(Unread::Unterminated) => return deny("ansi-c-unterminated", tool, ""),
+                Some(Unread::Undecodable) => return deny("ansi-c-undecodable", tool, ""),
                 None => {}
             }
         }

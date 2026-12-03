@@ -157,5 +157,5 @@ fn a_script_nested_past_three_levels_is_denied() {
     // the spawn scan runs outside the secret scan and holds what it cannot read on its own
     let deep = layers(bash_c, "claude --agent gsd-debugger -p x", 4);
     let (spawn, why) = rereaders::held(|| debugger::find_debugger_spawn(&deep, 0));
-    assert_eq!((spawn, why), (None, Some(rereaders::Deep::Scripts)));
+    assert_eq!((spawn, why), (None, Some(rereaders::Unread::Scripts)));
 }

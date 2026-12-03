@@ -5,8 +5,12 @@
 
 use std::cell::Cell;
 
-/// Which reading of a heredoc the scan makes (gsd-core v1.19.0, #5513). A command that opens a heredoc is scanned
-/// under every reading and denied if any finds a read, so a change of reading can add a denial, never remove one.
+use super::ansi_c::{self, Shell};
+use super::rereaders::{Unread, hold};
+
+/// Which reading of a heredoc the scan makes (gsd-core v1.19.0, #5513), and of dollar-quoting (gsd-core v1.24.0
+/// #5255). A command is scanned under every reading it can read differently in and denied if any finds a read, so a
+/// change of reading can add a denial, never remove one.
 #[derive(Clone, Copy)]
 pub(super) struct Reading {
     /// bash 5 skips the bodies of heredocs opened inside `$( )` when it looks for the closing `)`; bash 3.2 (macOS
@@ -15,12 +19,16 @@ pub(super) struct Reading {
     /// An unquoted tag is a bash word (a CR and a substitution belong to it); false is the earlier reading, where
     /// the tag stopped at any whitespace and at `(`.
     pub tags_as_words: bool,
+    /// The shell whose dollar-quoting and `$` runs are read (`ansi_c::each_shell`); `None` reads them as before
+    /// #5255: `$` a literal before a plain quote, and a run not paired.
+    pub shell: Option<Shell>,
 }
 
 impl Reading {
     pub const DEFAULT: Self = Self {
         bodies_skipped_in_spans: true,
         tags_as_words: true,
+        shell: None,
     };
 }
 
@@ -42,6 +50,11 @@ pub(super) fn with_reading<T>(r: Reading, f: impl FnOnce() -> T) -> T {
     }
     let _restore = Restore(READING.with(|c| c.replace(r)));
     f()
+}
+
+/// Runs `f` with dollar-quoting read as `shell` reads it, the heredoc reading kept.
+pub(super) fn with_shell<T>(shell: Option<Shell>, f: impl FnOnce() -> T) -> T {
+    with_reading(Reading { shell, ..reading() }, f)
 }
 
 /// How many `$( )` spans the reader follows one inside another. Unbounded, the guest stack overflowed at about 2500,
@@ -198,13 +211,31 @@ thread_local! {
 }
 
 /// A heredoc tag in a span, and where its text is in `s`: the text is sliced only when a body line is read, because
-/// a tag holds the spans nested in it, and slicing it at every level made a deep nesting quadratic.
-fn read_heredoc_tag(s: &[char], mut i: usize, depth: usize) -> (Tag, (usize, usize)) {
+/// a tag holds the spans nested in it, and slicing it at every level made a deep nesting quadratic. A tag holding a
+/// `$'…'` span under bash's or zsh's reading is its decoded value, already in the tag (`None`).
+fn read_heredoc_tag(s: &[char], mut i: usize, depth: usize) -> (Tag, Option<(usize, usize)>) {
     let strip_tabs = s.get(i) == Some(&'-');
     if strip_tabs {
         i += 1;
     }
     while matches!(s.get(i), Some(' ' | '\t')) {
+        i += 1;
+    }
+    let r = reading();
+    if let Some(shell) = r.shell
+        && let Some((tag, end)) = ansi_c::tag_word(s, i, shell, r.tags_as_words)
+    {
+        let tag = Tag {
+            tag,
+            quoted: true,
+            strip_tabs,
+            seg: 0,
+            end,
+        };
+        return (tag, None);
+    }
+    // bash's `<<$"EOF"` is `<<"EOF"`
+    if r.shell == Some(Shell::Bash) && s.get(i) == Some(&'$') && s.get(i + 1) == Some(&'"') {
         i += 1;
     }
     let mut quoted = false;
@@ -247,7 +278,7 @@ fn read_heredoc_tag(s: &[char], mut i: usize, depth: usize) -> (Tag, (usize, usi
         seg: 0,
         end: i,
     };
-    (tag, text)
+    (tag, Some(text))
 }
 
 /// The bodies of the heredocs `tags` opened, read line by line from `i`; the index after the last one read.
@@ -286,11 +317,17 @@ fn paren_close(s: &[char], mut i: usize, depth: usize) -> usize {
         return s.len();
     }
     let mut parens = 1;
-    let mut tags: Vec<(Tag, (usize, usize))> = Vec::new();
+    let mut tags: Vec<(Tag, Option<(usize, usize)>)> = Vec::new();
+    let shell = reading().shell;
     while i < s.len() {
         let ch = s[i];
         if ch == '\\' {
             i += 2;
+        } else if let Some(next) = shell
+            .filter(|_| ch == '$')
+            .and_then(|sh| ansi_c::skip_in_span(s, i, sh))
+        {
+            i = next;
         } else if ch == '\'' {
             i = find(s, '\'', i + 1).map_or(s.len(), |j| j + 1);
         } else if ch == '"' {
@@ -320,13 +357,16 @@ fn paren_close(s: &[char], mut i: usize, depth: usize) -> usize {
         } else if ch == '\n' && !tags.is_empty() {
             let tags: Vec<Tag> = std::mem::take(&mut tags)
                 .into_iter()
-                .map(|(t, (a, b))| {
-                    #[cfg(test)]
-                    TAG_CHARS.with(|n| n.set(n.get() + b.saturating_sub(a)));
-                    Tag {
-                        tag: sub(s, a, b),
-                        ..t
+                .map(|(t, text)| match text {
+                    Some((a, b)) => {
+                        #[cfg(test)]
+                        TAG_CHARS.with(|n| n.set(n.get() + b.saturating_sub(a)));
+                        Tag {
+                            tag: sub(s, a, b),
+                            ..t
+                        }
                     }
+                    None => t,
                 })
                 .collect();
             i = heredoc_bodies(s, i + 1, &tags).1;
@@ -354,9 +394,21 @@ fn brace_close(s: &[char], mut i: usize, depth: usize, nested: &mut Vec<String>)
         return s.len();
     }
     let mut quoted = false;
+    let shell = reading().shell;
     while i < s.len() {
+        let opens = |sh: Shell| {
+            (!quoted || sh == Shell::Bash) && ansi_c::dollar_run(s, i).opens_ansi_c(s, sh)
+        };
         match (s[i], s.get(i + 1)) {
             ('\\', _) => i += 1,
+            // a `}` inside a `$'…'` span does not close the expansion
+            ('$', _) if shell.is_some_and(opens) => {
+                let quote = ansi_c::dollar_run(s, i).end;
+                match ansi_c::quote_end(s, quote) {
+                    Some(end) => i = end,
+                    None => return s.len(),
+                }
+            }
             ('\'', _) if !quoted => i = find(s, '\'', i + 1).unwrap_or(s.len()),
             ('"', _) => quoted = !quoted,
             ('$', Some('(')) => {
@@ -422,6 +474,12 @@ impl Lexer {
                 end: 0,
             });
         } else {
+            // zsh keeps a `\0` escape's NUL in the word and hands a command the word cut there
+            if reading().shell == Some(Shell::Zsh)
+                && let Some(nul) = self.buf.find('\0')
+            {
+                self.buf.truncate(nul);
+            }
             let mut t = token(Kind::Word, std::mem::take(&mut self.buf), self.seg);
             t.quoted = self.quoted;
             self.tokens.push(t);
@@ -444,6 +502,51 @@ impl Lexer {
         self.tokens.push(token(Kind::Sep, text.into(), self.seg));
         self.seg += 1;
     }
+
+    /// A run of `$` at `i` under `shell`'s reading (gsd-core v1.24.0 #5255): a `$'…'` span is its decoded value, and
+    /// one that never closes or does not decode is held unread; a run before a plain quote or `$"` leaves the quote to
+    /// the quote branches; any other run pairs as the shell pairs it, bash and dash leaving `{` or `(` after an even
+    /// one literal. Returns where reading resumes, or `None` for a lone `$` the other branches read.
+    fn dollar_run(&mut self, s: &[char], i: usize, shell: Shell) -> Option<usize> {
+        let run = ansi_c::dollar_run(s, i);
+        let dollars = |n: usize| std::iter::repeat_n('$', n);
+        if run.at_quote {
+            // the `$` that owns the quote is dropped; a heredoc tag is not expanded, so there the opener takes one
+            let opens = run.opens_ansi_c(s, shell);
+            let opener = run.owns_quote(s, shell) || (self.expect_tag.is_some() && opens);
+            let literal = run.dollars - usize::from(opener);
+            if literal > 0 {
+                self.has_word = true;
+                self.buf.extend(dollars(literal));
+            }
+            if !opens {
+                return Some(run.end);
+            }
+            self.has_word = true;
+            self.quoted = true;
+            // a span bash reads as a plain quote after a PID (an even run, zsh's reading) never lacks a value
+            let Some(end) = ansi_c::quote_end(s, run.end) else {
+                if run.owned {
+                    hold(Unread::Unterminated);
+                }
+                return Some(s.len());
+            };
+            match ansi_c::decode(&sub(s, run.end + 1, end), shell) {
+                Some(bytes) => self.buf += &String::from_utf8_lossy(&bytes),
+                None if run.owned => hold(Unread::Undecodable),
+                None => {}
+            }
+            return Some(end + 1);
+        }
+        if run.dollars < 2 {
+            return None;
+        }
+        self.has_word = true;
+        // zsh opens a `${` or `$(` after any run: its last `$` goes to those branches
+        let odd = run.dollars % 2 == 1 || shell == Shell::Zsh;
+        self.buf.extend(dollars(run.dollars - usize::from(odd)));
+        Some(if odd { run.last } else { run.end })
+    }
 }
 
 /// Tokenizes `src`: the tokens in order, and the bodies of the command substitutions to scan on their own.
@@ -462,8 +565,16 @@ pub(super) fn tokenize(src: &str) -> (Vec<Token>, Vec<String>) {
     let at = |i: usize| s.get(i).copied();
     let starts = |i: usize, p: &str| p.chars().enumerate().all(|(k, c)| at(i + k) == Some(c));
     let mut i = 0;
+    let shell = reading().shell;
     while i < s.len() {
         let ch = s[i];
+        if ch == '$'
+            && let Some(sh) = shell
+            && let Some(next) = lx.dollar_run(&s, i, sh)
+        {
+            i = next;
+            continue;
+        }
         match ch {
             '\'' => {
                 lx.has_word = true;

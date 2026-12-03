@@ -310,6 +310,7 @@ fn the_reading_is_restored_after_a_panic() {
     let other = shell::Reading {
         bodies_skipped_in_spans: false,
         tags_as_words: false,
+        ..shell::Reading::DEFAULT
     };
     let caught = std::panic::catch_unwind(|| {
         shell::with_reading(other, || {

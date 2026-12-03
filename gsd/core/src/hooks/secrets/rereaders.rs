@@ -19,20 +19,24 @@ use super::shell::Token;
 /// denial.
 pub(super) const MAX_NESTING_DEPTH: usize = 3;
 
-/// Which limit a command passed: the scripts or started commands nested in it, or its `env -S` strings.
+/// What of a command a scan could not read: past a limit, the scripts or started commands nested in it, or its
+/// `env -S` strings; or a `$'…'` word with no value to check, one that never closes or does not decode (gsd-core
+/// v1.24.0 #5255, `ansi-c-unterminated` and `ansi-c-undecodable`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Deep {
+pub(super) enum Unread {
     Scripts,
     Splits,
+    Unterminated,
+    Undecodable,
 }
 
 thread_local! {
-    /// The limit the scan running inside `held` found passed, the first one.
-    static HELD: Cell<Option<Deep>> = const { Cell::new(None) };
+    /// What the scan running inside `held` could not read, the first one.
+    static HELD: Cell<Option<Unread>> = const { Cell::new(None) };
 }
 
-/// Holds `why`: what lies past the limit is not read, so the command is too nested unless something else denies it.
-pub(super) fn hold(why: Deep) {
+/// Holds `why`: that part is not read, so the command is denied for it unless something else denies it.
+pub(super) fn hold(why: Unread) {
     if HELD.get().is_none() {
         HELD.set(Some(why));
     }
@@ -42,13 +46,13 @@ pub(super) fn hold(why: Deep) {
 pub(super) fn too_deep(script: &str, depth: usize) -> bool {
     let past = depth > MAX_NESTING_DEPTH;
     if past && !script.trim().is_empty() {
-        hold(Deep::Scripts);
+        hold(Unread::Scripts);
     }
     past
 }
 
 /// Runs the scan `f` with nothing held, and says which limit it found passed, if any.
-pub(super) fn held<T>(f: impl FnOnce() -> T) -> (T, Option<Deep>) {
+pub(super) fn held<T>(f: impl FnOnce() -> T) -> (T, Option<Unread>) {
     let outer = HELD.replace(None);
     let out = f();
     (out, HELD.replace(outer))
@@ -133,7 +137,7 @@ pub(super) fn reruns<'a>(cmd: &Command<'a>, launches: usize) -> Vec<Rerun<'a>> {
     if launches >= MAX_NESTING_DEPTH {
         runs.retain(|run| match run {
             Rerun::Command(words) if !words.is_empty() => {
-                hold(Deep::Scripts);
+                hold(Unread::Scripts);
                 false
             }
             _ => true,

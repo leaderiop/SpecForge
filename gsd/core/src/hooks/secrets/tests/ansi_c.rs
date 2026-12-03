@@ -1,0 +1,110 @@
+//! Ported from gsd-core v1.19.0 tests/gsd-secret-read-guard.test.cjs, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
+//!
+//! gsd-core v1.24.0 #5255 and #5264 ("dollar-quoting is read as bash, zsh and dash read it"): a `$'…'` word is the
+//! value bash or zsh decodes, and dash reads its `$` as a literal; the line is scanned under each reading and then as
+//! before, and any reading's read or spawn denies. A `$'…'` word with no value to check, one that never closes or does
+//! not decode, is denied by name.
+
+use super::v1_19::bash;
+use super::*;
+
+/// What the guard says of `command`: `read <file>`, `spawn`, `unterminated`, `undecodable`, `allow`, or the reason of
+/// another denial.
+fn said(command: &str) -> String {
+    let answer = bash(command);
+    let reason = answer.reason.unwrap_or_default();
+    if answer.decision != Some(Decision::Deny) {
+        return "allow".into();
+    }
+    if let Some((_, rest)) = reason.split_once("would read '") {
+        return format!("read {}", rest.split('\'').next().unwrap_or_default());
+    }
+    if reason.contains("'--agent gsd-debugger'") {
+        "spawn".into()
+    } else if reason.contains("an unterminated $'…' word") {
+        "unterminated".into()
+    } else if reason.contains("a $'…' escape no shell decodes") {
+        "undecodable".into()
+    } else {
+        reason
+    }
+}
+
+/// The rows whose answer is not `want`, each with what the guard said.
+fn misses(rows: &[(&str, &str)]) -> Vec<String> {
+    rows.iter()
+        .filter_map(|&(command, want)| {
+            let got = said(command);
+            (got != want).then(|| format!("{command:?}: {got}, want {want}"))
+        })
+        .collect()
+}
+
+#[test]
+fn an_ansi_c_quoted_word_is_read_as_the_shell_decodes_it() {
+    let rows = [
+        // the value bash and zsh give the word
+        (r"cat $'.e\x6ev'", "read .env"),
+        (r"cat $'\056env'", "read .env"),
+        ("cat $'.env'", "read .env"),
+        (r"cat $'.e\x{6e}v'", "read .env"),
+        (r"cat $'.\u0065nv'", "read .env"),
+        (r"cat $'.env\0'x", "read .env"),
+        // zsh drops an unknown escape's backslash
+        (r"cat $'.env.\local'", "read .env.local"),
+        // bash's `\'` does not close the span, so the read after it runs
+        (r"echo $'x\'y'; cat .env", "read .env"),
+        // dash reads `$` and a plain quote, so the read after it runs
+        (r"echo $'x\'; cat .env; echo '\'", "read .env"),
+        // a run of `$` before a quote pairs as each shell pairs it
+        (r"echo $$'x\'; cat .env; echo '\'", "read .env"),
+        (r"echo $${$'\''}'; cat .env", "read .env"),
+        // inside a substitution and a shell's script
+        (r"echo $(cat $'.e\x6ev')", "read .env"),
+        (r"bash -c $'cat .e\x6ev'", "read .env"),
+        (r"cat <<$'E\x4fF'", "allow"),
+        (
+            r"cat <<$'E\x4fF'
+EOF
+cat .env",
+            "read .env",
+        ),
+        // no value to check
+        ("echo $'abc", "unterminated"),
+        (r"echo $'\ud800'", "undecodable"),
+        // a read the word does not hide still names the file
+        ("cat .env $'abc", "read .env"),
+        // benign
+        (r"echo $'hello\n'", "allow"),
+        (r"printf $'%s\n' notes.md", "allow"),
+        (r"cat $'.env.example'", "allow"),
+        (r#"echo $"hello""#, "allow"),
+        (r"echo $$'x'", "allow"),
+    ];
+    let missed = misses(&rows);
+    assert!(
+        missed.is_empty(),
+        "{} of {}: {missed:#?}",
+        missed.len(),
+        rows.len()
+    );
+}
+
+#[test]
+fn the_debugger_named_in_ansi_c_quoting_is_a_spawn() {
+    let rows = [
+        ("claude --agent $'gsd-debugger' -p x", "spawn"),
+        (r"claude --agent $'gsd-\x64ebugger' -p x", "spawn"),
+        ("claude --agent=$'gsd-debugger' -p x", "spawn"),
+        ("bash -c $'claude --agent gsd-debugger -p x'", "spawn"),
+        (r"eval $'claude --agent gsd-\x64ebugger -p x'", "spawn"),
+        ("claude --agent $'gsd-planner' -p x", "allow"),
+    ];
+    let missed = misses(&rows);
+    assert!(
+        missed.is_empty(),
+        "{} of {}: {missed:#?}",
+        missed.len(),
+        rows.len()
+    );
+}

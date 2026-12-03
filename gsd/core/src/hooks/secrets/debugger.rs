@@ -6,6 +6,7 @@
 
 use std::collections::BTreeMap;
 
+use super::ansi_c;
 use super::rereaders::{Rerun, reruns, too_deep};
 use super::scan::{Command, resolve};
 use super::shell::{Kind, Token, tokenize};
@@ -14,11 +15,17 @@ fn is_debugger(value: &str) -> bool {
     value.rsplit(':').next() == Some("gsd-debugger")
 }
 
-/// The agent name of the first `claude --agent gsd-debugger` in `command`, scanned like `find_secret_read`.
+/// The agent name of the first `claude --agent gsd-debugger` in `command`, scanned like `find_secret_read`: under each
+/// reading of its dollar-quoting, so `claude --agent $'gsd-debugger'` is a spawn (gsd-core v1.24.0 #5441).
 pub(super) fn find_debugger_spawn(command: &str, depth: usize) -> Option<String> {
     if too_deep(command, depth) {
         return None;
     }
+    ansi_c::each_shell(command, || spawn_in(command, depth))
+}
+
+/// One reading of `find_debugger_spawn`.
+fn spawn_in(command: &str, depth: usize) -> Option<String> {
     let (tokens, nested) = tokenize(command);
     for sub in &nested {
         if let Some(hit) = find_debugger_spawn(sub, depth + 1) {

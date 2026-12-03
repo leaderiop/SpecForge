@@ -227,6 +227,20 @@ fn a_here_string_piped_into_bash_is_read() {
     }
 }
 
+/// bash and zsh decode a `$'…'` word (gsd-core v1.24.0 #5255): `cat $'.e\x6ev'` runs `cat .env`, and the guard says
+/// it would read `.env`, on every host.
+#[test]
+fn an_ansi_c_spelled_env_is_denied() {
+    let (p, home) = installed();
+    for host in HOSTS {
+        let event = shell_event(&p, host, r"cat $'.e\x6ev'");
+        let run = run_hook(&p, host, "gsd.secret_read_guard", &event, &home);
+        let (denied, reason, _) = verdict(host, &run);
+        assert!(denied, "{host}: {}", run.all());
+        assert!(reason.contains("would read '.env'"), "{host}: {reason}");
+    }
+}
+
 /// A script nested past three levels is not read, so a benign one is denied as too nested (gsd-core v1.24.0 #6136),
 /// on every host.
 #[test]
