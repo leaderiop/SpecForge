@@ -15,7 +15,7 @@ use super::git::{name_only, scan_git_config};
 use super::heredoc;
 use super::names::{expand_operand_word, names_secret_operand};
 use super::params::{self, find_secret_read_with_defaults};
-use super::rereaders::{Rerun, Unread, hold, reruns, shell_args, too_deep};
+use super::rereaders::{Rerun, Unread, hold, reruns, too_deep};
 use super::shell::{Kind, Reading, Token, reading, stopped, tokenize, with_reading};
 use super::startup;
 
@@ -53,7 +53,28 @@ pub(super) struct Segments<'a> {
     heredocs: BTreeMap<usize, Vec<&'a Token>>,
 }
 
-impl Segments<'_> {
+impl<'a> Segments<'a> {
+    /// A line's tokens by segment, and the number of its last segment.
+    pub(super) fn of(tokens: &'a [Token]) -> (Self, usize) {
+        let mut segs = Segments {
+            by_seg: BTreeMap::new(),
+            sep_after: BTreeMap::new(),
+            heredocs: BTreeMap::new(),
+        };
+        let mut last = 0;
+        for t in tokens {
+            last = last.max(t.seg);
+            match t.kind {
+                Kind::Sep => {
+                    segs.sep_after.insert(t.seg, t.text.as_str());
+                }
+                Kind::Heredoc => segs.heredocs.entry(t.seg).or_default().push(t),
+                _ => segs.by_seg.entry(t.seg).or_default().push(t),
+            }
+        }
+        (segs, last)
+    }
+
     /// `(operator, previous segment)` before segment `s`: the last non-grouping separator, and the nearest earlier
     /// segment that holds a word.
     pub(super) fn preceding(&self, s: usize) -> (Option<&str>, Option<usize>) {
@@ -96,8 +117,7 @@ impl Segments<'_> {
     }
 }
 
-/// A shell given no `-c`: the script file it runs (a `<( )` rebuilt), else its input. `-s` keeps the input as the
-/// script, and the operands after it are its positional parameters (gsd-core v1.24.0 #6182).
+/// The first secret file the scripts a shell given no `-c` runs read (`feeds::shell_input_texts`).
 fn scan_shell_input(
     operands: &[&Token],
     input: Input,
@@ -105,36 +125,7 @@ fn scan_shell_input(
     segs: &Segments,
     depth: usize,
 ) -> Option<String> {
-    let args = shell_args(operands);
-    let file = args
-        .operand
-        .filter(|_| !args.stdin)
-        .map(|k| operands[k])
-        .filter(|f| !feeds::is_stdin_path(&f.text));
-    if let Some(f) = file {
-        let texts = f.procsub.as_deref().and_then(feeds::procsub_printed);
-        return texts?
-            .iter()
-            .find_map(|src| find_secret_read_with_defaults(src, depth + 1));
-    }
-    scan_input(input, s, segs, depth)
-}
-
-/// The first secret file the script fed to segment `s`'s stdin reads: its heredocs, its here-strings (and what a `<`
-/// from a process substitution prints), or the text piped into it.
-fn scan_input(input: Input, s: usize, segs: &Segments, depth: usize) -> Option<String> {
-    for h in input.heredocs {
-        if let Some(hit) = find_secret_read_with_defaults(&h.text, depth + 1) {
-            return Some(hit);
-        }
-    }
-    for hs in input.here_strings {
-        if let Some(hit) = find_secret_read_with_defaults(hs, depth + 1) {
-            return Some(hit);
-        }
-    }
-    let texts = feeds::piped_text(s, segs)?;
-    texts
+    feeds::shell_input_texts(operands, input, s, segs)
         .iter()
         .find_map(|src| find_secret_read_with_defaults(src, depth + 1))
 }
@@ -174,22 +165,7 @@ fn scan_command(command: &str, depth: usize) -> Option<String> {
             return Some(hit);
         }
     }
-    let mut segs = Segments {
-        by_seg: BTreeMap::new(),
-        sep_after: BTreeMap::new(),
-        heredocs: BTreeMap::new(),
-    };
-    let mut max_seg = 0;
-    for t in &tokens {
-        max_seg = max_seg.max(t.seg);
-        match t.kind {
-            Kind::Sep => {
-                segs.sep_after.insert(t.seg, t.text.as_str());
-            }
-            Kind::Heredoc => segs.heredocs.entry(t.seg).or_default().push(t),
-            _ => segs.by_seg.entry(t.seg).or_default().push(t),
-        }
-    }
+    let (segs, max_seg) = Segments::of(&tokens);
     for s in 0..=max_seg {
         if stopped() {
             return None;
@@ -341,20 +317,15 @@ fn judge_command(
     let base = cmd.base.as_str();
     if base == "source" || base == "." {
         for w in operands {
-            if feeds::is_stdin_path(&w.text) {
-                if let Some(hit) = scan_input(input, s, segs, depth) {
-                    return Some(hit);
-                }
-            } else if let Some(inner) = &w.procsub {
-                if let Some(texts) = feeds::procsub_printed(inner)
-                    && let Some(hit) = texts
-                        .iter()
-                        .find_map(|src| find_secret_read_with_defaults(src, depth + 1))
-                {
-                    return Some(hit);
-                }
-            } else if let Some(hit) = operand_secret(&w.text) {
-                return Some(hit);
+            let hit = if feeds::is_stdin_path(&w.text) || w.procsub.is_some() {
+                feeds::sourced_texts(w, input, s, segs)
+                    .iter()
+                    .find_map(|src| find_secret_read_with_defaults(src, depth + 1))
+            } else {
+                operand_secret(&w.text)
+            };
+            if hit.is_some() {
+                return hit;
             }
         }
         return None;

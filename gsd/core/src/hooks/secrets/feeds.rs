@@ -31,7 +31,7 @@ pub(super) struct Input<'a> {
 
 impl Input<'_> {
     /// The texts the feeds hand stdin, each on its own (the shell feeds the last), or none when nothing is fed.
-    fn texts(self) -> Option<Vec<String>> {
+    pub(super) fn texts(self) -> Option<Vec<String>> {
         let parts: Vec<String> = self
             .heredocs
             .iter()
@@ -65,6 +65,66 @@ pub(super) fn here_string_targets(tokens: &[&Token]) -> Vec<String> {
         .filter(|w| w[1].kind == Kind::Word)
         .map(|w| w[1].text.clone())
         .collect()
+}
+
+/// What a segment feeds its command on stdin as strings: its here-strings, and what a `<` (or `0<`) from a process
+/// substitution prints, each on its own.
+pub(super) fn fed_strings(tokens: &[&Token]) -> Vec<String> {
+    let mut fed = here_string_targets(tokens);
+    for w in tokens.windows(2) {
+        if w[0].kind == Kind::Op
+            && !w[0].dup
+            && matches!(w[0].text.as_str(), "<" | "0<")
+            && let Some(texts) = w[1].procsub.as_deref().and_then(procsub_printed)
+        {
+            fed.extend(texts);
+        }
+    }
+    fed
+}
+
+/// The texts segment `s`'s stdin may hold: its heredoc bodies and here-strings, and the text piped into it.
+pub(super) fn input_texts(input: Input, s: usize, segs: &Segments) -> Vec<String> {
+    let mut texts = input.texts().unwrap_or_default();
+    texts.extend(piped_text(s, segs).unwrap_or_default());
+    texts
+}
+
+/// The scripts a shell given no `-c` runs, by its operands: the script file (a `<( )` rebuilt), else its input. `-s`
+/// keeps the input as the script, and the operands after it are its positional parameters (gsd-core v1.24.0 #6182).
+/// The secret scan and the spawn check both read a shell's input from here.
+pub(super) fn shell_input_texts(
+    operands: &[&Token],
+    input: Input,
+    s: usize,
+    segs: &Segments,
+) -> Vec<String> {
+    let args = shell_args(operands);
+    let file = args
+        .operand
+        .filter(|_| !args.stdin)
+        .map(|k| operands[k])
+        .filter(|f| !is_stdin_path(&f.text));
+    match file {
+        Some(f) => f
+            .procsub
+            .as_deref()
+            .and_then(procsub_printed)
+            .unwrap_or_default(),
+        None => input_texts(input, s, segs),
+    }
+}
+
+/// The script `source` or `.` runs from `word`: what it is fed when the word names stdin, what a `<( )` prints; none
+/// for a file, which the secret scan judges as an operand.
+pub(super) fn sourced_texts(word: &Token, input: Input, s: usize, segs: &Segments) -> Vec<String> {
+    if is_stdin_path(&word.text) {
+        return input_texts(input, s, segs);
+    }
+    word.procsub
+        .as_deref()
+        .and_then(procsub_printed)
+        .unwrap_or_default()
 }
 
 /// Whether `path` names stdin: `/dev/stdin`, `/dev/fd/0`, or Linux's `/proc/self/fd/0`.

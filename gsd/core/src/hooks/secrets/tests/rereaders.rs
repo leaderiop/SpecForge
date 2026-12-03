@@ -273,3 +273,44 @@ fn a_chain_of_launchers_is_read_in_linear_work() {
         );
     }
 }
+
+/// The spawn check reads a shell's input and `source`'s as the secret scan does (a heredoc, a here-string, a pipe, a
+/// `<` or `<( )` from a process substitution), and a `${…}` default of the command word or a claude operand
+/// (`[debugger-reads-rereaders]`). The read rows still read.
+#[test]
+fn a_debugger_a_shell_reads_from_its_input_or_a_default_names_is_a_spawn() {
+    let mut rows: Vec<(&str, &str)> = [
+        "echo 'claude --agent gsd-debugger' | bash",
+        "printf 'claude --agent gsd-debugger' | sh",
+        "bash <<< 'claude --agent gsd-debugger'",
+        "bash <<E\nclaude --agent gsd-debugger\nE",
+        "cat <<E | bash\nclaude --agent gsd-debugger\nE",
+        "echo 'claude --agent gsd-debugger' | tee x | bash",
+        "bash < <(echo 'claude --agent gsd-debugger')",
+        "bash <(echo 'claude --agent gsd-debugger')",
+        "sh -s <<< 'claude --agent gsd-debugger'",
+        "source /dev/stdin <<< 'claude --agent gsd-debugger'",
+        "source <(echo 'claude --agent gsd-debugger')",
+        ". <(echo 'claude --agent gsd-debugger')",
+        "claude --agent ${x:-gsd-debugger}",
+        "claude --agent gsd-${x:-debugger}",
+        "claude ${x:---agent} gsd-debugger",
+        "claude --agent=${x:-gsd-debugger}",
+        "${x:-claude} --agent gsd-debugger",
+        "bash <<< 'claude --agent ${x:-gsd-debugger}'",
+    ]
+    .into_iter()
+    .map(|c| (c, "spawn"))
+    .collect();
+    rows.extend([
+        ("echo 'cat .env' | bash", "read .env"),
+        ("bash <<< 'cat .env'", "read .env"),
+        ("echo 'claude --agent gsd-debugger'", "allow"),
+        ("bash <<< 'echo hi'", "allow"),
+        ("claude --agent ${x:-other}", "allow"),
+        ("cat <<E | wc -l\nclaude --agent gsd-debugger\nE", "allow"),
+        ("bash script.sh <<< 'claude --agent gsd-debugger'", "allow"),
+    ]);
+    let differ = misses(&rows);
+    assert!(differ.is_empty(), "{}", differ.join("\n"));
+}

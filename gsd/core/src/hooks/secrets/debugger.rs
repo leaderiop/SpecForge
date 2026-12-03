@@ -2,7 +2,9 @@
 //!
 //! The `--agent gsd-debugger` of a `claude` CLI spawn: a debugger started in a shell runs detached and returns nothing.
 //! What a command runs again comes from `rereaders`, as for the secret scan, so a debugger an `eval`, a shell's
-//! `-c`, `watch`, xargs's sub-command or a find action starts is a spawn (`[debugger-reads-rereaders]`).
+//! `-c`, `watch`, xargs's sub-command or a find action starts is a spawn (`[debugger-reads-rereaders]`), and so is one a
+//! shell or `source` reads from its input (a heredoc, a here-string, a pipe, a process substitution: `feeds`) or one
+//! a `${…}` default of the command word or of a claude operand names (`params`), as the secret scan reads them.
 //!
 //! gsd-core v1.24.0 #6439 (`expandOperandWord`, in `names`, and `debuggerAgentInOperands`): bash expands `{a,b}` and `{a..z}` before
 //! `claude` reads its argv, so every operand is expanded into the words bash would produce before the `--agent` scan:
@@ -11,14 +13,25 @@
 //! expander's 64 alternatives, or 256 letter ranges, cannot be ruled out: upstream counts it as a launch, here it is
 //! held as too complex (`[expansion-too-complex]`).
 
-use std::collections::BTreeMap;
+use std::cell::RefCell;
 
 use super::ansi_c;
 use super::command::{Command, resolve};
+use super::feeds::{Input, command_words, fed_strings, shell_input_texts, sourced_texts};
 use super::heredoc;
 use super::names::expand_operand_word;
+use super::params;
 use super::rereaders::{Rerun, Unread, hold, reruns, too_deep};
+use super::scan::Segments;
 use super::shell::{Kind, Reading, Token, reading, tokenize, with_reading};
+
+/// What segment `s` of a line feeds its command: its input, and the line's segments, for the text piped into it.
+#[derive(Clone, Copy)]
+struct Fed<'a> {
+    input: Input<'a>,
+    s: usize,
+    segs: &'a Segments<'a>,
+}
 
 fn is_debugger(value: &str) -> bool {
     value.rsplit(':').next() == Some("gsd-debugger")
@@ -64,83 +77,126 @@ fn spawn_in(command: &str, depth: usize) -> Option<String> {
             return Some(hit);
         }
     }
-    let mut by_seg: BTreeMap<usize, Vec<&Token>> = BTreeMap::new();
-    for t in tokens
-        .iter()
-        .filter(|t| matches!(t.kind, Kind::Word | Kind::Op))
-    {
-        by_seg.entry(t.seg).or_default().push(t);
-    }
-    for seg_tokens in by_seg.values() {
-        let mut words = Vec::new();
-        let mut k = 0;
-        while k < seg_tokens.len() {
-            let t = seg_tokens[k];
-            k += 1;
-            if t.kind == Kind::Op {
-                if !t.dup && seg_tokens.get(k).is_some_and(|n| n.kind == Kind::Word) {
-                    k += 1;
-                }
-            } else {
-                words.push(t);
-            }
-        }
+    let (segs, last) = Segments::of(&tokens);
+    for s in 0..=last {
+        let seg_tokens = segs.tokens_of(s);
+        let fed = fed_strings(seg_tokens);
+        let at = Fed {
+            input: Input {
+                heredocs: segs.heredocs_of(s),
+                here_strings: &fed,
+            },
+            s,
+            segs: &segs,
+        };
+        let words = command_words(seg_tokens);
         let mut split = Vec::new();
         let Some(cmd) = resolve(&words, &mut split) else {
             continue;
         };
-        if let Some(hit) = spawn_of(&cmd, depth, 0) {
+        if let Some(hit) = spawn_of(&cmd, at, depth, 0).or_else(|| word_defaults(&cmd, at, depth)) {
             return Some(hit);
         }
     }
     None
 }
 
+/// The debugger the first spawn in any of `texts` starts.
+fn in_texts(texts: &[String], depth: usize) -> Option<String> {
+    texts.iter().find_map(|t| find_debugger_spawn(t, depth + 1))
+}
+
+/// The debugger `cmd` starts when its command word's `${…}` defaults expand (`${x:-claude} --agent gsd-debugger`), as
+/// the secret scan's `judge_word_defaults` reads them.
+fn word_defaults(cmd: &Command, at: Fed, depth: usize) -> Option<String> {
+    let hit = RefCell::new(None);
+    params::matching(&cmd.word.text, |variant| {
+        let (tokens, _) = tokenize(variant);
+        let mut words: Vec<&Token> = tokens.iter().filter(|t| t.kind == Kind::Word).collect();
+        words.extend(cmd.operands.iter().copied());
+        let found = resolve(&words, &mut Vec::new()).and_then(|c| spawn_of(&c, at, depth, 0));
+        let found_one = found.is_some();
+        *hit.borrow_mut() = found;
+        found_one
+    });
+    hit.into_inner()
+}
+
+/// Each variant of `text`'s `${…}` defaults, the fields of each (`params::matching` walks them all).
+fn defaults_of(text: &str) -> Vec<String> {
+    let all = RefCell::new(Vec::new());
+    params::matching(text, |v| {
+        all.borrow_mut().push(v.to_string());
+        false
+    });
+    all.into_inner()
+}
+
 /// The agent name of the debugger `cmd` starts, itself or through what it runs again; `launches` counts the commands
 /// that started it.
-fn spawn_of(cmd: &Command, depth: usize, launches: usize) -> Option<String> {
+fn spawn_of(cmd: &Command, at: Fed, depth: usize, launches: usize) -> Option<String> {
     for run in reruns(cmd, launches) {
         let hit = match run {
             Rerun::Script(script) => find_debugger_spawn(&script, depth + 1),
             Rerun::Command(words) => resolve(&words, &mut Vec::new())
-                .and_then(|started| spawn_of(&started, depth, launches + 1)),
-            // a shell's script file or input is the secret scan's
-            Rerun::ShellInput(_) => None,
+                .and_then(|started| spawn_of(&started, at, depth, launches + 1)),
+            Rerun::ShellInput(ops) => {
+                in_texts(&shell_input_texts(&ops, at.input, at.s, at.segs), depth)
+            }
         };
         if hit.is_some() {
             return hit;
         }
     }
+    if cmd.base == "source" || cmd.base == "." {
+        return cmd
+            .operands
+            .iter()
+            .find_map(|w| in_texts(&sourced_texts(w, at.input, at.s, at.segs), depth));
+    }
     if cmd.base != "claude" && cmd.base != "claude.exe" {
         return None;
     }
+    // each operand's readings: its brace expansion, and that of each of its `${…}` defaults (`--agent ${x:-gsd-debugger}`)
     let mut expanded = Vec::with_capacity(cmd.operands.len());
     for o in &cmd.operands {
-        let Some(words) = expand_operand_word(&o.text) else {
-            hold(Unread::Braces);
-            return None;
-        };
-        expanded.push(words);
+        let mut readings = Vec::new();
+        for text in std::iter::once(o.text.clone()).chain(defaults_of(&o.text)) {
+            let Some(words) = expand_operand_word(&text) else {
+                hold(Unread::Braces);
+                return None;
+            };
+            readings.push(words);
+        }
+        expanded.push(readings);
     }
     debugger_agent_in(&expanded)
 }
 
-/// The `--agent` value of a debugger launch among the expanded operands: the next word of the same operand's
-/// expansion when there is one (`{--agent,x}`), else any word of the next operand's (a superset: `--agent
-/// {x,gsd-debugger}` hands claude only `x` as the value).
-fn debugger_agent_in(expanded: &[Vec<String>]) -> Option<String> {
-    for (i, words) in expanded.iter().enumerate() {
-        for (j, text) in words.iter().enumerate() {
-            if text == "--agent" {
-                let candidates = match words.get(j + 1) {
-                    Some(next) => std::slice::from_ref(next),
-                    None => expanded.get(i + 1).map_or(&[][..], Vec::as_slice),
-                };
-                if let Some(hit) = candidates.iter().find(|c| is_debugger(c)) {
-                    return Some(hit.clone());
+/// The `--agent` value of a debugger launch among the operands, each read every way (`expanded[i]`): the next word of
+/// the same reading when there is one (`{--agent,x}`), else any word of any reading of the next operand (a superset:
+/// `--agent {x,gsd-debugger}` hands claude only `x` as the value).
+fn debugger_agent_in(expanded: &[Vec<Vec<String>>]) -> Option<String> {
+    for (i, readings) in expanded.iter().enumerate() {
+        for words in readings {
+            for (j, text) in words.iter().enumerate() {
+                if text == "--agent" {
+                    let next = words.get(j + 1).map(std::slice::from_ref);
+                    let hit = match next {
+                        Some(next) => next.iter().find(|c| is_debugger(c)),
+                        None => expanded
+                            .get(i + 1)
+                            .into_iter()
+                            .flatten()
+                            .flatten()
+                            .find(|c| is_debugger(c)),
+                    };
+                    if let Some(hit) = hit {
+                        return Some(hit.clone());
+                    }
+                } else if let Some(v) = text.strip_prefix("--agent=").filter(|v| is_debugger(v)) {
+                    return Some(v.to_string());
                 }
-            } else if let Some(v) = text.strip_prefix("--agent=").filter(|v| is_debugger(v)) {
-                return Some(v.to_string());
             }
         }
     }
