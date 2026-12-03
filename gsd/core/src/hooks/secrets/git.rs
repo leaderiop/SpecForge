@@ -1,8 +1,11 @@
 //! Ported from gsd-core v1.24.0 hooks/gsd-secret-read-guard.js (the git, container and copy readers of `findSecretRead`), MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
 //!
-//! What git, a container runtime and `cp`/`mv` take that is only a name: a pathspec, an `--env-file` value, a copy's
-//! target. And the command-valued `git -c` keys (`alias.x=!…`, `diff.external`), whose value is a script to scan.
+//! What git, a container runtime, `cp`/`mv` and a search command take that is only a name: a pathspec, an
+//! `--env-file` value, a copy's target, a search pattern, jq program or exclusion value (#5884). And the
+//! command-valued `git -c` keys (`alias.x=!…`, `diff.external`), whose value is a script to scan.
 
+use super::names::last_segment;
+use super::rereaders::xargs_sub;
 use super::scan::find_secret_read;
 use super::shell::Token;
 
@@ -182,7 +185,8 @@ fn is_listed_flag(text: &str, flags: &[&str]) -> bool {
             .all(|c| flags.contains(&format!("-{c}").as_str()))
 }
 
-/// The indices of the operands that are only names: a container's `--env-file` value, a git pathspec, a copy's target.
+/// The indices of the operands that are only names: a container's `--env-file` value, a git pathspec, a copy's target,
+/// a search command's pattern, program or exclusion value (also as xargs's sub-command).
 pub(super) fn name_only(base: &str, operands: &[&Token]) -> Vec<usize> {
     if CONTAINER_RUNTIMES.contains(&base) {
         let mut out = Vec::new();
@@ -201,6 +205,10 @@ pub(super) fn name_only(base: &str, operands: &[&Token]) -> Vec<usize> {
         out
     } else if base == "git" {
         git_pathspecs(operands)
+    } else if let Some(spec) = search_spec(base) {
+        search_operands(spec, operands)
+    } else if base == "xargs" {
+        xargs_search_operands(operands)
     } else if base == "cp" || base == "mv" {
         let mut positional = Vec::new();
         let mut end_of_options = false;
@@ -252,4 +260,326 @@ fn git_pathspecs(operands: &[&Token]) -> Vec<usize> {
         }
     }
     if required { pathspecs } else { Vec::new() }
+}
+
+/// A search command's option vocabulary (#5884; grep(1) GNU and BSD, rg(1), jq(1)): letters and names without a
+/// value, with one, with one that is the pattern or program (`-e`, `-f`: a pattern file stays a read), with one that
+/// is a name to skip, and the long options whose value is a name only when negated (`rg --glob '!.env'`). An option in
+/// none of them withdraws the whole carve-out: an unknown option may take a value, and a value taken for the pattern
+/// would exempt the real pattern or a file.
+struct SearchSpec {
+    no_short: &'static str,
+    value_short: &'static str,
+    pattern_short: &'static str,
+    name_short: &'static str,
+    no_long: &'static [&'static str],
+    /// Each with the number of words it takes (`jq --arg NAME VALUE` takes two).
+    value_long: &'static [(&'static str, usize)],
+    optional_long: &'static [&'static str],
+    pattern_long: &'static [&'static str],
+    name_long: &'static [&'static str],
+    negated_long: &'static [&'static str],
+    /// grep's `-NUM` context count may sit in a short cluster.
+    digits: bool,
+}
+
+const GREP: SearchSpec = SearchSpec {
+    no_short: "EFGPiyvwxcLloqsbHhnTZzaIrRUuVOpS",
+    // `-C` is not here: BSD grep takes an optional count, so `grep -C 3 .env` reads `.env` there
+    value_short: "mABdD",
+    pattern_short: "ef",
+    name_short: "",
+    no_long: &[
+        "extended-regexp",
+        "fixed-strings",
+        "basic-regexp",
+        "perl-regexp",
+        "ignore-case",
+        "no-ignore-case",
+        "invert-match",
+        "word-regexp",
+        "line-regexp",
+        "count",
+        "files-without-match",
+        "files-with-matches",
+        "only-matching",
+        "quiet",
+        "silent",
+        "no-messages",
+        "byte-offset",
+        "with-filename",
+        "no-filename",
+        "initial-tab",
+        "null",
+        "null-data",
+        "text",
+        "recursive",
+        "dereference-recursive",
+        "line-number",
+        "line-buffered",
+        "unix-byte-offsets",
+        "no-group-separator",
+        "help",
+        "version",
+        "binary",
+        "mmap",
+    ],
+    // `--include` selects the files searched, so `--include=.env` reads `.env`: its value stays a read
+    value_long: &[
+        ("max-count", 1),
+        ("after-context", 1),
+        ("before-context", 1),
+        ("devices", 1),
+        ("directories", 1),
+        ("binary-files", 1),
+        ("label", 1),
+        ("group-separator", 1),
+        ("exclude-from", 1),
+        ("include-dir", 1),
+        ("include", 1),
+    ],
+    optional_long: &["color", "colour"],
+    pattern_long: &["regexp", "file"],
+    name_long: &["exclude", "exclude-dir"],
+    negated_long: &[],
+    digits: true,
+};
+
+const RG: SearchSpec = SearchSpec {
+    no_short: "iSsnNlcowxvuUFHIPzabqp0.",
+    value_short: "mABCjMrtTEd",
+    pattern_short: "ef",
+    // `-g` selects files unless its glob starts with `!`
+    name_short: "g",
+    no_long: &[
+        "ignore-case",
+        "case-sensitive",
+        "smart-case",
+        "line-number",
+        "no-line-number",
+        "files-with-matches",
+        "files-without-match",
+        "count",
+        "only-matching",
+        "word-regexp",
+        "line-regexp",
+        "invert-match",
+        "fixed-strings",
+        "hidden",
+        "no-ignore",
+        "unrestricted",
+        "text",
+        "binary",
+        "multiline",
+        "heading",
+        "no-heading",
+        "with-filename",
+        "no-filename",
+        "column",
+        "json",
+        "no-messages",
+        "quiet",
+        "stats",
+        "vimgrep",
+        "null",
+        "follow",
+        "pcre2",
+        "pretty",
+        "trim",
+        "help",
+        "version",
+        "no-config",
+    ],
+    value_long: &[
+        ("max-count", 1),
+        ("after-context", 1),
+        ("before-context", 1),
+        ("context", 1),
+        ("threads", 1),
+        ("max-columns", 1),
+        ("replace", 1),
+        ("type", 1),
+        ("type-not", 1),
+        ("encoding", 1),
+        ("max-depth", 1),
+        ("sort", 1),
+        ("sortr", 1),
+        ("colors", 1),
+        ("path-separator", 1),
+        ("ignore-file", 1),
+        ("pre", 1),
+    ],
+    optional_long: &["color"],
+    pattern_long: &["regexp", "file"],
+    name_long: &[],
+    negated_long: &["glob", "iglob"],
+    digits: false,
+};
+
+const JQ: SearchSpec = SearchSpec {
+    no_short: "nrjascCMSeRhV",
+    value_short: "L",
+    pattern_short: "f",
+    name_short: "",
+    no_long: &[
+        "null-input",
+        "raw-input",
+        "slurp",
+        "compact-output",
+        "raw-output",
+        "join-output",
+        "ascii-output",
+        "color-output",
+        "monochrome-output",
+        "sort-keys",
+        "tab",
+        "exit-status",
+        "seq",
+        "stream",
+        "stream-errors",
+        "unbuffered",
+        "binary",
+        "args",
+        "jsonargs",
+        "help",
+        "version",
+        "raw-output0",
+    ],
+    // `--slurpfile` and `--rawfile` read the file their second word names, which stays a read
+    value_long: &[
+        ("indent", 1),
+        ("library-path", 1),
+        ("arg", 2),
+        ("argjson", 2),
+        ("slurpfile", 2),
+        ("rawfile", 2),
+    ],
+    optional_long: &[],
+    pattern_long: &["from-file"],
+    name_long: &[],
+    negated_long: &[],
+    digits: false,
+};
+
+fn search_spec(base: &str) -> Option<&'static SearchSpec> {
+    match base {
+        "grep" | "egrep" | "fgrep" => Some(&GREP),
+        "rg" => Some(&RG),
+        "jq" => Some(&JQ),
+        _ => None,
+    }
+}
+
+/// The operands of a search command that are its pattern or program (the first positional when no option supplied
+/// one) or an exclusion value; none when an option is outside `spec` or runs off the end of the words.
+fn search_operands(spec: &SearchSpec, operands: &[&Token]) -> Vec<usize> {
+    let mut exempt = Vec::new();
+    let mut pattern_supplied = false;
+    let mut first_positional = None;
+    let mut end_of_options = false;
+    let mut k = 0;
+    while k < operands.len() {
+        let t = operands[k].text.as_str();
+        if end_of_options || !t.starts_with('-') || t == "-" {
+            first_positional.get_or_insert(k);
+        } else if t == "--" {
+            end_of_options = true;
+        } else if let Some(long) = t.strip_prefix("--") {
+            let (name, value) = long
+                .split_once('=')
+                .map_or((long, None), |(n, v)| (n, Some(v)));
+            if spec.name_long.contains(&name) {
+                exempt.push(k);
+                if value.is_none() {
+                    k += 1;
+                    if k >= operands.len() {
+                        return Vec::new();
+                    }
+                    exempt.push(k);
+                }
+            } else if spec.negated_long.contains(&name) {
+                if let Some(v) = value {
+                    if v.starts_with('!') {
+                        exempt.push(k);
+                    }
+                } else {
+                    k += 1;
+                    if k >= operands.len() {
+                        return Vec::new();
+                    }
+                    if operands[k].text.starts_with('!') {
+                        exempt.push(k);
+                    }
+                }
+            } else if spec.pattern_long.contains(&name) {
+                pattern_supplied = true;
+                k += usize::from(value.is_none());
+            } else if let Some((_, words)) = spec.value_long.iter().find(|(o, _)| *o == name) {
+                if value.is_none() {
+                    k += words;
+                }
+            } else if !(spec.optional_long.contains(&name)
+                || (value.is_none() && spec.no_long.contains(&name)))
+            {
+                return Vec::new();
+            }
+        } else {
+            for (i, ch) in t.char_indices().skip(1) {
+                if spec.no_short.contains(ch) || (spec.digits && ch.is_ascii_digit()) {
+                    continue;
+                }
+                if !(spec.value_short.contains(ch)
+                    || spec.pattern_short.contains(ch)
+                    || spec.name_short.contains(ch))
+                {
+                    return Vec::new();
+                }
+                pattern_supplied |= spec.pattern_short.contains(ch);
+                let rest = &t[i + ch.len_utf8()..];
+                if spec.name_short.contains(ch) {
+                    if !rest.is_empty() {
+                        if rest.starts_with('!') {
+                            exempt.push(k);
+                        }
+                    } else {
+                        k += 1;
+                        if k >= operands.len() {
+                            return Vec::new();
+                        }
+                        if operands[k].text.starts_with('!') {
+                            exempt.push(k);
+                        }
+                    }
+                } else if rest.is_empty() {
+                    k += 1;
+                }
+                break;
+            }
+        }
+        // an option ran off the end of the words
+        if k >= operands.len() {
+            return Vec::new();
+        }
+        k += 1;
+    }
+    if !pattern_supplied && let Some(first) = first_positional {
+        exempt.push(first);
+    }
+    exempt
+}
+
+/// The search carve-out of xargs's sub-command, at xargs's own operand indices. Only a search command: the words xargs
+/// appends from its input follow the sub-command's own, so they never turn the pattern into a file, whereas
+/// `xargs cp src .env` would make `.env` a source.
+fn xargs_search_operands(operands: &[&Token]) -> Vec<usize> {
+    let Some(sub) = xargs_sub(operands).0 else {
+        return Vec::new();
+    };
+    let Some(spec) = search_spec(&last_segment(&operands[sub].text).to_lowercase()) else {
+        return Vec::new();
+    };
+    search_operands(spec, &operands[sub + 1..])
+        .into_iter()
+        .map(|k| k + sub + 1)
+        .collect()
 }

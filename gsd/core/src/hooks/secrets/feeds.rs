@@ -14,7 +14,7 @@
 //! field or an httpie item names after an `@` is opened and sent; the keyword before it (`skipShellKeywords`) is
 //! stepped over by `scan::resolve`, for every command.
 
-use super::names::{last_segment, names_secret};
+use super::names::{last_segment, names_secret_operand};
 use super::params;
 use super::rereaders::{SHELL_INTERPRETERS, is_dash_c, xargs_sub};
 use super::scan::{
@@ -281,7 +281,7 @@ pub(super) fn xargs_input(
 
 /// Whether `path`, or a variant of its `${…}` defaults (upstream's `namesSecretVariant`, #6132), names a secret file.
 fn names_secret_variant(path: &str) -> bool {
-    names_secret(path) || params::matching(path, names_secret).is_some()
+    names_secret_operand(path) || params::matching(path, names_secret_operand).is_some()
 }
 
 /// gh api's short options that take a value: in a cluster the rest of the word is that option's value.

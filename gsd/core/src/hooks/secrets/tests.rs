@@ -21,6 +21,7 @@ mod feeds;
 mod nesting;
 mod replays;
 mod rereaders;
+mod search;
 mod v1_24;
 mod wrappers;
 

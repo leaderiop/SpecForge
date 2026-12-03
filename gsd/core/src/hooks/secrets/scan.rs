@@ -21,7 +21,7 @@ use super::env_split;
 use super::feeds::{self, Input};
 use super::git::{name_only, scan_git_config};
 use super::heredoc;
-use super::names::{last_segment, names_secret};
+use super::names::{last_segment, names_secret_operand};
 use super::params::{self, find_secret_read_with_defaults};
 use super::rereaders::{MAX_NESTING_DEPTH, Rerun, Unread, hold, reruns, too_deep};
 use super::shell::{Kind, Reading, Token, stopped, tokenize, with_reading};
@@ -372,24 +372,24 @@ pub(super) fn resolve<'a>(words: &[&'a Token], split: &'a mut Vec<Token>) -> Opt
 pub(super) fn operand_names_secret(text: &str) -> bool {
     let v = text.strip_prefix('@').unwrap_or(text);
     if v.starts_with("--") {
-        return names_secret(v.split_once('=').map_or(v, |(_, value)| value));
+        return names_secret_operand(v.split_once('=').map_or(v, |(_, value)| value));
     }
     let mut cs = v.chars();
     let (Some('-'), Some(second), Some(_)) = (cs.next(), cs.next(), cs.next()) else {
-        return names_secret(v);
+        return names_secret_operand(v);
     };
     if second == '-' {
-        return names_secret(v);
+        return names_secret_operand(v);
     }
-    if names_secret(&v[1 + second.len_utf8()..]) {
+    if names_secret_operand(&v[1 + second.len_utf8()..]) {
         return true;
     }
     // An ASCII run, so `end` is a char boundary.
     let end = 1 + v[1..].bytes().take_while(u8::is_ascii_alphanumeric).count();
-    if end > 2 && names_secret(&v[end..]) {
+    if end > 2 && names_secret_operand(&v[end..]) {
         return true;
     }
-    v.as_bytes().get(end) == Some(&b'=') && names_secret(&v[end + 1..])
+    v.as_bytes().get(end) == Some(&b'=') && names_secret_operand(&v[end + 1..])
 }
 
 /// The segments of a line, for the scans that look at the command before a pipe.
@@ -548,10 +548,10 @@ fn scan_command(command: &str, depth: usize) -> Option<String> {
                 k += 1;
                 if t.text.ends_with("<<<") {
                     here_strings.push(target.text.clone());
-                } else if t.read && names_secret(&target.text) {
+                } else if t.read && names_secret_operand(&target.text) {
                     return Some(target.text.clone());
                 } else if t.read
-                    && let Some(hit) = params::matching(&target.text, names_secret)
+                    && let Some(hit) = params::matching(&target.text, names_secret_operand)
                 {
                     return Some(hit);
                 }

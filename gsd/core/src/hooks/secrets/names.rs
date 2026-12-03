@@ -20,8 +20,14 @@ const GLOB_PROBES: [&str; 10] = [
 
 /// The last path segment, trailing slashes dropped.
 pub(super) fn last_segment(tok: &str) -> &str {
-    let s = tok.trim_end_matches(['/', '\\']);
-    s.rsplit(['/', '\\']).next().unwrap_or(s)
+    segment(tok, true)
+}
+
+/// The last segment, `\` a separator only when `backslash_separates`.
+fn segment(tok: &str, backslash_separates: bool) -> &str {
+    let sep = |c: char| c == '/' || (backslash_separates && c == '\\');
+    let s = tok.trim_end_matches(sep);
+    s.rsplit(sep).next().unwrap_or(s)
 }
 
 /// The text after the last dot, or the whole name when there is none.
@@ -45,18 +51,47 @@ fn is_secret_basename(name: &str) -> bool {
     })
 }
 
-/// Whether `tok` names a secret file, alone or as `ref:path`.
+/// Whether `tok` names a secret file, alone or as `ref:path`, `\` a path separator (a Read path, a Grep glob).
 pub(super) fn names_secret(tok: &str) -> bool {
+    names_secret_by(tok, true)
+}
+
+fn names_secret_by(tok: &str, backslash_separates: bool) -> bool {
     if tok.is_empty() {
         return false;
     }
     let lower = tok.to_lowercase();
-    if is_secret_basename(last_segment(&lower)) {
+    if is_secret_basename(segment(&lower, backslash_separates)) {
         return true;
     }
     lower
         .rfind(':')
-        .is_some_and(|colon| is_secret_basename(last_segment(&lower[colon + 1..])))
+        .is_some_and(|colon| is_secret_basename(segment(&lower[colon + 1..], backslash_separates)))
+}
+
+/// A drive (`C:\`) or UNC (`\\host`) prefix: a Windows path, whose `\` always separates.
+fn windows_shaped(word: &str) -> bool {
+    let b = word.as_bytes();
+    word.starts_with("\\\\")
+        || (b.len() > 2 && b[0].is_ascii_alphabetic() && b[1] == b':' && b[2] == b'\\')
+}
+
+/// Whether a `\` in this whitespace-free word separates path segments (#5883): yes in a Windows path, and in any word
+/// that cannot be a regex. `|`, `*` and `?` occur in a regex and in no Windows file name, so in a word holding one the
+/// `\` is a regex escape (`'x|\.env'`); a bare `\.env` or `config(1)\.env` stays a path.
+fn backslash_separates(word: &str) -> bool {
+    windows_shaped(word) || !word.contains(['|', '*', '?'])
+}
+
+/// Whether a word of a shell command names a secret file (upstream's `namesSecretOperand`): a word with whitespace may
+/// be a whole command handed to another interpreter (`powershell -c "type .\.env"`), so each of its pieces that holds
+/// a `\` is judged on its own too.
+pub(super) fn names_secret_operand(tok: &str) -> bool {
+    let named = |w: &str| names_secret_by(w, backslash_separates(w));
+    if !tok.contains(char::is_whitespace) {
+        return named(tok);
+    }
+    named(tok) || tok.split_whitespace().any(|w| w.contains('\\') && named(w))
 }
 
 /// `glob` with its braces expanded; none when there are more than 64 alternatives.

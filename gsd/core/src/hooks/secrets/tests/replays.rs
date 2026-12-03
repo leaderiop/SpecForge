@@ -3,8 +3,8 @@
 //! The three secret-read suites v1.24.0 adds. The regex-escape (#5883) and search-operands (#5884) suites are replayed
 //! from their recordings (`parity/upstream/v1.24.0/hook-cases/`, recorded by `gsd/parity/record-hook-cases.cjs`) and
 //! judged as the main suite's calls are; the exemptions suite (#4432) tests a library that is inert here (ACCEPTANCE.md,
-//! `[secret-read-exempt-inert]`), so it has no recording and is accounted with no guard call. Each waits in
-//! `PENDING_RESYNC` until its cases are ported or skipped with a reason.
+//! `[secret-read-exempt-inert]`), so it has no recording and is accounted with no guard call; it waits in
+//! `PENDING_RESYNC` until its cases are skipped with a reason.
 
 use super::*;
 
@@ -39,19 +39,12 @@ fn gated(path: &str, check: impl FnOnce()) {
 
 #[test]
 fn secret_read_guard_matches_the_regex_escape_cases() {
-    gated("tests/gsd-secret-read-guard-regex-escape.test.cjs", || {
-        replayed(REGEX_ESCAPE, REGEX_ESCAPE_RECORDING);
-    });
+    replayed(REGEX_ESCAPE, REGEX_ESCAPE_RECORDING);
 }
 
 #[test]
 fn secret_read_guard_matches_the_search_operand_cases() {
-    gated(
-        "tests/gsd-secret-read-guard-search-operands.test.cjs",
-        || {
-            replayed(SEARCH_OPERANDS, SEARCH_OPERANDS_RECORDING);
-        },
-    );
+    replayed(SEARCH_OPERANDS, SEARCH_OPERANDS_RECORDING);
 }
 
 #[test]

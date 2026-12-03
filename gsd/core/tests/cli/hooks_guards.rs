@@ -375,6 +375,25 @@ fn secret_read_guard_judges_a_grep_by_path_and_glob() {
     );
 }
 
+/// A jq program is code, not a file jq opens (gsd-core v1.24.0 #5884): `jq '.env' package.json` is allowed on every
+/// host, and `jq . .env`, which opens `.env`, is still denied.
+#[test]
+fn a_jq_program_naming_env_is_allowed() {
+    let (p, home) = installed();
+    for host in HOSTS {
+        let run = |command: &str| {
+            let event = shell_event(&p, host, command);
+            run_hook(&p, host, "gsd.secret_read_guard", &event, &home)
+        };
+        let program = run("jq '.env' package.json");
+        assert!(!verdict(host, &program).0, "{host}: {}", program.all());
+        let file = run("jq . .env");
+        let (denied, reason, _) = verdict(host, &file);
+        assert!(denied, "{host}: {}", file.all());
+        assert!(reason.contains("would read '.env'"), "{host}: {reason}");
+    }
+}
+
 /// Each of the three guards on each host, once, as the install wired it: exit 0 and the host's answer shape.
 #[test]
 fn every_guard_answers_on_every_host() {

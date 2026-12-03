@@ -9,8 +9,10 @@
 //! #5046 (bundled short flags) and #5513 (heredoc readings), and gsd-core v1.24.0's #5852 (sudo and doas values),
 //! #6114 and #6433 (what find, xargs and watch run: `rereaders`), #6182 (what cat and tee print into a shell, and
 //! the names fed to xargs: `feeds`), #5825 (the `@file` fields of gh and httpie: `feeds`), #6136 (a script nested
-//! past three levels is denied: `rereaders`) and #5514 (the command an `env -S` string splits into: `env_split`) and #5255 (a `$'…'` word read as bash,
-//! zsh and dash read it: `ansi_c`; zsh's arithmetic, where a quote is not one: `zsh_math`).
+//! past three levels is denied: `rereaders`) and #5514 (the command an `env -S` string splits into: `env_split`), #5255 (a `$'…'` word read as bash,
+//! zsh and dash read it: `ansi_c`; zsh's arithmetic, where a quote is not one: `zsh_math`), #5883 (a `\` in a word only a
+//! regex can be is an escape, not a path separator: `names`) and #5884 (a search pattern, jq program or exclusion
+//! value is a name: `git`).
 
 mod ansi_c;
 mod debugger;
