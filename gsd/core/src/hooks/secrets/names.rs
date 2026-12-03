@@ -322,6 +322,8 @@ fn pieces(alt: &str) -> Option<Vec<Piece>> {
     let mut i = 0;
     while i < cs.len() {
         match cs[i] {
+            // a run of `*` matches what one does
+            '*' if matches!(out.last(), Some(Piece::Star)) => {}
             '*' => out.push(Piece::Star),
             '?' => out.push(Piece::Any),
             '[' => match cs[i + 1..].iter().position(|&c| c == ']') {
@@ -357,25 +359,34 @@ fn pieces(alt: &str) -> Option<Vec<Piece>> {
     Some(out)
 }
 
+/// Whether the pieces match all of `s`, no piece crossing a `/`: one pass per piece from the last, each position's
+/// answer kept, so a run of `*` costs its length times the name's, not a path per split. A glob of more
+/// single-character pieces than `s` has characters matches nothing.
 fn matches(ps: &[Piece], s: &[char]) -> bool {
-    match ps.split_first() {
-        None => s.is_empty(),
-        Some((Piece::Star, rest)) => (0..=s.len())
-            .take_while(|&n| s[..n].iter().all(|&c| c != '/'))
-            .any(|n| matches(rest, &s[n..])),
-        Some((p, rest)) => s.split_first().is_some_and(|(&c, tail)| {
-            c != '/'
-                && match p {
-                    Piece::Any => true,
-                    Piece::Lit(l) => *l == c,
-                    Piece::Class(neg, ranges) => {
-                        ranges.iter().any(|&(a, b)| a <= c && c <= b) != *neg
-                    }
-                    Piece::Star => false,
-                }
-                && matches(rest, tail)
-        }),
+    if ps.iter().filter(|p| !matches!(p, Piece::Star)).count() > s.len() {
+        return false;
     }
+    let n = s.len();
+    // `after[j]`: the pieces after this one match `s[j..]`
+    let mut after = vec![false; n + 1];
+    after[n] = true;
+    for p in ps.iter().rev() {
+        let mut here = vec![false; n + 1];
+        for j in (0..=n).rev() {
+            let c = s.get(j).copied().filter(|&c| c != '/');
+            here[j] = match p {
+                Piece::Star => after[j] || (c.is_some() && here[j + 1]),
+                Piece::Any => c.is_some() && after[j + 1],
+                Piece::Lit(l) => c == Some(*l) && after[j + 1],
+                Piece::Class(neg, ranges) => {
+                    c.is_some_and(|c| ranges.iter().any(|&(a, b)| a <= c && c <= b) != *neg)
+                        && after[j + 1]
+                }
+            };
+        }
+        after = here;
+    }
+    after[0]
 }
 
 fn alt_selects_secret(alt: &str) -> bool {

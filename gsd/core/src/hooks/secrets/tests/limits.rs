@@ -340,6 +340,39 @@ fn a_grep_glob_of_fifty_thousand_braces_is_too_complex() {
     );
 }
 
+/// A Grep glob of many `*` after a class is matched in one pass over each probe name: `[.]` and 30 `*` before a `z`
+/// took 2^30 paths per probe (5 s at 10 stars), and is now judged at once, as a mebibyte of them is.
+#[test]
+fn a_grep_glob_of_many_stars_is_matched_in_linear_time() {
+    let judged = |glob: &str| {
+        let facts = corpus::claude_facts(&serde_json::json!({
+            "tool_name": "Grep",
+            "tool_input": { "pattern": "KEY", "glob": glob },
+        }))
+        .expect("a Grep event");
+        let started = std::time::Instant::now();
+        let denied = secret_read_guard(&facts).decision == Some(Decision::Deny);
+        (denied, started.elapsed())
+    };
+    for stars in [30, 1 << 20] {
+        let star = "*".repeat(stars);
+        for (glob, deny) in [
+            (format!("[.]{star}z"), false),
+            (format!("[.]{star}v"), true),
+            (format!("?{star}?{star}s"), true),
+        ] {
+            let (denied, took) = judged(&glob);
+            assert_eq!(
+                denied,
+                deny,
+                "{stars} stars: {}",
+                &glob[..glob.len().min(12)]
+            );
+            assert!(took.as_secs() < 2, "{stars} stars took {took:?}");
+        }
+    }
+}
+
 /// `a case-block script a shell reads from a heredoc is denied between 30,000 and 40,000 characters`, and the lower
 /// reach of `the same kind of script inside $( )`: the scripts the hook comment and the user guide say are read.
 #[test]
