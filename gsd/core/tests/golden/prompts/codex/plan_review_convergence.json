@@ -61,7 +61,7 @@
     "operator's explicit flag overrides this gate for that run. Standalone invocation carries no such",
     "flag and remains gated by the config below."
   ],
-  "bytes": 76091,
+  "bytes": 76032,
   "end": [
     "- `## Self-Check: FAILED` (summary self-check)",
     "",
@@ -186,7 +186,7 @@
     "",
     "Generic-agent workaround (multi_agent_v1 schema — NO agent_type field):"
   ],
-  "lines": 1235,
+  "lines": 1234,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
@@ -195,7 +195,7 @@
       "upstream": "gsd-core",
       "version": "v1.19.0"
     },
-    "digest": "sha256:3b0e1a77a747629c7e193792229e9bc86414dfdd26643a6418f2dd0df94f5dd7",
+    "digest": "sha256:f75fc9f95b137e6f2c7cbbb7cc1d5c1b4a4d81d9f5f4f35456f9ccee3a2c60ea",
     "prompt": "@gsd/core@VERSION:plan_review_convergence",
     "steps": [
       {
@@ -211,5 +211,5 @@
     ],
     "subject": "v1.0/02"
   },
-  "sha256": "3b0e1a77a747629c7e193792229e9bc86414dfdd26643a6418f2dd0df94f5dd7"
+  "sha256": "f75fc9f95b137e6f2c7cbbb7cc1d5c1b4a4d81d9f5f4f35456f9ccee3a2c60ea"
 }

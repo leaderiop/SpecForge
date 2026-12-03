@@ -61,7 +61,7 @@
     "",
     "In the shell blocks above, `$MILESTONE` is `v1.0` and `$PROJECT` is `taskboard`."
   ],
-  "bytes": 12244,
+  "bytes": 12185,
   "end": [
     "",
     "3. **Present the list to the user** via conversational prompting:",
@@ -186,7 +186,7 @@
     "<name> <value>`.",
     ""
   ],
-  "lines": 259,
+  "lines": 258,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
@@ -195,7 +195,7 @@
       "upstream": "gsd-core",
       "version": "v1.19.0"
     },
-    "digest": "sha256:4345c4c1beabf58d10e9349b82de582f486e20842a50a61b56fae03a67f7bab4",
+    "digest": "sha256:fb7f00638a2f7423ee25b0559e360ce954e5a450a038bdc087943321173580ff",
     "prompt": "@gsd/core@VERSION:review_backlog",
     "steps": [
       {
@@ -207,5 +207,5 @@
       }
     ]
   },
-  "sha256": "4345c4c1beabf58d10e9349b82de582f486e20842a50a61b56fae03a67f7bab4"
+  "sha256": "fb7f00638a2f7423ee25b0559e360ce954e5a450a038bdc087943321173580ff"
 }

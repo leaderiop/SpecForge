@@ -47,7 +47,7 @@
     "| `/gsd-review` | prompt `specforge.gsd.review` (served by @gsd/core) |",
     "| `/gsd-ui-phase` | not served on this project |"
   ],
-  "bytes": 11578,
+  "bytes": 11519,
   "end": [
     "Route to the appropriate quality / review skill based on the user's intent.",
     "`gsd-code-review-fix` was absorbed by `/gsd-code-review --fix` in #2790.",
@@ -172,7 +172,7 @@
     "<name> <value>`.",
     ""
   ],
-  "lines": 245,
+  "lines": 244,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
@@ -181,8 +181,8 @@
       "upstream": "gsd-core",
       "version": "v1.19.0"
     },
-    "digest": "sha256:3287e40a7ca6290718ca15f72c8e825f97654120459d728f9c692544f88f21cd",
+    "digest": "sha256:6b8c65a7c5d8d4b09ec2b8736307043c0cf03048045548449a9d87f84663cc49",
     "prompt": "@gsd/core@VERSION:ns_review"
   },
-  "sha256": "3287e40a7ca6290718ca15f72c8e825f97654120459d728f9c692544f88f21cd"
+  "sha256": "6b8c65a7c5d8d4b09ec2b8736307043c0cf03048045548449a9d87f84663cc49"
 }

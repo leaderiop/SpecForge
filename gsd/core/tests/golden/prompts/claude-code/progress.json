@@ -61,7 +61,7 @@
     "DISCUSS_MODE=\"discuss\"   # workflow.discuss_mode (the settings)",
     "```"
   ],
-  "bytes": 69900,
+  "bytes": 69841,
   "end": [
     "| 3     | ○      | 0/2   | 0%       |",
     "```",
@@ -172,7 +172,6 @@
     "  \"audit.enabled\": false,",
     "  \"claude_orchestration.enabled\": false,",
     "  \"claude_orchestration.execution_backend\": \"auto\",",
-    "  \"claude_orchestration.min_agent_sdk_version\": \"0.3.149\",",
     "  \"context_window\": 200000,",
     "  \"effort.default\": \"high\",",
     "  \"executor.stall_detect_interval_minutes\": 5,",
@@ -184,9 +183,10 @@
     "  \"external_job.submit_timeout_ms\": 30000,",
     "  \"fast_mode.enabled\": false,",
     "  \"features.global_learnings\": false,",
-    "  \"features.thinking_partner\": false,"
+    "  \"features.thinking_partner\": false,",
+    "  \"gates.confirm_milestone_scope\": true,"
   ],
-  "lines": 1647,
+  "lines": 1646,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
@@ -195,7 +195,7 @@
       "upstream": "gsd-core",
       "version": "v1.19.0"
     },
-    "digest": "sha256:8e739c2f0ddb880e85eedfcc6f2d7a76b50aae94ceea180b8542cdbb27ef8cde",
+    "digest": "sha256:63477a2ad4d76a13514283e3135f5c6c4f5d9bba129896dbe853494275ff70d6",
     "prompt": "@gsd/core@VERSION:progress",
     "steps": [
       {
@@ -207,5 +207,5 @@
       }
     ]
   },
-  "sha256": "8e739c2f0ddb880e85eedfcc6f2d7a76b50aae94ceea180b8542cdbb27ef8cde"
+  "sha256": "63477a2ad4d76a13514283e3135f5c6c4f5d9bba129896dbe853494275ff70d6"
 }

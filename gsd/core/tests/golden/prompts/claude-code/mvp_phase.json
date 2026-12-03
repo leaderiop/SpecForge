@@ -61,7 +61,7 @@
     "PHASE_GOAL=$(specforge query \"$PHASE_ID\" --depth 0 --pick '.nodes[0].fields.goal' 2>/dev/null)",
     "PHASE_MODE=$(specforge query \"$PHASE_ID\" --depth 0 --pick '.nodes[0].fields.mode' 2>/dev/null)"
   ],
-  "bytes": 26275,
+  "bytes": 26216,
   "end": [
     "1. The `**Goal:**` line stays on a single line (no line breaks inside the story). If the story is longer than ~120 chars, it should be split into multiple phases via SPIDR (see `spidr-splitting.md`).",
     "2. The `**Mode:** mvp` line is added immediately below `**Goal:**`. If `**Mode:**` already exists, it is replaced (not duplicated).",
@@ -172,7 +172,6 @@
     "  \"audit.enabled\": false,",
     "  \"claude_orchestration.enabled\": false,",
     "  \"claude_orchestration.execution_backend\": \"auto\",",
-    "  \"claude_orchestration.min_agent_sdk_version\": \"0.3.149\",",
     "  \"context_window\": 200000,",
     "  \"effort.default\": \"high\",",
     "  \"executor.stall_detect_interval_minutes\": 5,",
@@ -184,9 +183,10 @@
     "  \"external_job.submit_timeout_ms\": 30000,",
     "  \"fast_mode.enabled\": false,",
     "  \"features.global_learnings\": false,",
-    "  \"features.thinking_partner\": false,"
+    "  \"features.thinking_partner\": false,",
+    "  \"gates.confirm_milestone_scope\": true,"
   ],
-  "lines": 572,
+  "lines": 571,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
@@ -195,7 +195,7 @@
       "upstream": "gsd-core",
       "version": "v1.19.0"
     },
-    "digest": "sha256:35fff33cb43487065bc17575889b64fc683df1ccd0d5e5b2a9b00287d07deff5",
+    "digest": "sha256:1255930916933911d169b93eb31826d885eff8f4bcec864b7e4358430a08c665",
     "prompt": "@gsd/core@VERSION:mvp_phase",
     "steps": [
       {
@@ -206,5 +206,5 @@
     ],
     "subject": "v1.0/02"
   },
-  "sha256": "35fff33cb43487065bc17575889b64fc683df1ccd0d5e5b2a9b00287d07deff5"
+  "sha256": "1255930916933911d169b93eb31826d885eff8f4bcec864b7e4358430a08c665"
 }

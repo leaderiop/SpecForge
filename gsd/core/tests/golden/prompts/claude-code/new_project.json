@@ -61,7 +61,7 @@
     "```bash",
     ""
   ],
-  "bytes": 75964,
+  "bytes": 75905,
   "end": [
     "TIER=\"{v1, v2 or out_of_scope}\"",
     "IFS= read -rd '' REASON <<'TEXT' || true; REASON=${REASON%$'\\n'}",
@@ -172,7 +172,6 @@
     "  \"audit.enabled\": false,",
     "  \"claude_orchestration.enabled\": false,",
     "  \"claude_orchestration.execution_backend\": \"auto\",",
-    "  \"claude_orchestration.min_agent_sdk_version\": \"0.3.149\",",
     "  \"context_window\": 200000,",
     "  \"effort.default\": \"high\",",
     "  \"executor.stall_detect_interval_minutes\": 5,",
@@ -184,9 +183,10 @@
     "  \"external_job.submit_timeout_ms\": 30000,",
     "  \"fast_mode.enabled\": false,",
     "  \"features.global_learnings\": false,",
-    "  \"features.thinking_partner\": false,"
+    "  \"features.thinking_partner\": false,",
+    "  \"gates.confirm_milestone_scope\": true,"
   ],
-  "lines": 1851,
+  "lines": 1850,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
@@ -195,7 +195,7 @@
       "upstream": "gsd-core",
       "version": "v1.19.0"
     },
-    "digest": "sha256:5b59cac6d2b9fd95e7c63940197706ccf2ed769f4e22ceabf9bdfd9ccc89e15d",
+    "digest": "sha256:29b013acf9a91913b86601c6716e090858fa252d348f3e3081b59595faa442d3",
     "prompt": "@gsd/core@VERSION:new_project",
     "steps": [
       {
@@ -227,5 +227,5 @@
       }
     ]
   },
-  "sha256": "5b59cac6d2b9fd95e7c63940197706ccf2ed769f4e22ceabf9bdfd9ccc89e15d"
+  "sha256": "29b013acf9a91913b86601c6716e090858fa252d348f3e3081b59595faa442d3"
 }

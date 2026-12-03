@@ -61,7 +61,7 @@
     "| `/gsd-surface` | command `specforge gsd surface` (served by @gsd/core) |",
     "| `/gsd-help` | command `specforge gsd help` (served by @gsd/core) |"
   ],
-  "bytes": 12541,
+  "bytes": 12482,
   "end": [
     "| Process inbox items | gsd-inbox |",
     "| Create a clean PR branch | gsd-pr-branch |",
@@ -186,7 +186,7 @@
     "<name> <value>`.",
     ""
   ],
-  "lines": 259,
+  "lines": 258,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
@@ -195,8 +195,8 @@
       "upstream": "gsd-core",
       "version": "v1.19.0"
     },
-    "digest": "sha256:31b638fb9ec273069b7a88e77c5fa1cc24dae89aaba216ec411757c4162afe20",
+    "digest": "sha256:f509bc2923053179e74cf0b3b550861b1f7552a77c7df81e7c8d9c9ff1a68a97",
     "prompt": "@gsd/core@VERSION:ns_manage"
   },
-  "sha256": "31b638fb9ec273069b7a88e77c5fa1cc24dae89aaba216ec411757c4162afe20"
+  "sha256": "f509bc2923053179e74cf0b3b550861b1f7552a77c7df81e7c8d9c9ff1a68a97"
 }

@@ -61,7 +61,7 @@
     "</step>",
     ""
   ],
-  "bytes": 29367,
+  "bytes": 29308,
   "end": [
     "",
     "</process>",
@@ -186,7 +186,7 @@
     "",
     "Generic-agent workaround (multi_agent_v1 schema — NO agent_type field):"
   ],
-  "lines": 646,
+  "lines": 645,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
@@ -195,7 +195,7 @@
       "upstream": "gsd-core",
       "version": "v1.19.0"
     },
-    "digest": "sha256:39819be3e42d389457cb22c45111164e4fea3817a380de08ceb2918575063424",
+    "digest": "sha256:c5cf687aa47de37b02b14cfbcb1ab31d2b64ac36f16f3d02cc0d544d64f53bad",
     "prompt": "@gsd/core@VERSION:resume_work",
     "steps": [
       {
@@ -207,5 +207,5 @@
       }
     ]
   },
-  "sha256": "39819be3e42d389457cb22c45111164e4fea3817a380de08ceb2918575063424"
+  "sha256": "c5cf687aa47de37b02b14cfbcb1ab31d2b64ac36f16f3d02cc0d544d64f53bad"
 }

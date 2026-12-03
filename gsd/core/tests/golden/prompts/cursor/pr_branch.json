@@ -61,7 +61,7 @@
     "if [ -n \"$DIRTY\" ]; then",
     "  echo \"Working tree has uncommitted changes — commit or stash them first:\" >&2"
   ],
-  "bytes": 22817,
+  "bytes": 22758,
   "end": [
     "Planning paths in diff: {FORBIDDEN} — must be 0",
     "Planning deletions: {PLANNING_DELETIONS} (must be 0 — #3679)",
@@ -186,7 +186,7 @@
     "<name> <value>`.",
     ""
   ],
-  "lines": 514,
+  "lines": 513,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
@@ -195,8 +195,8 @@
       "upstream": "gsd-core",
       "version": "v1.19.0"
     },
-    "digest": "sha256:700f6a9feaa70fb24ae6e12699cdb650d73d6a3d790ed22a7ea993b51f0b2c61",
+    "digest": "sha256:c230ea946a5611090cb4b5cd250402306e5280fc1dcbab765f9be70165367b82",
     "prompt": "@gsd/core@VERSION:pr_branch"
   },
-  "sha256": "700f6a9feaa70fb24ae6e12699cdb650d73d6a3d790ed22a7ea993b51f0b2c61"
+  "sha256": "c230ea946a5611090cb4b5cd250402306e5280fc1dcbab765f9be70165367b82"
 }

@@ -61,7 +61,7 @@
     "Resolve the milestone's audit, the `milestone_audit` entity this workflow records into. A re-audit reuses it; the first audit creates `<milestone>/A1`, before the integration checker is spawned, since its verdict is recorded on it:",
     ""
   ],
-  "bytes": 36875,
+  "bytes": 36816,
   "end": [
     "",
     "<success_criteria>",
@@ -186,7 +186,7 @@
     "",
     "Generic-agent workaround (multi_agent_v1 schema — NO agent_type field):"
   ],
-  "lines": 731,
+  "lines": 730,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
@@ -195,7 +195,7 @@
       "upstream": "gsd-core",
       "version": "v1.19.0"
     },
-    "digest": "sha256:4637587b25db5cf7889714f9679e06d85b31c38b0e89b77cd16a671ab94d2e9b",
+    "digest": "sha256:28804fe936d09c4553edb1398d4c8ebc7386ef34f4061bc4200de7a0dd9d4abe",
     "prompt": "@gsd/core@VERSION:audit_milestone",
     "steps": [
       {
@@ -218,5 +218,5 @@
     ],
     "subject": "v1.0"
   },
-  "sha256": "4637587b25db5cf7889714f9679e06d85b31c38b0e89b77cd16a671ab94d2e9b"
+  "sha256": "28804fe936d09c4553edb1398d4c8ebc7386ef34f4061bc4200de7a0dd9d4abe"
 }

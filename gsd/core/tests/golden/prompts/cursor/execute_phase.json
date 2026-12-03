@@ -61,7 +61,7 @@
     "  Code), you MUST spawn gsd-executor agents — inline execution is not authorized. Check for",
     "  actual tool availability, not runtime name."
   ],
-  "bytes": 90634,
+  "bytes": 90575,
   "end": [
     "- Random emoji (`🚀`, `✨`, `💫`)",
     "- Missing Next Up block after completions",
@@ -186,7 +186,7 @@
     "<name> <value>`.",
     ""
   ],
-  "lines": 1589,
+  "lines": 1588,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
@@ -195,7 +195,7 @@
       "upstream": "gsd-core",
       "version": "v1.19.0"
     },
-    "digest": "sha256:6cc76ebd73a10cbdfb1970405996f41a6e79e3d7352698b6ad36dc75bd234a44",
+    "digest": "sha256:18d5535c4554e8636740682d5b7f311fae77213053ed82e0ca1b608cd0d8b48a",
     "prompt": "@gsd/core@VERSION:execute_phase",
     "steps": [
       {
@@ -237,5 +237,5 @@
     ],
     "subject": "v1.0/02"
   },
-  "sha256": "6cc76ebd73a10cbdfb1970405996f41a6e79e3d7352698b6ad36dc75bd234a44"
+  "sha256": "18d5535c4554e8636740682d5b7f311fae77213053ed82e0ca1b608cd0d8b48a"
 }

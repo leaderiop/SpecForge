@@ -33,7 +33,7 @@ fn specforge_settings_lists_gsd_core_defaults() {
     let defaults = listed(&p, false);
     assert_eq!(
         defaults.len(),
-        150,
+        149,
         "settings with a default (15 of them the balanced profile's model_overrides, 10 the surface clusters)"
     );
     for detected in ["brave_search", "firecrawl", "exa_search"] {
@@ -64,8 +64,8 @@ fn specforge_settings_lists_gsd_core_defaults() {
     let all = listed(&p, true);
     assert_eq!(
         all.len(),
-        223,
-        "197 keys (the 10 surface clusters among them), 11 families and the 15 model_overrides the profile presets (listed in place of the family)"
+        222,
+        "196 keys (the 10 surface clusters among them), 11 families and the 15 model_overrides the profile presets (listed in place of the family)"
     );
     assert!(all.contains_key("models.*") && all.contains_key("review.reviewer_instances.*.*"));
 }
@@ -215,6 +215,19 @@ fn context_is_gsds_enum_and_context_profile_is_not_a_setting() {
     let (code, out) = checked(serde_json::json!({ "context_profile": "dev" }));
     assert_eq!(code, 1, "{out}");
     assert!(out.contains("context_profile"), "{out}");
+}
+
+/// gsd-core ignores `claude_orchestration.min_agent_sdk_version` since v1.21.0 (#6070): it is no setting here, so
+/// setting it is refused like any key `@gsd/core` does not declare.
+#[test]
+fn min_agent_sdk_version_is_no_setting() {
+    let p = project("empty");
+    p.settings(serde_json::json!({}));
+    let key = "claude_orchestration.min_agent_sdk_version";
+    let set = p.run(&["settings", "set", "@gsd/core", key, "0.4.0"]);
+    assert_ne!(set.code, 0, "{}", set.all());
+    assert!(set.all().contains(key), "{}", set.all());
+    assert!(!listed(&p, true).contains_key(key), "{key} is listed");
 }
 
 #[test]

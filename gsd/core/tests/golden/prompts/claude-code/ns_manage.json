@@ -61,7 +61,7 @@
     "| `/gsd-surface` | command `specforge gsd surface` (served by @gsd/core) |",
     "| `/gsd-help` | command `specforge gsd help` (served by @gsd/core) |"
   ],
-  "bytes": 11810,
+  "bytes": 11751,
   "end": [
     "| Process inbox items | gsd-inbox |",
     "| Create a clean PR branch | gsd-pr-branch |",
@@ -172,7 +172,6 @@
     "  \"audit.enabled\": false,",
     "  \"claude_orchestration.enabled\": false,",
     "  \"claude_orchestration.execution_backend\": \"auto\",",
-    "  \"claude_orchestration.min_agent_sdk_version\": \"0.3.149\",",
     "  \"context_window\": 200000,",
     "  \"effort.default\": \"high\",",
     "  \"executor.stall_detect_interval_minutes\": 5,",
@@ -184,9 +183,10 @@
     "  \"external_job.submit_timeout_ms\": 30000,",
     "  \"fast_mode.enabled\": false,",
     "  \"features.global_learnings\": false,",
-    "  \"features.thinking_partner\": false,"
+    "  \"features.thinking_partner\": false,",
+    "  \"gates.confirm_milestone_scope\": true,"
   ],
-  "lines": 240,
+  "lines": 239,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
@@ -195,8 +195,8 @@
       "upstream": "gsd-core",
       "version": "v1.19.0"
     },
-    "digest": "sha256:22b284c16fb0e67c397972db42dced43a458f3b6813ea12d31b955037f8ee89c",
+    "digest": "sha256:c3207dab75dfd9d8231f7da2947fe492e9cb1f31f079405bd4a84ca54ecc5980",
     "prompt": "@gsd/core@VERSION:ns_manage"
   },
-  "sha256": "22b284c16fb0e67c397972db42dced43a458f3b6813ea12d31b955037f8ee89c"
+  "sha256": "c3207dab75dfd9d8231f7da2947fe492e9cb1f31f079405bd4a84ca54ecc5980"
 }

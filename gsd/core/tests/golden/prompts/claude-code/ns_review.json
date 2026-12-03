@@ -47,7 +47,7 @@
     "| `/gsd-review` | prompt `specforge.gsd.review` (served by @gsd/core) |",
     "| `/gsd-ui-phase` | not served on this project |"
   ],
-  "bytes": 10847,
+  "bytes": 10788,
   "end": [
     "Route to the appropriate quality / review skill based on the user's intent.",
     "`gsd-code-review-fix` was absorbed by `/gsd-code-review --fix` in #2790.",
@@ -158,7 +158,6 @@
     "  \"audit.enabled\": false,",
     "  \"claude_orchestration.enabled\": false,",
     "  \"claude_orchestration.execution_backend\": \"auto\",",
-    "  \"claude_orchestration.min_agent_sdk_version\": \"0.3.149\",",
     "  \"context_window\": 200000,",
     "  \"effort.default\": \"high\",",
     "  \"executor.stall_detect_interval_minutes\": 5,",
@@ -170,9 +169,10 @@
     "  \"external_job.submit_timeout_ms\": 30000,",
     "  \"fast_mode.enabled\": false,",
     "  \"features.global_learnings\": false,",
-    "  \"features.thinking_partner\": false,"
+    "  \"features.thinking_partner\": false,",
+    "  \"gates.confirm_milestone_scope\": true,"
   ],
-  "lines": 226,
+  "lines": 225,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
@@ -181,8 +181,8 @@
       "upstream": "gsd-core",
       "version": "v1.19.0"
     },
-    "digest": "sha256:673405f8d1a5e30336f7755bb1e7135f0019d682f571984899d835e3532c9acb",
+    "digest": "sha256:5a90e4216c713d07f76b0132c76b89f0d0146531f3557de37a8de4df5b069a52",
     "prompt": "@gsd/core@VERSION:ns_review"
   },
-  "sha256": "673405f8d1a5e30336f7755bb1e7135f0019d682f571984899d835e3532c9acb"
+  "sha256": "5a90e4216c713d07f76b0132c76b89f0d0146531f3557de37a8de4df5b069a52"
 }

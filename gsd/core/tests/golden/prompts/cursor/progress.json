@@ -61,7 +61,7 @@
     "DISCUSS_MODE=\"discuss\"   # workflow.discuss_mode (the settings)",
     "```"
   ],
-  "bytes": 70732,
+  "bytes": 70673,
   "end": [
     "| 3     | ○      | 0/2   | 0%       |",
     "```",
@@ -186,7 +186,7 @@
     "<name> <value>`.",
     ""
   ],
-  "lines": 1666,
+  "lines": 1665,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
@@ -195,7 +195,7 @@
       "upstream": "gsd-core",
       "version": "v1.19.0"
     },
-    "digest": "sha256:689ea98969eb13af9f99cbdcade8356f300f68d992c531ef4d277bfdbff1a665",
+    "digest": "sha256:634f7b37c96015c1d9b52959b2f91a4a80ef575e85472fe89efdb76a2932c41d",
     "prompt": "@gsd/core@VERSION:progress",
     "steps": [
       {
@@ -207,5 +207,5 @@
       }
     ]
   },
-  "sha256": "689ea98969eb13af9f99cbdcade8356f300f68d992c531ef4d277bfdbff1a665"
+  "sha256": "634f7b37c96015c1d9b52959b2f91a4a80ef575e85472fe89efdb76a2932c41d"
 }

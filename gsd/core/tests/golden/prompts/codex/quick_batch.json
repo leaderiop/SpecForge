@@ -61,7 +61,7 @@
     "Read all files referenced by the invoking prompt's execution_context before starting.",
     "</required_reading>"
   ],
-  "bytes": 32317,
+  "bytes": 32258,
   "end": [
     "(inline or `--file`), create the batch (`quick-batch create`), resolve",
     "capacity/isolation, and dispatch wave-by-wave.",
@@ -186,7 +186,7 @@
     "",
     "Generic-agent workaround (multi_agent_v1 schema — NO agent_type field):"
   ],
-  "lines": 591,
+  "lines": 590,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
@@ -195,7 +195,7 @@
       "upstream": "gsd-core",
       "version": "v1.19.0"
     },
-    "digest": "sha256:be0f7b4da797f6f97af0d747a8f285053b1e75675755c0e9746303e7071bc7e4",
+    "digest": "sha256:c791aca46a1a799018050f42ad43e9748ee57b7651d236cd8d522e5b6dcaad7e",
     "prompt": "@gsd/core@VERSION:quick_batch",
     "steps": [
       {
@@ -263,5 +263,5 @@
       }
     ]
   },
-  "sha256": "be0f7b4da797f6f97af0d747a8f285053b1e75675755c0e9746303e7071bc7e4"
+  "sha256": "c791aca46a1a799018050f42ad43e9748ee57b7651d236cd8d522e5b6dcaad7e"
 }

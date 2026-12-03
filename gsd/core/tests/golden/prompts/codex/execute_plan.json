@@ -61,7 +61,7 @@
     "```",
     ""
   ],
-  "bytes": 50805,
+  "bytes": 50746,
   "end": [
     "SUMMARY_COUNT=$(specforge gsd progress-report --phase \"$PHASE_ID\" --pick '.phases[0].summaries')",
     "```",
@@ -186,7 +186,7 @@
     "",
     "Generic-agent workaround (multi_agent_v1 schema — NO agent_type field):"
   ],
-  "lines": 805,
+  "lines": 804,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
@@ -195,7 +195,7 @@
       "upstream": "gsd-core",
       "version": "v1.19.0"
     },
-    "digest": "sha256:2c29908c5e9ac195dc9a701eefea47683e0c7bd509a31ce980d8e2ba78074534",
+    "digest": "sha256:e4260640ccd348f3cf2bc14501943a8225a186d57abca9b2d0c9a21147181c74",
     "prompt": "@gsd/core@VERSION:execute_plan",
     "steps": [
       {
@@ -258,5 +258,5 @@
     ],
     "subject": "v1.0/02/02-01"
   },
-  "sha256": "2c29908c5e9ac195dc9a701eefea47683e0c7bd509a31ce980d8e2ba78074534"
+  "sha256": "e4260640ccd348f3cf2bc14501943a8225a186d57abca9b2d0c9a21147181c74"
 }

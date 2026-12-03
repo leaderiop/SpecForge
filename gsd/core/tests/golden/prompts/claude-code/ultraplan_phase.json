@@ -61,7 +61,7 @@
     "fi",
     "```"
   ],
-  "bytes": 20782,
+  "bytes": 20723,
   "end": [
     "| Phase | Status | Plans | Progress |",
     "|-------|--------|-------|----------|",
@@ -172,7 +172,6 @@
     "  \"audit.enabled\": false,",
     "  \"claude_orchestration.enabled\": false,",
     "  \"claude_orchestration.execution_backend\": \"auto\",",
-    "  \"claude_orchestration.min_agent_sdk_version\": \"0.3.149\",",
     "  \"context_window\": 200000,",
     "  \"effort.default\": \"high\",",
     "  \"executor.stall_detect_interval_minutes\": 5,",
@@ -184,9 +183,10 @@
     "  \"external_job.submit_timeout_ms\": 30000,",
     "  \"fast_mode.enabled\": false,",
     "  \"features.global_learnings\": false,",
-    "  \"features.thinking_partner\": false,"
+    "  \"features.thinking_partner\": false,",
+    "  \"gates.confirm_milestone_scope\": true,"
   ],
-  "lines": 621,
+  "lines": 620,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
@@ -195,7 +195,7 @@
       "upstream": "gsd-core",
       "version": "v1.19.0"
     },
-    "digest": "sha256:37d32718324c27312eb245efaaa027bf494aa14d7956d4f38e272194f2da00eb",
+    "digest": "sha256:fc3944b126a3b70195ba9a02a11876d81f565bd0bf67590398a17a1ab8184c1a",
     "prompt": "@gsd/core@VERSION:ultraplan_phase",
     "steps": [
       {
@@ -213,5 +213,5 @@
     ],
     "subject": "v1.0/02"
   },
-  "sha256": "37d32718324c27312eb245efaaa027bf494aa14d7956d4f38e272194f2da00eb"
+  "sha256": "fc3944b126a3b70195ba9a02a11876d81f565bd0bf67590398a17a1ab8184c1a"
 }

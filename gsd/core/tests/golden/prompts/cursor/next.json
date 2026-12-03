@@ -61,7 +61,7 @@
     "  \"summary\": \"Phase 2 of 5 · 60% · executing\",",
     "  \"signals\": { \"...\": \"...\" },"
   ],
-  "bytes": 23937,
+  "bytes": 23878,
   "end": [
     "## Anti-Patterns",
     "",
@@ -186,7 +186,7 @@
     "<name> <value>`.",
     ""
   ],
-  "lines": 570,
+  "lines": 569,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
@@ -195,7 +195,7 @@
       "upstream": "gsd-core",
       "version": "v1.19.0"
     },
-    "digest": "sha256:542c7319e724b970b8ceb1a687e2b95f71cdd30b8d0777317d76dace2cc17e5c",
+    "digest": "sha256:5716c79890f0b597cd13bcd487f188419d06f67a1f910d1160bda4e3e367aabc",
     "prompt": "@gsd/core@VERSION:next",
     "steps": [
       {
@@ -207,5 +207,5 @@
       }
     ]
   },
-  "sha256": "542c7319e724b970b8ceb1a687e2b95f71cdd30b8d0777317d76dace2cc17e5c"
+  "sha256": "5716c79890f0b597cd13bcd487f188419d06f67a1f910d1160bda4e3e367aabc"
 }

@@ -61,7 +61,7 @@
     "  \"summary\": \"Phase 2 of 5 · 60% · executing\",",
     "  \"signals\": { \"...\": \"...\" },"
   ],
-  "bytes": 31622,
+  "bytes": 31563,
   "end": [
     "## Anti-Patterns",
     "",
@@ -186,7 +186,7 @@
     "",
     "Generic-agent workaround (multi_agent_v1 schema — NO agent_type field):"
   ],
-  "lines": 667,
+  "lines": 666,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
@@ -195,7 +195,7 @@
       "upstream": "gsd-core",
       "version": "v1.19.0"
     },
-    "digest": "sha256:7b9fd003c641bdbc649a10b460722894fe9aeaeb06744c5872cb7d572a1e1f2a",
+    "digest": "sha256:f10bf27dedf7c5651303885850a8e4f2aa0178cf984114c84e0f8139feb3d12c",
     "prompt": "@gsd/core@VERSION:next",
     "steps": [
       {
@@ -207,5 +207,5 @@
       }
     ]
   },
-  "sha256": "7b9fd003c641bdbc649a10b460722894fe9aeaeb06744c5872cb7d572a1e1f2a"
+  "sha256": "f10bf27dedf7c5651303885850a8e4f2aa0178cf984114c84e0f8139feb3d12c"
 }

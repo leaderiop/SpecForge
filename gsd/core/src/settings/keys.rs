@@ -190,7 +190,6 @@ pub const KEYS: &[Key] = &[
     b("brave_search", None, "Override auto-detection of Brave Search API availability."),
     b("claude_orchestration.enabled", Some(false), "Master toggle for the Claude orchestration capability."),
     e("claude_orchestration.execution_backend", &["auto", "workflow", "inline"], Some("auto"), "Which dispatch backend execute-phase uses when the capability is enabled."),
-    s("claude_orchestration.min_agent_sdk_version", Some("0.3.149"), "Oldest Agent SDK version the Workflow backend may run on."),
     e("context", &["dev", "research", "review"], None, "Execution context preset injected into every agent prompt: dev, research or review (GSD refuses other values)."),
     i("context_window", 1, None, Some(200000), "Context window size in tokens."),
     e("effort.default", &["minimal", "low", "medium", "high", "xhigh", "max", "inherit"], Some("high"), "Global fallback effort level."),

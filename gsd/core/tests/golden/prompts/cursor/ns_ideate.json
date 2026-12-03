@@ -36,7 +36,7 @@
     "| `/gsd-spike` | not served on this project |",
     "| `/gsd-spec-phase` | prompt `specforge.gsd.spec_phase` (served by @gsd/core) |"
   ],
-  "bytes": 10972,
+  "bytes": 10913,
   "end": [
     "  \"parallelization.skip_checkpoints\": true,",
     "  \"parallelization.task_level\": false",
@@ -161,7 +161,7 @@
     "<name> <value>`.",
     ""
   ],
-  "lines": 234,
+  "lines": 233,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
@@ -170,8 +170,8 @@
       "upstream": "gsd-core",
       "version": "v1.19.0"
     },
-    "digest": "sha256:ed0b3fbc9fed7908d67ccb8d97f3a3e7b1b1b1eef38ae7d190b32ec461411855",
+    "digest": "sha256:af78df71dff8fab992f401f0740b307abf95a4f3475c93dc646b1350a54fd031",
     "prompt": "@gsd/core@VERSION:ns_ideate"
   },
-  "sha256": "ed0b3fbc9fed7908d67ccb8d97f3a3e7b1b1b1eef38ae7d190b32ec461411855"
+  "sha256": "af78df71dff8fab992f401f0740b307abf95a4f3475c93dc646b1350a54fd031"
 }

@@ -61,7 +61,7 @@
     "   chain. Or proceed anyway to accept the gaps as tech debt.",
     ""
   ],
-  "bytes": 13957,
+  "bytes": 13898,
   "end": [
     "4. **Close the milestone:** `specforge gsd close-milestone v{{version}}` records its completion against the latest audit and creates its retrospective; the roadmap is computed from the phases.",
     "",
@@ -186,7 +186,7 @@
     "<name> <value>`.",
     ""
   ],
-  "lines": 322,
+  "lines": 321,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
@@ -195,7 +195,7 @@
       "upstream": "gsd-core",
       "version": "v1.19.0"
     },
-    "digest": "sha256:4e3e4a70a65ecb6cefe63b03a511d818856ac6c8a9334e49ef12c4a61fa9cb96",
+    "digest": "sha256:7cafd87a537bced121e33cfbe570702dfcc632aa3f0a062a728ecb3608e6ffd4",
     "prompt": "@gsd/core@VERSION:complete_milestone",
     "steps": [
       {
@@ -239,5 +239,5 @@
     ],
     "subject": "v1.0"
   },
-  "sha256": "4e3e4a70a65ecb6cefe63b03a511d818856ac6c8a9334e49ef12c4a61fa9cb96"
+  "sha256": "7cafd87a537bced121e33cfbe570702dfcc632aa3f0a062a728ecb3608e6ffd4"
 }

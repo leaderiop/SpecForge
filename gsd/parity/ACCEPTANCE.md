@@ -15,7 +15,7 @@ disagrees. Every row but Capabilities is computed from tables of code; Capabilit
 | Capabilities | 45 | 17 | 10 | 0 | 18 | `core/README.md` capability table |
 | Workflows and references | 297 | 234 | 53 | 10 | 0 | `core/tests/parity_roster/assets.rs` |
 | CLI modules | 288 | 170 | 21 | 97 | 0 | `core/tests/parity_roster/modules.rs` |
-| Config keys | 212 | 161 | 35 | 16 | 0 | `core/spec/settings.md` |
+| Config keys | 212 | 160 | 35 | 17 | 0 | `core/spec/settings.md` |
 | Gate-cutover verdicts | 171 | 93 | 51 | 14 | 13 | `core/tests/parity_rules/cutover.rs` |
 | Codes | 75 | 75 | 0 | 0 | 0 | `core/tests/parity_rules/evidence.rs` |
 
@@ -42,7 +42,7 @@ Concepts (the model: phases, plans, milestones, requirements, decisions, UAT, ve
 - CLI modules: 170 are ported or are the host half of a `specforge` command, 21 are owned, 97 do not apply (the argv
   router, the capability loader, the runtimes SpecForge does not install for, `security.cjs`, the per-repository release
   tags, the argument-heredoc terminator).
-- Config keys: of 212, 161 are declared in `@gsd/core`, 35 are owned by an extension and 16 do not apply, in
+- Config keys: of 212, 160 are declared in `@gsd/core`, 35 are owned by an extension and 17 do not apply, in
   `core/spec/settings.md`.
 - Gate-cutover verdicts: 93 of the 171 are reproduced by a test or by construction (the typed commands refuse the
   argument shape); 51 belong to an extension, 14 are the gate engine, and 13 are core codes whose verdict is not reproduced: 10

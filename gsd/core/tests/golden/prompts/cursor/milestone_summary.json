@@ -61,7 +61,7 @@
     "",
     "**Always available:**"
   ],
-  "bytes": 20661,
+  "bytes": 20602,
   "end": [
     "```",
     "</file>",
@@ -186,7 +186,7 @@
     "<name> <value>`.",
     ""
   ],
-  "lines": 477,
+  "lines": 476,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
@@ -195,7 +195,7 @@
       "upstream": "gsd-core",
       "version": "v1.19.0"
     },
-    "digest": "sha256:661b0a1b75aaeec84c8175248f10e2a5b95fc025e20351e79b85003984535b65",
+    "digest": "sha256:b75441d22c1cd1ae2b3a31ac6d91fd2532e2e3399a85e558ec98e5f42e3a52d7",
     "prompt": "@gsd/core@VERSION:milestone_summary",
     "steps": [
       {
@@ -207,5 +207,5 @@
       }
     ]
   },
-  "sha256": "661b0a1b75aaeec84c8175248f10e2a5b95fc025e20351e79b85003984535b65"
+  "sha256": "b75441d22c1cd1ae2b3a31ac6d91fd2532e2e3399a85e558ec98e5f42e3a52d7"
 }

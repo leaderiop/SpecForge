@@ -61,7 +61,7 @@
     "- `--branch` → `BRANCH_NAME` (defaults to `workspace/$WORKSPACE_NAME`)",
     "- `--auto` → skip interactive questions"
   ],
-  "bytes": 40542,
+  "bytes": 40483,
   "end": [
     "- Box panels drawn with double-line box characters (U+2554, U+2557, U+255A, U+255D, U+2551, U+2560, U+2563) — the borders wrap independently of their contents. They are named here by code point rather than shown, because the guard below rejects the characters themselves anywhere in shipped content.",
     "- A `---` directly under a line of text with no blank line between — that is a setext heading underline, not a break, and it swallows the line above",
@@ -186,7 +186,7 @@
     "",
     "Generic-agent workaround (multi_agent_v1 schema — NO agent_type field):"
   ],
-  "lines": 955,
+  "lines": 954,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
@@ -195,8 +195,8 @@
       "upstream": "gsd-core",
       "version": "v1.19.0"
     },
-    "digest": "sha256:ec716fda4f657c9f24913ec2cecd0cd61106307d4d9bc6ac64f23f72fb311946",
+    "digest": "sha256:7027f9fa25b8cedfd4d30343032b2e7d04a0c1f6963b3dc558368f8b4978b1c3",
     "prompt": "@gsd/core@VERSION:workspace"
   },
-  "sha256": "ec716fda4f657c9f24913ec2cecd0cd61106307d4d9bc6ac64f23f72fb311946"
+  "sha256": "7027f9fa25b8cedfd4d30343032b2e7d04a0c1f6963b3dc558368f8b4978b1c3"
 }

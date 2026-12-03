@@ -38,7 +38,7 @@
     "| `/gsd-mempalace-recall` | not served on this project |",
     "| `/gsd-mempalace-capture` | not served on this project |"
   ],
-  "bytes": 10432,
+  "bytes": 10373,
   "end": [
     "}",
     "```",
@@ -149,7 +149,6 @@
     "  \"audit.enabled\": false,",
     "  \"claude_orchestration.enabled\": false,",
     "  \"claude_orchestration.execution_backend\": \"auto\",",
-    "  \"claude_orchestration.min_agent_sdk_version\": \"0.3.149\",",
     "  \"context_window\": 200000,",
     "  \"effort.default\": \"high\",",
     "  \"executor.stall_detect_interval_minutes\": 5,",
@@ -161,9 +160,10 @@
     "  \"external_job.submit_timeout_ms\": 30000,",
     "  \"fast_mode.enabled\": false,",
     "  \"features.global_learnings\": false,",
-    "  \"features.thinking_partner\": false,"
+    "  \"features.thinking_partner\": false,",
+    "  \"gates.confirm_milestone_scope\": true,"
   ],
-  "lines": 217,
+  "lines": 216,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
@@ -172,8 +172,8 @@
       "upstream": "gsd-core",
       "version": "v1.19.0"
     },
-    "digest": "sha256:f8ab4159f8892c99cbd9c4b76462cb4da289d35415e6bcadb0290593aad257e8",
+    "digest": "sha256:4cb5582cc80492d7b97a205641e6dcc86d7dd25ee5560656662d6c87337de707",
     "prompt": "@gsd/core@VERSION:ns_context"
   },
-  "sha256": "f8ab4159f8892c99cbd9c4b76462cb4da289d35415e6bcadb0290593aad257e8"
+  "sha256": "4cb5582cc80492d7b97a205641e6dcc86d7dd25ee5560656662d6c87337de707"
 }

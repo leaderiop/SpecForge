@@ -61,7 +61,7 @@
     "",
     "If `summary.parse_gap_files` is greater than 0, render this section FIRST (before the `## UAT Audit Report` below, or standalone if `total_items` is also 0). Filter `results` for entries with `parse_gap: true`:"
   ],
-  "bytes": 14988,
+  "bytes": 14929,
   "end": [
     "",
     "In a phase's label, `{N}` is the phase's number, the last segment of its `id` (`v1.0/03` gives `03`).",
@@ -186,7 +186,7 @@
     "<name> <value>`.",
     ""
   ],
-  "lines": 351,
+  "lines": 350,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
@@ -195,7 +195,7 @@
       "upstream": "gsd-core",
       "version": "v1.19.0"
     },
-    "digest": "sha256:ec5435647958d997b34673a72316581f0c6a61a9ddc9f1ce3ed56ba070e8b1a1",
+    "digest": "sha256:f9325e1b20501b40a9afb6085c4e1e3cbf1c9fdd8d9653ba875b99382cd23eba",
     "prompt": "@gsd/core@VERSION:audit_uat",
     "steps": [
       {
@@ -207,5 +207,5 @@
       }
     ]
   },
-  "sha256": "ec5435647958d997b34673a72316581f0c6a61a9ddc9f1ce3ed56ba070e8b1a1"
+  "sha256": "f9325e1b20501b40a9afb6085c4e1e3cbf1c9fdd8d9653ba875b99382cd23eba"
 }

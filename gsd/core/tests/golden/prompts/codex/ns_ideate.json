@@ -36,7 +36,7 @@
     "| `$gsd-spike` | not served on this project |",
     "| `$gsd-spec-phase` | prompt `specforge.gsd.spec_phase` (served by @gsd/core) |"
   ],
-  "bytes": 18710,
+  "bytes": 18651,
   "end": [
     "  \"parallelization.skip_checkpoints\": true,",
     "  \"parallelization.task_level\": false",
@@ -161,7 +161,7 @@
     "",
     "Generic-agent workaround (multi_agent_v1 schema — NO agent_type field):"
   ],
-  "lines": 333,
+  "lines": 332,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
@@ -170,8 +170,8 @@
       "upstream": "gsd-core",
       "version": "v1.19.0"
     },
-    "digest": "sha256:74db9837fff7f8981e83766814b6347b061eb6586ca1d63ef4aaf6445737966d",
+    "digest": "sha256:79b0efa93f30bae43c9173179db8bb82b4f1a47291a5c3fb59e0aa2f681409ac",
     "prompt": "@gsd/core@VERSION:ns_ideate"
   },
-  "sha256": "74db9837fff7f8981e83766814b6347b061eb6586ca1d63ef4aaf6445737966d"
+  "sha256": "79b0efa93f30bae43c9173179db8bb82b4f1a47291a5c3fb59e0aa2f681409ac"
 }

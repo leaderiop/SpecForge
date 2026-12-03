@@ -196,8 +196,8 @@ fn every_core_key_of_the_manifest_is_declared_with_its_default() {
     assert_eq!(doubly, Vec::<&str>::new(), "keys claimed twice");
     assert_eq!(
         (universe.len(), core.len()),
-        (212, 161),
-        "the roster of v{}: 212 keys, 161 of them core",
+        (212, 160),
+        "the roster of v{}: 212 keys, 160 of them core",
         gsd_kit::tracked_version!()
     );
 
@@ -232,7 +232,7 @@ fn every_core_key_of_the_manifest_is_declared_with_its_default() {
     assert_eq!(
         (statics.len(), families.len()),
         (core.len() - CONTAINERS.len() + DOCS_ONLY.len(), 12),
-        "159 manifest and capability keys, 18 only the docs list, and 12 families"
+        "158 manifest and capability keys, 18 only the docs list, and 12 families"
     );
 
     // Defaults: a capability's own (an empty string or -1 is its "unset"), then the defaults manifest's.

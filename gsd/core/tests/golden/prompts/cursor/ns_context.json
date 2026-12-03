@@ -38,7 +38,7 @@
     "| `/gsd-mempalace-recall` | not served on this project |",
     "| `/gsd-mempalace-capture` | not served on this project |"
   ],
-  "bytes": 11163,
+  "bytes": 11104,
   "end": [
     "}",
     "```",
@@ -163,7 +163,7 @@
     "<name> <value>`.",
     ""
   ],
-  "lines": 236,
+  "lines": 235,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
@@ -172,8 +172,8 @@
       "upstream": "gsd-core",
       "version": "v1.19.0"
     },
-    "digest": "sha256:1c45a6c84e579e6c8ea4565ea2725f6c1ddaae0fe16c0935e2be0db575ce287f",
+    "digest": "sha256:af4f55ca5f619b526475ee6eb7fc9bf29c73c8b693ce28c1313654b53ad4043a",
     "prompt": "@gsd/core@VERSION:ns_context"
   },
-  "sha256": "1c45a6c84e579e6c8ea4565ea2725f6c1ddaae0fe16c0935e2be0db575ce287f"
+  "sha256": "af4f55ca5f619b526475ee6eb7fc9bf29c73c8b693ce28c1313654b53ad4043a"
 }

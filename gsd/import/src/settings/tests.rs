@@ -229,6 +229,25 @@ fn settings_lines_report_what_has_no_line() {
     assert_eq!(reason("a;rm.b"), "not a setting name");
 }
 
+/// gsd-core ignores `claude_orchestration.min_agent_sdk_version` since v1.21.0 (#6070): the import says it is not
+/// applicable and why, and prints no line for it.
+#[test]
+fn min_agent_sdk_version_is_not_applicable() {
+    let (lines, entries) = run(
+        json!({"claude_orchestration": {"min_agent_sdk_version": "0.3.149", "enabled": true}}),
+        &[],
+    );
+    assert_eq!(
+        lines,
+        ["specforge settings set @gsd/core claude_orchestration.enabled true"]
+    );
+    assert_eq!(entries.len(), 1, "{entries:?}");
+    let (key, outcome, reason) = &entries[0];
+    assert_eq!(key, "claude_orchestration.min_agent_sdk_version");
+    assert_eq!(*outcome, Outcome::Unmapped);
+    assert!(reason.contains("#6070"), "{reason}");
+}
+
 #[test]
 fn settings_lines_map_gsds_loose_shapes() {
     let (lines, entries) = run(

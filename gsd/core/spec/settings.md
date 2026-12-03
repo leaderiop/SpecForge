@@ -73,6 +73,7 @@ documented one.
 | `workflow.auto_prune_state` | `STATE.md` is derived, nothing to prune |
 | the API key half of `brave_search` … `jina` | a secret: read from the environment, never from `specforge.json` (K6 E087) |
 | `capabilities.*` | third-party capability installs: an extension is enabled by `specforge.json` `extensions`, and installing one is SpecForge's |
+| `claude_orchestration.min_agent_sdk_version` | gsd-core ignores it since v1.21.0 (#6070), and nothing here reads it: pre-release, no key is kept for an old config |
 | `graphify.*` | graphify is absorbed: SpecForge is the graph, compiled on every change, with no build, timeout or graph file to point at |
 
 ## Profiles

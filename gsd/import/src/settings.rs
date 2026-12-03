@@ -159,6 +159,10 @@ pub const NOT_APPLICABLE: &[(&str, &str)] = &[
         "an extension is enabled by specforge.json's extensions, and installing one is SpecForge's",
     ),
     (
+        "claude_orchestration.min_agent_sdk_version",
+        "gsd-core ignores it since v1.21.0 (#6070), and nothing here reads it",
+    ),
+    (
         "graphify.*",
         "graphify is absorbed: SpecForge is the graph, compiled on every change",
     ),

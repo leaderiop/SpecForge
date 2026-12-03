@@ -61,7 +61,7 @@
     "```",
     ""
   ],
-  "bytes": 64274,
+  "bytes": 64215,
   "end": [
     "- Missing Next Up block after completions",
     "",
@@ -186,7 +186,7 @@
     "",
     "Generic-agent workaround (multi_agent_v1 schema — NO agent_type field):"
   ],
-  "lines": 1342,
+  "lines": 1341,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
@@ -195,7 +195,7 @@
       "upstream": "gsd-core",
       "version": "v1.19.0"
     },
-    "digest": "sha256:5b2917cf2ac98b78e8d81da914951dda55a32ba29302bb8b270527c4481b50e5",
+    "digest": "sha256:c20603acf97d7224b6cd7212e50868c8656de5c319594624bab12cdf4f52c7d7",
     "prompt": "@gsd/core@VERSION:autonomous",
     "steps": [
       {
@@ -242,5 +242,5 @@
       }
     ]
   },
-  "sha256": "5b2917cf2ac98b78e8d81da914951dda55a32ba29302bb8b270527c4481b50e5"
+  "sha256": "c20603acf97d7224b6cd7212e50868c8656de5c319594624bab12cdf4f52c7d7"
 }
