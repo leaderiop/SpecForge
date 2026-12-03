@@ -220,6 +220,11 @@ macro_rules! plan_rows {
             ),
             row($file, concat!($prefix, "gap_closure"), &[reported(LATER)]),
             row($file, concat!($prefix, "agent_hint"), &[reported(LATER)]),
+            row(
+                $file,
+                concat!($prefix, "executor_runtime"),
+                &[reported(LATER)],
+            ),
             row($file, concat!($prefix, "estimate"), &[reported(LATER)]),
             row($file, concat!($prefix, "user_setup"), &[reported(LATER)]),
             row(

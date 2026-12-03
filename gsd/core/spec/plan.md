@@ -37,6 +37,7 @@ GSD: `NN-MM-PLAN.md` frontmatter and body. Name `03-02`, scoped by its phase (a 
 | wave0 | bool | | `wave: 0`: the plan builds the phase's Nyquist wave-0 items (test stubs, fixtures, framework install) |
 | gap_closure | →* verify_gap \| uat_gap | | `gap_closure: true` and `gap_ids:` (a reference union, ADR 0285 D5) |
 | agent_hint | str | | `agent_hint:` |
+| executor_runtime | str | | `executor_runtime:`: informational, read by no rule. gsd-core refuses it on a plan with a checkpoint task, `autonomous: false` or `agent_hint`, and refuses a value that is not a runtime id; here it is a plain string (`[executor-runtime-informational]`) |
 | estimate | {tokens int, tasks int} | | `estimate:`: the tokens and the tasks the planner expects the plan to take |
 | objective | str | R | `<objective>` |
 | purpose, output | str | | `Purpose:` / `Output:` |

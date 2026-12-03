@@ -42,6 +42,7 @@ pub const PLAN: Kind = Kind::new(
             .doc("`requirements:` (non-empty: gsd/E302 is the one diagnostic of its absence)"),
         bool("wave0").doc("`wave: 0`: the plan builds the phase's wave-0 items"),
         str("agent_hint").doc("`agent_hint:`"),
+        str("executor_runtime").doc("`executor_runtime:`; informational, read by no rule"),
         block("estimate", ESTIMATE).doc("`estimate:`"),
         str("objective").r().doc("`<objective>`"),
         str("purpose").doc("`Purpose:`"),

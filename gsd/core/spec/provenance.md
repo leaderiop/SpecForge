@@ -207,6 +207,7 @@ one row per authored field, no row for another field, every upstream line holdin
 | plan | requirements | agents/gsd-planner.md:317 | requirements: []            # REQUIRED |
 | plan | wave0 | gsd-core/references/nyquist-compliance.md:55 | Wave 0 plan must execute before dependent task |
 | plan | agent_hint | gsd-core/workflows/execute-phase/steps/per-plan-executor-routing.md:11 | A plan opts into a specialist by declaring `agent_hint: <name>` |
+| plan | executor_runtime | gsd-core/workflows/execute-phase/steps/per-plan-executor-routing.md:33 | A plan may instead declare `executor_runtime: <id>` |
 | plan | estimate | agents/gsd-planner.md:320 | estimate:                   # Projected execution cost |
 | plan | objective | agents/gsd-planner.md:332 | <objective> |
 | plan | purpose | agents/gsd-planner.md:335 | Purpose: [Why this matters] |

@@ -4816,6 +4816,16 @@
           },
           {
             "default_value": null,
+            "description": "`executor_runtime:`; informational, read by no rule",
+            "edge": null,
+            "field_type": "string",
+            "inverse_of": null,
+            "name": "executor_runtime",
+            "required": false,
+            "target_kind": null
+          },
+          {
+            "default_value": null,
             "description": "`estimate:`",
             "edge": null,
             "field_type": "block",

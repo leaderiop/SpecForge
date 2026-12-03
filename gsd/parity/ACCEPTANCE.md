@@ -320,6 +320,11 @@ Not verified:
   40,000-character one; it also reads, and allows, a 5,000-character script inside `$( )` (522,048 tokens) and a commit
   message whose `cat` heredoc body is past 77,000 characters (the body is data), which upstream denies as
   `command-too-complex`. Neither reads a file.
+- `[executor-runtime-informational]` A plan's `executor_runtime` is a plain string read by no rule (D-32): a plan
+  that names one validates with exactly the findings it has without it (`tests/cli/plan_rules.rs`,
+  `executor_runtime_is_informational`). gsd-core v1.24.0 refuses it on a plan with a checkpoint task or
+  `autonomous: false`, beside `agent_hint`, and when the value is not a runtime id (`src/verify.cts`, #6302), because
+  its executor dispatch spawns that runtime's process; SpecForge dispatches no foreign executor.
 - `[secret-read-exempt-inert]` `hooks.secret_read_exempt` is declared and read by nothing: the secret-read guard does
   not read the HEAD tree, so a listed file is still denied where upstream allows an exempted file committed at HEAD
   (#4432; `tests/cli/hooks_guards.rs`, `an_exempt_listed_secret_is_still_denied`). Upstream's exemptions suite tests a

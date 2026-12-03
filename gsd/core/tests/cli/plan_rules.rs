@@ -616,3 +616,32 @@ fn a_coupling_peer_counts_as_the_kernel_resolves_it() {
         "02-01 resolves to nothing"
     );
 }
+
+/// `executor_runtime` is informational (D-32): gsd-core v1.24.0 refuses it beside a checkpoint task,
+/// `autonomous: false` or `agent_hint` (`src/verify.cts`, #6302); here no rule reads it, so each plan validates with
+/// exactly the diagnostics it has without it, and the value is the plan's field.
+#[test]
+fn executor_runtime_is_informational() {
+    const PLAIN: &str = "plan 01-01 \"Task store\" {\n";
+    // 01-02 has the checkpoint C1, so it is the plan with `autonomous: false`.
+    const CHECKPOINTED: &str = "plan 01-02 \"Completion\" {\n";
+    let runtime = |open: &str| format!("{open}  executor_runtime \"codex\"\n");
+    let hint = |open: &str| format!("{open}  agent_hint \"gsd-executor\"\n");
+    for (open, before, id) in [
+        (PLAIN, PLAIN.to_string(), "v1.0/01/01-01"),
+        (CHECKPOINTED, CHECKPOINTED.to_string(), "v1.0/01/01-02"),
+        (PLAIN, hint(PLAIN), "v1.0/01/01-01"),
+    ] {
+        let without = project("plan");
+        without.edit("spec/plans.spec", open, &before);
+        let with_runtime = project("plan");
+        with_runtime.edit("spec/plans.spec", open, &runtime(&before));
+        assert_eq!(
+            with_runtime.checked(),
+            without.checked(),
+            "{before:?} with executor_runtime"
+        );
+        assert_eq!(with_runtime.fields_of(id)["executor_runtime"], "codex");
+        assert_eq!(without.fields_of(id)["autonomous"], open == PLAIN);
+    }
+}
