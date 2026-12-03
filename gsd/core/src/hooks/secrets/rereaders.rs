@@ -13,15 +13,17 @@ use std::cell::Cell;
 use super::scan::Command;
 use super::shell::Token;
 
-/// How many nested scripts the scans read one inside another, and how many commands started one by another. Past
-/// either nothing is read: the command is held as too nested (gsd-core v1.24.0 #6136, `readEachWay`), and denied
-/// unless a read or a spawn found elsewhere in it is the denial.
+/// How many nested scripts the scans read one inside another, how many commands started one by another, and how many
+/// `env -S` strings split one out of another (#5514). Past any of them nothing is read: the command is held as too
+/// nested (gsd-core v1.24.0 #6136, `readEachWay`), and denied unless a read or a spawn found elsewhere in it is the
+/// denial.
 pub(super) const MAX_NESTING_DEPTH: usize = 3;
 
-/// Which limit a command passed: the scripts or started commands nested in it.
+/// Which limit a command passed: the scripts or started commands nested in it, or its `env -S` strings.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Deep {
     Scripts,
+    Splits,
 }
 
 thread_local! {

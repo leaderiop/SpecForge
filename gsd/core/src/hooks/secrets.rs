@@ -8,9 +8,11 @@
 //! gsd-core modules this file ports: secrets.cjs. With gsd-core v1.19.0's #5627 (wrapper options, linear walk),
 //! #5046 (bundled short flags) and #5513 (heredoc readings), and gsd-core v1.24.0's #5852 (sudo and doas values),
 //! #6114 and #6433 (what find, xargs and watch run: `rereaders`), #6182 (what cat and tee print into a shell, and
-//! the names fed to xargs: `feeds`) and #5825 (the `@file` fields of gh and httpie: `feeds`).
+//! the names fed to xargs: `feeds`), #5825 (the `@file` fields of gh and httpie: `feeds`), #6136 (a script nested
+//! past three levels is denied: `rereaders`) and #5514 (the command an `env -S` string splits into: `env_split`).
 
 mod debugger;
+mod env_split;
 mod feeds;
 mod git;
 mod names;
@@ -23,7 +25,7 @@ mod tests;
 use specforge_extension_sdk::prelude::*;
 
 use super::facts::Facts;
-use rereaders::MAX_NESTING_DEPTH;
+use rereaders::{Deep, MAX_NESTING_DEPTH};
 
 const MAX_COMMAND_LENGTH: usize = 1024 * 1024;
 const PATTERN: &str = ".env, .env.<suffix> (except .env.example/.sample/.template/.dist), .secrets";
@@ -41,6 +43,11 @@ fn deny(code: &str, tool: &str, target: &str) -> HookOutput {
              {MAX_NESTING_DEPTH} scripts (a shell's -c, eval, a substitution, a command xargs, find or watch starts) \
              and is denied rather than read, because the innermost one cannot be checked for secret-file reads. \
              Flatten it or split it into smaller commands."
+        ),
+        "command-too-nested" if target == "splits" => format!(
+            "Secret read guard (gsd.secret_read_guard): this Bash command nests env -S strings past \
+             {MAX_NESTING_DEPTH} levels and is denied rather than read, because the command they run cannot be \
+             checked for secret-file reads. Run that command without the nested env -S strings."
         ),
         "command-too-nested" => format!(
             "Secret read guard (gsd.secret_read_guard): this Bash command nests command substitutions or heredocs \
@@ -122,10 +129,13 @@ pub(super) fn secret_read_guard(f: &Facts) -> HookOutput {
             if command.len() > MAX_COMMAND_LENGTH {
                 return deny("command-too-large", tool, "");
             }
+            // each scan reads the line once per reading of an `env -S` string it holds (`env_split`)
             let ((hit, stop), deep) = rereaders::held(|| {
                 shell::judged(|| {
-                    scan::find_secret_read(&command, 0)
-                        .or_else(|| scan::find_secret_read_under_other_readings(&command))
+                    env_split::each_reading(|| {
+                        scan::find_secret_read(&command, 0)
+                            .or_else(|| scan::find_secret_read_under_other_readings(&command))
+                    })
                 })
             });
             // Judged before the read: a stopped scan did not read the rest, so no hit is no evidence.
@@ -137,14 +147,17 @@ pub(super) fn secret_read_guard(f: &Facts) -> HookOutput {
             if let Some(hit) = hit {
                 return deny("secret-read", tool, &hit);
             }
-            let (spawn, spawn_deep) =
-                rereaders::held(|| debugger::find_debugger_spawn(&command, 0));
+            let (spawn, spawn_deep) = rereaders::held(|| {
+                env_split::each_reading(|| debugger::find_debugger_spawn(&command, 0))
+            });
             if let Some(spawn) = spawn {
                 return deny("debugger-cli-spawn", tool, &spawn);
             }
             // what lies past a nesting limit is not read: denied unless a read or a spawn found elsewhere is the denial
-            if deep.or(spawn_deep).is_some() {
-                return deny("command-too-nested", tool, "scripts");
+            match deep.or(spawn_deep) {
+                Some(Deep::Scripts) => return deny("command-too-nested", tool, "scripts"),
+                Some(Deep::Splits) => return deny("command-too-nested", tool, "splits"),
+                None => {}
             }
         }
         _ => {}

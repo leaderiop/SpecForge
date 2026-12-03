@@ -273,10 +273,17 @@ Not verified:
   `xargs_sub`). Upstream reads any `-a` as a file that replaces stdin (`xargsSubCommand`), so it allows
   `echo .env | xargs -a - cat`.
 - `[nesting-code]` The secret guard answers one code, `command-too-nested`, for every nesting limit: a command nested
-  past 128 `$( )` spans, and a script or a started command nested past three levels (`secrets/rereaders.rs`,
-  `MAX_NESTING_DEPTH`), whose reason says "nested past 3 scripts". Upstream answers `nesting-too-deep` for the second
-  (#6136; it has no span cap) and `split-string-too-deep` for an `env -S` string nested past three. The reason names
-  the limit passed.
+  past 128 `$( )` spans, a script or a started command nested past three levels (`secrets/rereaders.rs`,
+  `MAX_NESTING_DEPTH`), whose reason says "nested past 3 scripts", and an `env -S` string split out of strings nested
+  past three, whose reason says "nests env -S strings past 3 levels". Upstream answers `nesting-too-deep` for the
+  second (#6136; it has no span cap) and `split-string-too-deep` for the third (#5514). The reason names the limit
+  passed.
+- `[env-split-string-reserved-word]` The secret guard steps over a shell reserved word where a command starts (`!`,
+  `if`, `then`, `else`, `elif`, `while`, `until`, `do`, `coproc`; `secrets/scan.rs`, `resolve`), so the command behind
+  it is read like any other: `if true; then env -S 'cat .env'; fi`, `! env -S 'cat .env'` and
+  `while true; do env -S 'cat .env'; done` are denied. Upstream takes the reserved word as the command word, so the
+  wrapper walk, a shell script and the debugger-spawn check behind it are not reached, and it allows them (the
+  documented gap of its v1.24.0 header, pinned by its tests).
 
 ## Needs a change outside `gsd/`
 

@@ -117,6 +117,8 @@ pub(super) struct Token {
     pub dup: bool,
     /// A process substitution's inner command (`<(…)`).
     pub procsub: Option<String>,
+    /// How many `env -S` strings the word was split out of (`scan::resolve`); 0 for a word of the line.
+    pub split: usize,
 }
 
 fn token(kind: Kind, text: String, seg: usize) -> Token {
@@ -128,6 +130,17 @@ fn token(kind: Kind, text: String, seg: usize) -> Token {
         read: false,
         dup: false,
         procsub: None,
+        split: 0,
+    }
+}
+
+impl Token {
+    /// A word an `env -S` string nested `split` deep splits into, in segment `seg`.
+    pub(super) fn split_word(text: String, seg: usize, split: usize) -> Self {
+        Self {
+            split,
+            ..token(Kind::Word, text, seg)
+        }
     }
 }
 

@@ -46,7 +46,8 @@ pub(super) fn find_debugger_spawn(command: &str, depth: usize) -> Option<String>
                 words.push(t);
             }
         }
-        let Some(cmd) = resolve(&words) else {
+        let mut split = Vec::new();
+        let Some(cmd) = resolve(&words, &mut split) else {
             continue;
         };
         if let Some(hit) = spawn_of(&cmd, depth, 0) {
@@ -62,9 +63,8 @@ fn spawn_of(cmd: &Command, depth: usize, launches: usize) -> Option<String> {
     for run in reruns(cmd, launches) {
         let hit = match run {
             Rerun::Script(script) => find_debugger_spawn(&script, depth + 1),
-            Rerun::Command(words) => {
-                resolve(&words).and_then(|started| spawn_of(&started, depth, launches + 1))
-            }
+            Rerun::Command(words) => resolve(&words, &mut Vec::new())
+                .and_then(|started| spawn_of(&started, depth, launches + 1)),
             // a shell's script file or input is the secret scan's
             Rerun::ShellInput(_) => None,
         };

@@ -10,8 +10,9 @@
 //! of a here-string or heredoc fed to xargs are its input names, as the words piped into it are, each also as xargs
 //! hands it on (quotes removed), and a shell sub-command runs each as its script or in place of the replace string.
 //! Ours reads `-a -` as stdin; upstream reads any `-a` as a file (`[xargs-arg-file-stdin]`). #5825
-//! (`requestItemSecretRead`, `ghFieldOption`, `GH_VALUE_SHORT_FLAGS`, `HTTPIE_FILE_ITEM_RE`, `skipShellKeywords`): the
-//! file a gh api `-F` field or an httpie item names after an `@` is opened and sent.
+//! (`requestItemSecretRead`, `ghFieldOption`, `GH_VALUE_SHORT_FLAGS`, `HTTPIE_FILE_ITEM_RE`): the file a gh api `-F`
+//! field or an httpie item names after an `@` is opened and sent; the keyword before it (`skipShellKeywords`) is
+//! stepped over by `scan::resolve`, for every command.
 
 use super::names::{last_segment, names_secret};
 use super::rereaders::{SHELL_INTERPRETERS, is_dash_c, xargs_sub};
@@ -83,7 +84,8 @@ fn cat_printed(cmd: &Command, input: Input) -> Option<String> {
 /// operands, and what a bare `cat` or a `tee` prints from the heredoc or here-string fed to it. Any other source
 /// (`cat gen.sh`, `curl …`) is not knowable.
 pub(super) fn printed(words: &[&Token], input: Input) -> Option<String> {
-    let cmd = resolve(words)?;
+    let mut split = Vec::new();
+    let cmd = resolve(words, &mut split)?;
     let join = |ops: &[&Token]| {
         ops.iter()
             .map(|w| w.text.as_str())
@@ -153,7 +155,8 @@ pub(super) fn piped_text(s: usize, segs: &Segments) -> Option<String> {
         if let Some(text) = printed(&words, input) {
             return Some(text);
         }
-        let cmd = resolve(&words)?;
+        let mut split = Vec::new();
+        let cmd = resolve(&words, &mut split)?;
         let passes_on = input.text().is_none()
             && (cmd.base == "tee"
                 || cmd.base == "cat" && cmd.operands.iter().all(|w| w.text.starts_with('-')));
@@ -295,7 +298,8 @@ pub(super) fn xargs_input(
     {
         return None;
     }
-    let started = resolve(&operands[sub..]);
+    let mut split = Vec::new();
+    let started = resolve(&operands[sub..], &mut split);
     let shell = started
         .as_ref()
         .filter(|c| SHELL_INTERPRETERS.contains(&c.base.as_str()));
@@ -324,7 +328,9 @@ pub(super) fn xargs_input(
     if !matches!(op, Some("|" | "|&")) {
         return None;
     }
-    let piped = resolve(&segs.words_of(prev?))?;
+    let piped_words = segs.words_of(prev?);
+    let mut piped_split = Vec::new();
+    let piped = resolve(&piped_words, &mut piped_split)?;
     judge(
         &piped
             .operands
@@ -336,8 +342,6 @@ pub(super) fn xargs_input(
 
 /// gh api's short options that take a value: in a cluster the rest of the word is that option's value.
 const GH_VALUE_SHORT: &str = "HXqtpf";
-/// The words the shell reads as a keyword before a command (`do gh api …`, `! http …`).
-const SHELL_KEYWORDS: [&str; 8] = ["do", "then", "else", "elif", "!", "while", "until", "if"];
 /// httpie's item separators that name a file after them, the longer before the shorter they begin with.
 const HTTPIE_FILE_SEPARATORS: [&str; 5] = ["==@", ":=@", "=@", ":@", "@"];
 
@@ -385,19 +389,6 @@ fn httpie_file(item: &str) -> Option<&str> {
 /// `key=@path` (`-f`/`--raw-field` never reads a file, `@-` is stdin), and an httpie item past the URL. The word is
 /// the one upstream names: the `-F` word, or the item.
 pub(super) fn request_item(cmd: &Command) -> Option<String> {
-    let past_keyword;
-    let cmd = if SHELL_KEYWORDS.contains(&cmd.base.as_str()) {
-        // a keyword stands only where a command starts, so every keyword is before any wrapper
-        let k = cmd
-            .operands
-            .iter()
-            .take_while(|w| SHELL_KEYWORDS.contains(&w.text.as_str()))
-            .count();
-        past_keyword = resolve(&cmd.operands[k..])?;
-        &past_keyword
-    } else {
-        cmd
-    };
     let ops = &cmd.operands;
     match cmd.base.strip_suffix(".exe").unwrap_or(&cmd.base) {
         "gh" if ops.first().is_some_and(|w| w.text == "api") => {

@@ -8,28 +8,33 @@
 //!
 //! gsd-core v1.19.0 (#5627): the command word is found past each wrapper's own options (`WRAPPERS`). gsd-core
 //! v1.24.0 (#5852): sudo's `-a`, `-c`, `--auth-type` and `--login-class` and doas's `-a` take a value too, and
-//! sudo's exact no-value long options (`flags`) win over a prefix match, so `--login` is never `--login-class`. What
-//! stays open, as upstream says: a wrapper, or a wrapper option taking a separate value, the table does not list,
-//! and `env -S 'script'` (the split string is skipped as the option's value).
+//! sudo's exact no-value long options (`flags`) win over a prefix match, so `--login` is never `--login-class`.
+//! gsd-core v1.24.0 #5514: the words of an `env -S`/`--split-string` string stand where the option stood
+//! (`env_split`), and a shell reserved word before the command (`then`, `!`, `do`) hides nothing, where upstream takes
+//! it as the command word (`[env-split-string-reserved-word]`). What stays open, as upstream says: a wrapper, or a
+//! wrapper option taking a separate value, the table does not list.
 
 use std::collections::BTreeMap;
 
+use super::env_split;
 use super::feeds::{self, Input};
 use super::git::{name_only, scan_git_config};
 use super::names::{last_segment, names_secret};
-use super::rereaders::{Rerun, reruns, too_deep};
+use super::rereaders::{Deep, MAX_NESTING_DEPTH, Rerun, hold, reruns, too_deep};
 use super::shell::{Kind, Reading, Token, stopped, tokenize, with_reading};
 
 /// What `resolve` steps over after a wrapper: `short` letters and `long` options that take a separate value word,
 /// leading `VAR=value` words (`assigns`) and positional `operands` (timeout's DURATION). `flags` are the long options
-/// that take no value, matched exactly before any prefix of `long` (getopt_long prefers an exact match). From the man
-/// pages; a wrong entry fails open (the option's value becomes the command word).
+/// that take no value, matched exactly before any prefix of `long` (getopt_long prefers an exact match). `split` is
+/// the option whose value env splits into the words it runs (`-S`, `--split-string`). From the man pages; a wrong
+/// entry fails open (the option's value becomes the command word).
 struct Wrapper {
     short: &'static str,
     long: &'static [&'static str],
     flags: &'static [&'static str],
     assigns: bool,
     operands: usize,
+    split: Option<(char, &'static str)>,
 }
 
 const BARE: Wrapper = Wrapper {
@@ -38,6 +43,7 @@ const BARE: Wrapper = Wrapper {
     flags: &[],
     assigns: false,
     operands: 0,
+    split: None,
 };
 const WRAPPERS: [(&str, Wrapper); 14] = [
     (
@@ -94,6 +100,7 @@ const WRAPPERS: [(&str, Wrapper); 14] = [
             short: "uCSaP",
             long: &["--unset", "--chdir", "--split-string", "--argv0"],
             assigns: true,
+            split: Some(('S', "--split-string")),
             ..BARE
         },
     ),
@@ -158,6 +165,11 @@ pub(super) const NON_READING: [&str; 16] = [
     "dirname", "realpath", "file", "echo", "printf",
 ];
 const SHELL_VALUE_FLAGS: [&str; 6] = ["-o", "-O", "+o", "+O", "--rcfile", "--init-file"];
+/// bash's reserved words that may stand before a simple command where a command starts (`{` is a separator here, and
+/// `time` a wrapper).
+const RESERVED: [&str; 9] = [
+    "!", "if", "then", "else", "elif", "while", "until", "do", "coproc",
+];
 
 fn is_assignment(text: &str) -> bool {
     let Some((name, _)) = text.split_once('=') else {
@@ -194,28 +206,109 @@ fn option_width(word: &str, w: &Wrapper) -> usize {
     1 + usize::from(valued.is_some_and(|(i, _)| i + 1 == word.len()))
 }
 
-/// The index of the first word after a wrapper's own options, assignments and operands (`-n 5`, `-i A=1`, `--`).
-fn skip_wrapper_args(words: &[&Token], start: usize, w: &Wrapper) -> usize {
-    let (mut idx, mut options_ended) = (start, false);
-    while let Some(word) = words.get(idx) {
+/// The string env splits when `word` is its split option: `Some(Some(value))` attached (`-Sv`, `--split-string=v`,
+/// `-iSv`), `Some(None)` when it is the next word, `None` for any other word (upstream's `splitOptionValue`).
+fn split_value<'t>(word: &'t str, w: &Wrapper) -> Option<Option<&'t str>> {
+    let (short, long) = w.split?;
+    if word.starts_with("--") {
+        let (name, value) = word
+            .split_once('=')
+            .map_or((word, None), |(n, v)| (n, Some(v)));
+        return (name.len() > 2 && long.starts_with(name)).then_some(value);
+    }
+    // the first valued letter takes the rest of the word: another letter's value is not a split string
+    let (i, c) = word
+        .char_indices()
+        .skip(1)
+        .find(|&(_, c)| w.short.contains(c))?;
+    let rest = &word[i + c.len_utf8()..];
+    (c == short).then_some((!rest.is_empty()).then_some(rest))
+}
+
+/// A word `resolve` reads: the line's `words[k]`, or `split[k]`, a word an `env -S` string split into.
+#[derive(Clone, Copy)]
+enum At {
+    Own(usize),
+    Split(usize),
+}
+
+fn at<'t>(words: &[&'t Token], split: &'t [Token], a: At) -> &'t Token {
+    match a {
+        At::Own(k) => words[k],
+        At::Split(k) => &split[k],
+    }
+}
+
+/// Pops a wrapper's own options, assignments and operands (`-n 5`, `-i A=1`, `--`) off `pending`, the words still to
+/// read with the next one last. A split option's string is split under the reading in force (`env_split`) and its
+/// words pushed where it stood, so env goes on reading options among them; the unsplit reading skips it as a value.
+fn skip_wrapper_args(pending: &mut Vec<At>, words: &[&Token], split: &mut Vec<Token>, w: &Wrapper) {
+    let mut options_ended = false;
+    while let Some(&top) = pending.last() {
+        let word = at(words, split, top);
         let text = word.text.as_str();
         if w.assigns && is_assignment(text) {
-            idx += 1;
+            pending.pop();
         } else if !options_ended && text == "--" {
             options_ended = true;
-            idx += 1;
+            pending.pop();
         } else if !options_ended && text.len() > 1 && text.starts_with('-') {
-            idx += option_width(text, w);
+            let width = option_width(text, w);
+            let string = split_value(text, w).map(|v| v.map(str::to_string));
+            let (seg, level) = (word.seg, word.split);
+            pending.pop();
+            if string.is_some() {
+                env_split::seen();
+            }
+            match (string, env_split::reading()) {
+                (Some(Some(value)), Some(d)) => push_split(pending, split, &value, seg, level, d),
+                (Some(None), Some(d)) => {
+                    if let Some(next) = pending.pop() {
+                        let v = at(words, split, next);
+                        let (value, seg, level) = (v.text.clone(), v.seg, v.split);
+                        push_split(pending, split, &value, seg, level, d);
+                    }
+                }
+                _ if width == 2 => {
+                    pending.pop();
+                }
+                _ => {}
+            }
         } else {
             break;
         }
     }
-    if w.operands == 0 {
-        return idx;
+    for _ in 0..w.operands {
+        pending.pop();
     }
-    idx = (idx + w.operands).min(words.len());
     // `timeout 5 -- cmd`: some getopt builds still accept `--` after DURATION.
-    idx + usize::from(words.get(idx).is_some_and(|t| t.text == "--"))
+    if w.operands > 0
+        && pending
+            .last()
+            .is_some_and(|&a| at(words, split, a).text == "--")
+    {
+        pending.pop();
+    }
+}
+
+/// Pushes the words env splits `value` into onto `pending`, the first last, each one string deeper than `level`. A
+/// string nested past `MAX_NESTING_DEPTH` is not split: it is held as too nested.
+fn push_split(
+    pending: &mut Vec<At>,
+    split: &mut Vec<Token>,
+    value: &str,
+    seg: usize,
+    level: usize,
+    d: env_split::Dialect,
+) {
+    if level + 1 > MAX_NESTING_DEPTH {
+        hold(Deep::Splits);
+        return;
+    }
+    for text in env_split::split(value, d).into_iter().rev() {
+        split.push(Token::split_word(text, seg, level + 1));
+        pending.push(At::Split(split.len() - 1));
+    }
 }
 
 #[cfg(test)]
@@ -224,24 +317,35 @@ thread_local! {
     pub(super) static RESOLVED_WORDS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
-pub(super) fn resolve<'a>(words: &[&'a Token]) -> Option<Command<'a>> {
+/// The command `words` run: past the reserved words before it, its assignments and the wrappers in front of it, each
+/// with its own options (`sudo -u root`, `env -i A=1`, `timeout -s KILL 5`, `env -S 'cmd …'`); `None` when nothing
+/// but those remains. The words an `env -S` string splits into are kept in `split`, which the command borrows.
+pub(super) fn resolve<'a>(words: &[&'a Token], split: &'a mut Vec<Token>) -> Option<Command<'a>> {
     #[cfg(test)]
     RESOLVED_WORDS.with(|n| n.set(n.get() + words.len()));
-    let mut idx = 0;
-    while idx < words.len() && is_assignment(&words[idx].text) {
-        idx += 1;
+    let mut pending: Vec<At> = (0..words.len()).rev().map(At::Own).collect();
+    let text =
+        |pending: &[At], split: &[Token]| pending.last().map(|&a| at(words, split, a).text.clone());
+    // a reserved word stands only where a command starts, so every one is before any assignment or wrapper
+    while text(&pending, split).is_some_and(|t| RESERVED.contains(&t.as_str())) {
+        pending.pop();
     }
-    while let Some(word) = words.get(idx) {
-        let base = last_segment(&word.text).to_lowercase();
+    while text(&pending, split).is_some_and(|t| is_assignment(&t)) {
+        pending.pop();
+    }
+    while let Some(word) = text(&pending, split) {
+        let base = last_segment(&word).to_lowercase();
         let Some((_, w)) = WRAPPERS.iter().find(|(name, _)| *name == base) else {
             break;
         };
-        idx = skip_wrapper_args(words, idx + 1, w);
+        pending.pop();
+        skip_wrapper_args(&mut pending, words, split, w);
     }
-    let first = words.get(idx)?;
+    let head = pending.pop()?;
+    let split: &'a [Token] = split;
     Some(Command {
-        base: last_segment(&first.text).to_lowercase(),
-        operands: words[idx + 1..].to_vec(),
+        base: last_segment(&at(words, split, head).text).to_lowercase(),
+        operands: pending.iter().rev().map(|&a| at(words, split, a)).collect(),
     })
 }
 
@@ -427,7 +531,8 @@ pub(super) fn find_secret_read(command: &str, depth: usize) -> Option<String> {
                 }
             }
         }
-        let Some(cmd) = resolve(&words) else {
+        let mut split = Vec::new();
+        let Some(cmd) = resolve(&words, &mut split) else {
             continue;
         };
         let input = Input {
@@ -472,7 +577,7 @@ fn judge_command(
             Rerun::Script(script) => find_secret_read(&script, depth + 1),
             Rerun::ShellInput(operands) => scan_shell_input(&operands, input, s, segs, depth),
             // the input a segment feeds is its launcher's, not the started command's
-            Rerun::Command(words) => resolve(&words).and_then(|started| {
+            Rerun::Command(words) => resolve(&words, &mut Vec::new()).and_then(|started| {
                 judge_command(&started, Input::default(), s, segs, depth, launches + 1)
             }),
         };
