@@ -411,6 +411,12 @@ pub(super) fn tokenize(src: &str) -> (Vec<Token>, Vec<String>) {
                             lx.buf.push(s[i + 1]);
                         }
                         i += 2;
+                    } else if let Some((pids, next)) = (c == '$' && shell.is_some())
+                        .then(|| ansi_c::quoted_run(&s, i))
+                        .flatten()
+                    {
+                        lx.buf.extend(std::iter::repeat_n('$', pids));
+                        i = next;
                     } else if let Some(next) =
                         (c == '$').then(|| lx.arithmetic(&s, i, true)).flatten()
                     {

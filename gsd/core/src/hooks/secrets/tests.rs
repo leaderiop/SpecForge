@@ -19,6 +19,7 @@ mod env_split;
 mod expansion;
 mod feeds;
 mod nesting;
+mod readings;
 mod replays;
 mod rereaders;
 mod search;

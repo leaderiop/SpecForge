@@ -331,6 +331,20 @@ impl Run {
     }
 }
 
+/// A run of two or more `$` at `i` inside "…" or a heredoc body (upstream's `quotedRun`): bash, zsh and dash all pair
+/// it left to right there, so `"$$(x)"` is the PID and `(x)`, and `"$$$(…)"` the PID and a `$(…)`. The PIDs' count,
+/// and where reading resumes: past an even run, or on an odd run's last `$`, for the `$(` test after it.
+pub(super) fn quoted_run(s: &[char], i: usize) -> Option<(usize, usize)> {
+    let run = dollar_run(s, i);
+    let odd = run.dollars % 2 == 1;
+    (run.dollars >= 2).then(|| {
+        (
+            run.dollars - usize::from(odd),
+            if odd { run.last } else { run.end },
+        )
+    })
+}
+
 /// The index of the `'` closing a `$'…'` span whose opening quote is at `i`, or `None` when it never closes: a
 /// backslash escapes the next character, so `\'` and `\\` never close it.
 pub(super) fn quote_end(s: &[char], mut i: usize) -> Option<usize> {

@@ -86,6 +86,11 @@ pub(super) fn paren_close(s: &[char], mut i: usize, depth: usize) -> usize {
             while i < s.len() && s[i] != '"' {
                 if s[i] == '\\' {
                     i += 2;
+                } else if let Some((_, next)) = (s[i] == '$' && shell.is_some())
+                    .then(|| ansi_c::quoted_run(s, i))
+                    .flatten()
+                {
+                    i = next;
                 } else if let Some(next) =
                     (s[i] == '$').then(|| zsh_math::skip(s, i, true)).flatten()
                 {
@@ -203,8 +208,18 @@ pub(super) fn brace_close(
 pub(super) fn substitutions(body: &str, nested: &mut Vec<String>) {
     let s: Vec<char> = body.chars().collect();
     let (mut i, waiting) = (0, heredoc::waiting_len());
+    // under a dollar-quoting reading a backslash escapes the next character and a run of `$` pairs left to right:
+    // `$$( ' $(cat .env) ' )` is the PID, text and a `$(cat .env)` (upstream's `collectSubstitutions`)
+    let paired = reading().shell.is_some();
     while i < s.len() {
-        if s[i] == '$' && s.get(i + 1) == Some(&'(') {
+        if paired && s[i] == '\\' {
+            i += 2;
+        } else if let Some((_, next)) = (paired && s[i] == '$')
+            .then(|| ansi_c::quoted_run(&s, i))
+            .flatten()
+        {
+            i = next;
+        } else if s[i] == '$' && s.get(i + 1) == Some(&'(') {
             let e = paren_close(&s, i + 2, 0);
             nested.push(sub(&s, i + 2, e));
             // a heredoc a body's span opens is the body's, read when it is scanned

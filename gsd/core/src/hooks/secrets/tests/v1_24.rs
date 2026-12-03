@@ -30,7 +30,7 @@ pub const PORTED: &[(&str, &[&str])] = &[
 ];
 
 /// What upstream's test asserts of a command.
-enum Want {
+pub(super) enum Want {
     Allow,
     /// Denied as a secret read, naming this word.
     Read(String),
@@ -40,7 +40,7 @@ enum Want {
     TooLarge,
 }
 
-fn read(path: &str) -> Want {
+pub(super) fn read(path: &str) -> Want {
     Want::Read(path.into())
 }
 
@@ -77,7 +77,7 @@ fn misses(rows: Vec<(String, Want)>) -> Vec<String> {
         .collect()
 }
 
-fn holds(rows: Vec<(String, Want)>) {
+pub(super) fn holds(rows: Vec<(String, Want)>) {
     let n = rows.len();
     let missed = misses(rows);
     assert!(
