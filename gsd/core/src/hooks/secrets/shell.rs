@@ -136,6 +136,15 @@ pub(super) fn judged<T>(f: impl FnOnce() -> T) -> (T, Option<Stop>) {
     (out, why)
 }
 
+/// Runs `f` inside `judged` with no tokens counted: the debugger-spawn check, which reads the line again after the
+/// secret scan, has no token budget of its own. The readers' character budget (`zsh_math::charge`) still holds.
+pub(super) fn untallied<T>(f: impl FnOnce() -> T) -> T {
+    let outer = SCANNED.replace(None);
+    let out = f();
+    SCANNED.set(outer);
+    out
+}
+
 #[cfg(test)]
 thread_local! {
     /// The tokens the last `judged` scan on this thread read: a test bounds the guard's work by it.

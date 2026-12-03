@@ -171,9 +171,10 @@ fn a_parameter_default_is_judged_with_and_without_its_word() {
         ("cat ${x:-.e}${y:-nv}", "read"),
         ("cat ${x:-a .env}", "read"),
         ("cat ${x:-.env foo}", "read"),
-        ("cat < ${x:-.env}", "read"),
-        ("cat 0< ${x:-.env}", "read"),
-        ("exec 3< ${x:-.env}", "read"),
+        // a redirect's and an xargs stdin word's denial names the word as written, as upstream's does
+        ("cat < ${x:-.env}", "read ${x:-.env}"),
+        ("cat 0< ${x:-.env}", "read ${x:-.env}"),
+        ("exec 3< ${x:-.env}", "read ${x:-.env}"),
         ("cat ${x:-.en\\\nv}", "read"),
         // the files a request tool sends, named by the word that sends them, and the names xargs reads
         ("gh api -F f=@${x:-.env} /x", "read -F"),
@@ -183,8 +184,11 @@ fn a_parameter_default_is_judged_with_and_without_its_word() {
         ),
         ("http POST h f@${x:-.env}", "read f@${x:-.env}"),
         ("https POST h f=@.${x:-env}", "read f=@.${x:-env}"),
-        ("xargs cat <<< ${y[a b]-.env}", "read"),
-        ("xargs cat <<EOF\n${y[a b]-.env}\nEOF", "read"),
+        ("xargs cat <<< ${y[a b]-.env}", "read ${y[a b]-.env}"),
+        (
+            "xargs cat <<EOF\n${y[a b]-.env}\nEOF",
+            "read ${y[a b]-.env}",
+        ),
         // a script with a default
         ("eval ${x:-cat .env}", "read"),
         (r#"eval "${x:-cat .env}""#, "read"),

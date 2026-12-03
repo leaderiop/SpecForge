@@ -108,6 +108,26 @@ fn a_heredoc_tag_holding_a_brace_is_read_both_ways() {
     holds(all);
 }
 
+/// `the default of a ${…} word is a name the command reads` (#6132): an input redirect and a word xargs reads on stdin
+/// name the word as written, as upstream's denial does; an operand names the variant that reads.
+#[test]
+fn a_redirect_or_xargs_word_with_a_default_is_named_as_written() {
+    let mut all: Vec<(String, Want)> = [
+        ("cat < ${x:-.env}", "${x:-.env}"),
+        ("cat 0< ${x:-.env}", "${x:-.env}"),
+        ("exec 3< ${x:-.env}", "${x:-.env}"),
+        ("while read l; do :; done < ${x:-.env}", "${x:-.env}"),
+        ("cat < ${x:-a .env}", "${x:-a .env}"),
+        ("xargs cat <<< ${y[a b]-.env}", "${y[a b]-.env}"),
+        ("xargs cat <<EOF\n${y[a b]-.env}\nEOF", "${y[a b]-.env}"),
+    ]
+    .into_iter()
+    .map(|(c, w)| (c.to_string(), read(w)))
+    .collect();
+    all.push(("cat ${x:-.env}".into(), read(".env")));
+    holds(all);
+}
+
 /// `a heredoc left waiting by a substitution closed on its line` (#5515): an opener spelled with quotes in an `eval`
 /// or `bash -c` body leaves a heredoc waiting the line does not spell, so the reading where it waits for nothing runs
 /// on the body; and the debugger-spawn check reads spans with no queue, because a queued orphan takes lines a real

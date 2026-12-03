@@ -247,10 +247,13 @@ pub(super) fn xargs_input(
         shell
             .and_then(|sh| xargs_shell_scripts(&sh.operands, replace.as_deref(), words, depth))
             .or_else(|| {
-                words.iter().find_map(|w| {
-                    operand_secret(w)
-                        .or_else(|| operand_names_secret(&xargs_unquoted(w)).then(|| w.clone()))
-                })
+                // the denial names the word xargs reads as written, as upstream's does (#6132)
+                words
+                    .iter()
+                    .find(|w| {
+                        operand_secret(w).is_some() || operand_names_secret(&xargs_unquoted(w))
+                    })
+                    .cloned()
             })
     };
     let fed: Vec<String> = input

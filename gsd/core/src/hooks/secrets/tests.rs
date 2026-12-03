@@ -104,7 +104,14 @@ fn judge(call: &corpus::Call) -> Option<Result<(), String>> {
             other => panic!("a code we do not know: {other}"),
         };
         if !said {
-            return Some(Err(format!("upstream {code} {path}; we: {reason}")));
+            let input = call
+                .input
+                .as_ref()
+                .map(Value::to_string)
+                .unwrap_or_default();
+            return Some(Err(format!(
+                "upstream {code} {path}; we: {reason}; on {input}"
+            )));
         }
     }
     Some(Ok(()))

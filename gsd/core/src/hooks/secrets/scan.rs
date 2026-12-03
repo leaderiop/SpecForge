@@ -577,10 +577,9 @@ fn scan_command(command: &str, depth: usize) -> Option<String> {
                     here_strings.push(target.text.clone());
                 } else if t.read && names_secret_operand(&target.text) {
                     return Some(target.text.clone());
-                } else if t.read
-                    && let Some(hit) = params::matching(&target.text, names_secret_operand)
-                {
-                    return Some(hit);
+                } else if t.read && params::matching(&target.text, names_secret_operand).is_some() {
+                    // the denial names the word as written, as upstream's does (#6132)
+                    return Some(target.text.clone());
                 }
             }
         }

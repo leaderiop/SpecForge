@@ -173,11 +173,24 @@ pub(super) fn secret_read_guard(f: &Facts) -> HookOutput {
                 return deny("command-too-large", tool, "");
             }
             // each scan reads the line once per reading of an `env -S` string it holds (`env_split`)
-            let ((hit, stop), deep) = rereaders::held(|| {
+            // under each reading the secret scan, then the debugger-spawn check: the first read or launch any reading
+            // finds is the denial, as upstream's `scanBashReadings` ranks them (#5514)
+            let ((found, stop), deep) = rereaders::held(|| {
                 shell::judged(|| {
                     env_split::each_reading(|| {
                         scan::find_secret_read(&command, 0)
                             .or_else(|| scan::find_secret_read_under_other_readings(&command))
+                            .map(|hit| ("secret-read", hit))
+                            // a stopped scan is denied as such: the spawn check, which counts no tokens, does not run
+                            .or_else(|| {
+                                if shell::stopped() {
+                                    return None;
+                                }
+                                shell::untallied(|| {
+                                    debugger::find_debugger_spawn_either_way(&command)
+                                })
+                                .map(|spawn| ("debugger-cli-spawn", spawn))
+                            })
                     })
                 })
             });
@@ -193,18 +206,12 @@ pub(super) fn secret_read_guard(f: &Facts) -> HookOutput {
                 }
                 None => {}
             }
-            if let Some(hit) = hit {
-                return deny("secret-read", tool, &hit);
-            }
-            let (spawn, spawn_deep) = rereaders::held(|| {
-                env_split::each_reading(|| debugger::find_debugger_spawn_either_way(&command))
-            });
-            if let Some(spawn) = spawn {
-                return deny("debugger-cli-spawn", tool, &spawn);
+            if let Some((code, target)) = found {
+                return deny(code, tool, &target);
             }
             // what a scan could not read (past a nesting limit, a `$'…'` word with no value) denies unless a read or a
             // spawn found elsewhere is the denial
-            match deep.or(spawn_deep) {
+            match deep {
                 Some(Unread::Scripts) => return deny("command-too-nested", tool, "scripts"),
                 Some(Unread::Splits) => return deny("command-too-nested", tool, "splits"),
                 Some(Unread::Unterminated) => return deny("ansi-c-unterminated", tool, ""),
