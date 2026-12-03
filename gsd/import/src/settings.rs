@@ -270,7 +270,7 @@ impl Lines {
             return report(Outcome::Unmapped, why.to_string());
         }
         let Some(extension) = owner(key) else {
-            return report(Outcome::Unmapped, "not a gsd-core 1.19 setting".to_string());
+            return report(Outcome::Unmapped, "not a gsd-core setting".to_string());
         };
         if extension != "@gsd/core" && !manifest.loaded.iter().any(|l| l == extension) {
             return report(

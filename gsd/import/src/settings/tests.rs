@@ -251,7 +251,7 @@ fn settings_lines_report_what_has_no_line() {
         reason("workflow.auto_prune_state"),
         "STATE.md is derived, nothing to prune"
     );
-    assert_eq!(reason("made_up"), "not a gsd-core 1.19 setting");
+    assert_eq!(reason("made_up"), "not a gsd-core setting");
     assert_eq!(reason("a;rm.b"), "not a setting name");
 }
 
