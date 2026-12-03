@@ -219,8 +219,9 @@ pub fn run(
             format!("hook {route}: no git input, git cannot be asked: {why}"),
         );
     }
-    // After the plan: a patch the cap refuses is a notice, the answer stands.
-    if let Some(patch) = patch
+    // After the plan: a patch the cap refuses is a notice, the answer stands. A subagent's patch is dropped: it
+    // would write the parent's session (upstream #6360).
+    if let Some(patch) = patch.filter(|_| !event.subagent)
         && let Err(refusal) =
             crate::host::state::apply(view, extension, event.session.as_deref(), &patch)
     {

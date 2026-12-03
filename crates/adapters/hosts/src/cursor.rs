@@ -186,6 +186,7 @@ impl HostRenderer for Cursor {
                 .and_then(Value::as_str)
                 .map(str::to_string),
             session: text("conversation_id"),
+            subagent: false,
             tool: text("tool_name").map(|name| ToolUse {
                 class: cursor_class(&name),
                 name,

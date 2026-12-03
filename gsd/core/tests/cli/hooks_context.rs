@@ -190,3 +190,63 @@ fn a_compaction_resets_even_when_warnings_are_off() {
     let state: Value = serde_json::from_str(&p.read(STATE)).expect("state");
     assert!(state.get("context").is_none(), "{state}");
 }
+
+/// D-22: a subagent's input (Claude Code's `agent_id`, the parent's `session_id`) reads no session state and writes
+/// none. The monitor does not warn from the parent's metrics, the compaction's patch is dropped without a refusal
+/// notice, the session's file is byte-identical, and the workflow guard does not warn the subagent's edit.
+#[test]
+fn a_subagent_event_reads_no_session_state_and_writes_none() {
+    let p = taskboard();
+    p.settings(json!({"hooks.workflow_guard": true}));
+    let home = installed(&p);
+    let cwd = p.root().display().to_string();
+    let prompt = json!({"hook_event_name": "UserPromptSubmit", "session_id": "s1", "cwd": cwd,
+                        "prompt": "/gsd-fast fix the typo"});
+    let marked = run_hook(
+        &p,
+        "claude-code",
+        "gsd.workflow_marker",
+        &prompt.to_string(),
+        &home,
+    );
+    assert_eq!(marked.code, 0, "{}", marked.all());
+    metrics(&p, 30);
+    let before = p.read(STATE);
+    let sub = |event: &str| {
+        let mut event: Value = serde_json::from_str(event).expect("a JSON event");
+        event["agent_id"] = "sub-1".into();
+        event.to_string()
+    };
+    let post = tool_event(
+        &p,
+        "claude-code",
+        "post",
+        tool_name("claude-code", "shell"),
+        &json!({"command": "ls"}),
+        Some(&json!({"stdout": ""})),
+    );
+    let compaction =
+        json!({"hook_event_name": "PreCompact", "session_id": "s1", "cwd": cwd}).to_string();
+    let edit = tool_event(
+        &p,
+        "claude-code",
+        "pre",
+        tool_name("claude-code", "edit"),
+        &json!({"file_path": "src/app.js", "old_string": "a", "new_string": "b"}),
+        None,
+    );
+    for (route, event) in [
+        ("gsd.context_monitor", post),
+        ("gsd.context_compacted", compaction),
+        ("gsd.workflow_guard", edit),
+    ] {
+        let run = run_hook(&p, "claude-code", route, &sub(&event), &home);
+        assert_eq!(verdict("claude-code", &run).2, "", "{route}: {}", run.all());
+        assert!(
+            !run.stdout.contains("systemMessage") && !run.all().contains("names a session"),
+            "{route}: {}",
+            run.all()
+        );
+        assert_eq!(p.read(STATE), before, "{route} wrote the parent's session");
+    }
+}

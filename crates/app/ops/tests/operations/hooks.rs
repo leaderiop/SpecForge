@@ -6,7 +6,7 @@ use specforge_project::testing::{CORE, GsdHosts};
 use specforge_test_macros::test as specforge_test;
 use specforge_wasm::{WasmCallResult, WasmTrapInfo};
 
-use crate::host_support::{HookRun, hosted, hosts_project, run_hook, write_event};
+use crate::host_support::{HookRun, hosted, hosts_project, run_hook, state_of, write_event};
 
 fn trap() -> WasmCallResult {
     WasmCallResult::Trap(WasmTrapInfo {
@@ -442,4 +442,42 @@ fn the_human_guard_denies_a_line_it_cannot_read() {
     );
     let run = run_hook(&hosted, "core.human_guard", &shell("echo it's"));
     assert!(run.answer["decision"].is_null(), "{run:?}");
+}
+
+/// D-22: a subagent's event (the adapter withheld its session) has the state patch its hook answers dropped, with no
+/// refusal notice; the same patch on the parent's event is applied.
+#[specforge_test(requirement = "FEATURE-013")]
+fn a_subagent_events_state_patch_is_dropped_without_a_notice() {
+    let hosted = hosted(
+        hosts_project(json!({}), json!({})),
+        GsdHosts::new().answering(
+            CORE,
+            "hook__context_monitor",
+            WasmCallResult::Ok(
+                json!({"state": {"session": {"monitor": 1}}})
+                    .to_string()
+                    .into_bytes(),
+            ),
+        ),
+    );
+    let read = json!({"name": "Read", "class": "read", "input": {}});
+    let sub = run_hook(
+        &hosted,
+        "context_monitor",
+        &json!({"event": "post_tool", "host": "claude-code", "subagent": true, "tool": read}),
+    );
+    assert_eq!(sub.exports, ["@t/core hook__context_monitor"], "{sub:?}");
+    assert!(sub.answer["notice"].is_null(), "{sub:?}");
+    assert!(sub.changed.is_empty(), "{sub:?}");
+    assert!(state_of(&hosted, CORE, "sessions/s1").is_none());
+    let parent = run_hook(
+        &hosted,
+        "context_monitor",
+        &json!({"event": "post_tool", "host": "claude-code", "session": "s1", "tool": read}),
+    );
+    assert!(parent.answer["notice"].is_null(), "{parent:?}");
+    assert_eq!(
+        state_of(&hosted, CORE, "sessions/s1").unwrap()["monitor"],
+        1
+    );
 }

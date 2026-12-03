@@ -65,6 +65,38 @@ fn a_host_input_that_is_no_event_is_refused() {
     );
 }
 
+/// D-22: an input with a non-empty `agent_id` is a subagent's: it reads as no session and is marked, so it neither
+/// reads nor writes the parent's session state. The mark is absent from the wire when unset.
+#[test]
+fn an_agent_id_input_has_no_session() {
+    for host in [Host::ClaudeCode, Host::Codex] {
+        let adapter = renderer(host).unwrap();
+        let read = |agent: Option<&str>| {
+            let mut stdin = serde_json::json!({"hook_event_name": "PostToolUse", "session_id": "s1",
+                                               "tool_name": "Read", "tool_input": {}});
+            if let Some(agent) = agent {
+                stdin["agent_id"] = agent.into();
+            }
+            let event = adapter
+                .read_event(&serde_json::to_vec(&stdin).unwrap())
+                .unwrap();
+            serde_json::to_value(event).unwrap()
+        };
+        let sub = read(Some("a1"));
+        assert_eq!(sub.get("session"), None, "{}", host.as_str());
+        assert_eq!(
+            sub.get("subagent"),
+            Some(&Value::Bool(true)),
+            "{}",
+            host.as_str()
+        );
+        for parent in [read(None), read(Some(""))] {
+            assert_eq!(parent["session"], "s1", "{}", host.as_str());
+            assert_eq!(parent.get("subagent"), None, "{}", host.as_str());
+        }
+    }
+}
+
 #[test]
 fn codex_reads_and_answers_its_hook_protocol() {
     check(Host::Codex);

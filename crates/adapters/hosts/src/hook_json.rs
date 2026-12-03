@@ -43,11 +43,18 @@ pub fn read(
         name,
         input: v.get("tool_input").cloned().unwrap_or(Value::Null),
     });
+    // A subagent's input carries the parent's `session_id`: withheld, so it neither reads nor writes that session.
+    let agent = text("agent_id").filter(|a| !a.is_empty());
     Ok(HostHookEvent {
         event,
         host: label.into(),
         cwd: text("cwd"),
-        session: text("session_id"),
+        session: if agent.is_some() {
+            None
+        } else {
+            text("session_id")
+        },
+        subagent: agent.is_some(),
         tool,
         prompt: text("prompt"),
         response: v.get("tool_response").cloned(),
