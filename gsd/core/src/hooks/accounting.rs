@@ -89,28 +89,34 @@ pub fn cases(src: &str) -> Vec<Case> {
 }
 
 /// The literal runs of `pattern`, a static title in which each `${…}` stands for any text: one more than its `${…}`s.
+/// A `${` whose braces never close is literal text (a quoted title naming `${`, as `holds a `${` that never closes`).
 fn literals(pattern: &str) -> Vec<String> {
     let mut parts: Vec<String> = vec![String::new()];
     let mut rest = pattern;
     while let Some(at) = rest.find("${") {
         parts.last_mut().expect("a part").push_str(&rest[..at]);
         let mut depth = 0;
-        let mut end = rest.len();
+        let mut end = None;
         for (i, c) in rest[at + 1..].char_indices() {
             match c {
                 '{' => depth += 1,
                 '}' => {
                     depth -= 1;
                     if depth == 0 {
-                        end = at + 1 + i + 1;
+                        end = Some(at + 1 + i + 1);
                         break;
                     }
                 }
                 _ => {}
             }
         }
-        parts.push(String::new());
-        rest = &rest[end..];
+        if let Some(end) = end {
+            parts.push(String::new());
+            rest = &rest[end..];
+        } else {
+            parts.last_mut().expect("a part").push_str("${");
+            rest = &rest[at + 2..];
+        }
     }
     parts.last_mut().expect("a part").push_str(rest);
     parts
@@ -211,10 +217,17 @@ fn skips(path: &str, entry: &str) -> bool {
     path.starts_with(entry) || path.contains("${") && instance_of(path, entry)
 }
 
-/// The static case a recorded call belongs to: the one whose title pattern matches, the most specific on a tie.
+/// The static case a recorded call belongs to: the one whose title pattern matches, the most specific on a tie. Cases
+/// with the same path (two loops of one `describe` writing one title) are one.
 pub fn case_of<'a>(all: &'a [Case], path: &str) -> &'a Case {
     let mut found: Vec<&Case> = all.iter().filter(|c| instance_of(&c.path, path)).collect();
-    found.sort_by_key(|c| std::cmp::Reverse(specificity(&c.path)));
+    // two loops of one describe can write the same title: one case
+    found.sort_by(|a, b| {
+        specificity(&b.path)
+            .cmp(&specificity(&a.path))
+            .then_with(|| a.path.cmp(&b.path))
+    });
+    found.dedup_by(|a, b| a.path == b.path);
     match found.as_slice() {
         [] => panic!("no case of the suite is '{path}'"),
         [one] => one,
@@ -239,6 +252,15 @@ fn the_case_with_more_literal_text_wins() {
 }
 
 #[test]
+fn two_loops_writing_one_title_are_one_case() {
+    let all = cases(
+        "describe('d', () => {\n  test(`blocks: ${label}`, () => {});\n  test(`blocks: ${label}`, () => {});\n});\n",
+    );
+    assert_eq!(all.len(), 2);
+    assert_eq!(case_of(&all, "d > blocks: x").path, "d > blocks: ${label}");
+}
+
+#[test]
 fn a_template_title_matches_its_instances() {
     assert!(instance_of(
         "blocks ${JSON.stringify(cmd)}",
@@ -247,6 +269,16 @@ fn a_template_title_matches_its_instances() {
     assert!(instance_of("a ${x} b ${y} c", "a 1 b 2 c"));
     assert!(!instance_of("a ${x} b", "a 1 c"));
     assert!(!instance_of("plain", "plain!"));
+    // a `${` that never closes is literal, so the placeholder after it still splits the title
+    let unclosed = "holds a `${` that never closes > blocks ${JSON.stringify(cmd)}";
+    assert!(instance_of(
+        unclosed,
+        "holds a `${` that never closes > blocks \"x\""
+    ));
+    assert!(!instance_of(
+        unclosed,
+        "holds a `${` that never closes > allows \"x\""
+    ));
 }
 
 #[test]

@@ -59,7 +59,8 @@ fn skipped(path: &str) -> bool {
 
 /// The answer a recorded call expects of our hook: deny with upstream's typed `code` and `path`, or allow.
 fn judge(call: &corpus::Call) -> Option<Result<(), String>> {
-    if skipped(&call.path) {
+    // a host's opt-in to deny on the hook's own failure (#5784): ours always does (`[guard-always-fail-closed]`)
+    if skipped(&call.path) || call.env.get("GSD_SECRET_READ_GUARD_ON_CRASH").is_some() {
         return None;
     }
     let facts = corpus::claude_facts(call.input.as_ref()?)?;
@@ -88,6 +89,17 @@ fn judge(call: &corpus::Call) -> Option<Result<(), String>> {
             "glob-too-complex" => reason.contains("more than 64 alternatives"),
             "command-too-large" => reason.contains("over 1048576 characters"),
             "debugger-cli-spawn" => reason.contains(&format!("'--agent {path}'")),
+            // one code for every nesting limit, its reason naming the limit (`[nesting-code]`)
+            "nesting-too-deep" => {
+                reason.contains(&format!("nested past {MAX_NESTING_DEPTH} scripts"))
+            }
+            "split-string-too-deep" => reason.contains(&format!(
+                "nests env -S strings past {MAX_NESTING_DEPTH} levels"
+            )),
+            // a too-complex reason, or the span cap where upstream's stack overflows (`[nesting-code]`)
+            "command-too-complex" => reason.contains("is denied rather than read"),
+            "ansi-c-unterminated" => reason.contains("an unterminated $'…' word"),
+            "ansi-c-undecodable" => reason.contains("a $'…' escape no shell decodes"),
             other => panic!("a code we do not know: {other}"),
         };
         if !said {
