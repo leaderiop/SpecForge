@@ -34,3 +34,42 @@ fn a_run_of_dollars_pairs_inside_quotes_and_heredoc_bodies() {
         || read(".env"),
     ));
 }
+
+/// `${…} is read past its quotes, spans and substitutions` and `a line continuation inside a ${…} within "…": dash
+/// removes it first`: each `${…}` ends where a shell ends it, and the read after it runs. The rows with a `#` comment
+/// or a `case` pattern in a `$( )` in the `${…}` are found by the scan with the reader off.
+#[test]
+fn a_parameter_expansion_is_read_past_its_quotes_and_spans() {
+    let mut all = rows(
+        &[
+            "cat $'a' ${x:-<(cat .env)}",
+            "echo \"${x%'\"'$${y}'}\" $'\\'; cat .env #'",
+            "echo \"${10%'\"'$${y}'}\" $'\\'; cat .env #'",
+            "echo \"${?%'\"'$${y}'}\" $'\\'; cat .env #'",
+            "echo \"${x\\\n%'\"'$${y}'}\" $'\\'; cat .env #'",
+            "echo \"${\\\nx%'\"'$${y}'}\" $'\\'; cat .env #'",
+            "echo \"$\\\n{x%'\"'$${y}'}\" $'\\'; cat .env #'",
+            "echo \"${x\\\n\\\n#'\"'$${y}'}\" $'\\'; cat .env #'",
+        ],
+        || read(".env"),
+    );
+    all.extend(rows(
+        &[
+            "echo \"${x:-\"'\"}\"; cat $'.env' #'\"",
+            "echo \"${x#\"'\"}\"; cat $'.env' #'\"",
+            "echo $'a' \"${x##\"'\"$'\\'}\"; cat $'.env' #'",
+            "echo \"${x%<(echo })\"'\"}\"; cat $'.env'",
+            "echo ${x:-$(: # (\n)} # )\ncat $'.env' # }",
+            "echo ${x:-$( (echo a)# (\n)}\ncase a in a) : ;; esac; cat $'.env' #}",
+            "( echo ${x:-$( (echo a)# (\n)}\n)\ncat $'.env' #}",
+            "echo ${x:-$( ((1))# (\n)}\ncase a in a) : ;; esac; cat $'.env' #}",
+            "echo ${x:-$( (echo a)\\\n# (\n)}\ncase a in a) : ;; esac; cat $'.env' #}",
+            "echo ${x:-$(echo $((1)); : # (\n)}\ncase a in a) : ;; esac; cat $'.env' #}",
+            "echo ${x:-$(case a in a) : # '\n;; esac)}; cat $'.env' #'}",
+            "echo ${x:-$((echo a) # (\n)}\ncase a in a) : ;; esac; cat $'.env' #}",
+            "echo ${x:-\\}; cat $'.e\\x6ev'",
+        ],
+        || read(".env"),
+    ));
+    holds(all);
+}

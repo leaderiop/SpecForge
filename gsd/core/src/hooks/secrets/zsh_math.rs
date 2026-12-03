@@ -24,8 +24,9 @@ pub(super) fn set_steps(n: Option<usize>) -> Option<usize> {
     STEPS.replace(n)
 }
 
-/// Charges `n` characters; false, with the scan stopped (`Stop::Arithmetic`), once the budget is spent.
-fn charge(n: usize) -> bool {
+/// Charges `n` characters; false, with the scan stopped (`Stop::Arithmetic`), once the budget is spent. The `${…}`
+/// reader (`param_reader`) charges the same budget, as upstream's readers share `readerSteps`.
+pub(super) fn charge(n: usize) -> bool {
     let Some(before) = STEPS.get() else {
         return true;
     };

@@ -22,6 +22,7 @@ mod git;
 mod group;
 mod heredoc;
 mod names;
+mod param_reader;
 mod params;
 mod rereaders;
 mod scan;
@@ -75,8 +76,9 @@ fn deny(code: &str, tool: &str, target: &str) -> HookOutput {
         ),
         "command-too-complex" if target == "arithmetic" => format!(
             "Secret read guard (gsd.secret_read_guard): this Bash command holds zsh arithmetic openers ($[, $(( or \
-             (( beside a quote) that take more than {} characters to read and is denied rather than read, because \
-             what it runs cannot be checked for secret-file reads. Close each opener, or split the command.",
+             (( beside a quote), or ${{…}} expansions, $( ) spans and quotes inside one another, that take more than \
+             {} characters to read and is denied rather than read, because what it runs cannot be checked for \
+             secret-file reads. Close each opener, or split the command.",
             zsh_math::MAX_MATH_STEPS
         ),
         "command-too-complex" => format!(

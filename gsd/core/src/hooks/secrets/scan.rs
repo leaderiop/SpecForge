@@ -24,7 +24,7 @@ use super::heredoc;
 use super::names::{last_segment, names_secret_operand};
 use super::params::{self, find_secret_read_with_defaults};
 use super::rereaders::{MAX_NESTING_DEPTH, Rerun, Unread, hold, reruns, too_deep};
-use super::shell::{Kind, Reading, Token, stopped, tokenize, with_reading};
+use super::shell::{Kind, Reading, Token, reading, stopped, tokenize, with_reading};
 
 /// What `resolve` steps over after a wrapper: `short` letters and `long` options that take a separate value word,
 /// leading `VAR=value` words (`assigns`) and positional `operands` (timeout's DURATION). `flags` are the long options
@@ -498,7 +498,22 @@ pub(super) fn find_secret_read(command: &str, depth: usize) -> Option<String> {
     if stopped() || too_deep(command, depth) {
         return None;
     }
-    ansi_c::each_shell(command, || scan_command(command, depth))
+    let hit = ansi_c::each_shell(command, || scan_command(command, depth));
+    // The scan with the `${…}` reader off, whose verdict stands (upstream's `readAsBefore`): where the shell's grammar
+    // outruns the reader (a `#` comment or a `case` pattern's `)` in a `$( )` in a `${…}`) the reader can end one later
+    // than the shell and miss a read the simple end finds.
+    let reader_ran =
+        depth == 0 && !reading().as_before && command.replace("\\\n", "").contains("${");
+    if hit.is_none() && reader_ran && !stopped() {
+        return with_reading(
+            Reading {
+                as_before: true,
+                ..reading()
+            },
+            || ansi_c::each_shell(command, || scan_command(command, depth)),
+        );
+    }
+    hit
 }
 
 /// One reading of `find_secret_read`.

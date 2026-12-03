@@ -5,6 +5,7 @@
 
 use super::ansi_c::{self, Shell};
 use super::heredoc;
+use super::param_reader;
 use super::shell::{MAX_SPAN_DEPTH, Stop, find, reading, stop, sub};
 use super::zsh_math;
 
@@ -67,12 +68,21 @@ pub(super) fn paren_close(s: &[char], mut i: usize, depth: usize) -> usize {
     let (shell, orphans) = (reading().shell, reading().orphan_bodies);
     // this span's own heredocs in the queue
     let mut own = 0;
+    let mut read = i;
     while i < s.len() {
+        if shell.is_some() && !param_reader::charged(&mut read, i) {
+            return s.len();
+        }
         let ch = s[i];
         if ch == '\\' {
             i += 2;
         } else if let Some(next) = (ch == '$').then(|| zsh_math::skip(s, i, false)).flatten() {
             // zsh lexes a span's body as it lexes the line, arithmetic included (`[zsh-arithmetic-in-span]`)
+            i = next;
+        } else if let Some(next) = shell
+            .filter(|_| ch == '$' && !reading().as_before)
+            .and_then(|sh| brace_in_span(s, i, sh, depth))
+        {
             i = next;
         } else if let Some(next) = shell
             .filter(|_| ch == '$')
@@ -82,28 +92,7 @@ pub(super) fn paren_close(s: &[char], mut i: usize, depth: usize) -> usize {
         } else if ch == '\'' {
             i = find(s, '\'', i + 1).map_or(s.len(), |j| j + 1);
         } else if ch == '"' {
-            i += 1;
-            while i < s.len() && s[i] != '"' {
-                if s[i] == '\\' {
-                    i += 2;
-                } else if let Some((_, next)) = (s[i] == '$' && shell.is_some())
-                    .then(|| ansi_c::quoted_run(s, i))
-                    .flatten()
-                {
-                    i = next;
-                } else if let Some(next) =
-                    (s[i] == '$').then(|| zsh_math::skip(s, i, true)).flatten()
-                {
-                    i = next;
-                } else if s[i] == '$' && s.get(i + 1) == Some(&'(') {
-                    i = paren_close(s, i + 2, depth + 1) + 1;
-                } else if s[i] == '`' {
-                    i = backtick_end(s, i + 1).map_or(s.len(), |j| j + 1);
-                } else {
-                    i += 1;
-                }
-            }
-            i += 1;
+            i = param_reader::dq_end(s, i + 1, shell, None, depth + 1) + 1;
         } else if ch == '`' {
             i = backtick_end(s, i + 1).map_or(s.len(), |j| j + 1);
         } else if ch == '<'
@@ -142,7 +131,23 @@ pub(super) fn paren_close(s: &[char], mut i: usize, depth: usize) -> usize {
             i += 1;
         }
     }
+    if shell.is_some() {
+        param_reader::charged(&mut read, s.len().saturating_sub(1));
+    }
     s.len()
+}
+
+/// Inside a `$( )` span under `shell`'s reading, past a `${…}` after the run of `$` at `i`, paired as the reading pairs
+/// a run: a `(` or `)` in it is text. `None` when the run opens none, or it never closes.
+fn brace_in_span(s: &[char], i: usize, shell: Shell, depth: usize) -> Option<usize> {
+    let run = ansi_c::dollar_run(s, i);
+    let opens = !run.at_quote
+        && (run.dollars % 2 == 1 || shell == Shell::Zsh)
+        && s.get(run.end) == Some(&'{');
+    opens
+        .then(|| param_reader::close(s, run.end + 1, shell, None, false, depth + 1))
+        .flatten()
+        .map(|j| j + 1)
 }
 
 /// The index of the `}` that closes a `${` whose body starts at `i`, or the length; `depth` spans enclose it. The

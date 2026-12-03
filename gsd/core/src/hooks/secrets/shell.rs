@@ -8,10 +8,9 @@ use std::cell::Cell;
 use super::ansi_c::{self, Shell};
 use super::group::Head;
 use super::heredoc::{self, Tag};
+use super::param_reader;
 use super::rereaders::{Unread, hold};
-use super::spans::{
-    backtick_body, backtick_end, brace_close, paren_close, push_backtick, substitutions,
-};
+use super::spans::{backtick_end, brace_close, paren_close, push_backtick, substitutions};
 use super::zsh_math;
 
 /// Which reading of a heredoc the scan makes (gsd-core v1.19.0, #5513), and of dollar-quoting (gsd-core v1.24.0
@@ -31,6 +30,10 @@ pub(super) struct Reading {
     /// A heredoc a `$( )` left waiting when it closed on its line takes its body from the next newline (gsd-core
     /// v1.24.0 #5515, `heredoc::wait`); false is the earlier reading, where the span's own list dropped it.
     pub orphan_bodies: bool,
+    /// The `${…}` reader is off (gsd-core v1.24.0 #5255, upstream's `asBefore`): a `${…}` ends at its first `}` (past
+    /// a `$'…'` span under a reading), and inside "…" it is text. The scan is run so too, because where the shell's
+    /// grammar outruns the reader it can end a `${…}` later than the shell (`param_reader`).
+    pub as_before: bool,
 }
 
 impl Reading {
@@ -39,6 +42,7 @@ impl Reading {
         tags_as_words: true,
         shell: None,
         orphan_bodies: true,
+        as_before: false,
     };
 }
 
@@ -85,7 +89,8 @@ pub(super) enum Stop {
     Complex,
     /// A word whose `${…}` defaults expand past what `params` reads (gsd-core v1.24.0 #6132).
     Variants,
-    /// zsh arithmetic openers that take more than `zsh_math::MAX_MATH_STEPS` characters to read.
+    /// zsh arithmetic openers, or `${…}` expansions, spans and quotes read under a reading (`param_reader`), that take
+    /// more than `zsh_math::MAX_MATH_STEPS` characters to read.
     Arithmetic,
 }
 
@@ -404,40 +409,19 @@ pub(super) fn tokenize(src: &str) -> (Vec<Token>, Vec<String>) {
                 lx.has_word = true;
                 lx.quoted = true;
                 i += 1;
+                let in_tag = lx.expect_tag.is_some();
                 while i < s.len() && s[i] != '"' {
-                    let c = s[i];
-                    if c == '\\' && at(i + 1).is_some_and(|n| "\"\\$`\n".contains(n)) {
-                        if s[i + 1] != '\n' {
-                            lx.buf.push(s[i + 1]);
-                        }
-                        i += 2;
-                    } else if let Some((pids, next)) = (c == '$' && shell.is_some())
-                        .then(|| ansi_c::quoted_run(&s, i))
-                        .flatten()
-                    {
-                        lx.buf.extend(std::iter::repeat_n('$', pids));
-                        i = next;
-                    } else if let Some(next) =
-                        (c == '$').then(|| lx.arithmetic(&s, i, true)).flatten()
-                    {
-                        i = next;
-                    } else if c == '$' && at(i + 1) == Some('(') {
-                        let e = paren_close(&s, i + 2, 0);
-                        let inner = sub(&s, i + 2, e);
-                        // `"$(( `cat \".env\"` ))"`: dash and zsh read the backtick as inside the quotes (#6433)
-                        if inner.starts_with('(') && inner.contains('`') && inner.contains("\\\"") {
-                            lx.nested.push(inner.replace("\\\"", "\""));
-                        }
-                        lx.nested.push(inner);
-                        i = e + 1;
-                    } else if c == '`' {
-                        let e = backtick_end(&s, i + 1).unwrap_or(s.len());
-                        lx.nested.push(backtick_body(&s, i + 1, e, true));
-                        i = e + 1;
-                    } else {
-                        lx.buf.push(c);
-                        i += 1;
-                    }
+                    let (next, text) = param_reader::dq_element(
+                        &s,
+                        i,
+                        shell,
+                        in_tag,
+                        Some(&mut lx.nested),
+                        true,
+                        0,
+                    );
+                    lx.buf += &text;
+                    i = next;
                 }
                 i += 1;
             }
@@ -474,7 +458,23 @@ pub(super) fn tokenize(src: &str) -> (Vec<Token>, Vec<String>) {
             }
             '$' if at(i + 1) == Some('{') => {
                 lx.has_word = true;
-                let e = brace_close(&s, i + 2, 0, &mut lx.nested);
+                let e = match shell {
+                    // under a reading the `${…}` ends where that shell ends it; one no reading closes ends at its
+                    // first `}`, so a read after it is seen (`echo ${x:-\}; cat $'.e\x6ev'`)
+                    Some(sh) => {
+                        let mut inner = Vec::new();
+                        let j = param_reader::close(&s, i + 2, sh, Some(&mut inner), false, 0);
+                        if j.is_some() {
+                            lx.nested.append(&mut inner);
+                        }
+                        j.or_else(|| find(&s, '}', i).filter(|_| !reading().as_before))
+                            .unwrap_or(s.len().saturating_sub(1))
+                    }
+                    None if reading().as_before => {
+                        find(&s, '}', i).unwrap_or(s.len().saturating_sub(1))
+                    }
+                    None => brace_close(&s, i + 2, 0, &mut lx.nested),
+                };
                 if lx.expect_tag.is_some() {
                     heredoc::forget_since(0);
                 }
