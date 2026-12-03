@@ -158,7 +158,7 @@ fn the_marker_is_rendered_on_cursor_as_before_submit_prompt() {
 }
 
 /// T15 (#3504): a force-add in a shell command, on a real repository's agent branch, is refused; on another branch it
-/// is not. Skipped without git.
+/// is not. Needs git: it fails when `git init` does.
 #[test]
 fn a_force_add_on_an_agent_branch_is_refused() {
     let force = |p: &Project, home: &Home, host: &str, command: &str| {
@@ -178,9 +178,11 @@ fn a_force_add_on_an_agent_branch_is_refused() {
             .env("GIT_CONFIG_GLOBAL", "/dev/null")
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .status();
-        if !made.is_ok_and(|s| s.success()) {
-            return;
-        }
+        // a CI image without git must fail here, not pass with no row checked
+        assert!(
+            made.is_ok_and(|s| s.success()),
+            "git init -b {branch} failed: this test needs git"
+        );
         let home = installed(&p);
         for host in HOSTS {
             for command in [
@@ -209,7 +211,7 @@ fn a_force_add_on_an_agent_branch_is_refused() {
 }
 
 /// git-cmd.js 1.24 (#5821): a force-add behind `--no-advice`, `--config-env` or `--attr-source`, on a real repository's
-/// agent branch, is refused; on `main` it is not. Skipped without git.
+/// agent branch, is refused; on `main` it is not. Needs git: it fails when `git init` does.
 #[test]
 fn a_force_add_behind_no_advice_config_env_or_attr_source_is_refused() {
     let force = |p: &Project, home: &Home, host: &str, command: &str| {
@@ -225,9 +227,11 @@ fn a_force_add_behind_no_advice_config_env_or_attr_source_is_refused() {
             .env("GIT_CONFIG_GLOBAL", "/dev/null")
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .status();
-        if !made.is_ok_and(|s| s.success()) {
-            return;
-        }
+        // a CI image without git must fail here, not pass with no row checked
+        assert!(
+            made.is_ok_and(|s| s.success()),
+            "git init -b {branch} failed: this test needs git"
+        );
         let home = installed(&p);
         for host in HOSTS {
             for command in [
