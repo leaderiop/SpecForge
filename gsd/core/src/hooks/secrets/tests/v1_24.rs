@@ -11,14 +11,14 @@ use super::*;
 /// runs them: the accounting counts them as ported.
 pub const PORTED: &[(&str, &[&str])] = &[
     (
-        "a_mebibyte_of_wrappers_is_walked_in_linear_time",
+        "v1_24::a_mebibyte_of_wrappers_is_walked_in_linear_time",
         &[
             "gsd-secret-read-guard: gsd-debugger CLI spawn (#5214) > blocks: 1 MiB of leading timeout wrappers finishes inside the hook budget",
             "gsd-secret-read-guard: gsd-debugger CLI spawn (#5214) > a ${bytes}-byte command is denied as ${code}",
         ],
     ),
     (
-        "a_long_or_dense_cluster_is_judged_as_a_short_one",
+        "v1_24::a_long_or_dense_cluster_is_judged_as_a_short_one",
         &[
             "gsd-secret-read-guard: bundled short-flag clusters (#5046) > dense value, ${n} units: `.env` x N + `.example` is allowed",
             "gsd-secret-read-guard: bundled short-flag clusters (#5046) > dense value, ${n} units: `.envrc` x N is allowed",
@@ -434,4 +434,26 @@ fn the_reading_is_restored_after_a_panic() {
     assert!(caught.is_err());
     let now = shell::reading();
     assert!(now.bodies_skipped_in_spans && now.tags_as_words);
+}
+
+/// Every test `PORTED` names is a `#[test]` of its module (`limits::a_…`): a renamed or deleted test would leave its
+/// cases counted as ported.
+#[test]
+fn every_test_ported_names_is_a_test() {
+    let source = |module: &str| match module {
+        "v1_24" => include_str!("v1_24.rs"),
+        "limits" => include_str!("limits.rs"),
+        "nesting" => include_str!("nesting.rs"),
+        "ansi_c" => include_str!("ansi_c.rs"),
+        _ => "",
+    };
+    let missing: Vec<&str> = PORTED
+        .iter()
+        .map(|(test, _)| *test)
+        .filter(|test| {
+            let (module, name) = test.split_once("::").unwrap_or(("", test));
+            !source(module).contains(&format!("#[test]\nfn {name}() {{"))
+        })
+        .collect();
+    assert!(missing.is_empty(), "no such test: {missing:?}");
 }

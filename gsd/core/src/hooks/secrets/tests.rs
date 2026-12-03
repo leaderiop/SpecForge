@@ -29,8 +29,8 @@ mod startup;
 mod v1_24;
 mod wrappers;
 
-/// The cases of v1.24.0's suite ported: replayed from the recording, or run by a test `v1_24::PORTED` names (267 since
-/// `[operand-brace-expansion]` skipped `grep -if{.env,x} pat f`).
+/// The cases of v1.24.0's suite ported: replayed from the recording, or run by a test `v1_24::PORTED` names (267 once
+/// `[operand-brace-expansion]` skipped `grep -if{.env,x} pat f`, 289 once the #4432 and #5784 cases that agree replay).
 const CASES_PORTED: usize = 289;
 const SUITE: &str = include_str!(gsd_kit::snapshot!("tests/gsd-secret-read-guard.test.cjs"));
 const RECORDING: &str = include_str!(gsd_kit::snapshot!("hook-cases/gsd-secret-read-guard.json"));
