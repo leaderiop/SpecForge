@@ -16,7 +16,7 @@ use std::collections::BTreeMap;
 use super::feeds::{self, Input};
 use super::git::{name_only, scan_git_config};
 use super::names::{last_segment, names_secret};
-use super::rereaders::{MAX_NESTING_DEPTH, Rerun, reruns, xargs_sub};
+use super::rereaders::{MAX_NESTING_DEPTH, Rerun, reruns};
 use super::shell::{Kind, Reading, Token, stopped, tokenize, with_reading};
 
 /// What `resolve` steps over after a wrapper: `short` letters and `long` options that take a separate value word,
@@ -152,7 +152,7 @@ const WRAPPERS: [(&str, Wrapper); 14] = [
     ),
     ("exec", Wrapper { short: "a", ..BARE }),
 ];
-const NON_READING: [&str; 16] = [
+pub(super) const NON_READING: [&str; 16] = [
     "test", "[", "[[", "ls", "stat", "touch", "rm", "chmod", "chown", "mkdir", "basename",
     "dirname", "realpath", "file", "echo", "printf",
 ];
@@ -308,7 +308,7 @@ impl Segments<'_> {
             .unwrap_or_default()
     }
 
-    fn words_of(&self, seg: usize) -> Vec<&Token> {
+    pub(super) fn words_of(&self, seg: usize) -> Vec<&Token> {
         self.by_seg
             .get(&seg)
             .map(|ts| {
@@ -369,26 +369,6 @@ fn scan_shell_input(
         }
     }
     feeds::piped_text(s, segs).and_then(|src| find_secret_read(&src, depth + 1))
-}
-
-/// `… | xargs cat`: the words of the command before the pipe are the names xargs hands its sub-command. The
-/// sub-command keeps its exemption only as written: a wrapper in front (`xargs sudo ls`) does not exempt it.
-fn xargs_piped_names(operands: &[&Token], s: usize, segs: &Segments) -> Option<String> {
-    let (sub, arg_file) = xargs_sub(operands);
-    let sub_base = last_segment(&operands[sub?].text).to_lowercase();
-    if arg_file || NON_READING.contains(&sub_base.as_str()) {
-        return None;
-    }
-    let (op, prev) = segs.preceding(s);
-    if !matches!(op, Some("|" | "|&")) {
-        return None;
-    }
-    let prev_cmd = resolve(&segs.words_of(prev?))?;
-    prev_cmd
-        .operands
-        .iter()
-        .find(|w| operand_names_secret(&w.text))
-        .map(|w| w.text.clone())
 }
 
 /// The first secret file `command` reads, as it is written.
@@ -507,7 +487,7 @@ fn judge_command(
     }
     if depth < MAX_NESTING_DEPTH {
         let hit = match base {
-            "xargs" => xargs_piped_names(operands, s, segs),
+            "xargs" => feeds::xargs_input(operands, input, s, segs, depth),
             "git" | "git.exe" => scan_git_config(operands, depth),
             _ => None,
         };

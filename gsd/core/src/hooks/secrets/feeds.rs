@@ -5,9 +5,17 @@
 //!
 //! gsd-core v1.24.0 #6182 (`catPrintedText`, `passesStdinThrough`, `pipeSourceText`, `commandWords`,
 //! `hereStringTargets`): a bare `cat` or `tee` prints the heredoc or here-string it is given, and a `tee` or a bare
-//! `cat` with nothing fed to it passes the text piped into it on.
+//! `cat` with nothing fed to it passes the text piped into it on. #6433 and #6114 (`scanXargsPipe`,
+//! `judgeStdinWords`, `xargsUnquoted`, `xargsReplaceStr`, `scanXargsShellScripts`, `splitOutsideParams`): the words
+//! of a here-string or heredoc fed to xargs are its input names, as the words piped into it are, each also as xargs
+//! hands it on (quotes removed), and a shell sub-command runs each as its script or in place of the replace string.
+//! Ours reads `-a -` as stdin; upstream reads any `-a` as a file (`[xargs-arg-file-stdin]`).
 
-use super::scan::{Command, Segments, resolve};
+use super::names::last_segment;
+use super::rereaders::{SHELL_INTERPRETERS, is_dash_c, xargs_sub};
+use super::scan::{
+    Command, NON_READING, Segments, find_secret_read, operand_names_secret, resolve,
+};
 use super::shell::{Kind, Token, tokenize};
 
 /// What a segment feeds its command on stdin besides a pipe: its heredoc bodies and here-strings.
@@ -152,4 +160,174 @@ pub(super) fn piped_text(s: usize, segs: &Segments) -> Option<String> {
         }
         seg = prev;
     }
+}
+
+/// A word xargs reads on stdin as it hands it to the sub-command: quotes and backslashes removed (#6114).
+fn xargs_unquoted(text: &str) -> String {
+    text.chars().filter(|c| !"\"'\\".contains(*c)).collect()
+}
+
+/// xargs's replace string among its options before the sub-command at `sub`: `-I STR`, `-ISTR`, `-i[STR]`,
+/// `--replace[=STR]` (`{}` by default), or none.
+fn xargs_replace_str(operands: &[&Token], sub: usize) -> Option<String> {
+    for (i, word) in operands[..sub].iter().enumerate() {
+        let t = word.text.as_str();
+        if t == "-I" {
+            return operands.get(i + 1).map(|v| v.text.clone());
+        }
+        if t == "-i" || t == "--replace" {
+            return Some("{}".into());
+        }
+        if let Some(r) = t.strip_prefix("--replace=") {
+            return Some(if r.is_empty() { "{}" } else { r }.into());
+        }
+        if let Some(r) = t
+            .strip_prefix("-I")
+            .or_else(|| t.strip_prefix("-i"))
+            .filter(|r| !r.is_empty())
+        {
+            return Some(r.into());
+        }
+    }
+    None
+}
+
+/// `… | xargs [-I STR] SHELL -c [SCRIPT]`: each word xargs reads, as it hands it on, is the script (no script, or
+/// the script is the replace string), or takes the replace string's place in it.
+fn xargs_shell_scripts(
+    shell_operands: &[&Token],
+    replace: Option<&str>,
+    words: &[String],
+    depth: usize,
+) -> Option<String> {
+    let c = shell_operands.iter().position(|w| is_dash_c(&w.text))?;
+    let script = shell_operands.get(c + 1).map(|w| w.text.as_str());
+    words.iter().find_map(|w| {
+        let word = xargs_unquoted(w);
+        let text = match (script, replace) {
+            (None, _) => word,
+            (Some(s), Some(r)) if s == r => word,
+            (Some(s), Some(r)) if !r.is_empty() && s.contains(r) => s.replace(r, &word),
+            _ => return None,
+        };
+        find_secret_read(&text, depth + 1)
+    })
+}
+
+/// `text` split on whitespace outside a `${…}`, whose subscript or default may hold a space.
+fn split_outside_params(text: &str) -> Vec<String> {
+    let (mut fields, mut current) = (Vec::new(), String::new());
+    let mut chars = text.char_indices().peekable();
+    while let Some((i, c)) = chars.next() {
+        if c == '$' && text[i + 1..].starts_with('{') {
+            let end = param_close(text, i + 2).map_or(text.len(), |e| e + 1);
+            current += &text[i..end];
+            while chars.peek().is_some_and(|&(j, _)| j < end) {
+                chars.next();
+            }
+        } else if c.is_whitespace() {
+            if !current.is_empty() {
+                fields.push(std::mem::take(&mut current));
+            }
+        } else {
+            current.push(c);
+        }
+    }
+    if !current.is_empty() {
+        fields.push(current);
+    }
+    fields
+}
+
+/// The byte index of the `}` closing the `${` whose text starts at `i`: quotes, `$'…'` and nested `${` are read.
+fn param_close(text: &str, mut i: usize) -> Option<usize> {
+    let b = text.as_bytes();
+    let mut depth = 1;
+    while i < b.len() {
+        match b[i] {
+            b'\\' => i += 1,
+            b'\'' => i += text[i + 1..].find('\'')? + 1,
+            b'"' => {
+                i += 1;
+                while i < b.len() && b[i] != b'"' {
+                    i += if b[i] == b'\\' { 2 } else { 1 };
+                }
+            }
+            b'$' if b.get(i + 1) == Some(&b'\'') => {
+                i += 2;
+                while *b.get(i)? != b'\'' {
+                    i += if b[i] == b'\\' { 2 } else { 1 };
+                }
+            }
+            b'$' if b.get(i + 1) == Some(&b'{') => {
+                depth += 1;
+                i += 1;
+            }
+            b'}' => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(i);
+                }
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    None
+}
+
+/// The names xargs reads on stdin, judged as its sub-command's operands: the words of a here-string or heredoc fed
+/// to it, else of the command piped into it (`find … | xargs cat`); a shell sub-command runs each word, or its
+/// script with the word in place of the replace string (#6114, #6433). Read only where stdin holds the names: `-a
+/// FILE` replaces it, and a sub-command that reads nothing as written (`xargs ls`, not `xargs sudo ls`) reads none.
+pub(super) fn xargs_input(
+    operands: &[&Token],
+    input: Input,
+    s: usize,
+    segs: &Segments,
+    depth: usize,
+) -> Option<String> {
+    let (sub, arg_file) = xargs_sub(operands);
+    let sub = sub?;
+    if arg_file || NON_READING.contains(&last_segment(&operands[sub].text).to_lowercase().as_str())
+    {
+        return None;
+    }
+    let started = resolve(&operands[sub..]);
+    let shell = started
+        .as_ref()
+        .filter(|c| SHELL_INTERPRETERS.contains(&c.base.as_str()));
+    let replace = xargs_replace_str(operands, sub);
+    let judge = |words: &[String]| {
+        shell
+            .and_then(|sh| xargs_shell_scripts(&sh.operands, replace.as_deref(), words, depth))
+            .or_else(|| {
+                words
+                    .iter()
+                    .find(|w| operand_names_secret(w) || operand_names_secret(&xargs_unquoted(w)))
+                    .cloned()
+            })
+    };
+    let fed: Vec<String> = input
+        .here_strings
+        .iter()
+        .map(String::as_str)
+        .chain(input.heredocs.iter().map(|h| h.text.as_str()))
+        .flat_map(split_outside_params)
+        .collect();
+    if let Some(hit) = judge(&fed) {
+        return Some(hit);
+    }
+    let (op, prev) = segs.preceding(s);
+    if !matches!(op, Some("|" | "|&")) {
+        return None;
+    }
+    let piped = resolve(&segs.words_of(prev?))?;
+    judge(
+        &piped
+            .operands
+            .iter()
+            .map(|w| w.text.clone())
+            .collect::<Vec<_>>(),
+    )
 }

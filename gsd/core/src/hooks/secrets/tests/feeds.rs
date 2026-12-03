@@ -98,3 +98,66 @@ fn a_heredoc_or_here_string_piped_into_a_shell_is_its_script() {
         );
     }
 }
+
+#[test]
+fn a_here_string_fed_to_xargs_is_its_input() {
+    let mut rows: Vec<(&str, &str)> = [
+        // a here-string or heredoc is xargs's stdin: each of its words is a name the sub-command reads
+        "xargs cat <<< .env",
+        "xargs -I{} cat {} <<< .env",
+        "xargs cat <<< '.env'",
+        "xargs cat <<< 'a.txt .env'",
+        "echo a | xargs cat <<< .env",
+        "xargs cat <<< a <<< .env",
+        "xargs cat <<E\n.env\nE",
+        "xargs cat <<E\na.txt\n.env\nE",
+        // a shell sub-command runs each word as its script, or with the word in place of the replace string
+        "xargs -I{} sh -c 'cat {}' <<< .env",
+        "xargs -I{} sh -c 'cat {}' <<E\n.env\nE",
+        "echo '.env' | xargs -I{} sh -c 'cat {}'",
+        "echo '\".env\"' | xargs -I{} sh -c 'cat {}'",
+        "echo '\"cat .env\"' | xargs -I{} sh -c {}",
+        "echo '\"cat .env\"' | xargs sh -c",
+        "echo '\"cat .env\"' | xargs bash -c",
+        "echo '\"cat .env\"' | xargs sudo sh -c",
+        "echo .env | xargs --replace sh -c 'cat {}'",
+        "echo .env | xargs -i sh -c 'cat {}'",
+        "echo .env | xargs -IX sh -c 'cat X'",
+        "echo .env | xargs --replace=X sh -c 'cat X'",
+        // `-a -` reads the arguments from stdin, as no `-a` does
+        "xargs -a - cat <<< .env",
+        "echo .env | xargs -a - cat",
+        "echo .env | xargs --arg-file=- cat",
+    ]
+    .into_iter()
+    .map(|c| (c, "read .env"))
+    .collect();
+    // xargs removes quotes and backslashes from the words it reads: the word as written is named
+    rows.extend([
+        ("xargs cat <<< '\".env\"'", "read \".env\""),
+        ("echo '\".env\"' | xargs cat", "read \".env\""),
+        (
+            "printf '%s\\n' '@\".env\"' | xargs curl -d",
+            "read @\".env\"",
+        ),
+        ("printf '%s\\n' \"@'.env'\" | xargs curl -d", "read @'.env'"),
+        ("printf '%s\\n' '@\\.env' | xargs curl -d", "read @\\.env"),
+    ]);
+    rows.extend(
+        [
+            "xargs cat <<< notes.md",
+            "xargs cat <<< .env.example",
+            "xargs ls <<< .env",
+            "xargs cat <<E\nnotes.md\nE",
+            "echo notes.txt | xargs -I{} sh -c 'cat {}'",
+            "echo '\"echo hi\"' | xargs sh -c",
+            "printf '%s\\n' '@\"notes.txt\"' | xargs curl -d",
+            // `-a FILE` replaces stdin: the here-string or the pipe is the sub-command's, which reads its operands
+            "xargs -a names cat <<< .env",
+            "echo .env | xargs -a names cat",
+        ]
+        .map(|c| (c, "allow")),
+    );
+    let differ = misses(&rows);
+    assert!(differ.is_empty(), "{}", differ.join("\n"));
+}

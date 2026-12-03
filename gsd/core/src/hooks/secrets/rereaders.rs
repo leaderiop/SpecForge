@@ -17,7 +17,7 @@ pub(super) const MAX_NESTING_DEPTH: usize = 3;
 
 /// The shells that run a script from `-c`, a file operand or their input (a heredoc, a here-string, a pipe). `su`
 /// is here for `su [user] -c 'cmd'`.
-const SHELL_INTERPRETERS: [&str; 10] = [
+pub(super) const SHELL_INTERPRETERS: [&str; 10] = [
     "bash", "sh", "zsh", "dash", "ksh", "su", "ash", "fish", "csh", "tcsh",
 ];
 /// xargs's options that take a separate value word (`--opt=value` is one word); `-a` also replaces its input.
@@ -45,7 +45,7 @@ const WATCH_LONG_OPTIONS: [&str; 15] = [
     "version",
 ];
 
-fn is_dash_c(text: &str) -> bool {
+pub(super) fn is_dash_c(text: &str) -> bool {
     text.len() >= 2
         && text.starts_with('-')
         && text.ends_with('c')
@@ -108,17 +108,17 @@ fn joined(words: &[&Token]) -> String {
 }
 
 /// `(sub, arg_file)`: the index of xargs's sub-command among its operands, and whether `-a`/`--arg-file` replaces its
-/// input.
+/// input: `-a -` names stdin, which it does not replace (`[xargs-arg-file-stdin]`).
 pub(super) fn xargs_sub(operands: &[&Token]) -> (Option<usize>, bool) {
     let mut arg_file = false;
     let mut m = 0;
     while let Some(word) = operands.get(m) {
         let t = word.text.as_str();
         if t == "-a" || t == "--arg-file" {
-            arg_file = true;
+            arg_file |= operands.get(m + 1).is_none_or(|v| v.text != "-");
             m += 2;
-        } else if t.starts_with("--arg-file=") {
-            arg_file = true;
+        } else if let Some(file) = t.strip_prefix("--arg-file=") {
+            arg_file |= file != "-";
             m += 1;
         } else if XARGS_VALUE_FLAGS.contains(&t) {
             m += 2;
