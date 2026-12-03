@@ -123,21 +123,26 @@ fn deny(code: &str, tool: &str, target: &str) -> HookOutput {
     })
 }
 
-/// The command a shell tool runs: a string, or Codex's argv (`["bash", "-lc", script]`).
+/// The command a shell tool runs: a string, or Codex's argv (`["bash", "-lc", script]`) as the line that runs exactly
+/// those words.
 fn command_of(f: &Facts) -> String {
     match f.input.get("command") {
         Some(serde_json::Value::String(s)) => s.clone(),
         Some(serde_json::Value::Array(a)) if f.host == "codex" => {
-            let words: Vec<&str> = a.iter().filter_map(|w| w.as_str()).collect();
-            match words.as_slice() {
-                [_, flag, script] if flag.ends_with('c') && flag.starts_with('-') => {
-                    (*script).to_string()
-                }
-                _ => words.join(" "),
-            }
+            argv_line(a.iter().filter_map(|w| w.as_str()))
         }
         _ => String::new(),
     }
+}
+
+/// An argv as a shell line: each word single-quoted (a `'` as `'\''`), so the tokenizer reads back exactly the words,
+/// whatever they hold. An argv is no shell text: only the script a shell among them is handed (`bash -lc …`) is read
+/// as a script, by the scan's own re-readers.
+fn argv_line<'w>(words: impl Iterator<Item = &'w str>) -> String {
+    words
+        .map(|w| format!("'{}'", w.replace('\'', r"'\''")))
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 pub(super) fn secret_read_guard(f: &Facts) -> HookOutput {

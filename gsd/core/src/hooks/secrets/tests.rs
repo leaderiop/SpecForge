@@ -14,6 +14,7 @@ use crate::hooks::{accounting, corpus};
 
 mod ansi_c;
 mod braces;
+mod codex;
 mod depth;
 mod env_split;
 mod expansion;
