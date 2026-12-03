@@ -566,6 +566,8 @@ pub(super) fn tokenize(src: &str) -> (Vec<Token>, Vec<String>) {
                     ("<<<", 3),
                     ("<<-", 3),
                     ("<<", 2),
+                    // read-write: it opens its target for reading, as `<` does
+                    ("<>", 2),
                     ("&>>", 3),
                     ("&>", 2),
                     (">>", 2),

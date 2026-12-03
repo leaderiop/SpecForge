@@ -144,6 +144,21 @@ fn a_redirect_or_xargs_word_with_a_default_is_named_as_written() {
     holds(all);
 }
 
+/// The read-write redirect `<>` opens its target on stdin (fd 0 by default) as `<` does: each read row printed the
+/// file under bash 5.3, zsh 5.9 and dash in a scratch directory (ksh93 the `0<>` one); `3<>` opens it on fd 3, which
+/// `cat` does not read, but the file is opened for reading all the same.
+#[test]
+fn a_read_write_redirect_reads_its_target() {
+    let mut all = rows(
+        &["cat <> .env", "cat 0<> .env", "cat 3<> .env", "cat <>.env"],
+        || read(".env"),
+    );
+    all.extend(rows(&["cat <> notes.txt", "cat <> .env.example"], || {
+        Want::Allow
+    }));
+    holds(all);
+}
+
 /// `a heredoc left waiting by a substitution closed on its line` (#5515): an opener spelled with quotes in an `eval`
 /// or `bash -c` body leaves a heredoc waiting the line does not spell, so the reading where it waits for nothing runs
 /// on the body; and the debugger-spawn check reads spans with no queue, because a queued orphan takes lines a real
