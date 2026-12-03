@@ -9,6 +9,7 @@
 use std::io::Read as _;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Duration;
 
 use crate::outcome::Exit;
 use crate::terminal::{Terminal, err, errln, out};
@@ -21,6 +22,10 @@ use specforge_protocol_types::HookEvent;
 
 /// The most stdin a host may send; more is a failure of the hook, not a truncated event.
 pub(crate) const STDIN_LIMIT: u64 = 4 * 1024 * 1024;
+
+/// How long a hook waits for its host to close stdin: upstream's value (#5784's stdin timer); a hung host must not
+/// hold the tool call.
+pub(crate) const STDIN_DEADLINE: Duration = Duration::from_secs(3);
 
 /// `specforge hook`'s command line.
 #[derive(clap::Args)]
@@ -49,24 +54,39 @@ pub(crate) struct Args {
 impl Args {
     /// The hook reads git through its own timed port, not `_ports.git`, so its host never waits on a status.
     pub(crate) fn run(self, terminal: &Terminal, _ports: &specforge_effects::Ports) -> Exit {
-        let mut stdin = Vec::new();
-        // One byte past the limit says it was passed; a stdin that cannot be read is what was read of it.
-        let _ = std::io::stdin()
-            .take(STDIN_LIMIT + 1)
-            .read_to_end(&mut stdin);
+        let (sent, received) = std::sync::mpsc::channel();
+        // A reader still blocked at the deadline dies with the process.
+        std::thread::spawn(move || {
+            let mut stdin = Vec::new();
+            // One byte past the limit says it was passed; a stdin that cannot be read is what was read of it.
+            let _ = std::io::stdin()
+                .take(STDIN_LIMIT + 1)
+                .read_to_end(&mut stdin);
+            let _ = sent.send(stdin);
+        });
+        let stdin = received
+            .recv_timeout(STDIN_DEADLINE)
+            .map_err(|why| match why {
+                std::sync::mpsc::RecvTimeoutError::Timeout => {
+                    format!("stdin was not closed within {} s", STDIN_DEADLINE.as_secs())
+                }
+                std::sync::mpsc::RecvTimeoutError::Disconnected => {
+                    "stdin could not be read".to_string()
+                }
+            });
         let cwd = std::env::current_dir().unwrap_or_default();
         // A hook's git status degrades quietly after 1.5 s, as upstream's probes do (ADR 0320).
         let git: specforge_effects::SharedGit = std::sync::Arc::new(specforge_git::Gix::within(
             std::time::Duration::from_millis(1_500),
         ));
         let load = |dir: &Path| crate::project::load_dir(dir).with_git(git);
-        self.run_with(&stdin, &cwd, load, terminal)
+        self.run_with(stdin, &cwd, load, terminal)
     }
 
-    /// Over `stdin`; `load` loads the environment at a root, and is called only for an event the hook fires on.
+    /// Over `stdin`, or why it was not read (an `Err` answers as an unreadable event); `load` loads the environment at a root, and is called only for an event the hook fires on.
     pub(crate) fn run_with(
         self,
-        stdin: &[u8],
+        stdin: Result<Vec<u8>, String>,
         cwd: &Path,
         load: impl FnOnce(&Path) -> Environment,
         terminal: &Terminal,
@@ -110,19 +130,19 @@ fn answer(
     adapter: &dyn HostRenderer,
     args: &Args,
     event: HookEvent,
-    stdin: &[u8],
+    stdin: Result<Vec<u8>, String>,
     process_cwd: &Path,
     load: impl FnOnce(&Path) -> Environment,
     terminal: &Terminal,
 ) -> HostReply {
     let nothing = HostReply::default();
-    let parsed = if stdin.len() as u64 > STDIN_LIMIT {
-        Err(format!(
+    let parsed = match stdin {
+        Err(why) => Err(why),
+        Ok(stdin) if stdin.len() as u64 > STDIN_LIMIT => Err(format!(
             "the event is over {} MiB",
             STDIN_LIMIT / (1024 * 1024)
-        ))
-    } else {
-        adapter.read_event(stdin).map_err(|why| why.to_string())
+        )),
+        Ok(stdin) => adapter.read_event(&stdin).map_err(|why| why.to_string()),
     };
     let mut read = match parsed {
         Ok(read) => read,

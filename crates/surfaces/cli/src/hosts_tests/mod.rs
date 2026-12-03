@@ -187,7 +187,7 @@ pub fn hook_bytes(
     let compiled_at = std::cell::Cell::new(None);
     let (terminal, capture) = Terminal::captured("", Facts::PIPED);
     let exit = cli.args.run_with(
-        stdin,
+        Ok(stdin.to_vec()),
         project.root(),
         |_| {
             let env = project.environment_in(Arc::clone(&runtime) as SharedRuntime);
