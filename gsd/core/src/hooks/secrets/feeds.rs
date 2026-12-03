@@ -9,9 +9,11 @@
 //! `judgeStdinWords`, `xargsUnquoted`, `xargsReplaceStr`, `scanXargsShellScripts`, `splitOutsideParams`): the words
 //! of a here-string or heredoc fed to xargs are its input names, as the words piped into it are, each also as xargs
 //! hands it on (quotes removed), and a shell sub-command runs each as its script or in place of the replace string.
-//! Ours reads `-a -` as stdin; upstream reads any `-a` as a file (`[xargs-arg-file-stdin]`).
+//! Ours reads `-a -` as stdin; upstream reads any `-a` as a file (`[xargs-arg-file-stdin]`). #5825
+//! (`requestItemSecretRead`, `ghFieldOption`, `GH_VALUE_SHORT_FLAGS`, `HTTPIE_FILE_ITEM_RE`, `skipShellKeywords`): the
+//! file a gh api `-F` field or an httpie item names after an `@` is opened and sent.
 
-use super::names::last_segment;
+use super::names::{last_segment, names_secret};
 use super::rereaders::{SHELL_INTERPRETERS, is_dash_c, xargs_sub};
 use super::scan::{
     Command, NON_READING, Segments, find_secret_read, operand_names_secret, resolve,
@@ -330,4 +332,112 @@ pub(super) fn xargs_input(
             .map(|w| w.text.clone())
             .collect::<Vec<_>>(),
     )
+}
+
+/// gh api's short options that take a value: in a cluster the rest of the word is that option's value.
+const GH_VALUE_SHORT: &str = "HXqtpf";
+/// The words the shell reads as a keyword before a command (`do gh api …`, `! http …`).
+const SHELL_KEYWORDS: [&str; 8] = ["do", "then", "else", "elif", "!", "while", "until", "if"];
+/// httpie's item separators that name a file after them, the longer before the shorter they begin with.
+const HTTPIE_FILE_SEPARATORS: [&str; 5] = ["==@", ":=@", "=@", ":@", "@"];
+
+/// How `-F` reaches a gh word: `Some(Some(value))` attached (`-Fk=v`, `-F=k=v`, `-iFk=v`), `Some(None)` when the
+/// value is the next word (`-F`, `-iF`), `None` when the word carries no `-F`. The first `F` of a letter run decides,
+/// so the scan is linear.
+fn gh_field_option(text: &str) -> Option<Option<&str>> {
+    if !text.starts_with('-') || text.starts_with("--") {
+        return None;
+    }
+    for (i, c) in text.char_indices().skip(1) {
+        if c == 'F' {
+            let rest = &text[i + 1..];
+            return Some((!rest.is_empty()).then(|| rest.strip_prefix('=').unwrap_or(rest)));
+        }
+        if !c.is_ascii_alphanumeric() || GH_VALUE_SHORT.contains(c) {
+            return None;
+        }
+    }
+    None
+}
+
+/// The path of an httpie request item that sends a file (`k=@f`, `k:=@f`, `k==@f`, `Header:@f`, `k@f`): the item
+/// splits at its first separator, which a backslash in the key escapes (upstream's `HTTPIE_FILE_ITEM_RE`).
+fn httpie_file(item: &str) -> Option<&str> {
+    let b = item.as_bytes();
+    let mut i = 0;
+    while let Some(&c) = b.get(i) {
+        match c {
+            b'=' | b':' | b'@' => break,
+            // `\.` escapes any character but a line end
+            b'\\' if b.get(i + 1).is_none_or(|n| matches!(n, b'\n' | b'\r')) => return None,
+            b'\\' => i += 2,
+            _ => i += 1,
+        }
+    }
+    let rest = item.get(i..)?;
+    let sep = HTTPIE_FILE_SEPARATORS
+        .iter()
+        .find(|s| rest.starts_with(**s))?;
+    Some(&rest[sep.len()..]).filter(|path| !path.is_empty())
+}
+
+/// The word that makes `gh api` or httpie open a secret file and send it (#5825): gh's `-F`/`--field` value
+/// `key=@path` (`-f`/`--raw-field` never reads a file, `@-` is stdin), and an httpie item past the URL. The word is
+/// the one upstream names: the `-F` word, or the item.
+pub(super) fn request_item(cmd: &Command) -> Option<String> {
+    let past_keyword;
+    let cmd = if SHELL_KEYWORDS.contains(&cmd.base.as_str()) {
+        // a keyword stands only where a command starts, so every keyword is before any wrapper
+        let k = cmd
+            .operands
+            .iter()
+            .take_while(|w| SHELL_KEYWORDS.contains(&w.text.as_str()))
+            .count();
+        past_keyword = resolve(&cmd.operands[k..])?;
+        &past_keyword
+    } else {
+        cmd
+    };
+    let ops = &cmd.operands;
+    match cmd.base.strip_suffix(".exe").unwrap_or(&cmd.base) {
+        "gh" if ops.first().is_some_and(|w| w.text == "api") => {
+            ops.iter().enumerate().skip(1).find_map(|(k, word)| {
+                let text = word.text.as_str();
+                let next = || ops.get(k + 1).map(|v| v.text.as_str());
+                let field = match (text, gh_field_option(text)) {
+                    ("--field", _) | (_, Some(None)) => next(),
+                    (_, Some(Some(value))) => Some(value),
+                    _ => text.strip_prefix("--field="),
+                };
+                let (_, value) = field?.split_once('=')?;
+                let path = value.strip_prefix('@').filter(|p| *p != "-")?;
+                names_secret(path).then(|| text.to_string())
+            })
+        }
+        "http" | "https" => {
+            // `http [METHOD] URL [ITEM…]`: the URL is not an item (`http example.com/a@.env` reads nothing)
+            let positionals: Vec<&str> = ops
+                .iter()
+                .map(|w| w.text.as_str())
+                .filter(|t| !t.starts_with('-'))
+                .collect();
+            let url = usize::from(
+                positionals
+                    .first()
+                    .is_some_and(|m| !m.is_empty() && m.bytes().all(|c| c.is_ascii_alphabetic())),
+            );
+            positionals
+                .iter()
+                .enumerate()
+                .filter(|&(i, _)| i != url)
+                .find(|(_, item)| {
+                    // `file@path;type=mime` and `;filename=` follow the path after a `;`: both readings are judged
+                    httpie_file(item).is_some_and(|path| {
+                        names_secret(path) || path.split(';').next().is_some_and(names_secret)
+                    })
+                })
+                .map(|(_, item)| (*item).to_string())
+        }
+        _ => None,
+    }
 }

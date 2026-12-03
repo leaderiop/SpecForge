@@ -495,6 +495,9 @@ fn judge_command(
             return hit;
         }
     }
+    if let Some(hit) = feeds::request_item(cmd) {
+        return Some(hit);
+    }
     if NON_READING.contains(&base) {
         return None;
     }
