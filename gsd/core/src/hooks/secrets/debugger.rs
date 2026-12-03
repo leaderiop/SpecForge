@@ -14,10 +14,11 @@
 use std::collections::BTreeMap;
 
 use super::ansi_c;
+use super::heredoc;
 use super::names::{MAX_GLOB_ALTERNATIVES, expand_braces};
 use super::rereaders::{Rerun, Unread, hold, reruns, too_deep};
 use super::scan::{Command, resolve};
-use super::shell::{Kind, Token, tokenize};
+use super::shell::{Kind, Reading, Token, reading, tokenize, with_reading};
 
 fn is_debugger(value: &str) -> bool {
     value.rsplit(':').next() == Some("gsd-debugger")
@@ -30,6 +31,29 @@ pub(super) fn find_debugger_spawn(command: &str, depth: usize) -> Option<String>
         return None;
     }
     ansi_c::each_shell(command, || spawn_in(command, depth))
+}
+
+/// The debugger-spawn scan of a whole command (upstream's `findDebuggerCliSpawnEitherWay`): it reads spans as before
+/// #5515, with no heredoc queue, because a queued orphan takes lines a real shell runs (`echo $(cat <<EOF) x` then
+/// `claude --agent gsd-debugger` spawns it), and, when a brace or a `${` was read as a heredoc tag's text, the earlier
+/// brace reading too (`: <<} E` then `E` then the spawn).
+pub(super) fn find_debugger_spawn_either_way(command: &str) -> Option<String> {
+    let before = heredoc::set_brace_tag(false);
+    let plain = Reading {
+        orphan_bodies: false,
+        ..reading()
+    };
+    let spawn = with_reading(plain, || find_debugger_spawn(command, 0)).or_else(|| {
+        let braces = Reading {
+            brace_tags: false,
+            ..plain
+        };
+        heredoc::brace_tag_read()
+            .then(|| with_reading(braces, || find_debugger_spawn(command, 0)))
+            .flatten()
+    });
+    heredoc::set_brace_tag(before);
+    spawn
 }
 
 /// One reading of `find_debugger_spawn`.

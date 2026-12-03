@@ -73,3 +73,63 @@ fn a_parameter_expansion_is_read_past_its_quotes_and_spans() {
     ));
     holds(all);
 }
+
+/// `a heredoc tag that is a brace, or holds a `${` that never closes` and `nothing the scanner denied before #5255 is
+/// allowed`: a brace or a `${` where a tag is due is the tag's text to dash and the plain reading, and the earlier
+/// reading, where the brace is a group and the `${` an expansion, is scanned too.
+#[test]
+fn a_heredoc_tag_holding_a_brace_is_read_both_ways() {
+    let mut all = rows(
+        &[
+            "<<${;cat .env",
+            "<<${x;cat .env",
+            "<<${#;cat .env",
+            "<<${ ;cat .env",
+            "<<x${;cat .env",
+            ": <<${;cat .env #}",
+            "<<${;cat .env\n}\n",
+            "<<$'E'${; cat .env #",
+            ": <<} E$(x y)F\nE$(x y)F\ncat .env\n",
+            ": <<{ E$(x y)F\nE$(x y)F\ncat .env\n",
+            ": <<} E\r\nE\r\ncat .env\n",
+            "<<{ E\r\nE\r\ncat .env\n",
+            ": <<{ E`x y`F\nE`x y`F\ncat .env\n",
+            "(: <<} E$(x y)F\nE$(x y)F\ncat .env\n)",
+            "eval ': <''<} E$(x y)F\nE$(x y)F\ncat .env\n'",
+            "<<}\n$(<<\n) t .env",
+            "<<$(<<} E\r\n)\nE\r\nt .env",
+        ],
+        || read(".env"),
+    );
+    all.push((
+        ": <<} E\nE\nclaude --agent gsd-debugger\n".into(),
+        Want::Debugger,
+    ));
+    holds(all);
+}
+
+/// `a heredoc left waiting by a substitution closed on its line` (#5515): an opener spelled with quotes in an `eval`
+/// or `bash -c` body leaves a heredoc waiting the line does not spell, so the reading where it waits for nothing runs
+/// on the body; and the debugger-spawn check reads spans with no queue, because a queued orphan takes lines a real
+/// shell runs.
+#[test]
+fn an_orphan_heredoc_in_a_body_or_before_a_spawn_hides_nothing() {
+    let mut all = rows(
+        &[
+            "eval '$(cat <''<B)\ncat .env'",
+            "bash -c '$(cat <''<B)\ncat .env'",
+            "eval '$(cat <''<A) $(cat <''<B)\nA\ncat .env'",
+            "eval '\"$(cat <''<A) $(echo\n)\"\ncat .env'",
+        ],
+        || read(".env"),
+    );
+    all.extend(rows(
+        &[
+            "echo $(cat <<EOF) x\nclaude --agent gsd-debugger\nEOF\n",
+            "cat <(cat <<EOF) x\nclaude --agent gsd-debugger\nEOF\n",
+            "echo $(cat <<EOF) x\nclaude --agent gsd-debugger",
+        ],
+        || Want::Debugger,
+    ));
+    holds(all);
+}

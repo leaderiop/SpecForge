@@ -12,7 +12,7 @@ use std::cell::{Cell, RefCell};
 
 use super::ansi_c::{self, Shell};
 use super::shell::{find, reading, sub};
-use super::spans::{backtick_end, brace_close, paren_close};
+use super::spans::{backtick_end, paren_close};
 
 #[derive(Clone)]
 pub(super) struct Tag {
@@ -34,6 +34,8 @@ thread_local! {
     /// Whether a heredoc was left waiting by a closed span in the command judged now, so the reading without the queue
     /// runs too.
     static QUEUED: Cell<bool> = const { Cell::new(false) };
+    /// Whether a brace or a `${` was read as a heredoc tag's text in the command judged now (`Reading::brace_tags`).
+    static BRACE_TAG: Cell<bool> = const { Cell::new(false) };
 }
 
 #[cfg(test)]
@@ -98,7 +100,7 @@ pub(super) fn read_tag(s: &[char], mut i: usize, depth: usize) -> SpanTag {
             // A substitution inside the word belongs to the tag, taken literally (`E$(x)F` waits for `E$(x)F`).
             let end = match (words, c, s.get(i + 1)) {
                 (true, '$', Some('(')) => Some(paren_close(s, i + 2, depth + 1)),
-                (true, '$', Some('{')) => Some(brace_close(s, i + 2, depth + 1, &mut Vec::new())),
+                (true, '$', Some('{')) => Some(find(s, '}', i).unwrap_or(s.len() - 1)),
                 (true, '`', _) => Some(backtick_end(s, i + 1).unwrap_or(s.len() - 1)),
                 _ => None,
             };
@@ -201,4 +203,19 @@ pub(super) fn queued() -> bool {
 /// Sets whether a heredoc was left waiting, and says what it was.
 pub(super) fn set_queued(v: bool) -> bool {
     QUEUED.replace(v)
+}
+
+/// Notes that a brace or a `${` was read as a heredoc tag's text.
+pub(super) fn note_brace_tag() {
+    BRACE_TAG.set(true);
+}
+
+/// Whether a brace or a `${` was read as a heredoc tag's text since `set_brace_tag` last reset it.
+pub(super) fn brace_tag_read() -> bool {
+    BRACE_TAG.get()
+}
+
+/// Sets whether a brace tag was read, and says what it was.
+pub(super) fn set_brace_tag(v: bool) -> bool {
+    BRACE_TAG.replace(v)
 }

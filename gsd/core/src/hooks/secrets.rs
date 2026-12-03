@@ -197,7 +197,7 @@ pub(super) fn secret_read_guard(f: &Facts) -> HookOutput {
                 return deny("secret-read", tool, &hit);
             }
             let (spawn, spawn_deep) = rereaders::held(|| {
-                env_split::each_reading(|| debugger::find_debugger_spawn(&command, 0))
+                env_split::each_reading(|| debugger::find_debugger_spawn_either_way(&command))
             });
             if let Some(spawn) = spawn {
                 return deny("debugger-cli-spawn", tool, &spawn);

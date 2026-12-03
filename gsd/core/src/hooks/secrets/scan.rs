@@ -685,29 +685,35 @@ fn judge_command(
         .find_map(|(_, o)| operand_secret(&o.text))
 }
 
-/// The same scan under the other readings of a heredoc (#5513): bash 3.2's `$( )` span, then the earlier tag
-/// reading, then, when a closed span left a heredoc waiting, the reading where it waits for nothing (#5515). Only a
-/// command that opens a heredoc can read differently, so any other is not scanned again; only the default reading
-/// queues a heredoc.
+/// The same scan under the other readings of a heredoc (#5513): bash 3.2's `$( )` span and the earlier tag reading,
+/// for a command that opens a heredoc; the reading where a heredoc a closed span left waiting waits for nothing
+/// (#5515), when one was left so; and the earlier brace reading under the first two, when a brace or a `${` was read
+/// as a tag's text (#5255). Each flag is set by any scan of the command, a body it runs again included (an `eval`
+/// string's `<''<` opens a heredoc the line does not spell), so any other command is not scanned again; only the
+/// default reading queues a heredoc or reads a brace tag.
 pub(super) fn find_secret_read_under_other_readings(command: &str) -> Option<String> {
-    if !command.contains("<<") {
-        return None;
-    }
-    let queued = heredoc::queued();
-    [
-        (false, true, true),
-        (true, false, true),
-        (true, true, queued),
-    ]
-    .into_iter()
-    .filter(|&(.., runs)| runs)
-    .find_map(|(bodies_skipped_in_spans, tags_as_words, _)| {
+    let (opens, queued) = (command.contains("<<"), heredoc::queued());
+    let pass = |bodies_skipped_in_spans, tags_as_words, brace_tags| {
         let r = Reading {
             bodies_skipped_in_spans,
             tags_as_words,
+            brace_tags,
             orphan_bodies: false,
             ..Reading::DEFAULT
         };
         with_reading(r, || find_secret_read(command, 0))
+    };
+    [
+        (false, true, opens),
+        (true, false, opens),
+        (true, true, queued),
+    ]
+    .into_iter()
+    .filter(|&(.., runs)| runs)
+    .find_map(|(skipped, words, _)| pass(skipped, words, true))
+    .or_else(|| {
+        heredoc::brace_tag_read()
+            .then(|| pass(true, true, false).or_else(|| pass(false, true, false)))
+            .flatten()
     })
 }

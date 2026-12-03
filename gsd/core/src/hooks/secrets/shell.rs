@@ -34,6 +34,10 @@ pub(super) struct Reading {
     /// a `$'…'` span under a reading), and inside "…" it is text. The scan is run so too, because where the shell's
     /// grammar outruns the reader it can end a `${…}` later than the shell (`param_reader`).
     pub as_before: bool,
+    /// A `{` or `}` where a heredoc tag is due is the tag, and a `${` there is its text to dash and the plain reading,
+    /// since a tag is not expanded (gsd-core v1.24.0 #5255); false is the earlier reading, where the brace is a group
+    /// and the `${` an expansion. A command that met such a tag (`heredoc::brace_tag_read`) is scanned that way too.
+    pub brace_tags: bool,
 }
 
 impl Reading {
@@ -43,6 +47,7 @@ impl Reading {
         shell: None,
         orphan_bodies: true,
         as_before: false,
+        brace_tags: true,
     };
 }
 
@@ -118,8 +123,10 @@ pub(super) fn judged<T>(f: impl FnOnce() -> T) -> (T, Option<Stop>) {
         SCANNED.replace(Some(0)),
         heredoc::set_queued(false),
         zsh_math::set_steps(Some(0)),
+        heredoc::set_brace_tag(false),
     );
     let out = f();
+    heredoc::set_brace_tag(outer.4);
     zsh_math::set_steps(outer.3);
     heredoc::set_queued(outer.2);
     let why = STOP.replace(outer.0);
@@ -256,7 +263,12 @@ impl Lexer {
     /// `.env`). Where a heredoc tag is due it is the tag (`<<}`), and a group under the earlier tag reading.
     fn brace_is_group(&mut self, ch: char) -> bool {
         if self.expect_tag.is_some() {
-            return !reading().tags_as_words;
+            let r = reading();
+            if r.tags_as_words && r.brace_tags {
+                heredoc::note_brace_tag();
+                return false;
+            }
+            return true;
         }
         let group =
             (ch == '}' && self.groups > 0) || self.head.starts_group(&self.tokens, self.seg);
@@ -458,6 +470,18 @@ pub(super) fn tokenize(src: &str) -> (Vec<Token>, Vec<String>) {
             }
             '$' if at(i + 1) == Some('{') => {
                 lx.has_word = true;
+                // a tag is not expanded, so dash ends one at the next metacharacter whatever follows (`<<${;cat .env`)
+                let r = reading();
+                if lx.expect_tag.is_some()
+                    && r.tags_as_words
+                    && r.brace_tags
+                    && !matches!(shell, Some(Shell::Bash | Shell::Zsh))
+                {
+                    heredoc::note_brace_tag();
+                    lx.buf += "${";
+                    i += 2;
+                    continue;
+                }
                 let e = match shell {
                     // under a reading the `${…}` ends where that shell ends it; one no reading closes ends at its
                     // first `}`, so a read after it is seen (`echo ${x:-\}; cat $'.e\x6ev'`)
