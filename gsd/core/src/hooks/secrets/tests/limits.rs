@@ -4,7 +4,7 @@
 //! process" rows that call the scan directly. Each row runs the hook on the command and checks the answer upstream's
 //! test asserts; where upstream counted its scan's work (`workSpent`) the row keeps only the verdict.
 
-use super::v1_24::{Want, holds, read, too_complex};
+use super::v1_24::{Want, bash, holds, read, too_complex};
 use super::*;
 
 const MIB: usize = 1024 * 1024;
@@ -377,34 +377,113 @@ fn a_grep_glob_of_many_stars_is_matched_in_linear_time() {
 /// reach of `the same kind of script inside $( )`: the scripts the hook comment and the user guide say are read.
 #[test]
 fn a_script_of_upstreams_documented_reach_is_scanned() {
-    let block = |i: usize| {
-        format!(
-            "case \"$x\" in\n  a{i}) y=1 ;;\n  b{i}) y=2 ;;\n  *) y=0 ;;\nesac\n[ \"$y\" -gt 0 ] && echo \"$((y * {i}))\"\n"
-        )
-    };
-    let heredoc = |chars: usize| {
-        let mut body = String::new();
-        for i in 0.. {
-            if body.len() >= chars {
-                break;
-            }
-            body += &block(i);
-        }
-        format!("bash <<'EOF'\n{body}EOF\n")
-    };
-    let substituted = |chars: usize| {
-        let mut body = String::from("set -euo pipefail\nIFS=$'\\n\\t'\n");
-        for k in 0.. {
-            if body.len() >= chars {
-                break;
-            }
-            body += &format!("(( n += {k} ))\n");
-        }
-        format!("out=$(bash <<'EOF'\n{body}EOF\n)\necho \"$out\"")
-    };
     holds(vec![
-        row(heredoc(30_000), Want::Allow),
-        row(heredoc(40_000), too_complex()),
-        row(substituted(3_000), Want::Allow),
+        row(case_blocks(30_000, ""), Want::Allow),
+        row(case_blocks(40_000, ""), too_complex()),
+        row(substituted(3_000, ""), Want::Allow),
     ]);
+}
+
+/// A case-block script of `chars` characters a shell reads from a heredoc, `last` its last line.
+fn case_blocks(chars: usize, last: &str) -> String {
+    let mut body = String::new();
+    for i in 0.. {
+        if body.len() >= chars {
+            break;
+        }
+        body += &format!(
+            "case \"$x\" in\n  a{i}) y=1 ;;\n  b{i}) y=2 ;;\n  *) y=0 ;;\nesac\n[ \"$y\" -gt 0 ] && echo \"$((y * {i}))\"\n"
+        );
+    }
+    format!("bash <<'EOF'\n{body}{last}EOF\n")
+}
+
+/// The same kind of script inside `$( )`, `last` its last line.
+fn substituted(chars: usize, last: &str) -> String {
+    let mut body = String::from("set -euo pipefail\nIFS=$'\\n\\t'\n");
+    for k in 0.. {
+        if body.len() >= chars {
+            break;
+        }
+        body += &format!("(( n += {k} ))\n");
+    }
+    format!("out=$(bash <<'EOF'\n{body}{last}EOF\n)\necho \"$out\"")
+}
+
+/// A commit message of `chars` characters a `cat` heredoc prints inside `$( )`, each line holding a reading trigger
+/// (`$(`, a backtick, `<<`), and `last` the substitution's last line after the heredoc.
+fn commit_message(chars: usize, last: &str) -> String {
+    let line = "docs: say why $(date) and `pwd` and <<EOF stay text in the guide\n";
+    let body = line.repeat(chars.div_ceil(line.len()));
+    format!("git commit -m \"$(cat <<'EOF'\n{body}EOF\n{last})\"")
+}
+
+/// `[scan-budget-tokens]`: the guard allows only a scan that ran to its end (a stopped scan or a held part denies
+/// before any allow, `secrets.rs`), so a command it allows past upstream's budget is read to its last word. Each
+/// script below, at each size, is either denied as too complex or allowed. When it is allowed, its scan read every
+/// reading inside the token budget, and the same command with `cat .env` as its last line is denied as that read;
+/// a scan that needed more tokens is denied. The 5,000-character `$( )` script and the commit message past 77,000
+/// characters, which upstream denies as `command-too-complex`, are allowed and read whole.
+#[test]
+fn a_command_allowed_past_upstreams_budget_is_read_to_its_last_word() {
+    type Script = fn(usize, &str) -> String;
+    let scripts: [(&str, Script, &[usize]); 3] = [
+        (
+            "case blocks",
+            case_blocks,
+            &[10_000, 30_000, 35_000, 40_000],
+        ),
+        (
+            "substituted",
+            substituted,
+            &[3_000, 4_000, 5_000, 6_000, 8_000],
+        ),
+        (
+            "commit message",
+            commit_message,
+            &[20_000, 77_000, 80_000, 150_000],
+        ),
+    ];
+    let (mut allowed, mut past_budget) = (Vec::new(), Vec::new());
+    let mut wrong = Vec::new();
+    for (name, script, sizes) in scripts {
+        for &chars in sizes {
+            let answer = bash(&script(chars, ""));
+            let reason = answer.reason.unwrap_or_default();
+            let tokens = shell::LAST_SCANNED.get();
+            if tokens > shell::MAX_SCAN_TOKENS {
+                past_budget.push((name, chars));
+            }
+            if answer.decision != Some(Decision::Deny) {
+                allowed.push((name, chars));
+                if tokens > shell::MAX_SCAN_TOKENS {
+                    wrong.push(format!("{name} {chars} allowed after {tokens} tokens"));
+                }
+                let planted = bash(&script(chars, "cat .env\n"))
+                    .reason
+                    .unwrap_or_default();
+                if !planted.contains("would read '.env'") {
+                    wrong.push(format!("{name} {chars} with cat .env: {planted:?}"));
+                }
+            } else if !reason.contains("is denied rather than read") {
+                wrong.push(format!("{name} {chars}: {reason}"));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+    assert!(
+        past_budget.contains(&("case blocks", 35_000))
+            && past_budget.contains(&("substituted", 6_000)),
+        "the sweep reaches the budget: {past_budget:?}"
+    );
+    for named in [
+        ("substituted", 5_000),
+        ("commit message", 77_000),
+        ("commit message", 80_000),
+    ] {
+        assert!(
+            allowed.contains(&named),
+            "{named:?} not allowed: {allowed:?}"
+        );
+    }
 }

@@ -336,9 +336,15 @@ Not verified:
   readings (`MAX_SCAN_CHARACTERS`, `MAX_SCAN_SEPARATORS`, `workSpent`), so its tests of that budget at limit - 1, limit
   and limit + 1, and of each reading's share, have no counterpart here. The guard reads the reach upstream documents,
   a 30,000-character case-block script read from a heredoc and a 3,000-character one inside `$( )`, and denies the
-  40,000-character one; it also reads, and allows, a 5,000-character script inside `$( )` (522,048 tokens) and a commit
-  message whose `cat` heredoc body is past 77,000 characters (the body is data), which upstream denies as
-  `command-too-complex`. Neither reads a file.
+  40,000-character one. This divergence is looser than upstream in its verdict: the guard allows a 5,000-character
+  script inside `$( )` (522,048 tokens) and a commit message whose `cat` heredoc body is past 77,000 characters (the
+  body is data), which upstream denies as `command-too-complex`. It allows them only because it read them whole: the
+  hook allows a command only when the scan stopped for no limit and held no part unread (`secrets.rs`, the stop and
+  held matches come before any allow), and a scan whose readings need more than the budget stops as
+  `command-too-complex`, so an allowed command was read to its last word under every reading. A test pins that each
+  size of the three scripts is denied as too complex or allowed inside the budget, and that an allowed one with
+  `cat .env` as its last line is denied as that read (`tests/limits.rs`,
+  `a_command_allowed_past_upstreams_budget_is_read_to_its_last_word`).
 - `[executor-runtime-informational]` A plan's `executor_runtime` is a plain string read by no rule (D-32): a plan
   that names one validates with exactly the findings it has without it (`tests/cli/plan_rules.rs`,
   `executor_runtime_is_informational`). gsd-core v1.24.0 refuses it on a plan with a checkpoint task or
