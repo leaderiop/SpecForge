@@ -45,7 +45,7 @@ fn a_name_matches_its_row() {
         "config.json",
         "README.md",
         "gsd-core/templates/UAT.md",
-        "https://github.com/open-gsd/gsd-core/blob/v1.19.0/CONTEXT.md",
+        "https://github.com/open-gsd/gsd-core/blob/v1.24.0/CONTEXT.md",
         "docs/research/notes.md",
         "STATE.md.bak",
     ] {

@@ -6,7 +6,7 @@
 //! another program starts (`xargs sudo sh -c`, `find -exec`, `watch -x`) is judged as the command it is (`rereaders`,
 //! gsd-core v1.24.0 #6114).
 //!
-//! gsd-core v1.19.0 (#5627): the command word is found past each wrapper's own options (`WRAPPERS`). gsd-core
+//! #5627: the command word is found past each wrapper's own options (`WRAPPERS`). gsd-core
 //! v1.24.0 (#5852): sudo's `-a`, `-c`, `--auth-type` and `--login-class` and doas's `-a` take a value too, and
 //! sudo's exact no-value long options (`flags`) win over a prefix match, so `--login` is never `--login-class`.
 //! gsd-core v1.24.0 #5514: the words of an `env -S`/`--split-string` string stand where the option stood

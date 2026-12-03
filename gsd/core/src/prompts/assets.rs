@@ -1,6 +1,6 @@
 //! The ported workflows, references, templates and command files (D-r42-2), embedded under the path they have in
-//! gsd-core v1.19.0. Every `.md` starts with its attribution line; the three JSON files cannot, so this notice covers
-//! them: `references/prohibition-probe-fixtures/*/expected.json` are gsd-core v1.19.0 files, MIT, Copyright (c) 2026
+//! gsd-core v1.24.0. Every `.md` starts with its attribution line; the three JSON files cannot, so this notice covers
+//! them: `references/prohibition-probe-fixtures/*/expected.json` are gsd-core v1.24.0 files, MIT, Copyright (c) 2026
 //! Open GSD; see gsd/core/LICENSE-GSD.
 
 macro_rules! asset {

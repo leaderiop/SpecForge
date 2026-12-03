@@ -202,7 +202,7 @@ const SKIPPED: &[(&str, &str)] = &[
         "state_format via renderStatusline > ",
         "env: runs the hook on a project directory with a STATE.md; state_of's tests below and tests/cli/hooks_statusline.rs run the formats on the graph",
     ),
-    // v1.19.0 adds, under this prefix, `read-only git spawns opt out of the optional index lock (#5048)`:
+    // #5048 adds, under this prefix, `read-only git spawns opt out of the optional index lock (#5048)`:
     // 'readGitStatus passes GIT_OPTIONAL_LOCKS=0', 'the env inherits the parent environment, not a bare replacement'
     // and 'the command and its bounds are unchanged'. The kernel reads that status through gix in process, which
     // takes no index lock (crates/adapters/git/src/lib.rs), pinned by crates/adapters/git/tests/history.rs

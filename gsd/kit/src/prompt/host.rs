@@ -7,10 +7,12 @@
 //! naming of a skill (the host's install writes those), `rewriteBareGsdToolsCommandsForCodex` (a rendered text names no
 //! `gsd-tools` command, the port rule and `assert_clean` see to it) and the stamp of `_applyRuntimeRewrites` (the
 //! workflow's `RUNTIME` line takes the host as its fallback instead, `setting::fill`). Cursor's path rewrite is done.
-//! Checked against v1.19.0's diff: #5501's bare-form rewrite (`rewriteClaudeHomeForms` in `slash-tilde-restore`, and
+//! #5501's bare-form rewrite (`rewriteClaudeHomeForms` in `slash-tilde-restore`, and
 //! `restoreClaudeGlobalAtRefTilde`'s `anchorBare`) changes bytes only for a `--config-dir` Claude install, and the host
 //! installs into the project's `.claude/`, so `to_claude` keeps the bare forms as a default install does; #5447 and the
-//! Pi converters are for hosts this port does not render for; Codex's converter and Cursor's profile did not change.
+//! Pi converters are for hosts this port does not render for; what v1.20.0 to v1.24.0 changed in the conversions has
+//! its row in `gsd/parity/backlog/v1.24.0.md` (host-conversion); the Codex and Cursor conversions keep `~/.claude.json`
+//! and `.claude-plugin` as they are (D-24).
 
 mod headers;
 #[cfg(test)]
@@ -34,7 +36,7 @@ pub fn convert(host: &str, text: &str) -> String {
     }
 }
 
-/// The names of upstream's `commands/gsd/*.md` at v1.19.0 (`readGsdCommandNames`): only these are rewritten from the
+/// The names of upstream's `commands/gsd/*.md` at v1.24.0 (`readGsdCommandNames`): only these are rewritten from the
 /// colon form, as `transformContentToHyphen` does; `/gsd:transition` and the like name no command and stay.
 const COMMAND_NAMES: &[&str] = &[
     "add-tests",

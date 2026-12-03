@@ -90,7 +90,7 @@ twice and compared). `scenario`'s count skips `goldens/taskboard/reports/`.
 
 ### To track a newer release
 
-As the moves from 1.18.0 to 1.19.0 (round `gsd-upgrade-1.19.0`) and from 1.19.0 to 1.24.0 did it:
+As the earlier moves did it, the latest to 1.24.0 (round R7, `backlog/v1.24.0.md`):
 
 1. **The backlog first.** `upgrade.sh ~/Projects/OpenSource/gsd-core <tag>` writes `backlog/<tag>.md` against the
    tracked tag; every `unowned` row is new work (a missing roster row, an upstream path `locate` cannot place). Its
@@ -118,7 +118,7 @@ As the moves from 1.18.0 to 1.19.0 (round `gsd-upgrade-1.19.0`) and from 1.19.0 
    keeps what the file holds from `## Beyond the manifest` to its end and, once `tracks` names the new tag, step 1's
    port-span section in place of the new one, whose lock lines no longer match the diff (`write_the_backlog`,
    `diff::kept`), so a re-run loses neither. Record against step 1's spans how the re-ports worked through each, and
-   append by hand what each upstream change meant and where it landed, and what stays open (`backlog/v1.19.0.md`).
+   append by hand what each upstream change meant and where it landed, and what stays open (`backlog/v1.24.0.md`, from "Beyond the manifest").
 
 ### How the taskboard was made
 

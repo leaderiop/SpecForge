@@ -1,4 +1,4 @@
-//! The 29 files of gsd-core 1.19.0's `hooks/` (the inventory manifest's `hooks` family), each with what became of it
+//! The 29 files of gsd-core 1.24.0's `hooks/` (the inventory manifest's `hooks` family), each with what became of it
 //! here (D-r44-1). `tests/hooks.rs` compares the rows with the vendored manifest and with what `declare` contributes.
 
 /// What became of one upstream hook file.

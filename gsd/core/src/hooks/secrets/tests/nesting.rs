@@ -89,7 +89,8 @@ fn a_script_nested_past_three_levels_is_denied() {
     .collect();
     let (eval, git, bash_c) = (WRAPPERS[4].1, WRAPPERS[6].1, WRAPPERS[0].1);
     rows.extend([
-        // the two calls of the v1.19.0 recording that flip (D-44): a Git config script past the limit
+        // the two "scan-depth boundary: 4" calls (D-44), which upstream denies as `nesting-too-deep` since #6136:
+        // a Git config script past the limit
         (
             "git config behind shells: 4".into(),
             layers(eval, "git -c alias.x='!cat .env' x", 3),

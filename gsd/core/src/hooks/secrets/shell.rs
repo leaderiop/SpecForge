@@ -13,7 +13,7 @@ use super::rereaders::{Unread, hold};
 use super::spans::{backtick_end, brace_close, paren_close, push_backtick, substitutions};
 use super::zsh_math;
 
-/// Which reading of a heredoc the scan makes (gsd-core v1.19.0, #5513), and of dollar-quoting (gsd-core v1.24.0
+/// Which reading of a heredoc the scan makes (#5513), and of dollar-quoting (gsd-core v1.24.0
 /// #5255). A command is scanned under every reading it can read differently in and denied if any finds a read, so a
 /// change of reading can add a denial, never remove one.
 #[derive(Clone, Copy)]

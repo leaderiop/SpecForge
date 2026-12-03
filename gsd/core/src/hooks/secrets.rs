@@ -5,8 +5,8 @@
 //! from the tool's own `command` (upstream's tokenizer, ported), because the host's words lose where one command
 //! ends and the next begins. Starting `gsd-debugger` as a CLI process is refused too.
 //!
-//! gsd-core modules this file ports: secrets.cjs. With gsd-core v1.19.0's #5627 (wrapper options, linear walk),
-//! #5046 (bundled short flags) and #5513 (heredoc readings), and gsd-core v1.24.0's #5852 (sudo and doas values),
+//! gsd-core modules this file ports: secrets.cjs. With #5627 (wrapper options, linear walk), #5046 (bundled short
+//! flags) and #5513 (heredoc readings), and gsd-core v1.24.0's #5852 (sudo and doas values),
 //! #6114 and #6433 (what find, xargs and watch run: `rereaders`), #6182 (what cat and tee print into a shell, and
 //! the names fed to xargs: `feeds`), #5825 (the `@file` fields of gh and httpie: `feeds`), #6136 (a script nested
 //! past three levels is denied: `rereaders`) and #5514 (the command an `env -S` string splits into: `env_split`), #5255 (a `$'…'` word read as bash,

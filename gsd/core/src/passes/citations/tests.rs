@@ -156,7 +156,7 @@ fn case_is_as_written() {
     assert!(cited_in_02("d-01").is_empty());
 }
 
-/// gsd-core 1.19.0 also counts a decision cited when the first six normalised words of its text are in the plan's
+/// gsd-core v1.24.0 also counts a decision cited when the first six normalised words of its text are in the plan's
 /// normalised text; SpecForge counts the id alone.
 #[test]
 fn no_paraphrase_cites() {

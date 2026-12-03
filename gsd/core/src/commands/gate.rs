@@ -1,5 +1,5 @@
 //! `gate_command <build|test>`: the argv the post-merge and regression gates run, in upstream's order per target
-//! (`post-merge-gate.md`, `regression-gate-run.md`, gsd-core v1.19.0, MIT, `LICENSE-GSD`). Read-only: it reads the
+//! (`post-merge-gate.md`, `regression-gate-run.md`, gsd-core v1.24.0, MIT, `LICENSE-GSD`). Read-only: it reads the
 //! project's markers through declared file reads (ADR 0293) and answers the words, so nothing re-parses a file name.
 //!
 //! - `[gate-argv]`: an argv, run as `specforge run -- "${ARGV[@]}"`, instead of a string under `bash -c`.

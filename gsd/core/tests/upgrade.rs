@@ -281,7 +281,7 @@ fn a_later_row_is_owned_in_the_backlog() {
 /// `## Beyond the manifest` to its end, byte for byte, after the fresh table.
 #[test]
 fn a_rewritten_backlog_keeps_what_was_written_by_hand() {
-    let fresh = "# Parity backlog: gsd-core v1.24.0 against v1.19.0\n\n| new row |\n\n\
+    let fresh = "# Parity backlog: gsd-core v1.25.0 against v1.24.0\n\n| new row |\n\n\
                  ## Port spans the tag changes\n\nNone.\n";
     let hand =
         "## Beyond the manifest\n\nWritten by hand.\n\n### Follow-ups\n\n- **F1** a follow-up\n";
