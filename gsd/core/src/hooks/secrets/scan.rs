@@ -20,7 +20,9 @@ use super::ansi_c;
 use super::env_split;
 use super::feeds::{self, Input};
 use super::git::{name_only, scan_git_config};
+use super::heredoc;
 use super::names::{last_segment, names_secret};
+use super::params::{self, find_secret_read_with_defaults};
 use super::rereaders::{MAX_NESTING_DEPTH, Rerun, Unread, hold, reruns, too_deep};
 use super::shell::{Kind, Reading, Token, stopped, tokenize, with_reading};
 
@@ -182,8 +184,9 @@ fn is_assignment(text: &str) -> bool {
         && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
 }
 
-/// A command word after its assignments and prefixes: its basename and its operands.
+/// A command word after its assignments and prefixes: the word, its basename and its operands.
 pub(super) struct Command<'a> {
+    pub word: &'a Token,
     pub base: String,
     pub operands: Vec<&'a Token>,
 }
@@ -345,6 +348,7 @@ pub(super) fn resolve<'a>(words: &[&'a Token], split: &'a mut Vec<Token>) -> Opt
     let head = pending.pop()?;
     let split: &'a [Token] = split;
     Some(Command {
+        word: at(words, split, head),
         base: last_segment(&at(words, split, head).text).to_lowercase(),
         operands: pending.iter().rev().map(|&a| at(words, split, a)).collect(),
     })
@@ -462,19 +466,19 @@ fn scan_shell_input(
             .procsub
             .as_deref()
             .and_then(feeds::procsub_printed)
-            .and_then(|src| find_secret_read(&src, depth + 1));
+            .and_then(|src| find_secret_read_with_defaults(&src, depth + 1));
     }
     for h in input.heredocs {
-        if let Some(hit) = find_secret_read(&h.text, depth + 1) {
+        if let Some(hit) = find_secret_read_with_defaults(&h.text, depth + 1) {
             return Some(hit);
         }
     }
     for hs in input.here_strings {
-        if let Some(hit) = find_secret_read(hs, depth + 1) {
+        if let Some(hit) = find_secret_read_with_defaults(hs, depth + 1) {
             return Some(hit);
         }
     }
-    feeds::piped_text(s, segs).and_then(|src| find_secret_read(&src, depth + 1))
+    feeds::piped_text(s, segs).and_then(|src| find_secret_read_with_defaults(&src, depth + 1))
 }
 
 /// The first secret file `command` reads, as it is written: under each reading of its dollar-quoting when it holds
@@ -535,6 +539,10 @@ fn scan_command(command: &str, depth: usize) -> Option<String> {
                     here_strings.push(target.text.clone());
                 } else if t.read && names_secret(&target.text) {
                     return Some(target.text.clone());
+                } else if t.read
+                    && let Some(hit) = params::matching(&target.text, names_secret)
+                {
+                    return Some(hit);
                 }
             }
         }
@@ -546,11 +554,45 @@ fn scan_command(command: &str, depth: usize) -> Option<String> {
             heredocs: segs.heredocs_of(s),
             here_strings: &here_strings,
         };
-        if let Some(hit) = judge_command(&cmd, input, s, &segs, depth, 0) {
+        if let Some(hit) = judge_command(&cmd, input, s, &segs, depth, 0)
+            .or_else(|| judge_word_defaults(&cmd, input, s, &segs, depth))
+        {
             return Some(hit);
         }
     }
     None
+}
+
+/// The first secret file `cmd` reads when its command word's `${…}` defaults expand (#6132): `${x:-cat} .env` runs
+/// cat, and `${x:-/bin/sh -c 'cat .env'}` a shell, so each variant is split into the words it holds, put before the
+/// operands, and judged as the command it makes.
+fn judge_word_defaults(
+    cmd: &Command,
+    input: Input,
+    s: usize,
+    segs: &Segments,
+    depth: usize,
+) -> Option<String> {
+    let hit = std::cell::RefCell::new(None);
+    params::matching(&cmd.word.text, |variant| {
+        let (tokens, _) = tokenize(variant);
+        let mut words: Vec<&Token> = tokens.iter().filter(|t| t.kind == Kind::Word).collect();
+        words.extend(cmd.operands.iter().copied());
+        let found = resolve(&words, &mut Vec::new())
+            .and_then(|started| judge_command(&started, input, s, segs, depth, 0));
+        let found_one = found.is_some();
+        *hit.borrow_mut() = found;
+        found_one
+    });
+    hit.into_inner()
+}
+
+/// The word, or the variant of its `${…}` defaults (#6132), by which an operand names a secret file.
+pub(super) fn operand_secret(text: &str) -> Option<String> {
+    if operand_names_secret(text) {
+        return Some(text.to_string());
+    }
+    params::matching(text, operand_names_secret)
 }
 
 /// The first secret file `cmd`, the command of segment `s`, reads: in what it runs again (`rereaders`), in its
@@ -569,19 +611,19 @@ fn judge_command(
         for w in operands {
             if let Some(inner) = &w.procsub {
                 if let Some(src) = feeds::procsub_printed(inner)
-                    && let Some(hit) = find_secret_read(&src, depth + 1)
+                    && let Some(hit) = find_secret_read_with_defaults(&src, depth + 1)
                 {
                     return Some(hit);
                 }
-            } else if operand_names_secret(&w.text) {
-                return Some(w.text.clone());
+            } else if let Some(hit) = operand_secret(&w.text) {
+                return Some(hit);
             }
         }
         return None;
     }
     for run in reruns(cmd, launches) {
         let hit = match run {
-            Rerun::Script(script) => find_secret_read(&script, depth + 1),
+            Rerun::Script(script) => find_secret_read_with_defaults(&script, depth + 1),
             Rerun::ShellInput(operands) => scan_shell_input(&operands, input, s, segs, depth),
             // the input a segment feeds is its launcher's, not the started command's
             Rerun::Command(words) => resolve(&words, &mut Vec::new()).and_then(|started| {
@@ -613,24 +655,33 @@ fn judge_command(
     operands
         .iter()
         .enumerate()
-        .find(|&(k, o)| !exempt.contains(&k) && operand_names_secret(&o.text))
-        .map(|(_, o)| o.text.clone())
+        .filter(|(k, _)| !exempt.contains(k))
+        .find_map(|(_, o)| operand_secret(&o.text))
 }
 
 /// The same scan under the other readings of a heredoc (#5513): bash 3.2's `$( )` span, then the earlier tag
-/// reading. Only a command that opens a heredoc can read differently, so any other is not scanned again.
+/// reading, then, when a closed span left a heredoc waiting, the reading where it waits for nothing (#5515). Only a
+/// command that opens a heredoc can read differently, so any other is not scanned again; only the default reading
+/// queues a heredoc.
 pub(super) fn find_secret_read_under_other_readings(command: &str) -> Option<String> {
     if !command.contains("<<") {
         return None;
     }
-    [(false, true), (true, false)].into_iter().find_map(
-        |(bodies_skipped_in_spans, tags_as_words)| {
-            let r = Reading {
-                bodies_skipped_in_spans,
-                tags_as_words,
-                ..Reading::DEFAULT
-            };
-            with_reading(r, || find_secret_read(command, 0))
-        },
-    )
+    let queued = heredoc::queued();
+    [
+        (false, true, true),
+        (true, false, true),
+        (true, true, queued),
+    ]
+    .into_iter()
+    .filter(|&(.., runs)| runs)
+    .find_map(|(bodies_skipped_in_spans, tags_as_words, _)| {
+        let r = Reading {
+            bodies_skipped_in_spans,
+            tags_as_words,
+            orphan_bodies: false,
+            ..Reading::DEFAULT
+        };
+        with_reading(r, || find_secret_read(command, 0))
+    })
 }

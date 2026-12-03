@@ -6,6 +6,8 @@
 use std::cell::Cell;
 
 use super::ansi_c::{self, Shell};
+use super::group::Head;
+use super::heredoc::{self, Tag};
 use super::rereaders::{Unread, hold};
 
 /// Which reading of a heredoc the scan makes (gsd-core v1.19.0, #5513), and of dollar-quoting (gsd-core v1.24.0
@@ -22,6 +24,9 @@ pub(super) struct Reading {
     /// The shell whose dollar-quoting and `$` runs are read (`ansi_c::each_shell`); `None` reads them as before
     /// #5255: `$` a literal before a plain quote, and a run not paired.
     pub shell: Option<Shell>,
+    /// A heredoc a `$( )` left waiting when it closed on its line takes its body from the next newline (gsd-core
+    /// v1.24.0 #5515, `heredoc::wait`); false is the earlier reading, where the span's own list dropped it.
+    pub orphan_bodies: bool,
 }
 
 impl Reading {
@@ -29,6 +34,7 @@ impl Reading {
         bodies_skipped_in_spans: true,
         tags_as_words: true,
         shell: None,
+        orphan_bodies: true,
     };
 }
 
@@ -73,6 +79,8 @@ pub(super) enum Stop {
     Nested,
     /// More than `MAX_SCAN_TOKENS` tokens read.
     Complex,
+    /// A word whose `${…}` defaults expand past what `params` reads (gsd-core v1.24.0 #6132).
+    Variants,
 }
 
 thread_local! {
@@ -81,7 +89,7 @@ thread_local! {
     static SCANNED: Cell<Option<usize>> = const { Cell::new(None) };
 }
 
-fn stop(why: Stop) {
+pub(super) fn stop(why: Stop) {
     if SCANNED.get().is_some() && STOP.get().is_none() {
         STOP.set(Some(why));
     }
@@ -94,8 +102,13 @@ pub(super) fn stopped() -> bool {
 
 /// Runs the scan `f` from a zero work count, and says why it stopped, if it did.
 pub(super) fn judged<T>(f: impl FnOnce() -> T) -> (T, Option<Stop>) {
-    let outer = (STOP.replace(None), SCANNED.replace(Some(0)));
+    let outer = (
+        STOP.replace(None),
+        SCANNED.replace(Some(0)),
+        heredoc::set_queued(false),
+    );
     let out = f();
+    heredoc::set_queued(outer.2);
     let why = STOP.replace(outer.0);
     #[cfg(test)]
     LAST_SCANNED.set(SCANNED.get().unwrap_or_default());
@@ -157,11 +170,11 @@ impl Token {
     }
 }
 
-fn find(s: &[char], c: char, from: usize) -> Option<usize> {
+pub(super) fn find(s: &[char], c: char, from: usize) -> Option<usize> {
     (from..s.len()).find(|&i| s[i] == c)
 }
 
-fn sub(s: &[char], a: usize, b: usize) -> String {
+pub(super) fn sub(s: &[char], a: usize, b: usize) -> String {
     s[a.min(s.len())..b.clamp(a.min(s.len()), s.len())]
         .iter()
         .collect()
@@ -169,7 +182,7 @@ fn sub(s: &[char], a: usize, b: usize) -> String {
 
 /// The end of a backtick span whose body starts at `i`: the first backtick no backslash escapes. Inside backticks a
 /// backslash escapes the next character, so a nested pair is written \`…\` (gsd-core v1.24.0 #6136, `backtickEnd`).
-fn backtick_end(s: &[char], mut i: usize) -> Option<usize> {
+pub(super) fn backtick_end(s: &[char], mut i: usize) -> Option<usize> {
     while i < s.len() {
         match s[i] {
             '\\' => i += 2,
@@ -180,13 +193,15 @@ fn backtick_end(s: &[char], mut i: usize) -> Option<usize> {
     None
 }
 
-/// The script a backtick span in `s[a..b]` runs: `\\`, `\`` and `\$` lose their backslash (#6136, `backtickBody`).
-fn backtick_body(s: &[char], a: usize, b: usize) -> String {
+/// The script a backtick span in `s[a..b]` runs: `\\`, `\`` and `\$` lose their backslash (#6136, `backtickBody`), and
+/// so does `\"` when the span is inside double quotes (#6433: ``echo "`cat \".env\"`"`` runs `cat ".env"`).
+fn backtick_body(s: &[char], a: usize, b: usize, in_dq: bool) -> String {
     let body = &s[a.min(s.len())..b.clamp(a.min(s.len()), s.len())];
+    let escaped = if in_dq { "\\`$\"" } else { "\\`$" };
     let mut out = String::with_capacity(body.len());
     let mut k = 0;
     while let Some(&c) = body.get(k) {
-        if c == '\\' && body.get(k + 1).is_some_and(|n| "\\`$".contains(*n)) {
+        if c == '\\' && body.get(k + 1).is_some_and(|n| escaped.contains(*n)) {
             k += 1;
         }
         out.extend(body.get(k));
@@ -195,130 +210,28 @@ fn backtick_body(s: &[char], a: usize, b: usize) -> String {
     out
 }
 
-#[derive(Clone)]
-struct Tag {
-    tag: String,
-    quoted: bool,
-    strip_tabs: bool,
-    seg: usize,
-    end: usize,
-}
-
-#[cfg(test)]
-thread_local! {
-    /// The characters of the span tags sliced on this thread: a test bounds the span reader's work by it.
-    pub(super) static TAG_CHARS: Cell<usize> = const { Cell::new(0) };
-}
-
-/// A heredoc tag in a span, and where its text is in `s`: the text is sliced only when a body line is read, because
-/// a tag holds the spans nested in it, and slicing it at every level made a deep nesting quadratic. A tag holding a
-/// `$'…'` span under bash's or zsh's reading is its decoded value, already in the tag (`None`).
-fn read_heredoc_tag(s: &[char], mut i: usize, depth: usize) -> (Tag, Option<(usize, usize)>) {
-    let strip_tabs = s.get(i) == Some(&'-');
-    if strip_tabs {
-        i += 1;
+/// A backtick span `s[a..b]` read where it is not known to be inside double quotes: its script read both ways, dash
+/// reading a heredoc body's span as quoted and bash not (#6433).
+fn push_backtick(nested: &mut Vec<String>, s: &[char], a: usize, b: usize) {
+    let (plain, quoted) = (backtick_body(s, a, b, false), backtick_body(s, a, b, true));
+    let differs = quoted != plain;
+    nested.push(plain);
+    if differs {
+        nested.push(quoted);
     }
-    while matches!(s.get(i), Some(' ' | '\t')) {
-        i += 1;
-    }
-    let r = reading();
-    if let Some(shell) = r.shell
-        && let Some((tag, end)) = ansi_c::tag_word(s, i, shell, r.tags_as_words)
-    {
-        let tag = Tag {
-            tag,
-            quoted: true,
-            strip_tabs,
-            seg: 0,
-            end,
-        };
-        return (tag, None);
-    }
-    // bash's `<<$"EOF"` is `<<"EOF"`
-    if r.shell == Some(Shell::Bash) && s.get(i) == Some(&'$') && s.get(i + 1) == Some(&'"') {
-        i += 1;
-    }
-    let mut quoted = false;
-    let text;
-    if let Some(&q @ ('\'' | '"')) = s.get(i) {
-        let j = find(s, q, i + 1);
-        text = (i + 1, j.unwrap_or(s.len()));
-        quoted = true;
-        i = j.map_or(s.len(), |j| j + 1);
-    } else {
-        if s.get(i) == Some(&'\\') {
-            quoted = true;
-            i += 1;
-        }
-        let start = i;
-        let words = reading().tags_as_words;
-        while let Some(&c) = s.get(i) {
-            if if words {
-                " \t\n;&|<>()".contains(c)
-            } else {
-                c.is_whitespace() || ";&|<>()".contains(c)
-            } {
-                break;
-            }
-            // A substitution inside the word belongs to the tag, taken literally (`E$(x)F` waits for `E$(x)F`).
-            let end = match (words, c, s.get(i + 1)) {
-                (true, '$', Some('(')) => Some(paren_close(s, i + 2, depth + 1)),
-                (true, '$', Some('{')) => Some(brace_close(s, i + 2, depth + 1, &mut Vec::new())),
-                (true, '`', _) => Some(backtick_end(s, i + 1).unwrap_or(s.len() - 1)),
-                _ => None,
-            };
-            i = end.map_or(i + 1, |e| e + 1);
-        }
-        text = (start, i);
-    }
-    let tag = Tag {
-        tag: String::new(),
-        quoted,
-        strip_tabs,
-        seg: 0,
-        end: i,
-    };
-    (tag, Some(text))
-}
-
-/// The bodies of the heredocs `tags` opened, read line by line from `i`; the index after the last one read.
-fn heredoc_bodies(s: &[char], mut i: usize, tags: &[Tag]) -> (Vec<(String, bool, usize)>, usize) {
-    let mut bodies = Vec::new();
-    for t in tags {
-        let (mut body, mut terminated) = (String::new(), false);
-        while i < s.len() {
-            let nl = find(s, '\n', i);
-            let line = sub(s, i, nl.unwrap_or(s.len()));
-            i = nl.map_or(s.len(), |n| n + 1);
-            let probe = if t.strip_tabs {
-                line.trim_start_matches('\t')
-            } else {
-                &line
-            };
-            if probe == t.tag {
-                terminated = true;
-                break;
-            }
-            body += &line;
-            body.push('\n');
-        }
-        bodies.push((body, t.quoted, t.seg));
-        if !terminated {
-            break;
-        }
-    }
-    (bodies, i)
 }
 
 /// The index of the `)` that closes a `$(` whose body starts at `i`, or the length; `depth` spans enclose it.
-fn paren_close(s: &[char], mut i: usize, depth: usize) -> usize {
+pub(super) fn paren_close(s: &[char], mut i: usize, depth: usize) -> usize {
     if depth >= MAX_SPAN_DEPTH {
         stop(Stop::Nested);
         return s.len();
     }
     let mut parens = 1;
-    let mut tags: Vec<(Tag, Option<(usize, usize)>)> = Vec::new();
-    let shell = reading().shell;
+    let mut tags: Vec<heredoc::SpanTag> = Vec::new();
+    let (shell, orphans) = (reading().shell, reading().orphan_bodies);
+    // this span's own heredocs in the queue
+    let mut own = 0;
     while i < s.len() {
         let ch = s[i];
         if ch == '\\' {
@@ -351,25 +264,25 @@ fn paren_close(s: &[char], mut i: usize, depth: usize) -> usize {
             && s.get(i + 1) == Some(&'<')
             && s.get(i + 2) != Some(&'<')
         {
-            let tag = read_heredoc_tag(s, i + 2, depth);
+            let tag = heredoc::read_tag(s, i + 2, depth);
             i = tag.0.end;
-            tags.push(tag);
+            if orphans {
+                heredoc::wait(tag);
+                own += 1;
+            } else {
+                tags.push(tag);
+            }
+        } else if ch == '\n' && orphans && heredoc::waiting_len() > 0 {
+            // an earlier span's heredoc read here is one the span-local list dropped: the earlier reading must run
+            let waiting = heredoc::take_waiting();
+            if waiting.len() > own {
+                heredoc::note_queued();
+            }
+            own = 0;
+            i = heredoc::bodies(s, i + 1, &heredoc::sliced(s, waiting)).1;
         } else if ch == '\n' && !tags.is_empty() {
-            let tags: Vec<Tag> = std::mem::take(&mut tags)
-                .into_iter()
-                .map(|(t, text)| match text {
-                    Some((a, b)) => {
-                        #[cfg(test)]
-                        TAG_CHARS.with(|n| n.set(n.get() + b.saturating_sub(a)));
-                        Tag {
-                            tag: sub(s, a, b),
-                            ..t
-                        }
-                    }
-                    None => t,
-                })
-                .collect();
-            i = heredoc_bodies(s, i + 1, &tags).1;
+            let tags = heredoc::sliced(s, std::mem::take(&mut tags));
+            i = heredoc::bodies(s, i + 1, &tags).1;
         } else {
             if ch == '(' {
                 parens += 1;
@@ -388,7 +301,12 @@ fn paren_close(s: &[char], mut i: usize, depth: usize) -> usize {
 /// The index of the `}` that closes a `${` whose body starts at `i`, or the length; `depth` spans enclose it. The
 /// `$( )` and backtick bodies inside go to `nested`: upstream jumped to the next `}` and read none of them, so
 /// `${x:-$(cat .env)}` ran unread.
-fn brace_close(s: &[char], mut i: usize, depth: usize, nested: &mut Vec<String>) -> usize {
+pub(super) fn brace_close(
+    s: &[char],
+    mut i: usize,
+    depth: usize,
+    nested: &mut Vec<String>,
+) -> usize {
     if depth >= MAX_SPAN_DEPTH {
         stop(Stop::Nested);
         return s.len();
@@ -419,7 +337,7 @@ fn brace_close(s: &[char], mut i: usize, depth: usize, nested: &mut Vec<String>)
             ('$', Some('{')) => i = brace_close(s, i + 2, depth + 1, nested),
             ('`', _) => {
                 let e = backtick_end(s, i + 1).unwrap_or(s.len());
-                nested.push(backtick_body(s, i + 1, e));
+                nested.push(backtick_body(s, i + 1, e, quoted));
                 i = e;
             }
             ('}', _) if !quoted => return i,
@@ -438,10 +356,12 @@ fn substitutions(body: &str, nested: &mut Vec<String>) {
         if s[i] == '$' && s.get(i + 1) == Some(&'(') {
             let e = paren_close(&s, i + 2, 0);
             nested.push(sub(&s, i + 2, e));
+            // a heredoc a body's span opens is the body's, read when it is scanned
+            heredoc::forget_since(0);
             i = e + 1;
         } else if s[i] == '`' {
             let e = backtick_end(&s, i + 1).unwrap_or(s.len());
-            nested.push(backtick_body(&s, i + 1, e));
+            push_backtick(nested, &s, i + 1, e);
             i = e + 1;
         } else {
             i += 1;
@@ -458,6 +378,9 @@ struct Lexer {
     seg: usize,
     heredocs: Vec<Tag>,
     expect_tag: Option<bool>,
+    /// The groups open (`{` read as a group) and the segment's command word, for the lone brace (#6438).
+    groups: usize,
+    head: Head,
 }
 
 impl Lexer {
@@ -472,6 +395,7 @@ impl Lexer {
                 strip_tabs,
                 seg: self.seg,
                 end: 0,
+                orphan: false,
             });
         } else {
             // zsh keeps a `\0` escape's NUL in the word and hands a command the word cut there
@@ -501,6 +425,49 @@ impl Lexer {
         self.flush();
         self.tokens.push(token(Kind::Sep, text.into(), self.seg));
         self.seg += 1;
+    }
+
+    /// Whether a lone `ch` (`{` or `}`) opens or closes a group (gsd-core v1.24.0 #6438): only where a command may
+    /// start, or for a `}` inside an open group; anywhere else it is an ordinary word (`cat { .env` runs cat on `{` and
+    /// `.env`). Where a heredoc tag is due it is the tag (`<<}`), and a group under the earlier tag reading.
+    fn brace_is_group(&mut self, ch: char) -> bool {
+        if self.expect_tag.is_some() {
+            return !reading().tags_as_words;
+        }
+        let group =
+            (ch == '}' && self.groups > 0) || self.head.starts_group(&self.tokens, self.seg);
+        if group && ch == '{' {
+            self.groups += 1;
+        } else if group {
+            self.groups = self.groups.saturating_sub(1);
+        }
+        group
+    }
+
+    /// Takes the heredocs closed spans left waiting: the next newline reads their bodies, ahead of any opened later.
+    fn adopt_waiting(&mut self, s: &[char]) {
+        let waiting = heredoc::sliced(s, heredoc::take_waiting());
+        heredoc::note_queued();
+        let seg = self.seg;
+        self.heredocs.extend(waiting.into_iter().map(|t| Tag {
+            seg,
+            orphan: true,
+            ..t
+        }));
+    }
+
+    /// Reads the bodies of `tags` from `i` into heredoc tokens; the index after the last one read.
+    fn read_bodies(&mut self, s: &[char], i: usize, tags: &[Tag]) -> usize {
+        let (bodies, end) = heredoc::bodies(s, i, tags);
+        for (body, quoted, seg) in bodies {
+            if !quoted {
+                substitutions(&body, &mut self.nested);
+            }
+            let mut t = token(Kind::Heredoc, body, seg);
+            t.quoted = quoted;
+            self.tokens.push(t);
+        }
+        end
     }
 
     /// A run of `$` at `i` under `shell`'s reading (gsd-core v1.24.0 #5255): a `$'…'` span is its decoded value, and
@@ -561,12 +528,18 @@ pub(super) fn tokenize(src: &str) -> (Vec<Token>, Vec<String>) {
         seg: 0,
         heredocs: Vec::new(),
         expect_tag: None,
+        groups: 0,
+        head: Head::default(),
     };
+    heredoc::forget_since(0);
     let at = |i: usize| s.get(i).copied();
     let starts = |i: usize, p: &str| p.chars().enumerate().all(|(k, c)| at(i + k) == Some(c));
     let mut i = 0;
     let shell = reading().shell;
     while i < s.len() {
+        if heredoc::waiting_len() > 0 {
+            lx.adopt_waiting(&s);
+        }
         let ch = s[i];
         if ch == '$'
             && let Some(sh) = shell
@@ -596,11 +569,16 @@ pub(super) fn tokenize(src: &str) -> (Vec<Token>, Vec<String>) {
                         i += 2;
                     } else if c == '$' && at(i + 1) == Some('(') {
                         let e = paren_close(&s, i + 2, 0);
-                        lx.nested.push(sub(&s, i + 2, e));
+                        let inner = sub(&s, i + 2, e);
+                        // `"$(( `cat \".env\"` ))"`: dash and zsh read the backtick as inside the quotes (#6433)
+                        if inner.starts_with('(') && inner.contains('`') && inner.contains("\\\"") {
+                            lx.nested.push(inner.replace("\\\"", "\""));
+                        }
+                        lx.nested.push(inner);
                         i = e + 1;
                     } else if c == '`' {
                         let e = backtick_end(&s, i + 1).unwrap_or(s.len());
-                        lx.nested.push(backtick_body(&s, i + 1, e));
+                        lx.nested.push(backtick_body(&s, i + 1, e, true));
                         i = e + 1;
                     } else {
                         lx.buf.push(c);
@@ -612,6 +590,15 @@ pub(super) fn tokenize(src: &str) -> (Vec<Token>, Vec<String>) {
             '\\' => {
                 if at(i + 1) == Some('\n') {
                     i += 2;
+                    // bash reads a waiting heredoc's body from the next input line even after a continuation, and the
+                    // word goes on after the body (#5515)
+                    if lx.heredocs.iter().any(|t| t.orphan) {
+                        let (orphans, own): (Vec<Tag>, Vec<Tag>) = std::mem::take(&mut lx.heredocs)
+                            .into_iter()
+                            .partition(|t| t.orphan);
+                        lx.heredocs = own;
+                        i = lx.read_bodies(&s, i, &orphans);
+                    }
                     continue;
                 }
                 lx.has_word = true;
@@ -625,18 +612,25 @@ pub(super) fn tokenize(src: &str) -> (Vec<Token>, Vec<String>) {
                 let e = paren_close(&s, i + 2, 0);
                 lx.nested.push(sub(&s, i + 2, e));
                 lx.literal_in_tag(&s, i, e + 1);
+                // a heredoc opened in a span of a tag word waits for nothing: the word is taken literally
+                if lx.expect_tag.is_some() {
+                    heredoc::forget_since(0);
+                }
                 i = e + 1;
             }
             '$' if at(i + 1) == Some('{') => {
                 lx.has_word = true;
                 let e = brace_close(&s, i + 2, 0, &mut lx.nested);
+                if lx.expect_tag.is_some() {
+                    heredoc::forget_since(0);
+                }
                 lx.buf += &sub(&s, i, e + 1);
                 i = e + 1;
             }
             '`' => {
                 lx.has_word = true;
                 let e = backtick_end(&s, i + 1).unwrap_or(s.len());
-                lx.nested.push(backtick_body(&s, i + 1, e));
+                push_backtick(&mut lx.nested, &s, i + 1, e);
                 lx.literal_in_tag(&s, i, e + 1);
                 i = e + 1;
             }
@@ -654,17 +648,8 @@ pub(super) fn tokenize(src: &str) -> (Vec<Token>, Vec<String>) {
                 lx.sep("\n");
                 i += 1;
                 if !lx.heredocs.is_empty() {
-                    let (bodies, end) = heredoc_bodies(&s, i, &lx.heredocs);
-                    for (body, quoted, seg) in bodies {
-                        if !quoted {
-                            substitutions(&body, &mut lx.nested);
-                        }
-                        let mut t = token(Kind::Heredoc, body, seg);
-                        t.quoted = quoted;
-                        lx.tokens.push(t);
-                    }
-                    lx.heredocs.clear();
-                    i = end;
+                    let tags = std::mem::take(&mut lx.heredocs);
+                    i = lx.read_bodies(&s, i, &tags);
                 }
             }
             // A CR is not a bash metacharacter: inside a heredoc tag it is part of the word (`EOF` + CR).
@@ -752,7 +737,8 @@ pub(super) fn tokenize(src: &str) -> (Vec<Token>, Vec<String>) {
             }
             '{' | '}'
                 if !lx.has_word
-                    && at(i + 1).is_none_or(|n| n.is_whitespace() || ";&|)".contains(n)) =>
+                    && at(i + 1).is_none_or(|n| n.is_whitespace() || ";&|)".contains(n))
+                    && lx.brace_is_group(ch) =>
             {
                 lx.sep(&ch.to_string());
                 i += 1;

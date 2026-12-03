@@ -284,6 +284,11 @@ Not verified:
   `while true; do env -S 'cat .env'; done` are denied. Upstream takes the reserved word as the command word, so the
   wrapper walk, a shell script and the debugger-spawn check behind it are not reached, and it allows them (the
   documented gap of its v1.24.0 header, pinned by its tests).
+- `[expansion-too-complex]` The secret guard denies a word it cannot expand exhaustively as `command-too-complex`: a
+  word whose `${name:-word}` defaults expand to more than 4096 variants (256 for a script), nest past 32 levels, or
+  pass 256 KiB of word or 2 MB of variants (`secrets/params.rs`), whose reason says "expand to more than 4096
+  variants". Upstream answers such a word as a read of the word itself (`paramVariantsMatch`, #6132), so its reason
+  names a file no command reads.
 
 ## Needs a change outside `gsd/`
 

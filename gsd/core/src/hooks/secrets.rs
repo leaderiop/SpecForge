@@ -17,7 +17,10 @@ mod debugger;
 mod env_split;
 mod feeds;
 mod git;
+mod group;
+mod heredoc;
 mod names;
+mod params;
 mod rereaders;
 mod scan;
 mod shell;
@@ -56,6 +59,15 @@ fn deny(code: &str, tool: &str, target: &str) -> HookOutput {
              deeper than {} levels and is denied rather than read, because what it runs cannot be checked for \
              secret-file reads. Split it into smaller commands.",
             shell::MAX_SPAN_DEPTH
+        ),
+        // upstream reports the word as a read (`[expansion-too-complex]`): it names no file, so the denial says why
+        "command-too-complex" if target == "variants" => format!(
+            "Secret read guard (gsd.secret_read_guard): this Bash command holds a word whose ${{name:-word}} \
+             defaults expand to more than {} variants, or nest past {} levels, and is denied rather than read, \
+             because the names it can expand to cannot all be checked for secret-file reads. Spell the word \
+             without the defaults, or split the command.",
+            params::MAX_PARAM_VARIANTS,
+            params::MAX_PARAM_LEVELS
         ),
         "command-too-complex" => format!(
             "Secret read guard (gsd.secret_read_guard): this Bash command takes more than {} tokens to read \
@@ -154,6 +166,9 @@ pub(super) fn secret_read_guard(f: &Facts) -> HookOutput {
             match stop {
                 Some(shell::Stop::Nested) => return deny("command-too-nested", tool, "spans"),
                 Some(shell::Stop::Complex) => return deny("command-too-complex", tool, ""),
+                Some(shell::Stop::Variants) => {
+                    return deny("command-too-complex", tool, "variants");
+                }
                 None => {}
             }
             if let Some(hit) = hit {

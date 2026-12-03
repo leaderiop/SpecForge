@@ -86,9 +86,9 @@ fn a_nested_tag_is_sliced_when_read_not_at_every_level() {
             TAG.repeat(MAX_SPAN_DEPTH - 1),
             close.repeat(MAX_SPAN_DEPTH - 1)
         );
-        shell::TAG_CHARS.with(|n| n.set(0));
+        heredoc::TAG_CHARS.with(|n| n.set(0));
         let got = said(&command);
-        let sliced = shell::TAG_CHARS.with(std::cell::Cell::get);
+        let sliced = heredoc::TAG_CHARS.with(std::cell::Cell::get);
         assert_eq!(got, "too-deep", "{close:?}");
         // 16 passes (4 nested levels under 3 readings, and the debugger's 4) slice the command at most once each
         assert!(

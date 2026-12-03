@@ -1,0 +1,318 @@
+//! Ported from gsd-core v1.19.0 tests/gsd-secret-read-guard.test.cjs, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
+//!
+//! gsd-core v1.24.0 #6438 (a lone brace among arguments is an ordinary word), #6132 (the default of a `${…}` word is
+//! a name the command reads), #6433 (an escaped quote in a double-quoted backtick) and #5515 (a heredoc left waiting
+//! by a substitution closed on its line).
+
+use super::v1_19::bash;
+use super::*;
+
+/// What the guard says of `command`: `read <file>`, `spawn`, `too-complex`, `allow`, or the reason of another denial.
+fn said(command: &str) -> String {
+    let answer = bash(command);
+    let reason = answer.reason.unwrap_or_default();
+    if answer.decision != Some(Decision::Deny) {
+        return "allow".into();
+    }
+    if let Some((_, rest)) = reason.split_once("would read '") {
+        return format!("read {}", rest.split('\'').next().unwrap_or_default());
+    }
+    if reason.contains("'--agent gsd-debugger'") {
+        "spawn".into()
+    } else if reason.contains("expand to more than 4096 variants") {
+        "too-complex".into()
+    } else {
+        reason
+    }
+}
+
+/// The rows whose answer is not `want`, each with what the guard said.
+fn misses(rows: &[(String, &str)]) -> Vec<String> {
+    rows.iter()
+        .filter_map(|(command, want)| {
+            let got = said(command);
+            let shown: String = command.chars().take(120).collect();
+            (got != *want).then(|| format!("{shown:?}: {got}, want {want}"))
+        })
+        .collect()
+}
+
+fn holds(rows: &[(String, &str)]) {
+    let missed = misses(rows);
+    assert!(
+        missed.is_empty(),
+        "{} of {}: {missed:#?}",
+        missed.len(),
+        rows.len()
+    );
+}
+
+fn rows(rows: &[(&str, &'static str)]) -> Vec<(String, &'static str)> {
+    rows.iter()
+        .map(|&(c, w)| (c.to_string(), if w == "read" { "read .env" } else { w }))
+        .collect()
+}
+
+#[test]
+fn a_lone_brace_is_an_ordinary_word() {
+    let mut cases = rows(&[
+        ("cat { .env", "read"),
+        ("cat } .env", "read"),
+        ("cat x { .env", "read"),
+        ("grep KEY { .env", "read"),
+        ("cat x { y .env", "read"),
+        ("cat { } .env", "read"),
+        ("cat .env }", "read"),
+        ("cat >out { .env", "read"),
+        ("A=1 cat { .env", "read"),
+        // a group where a command may start is still read
+        ("{ cat .env; }", "read"),
+        ("echo ok; { cat .env; }", "read"),
+        ("true && { cat .env; }", "read"),
+        ("if true; then { cat .env; }; fi", "read"),
+        ("! { cat .env; }", "read"),
+        ("{ { cat .env; }; }", "read"),
+        ("for i in 1; do { cat .env; }; done", "read"),
+        ("function f { cat .env; }; f", "read"),
+        ("coproc P { cat .env; }", "read"),
+        ("time -p { cat .env; }", "read"),
+        ("time -f %e { cat .env; }", "read"),
+        (">out { cat .env; }", "read"),
+        ("2>&1 { cat .env; }", "read"),
+        (">&out { cat .env; }", "read"),
+        ("A=1 { cat .env; }", "read"),
+        ("a[0]+=x { cat .env; }", "read"),
+        ("A='x' { cat .env; }", "read"),
+        ("if true { cat .env; }", "read"),
+        ("while true { cat .env; }", "read"),
+        ("repeat 3 { cat .env; }", "read"),
+        ("for i in 1 2 { cat .env; }", "read"),
+        ("foreach i (1 2) { cat .env; }", "read"),
+        ("{ true; } always { cat .env; }", "read"),
+        ("{ echo x } always { cat .env }", "read"),
+        ("{ { echo x } } always { cat .env }", "read"),
+        ("if [[ -f x ]] { cat .env }", "read"),
+        (
+            "while case x in x) true;; esac { cat .env; break; }",
+            "read",
+        ),
+        ("while true && (true) { cat .env; break; }", "read"),
+        ("if true { true } else { cat .env }", "read"),
+        ("cat <<}\nbody\n}\ncat .env", "read"),
+        // allowed
+        ("{ ls; }", "allow"),
+        ("{ echo x } always { echo ok }", "allow"),
+        ("{ ls; } && echo } done", "allow"),
+        ("printf '%s|' cat { x }", "allow"),
+        ("cat { notes.md", "allow"),
+        ("echo } done", "allow"),
+        ("'if' { cat notes.md", "allow"),
+    ]);
+    // a long run is read in linear time
+    for word in ["! ", ">o ", "A=1 "] {
+        cases.push((
+            format!("{}{{ cat .env; }}", word.repeat(20_000)),
+            "read .env",
+        ));
+    }
+    cases.push((format!("cat {}.env", "{ ".repeat(20_000)), "read .env"));
+    cases.push((format!("cat {}notes.md", "{ ".repeat(20_000)), "allow"));
+    holds(&cases);
+}
+
+#[test]
+fn a_parameter_default_is_judged_with_and_without_its_word() {
+    let opt = |n: usize| "${a:+x}".repeat(n);
+    let deep = |n: usize, inner: &str, pad: &str| {
+        format!(
+            "cat {}{inner}{}",
+            format!("${{x:-{pad}").repeat(n),
+            format!("{pad}}}").repeat(n)
+        )
+    };
+    let defaults = |n: usize| {
+        (0..n)
+            .map(|i| format!("V{i}=${{V{i}:-{i}}}"))
+            .collect::<Vec<_>>()
+    };
+    let mut cases = rows(&[
+        ("cat ${x:-.env}", "read"),
+        ("cat ${x:+.env}", "read"),
+        ("cat ${x:=.env}", "read"),
+        ("cat ${x=.env}", "read"),
+        ("cat ${x+.env}", "read"),
+        ("cat ${x-.env}", "read"),
+        ("cat ${x:-$'.env'}", "read"),
+        (r"cat ${x-$'.e\x6ev'}", "read"),
+        ("cat ${x:+a}$'.env'", "read"),
+        ("cat .env${}", "read"),
+        ("cat ${x:-'.env'}", "read"),
+        (r#"cat ${x:-".env"}"#, "read"),
+        (r"cat ${x:-.e\nv}", "read"),
+        ("cat .${x:-env}", "read"),
+        ("cat ${x:-${y:-.env}}", "read"),
+        ("cat ${a:-${b:-${c:-${d:-.env}}}}", "read"),
+        ("cat ${a:+x}${b:+x}${c:+x}${d:+x}${e:-.}env", "read"),
+        (r#"cat ${x:-"${y:-.env}"}"#, "read"),
+        ("cat ${1:-.env}", "read"),
+        ("cat ${10:-.env}", "read"),
+        ("cat ${@:-.env}", "read"),
+        ("cat ${!x:-.env}", "read"),
+        (r#"cat ${x:-$".env"}"#, "read"),
+        ("cat ${:-.env}", "read"),
+        ("cat ${${x}:-.env}", "read"),
+        ("cat ${=x:-.env}", "read"),
+        ("cat ${x[']']:-.env}", "read"),
+        ("cat ${a[1]:-.env}", "read"),
+        ("cat ./${x:-.env}", "read ./.env"),
+        ("grep -f ${x:-.env} pattern", "read"),
+        ("cat ${x:-.e}${y:-nv}", "read"),
+        ("cat ${x:-a .env}", "read"),
+        ("cat ${x:-.env foo}", "read"),
+        ("cat < ${x:-.env}", "read"),
+        ("cat 0< ${x:-.env}", "read"),
+        ("exec 3< ${x:-.env}", "read"),
+        ("cat ${x:-.en\\\nv}", "read"),
+        // the files a request tool sends, named by the word that sends them, and the names xargs reads
+        ("gh api -F f=@${x:-.env} /x", "read -F"),
+        (
+            "gh api --field=f=@.env${y:-} /x",
+            "read --field=f=@.env${y:-}",
+        ),
+        ("http POST h f@${x:-.env}", "read f@${x:-.env}"),
+        ("https POST h f=@.${x:-env}", "read f=@.${x:-env}"),
+        ("xargs cat <<< ${y[a b]-.env}", "read"),
+        ("xargs cat <<EOF\n${y[a b]-.env}\nEOF", "read"),
+        // a script with a default
+        ("eval ${x:-cat .env}", "read"),
+        (r#"eval "${x:-cat .env}""#, "read"),
+        ("eval cat ${x:-.e}nv", "read"),
+        ("bash <(echo ${x:-cat .env})", "read"),
+        ("sh -c ${x:-'cat .env'}", "read"),
+        ("bash <<< ${x:-cat .env}", "read"),
+        ("bash <<< 'echo hi; ${x:-cat .env}'", "read"),
+        ("bash <<EOF\n${x:-cat .env}\nEOF", "read"),
+        // a command word with a default
+        ("${x:-cat} .env", "read"),
+        ("time ${x:-cat .env}", "read"),
+        ("env ${x:-cat .env}", "read"),
+        ("${x:-cat} ${y:-.e}nv", "read"),
+        ("${x:-/bin/bash} -c 'cat .env'", "read"),
+        ("${x:-/usr/bin/env} sh -c 'cat .env'", "read"),
+        ("${x:-/bin/sh -c 'cat .env'}", "read"),
+        ("${x:-sh} <<< 'cat .env'", "read"),
+        ("${SHELL:-bash} <<< 'cat .env'", "read"),
+        ("${x:-bash} <<EOF\ncat .env\nEOF", "read"),
+        ("echo 'cat .env' | ${x:-sh}", "read"),
+        ("${x:-xargs} cat <<< .env", "read"),
+        ("echo .env | ${x:-xargs} cat", "read"),
+        ("echo 'cat .env' | sudo ${x:-sh}", "read"),
+        // allowed
+        ("cat ${x:-notes.md}", "allow"),
+        ("cat ${x:-.env.example}", "allow"),
+        ("cat ${x:-}", "allow"),
+        ("cat ${HOME}/notes.md", "allow"),
+        ("cat ${x#.env}", "allow"),
+        ("cat ${x:?.env}", "allow"),
+        ("echo ${x:-.env}", "allow"),
+        ("cat ${x:-a.env}", "allow"),
+        (
+            r#"git commit -m "${MSG:-update .env.example docs}""#,
+            "allow",
+        ),
+        (
+            "docker run --env-file ${ENV_FILE:-.env.example} img",
+            "allow",
+        ),
+        ("cp notes.md ${DST:-.env.example}", "allow"),
+        ("cat <<< ${x:-.env}", "allow"),
+        ("cat < ${x:-.env.example}", "allow"),
+        ("gh api -F f=@${x:-notes.md} /x", "allow"),
+        (
+            "bash -c '[ -f .env ] || touch x; echo ${PORT:-3000}'",
+            "allow",
+        ),
+        (
+            "bash -c 'cp .env.example .env && echo ${PORT:-3000}'",
+            "allow",
+        ),
+        (
+            r#"git commit -m "chore: ignore .env files ${A:-b}""#,
+            "allow",
+        ),
+        ("sh -c 'ls .env ${A:-b}'", "allow"),
+        ("${EDITOR:-vi} notes.md", "allow"),
+        (r#"${GIT:-git} commit -m "fix .env handling""#, "allow"),
+        (r#"${X:-echo} "see .env docs""#, "allow"),
+        (r#"time ${X:-git} commit -m "fix .env""#, "allow"),
+        ("eval ${x:-ls}", "allow"),
+    ]);
+    cases.extend([
+        (deep(30, ".env", ""), "read .env"),
+        (deep(31, ".e${y:-nv}", "  "), "read .env"),
+        (format!("cat {} ${{b:-.e}}${{c:-nv}}", opt(12)), "read .env"),
+        (format!("cat {}.env", opt(9)), "read .env"),
+        (format!("cat {}notes.md", opt(12)), "allow"),
+        (
+            format!("bash -c '{}; cat .env'", defaults(9).join("; ")),
+            "read .env",
+        ),
+        (format!("bash -c '{}'", defaults(9).join("; ")), "allow"),
+        (
+            format!("bash <<EOF\n{}\nEOF", defaults(12).join("\n")),
+            "allow",
+        ),
+        (
+            format!(
+                "cc {}",
+                (0..9)
+                    .map(|i| format!("${{F{i}:-x{i}}}"))
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            ),
+            "allow",
+        ),
+        // past a bound the word cannot be read exhaustively
+        (
+            format!("cat {} ${{b:-.e}}${{c:-nv}}", opt(13)),
+            "too-complex",
+        ),
+        (deep(40, ".env", ""), "too-complex"),
+        (format!("cat {}", "${x:-a}".repeat(2000)), "too-complex"),
+    ]);
+    for op in ["-", ":-", "=", ":=", "+", ":+"] {
+        for name in ["x", "VAR_1", "a[0]"] {
+            cases.push((format!("cat ${{{name}{op}.env}}"), "read .env"));
+        }
+    }
+    holds(&cases);
+}
+
+#[test]
+fn an_escaped_quote_in_a_double_quoted_backtick_is_a_quote() {
+    holds(&rows(&[
+        (r#"echo "`cat \".env\"`""#, "read"),
+        (r#"echo "`cat \"./.env\"`""#, "read ./.env"),
+        (r#"echo "`cat \".en\"v`""#, "read"),
+        (r#"echo "`cat .env`""#, "read"),
+        (r#"echo "${x:-`cat \".env\"`}""#, "read"),
+        (r#"echo "${x:-"`cat \".env\"`"}""#, "read"),
+        (r#"echo "$((`cat \".env\"`))""#, "read"),
+        ("cat <<E\n`cat \\\".env\\\"`\nE", "read"),
+        ("cat <<E\n${x:-`cat \\\".env\\\"`}\nE", "read"),
+        (r#"echo "`date`""#, "allow"),
+        (r#"echo "`echo \"hello\"`""#, "allow"),
+    ]));
+}
+
+#[test]
+fn a_heredoc_opened_in_a_closed_substitution_stays_pending() {
+    holds(&rows(&[
+        ("echo $(cat <<EOF) x\nit's\nEOF\ncat .env", "read"),
+        ("echo $(cat <<EOF) x\nbody \"\nEOF\ncat .env", "read"),
+        ("echo $(cat <<A) $(cat <<B)\na'\nA\nb'\nB\ncat .env", "read"),
+        ("echo $(cat <<EOF)\nit's\nEOF\ncat .env", "read"),
+        ("echo $(cat <<EOF) x\nit's\nEOF", "allow"),
+        ("echo $(cat <<EOF) x\n.env\nEOF", "allow"),
+    ]));
+}

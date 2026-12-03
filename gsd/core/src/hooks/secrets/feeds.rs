@@ -15,9 +15,10 @@
 //! stepped over by `scan::resolve`, for every command.
 
 use super::names::{last_segment, names_secret};
+use super::params;
 use super::rereaders::{SHELL_INTERPRETERS, is_dash_c, xargs_sub};
 use super::scan::{
-    Command, NON_READING, Segments, find_secret_read, operand_names_secret, resolve,
+    Command, NON_READING, Segments, find_secret_read, operand_names_secret, operand_secret, resolve,
 };
 use super::shell::{Kind, Token, tokenize};
 
@@ -219,68 +220,6 @@ fn xargs_shell_scripts(
     })
 }
 
-/// `text` split on whitespace outside a `${…}`, whose subscript or default may hold a space.
-fn split_outside_params(text: &str) -> Vec<String> {
-    let (mut fields, mut current) = (Vec::new(), String::new());
-    let mut chars = text.char_indices().peekable();
-    while let Some((i, c)) = chars.next() {
-        if c == '$' && text[i + 1..].starts_with('{') {
-            let end = param_close(text, i + 2).map_or(text.len(), |e| e + 1);
-            current += &text[i..end];
-            while chars.peek().is_some_and(|&(j, _)| j < end) {
-                chars.next();
-            }
-        } else if c.is_whitespace() {
-            if !current.is_empty() {
-                fields.push(std::mem::take(&mut current));
-            }
-        } else {
-            current.push(c);
-        }
-    }
-    if !current.is_empty() {
-        fields.push(current);
-    }
-    fields
-}
-
-/// The byte index of the `}` closing the `${` whose text starts at `i`: quotes, `$'…'` and nested `${` are read.
-fn param_close(text: &str, mut i: usize) -> Option<usize> {
-    let b = text.as_bytes();
-    let mut depth = 1;
-    while i < b.len() {
-        match b[i] {
-            b'\\' => i += 1,
-            b'\'' => i += text[i + 1..].find('\'')? + 1,
-            b'"' => {
-                i += 1;
-                while i < b.len() && b[i] != b'"' {
-                    i += if b[i] == b'\\' { 2 } else { 1 };
-                }
-            }
-            b'$' if b.get(i + 1) == Some(&b'\'') => {
-                i += 2;
-                while *b.get(i)? != b'\'' {
-                    i += if b[i] == b'\\' { 2 } else { 1 };
-                }
-            }
-            b'$' if b.get(i + 1) == Some(&b'{') => {
-                depth += 1;
-                i += 1;
-            }
-            b'}' => {
-                depth -= 1;
-                if depth == 0 {
-                    return Some(i);
-                }
-            }
-            _ => {}
-        }
-        i += 1;
-    }
-    None
-}
-
 /// The names xargs reads on stdin, judged as its sub-command's operands: the words of a here-string or heredoc fed
 /// to it, else of the command piped into it (`find … | xargs cat`); a shell sub-command runs each word, or its
 /// script with the word in place of the replace string (#6114, #6433). Read only where stdin holds the names: `-a
@@ -308,10 +247,10 @@ pub(super) fn xargs_input(
         shell
             .and_then(|sh| xargs_shell_scripts(&sh.operands, replace.as_deref(), words, depth))
             .or_else(|| {
-                words
-                    .iter()
-                    .find(|w| operand_names_secret(w) || operand_names_secret(&xargs_unquoted(w)))
-                    .cloned()
+                words.iter().find_map(|w| {
+                    operand_secret(w)
+                        .or_else(|| operand_names_secret(&xargs_unquoted(w)).then(|| w.clone()))
+                })
             })
     };
     let fed: Vec<String> = input
@@ -319,7 +258,7 @@ pub(super) fn xargs_input(
         .iter()
         .map(String::as_str)
         .chain(input.heredocs.iter().map(|h| h.text.as_str()))
-        .flat_map(split_outside_params)
+        .flat_map(params::split_outside)
         .collect();
     if let Some(hit) = judge(&fed) {
         return Some(hit);
@@ -338,6 +277,11 @@ pub(super) fn xargs_input(
             .map(|w| w.text.clone())
             .collect::<Vec<_>>(),
     )
+}
+
+/// Whether `path`, or a variant of its `${…}` defaults (upstream's `namesSecretVariant`, #6132), names a secret file.
+fn names_secret_variant(path: &str) -> bool {
+    names_secret(path) || params::matching(path, names_secret).is_some()
 }
 
 /// gh api's short options that take a value: in a cluster the rest of the word is that option's value.
@@ -402,7 +346,7 @@ pub(super) fn request_item(cmd: &Command) -> Option<String> {
                 };
                 let (_, value) = field?.split_once('=')?;
                 let path = value.strip_prefix('@').filter(|p| *p != "-")?;
-                names_secret(path).then(|| text.to_string())
+                names_secret_variant(path).then(|| text.to_string())
             })
         }
         "http" | "https" => {
@@ -424,7 +368,8 @@ pub(super) fn request_item(cmd: &Command) -> Option<String> {
                 .find(|(_, item)| {
                     // `file@path;type=mime` and `;filename=` follow the path after a `;`: both readings are judged
                     httpie_file(item).is_some_and(|path| {
-                        names_secret(path) || path.split(';').next().is_some_and(names_secret)
+                        names_secret_variant(path)
+                            || path.split(';').next().is_some_and(names_secret_variant)
                     })
                 })
                 .map(|(_, item)| (*item).to_string())
