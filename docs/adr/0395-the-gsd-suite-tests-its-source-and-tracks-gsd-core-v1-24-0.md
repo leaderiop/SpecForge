@@ -6,7 +6,9 @@
 [ADR 0391](0391-gsd-import-reads-a-planning-folder-once-into-one-edit-plan.md) D12 (`@gsd/import`'s committed blob is
 what `builtins` judges, and the suite runs its source build: D1) and
 [ADR 0375](0375-ci-caches-are-keyed-once-each-job-has-a-time-budget-and-windows-runs-a-named-subset.md) D3 (the `ci`
-job's timeout is 45 minutes, for the gsd shard's source build: Consequences). **Keeps**
+job's timeout is 45 minutes, for the gsd shard's source build: Consequences) and
+[ADR 0394](0394-the-starter-set-retires-and-every-project-that-loads-it-has-one-fate.md) D13 and D22 (the upgrade
+tracks gsd-core v1.24.0, and the re-vendor list carries its changes: D3). **Keeps**
 [ADR 0366](0366-gsd-core-is-vendored-as-a-builtin-with-a-size-allowance-of-its-own.md) (the shipped binary embeds the
 committed blob, under its allowance), [ADR 0214](0214-a-builtins-name-is-refused-where-extensions-load.md) (E028 stays
 whole) and ADR 0375 D3's rule for a budget.
@@ -86,4 +88,98 @@ variant is another compilation of the same table.
 - A test that compares a source value with the binary's output now compares two readings of the same commit, so the
   version bump of the v1.24.0 tracking moves them together, and the `@gsd/core` CLI goldens move with the source.
 
-The decisions of the v1.24.0 tracking are added to this ADR when the phase closes.
+## D2. The owner's rule decides each choice: the most correct path, whatever it costs
+
+The owner, 2026-12-02: "always take the clean solution not the simplest ... take the most correct path ... we don't
+care about the complexity". Phase 21 applied it to every choice, not only to D1's:
+
+- The suite proves each guest commit on its own source (D1) instead of an `#[ignore]` per test the move would break,
+  and the version bump stays in the move instead of moving to phase 22.
+- The secret guard's hook cases were re-recorded on v1.24.0 inside the phase (G3, D3) instead of replaying the old
+  recording until phase 22, so each false-positive fix of v1.24.0 landed test first against upstream's own answers.
+- Every call of the v1.24.0 recordings whose answer differed was closed or named: 108 differing calls and 88
+  accounting problems went to 0, with the stricter calls decided by a real bash 5.3 and zsh 5.9 run in a scratch
+  directory (3 of 4 were false positives and were fixed; the fourth reads a file and is `[heredoc-tag-quoted-pattern]`).
+- Nothing found on the way was deferred: zsh's arithmetic inside a span, the `${x:-W}` variants of the feeds, zsh's
+  precommand modifiers, and the host pin of a signed commit read with `log.showSignature` (`crates/adapters/git`) each
+  landed in the phase.
+
+## D3. `@gsd/core`, `@gsd/import` and `@gsd/security` track gsd-core v1.24.0
+
+The three extensions track gsd-core v1.24.0 (tag `v1.24.0`, upstream commit
+9302bb79b05978f2f061cbaf0cfe4e9929dac960). It amends [ADR 0394](0394-the-starter-set-retires-and-every-project-that-loads-it-has-one-fate.md)
+D13, which named v1.23.0: v1.24.0 was the latest release when phase 21 was planned (2026-11-29), and tracking it whole
+costs the same one re-vendor (D22 of that ADR).
+
+- **The move** is one commit (`9454556df`): the snapshot `gsd/parity/upstream/v1.24.0` (its SOURCE.md names the tag,
+  the commit and a sha256 per file), `gsd_kit::tracked_version!()` and the three `tracks = "gsd-core@1.24.0"`, every
+  ported header, the roster and settings rows the backlog names (13 new keys among 228), `gsd/E325` and `gsd/W326`
+  (upstream's baseline rules B1 and B2), the port lock re-blessed once with `GSD_BLESS=resync`, and the backlog.
+- **The guard suites are re-recorded.** G3 ran upstream's secret-guard suites once under node v24.21.0 on a
+  `git archive` of the tag with `npm ci --ignore-scripts`, outside the repository, and vendored three recordings
+  (4,339, 121 and 381 calls); `secret-read-exemptions.test.cjs` spawns no guard, so it has none. Upstream's oracle of
+  the `$'…'` decoders (1,200 words measured on bash and zsh) is vendored beside them. All three guard suites replay
+  and account with no entry in `PENDING_RESYNC`.
+- **The backlog closes** (`gsd/parity/backlog/v1.24.0.md`): 478 changes and none unowned; each of the 384 entries of
+  the release notes from 1.20.0 to 1.24.0 has a row with the commit it landed in or why not; each port span the
+  changes touch says where it stands.
+- **Phase 22 holds the rest**: the re-port of the 585 `resync` spans, the three suites still in `PENDING_RESYNC`
+  (`gsd-statusline`, `perf-317-context-monitor-fs`, `worktree-safety`) with the two `#[ignore]`s that wait for them,
+  the re-recording of the taskboard, vault and ledger goldens, and the one re-vendor that makes `builtins` green.
+
+## D4. The guard's divergences are named, each with its test
+
+A divergence is a bullet `- [tag]` under "Known divergences (named, not fixed)" in `gsd/parity/ACCEPTANCE.md`; an
+accounted skip names it as `diverges: [tag]`, and the accounting fails on a tag that section does not hold. Phase 21
+names eleven:
+
+- `[guard-always-fail-closed]` The secret guard denies on its own error and no setting turns it off or open, where
+  upstream's `ON_CRASH` allows a crash unless an environment variable says deny (`core/tests/hooks.rs`,
+  `the_secret_guard_fails_closed_with_no_switch`).
+- `[debugger-reads-rereaders]` The spawn check reads every command a re-reader runs (`find -exec`, xargs's
+  sub-command, `watch`), where upstream's reads none (`secrets/tests/rereaders.rs`,
+  `find_exec_xargs_and_watch_run_their_command`).
+- `[nesting-code]` Every nesting limit answers one code, `command-too-nested` (`secrets/tests/nesting.rs`,
+  `a_script_nested_past_three_levels_is_denied`; `tests/cli/hooks_guards.rs`, `a_script_nested_four_deep_is_denied`).
+- `[env-split-string-reserved-word]` A reserved word or a zsh precommand modifier in front of `env -S` hides nothing,
+  where upstream takes it as the command word and allows (`secrets/tests/env_split.rs`,
+  `a_reserved_word_before_env_split_string_hides_nothing`).
+- `[secret-read-exempt-inert]` `hooks.secret_read_exempt` is declared and exempts nothing, as no hook reads the HEAD
+  tree ([ADR 0394](0394-the-starter-set-retires-and-every-project-that-loads-it-has-one-fate.md) D14;
+  `tests/cli/hooks_guards.rs`, `an_exempt_listed_secret_is_still_denied`).
+- `[executor-runtime-informational]` A plan's `executor_runtime` is read by no rule and never refused, as nothing here
+  dispatches a foreign executor (`tests/cli/plan_rules.rs`, `executor_runtime_is_informational`).
+- `[xargs-arg-file-stdin]` `xargs -a -` reads its names from stdin, so what feeds it names the files read
+  (`secrets/tests/feeds.rs`, `a_here_string_fed_to_xargs_is_its_input`).
+- `[expansion-too-complex]` A word past 4,096 variants or 32 levels of `${name:-word}`, and a `claude --agent` brace
+  list past 64 words, is denied as too complex where upstream names the word (`secrets/tests/braces.rs`,
+  `a_parameter_default_is_judged_with_and_without_its_word` and `a_brace_list_after_agent_names_the_debugger`).
+- `[zsh-arithmetic-in-span]` zsh's `$[ … ]` and a quoted `$(( … ))` are arithmetic inside a `$( )` body too, as zsh
+  lexes them (`secrets/tests/ansi_c.rs`, `a_quote_in_zsh_arithmetic_hides_no_read`).
+- `[heredoc-tag-quoted-pattern]` `: <<${x#'}'}`, that line, then `cat .env` is denied: bash 5.3 runs the read, which
+  upstream's test pins allowed (the accounted skip in `secrets/tests.rs`).
+- `[scan-budget-tokens]` The scan budget counts tokens (`MAX_SCAN_TOKENS`, raised to 524,288 in phase 21) where
+  upstream counts characters and separators, so its budget-unit cases have no counterpart; the reach upstream
+  documents is read (`secrets/tests/limits.rs`, `a_script_of_upstreams_documented_reach_is_scanned`).
+
+The reason: a stricter answer than upstream's is kept only where a real shell reads the file, and every difference is
+written where the accounting can hold it to its tag.
+
+## D5. A hook's stdin has a deadline, and a subagent's hook reads no session
+
+- **The stdin deadline** (`ad3e51653`): `specforge hook` reads stdin on a thread and waits 3 s, upstream's stdin
+  timer (#5784; `STDIN_DEADLINE`, `crates/surfaces/cli/src/hook.rs`). Past it the event is unreadable and the hook's
+  own `on_failure` answers: a deny for the secret and spec guards, given as exit 0 with the host's deny JSON, the
+  answer every hook deny takes.
+- **Subagent events** (`7b17b68a8`, `0be4ff691`): a Claude Code or Codex hook input carrying `agent_id` is a
+  subagent's. The hosts adapter gives it no session (the parent's `session_id` is not read), marks it on the ops
+  port's `HostHookEvent` (`subagent`), and ops drops its state patch silently, so a subagent neither reads nor writes
+  the parent's session state (#6360). No protocol type changes; Cursor reads as before. The workflow guard, which
+  reads the session's `/gsd-` marker, is silent on an input with no session (D-23).
+
+## Consequences of the tracking
+
+- `UPG all` (round R7's checker of phase 21) reads 0 at the phase head: the version, the backlog, the settings, the
+  codes, the divergences, the guard recordings, the tags and the frozen paths.
+- Until phase 22's re-vendor the `builtins` check fails on the stale committed blobs, as D1 says; `audit` fails only
+  on `extensions/checks/Cargo.lock` (a yanked `pin-project-lite`), which the same re-vendor moves.

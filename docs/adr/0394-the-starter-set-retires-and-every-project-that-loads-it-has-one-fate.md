@@ -344,6 +344,10 @@ v1.23.0 is the next round's backlog.
 The reason: upgrading first would raise the size budget only for the deletion to lower it again, and would need a
 second re-vendor.
 
+D13 amended by [ADR 0395](0395-the-gsd-suite-tests-its-source-and-tracks-gsd-core-v1-24-0.md): the upgrade tracks
+gsd-core v1.24.0 (upstream commit 9302bb79b05978f2f061cbaf0cfe4e9929dac960), still after the retirement and in the
+same one re-vendor (D3).
+
 ## D14. `hooks.secret_read_exempt` is declared and fails closed (O14)
 
 `hooks.secret_read_exempt` is declared and fails closed. A host capability to read the HEAD tree is a named
@@ -498,6 +502,10 @@ defect.
 
 The reason: `declaration.rs` is an input of all 21 surviving blobs, so a single edit to it moves every blob; batching
 every guest edit into one re-vendor pays that cost once.
+
+D22 amended by [ADR 0395](0395-the-gsd-suite-tests-its-source-and-tracks-gsd-core-v1-24-0.md): the list's third item
+is the gsd-core v1.24.0 changes (D3), and the `@gsd/core` suite proves each phase 21 guest edit on its own commit
+through a source build while `builtins` waits for the re-vendor (D1).
 
 ## Rejected
 
