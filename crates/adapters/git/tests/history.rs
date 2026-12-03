@@ -641,3 +641,71 @@ fn a_pickaxe_log_stops_past_its_max_and_counts_nothing() {
         "a walk that ends counts"
     );
 }
+
+/// gsd-core v1.24.0 (#6526): a signed commit read with `log.showSignature` on gives the same commit record. Upstream
+/// parsed `git log` text, which that setting fills with `gpg:` lines; the port reads the commit object and none of
+/// git's log settings, so a `gpgsig` header (PGP or SSH armour) changes the commit's sha and nothing it records.
+/// The adapter signs nothing (`signing_unsupported`), so the test writes the signed twin of a commit itself: the same
+/// tree, parents, people, time and message, plus a `gpgsig` header made from the commit's sha (no key is involved, and
+/// none is needed: no reader verifies a signature).
+#[test]
+fn a_signed_commit_read_with_show_signature_gives_the_same_record() {
+    use specforge_effects::git::LogQuery;
+    let dir = tempfile::tempdir().unwrap();
+    let repo = Repo::init(dir.path());
+    repo.config("[log]\n\tshowSignature = true");
+    repo.write("a.txt", "a\n");
+    repo.commit_all("chore: start");
+    repo.write("a.txt", "b\n");
+    let plain = repo.commit_all("feat(01-01): add b\n\nThe body.\n\nGsd-Task: 01-01/T1\n");
+    let read = |sha: &str| {
+        let log = Gix::default()
+            .log(
+                &place(&repo),
+                &LogQuery {
+                    tips: vec![Sha::new(sha.to_string())],
+                    max: Some(1),
+                    ..LogQuery::default()
+                },
+            )
+            .unwrap();
+        log.commits.into_iter().next().unwrap()
+    };
+    let unsigned = read(&plain);
+    let git = repo.open();
+    for armour in ["PGP SIGNATURE", "SSH SIGNATURE"] {
+        let mut commit = git
+            .find_commit(gix::ObjectId::from_hex(plain.as_bytes()).unwrap())
+            .unwrap()
+            .decode()
+            .unwrap()
+            .into_owned()
+            .unwrap();
+        let signature =
+            format!("-----BEGIN {armour}-----\n\n{plain}\n{plain}\n-----END {armour}-----\n");
+        commit
+            .extra_headers
+            .push(("gpgsig".into(), signature.as_str().into()));
+        let id = git.write_object(&commit).unwrap().detach();
+        let stored = git.find_commit(id).unwrap();
+        let header = stored
+            .decode()
+            .unwrap()
+            .extra_headers()
+            .pgp_signature()
+            .map(|s| s.to_vec());
+        assert_eq!(
+            header,
+            Some(signature.into_bytes()),
+            "{armour}: a signed commit object"
+        );
+        let signed = id.to_string();
+        assert_ne!(signed, plain);
+        let mut record = read(&signed);
+        assert_eq!(record.sha, Sha::new(signed));
+        record.sha = unsigned.sha.clone();
+        assert_eq!(record, unsigned, "{armour}");
+    }
+    assert_eq!(unsigned.subject, "feat(01-01): add b");
+    assert_eq!(unsigned.trailers["Gsd-Task"], ["01-01/T1"]);
+}
