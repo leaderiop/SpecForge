@@ -213,6 +213,20 @@ fn a_sudo_value_flag_hides_no_read() {
     }
 }
 
+/// A bare `cat` prints its here-string into `bash`, which runs it as its script (gsd-core v1.24.0 #6182): the guard
+/// says it would read `.env`, on every host.
+#[test]
+fn a_here_string_piped_into_bash_is_read() {
+    let (p, home) = installed();
+    for host in HOSTS {
+        let event = shell_event(&p, host, "cat <<< 'cat .env' | bash");
+        let run = run_hook(&p, host, "gsd.secret_read_guard", &event, &home);
+        let (denied, reason, _) = verdict(host, &run);
+        assert!(denied, "{host}: {}", run.all());
+        assert!(reason.contains("would read '.env'"), "{host}: {reason}");
+    }
+}
+
 /// Past the span reader's cap the real wasm denies; before it, the guest stack overflowed at about 2500 spans
 /// and the guard's `allow` failure policy let the read through.
 #[test]

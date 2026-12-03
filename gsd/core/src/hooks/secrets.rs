@@ -7,9 +7,11 @@
 //!
 //! gsd-core modules this file ports: secrets.cjs. With gsd-core v1.19.0's #5627 (wrapper options, linear walk),
 //! #5046 (bundled short flags) and #5513 (heredoc readings), and gsd-core v1.24.0's #5852 (sudo and doas values),
-//! #6114 and #6433 (what find, xargs and watch run: `rereaders`).
+//! #6114 and #6433 (what find, xargs and watch run: `rereaders`), and #6182 (what cat and tee print into a shell:
+//! `feeds`).
 
 mod debugger;
+mod feeds;
 mod git;
 mod names;
 mod rereaders;

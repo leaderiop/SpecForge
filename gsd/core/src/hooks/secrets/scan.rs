@@ -13,6 +13,7 @@
 
 use std::collections::BTreeMap;
 
+use super::feeds::{self, Input};
 use super::git::{name_only, scan_git_config};
 use super::names::{last_segment, names_secret};
 use super::rereaders::{MAX_NESTING_DEPTH, Rerun, reruns, xargs_sub};
@@ -270,53 +271,17 @@ pub(super) fn operand_names_secret(text: &str) -> bool {
     v.as_bytes().get(end) == Some(&b'=') && names_secret(&v[end + 1..])
 }
 
-/// What `echo` or `printf` would print: a script some shell may read from a pipe or a process substitution.
-fn reconstructed(words: &[&Token]) -> Option<String> {
-    let cmd = resolve(words)?;
-    let join = |ops: &[&Token]| {
-        ops.iter()
-            .map(|w| w.text.as_str())
-            .collect::<Vec<_>>()
-            .join(" ")
-    };
-    match cmd.base.as_str() {
-        "echo" => {
-            let skip = cmd
-                .operands
-                .iter()
-                .take_while(|w| {
-                    w.text.len() > 1
-                        && w.text.starts_with('-')
-                        && w.text[1..].chars().all(|c| "neE".contains(c))
-                })
-                .count();
-            Some(join(&cmd.operands[skip..]))
-        }
-        "printf" => Some(join(&cmd.operands)),
-        _ => None,
-    }
-}
-
-fn reconstructed_procsub(inner: &str) -> Option<String> {
-    let (tokens, _) = tokenize(inner);
-    let words: Vec<&Token> = tokens
-        .iter()
-        .take_while(|t| t.kind != Kind::Sep)
-        .filter(|t| t.kind == Kind::Word)
-        .collect();
-    reconstructed(&words)
-}
-
 /// The segments of a line, for the scans that look at the command before a pipe.
-struct Segments<'a> {
+pub(super) struct Segments<'a> {
     by_seg: BTreeMap<usize, Vec<&'a Token>>,
     sep_after: BTreeMap<usize, &'a str>,
+    heredocs: BTreeMap<usize, Vec<&'a Token>>,
 }
 
 impl Segments<'_> {
     /// `(operator, previous segment)` before segment `s`: the last non-grouping separator, and the nearest earlier
     /// segment that holds a word.
-    fn preceding(&self, s: usize) -> (Option<&str>, Option<usize>) {
+    pub(super) fn preceding(&self, s: usize) -> (Option<&str>, Option<usize>) {
         let Some(prev) = (0..s).rev().find(|p| {
             self.by_seg
                 .get(p)
@@ -328,6 +293,19 @@ impl Segments<'_> {
             .filter_map(|q| self.sep_after.get(&q).copied())
             .rfind(|t| !["(", ")", "{", "}"].contains(t));
         (op, Some(prev))
+    }
+
+    /// The tokens of segment `seg` but its heredoc bodies: words and redirection operators.
+    pub(super) fn tokens_of(&self, seg: usize) -> &[&Token] {
+        self.by_seg.get(&seg).map(Vec::as_slice).unwrap_or_default()
+    }
+
+    /// The heredoc bodies segment `seg` opens.
+    pub(super) fn heredocs_of(&self, seg: usize) -> &[&Token] {
+        self.heredocs
+            .get(&seg)
+            .map(Vec::as_slice)
+            .unwrap_or_default()
     }
 
     fn words_of(&self, seg: usize) -> Vec<&Token> {
@@ -343,14 +321,8 @@ impl Segments<'_> {
     }
 }
 
-/// What a segment feeds its command besides a pipe: its heredoc bodies and here-strings.
-#[derive(Clone, Copy, Default)]
-struct Input<'a> {
-    heredocs: &'a [&'a Token],
-    here_strings: &'a [String],
-}
-
-/// A shell given no `-c`: the script file it runs (a `<( )` rebuilt), else its input.
+/// A shell given no `-c`: the script file it runs (a `<( )` rebuilt), else its input. `-s` keeps the input as the
+/// script, and the operands after it are its positional parameters (gsd-core v1.24.0 #6182).
 fn scan_shell_input(
     operands: &[&Token],
     input: Input,
@@ -360,13 +332,21 @@ fn scan_shell_input(
 ) -> Option<String> {
     let mut m = 0;
     let mut file = None;
-    while m < operands.len() {
-        if SHELL_VALUE_FLAGS.contains(&operands[m].text.as_str()) {
+    while let Some(word) = operands.get(m) {
+        let text = word.text.as_str();
+        if SHELL_VALUE_FLAGS.contains(&text) {
             m += 2;
             continue;
         }
-        if !operands[m].text.starts_with('-') {
-            file = Some(operands[m]);
+        if text.len() > 1
+            && text.starts_with('-')
+            && text.contains('s')
+            && text[1..].chars().all(|c| c.is_ascii_alphabetic())
+        {
+            break;
+        }
+        if !text.starts_with('-') {
+            file = Some(word);
             break;
         }
         m += 1;
@@ -375,7 +355,7 @@ fn scan_shell_input(
         return f
             .procsub
             .as_deref()
-            .and_then(reconstructed_procsub)
+            .and_then(feeds::procsub_printed)
             .and_then(|src| find_secret_read(&src, depth + 1));
     }
     for h in input.heredocs {
@@ -388,14 +368,7 @@ fn scan_shell_input(
             return Some(hit);
         }
     }
-    let (op, prev) = segs.preceding(s);
-    if matches!(op, Some("|" | "|&"))
-        && let Some(prev) = prev
-    {
-        return reconstructed(&segs.words_of(prev))
-            .and_then(|src| find_secret_read(&src, depth + 1));
-    }
-    None
+    feeds::piped_text(s, segs).and_then(|src| find_secret_read(&src, depth + 1))
 }
 
 /// `… | xargs cat`: the words of the command before the pipe are the names xargs hands its sub-command. The
@@ -437,8 +410,8 @@ pub(super) fn find_secret_read(command: &str, depth: usize) -> Option<String> {
     let mut segs = Segments {
         by_seg: BTreeMap::new(),
         sep_after: BTreeMap::new(),
+        heredocs: BTreeMap::new(),
     };
-    let mut heredocs: BTreeMap<usize, Vec<&Token>> = BTreeMap::new();
     let mut max_seg = 0;
     for t in &tokens {
         max_seg = max_seg.max(t.seg);
@@ -446,7 +419,7 @@ pub(super) fn find_secret_read(command: &str, depth: usize) -> Option<String> {
             Kind::Sep => {
                 segs.sep_after.insert(t.seg, t.text.as_str());
             }
-            Kind::Heredoc => heredocs.entry(t.seg).or_default().push(t),
+            Kind::Heredoc => segs.heredocs.entry(t.seg).or_default().push(t),
             _ => segs.by_seg.entry(t.seg).or_default().push(t),
         }
     }
@@ -479,7 +452,7 @@ pub(super) fn find_secret_read(command: &str, depth: usize) -> Option<String> {
             continue;
         };
         let input = Input {
-            heredocs: heredocs.get(&s).map(Vec::as_slice).unwrap_or_default(),
+            heredocs: segs.heredocs_of(s),
             here_strings: &here_strings,
         };
         if let Some(hit) = judge_command(&cmd, input, s, &segs, depth, 0) {
@@ -505,7 +478,7 @@ fn judge_command(
         for w in operands {
             if let Some(inner) = &w.procsub {
                 if depth < MAX_NESTING_DEPTH
-                    && let Some(src) = reconstructed_procsub(inner)
+                    && let Some(src) = feeds::procsub_printed(inner)
                     && let Some(hit) = find_secret_read(&src, depth + 1)
                 {
                     return Some(hit);
