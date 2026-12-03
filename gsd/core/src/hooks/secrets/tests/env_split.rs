@@ -141,3 +141,23 @@ fn a_reserved_word_before_env_split_string_hides_nothing() {
     let misses = misses(&rows);
     assert!(misses.is_empty(), "{}", misses.join("\n"));
 }
+
+/// `assignments and option-like words around a split string`: zsh's `-` modifier stands only where the shell reads a
+/// command; a `-` env reads among its options, or runs after `--`, is not the shell's, and the words after it are read
+/// as upstream reads them.
+#[test]
+fn a_dash_env_reads_is_not_zshs_modifier() {
+    let rows: Vec<(String, &str)> = [
+        ("env -S 'PATH=.' - .env", "read .env"),
+        ("env -- - -S .env", "read .env"),
+        ("env - cat .env", "read .env"),
+        ("sudo - cat .env", "read .env"),
+        ("- cat .env", "read .env"),
+        ("- echo .env", "allow"),
+    ]
+    .into_iter()
+    .map(|(command, want)| (command.to_string(), want))
+    .collect();
+    let misses = misses(&rows);
+    assert!(misses.is_empty(), "{}", misses.join("\n"));
+}

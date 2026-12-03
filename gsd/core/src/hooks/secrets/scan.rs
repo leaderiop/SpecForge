@@ -48,6 +48,10 @@ const BARE: Wrapper = Wrapper {
     operands: 0,
     split: None,
 };
+/// The `WRAPPERS` that are zsh's own precommand modifiers and `repeat`, read as such only where the shell reads a
+/// command.
+const ZSH_MODIFIERS: [&str; 4] = ["noglob", "nocorrect", "-", "repeat"];
+
 const WRAPPERS: [(&str, Wrapper); 18] = [
     (
         "sudo",
@@ -348,11 +352,19 @@ pub(super) fn resolve<'a>(words: &[&'a Token], split: &'a mut Vec<Token>) -> Opt
     while text(&pending, split).is_some_and(|t| is_assignment(&t)) {
         pending.pop();
     }
+    // zsh's modifiers are the shell's: after a wrapper that runs a program they are that program's name (`env -- -
+    // cat .env` runs a `-`, and a `-` among env's options is env's `-i`)
+    let mut program = false;
     while let Some(word) = text(&pending, split) {
         let base = last_segment(&word).to_lowercase();
         let Some((_, w)) = WRAPPERS.iter().find(|(name, _)| *name == base) else {
             break;
         };
+        let modifier = ZSH_MODIFIERS.contains(&base.as_str());
+        if program && modifier {
+            break;
+        }
+        program |= !modifier;
         pending.pop();
         skip_wrapper_args(&mut pending, words, split, w);
     }
