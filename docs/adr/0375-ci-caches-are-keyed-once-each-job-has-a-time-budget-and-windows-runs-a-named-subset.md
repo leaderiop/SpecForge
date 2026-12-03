@@ -5,6 +5,9 @@ runs), [ADR 0335](0335-the-host-owns-every-effect-through-one-effect-plane.md) (
 two operating systems) and [ADR 0353](0353-a-pass-reads-the-facts-it-declares.md) D8 (perf is measured, never asserted
 in time). It changes no protocol, SDK or host rule. Amended by [ADR 0394](0394-the-starter-set-retires-and-every-project-that-loads-it-has-one-fate.md) (D4: the Windows subset no longer runs absorb, D20).
 
+D3 amended by [ADR 0395](0395-the-gsd-suite-tests-its-source-and-tracks-gsd-core-v1-24-0.md): the `ci` job's timeout
+is 45 minutes, since the gsd shard builds `specforge` on the source wasm (Consequences).
+
 ## Context
 
 Four loose ends from the swap round meet in CI. Every figure below was measured on 2026-11-17 at `f7d90cf8c`.

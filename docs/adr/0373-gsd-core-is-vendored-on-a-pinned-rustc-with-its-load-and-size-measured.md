@@ -16,6 +16,9 @@ host: D7). No protocol, SDK or host-rule change comes with this decision.
 D7 amended by [ADR 0394](0394-the-starter-set-retires-and-every-project-that-loads-it-has-one-fate.md): its starter-set
 rules end with `Family::Old` at phase 20 (D20).
 
+D5 amended by [ADR 0395](0395-the-gsd-suite-tests-its-source-and-tracks-gsd-core-v1-24-0.md): the gate's `gsd` step
+also builds `@gsd/core`'s and `@gsd/import`'s wasm, which the suite's test binary embeds (D1).
+
 ## Context
 
 **What ADR 0366 left to the vendoring change.** It decided that `@gsd/core` is a committed builtin with a size

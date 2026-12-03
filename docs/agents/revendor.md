@@ -100,6 +100,9 @@ intended is a bug. The vocabulary changes only when a builtin's kinds or enhance
 Run it once per round or change set, after the last input changed, then `cargo gate full`. Within a series of commits,
 the `builtins` check is the one check an intermediate commit may fail: re-vendor at the last commit that changes an input,
 and earlier only when a commit's own tests need new blobs (a wire change that stale blobs refuse). The tip passes every check.
+The gsd suite does not wait for a re-vendor: the `gsd` check builds `@gsd/core` and `@gsd/import` from `gsd/` and runs
+the CLI tests on a `specforge` that embeds those builds (ADR 0395), so a guest edit is proven in its own commit, while
+`builtins` still fails until the blobs are re-vendored.
 
 ## Static tables
 

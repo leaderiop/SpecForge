@@ -46,24 +46,29 @@ Cargo reads the SDK patch from `gsd/.cargo/config.toml`, so run it **in `gsd/`**
 
 ```sh
 cd gsd
-(cd .. && cargo build --profile test -p specforge-cli)        # the binary the black-box tests drive (optimised deps)
-cargo build -p gsd-security --release --target wasm32-wasip2  # target/wasm32-wasip2/release/gsd_security.wasm
-SPECFORGE_BIN=<repo target>/debug/specforge \
-GSD_SECURITY_WASM=$PWD/target/wasm32-wasip2/release/gsd_security.wasm \
+cargo build --locked -p gsd-core -p gsd-import -p gsd-security --release --target wasm32-wasip2
+W=$PWD/target/wasm32-wasip2/release                            # gsd_core.wasm, gsd_import.wasm, gsd_security.wasm
+(cd .. && SPECFORGE_SOURCE_GSD_CORE_WASM=$W/gsd_core.wasm SPECFORGE_SOURCE_GSD_IMPORT_WASM=$W/gsd_import.wasm \
+  cargo build --locked --profile gsd-source -p specforge-cli --bin specforge --features specforge-cli/source-builtins)
+SPECFORGE_BIN=<repo target>/gsd-source/specforge \
+GSD_SECURITY_WASM=$W/gsd_security.wasm \
   cargo test                                                   # declaration, roster, profile and CLI tests
 ```
 
-Both variables are **absolute** paths: cargo runs the tests in `gsd/core`, and each test project resolves the component
-from its own temp directory, so the harness refuses a relative one. From the repository root, `cargo gate full --only gsd`
-runs all of it (clippy for native and wasm, the release build of `@gsd/security`, the CLI build, the tests);
-`cargo gate quick` runs it when `gsd/` or any crate changed. Plain `cargo gate --only gsd` is `quick`: on a clean tree
-nothing changed, so it selects nothing and runs nothing.
+Every path is **absolute**: `env!` reads the two `SPECFORGE_SOURCE_*` paths from the build's directory, cargo runs the
+tests in `gsd/core`, and each test project resolves the component from its own temp directory, so the harness refuses a
+relative one. From the repository root, `cargo gate full --only gsd` runs all of it (clippy for native and wasm, the
+release build of the three components, the `gsd-source` CLI build, the tests); `cargo gate quick` runs it when `gsd/`
+or any crate changed. Plain `cargo gate --only gsd` is `quick`: on a clean tree nothing changed, so it selects nothing
+and runs nothing.
 
-The component is vendored: its blob is committed in `wasm/` and embedded in the `specforge` binary
+The component is vendored: its blob is committed in `wasm/` and embedded in the `specforge` binary a release ships
 ([ADR 0366](../../docs/adr/0366-gsd-core-is-vendored-as-a-builtin-with-a-size-allowance-of-its-own.md),
 [ADR 0373](../../docs/adr/0373-gsd-core-is-vendored-on-a-pinned-rustc-with-its-load-and-size-measured.md)). The CLI
-tests drive that embedded component, so an edit here reaches them only after `cargo run -p xtask --bin revendor` from
-the repository root and a CLI rebuild ([../README.md](../README.md#build-order)); the native tests read the working tree.
+tests drive the `source-builtins` build above, which embeds this crate's source build instead
+([ADR 0395](../../docs/adr/0395-the-gsd-suite-tests-its-source-and-tracks-gsd-core-v1-24-0.md)), so an edit here
+reaches them in its own commit; the blob follows at `cargo run -p xtask --bin revendor` from the repository root
+([../README.md](../README.md#build-order)), and the `builtins` check fails until then.
 
 To use it in a project, add it by name:
 

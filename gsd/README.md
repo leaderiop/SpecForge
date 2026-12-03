@@ -166,16 +166,29 @@ Each extension builds to `wasm32-wasip2` on its own; the Cargo workspace exclude
 ## Build order
 
 The packaging is one Cargo workspace, [ADR gsd/0001](adr/0001-one-cargo-workspace-built-on-demand.md). `@gsd/core` is
-vendored as a builtin: its blob is committed in `gsd/core/wasm/` and embedded in the `specforge` binary
-([ADR 0366](../docs/adr/0366-gsd-core-is-vendored-as-a-builtin-with-a-size-allowance-of-its-own.md),
-[ADR 0373](../docs/adr/0373-gsd-core-is-vendored-on-a-pinned-rustc-with-its-load-and-size-measured.md)), and it is
-tested through that binary.
+vendored as a builtin: its blob is committed in `gsd/core/wasm/` and embedded in the `specforge` binary a release
+ships ([ADR 0366](../docs/adr/0366-gsd-core-is-vendored-as-a-builtin-with-a-size-allowance-of-its-own.md),
+[ADR 0373](../docs/adr/0373-gsd-core-is-vendored-on-a-pinned-rustc-with-its-load-and-size-measured.md)).
 
-An edit to `gsd/core` reaches the black-box suite only after `cargo run -p xtask --bin revendor` (about five minutes,
-on the pinned rustc of ADR 0373 D1) and a CLI rebuild. Until then the suite tests the last vendored component, and the
-native tests test the working tree. `gsd/Cargo.lock` is one input of the blob, hashed whole, so a dependency change that
-only touches `gsd-security` still re-vendors `@gsd/core`. `@gsd/security` is not vendored: the gate's `gsd` step builds
-its wasm from `gsd/`, and the suite reads it through `GSD_SECURITY_WASM`.
+The black-box suite tests the source, not the blob
+([ADR 0395](../docs/adr/0395-the-gsd-suite-tests-its-source-and-tracks-gsd-core-v1-24-0.md)): the gate's `gsd` step
+builds the wasm of `@gsd/core`, `@gsd/import` and `@gsd/security` from `gsd/`, then a `specforge` that embeds the first
+two (the `source-builtins` feature, the `gsd-source` profile), and runs the suite on it, so an edit to `gsd/core`
+reaches the suite in its own commit. By hand, in `gsd/` (every path absolute; the reason to run it there is the SDK
+patch in `gsd/.cargo/config.toml`):
+
+```sh
+cargo build --locked -p gsd-core -p gsd-import -p gsd-security --release --target wasm32-wasip2
+W=$PWD/target/wasm32-wasip2/release
+(cd .. && SPECFORGE_SOURCE_GSD_CORE_WASM=$W/gsd_core.wasm SPECFORGE_SOURCE_GSD_IMPORT_WASM=$W/gsd_import.wasm \
+  cargo build --locked --profile gsd-source -p specforge-cli --bin specforge --features specforge-cli/source-builtins)
+SPECFORGE_BIN=<repo target>/gsd-source/specforge GSD_SECURITY_WASM=$W/gsd_security.wasm cargo test
+```
+
+The blob follows at `cargo run -p xtask --bin revendor` (about five minutes, on the pinned rustc of ADR 0373 D1), and
+the `builtins` check fails until then. `gsd/Cargo.lock` is one input of the blob, hashed whole, so a dependency change
+that only touches `gsd-security` still re-vendors `@gsd/core`. `@gsd/security` is not vendored: the suite reads the
+component the `gsd` step builds through `GSD_SECURITY_WASM`.
 
 1. The kernel changes, in order: K1 identifiers, K2 scoped identifiers, K10 namespaced codes, K3 field types,
    K4 field flags, K5 edit plans, K6 settings, K7 judged rules, K8 contributed prompts, K9 contributed
