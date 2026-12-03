@@ -304,6 +304,12 @@ Not verified:
   thirty-one levels of `${x:-  …}`); the guard reads the balanced word and names the variant that reads, `.env`. A
   `claude` operand whose brace list expands past 64 words is denied the same way, as `brace-list-too-complex`
   (`secrets/debugger.rs`), where upstream counts it as a debugger launch (#6439).
+- `[operand-brace-expansion]` The secret guard expands an unquoted brace list or letter range in every word a command
+  reads (an operand, a redirect target, the command word, a search name's added words) with the spawn check's
+  expander (`secrets/names.rs`, `expand_operand_word`), as bash, zsh and ksh do before the command runs: `cat
+  .{e,}nv`, `{cat,.env}`, `cat < {.env,}` and `grep -if{.env,x} pat f` (`-f .env`) read `.env`. Upstream expands
+  braces only for the `claude --agent` scan (#6439), so it allows them. A word past 64 expansions or 256 letter ranges,
+  or a command whose expansions pass 4 MiB, is denied as `brace-list-too-complex`.
 - `[zsh-arithmetic-in-span]` Under zsh's reading the secret guard takes `$[ … ]`, and a `$(( … ))` holding a quote, as
   arithmetic inside a `$( )` span's body too (`secrets/spans.rs`, `paren_close`; `secrets/zsh_math.rs`), as zsh 5.9
   lexes it: `true || echo $( echo $[ ' ] ); cat .env; ' ]'` and `true || echo $( echo $(( ' )) ); cat .env; ' ))'`

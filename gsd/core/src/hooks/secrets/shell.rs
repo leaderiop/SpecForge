@@ -8,6 +8,7 @@ use std::cell::Cell;
 use super::ansi_c::{self, Shell};
 use super::group::Head;
 use super::heredoc::{self, Tag};
+use super::names;
 use super::param_reader;
 use super::rereaders::{Unread, hold};
 use super::spans::{backtick_end, brace_close, paren_close, push_backtick, substitutions};
@@ -125,8 +126,10 @@ pub(super) fn judged<T>(f: impl FnOnce() -> T) -> (T, Option<Stop>) {
         heredoc::set_queued(false),
         zsh_math::set_steps(Some(0)),
         heredoc::set_brace_tag(false),
+        names::set_expanded(Some(0)),
     );
     let out = f();
+    names::set_expanded(outer.5);
     heredoc::set_brace_tag(outer.4);
     zsh_math::set_steps(outer.3);
     heredoc::set_queued(outer.2);
@@ -175,6 +178,8 @@ pub(super) struct Token {
     pub procsub: Option<String>,
     /// How many `env -S` strings the word was split out of (`scan::resolve`); 0 for a word of the line.
     pub split: usize,
+    /// The word holds an unquoted, unescaped `{`: bash and zsh may expand it as a brace list or a letter range.
+    pub braces: bool,
 }
 
 fn token(kind: Kind, text: String, seg: usize) -> Token {
@@ -187,6 +192,7 @@ fn token(kind: Kind, text: String, seg: usize) -> Token {
         dup: false,
         procsub: None,
         split: 0,
+        braces: false,
     }
 }
 
@@ -215,6 +221,8 @@ struct Lexer {
     nested: Vec<String>,
     buf: String,
     quoted: bool,
+    /// An unquoted `{` was read into the word (`Token::braces`).
+    braced: bool,
     has_word: bool,
     seg: usize,
     heredocs: Vec<Tag>,
@@ -247,10 +255,12 @@ impl Lexer {
             }
             let mut t = token(Kind::Word, std::mem::take(&mut self.buf), self.seg);
             t.quoted = self.quoted;
+            t.braces = self.braced;
             self.tokens.push(t);
         }
         self.buf.clear();
         self.quoted = false;
+        self.braced = false;
         self.has_word = false;
     }
 
@@ -386,6 +396,7 @@ pub(super) fn tokenize(src: &str) -> (Vec<Token>, Vec<String>) {
         nested: Vec::new(),
         buf: String::new(),
         quoted: false,
+        braced: false,
         has_word: false,
         seg: 0,
         heredocs: Vec::new(),
@@ -635,6 +646,7 @@ pub(super) fn tokenize(src: &str) -> (Vec<Token>, Vec<String>) {
             }
             _ => {
                 lx.has_word = true;
+                lx.braced |= ch == '{';
                 lx.buf.push(ch);
                 i += 1;
             }

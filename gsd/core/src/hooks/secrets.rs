@@ -99,10 +99,12 @@ fn deny(code: &str, tool: &str, target: &str) -> HookOutput {
             .into(),
         // upstream counts such a list as a launch (`[expansion-too-complex]`)
         "brace-list-too-complex" => format!(
-            "Debugger spawn guard (gsd.secret_read_guard): this Bash command hands claude an operand whose brace \
-             list expands to more than {} words and is denied rather than read, because the agent it names cannot \
-             be checked for a debugger launch. Spell the operand without the brace list.",
-            names::MAX_GLOB_ALTERNATIVES
+            "Secret read guard (gsd.secret_read_guard): this Bash command holds a word whose brace list expands to \
+             more than {} words, or past 256 letter ranges or {} bytes of words across the command, and is denied \
+             rather than read, because the names it expands to (a file a command reads, the agent claude starts) \
+             cannot all be checked. Spell the word without the brace list.",
+            names::MAX_GLOB_ALTERNATIVES,
+            names::MAX_EXPANDED_BYTES
         ),
         "glob-too-complex" => format!(
             "Secret read guard (gsd.secret_read_guard): the Grep glob '{target}' expands to more than 64 \

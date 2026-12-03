@@ -4,6 +4,9 @@
 //! one. A glob is judged per brace alternative, against the names a secret file may take; a shell word's braces are
 //! expanded as bash expands them (`expand_operand_word`, gsd-core v1.24.0 #6439's `expandOperandWord`).
 
+use std::cell::Cell;
+use std::collections::HashMap;
+
 const NON_SECRET_ENV_SUFFIXES: [&str; 4] = ["example", "sample", "template", "dist"];
 pub(super) const MAX_GLOB_ALTERNATIVES: usize = 64;
 const GLOB_PROBES: [&str; 10] = [
@@ -98,59 +101,140 @@ pub(super) fn names_secret_operand(tok: &str) -> bool {
 /// The brace groups a glob may hold: `{}` x 50,000 overflowed upstream's stack and is `glob-too-complex` there.
 const MAX_BRACE_GROUPS: usize = 256;
 
-/// `glob` with its braces expanded; none when there are more than 64 alternatives or `MAX_BRACE_GROUPS` groups.
+thread_local! {
+    /// The bytes the brace expanders have read and written inside one `shell::judged` scan; `None` outside one.
+    static EXPANDED: Cell<Option<usize>> = const { Cell::new(None) };
+}
+
+/// The bytes one scan's brace expansions may read and write together. A real command's take a few hundred; a 1 MiB
+/// command of braced words would take 64 times its size, past the guard's time budget.
+pub(super) const MAX_EXPANDED_BYTES: usize = 4 << 20;
+
+/// Sets the scan's expansion count (`Some(0)` as `shell::judged` starts a scan), returning the one it replaces.
+pub(super) fn set_expanded(n: Option<usize>) -> Option<usize> {
+    EXPANDED.replace(n)
+}
+
+/// Charges `n` bytes to the scan's expansion budget; false once it is spent.
+fn charge(n: usize) -> bool {
+    let Some(before) = EXPANDED.get() else {
+        return true;
+    };
+    let spent = before.saturating_add(n);
+    EXPANDED.set(Some(spent));
+    spent <= MAX_EXPANDED_BYTES
+}
+
+/// A brace word read once: literal text, or a `{…}` group's alternatives, each read the same way.
+enum Part<'a> {
+    Text(&'a str),
+    Group(Vec<Vec<Part<'a>>>),
+}
+
+/// `glob` with its braces expanded; none when there are more than 64 alternatives or `MAX_BRACE_GROUPS` groups, or
+/// past the scan's `MAX_EXPANDED_BYTES`. Each `{` closes at the `}` that brings its depth back (one left open leaves
+/// the rest of the word as written), a group splits at its own commas, and a group with none is its inner text. The
+/// word is read once and the alternatives multiplied out, so the cost is the input plus the words it expands to.
 pub(super) fn expand_braces(glob: &str) -> Option<Vec<String>> {
-    // each group is one level of this recursion: past the cap the glob is too complex, as upstream's stack overflow is
-    if glob.matches('{').count() > MAX_BRACE_GROUPS {
+    // upstream recurses once per group, so `{}` x 50,000 overflowed its stack: past the cap the glob is too complex
+    if glob.matches('{').count() > MAX_BRACE_GROUPS || !charge(glob.len()) {
         return None;
     }
-    let chars: Vec<char> = glob.chars().collect();
-    let Some(open) = chars.iter().position(|&c| c == '{') else {
-        return Some(vec![glob.to_string()]);
-    };
-    let (mut depth, mut close, mut commas) = (0, None, Vec::new());
-    for (i, &ch) in chars.iter().enumerate().skip(open) {
-        match ch {
-            '{' => depth += 1,
-            '}' => {
-                depth -= 1;
-                if depth == 0 {
-                    close = Some(i);
-                    break;
+    let mut close = HashMap::new();
+    let mut open = Vec::new();
+    for (i, c) in glob.bytes().enumerate() {
+        match c {
+            b'{' => open.push(i),
+            b'}' => {
+                if let Some(o) = open.pop() {
+                    close.insert(o, i);
                 }
             }
-            ',' if depth == 1 => commas.push(i),
             _ => {}
         }
     }
-    let Some(close) = close else {
-        return Some(vec![glob.to_string()]);
-    };
-    let text = |a: usize, b: usize| chars[a..b].iter().collect::<String>();
-    let (pre, post) = (text(0, open), text(close + 1, chars.len()));
-    let mut bounds = vec![open];
-    bounds.extend(&commas);
-    bounds.push(close);
+    expand_parts(&parts(glob, &close, 0, glob.len()))
+}
+
+/// The parts of `s[i..end]`, given each `{`'s closing index.
+fn parts<'a>(s: &'a str, close: &HashMap<usize, usize>, mut i: usize, end: usize) -> Vec<Part<'a>> {
+    let b = s.as_bytes();
     let mut out = Vec::new();
-    for w in bounds.windows(2) {
-        for alt in expand_braces(&format!("{pre}{}{post}", text(w[0] + 1, w[1])))? {
-            out.push(alt);
-            if out.len() > MAX_GLOB_ALTERNATIVES {
-                return None;
+    while let Some(open) = b[i..end].iter().position(|&c| c == b'{').map(|p| i + p) {
+        let Some(&shut) = close.get(&open).filter(|&&c| c < end) else {
+            break;
+        };
+        out.push(Part::Text(&s[i..open]));
+        let (mut alts, mut start, mut k) = (Vec::new(), open + 1, open + 1);
+        while k < shut {
+            match b[k] {
+                // a nested group's commas are its own
+                b'{' => k = close.get(&k).copied().unwrap_or(k),
+                b',' => {
+                    alts.push(parts(s, close, start, k));
+                    start = k + 1;
+                }
+                _ => {}
+            }
+            k += 1;
+        }
+        alts.push(parts(s, close, start, shut));
+        out.push(Part::Group(alts));
+        i = shut + 1;
+    }
+    out.push(Part::Text(&s[i..end]));
+    out
+}
+
+/// The words `parts` make, in bash's order (the first group's alternatives outermost); none past 64 or the budget.
+fn expand_parts(parts: &[Part]) -> Option<Vec<String>> {
+    let mut words = vec![String::new()];
+    for part in parts {
+        match part {
+            Part::Text(t) => {
+                if !charge(t.len() * words.len()) {
+                    return None;
+                }
+                for w in &mut words {
+                    w.push_str(t);
+                }
+            }
+            Part::Group(alts) => {
+                let mut ends = Vec::new();
+                for alt in alts {
+                    ends.extend(expand_parts(alt)?);
+                    if ends.len() > MAX_GLOB_ALTERNATIVES {
+                        return None;
+                    }
+                }
+                if words.len() * ends.len() > MAX_GLOB_ALTERNATIVES {
+                    return None;
+                }
+                let bytes = |v: &[String]| v.iter().map(String::len).sum::<usize>();
+                if !charge(bytes(&words) * ends.len() + bytes(&ends) * words.len()) {
+                    return None;
+                }
+                words = words
+                    .iter()
+                    .flat_map(|w| ends.iter().map(move |e| format!("{w}{e}")))
+                    .collect();
             }
         }
     }
-    Some(out)
+    Some(words)
 }
 
 /// `text` as bash expands its braces: each letter range `{X..Y}` or `{X..Y..N}` (any step taken as 1, a superset), then
-/// the `{a,b}` lists (`expand_braces`); `None` past 64 words or `MAX_BRACE_GROUPS` ranges. The ranges are read left to
+/// the `{a,b}` lists (`expand_braces`); `None` past 64 words, `MAX_BRACE_GROUPS` ranges or the scan's budget. The ranges are read left to
 /// right, one pass over the word per layer (a range a substitution forms, as in `{{a..b}..c}`, is the next layer's), so
 /// a word of many ranges costs a few passes, not a copy of the word per range.
 pub(super) fn expand_operand_word(text: &str) -> Option<Vec<String>> {
     let mut layer = vec![text.to_string()];
     let mut ranges = 0;
     loop {
+        if !charge(layer.iter().map(String::len).sum()) {
+            return None;
+        }
         let mut next = Vec::with_capacity(layer.len());
         let mut changed = false;
         for word in &layer {

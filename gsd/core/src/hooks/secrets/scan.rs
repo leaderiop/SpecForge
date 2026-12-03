@@ -21,7 +21,7 @@ use super::env_split;
 use super::feeds::{self, Input};
 use super::git::{name_only, scan_git_config};
 use super::heredoc;
-use super::names::{last_segment, names_secret_operand};
+use super::names::{expand_operand_word, last_segment, names_secret_operand};
 use super::params::{self, find_secret_read_with_defaults};
 use super::rereaders::{MAX_NESTING_DEPTH, Rerun, Unread, hold, reruns, shell_args, too_deep};
 use super::shell::{Kind, Reading, Token, reading, stopped, tokenize, with_reading};
@@ -593,6 +593,10 @@ fn scan_command(command: &str, depth: usize) -> Option<String> {
                 } else if t.read && params::matching(&target.text, names_secret_operand).is_some() {
                     // the denial names the word as written, as upstream's does (#6132)
                     return Some(target.text.clone());
+                } else if t.read
+                    && let Some(word) = braced(target).into_iter().find(|w| names_secret_operand(w))
+                {
+                    return Some(word);
                 }
             }
         }
@@ -606,6 +610,7 @@ fn scan_command(command: &str, depth: usize) -> Option<String> {
         };
         if let Some(hit) = judge_command(&cmd, input, s, &segs, depth, 0)
             .or_else(|| judge_word_defaults(&cmd, input, s, &segs, depth))
+            .or_else(|| judge_word_braces(&cmd, input, s, &segs, depth))
         {
             return Some(hit);
         }
@@ -635,6 +640,42 @@ fn judge_word_defaults(
         found_one
     });
     hit.into_inner()
+}
+
+/// The first secret file `cmd` reads when its command word brace-expands to more than one word (`{cat,.env}` runs
+/// `cat .env`): the words are put before the operands and judged as the command they make.
+fn judge_word_braces(
+    cmd: &Command,
+    input: Input,
+    s: usize,
+    segs: &Segments,
+    depth: usize,
+) -> Option<String> {
+    let words = braced(cmd.word);
+    if words.len() < 2 {
+        return None;
+    }
+    let made: Vec<Token> = words
+        .into_iter()
+        .map(|w| Token::split_word(w, cmd.word.seg, cmd.word.split))
+        .collect();
+    let mut all: Vec<&Token> = made.iter().collect();
+    all.extend(cmd.operands.iter().copied());
+    resolve(&all, &mut Vec::new())
+        .and_then(|started| judge_command(&started, input, s, segs, depth, 0))
+}
+
+/// The words `word` brace-expands to, when it holds an unquoted `{` (`Token::braces`): bash and zsh expand `{a,b}` and
+/// `{a..z}` before the command runs (`[operand-brace-expansion]`). Empty for any other word, and for one past what the
+/// expander reads, which holds the command as too complex.
+pub(super) fn braced(word: &Token) -> Vec<String> {
+    if !word.braces {
+        return Vec::new();
+    }
+    expand_operand_word(&word.text).unwrap_or_else(|| {
+        hold(Unread::Braces);
+        Vec::new()
+    })
 }
 
 /// The word, or the variant of its `${…}` defaults (#6132), by which an operand names a secret file.
@@ -706,11 +747,19 @@ fn judge_command(
         return None;
     }
     let exempt = name_only(base, operands);
-    operands
-        .iter()
-        .enumerate()
-        .filter(|(k, _)| !exempt.contains(k))
-        .find_map(|(_, o)| operand_secret(&o.text))
+    operands.iter().enumerate().find_map(|(k, o)| {
+        // a name's first expansion is the name; any word its braces add after it is an operand (`grep {x,.env} f`)
+        let name = exempt.contains(&k);
+        (!name)
+            .then(|| operand_secret(&o.text))
+            .flatten()
+            .or_else(|| {
+                braced(o)
+                    .iter()
+                    .skip(usize::from(name))
+                    .find_map(|w| operand_secret(w))
+            })
+    })
 }
 
 /// The same scan under the other readings of a heredoc (#5513): bash 3.2's `$( )` span and the earlier tag reading,

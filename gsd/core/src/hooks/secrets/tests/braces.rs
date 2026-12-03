@@ -368,6 +368,85 @@ fn a_brace_list_after_agent_names_the_debugger() {
     holds(&cases);
 }
 
+/// bash and zsh expand an unquoted `{a,b}` or `{a..z}` before the command runs, so an operand, a redirect target or
+/// the command word whose expansion names a secret reads it (`[operand-brace-expansion]`): each read row printed the
+/// file under bash 5.3, zsh 5.9 and ksh93 in a scratch directory (`{cat,.env}` and `cat < {.env,}` under bash), and
+/// each allowed one printed nothing. A quoted or escaped brace is not expanded, and a search pattern stays a name;
+/// the words its expansion adds after it are files.
+#[test]
+fn a_brace_list_in_an_operand_is_expanded_before_the_read() {
+    let mut cases = rows(&[
+        ("cat .env{,}", "read"),
+        ("cat {.env,x}", "read"),
+        ("cat {,.}env", "read"),
+        ("cat .{e,}nv", "read"),
+        ("cat .e{n,}v", "read"),
+        ("cat .en{v,}", "read"),
+        ("cat {a,.env}", "read"),
+        ("cat .{env,}", "read"),
+        ("cat {.e,x}nv", "read"),
+        ("cat .{a..f}nv", "read"),
+        ("{cat,.env}", "read"),
+        ("cat < {.env,}", "read"),
+        ("grep {x,.env} f", "read"),
+        ("bash -c 'cat {a,.env}'", "read"),
+        ("sudo cat {a,.secrets}", "read .secrets"),
+        ("grep {.env,x} f", "allow"),
+        ("cat '{a,.env}'", "allow"),
+        (r#"cat "{a,.env}""#, "allow"),
+        (r"cat \{a,.env}", "allow"),
+        ("echo {a,.env}", "allow"),
+        // a/.env is a secret path, read where a/ exists (the scratch directory had none)
+        ("cat {a,b}/{c,.env}", "read a/.env"),
+        ("cat x{a,.env}", "allow"),
+        ("cat {x,y}{.env,}", "allow"),
+        ("cat {a,.env.example}", "allow"),
+    ]);
+    let list: Vec<String> = (0..65).map(|i| format!("a{i}")).collect();
+    cases.push((format!("cat {{{}}}", list.join(",")), "braces-too-complex"));
+    holds(&cases);
+}
+
+/// Braced words at the input cap are read in bounded time: one word of six groups (64 copies of nearly 1 MiB), 4,000
+/// operands of six groups each, and 250 one-alternative groups before nearly 1 MiB, where each group had copied the
+/// whole word once per alternative (6 s, or the trap, through the CLI).
+#[test]
+fn braced_words_at_the_input_cap_are_read_in_bounded_time() {
+    let started = std::time::Instant::now();
+    let six = "{a,b}{c,d}{e,f}{g,h}{i,j}{k,l}";
+    let deep = format!("read {}/.env", "a".repeat(250));
+    holds(&[
+        (
+            format!("cat {six}{}", "x".repeat(MAX_COMMAND_LENGTH - 40)),
+            "braces-too-complex",
+        ),
+        (
+            format!(
+                "cat {}",
+                vec![format!("{six}{}", "x".repeat(200)); 4_000].join(" ")
+            ),
+            "braces-too-complex",
+        ),
+        (
+            format!(
+                "cat {}{}",
+                "{a}".repeat(250),
+                "x".repeat(MAX_COMMAND_LENGTH - 800)
+            ),
+            "allow",
+        ),
+        (
+            format!("cat {}/.e{{n,}}v", "{a}".repeat(250)),
+            deep.as_str(),
+        ),
+    ]);
+    assert!(
+        started.elapsed() < std::time::Duration::from_secs(10),
+        "{:?}",
+        started.elapsed()
+    );
+}
+
 /// A word of letter ranges is read in one pass, however many it holds: 4,000 `{a..a}`, and the 1 MiB command of them,
 /// are past the 256 ranges the expander reads and denied as too complex in bounded time, where each range was one
 /// level of recursion that copied the word (quadratic) and about 4,000 overflowed the stack. Under the cap each range

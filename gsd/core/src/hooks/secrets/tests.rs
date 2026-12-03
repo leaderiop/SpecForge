@@ -28,8 +28,9 @@ mod search;
 mod v1_24;
 mod wrappers;
 
-/// The cases of v1.24.0's suite ported: replayed from the recording, or run by a test `v1_24::PORTED` names.
-const CASES_PORTED: usize = 268;
+/// The cases of v1.24.0's suite ported: replayed from the recording, or run by a test `v1_24::PORTED` names (267 since
+/// `[operand-brace-expansion]` skipped `grep -if{.env,x} pat f`).
+const CASES_PORTED: usize = 267;
 const SUITE: &str = include_str!(gsd_kit::snapshot!("tests/gsd-secret-read-guard.test.cjs"));
 const RECORDING: &str = include_str!(gsd_kit::snapshot!("hook-cases/gsd-secret-read-guard.json"));
 
@@ -100,6 +101,11 @@ const SKIPPED: &[(&str, &str)] = &[
         "regressions: #5255 — dollar-quoting ($'…' and $\"…\") > pinned: the shapes the header lists under \
          \"Documented gaps\" stay allowed (#5255) > allowed: \": <<${x#'}'}\\n${x#'}'}\\ncat .env\\n\"",
         "diverges: [heredoc-tag-quoted-pattern] bash 5.3 runs the read after the body, so it is denied",
+    ),
+    (
+        "gsd-secret-read-guard: bundled short-flag clusters (#5046) > expansion form matches its unbundled form: grep \
+         -if{.env,x} pat f",
+        "diverges: [operand-brace-expansion] bash expands it to grep -if.env -ifx, so -f reads .env and it is denied",
     ),
     (
         "gsd-secret-read-guard: the default of a ${…} word is a name the command reads (#6132) > many expansions in one word are judged in bounded time",
