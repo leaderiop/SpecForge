@@ -108,6 +108,22 @@ fn a_heredoc_tag_holding_a_brace_is_read_both_ways() {
     holds(all);
 }
 
+/// `${…} is read past its quotes, spans and substitutions`, the allowed rows: inside a `${…}` a `$'…'` span holds its
+/// `$( )` or backticks as text, and `$$(` is the PID and a `(`, so no shell runs the read (bash 5.3, zsh 5.9 and dash
+/// measured on each).
+#[test]
+fn a_parameter_default_runs_no_span_a_quote_or_pid_holds() {
+    holds(rows(
+        &[
+            "echo ${x:-$'\\'$(cat .env)\\''}; ls",
+            "echo a${x:-$'\\'`cat .env`\\''}; ls",
+            "echo $'a' ${x:-$$(cat .env)}; ls",
+            "echo ${x:-$$(cat .env)}; ls",
+        ],
+        || Want::Allow,
+    ));
+}
+
 /// `the default of a ${…} word is a name the command reads` (#6132): an input redirect and a word xargs reads on stdin
 /// name the word as written, as upstream's denial does; an operand names the variant that reads.
 #[test]

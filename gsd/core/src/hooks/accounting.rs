@@ -186,7 +186,15 @@ pub fn account(suite: &str, ported: &[String], skipped: &[(&str, &str)]) {
     let ported: BTreeSet<&str> = ported.iter().map(String::as_str).collect();
     for c in &all {
         let by_port = ported.contains(c.path.as_str()) || ported.contains(c.title.as_str());
-        let by_skip = skipped.iter().filter(|(p, _)| skips(&c.path, p)).count();
+        // the instances a template case skips one by one are one skip of it; a whole-case skip counts each time
+        let whole = skipped
+            .iter()
+            .filter(|(p, _)| c.path.starts_with(p))
+            .count();
+        let instances = skipped
+            .iter()
+            .any(|(p, _)| !c.path.starts_with(p) && skips(&c.path, p));
+        let by_skip = whole + usize::from(instances);
         match (by_port, by_skip) {
             (true, 0) | (false, 1) => {}
             (false, 0) => problems.push(format!("neither ported nor skipped: {}", c.path)),
@@ -298,6 +306,33 @@ fn the_accounting_reads_describe_blocks_and_titles() {
 fn a_case_in_neither_list_fails() {
     let src = "describe('a', () => {\n  test('one', () => {});\n  test('two', () => {});\n});\n";
     account(src, &["one".into()], &[]);
+}
+
+#[test]
+fn instances_skipped_one_by_one_are_one_skip_of_their_case() {
+    let src = "test(`blocks: ${label}`, () => {});\n";
+    account(
+        src,
+        &[],
+        &[
+            ("blocks: a", "env: a test of the account"),
+            ("blocks: b", "env: a test of the account"),
+        ],
+    );
+}
+
+#[test]
+#[should_panic(expected = "skipped twice: blocks: ${label}")]
+fn a_case_skipped_whole_and_by_instance_fails() {
+    let src = "test(`blocks: ${label}`, () => {});\n";
+    account(
+        src,
+        &[],
+        &[
+            ("blocks: ${label}", "env: a test of the account"),
+            ("blocks: b", "env: a test of the account"),
+        ],
+    );
 }
 
 #[test]

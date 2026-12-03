@@ -278,26 +278,36 @@ Not verified:
   `MAX_NESTING_DEPTH`), whose reason says "nested past 3 scripts", and an `env -S` string split out of strings nested
   past three, whose reason says "nests env -S strings past 3 levels". Upstream answers `nesting-too-deep` for the
   second (#6136; it has no span cap) and `split-string-too-deep` for the third (#5514). The reason names the limit
-  passed.
+  passed. A command whose innermost body is past the limit, and whose body at the limit holds a read #5513's earlier
+  tag reading sees (`echo $(echo $(echo $(echo $(cat <<$'E'` CR, `(`, `E`, `); cat .env`), is denied as that read,
+  where upstream answers `nesting-too-deep` under every reading (its test pins it).
 - `[env-split-string-reserved-word]` The secret guard steps over a shell reserved word where a command starts (`!`,
   `if`, `then`, `else`, `elif`, `while`, `until`, `do`, `coproc`; `secrets/scan.rs`, `resolve`), so the command behind
   it is read like any other: `if true; then env -S 'cat .env'; fi`, `! env -S 'cat .env'` and
   `while true; do env -S 'cat .env'; done` are denied. zsh's precommand modifiers (`noglob`, `nocorrect`, `-` and
-  `repeat N`) are stepped over the same way, as wrappers (`WRAPPERS`): `noglob env -S 'cat .env'` and
-  `repeat 1 env -S 'cat .env'` are denied. Upstream takes the reserved word or the modifier as the command word, so
+  `repeat N`) are stepped over the same way, as wrappers, where the shell reads a command (`ZSH_MODIFIERS`): `noglob
+  env -S 'cat .env'` and `repeat 1 env -S 'cat .env'` are denied; after a wrapper that runs a program the word is that
+  program's (`env -S 'PATH=.' - .env` reads `.env`, as upstream says). Upstream takes the reserved word or the modifier as the command word, so
   the wrapper walk, a shell script and the debugger-spawn check behind it are not reached, and it allows them (the
   documented gap of its v1.24.0 header, pinned by its tests).
 - `[expansion-too-complex]` The secret guard denies a word it cannot expand exhaustively as `command-too-complex`: a
   word whose `${name:-word}` defaults expand to more than 4096 variants (256 for a script), nest past 32 levels, or
   pass 256 KiB of word or 2 MB of variants (`secrets/params.rs`), whose reason says "expand to more than 4096
   variants". Upstream answers such a word as a read of the word itself (`paramVariantsMatch`, #6132), so its reason
-  names a file no command reads. A `claude` operand whose brace list expands past 64 words is denied the same way,
-  as `brace-list-too-complex` (`secrets/debugger.rs`), where upstream counts it as a debugger launch (#6439).
+  names a file no command reads. Upstream's plain reading also ends a `${…}` at its first `}`, so a word whose default
+  holds a quoted `${…}` or spaced levels is unbalanced and named whole as such a read (`cat ${x:-"${y:-.env}"}`,
+  thirty-one levels of `${x:-  …}`); the guard reads the balanced word and names the variant that reads, `.env`. A
+  `claude` operand whose brace list expands past 64 words is denied the same way, as `brace-list-too-complex`
+  (`secrets/debugger.rs`), where upstream counts it as a debugger launch (#6439).
 - `[zsh-arithmetic-in-span]` Under zsh's reading the secret guard takes `$[ … ]`, and a `$(( … ))` holding a quote, as
   arithmetic inside a `$( )` span's body too (`secrets/spans.rs`, `paren_close`; `secrets/zsh_math.rs`), as zsh 5.9
   lexes it: `true || echo $( echo $[ ' ] ); cat .env; ' ]'` and `true || echo $( echo $(( ' )) ); cat .env; ' ))'`
   are denied. Upstream reads arithmetic only where a span opens (`zshMathEnd` from `findParenClose`'s first
   character, #5255), so inside the body the quote hides the read and it allows them.
+- `[heredoc-tag-quoted-pattern]` The secret guard denies `: <<${x#'}'}`, a body line `${x#'}'}`, then `cat .env`:
+  bash 5.3 ends the heredoc at that body line and runs `cat .env` (measured in a scratch directory; zsh 5.9 and dash
+  read no file). Upstream lists the shape under its v1.24.0 header's "Documented gaps" and its test pins it allowed
+  (#5255).
 - `[secret-read-exempt-inert]` `hooks.secret_read_exempt` is declared and read by nothing: the secret-read guard does
   not read the HEAD tree, so a listed file is still denied where upstream allows an exempted file committed at HEAD
   (#4432; `tests/cli/hooks_guards.rs`, `an_exempt_listed_secret_is_still_denied`). Upstream's exemptions suite tests a

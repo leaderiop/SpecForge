@@ -46,6 +46,57 @@ const SKIPPED: &[(&str, &str)] = &[
         "gsd-secret-read-guard: scope and crash policy > malformed JSON fails OPEN (declared HOOK_ON_CRASH.ALLOW)",
         "runtime: the kernel reads the event and applies on_failure, which is deny here (F7: SpecForge fails closed)",
     ),
+    (
+        "gsd-secret-read-guard: host opt-in to deny on its own failure (#5784)",
+        "diverges: [guard-always-fail-closed] the host's opt-in, the crash fixtures loaded by NODE_OPTIONS and the \
+         guard-error causes test a crash policy the guard does not have: it always denies on its own failure",
+    ),
+    (
+        "gsd-secret-read-guard: hooks.secret_read_exempt (#4432)",
+        "diverges: [secret-read-exempt-inert] an exempted file committed at HEAD is still denied",
+    ),
+    (
+        "gsd-secret-read-guard: the default of a ${…} word is a name the command reads (#6132) > blocks: a default past \
+         the nesting bound (fails closed)",
+        "diverges: [expansion-too-complex] denied as command-too-complex, where upstream names the word",
+    ),
+    (
+        "gsd-secret-read-guard: the default of a ${…} word is a name the command reads (#6132) > blocks: thirty-three \
+         levels around a split name",
+        "diverges: [expansion-too-complex] denied as command-too-complex, where upstream names the word",
+    ),
+    (
+        "gsd-secret-read-guard: the default of a ${…} word is a name the command reads (#6132) > blocks: thirteen \
+         optional groups (fails closed)",
+        "diverges: [expansion-too-complex] denied as command-too-complex, where upstream names the word",
+    ),
+    (
+        "gsd-secret-read-guard: the default of a ${…} word is a name the command reads (#6132) > blocks: thirty-one \
+         levels around a split name",
+        "diverges: [expansion-too-complex] the balanced word's variant `.env` is named, where upstream names the \
+         unbalanced word its first `}` leaves",
+    ),
+    (
+        "gsd-secret-read-guard: the default of a ${…} word is a name the command reads (#6132) > blocks: a default \
+         holding a quoted expansion",
+        "diverges: [expansion-too-complex] the balanced word's variant `.env` is named, where upstream names the \
+         unbalanced word its first `}` leaves",
+    ),
+    (
+        "gsd-secret-read-guard: gsd-debugger CLI spawn (#5214) > blocks: 65 alternatives, past the expansion limit \
+         (#6439)",
+        "diverges: [expansion-too-complex] denied as brace-list-too-complex, where upstream counts a launch",
+    ),
+    (
+        "readings: an error, the block reported, and the heredoc tag > #5513's earlier tag reading: a heredoc tag \
+         holding a $'…' span nested past the limit is denied by name (#6136)",
+        "diverges: [nesting-code] denied as the read the earlier tag reading finds in the body at the limit",
+    ),
+    (
+        "regressions: #5255 — dollar-quoting ($'…' and $\"…\") > pinned: the shapes the header lists under \
+         \"Documented gaps\" stay allowed (#5255) > allowed: \": <<${x#'}'}\\n${x#'}'}\\ncat .env\\n\"",
+        "diverges: [heredoc-tag-quoted-pattern] bash 5.3 runs the read after the body, so it is denied",
+    ),
 ];
 
 /// Whether a recorded call belongs to a case `SKIPPED` names, or lies under one: it is not judged.
@@ -150,8 +201,9 @@ use crate::hooks::pending;
 #[test]
 fn secret_read_guard_matches_upstreams_cases() {
     // v1.19.0's recording held 1230 calls (10 over the input cap, `input: null`; 1 malformed JSON) and 100 cases
-    // ported; v1.24.0's waits for its re-port in PENDING_RESYNC.
+    // ported; v1.24.0's waits for its re-port in PENDING_RESYNC, which is done when it replays and accounts.
     let check = || {
+        accounting::account(SUITE, &ported(), SKIPPED);
         let calls = corpus::calls(RECORDING)
             .iter()
             .filter(|c| c.input.is_some())

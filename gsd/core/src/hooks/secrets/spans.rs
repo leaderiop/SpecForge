@@ -150,9 +150,10 @@ fn brace_in_span(s: &[char], i: usize, shell: Shell, depth: usize) -> Option<usi
         .map(|j| j + 1)
 }
 
-/// The index of the `}` that closes a `${` whose body starts at `i`, or the length; `depth` spans enclose it. The
-/// `$( )` and backtick bodies inside go to `nested`: upstream jumped to the next `}` and read none of them, so
-/// `${x:-$(cat .env)}` ran unread.
+/// The index of the `}` that closes a `${` whose body starts at `i` under the plain reading, or the length; `depth`
+/// spans enclose it. The `$( )` and backtick bodies inside go to `nested`: upstream jumped to the next `}` and read
+/// none of them, so `${x:-$(cat .env)}` ran unread. A `$'…'` span is text there and a run of `$` pairs left to right,
+/// as bash reads them: `${x:-$'\'$(cat .env)\''}` and `${x:-$$(cat .env)}` run nothing (bash 5.3, zsh 5.9).
 pub(super) fn brace_close(
     s: &[char],
     mut i: usize,
@@ -164,7 +165,6 @@ pub(super) fn brace_close(
         return s.len();
     }
     let mut quoted = false;
-    let shell = reading().shell;
     while i < s.len() {
         if s[i] == '$'
             && let Some((open, end)) = zsh_math::bracket(s, i, quoted)
@@ -175,18 +175,25 @@ pub(super) fn brace_close(
             i = end.map_or(open, |e| e + 1);
             continue;
         }
-        let opens = |sh: Shell| {
-            (!quoted || sh == Shell::Bash) && ansi_c::dollar_run(s, i).opens_ansi_c(s, sh)
-        };
+        let run = ansi_c::dollar_run(s, i);
         match (s[i], s.get(i + 1)) {
             ('\\', _) => i += 1,
-            // a `}` inside a `$'…'` span does not close the expansion
-            ('$', _) if shell.is_some_and(opens) => {
+            // a `}` or a span inside a `$'…'` span is text
+            ('$', _) if run.opens_ansi_c(s, Shell::Bash) => {
                 let quote = ansi_c::dollar_run(s, i).end;
                 match ansi_c::quote_end(s, quote) {
                     Some(end) => i = end,
                     None => return s.len(),
                 }
+            }
+            // the PIDs of a run: only an odd run's last `$` can open a `$(` or `${`
+            ('$', _) if run.dollars > 1 && !run.at_quote => {
+                i = if run.dollars % 2 == 1 {
+                    run.last
+                } else {
+                    run.end
+                };
+                continue;
             }
             ('\'', _) if !quoted => i = find(s, '\'', i + 1).unwrap_or(s.len()),
             ('"', _) => quoted = !quoted,
