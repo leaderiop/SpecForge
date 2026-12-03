@@ -1,9 +1,16 @@
 //! `specforge hook` over the host fixture (ADR 0292): the facts a guest cannot read, the failure policy, the plan
 //! a writing hook answers and a hook the settings turn off. [`run_hook`] is the one place a test calls the host.
 
+use std::sync::Arc;
+
 use serde_json::json;
-use specforge_project::testing::{CORE, GsdHosts};
+use specforge_extension_sdk::prelude::{
+    ContributionsBuilder, ExtensionMeta, HookEvent, HookOutput,
+};
+use specforge_project::SharedRuntime;
+use specforge_project::testing::{CORE, GsdHosts, TestProject};
 use specforge_test_macros::test as specforge_test;
+use specforge_wasm::testing::InProcessRuntime;
 use specforge_wasm::{WasmCallResult, WasmTrapInfo};
 
 use crate::host_support::{HookRun, hosted, hosts_project, run_hook, state_of, write_event};
@@ -84,6 +91,55 @@ fn a_hook_that_times_out_applies_its_failure_policy() {
         allowed.stderr.contains("E028"),
         "the failure is on stderr: {allowed:?}"
     );
+}
+
+/// `@t/guard` (short `t`): the hook `secret_read_guard` declared as `@gsd/core` declares it (`gsd/core/src/hooks/
+/// secrets.rs`): pre_tool on reads, searches and shell calls, `on_failure: deny`, no `when`.
+fn secret_guard() -> ContributionsBuilder {
+    let mut c = ContributionsBuilder::new(ExtensionMeta {
+        short: Some("t".into()),
+        ..ExtensionMeta::new("@t/guard", "1.0.0")
+    });
+    c.hook("secret_read_guard", HookEvent::PreTool, |h| {
+        h.description("Refuses a read of .env")
+            .tools(&["read", "search", "shell"])
+            .on_failure_deny()
+            .handler(|_| Ok(HookOutput::default()));
+    });
+    c
+}
+
+/// `[guard-always-fail-closed]`: a secret guard that traps denies the shell call it was judging; no setting of the
+/// project can turn it off or open.
+#[specforge_test(requirement = "FEATURE-013")]
+fn a_trapped_secret_read_guard_denies() {
+    fn none(_: &str, _: &[u8]) -> Option<Result<Vec<u8>, String>> {
+        None
+    }
+    let runtime = Arc::new(
+        InProcessRuntime::new()
+            .with_handler(secret_guard, none)
+            .answer_raw("@t/guard", "hook__secret_read_guard", trap()),
+    );
+    let project = TestProject::new()
+        .config(|c| c["name"] = "p".into())
+        .enabling(&["@t/guard"])
+        .installing_enabled();
+    let compiled = project.compile_in(Arc::clone(&runtime) as SharedRuntime);
+    let hosted = crate::host_support::Hosted {
+        project,
+        runtime,
+        compiled,
+    };
+    let shell = json!({"event": "pre_tool", "host": "claude-code", "session": "s1",
+        "tool": {"name": "Bash", "class": "shell", "input": {"command": "cat .env"}}});
+    let denied = run_hook(&hosted, "secret_read_guard", &shell);
+    assert_eq!(denied.answer["decision"], "deny", "{denied:?}");
+    assert!(
+        denied.answer["reason"].as_str().unwrap().contains("E028"),
+        "{denied:?}"
+    );
+    assert_eq!(denied.exports, ["@t/guard hook__secret_read_guard"]);
 }
 
 #[specforge_test(requirement = "FEATURE-013")]

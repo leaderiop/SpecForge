@@ -263,6 +263,11 @@ Not verified:
   scan does (one helper, `secrets/rereaders.rs`): the debugger started by xargs's sub-command, a `find -exec` action,
   `watch` or `watch -x` is denied. Upstream's spawn check reads none of those sub-commands (#6147, the v1.24.0 header
   of `gsd-secret-read-guard.js`), so it allows them.
+- `[guard-always-fail-closed]` The secret guard denies on its own error: it declares `on_failure: deny` and no `when`,
+  so a trap, a timeout or an unreadable event denies the call and no setting turns the guard off or open
+  (`core/tests/hooks.rs`, `ops/tests/operations/hooks.rs`). Upstream's `ON_CRASH` policy allows on a crash unless
+  `GSD_SECRET_READ_GUARD_ON_CRASH=deny` is set (#5784); here no switch is needed, and a hook has no environment to
+  read one from.
 
 ## Needs a change outside `gsd/`
 

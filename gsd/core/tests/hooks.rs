@@ -162,7 +162,7 @@ fn every_declared_hook_is_valid() {
             );
         }
         assert!(!h.description.is_empty(), "{id}: a description");
-        // upstream's ON_CRASH is ALLOW on every hook; the secret guard fails closed here
+        // upstream's ON_CRASH is ALLOW on every hook; the secret guard fails closed here (`[guard-always-fail-closed]`)
         let policy = if id == "secret_read_guard" {
             "Deny"
         } else {
@@ -174,6 +174,27 @@ fn every_declared_hook_is_valid() {
             "{id}: its failure policy"
         );
     }
+}
+
+/// `[guard-always-fail-closed]`: the secret guard denies when it cannot judge (a trap, a timeout, an unreadable
+/// event), and no setting turns it off or open. Upstream's `ON_CRASH` is ALLOW unless
+/// `GSD_SECRET_READ_GUARD_ON_CRASH=deny` is set (#5784); a hook here has no environment to read such a switch from.
+#[test]
+fn the_secret_guard_fails_closed_with_no_switch() {
+    let d = MockHost::new(build()).declaration();
+    let guard = d
+        .surfaces
+        .hooks
+        .iter()
+        .find(|h| h.id == "secret_read_guard")
+        .expect("the secret guard is declared");
+    assert_eq!(format!("{:?}", guard.on_failure), "Deny");
+    assert!(
+        guard.when.is_empty(),
+        "a setting gates it: {:?}",
+        guard.when
+    );
+    assert_eq!(guard.tools, ["read", "search", "shell"]);
 }
 
 /// The code of the hooks' source: each `src/hooks/**/*.rs` but the tests, comments left out.
