@@ -478,7 +478,11 @@ fn scan_shell_input(
     depth: usize,
 ) -> Option<String> {
     let args = shell_args(operands);
-    let file = args.operand.filter(|_| !args.stdin).map(|k| operands[k]);
+    let file = args
+        .operand
+        .filter(|_| !args.stdin)
+        .map(|k| operands[k])
+        .filter(|f| !feeds::is_stdin_path(&f.text));
     if let Some(f) = file {
         return f
             .procsub
@@ -486,6 +490,12 @@ fn scan_shell_input(
             .and_then(feeds::procsub_printed)
             .and_then(|src| find_secret_read_with_defaults(&src, depth + 1));
     }
+    scan_input(input, s, segs, depth)
+}
+
+/// The first secret file the script fed to segment `s`'s stdin reads: its heredocs, its here-strings (and what a `<`
+/// from a process substitution prints), or the text piped into it.
+fn scan_input(input: Input, s: usize, segs: &Segments, depth: usize) -> Option<String> {
     for h in input.heredocs {
         if let Some(hit) = find_secret_read_with_defaults(&h.text, depth + 1) {
             return Some(hit);
@@ -568,8 +578,16 @@ fn scan_command(command: &str, depth: usize) -> Option<String> {
                 && let Some(target) = seg_tokens.get(k).filter(|n| n.kind == Kind::Word)
             {
                 k += 1;
+                let fed = target
+                    .procsub
+                    .as_deref()
+                    .filter(|_| matches!(t.text.as_str(), "<" | "0<"))
+                    .and_then(feeds::procsub_printed);
                 if t.text.ends_with("<<<") {
                     here_strings.push(target.text.clone());
+                } else if let Some(text) = fed {
+                    // a `<` from a process substitution feeds stdin what it prints, as a here-string does
+                    here_strings.push(text);
                 } else if t.read && names_secret_operand(&target.text) {
                     return Some(target.text.clone());
                 } else if t.read && params::matching(&target.text, names_secret_operand).is_some() {
@@ -641,7 +659,11 @@ fn judge_command(
     let base = cmd.base.as_str();
     if base == "source" || base == "." {
         for w in operands {
-            if let Some(inner) = &w.procsub {
+            if feeds::is_stdin_path(&w.text) {
+                if let Some(hit) = scan_input(input, s, segs, depth) {
+                    return Some(hit);
+                }
+            } else if let Some(inner) = &w.procsub {
                 if let Some(src) = feeds::procsub_printed(inner)
                     && let Some(hit) = find_secret_read_with_defaults(&src, depth + 1)
                 {

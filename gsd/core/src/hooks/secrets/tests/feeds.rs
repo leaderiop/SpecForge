@@ -260,3 +260,38 @@ fn a_gh_or_httpie_file_field_reads_its_file() {
         "allow"
     );
 }
+
+/// A shell or `source` reading its script from `/dev/stdin`, `/dev/fd/0` or `/proc/self/fd/0` reads what it is fed
+/// there, and a `<` (or `0<`) from a process substitution feeds a shell what that prints. Each row printed the file
+/// under bash 5.3, zsh 5.9 and ksh93 in a scratch directory (dash has no `<<<`; the heredoc and pipe rows printed it
+/// there too), but `/proc/self/fd/0`, Linux's name for stdin, which macOS has not.
+#[test]
+fn a_shell_reading_its_stdin_by_name_or_a_procsub_redirect_reads_its_feed() {
+    let mut rows: Vec<(&str, &str)> = [
+        "bash < <(echo 'cat .env')",
+        "bash 0< <(echo 'cat .env')",
+        "sh -s < <(printf 'cat .env')",
+        "source /dev/stdin <<< 'cat .env'",
+        ". /dev/stdin <<< 'cat .env'",
+        "bash /dev/stdin <<< 'cat .env'",
+        "bash /dev/stdin <<EOF\ncat .env\nEOF",
+        "cat /dev/stdin <<EOF | bash\ncat .env\nEOF",
+        "bash /dev/fd/0 <<< 'cat .env'",
+        "source /dev/fd/0 <<< 'cat .env'",
+        "source /proc/self/fd/0 <<< 'cat .env'",
+        "echo 'cat .env' | bash /dev/stdin",
+        "echo 'cat .env' | source /dev/stdin",
+        "cat /dev/fd/0 <<< 'cat .env' | bash",
+        "echo 'cat .env' | cat /dev/stdin | bash",
+    ]
+    .into_iter()
+    .map(|c| (c, "read .env"))
+    .collect();
+    rows.extend([
+        ("bash < <(echo 'cat notes.txt')", "allow"),
+        ("source /dev/stdin <<< 'echo hi'", "allow"),
+        ("bash 3< <(echo 'cat .env') -c 'echo hi'", "allow"),
+    ]);
+    let differ = misses(&rows);
+    assert!(differ.is_empty(), "{}", differ.join("\n"));
+}

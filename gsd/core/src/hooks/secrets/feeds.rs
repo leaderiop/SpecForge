@@ -67,15 +67,22 @@ pub(super) fn here_string_targets(tokens: &[&Token]) -> Vec<String> {
         .collect()
 }
 
-/// What a bare `cat` prints: its stdin, fed by a heredoc or here-string, unless a file operand other than `-` means
-/// it reads no stdin.
+/// Whether `path` names stdin: `/dev/stdin`, `/dev/fd/0`, or Linux's `/proc/self/fd/0`.
+pub(super) fn is_stdin_path(path: &str) -> bool {
+    matches!(path, "/dev/stdin" | "/dev/fd/0" | "/proc/self/fd/0")
+}
+
+/// What a bare `cat` prints: its stdin, fed by a heredoc or here-string, unless a file operand other than `-` (or a
+/// name of stdin) means it reads no stdin.
 fn cat_printed(cmd: &Command, input: Input) -> Option<String> {
+    let stdin = |w: &&Token| w.text == "-" || is_stdin_path(&w.text);
     let mut named = cmd
         .operands
         .iter()
-        .filter(|w| !w.text.starts_with('-') || w.text == "-")
+        .copied()
+        .filter(|w| !w.text.starts_with('-') || stdin(w))
         .peekable();
-    if named.peek().is_some() && !named.any(|w| w.text == "-") {
+    if named.peek().is_some() && !named.any(|w| stdin(&w)) {
         return None;
     }
     input.text()
@@ -160,7 +167,11 @@ pub(super) fn piped_text(s: usize, segs: &Segments) -> Option<String> {
         let cmd = resolve(&words, &mut split)?;
         let passes_on = input.text().is_none()
             && (cmd.base == "tee"
-                || cmd.base == "cat" && cmd.operands.iter().all(|w| w.text.starts_with('-')));
+                || cmd.base == "cat"
+                    && cmd
+                        .operands
+                        .iter()
+                        .all(|w| w.text.starts_with('-') || is_stdin_path(&w.text)));
         if !passes_on {
             return None;
         }
