@@ -135,7 +135,7 @@ pub const ROADMAP: &[Row] = &[
     row(RM, "(INSERTED)", &[computed("phase", "inserted")]),
     row(RM, "**Goal**", &[to("phase", "goal", Text)]),
     row(RM, "**Depends on**", &[to("phase", "depends_on", Ref)]),
-    row(RM, "Nothing (first phase)", &[Home::Ignored(EMPTY)]),
+    row(RM, "Nothing or None (no dependency)", &[Home::Ignored(EMPTY)]),
     row(RM, "**Requirements**", &[to("phase", "requirements", Ref)]),
     row(RM, "TBD", &[Home::Ignored(EMPTY)]),
     row(RM, "**Success Criteria**", &[to("phase", "success_criteria", List)]),

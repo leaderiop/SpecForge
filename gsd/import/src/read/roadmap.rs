@@ -547,8 +547,19 @@ fn plan_title(
     }
 }
 
-/// The graph paths of the phases `**Depends on**` names (`Phase 2`, `Phase 1, Phase 2`); `Nothing (first phase)` is
-/// ignored, and a phase the roadmap does not hold is reported.
+/// The graph paths of the phases `**Depends on**` names (`Phase 2`, `Phase 1, Phase 2`); a value that leads with
+/// `Nothing` or `None` ([`no_dependency`]) is ignored, and a phase the roadmap does not hold is reported.
+/// Whether a `**Depends on**` value says there is none: empty, or its first word is `nothing` or `none` in any case,
+/// the word ending where `\b` ends it (upstream's `/^(?:nothing|none)\b/i`, #6507), so `Nothingness` is no such word.
+fn no_dependency(value: &str) -> bool {
+    let value = value.trim();
+    let word: String = value
+        .chars()
+        .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+        .collect();
+    value.is_empty() || word.eq_ignore_ascii_case("nothing") || word.eq_ignore_ascii_case("none")
+}
+
 fn depends(
     value: &str,
     n: usize,
@@ -557,8 +568,8 @@ fn depends(
     section: &str,
     report: &mut Report,
 ) -> Vec<String> {
-    if value.starts_with("Nothing") || value.is_empty() {
-        report.push(row(RM, "Nothing (first phase)", &at(n), section));
+    if no_dependency(value) {
+        report.push(row(RM, "Nothing or None (no dependency)", &at(n), section));
         return Vec::new();
     }
     let mut out = Vec::new();
