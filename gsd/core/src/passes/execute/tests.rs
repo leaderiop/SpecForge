@@ -187,6 +187,69 @@ fn a_task_of_a_tdd_plan_is_judged() {
     );
 }
 
+/// gsd-core v1.24.0 #5455: a `fix(<phase>-<plan>)` GREEN is a GREEN. After a RED it is clean, by time or by ancestry;
+/// alone it is W403, which names it as the GREEN.
+#[test]
+fn w403_counts_a_fix_green_commit_as_green() {
+    let input = tdd_input(&["tdd"]);
+    let pair = [commit("test", Some("P/T1")), commit("fix", Some("P/T1"))];
+    assert!(red_before_green(&input, &pair).is_empty());
+    let red = descending("test", &[]);
+    assert!(red_before_green(&input, &[red.clone(), descending("fix", &[&red])]).is_empty());
+    let alone = red_before_green(&input, &[commit("fix", Some("P/T1"))]);
+    assert_eq!(alone.len(), 1, "{alone:?}");
+    assert!(
+        alone[0].message.contains("GREEN commit 'fix0123456789'"),
+        "{}",
+        alone[0].message
+    );
+}
+
+/// gsd-core v1.24.0 #6404: a breaking-change subject (`test(01-03)!:`, `feat(01-03)!:`) is a commit of its type. The
+/// collector's header reading drops the `!`, so W403 sees the RED and the GREEN: the pair is clean, and the GREEN alone
+/// is W403.
+#[test]
+fn a_breaking_subject_is_read_as_its_type() {
+    let read = |subject: &str| {
+        let kind = crate::collectors::subject::parse(subject)
+            .expect("a header")
+            .kind;
+        let mut read = commit(&kind, Some("P/T1"));
+        read.subject = subject.into();
+        read
+    };
+    let (red, green) = (
+        read("test(01-03)!: Store tests"),
+        read("feat(01-03)!: Store"),
+    );
+    assert_eq!(
+        (red.kind, green.kind),
+        (Some(CommitType::Test), Some(CommitType::Feat))
+    );
+    let input = tdd_input(&["tdd"]);
+    assert!(red_before_green(&input, &[red, green.clone()]).is_empty());
+    assert_eq!(red_before_green(&input, &[green]).len(), 1);
+}
+
+/// gsd-core v1.24.0 #6528: a RED commit made only of capitalised test files (`Tests/FooTest.php`, `Foo.TEST.js`,
+/// `Foo_Test.go`) is a RED. W403 finds a RED by its `test` type, never by a path, so letter case cannot hide one.
+#[test]
+fn a_capitalised_test_file_counts_as_a_test() {
+    let input = tdd_input(&["tdd"]);
+    let red = Commit {
+        files: ["Tests/FooTest.php", "Foo.TEST.js", "Foo_Test.go"]
+            .map(String::from)
+            .to_vec(),
+        ..commit("test", Some("P/T1"))
+    };
+    let green = Commit {
+        files: vec!["src/Foo.php".into()],
+        ..commit("feat", Some("P/T1"))
+    };
+    assert!(red_before_green(&input, &[red, green.clone()]).is_empty());
+    assert_eq!(red_before_green(&input, &[green]).len(), 1);
+}
+
 fn task_input(plan_status: &str) -> PassInput {
     PassInput {
         entities: vec![
