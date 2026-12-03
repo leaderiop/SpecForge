@@ -349,6 +349,21 @@ fn only_a_git_add_with_a_force_flag_before_the_double_dash_is_a_force_add() {
     assert!(!denied(&f), "no repository");
 }
 
+/// git-cmd.js 1.24 (#5821): `--config-env` and `--attr-source` take a value, `--no-advice` none; a force-add behind
+/// any of them is still a force-add.
+#[test]
+fn a_force_add_behind_the_new_git_globals_is_refused() {
+    for command in [
+        "git --no-advice add -f .env",
+        "git --config-env core.x=ENVVAR add -f .env",
+        "git --attr-source HEAD add --force .env",
+        "git --attr-source=HEAD add -f .env",
+    ] {
+        assert!(blocks(command, "agent-1"), "{command}");
+    }
+    assert!(!blocks("git --attr-source HEAD status", "agent-1"));
+}
+
 /// The Workflow backend's branches are an agent's here as they are to isolation (`[agent-namespace-one-rule]`).
 #[test]
 fn a_force_add_on_a_workflow_backend_branch_is_refused() {

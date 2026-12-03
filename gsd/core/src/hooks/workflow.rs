@@ -58,8 +58,9 @@ fn is_exempt(file: &str) -> bool {
             .any(|n| file.ends_with(n))
 }
 
-/// Git's global options that take an argument (`git-cmd.js` `ARGUMENT_TAKING_FLAGS`).
-const ARGUMENT_FLAGS: [&str; 11] = [
+/// Git's global options that take an argument (`git-cmd.js` `ARGUMENT_TAKING_FLAGS`, v1.24.0: `--config-env` and
+/// `--attr-source` since #5821), as the next word or after `=`.
+const ARGUMENT_FLAGS: [&str; 13] = [
     "-C",
     "-c",
     "--git-dir",
@@ -71,10 +72,12 @@ const ARGUMENT_FLAGS: [&str; 11] = [
     "--man-path",
     "--info-path",
     "--list-cmds",
+    "--config-env",
+    "--attr-source",
 ];
 
-/// Git's global flags that take none (`git-cmd.js` `BOOLEAN_FLAGS`).
-const BOOLEAN_FLAGS: [&str; 14] = [
+/// Git's global flags that take none (`git-cmd.js` `BOOLEAN_FLAGS`, v1.24.0: `--no-advice` since #5821).
+const BOOLEAN_FLAGS: [&str; 15] = [
     "-p",
     "--paginate",
     "--no-pager",
@@ -87,6 +90,7 @@ const BOOLEAN_FLAGS: [&str; 14] = [
     "--no-optional-locks",
     "-P",
     "--no-lazy-fetch",
+    "--no-advice",
     "--version",
     "--help",
 ];

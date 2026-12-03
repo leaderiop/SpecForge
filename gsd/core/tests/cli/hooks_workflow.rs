@@ -207,3 +207,41 @@ fn a_force_add_on_an_agent_branch_is_refused() {
         }
     }
 }
+
+/// git-cmd.js 1.24 (#5821): a force-add behind `--no-advice`, `--config-env` or `--attr-source`, on a real repository's
+/// agent branch, is refused; on `main` it is not. Skipped without git.
+#[test]
+fn a_force_add_behind_no_advice_config_env_or_attr_source_is_refused() {
+    let force = |p: &Project, home: &Home, host: &str, command: &str| {
+        let input = json!({"command": command});
+        let event = tool_event(p, host, "pre", tool_name(host, "shell"), &input, None);
+        verdict(host, &run_hook(p, host, "gsd.workflow_guard", &event, home))
+    };
+    for (branch, blocked) in [("agent-x", true), ("main", false)] {
+        let p = guarded();
+        let made = std::process::Command::new("git")
+            .args(["init", "-q", "-b", branch])
+            .current_dir(p.root())
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .status();
+        if !made.is_ok_and(|s| s.success()) {
+            return;
+        }
+        let home = installed(&p);
+        for host in HOSTS {
+            for command in [
+                "git --no-advice add -f .env",
+                "git --config-env core.x=ENVVAR add -f .env",
+                "git --attr-source HEAD add --force .env",
+                "git --attr-source=HEAD add -f .env",
+            ] {
+                let (denied, reason, _) = force(&p, &home, host, command);
+                assert_eq!(denied, blocked, "{host} {branch} {command}: {reason}");
+                if blocked {
+                    assert!(reason.contains("must not run git add -f"), "{reason}");
+                }
+            }
+        }
+    }
+}
