@@ -15,6 +15,7 @@
 //! value is a name: `git`).
 
 mod ansi_c;
+mod command;
 mod debugger;
 mod env_split;
 mod feeds;
@@ -29,6 +30,7 @@ mod rereaders;
 mod scan;
 mod shell;
 mod spans;
+mod startup;
 #[cfg(test)]
 mod tests;
 mod zsh_math;

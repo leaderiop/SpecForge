@@ -287,7 +287,7 @@ Not verified:
   `bash -c` body past the cap beside an `env -S 'cat .env'`), where upstream, whose stack holds such a nesting, names
   the read.
 - `[env-split-string-reserved-word]` The secret guard steps over a shell reserved word where a command starts (`!`,
-  `if`, `then`, `else`, `elif`, `while`, `until`, `do`, `coproc`; `secrets/scan.rs`, `resolve`), so the command behind
+  `if`, `then`, `else`, `elif`, `while`, `until`, `do`, `coproc`; `secrets/command.rs`, `resolve`), so the command behind
   it is read like any other: `if true; then env -S 'cat .env'; fi`, `! env -S 'cat .env'` and
   `while true; do env -S 'cat .env'; done` are denied. zsh's precommand modifiers (`noglob`, `nocorrect`, `-` and
   `repeat N`) are stepped over the same way, as wrappers, where the shell reads a command (`ZSH_MODIFIERS`): `noglob

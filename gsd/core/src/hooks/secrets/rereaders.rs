@@ -10,7 +10,7 @@
 
 use std::cell::Cell;
 
-use super::scan::Command;
+use super::command::Command;
 use super::shell::Token;
 
 /// How many nested scripts the scans read one inside another, how many commands started one by another, and how many

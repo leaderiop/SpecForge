@@ -176,7 +176,7 @@ pub(super) struct Token {
     pub dup: bool,
     /// A process substitution's inner command (`<(…)`).
     pub procsub: Option<String>,
-    /// How many `env -S` strings the word was split out of (`scan::resolve`); 0 for a word of the line.
+    /// How many `env -S` strings the word was split out of (`command::resolve`); 0 for a word of the line.
     pub split: usize,
     /// The word holds an unquoted, unescaped `{`: bash and zsh may expand it as a brace list or a letter range.
     pub braces: bool,

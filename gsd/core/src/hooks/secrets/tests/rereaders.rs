@@ -263,10 +263,10 @@ fn a_chain_of_launchers_is_read_in_linear_work() {
     for launcher in ["watch -x ", "find . -exec ", "xargs ", "busybox "] {
         let command = format!("{}cat .env", launcher.repeat(60_000));
         let words = command.split_whitespace().count();
-        scan::RESOLVED_WORDS.with(|n| n.set(0));
+        command::RESOLVED_WORDS.with(|n| n.set(0));
         assert_eq!(said(&command), "read .env", "{launcher}");
         // the secret scan and the spawn scan: the segment, then at most three started commands each
-        let resolved = scan::RESOLVED_WORDS.with(std::cell::Cell::get);
+        let resolved = command::RESOLVED_WORDS.with(std::cell::Cell::get);
         assert!(
             resolved <= 8 * words,
             "{launcher}: {resolved} words resolved of {words}"

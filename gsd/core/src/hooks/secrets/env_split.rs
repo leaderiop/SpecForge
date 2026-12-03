@@ -1,7 +1,7 @@
 //! Ported from gsd-core v1.24.0 hooks/gsd-secret-read-guard.js (the wrapper walk of `resolveCommand`), MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
 //!
 //! gsd-core v1.24.0 #5514 (`splitEnvString`, `ENV_S_READINGS`): `env -S STRING` (`--split-string`) splits STRING into
-//! words by env's own rules, not the shell's, and runs them as its command. The words stand where the option stood (`scan::resolve`); they are argv, never a shell script,
+//! words by env's own rules, not the shell's, and runs them as its command. The words stand where the option stood (`command::resolve`); they are argv, never a shell script,
 //! so `env -S 'echo ; cat .env'` runs `echo` with three words. env's splitting differs between builds, and the values
 //! of `${NAME}` are not known here, so a line holding the option is scanned once per reading (`READINGS`), and a
 //! read or a spawn any reading finds is the denial.

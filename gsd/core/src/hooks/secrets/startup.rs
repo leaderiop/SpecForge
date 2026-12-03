@@ -1,0 +1,52 @@
+//! Ported from gsd-core v1.24.0 hooks/gsd-secret-read-guard.js (`resolveCommand`'s `ASSIGNMENT_PREFIX_RE`), MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
+//!
+//! The variables whose value a shell or git reads as a file, or runs as a command, so that setting one to a secret
+//! file reads it: `BASH_ENV=.env bash -xc :` sources `.env` and traces each line of it. Upstream steps over every
+//! assignment unread. The lists are from the bash 5.3, dash, zsh 5.9 and ksh93 manuals and git-config(1); each name
+//! read `.env` under bash, zsh, dash and ksh93 in a scratch directory (`ENV` with an interactive `sh`, `dash`, `ksh`
+//! and `bash --posix`; `HISTFILE` through `history -r`, `INPUTRC` through `bind -v`, the prompts in `bash -i`).
+
+use super::command::assignment;
+use super::scan::{find_secret_read, operand_secret};
+use super::shell::Token;
+
+/// The variables whose value names a file the shell, readline or git reads: bash's startup file for a shell that is
+/// not interactive, the POSIX shells' for one that is, the history and readline files, bash's host list, and git's
+/// configuration files.
+const FILE_VARIABLES: [&str; 8] = [
+    "BASH_ENV",
+    "ENV",
+    "HISTFILE",
+    "INPUTRC",
+    "HOSTFILE",
+    "GIT_CONFIG",
+    "GIT_CONFIG_GLOBAL",
+    "GIT_CONFIG_SYSTEM",
+];
+/// bash's variables whose value it runs, or expands with its command substitutions: before each prompt, as each
+/// prompt, and before each traced command.
+const SCRIPT_VARIABLES: [&str; 6] = ["PROMPT_COMMAND", "PS0", "PS1", "PS2", "PS3", "PS4"];
+
+/// The secret file a word reads by setting one of those variables, wherever it stands (before a command, as env's
+/// operand, after `export` or `declare -x`, alone): the word itself for a file, the read in the script a prompt or an
+/// exported function (`BASH_FUNC_name%%=() { … }`, which bash imports from its environment) runs.
+pub(super) fn assigned_read(word: &Token, depth: usize) -> Option<String> {
+    let text = word.text.as_str();
+    if let Some(body) = text
+        .strip_prefix("BASH_FUNC_")
+        .and_then(|rest| rest.split_once("%%=").map(|(_, body)| body))
+    {
+        return find_secret_read(
+            body.trim_start().strip_prefix("()").unwrap_or(body),
+            depth + 1,
+        );
+    }
+    let (name, value) = assignment(text)?;
+    if FILE_VARIABLES.contains(&name) {
+        return operand_secret(value).map(|_| text.to_string());
+    }
+    if SCRIPT_VARIABLES.contains(&name) {
+        return find_secret_read(value, depth + 1);
+    }
+    None
+}

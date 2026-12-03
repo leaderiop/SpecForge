@@ -14,10 +14,10 @@
 use std::collections::BTreeMap;
 
 use super::ansi_c;
+use super::command::{Command, resolve};
 use super::heredoc;
 use super::names::expand_operand_word;
 use super::rereaders::{Rerun, Unread, hold, reruns, too_deep};
-use super::scan::{Command, resolve};
 use super::shell::{Kind, Reading, Token, reading, tokenize, with_reading};
 
 fn is_debugger(value: &str) -> bool {

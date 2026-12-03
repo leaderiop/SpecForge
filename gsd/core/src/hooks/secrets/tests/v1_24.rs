@@ -282,10 +282,10 @@ fn a_mebibyte_of_wrappers_is_walked_in_linear_time() {
     };
     let command = padded(MAX_COMMAND_LENGTH - 1);
     let words = command.split_whitespace().count();
-    scan::RESOLVED_WORDS.with(|n| n.set(0));
+    command::RESOLVED_WORDS.with(|n| n.set(0));
     holds(vec![(command, Want::Debugger)]);
     // One `resolve` of the segment per scan (the secret read, the debugger spawn): linear in the words.
-    let resolved = scan::RESOLVED_WORDS.with(std::cell::Cell::get);
+    let resolved = command::RESOLVED_WORDS.with(std::cell::Cell::get);
     assert!(
         resolved <= 2 * words,
         "the 1 MiB scan resolved {resolved} words of {words}"

@@ -12,15 +12,14 @@
 //! Ours reads `-a -` as stdin; upstream reads any `-a` as a file (`[xargs-arg-file-stdin]`). #5825
 //! (`requestItemSecretRead`, `ghFieldOption`, `GH_VALUE_SHORT_FLAGS`, `HTTPIE_FILE_ITEM_RE`): the file a gh api `-F`
 //! field or an httpie item names after an `@` is opened and sent; the keyword before it (`skipShellKeywords`) is
-//! stepped over by `scan::resolve`, for every command.
+//! stepped over by `command::resolve`, for every command.
 
+use super::command::{Command, NON_READING, resolve};
 use super::names::{last_segment, names_secret_operand};
 use super::params;
 use super::printf;
 use super::rereaders::{SHELL_INTERPRETERS, shell_args, shell_scripts, xargs_args};
-use super::scan::{
-    Command, NON_READING, Segments, find_secret_read, operand_names_secret, operand_secret, resolve,
-};
+use super::scan::{Segments, find_secret_read, operand_names_secret, operand_secret};
 use super::shell::{Kind, Token, tokenize};
 
 /// What a segment feeds its command on stdin besides a pipe: its heredoc bodies and here-strings.
