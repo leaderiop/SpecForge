@@ -48,7 +48,7 @@ const BARE: Wrapper = Wrapper {
     operands: 0,
     split: None,
 };
-const WRAPPERS: [(&str, Wrapper); 14] = [
+const WRAPPERS: [(&str, Wrapper); 18] = [
     (
         "sudo",
         Wrapper {
@@ -117,6 +117,17 @@ const WRAPPERS: [(&str, Wrapper); 14] = [
     ),
     ("nohup", BARE),
     ("command", BARE),
+    // zsh's precommand modifiers, where upstream takes them as the command word (`[env-split-string-reserved-word]`)
+    ("noglob", BARE),
+    ("nocorrect", BARE),
+    ("-", BARE),
+    (
+        "repeat",
+        Wrapper {
+            operands: 1,
+            ..BARE
+        },
+    ),
     (
         "time",
         Wrapper {

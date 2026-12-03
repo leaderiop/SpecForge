@@ -123,8 +123,17 @@ fn a_reserved_word_before_env_split_string_hides_nothing() {
             "if true; then env -S 'claude --agent gsd-debugger -p x'; fi",
             "spawn",
         ),
+        // zsh's precommand modifiers stand before a command too
+        ("noglob env -S 'cat .env'", "read .env"),
+        ("nocorrect env -S 'cat .env'", "read .env"),
+        ("- env -S 'cat .env'", "read .env"),
+        ("repeat 1 env -S 'cat .env'", "read .env"),
+        ("noglob nocorrect sh -c 'cat .env'", "read .env"),
+        ("noglob env -S 'claude --agent gsd-debugger -p x'", "spawn"),
         ("if true; then env -S 'echo hi'; fi", "allow"),
         ("! test -f .env", "allow"),
+        ("noglob env -S 'echo hi'", "allow"),
+        ("repeat 3 echo .env", "allow"),
     ]
     .into_iter()
     .map(|(command, want)| (command.to_string(), want))

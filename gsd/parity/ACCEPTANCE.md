@@ -281,8 +281,10 @@ Not verified:
 - `[env-split-string-reserved-word]` The secret guard steps over a shell reserved word where a command starts (`!`,
   `if`, `then`, `else`, `elif`, `while`, `until`, `do`, `coproc`; `secrets/scan.rs`, `resolve`), so the command behind
   it is read like any other: `if true; then env -S 'cat .env'; fi`, `! env -S 'cat .env'` and
-  `while true; do env -S 'cat .env'; done` are denied. Upstream takes the reserved word as the command word, so the
-  wrapper walk, a shell script and the debugger-spawn check behind it are not reached, and it allows them (the
+  `while true; do env -S 'cat .env'; done` are denied. zsh's precommand modifiers (`noglob`, `nocorrect`, `-` and
+  `repeat N`) are stepped over the same way, as wrappers (`WRAPPERS`): `noglob env -S 'cat .env'` and
+  `repeat 1 env -S 'cat .env'` are denied. Upstream takes the reserved word or the modifier as the command word, so
+  the wrapper walk, a shell script and the debugger-spawn check behind it are not reached, and it allows them (the
   documented gap of its v1.24.0 header, pinned by its tests).
 - `[expansion-too-complex]` The secret guard denies a word it cannot expand exhaustively as `command-too-complex`: a
   word whose `${name:-word}` defaults expand to more than 4096 variants (256 for a script), nest past 32 levels, or
