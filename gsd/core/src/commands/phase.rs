@@ -136,6 +136,18 @@ pub(super) fn find<'a, 'p>(
     if let Some(phase) = phases.iter().find(|p| p.number == number) {
         return Ok(phase);
     }
+    Err(match holders(call, ms, &number).as_slice() {
+        [] => format!("no phase '{name}' in this milestone"),
+        many => format!(
+            "phase '{name}' is in milestone {}, but this edits milestone {}: --milestone names the milestone to edit",
+            many.join(", "),
+            ms.id
+        ),
+    })
+}
+
+/// The milestones other than `ms` that hold a phase numbered `number`.
+fn holders<'g>(call: &CommandCall<'g>, ms: &GraphNode, number: &Number) -> Vec<&'g str> {
     let mut holders: Vec<&str> = call
         .graph()
         .nodes()
@@ -146,21 +158,35 @@ pub(super) fn find<'a, 'p>(
                     .rsplit('/')
                     .next()
                     .and_then(Number::parse)
-                    .is_some_and(|n| n == number)
+                    .is_some_and(|n| n == *number)
         })
         .filter_map(|n| support::target(call.graph(), &n.id, "milestone"))
         .filter(|m| *m != ms.id)
         .collect();
     holders.sort_unstable();
     holders.dedup();
-    Err(match holders.as_slice() {
-        [] => format!("no phase '{name}' in this milestone"),
-        many => format!(
-            "phase '{name}' is in milestone {}, but this edits milestone {}: --milestone names the milestone to edit",
-            many.join(", "),
-            ms.id
-        ),
-    })
+    holders
+}
+
+/// The phase a `--depends-on` item `name` names, by its id: one of `ms`'s own, since another `--milestone` would edit
+/// another phase.
+fn dependency(
+    call: &CommandCall<'_>,
+    ms: &GraphNode,
+    phases: &[Phase<'_>],
+    name: &str,
+) -> Result<String, String> {
+    let elsewhere = Number::parse(name)
+        .filter(|n| !phases.iter().any(|p| p.number == *n))
+        .map(|n| holders(call, ms, &n))
+        .unwrap_or_default();
+    if !elsewhere.is_empty() {
+        return Err(format!(
+            "a phase may depend only on phases of its own milestone (phase '{name}' is in milestone {})",
+            elsewhere.join(", ")
+        ));
+    }
+    target(call, ms, phases, name).map(|p| p.node.id.clone())
 }
 
 /// The phase `name` names; a backlog phase is only a target of `--remove` and `--promote`.
@@ -341,7 +367,7 @@ fn edit(
     if let Some(names) = texts(call, "depends_on")? {
         let ids = names
             .iter()
-            .map(|n| target(call, ms, all, n).map(|p| p.node.id.clone()))
+            .map(|n| dependency(call, ms, all, n))
             .collect::<Result<Vec<_>, _>>()?;
         plan.set(&phase.node.id, "depends_on", json!(ids));
         set.push("depends_on");

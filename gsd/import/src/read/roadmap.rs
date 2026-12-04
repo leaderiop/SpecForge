@@ -547,8 +547,6 @@ fn plan_title(
     }
 }
 
-/// The graph paths of the phases `**Depends on**` names (`Phase 2`, `Phase 1, Phase 2`); a value that leads with
-/// `Nothing` or `None` ([`no_dependency`]) is ignored, and a phase the roadmap does not hold is reported.
 /// Whether a `**Depends on**` value says there is none: empty, or its first word is `nothing` or `none` in any case,
 /// the word ending where `\b` ends it (upstream's `/^(?:nothing|none)\b/i`, #6507), so `Nothingness` is no such word.
 fn no_dependency(value: &str) -> bool {
@@ -560,6 +558,8 @@ fn no_dependency(value: &str) -> bool {
     value.is_empty() || word.eq_ignore_ascii_case("nothing") || word.eq_ignore_ascii_case("none")
 }
 
+/// The graph paths of the phases `**Depends on**` names (`Phase 2`, `Phase 1, Phase 2`); a value that leads with
+/// `Nothing` or `None` ([`no_dependency`]) is ignored, and a phase the roadmap does not hold is reported.
 fn depends(
     value: &str,
     n: usize,

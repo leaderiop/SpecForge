@@ -17,7 +17,7 @@ fixture="$here/fixtures/vault"
 out="$here/goldens/vault"
 tools="$GSD_CORE_DIR/gsd-core/bin/gsd-tools.cjs"
 
-version=$(node -p "require('$GSD_CORE_DIR/package.json').version")
+version=$(node -p 'require(process.argv[1]).version' "$GSD_CORE_DIR/package.json")
 [ "$version" = "1.24.0" ] || { echo "record-security.sh: GSD_CORE_DIR is gsd-core $version, the tracked release is 1.24.0" >&2; exit 1; }
 [ -f "$tools" ] || { echo "record-security.sh: $tools is missing" >&2; exit 1; }
 

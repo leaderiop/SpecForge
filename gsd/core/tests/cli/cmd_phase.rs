@@ -597,6 +597,27 @@ fn a_phase_held_by_another_milestone_is_named() {
         &["--insert", "42", "--name", "x", "--milestone", "v1.1"],
     );
     refused(&run, "invalid_input", &["no phase '42' in this milestone"]);
+    // a dependency names a phase of the edited milestone: another `--milestone` would edit another phase
+    let run = gsd(
+        &p,
+        "phase",
+        &[
+            "--edit",
+            "01",
+            "--depends-on",
+            r#"["02"]"#,
+            "--milestone",
+            "v1.1",
+        ],
+    );
+    refused(
+        &run,
+        "invalid_input",
+        &[
+            "a phase may depend only on phases of its own milestone (phase '02' is in milestone v1.0)",
+        ],
+    );
+    assert!(!run.all().contains("--milestone names"), "{}", run.all());
     unchanged(&p, &before);
 }
 
