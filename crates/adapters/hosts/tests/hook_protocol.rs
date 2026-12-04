@@ -97,6 +97,25 @@ fn an_agent_id_input_has_no_session() {
     }
 }
 
+/// SubagentStart and SubagentStop name the subagent in `agent_id` but run on the parent's side: they keep the parent's
+/// session and are not marked.
+#[test]
+fn a_subagent_start_or_stop_keeps_the_parents_session() {
+    for host in [Host::ClaudeCode, Host::Codex] {
+        let adapter = renderer(host).unwrap();
+        for name in ["SubagentStart", "SubagentStop"] {
+            let stdin = serde_json::json!({"hook_event_name": name, "session_id": "s1", "agent_id": "a1",
+                                           "agent_type": "general-purpose"});
+            let event = adapter
+                .read_event(&serde_json::to_vec(&stdin).unwrap())
+                .unwrap();
+            let event = serde_json::to_value(event).unwrap();
+            assert_eq!(event["session"], "s1", "{} {name}", host.as_str());
+            assert_eq!(event.get("subagent"), None, "{} {name}", host.as_str());
+        }
+    }
+}
+
 #[test]
 fn codex_reads_and_answers_its_hook_protocol() {
     check(Host::Codex);

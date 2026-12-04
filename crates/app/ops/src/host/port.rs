@@ -268,7 +268,7 @@ pub struct HostHookEvent {
     pub cwd: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub session: Option<String>,
-    /// An input a host marks as a subagent's: it reads no session and writes no state.
+    /// An input a host marks as a subagent's: it neither reads nor writes a session's state; its project state stands.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub subagent: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]

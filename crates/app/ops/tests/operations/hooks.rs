@@ -109,10 +109,12 @@ fn secret_guard() -> ContributionsBuilder {
     c
 }
 
-/// `[guard-always-fail-closed]`: a secret guard that traps denies the shell call it was judging; no setting of the
-/// project can turn it off or open.
+/// The kernel's half of `[guard-always-fail-closed]`: a hook declared `on_failure: deny`, as `@gsd/core` declares its
+/// secret guard (`secret_guard` copies that declaration; `gsd/core/tests/hooks.rs`
+/// `the_secret_guard_fails_closed_with_no_switch` pins the real one and that no setting gates it), that traps denies
+/// the shell call it was judging, with the trap named.
 #[specforge_test(requirement = "FEATURE-013")]
-fn a_trapped_secret_read_guard_denies() {
+fn a_deny_policy_hook_that_traps_denies_the_call_it_judged() {
     fn none(_: &str, _: &[u8]) -> Option<Result<Vec<u8>, String>> {
         None
     }
@@ -516,17 +518,21 @@ fn the_human_guard_denies_a_line_it_cannot_read() {
     assert!(run.answer["decision"].is_null(), "{run:?}");
 }
 
-/// D-22: a subagent's event (the adapter withheld its session) has the state patch its hook answers dropped, with no
-/// refusal notice; the same patch on the parent's event is applied.
+/// D-22: a subagent's event neither reads nor writes the parent's session (upstream #6360): the session half of the
+/// state patch its hook answers is dropped, with no refusal notice, and its project half is applied. The event here
+/// carries the parent's session beside the mark, as an adapter that marks a subagent without withholding it would, so
+/// each assertion fails without the rule it pins: the hook is told no session, `sessions/s1` is not written, no notice
+/// says a session patch was refused, and once the parent's event has written its session, the subagent's hook does not
+/// read that state. The same patch on the parent's event writes both halves.
 #[specforge_test(requirement = "FEATURE-013")]
-fn a_subagent_events_state_patch_is_dropped_without_a_notice() {
+fn a_subagent_events_session_patch_is_dropped_and_its_project_patch_applied() {
     let hosted = hosted(
         hosts_project(json!({}), json!({})),
         GsdHosts::new().answering(
             CORE,
             "hook__context_monitor",
             WasmCallResult::Ok(
-                json!({"state": {"session": {"monitor": 1}}})
+                json!({"state": {"session": {"monitor": 1}, "project": {"edits": 1}}})
                     .to_string()
                     .into_bytes(),
             ),
@@ -536,12 +542,16 @@ fn a_subagent_events_state_patch_is_dropped_without_a_notice() {
     let sub = run_hook(
         &hosted,
         "context_monitor",
-        &json!({"event": "post_tool", "host": "claude-code", "subagent": true, "tool": read}),
+        &json!({"event": "post_tool", "host": "claude-code", "session": "s1", "subagent": true, "tool": read}),
     );
     assert_eq!(sub.exports, ["@t/core hook__context_monitor"], "{sub:?}");
     assert!(sub.answer["notice"].is_null(), "{sub:?}");
-    assert!(sub.changed.is_empty(), "{sub:?}");
+    assert!(
+        hosted.input("hook__context_monitor")["session"].is_null(),
+        "the subagent's hook is told the parent's session"
+    );
     assert!(state_of(&hosted, CORE, "sessions/s1").is_none());
+    assert_eq!(state_of(&hosted, CORE, "project").unwrap()["edits"], 1);
     let parent = run_hook(
         &hosted,
         "context_monitor",
@@ -551,5 +561,17 @@ fn a_subagent_events_state_patch_is_dropped_without_a_notice() {
     assert_eq!(
         state_of(&hosted, CORE, "sessions/s1").unwrap()["monitor"],
         1
+    );
+    // the parent's session now holds state: a subagent's hook reads the project's, not the session's
+    run_hook(
+        &hosted,
+        "context_monitor",
+        &json!({"event": "post_tool", "host": "claude-code", "session": "s1", "subagent": true, "tool": read}),
+    );
+    let state = &hosted.input("hook__context_monitor")["state"];
+    assert_eq!(state["project"]["edits"], 1, "{state}");
+    assert!(
+        state["session"].is_null(),
+        "the subagent's hook reads the parent's session state: {state}"
     );
 }

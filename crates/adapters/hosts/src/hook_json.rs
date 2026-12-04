@@ -44,7 +44,10 @@ pub fn read(
         input: v.get("tool_input").cloned().unwrap_or(Value::Null),
     });
     // A subagent's input carries the parent's `session_id`: withheld, so it neither reads nor writes that session.
-    let agent = text("agent_id").filter(|a| !a.is_empty());
+    // SubagentStart and SubagentStop name the subagent in `agent_id` but run on the parent's side: they keep it.
+    let agent = text("agent_id")
+        .filter(|a| !a.is_empty())
+        .filter(|_| !matches!(event, HookEvent::SubagentStart | HookEvent::SubagentStop));
     Ok(HostHookEvent {
         event,
         host: label.into(),

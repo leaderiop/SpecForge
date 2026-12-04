@@ -117,6 +117,8 @@ pub fn run(
         None => (None, None),
     };
     let tool = event.tool.as_ref();
+    // a subagent's input carries the parent's session: it neither reads nor writes it (upstream #6360)
+    let session = event.session.as_deref().filter(|_| !event.subagent);
     let at = crate::extension::command::instant();
     let input = HookInput::<RawGraph> {
         event: declared.event,
@@ -124,7 +126,7 @@ pub fn run(
         cwd: cwd.display().to_string(),
         today: crate::extension::command::today_of(at),
         now: crate::extension::command::now_of(at),
-        session: event.session.clone(),
+        session: session.map(str::to_string),
         tool: tool.map(|t| HookTool {
             class: t.class.clone(),
             name: t.name.clone(),
@@ -167,7 +169,7 @@ pub fn run(
         } else {
             Default::default()
         },
-        state: served.state(event.session.as_deref()),
+        state: served.state(session),
     };
     let called = view.runtime().map(|runtime| {
         ExtensionCalls::new(runtime.as_ref()).run_hook(
@@ -219,11 +221,16 @@ pub fn run(
             format!("hook {route}: no git input, git cannot be asked: {why}"),
         );
     }
-    // After the plan: a patch the cap refuses is a notice, the answer stands. A subagent's patch is dropped: it
-    // would write the parent's session (upstream #6360).
-    if let Some(patch) = patch.filter(|_| !event.subagent)
-        && let Err(refusal) =
-            crate::host::state::apply(view, extension, event.session.as_deref(), &patch)
+    // After the plan: a patch the cap refuses is a notice, the answer stands. A subagent's session half is dropped,
+    // so no notice says it was refused: it would write the parent's session (upstream #6360); its project half stands.
+    let patch = patch.map(|mut patch| {
+        if event.subagent {
+            patch.session = None;
+        }
+        patch
+    });
+    if let Some(patch) = patch
+        && let Err(refusal) = crate::host::state::apply(view, extension, session, &patch)
     {
         noted(&mut outcome, format!("hook {route}: {}", refusal.message));
     }
