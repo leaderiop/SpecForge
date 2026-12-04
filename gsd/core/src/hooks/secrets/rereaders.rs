@@ -11,6 +11,7 @@
 use std::cell::Cell;
 
 use super::command::Command;
+use super::programs;
 use super::shell::Token;
 
 /// How many nested scripts the scans read one inside another, how many commands started one by another, and how many
@@ -21,8 +22,8 @@ pub(super) const MAX_NESTING_DEPTH: usize = 3;
 
 /// What of a command a scan could not read: past a limit, the scripts or started commands nested in it, or its
 /// `env -S` strings; a `$'…'` word with no value to check, one that never closes or does not decode (gsd-core
-/// v1.24.0 #5255, `ansi-c-unterminated` and `ansi-c-undecodable`); or a `claude` operand whose brace list expands past
-/// what the spawn check reads (#6439).
+/// v1.24.0 #5255, `ansi-c-unterminated` and `ansi-c-undecodable`); a `claude` operand whose brace list expands past
+/// what the spawn check reads (#6439); or a program that runs a command or reads a file it computes (`programs`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Unread {
     Scripts,
@@ -30,6 +31,7 @@ pub(super) enum Unread {
     Unterminated,
     Undecodable,
     Braces,
+    Program,
 }
 
 thread_local! {
@@ -245,6 +247,10 @@ pub(super) fn reruns<'a>(cmd: &Command<'a>, launches: usize) -> Vec<Rerun<'a>> {
                 .into_iter()
                 .collect(),
             "find" | "find.exe" => find_actions(ops),
+            // the commands a sed script or an awk program runs (`programs`)
+            "sed" | "gsed" | "awk" | "gawk" | "mawk" | "nawk" => programs::program(base, ops)
+                .map(|p| p.effects.runs.into_iter().map(Rerun::Script).collect())
+                .unwrap_or_default(),
             // a `-` after env's `--`: macOS env runs a program `-`, GNU env reads it as `-i` and runs what follows
             "-" => vec![Rerun::Command(ops.clone())],
             "watch" => watch(ops).into_iter().collect(),

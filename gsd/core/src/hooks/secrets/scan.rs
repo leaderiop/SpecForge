@@ -13,8 +13,10 @@ use super::command::{Command, NON_READING, resolve};
 use super::feeds::{self, Input};
 use super::git::{name_only, scan_git_config};
 use super::heredoc;
+use super::inline;
 use super::names::{expand_operand_word, names_secret_operand};
 use super::params::{self, find_secret_read_with_defaults};
+use super::programs;
 use super::rereaders::{Rerun, Unread, hold, reruns, too_deep};
 use super::shell::{Kind, Reading, Token, reading, stopped, tokenize, with_reading};
 use super::startup;
@@ -357,11 +359,20 @@ fn judge_command(
     if let Some(hit) = feeds::request_item(cmd) {
         return Some(hit);
     }
+    // a file a sed script or an awk program reads (`programs`)
+    if let Some(read) = programs::program(base, operands).and_then(|p| {
+        p.effects
+            .reads
+            .into_iter()
+            .find(|r| names_secret_operand(r))
+    }) {
+        return Some(read);
+    }
     if NON_READING.contains(&base) {
         return None;
     }
     let exempt = name_only(base, operands);
-    operands.iter().enumerate().find_map(|(k, o)| {
+    let operand = operands.iter().enumerate().find_map(|(k, o)| {
         // a name's first expansion is the name; any word its braces add after it is an operand (`grep {x,.env} f`)
         let name = exempt.contains(&k);
         (!name)
@@ -373,6 +384,17 @@ fn judge_command(
                     .skip(usize::from(name))
                     .find_map(|w| operand_secret(w))
             })
+    });
+    // a file an interpreter's inline or piped program names (`inline`), after the operand upstream reads whole
+    operand.or_else(|| {
+        let words = operands.iter().map(|o| o.text.clone());
+        inline::is_interpreter(base)
+            .then(|| {
+                words
+                    .chain(feeds::input_texts(input, s, segs))
+                    .find_map(|text| inline::named_read(&text))
+            })
+            .flatten()
     })
 }
 

@@ -313,14 +313,28 @@ Not verified:
   .{e,}nv`, `{cat,.env}`, `cat < {.env,}` and `grep -if{.env,x} pat f` (`-f .env`) read `.env`. Upstream expands
   braces only for the `claude --agent` scan (#6439), so it allows them. A word past 64 expansions or 256 letter ranges,
   or a command whose expansions pass 4 MiB, is denied as `brace-list-too-complex`.
-- `[program-operands]` The secret guard reads a pattern, script or program that opens no file as a name, as it reads a
-  search pattern (#5884): an `-e`/`--regexp` value of grep and rg, `git grep`'s pattern, a sed script whose commands
-  only edit the text (`s`, `y`, `p`, `d`, branches and the like, under GNU's and BSD's reading of `-i`), and an awk
-  program with no `getline`, `system`, pipe, `ARGV`, `ARGC` or `@` directive (`secrets/git.rs`,
-  `secrets/programs.rs`). So `grep -e '\.env' f`, `git grep '\.env'`, `awk '/\.env/' f` and
-  `sed -i '' 's/\.env/.env.local/' f` are allowed; upstream judges each such word as a path and denies them. Run on a
-  scratch directory holding a fake `.env`, none of them reads it. A script or program that can open a file
-  (`sed '1r ./.env'`, an awk `getline`), a `-f` script file and every file operand stay judged as before.
+- `[program-operands]` The secret guard reads a pattern, script or program as a name, as it reads a search pattern
+  (#5884), and judges what a script or program does: an `-e`/`--regexp` value of grep and rg, `git grep`'s pattern, a
+  sed script and an awk program (`secrets/git.rs`, `secrets/programs.rs`). A sed script is read as GNU sed and BSD sed
+  read it, under each reading of their options (`secrets/programs/sed.rs`): a file its `r` or `R` names is a read, a
+  command its `e` names goes through the shell reader, and `e` with no command and the `s///e` flag, which run the
+  text sed reads, are denied as `program-too-complex`; `w` and `W` write and read nothing. An awk program is read at
+  its I/O positions, as gawk, mawk and the one true awk lex it (`secrets/programs/awk.rs`): a string in `getline <`,
+  an `ARGV[i] =` or gawk's `@include` is a read, one in a pipe or `system()` goes through the shell reader (and so does
+  what a statement prints into a pipe), and any other expression there, a function that may fill `ARGV`, and a gawk
+  extension (`-l`, `@load`) are denied as `program-too-complex`. So `grep -e '\.env' f`, `git grep '\.env'`,
+  `awk '/\.env/' f`, `awk 'BEGIN{getline<"x"}/.env/' f`, `sed -i '' 's/\.env/.env.local/' f` and
+  `sed -n 'w o/.env' f` are allowed; upstream judges each such word as a path and denies them. Run on a scratch
+  directory holding a fake `.env`, none of them reads it. Upstream allows `sed '1r .env' f`,
+  `sed -e '1i\' -e 'r .env' f`, `awk 'BEGIN{getline l<".env"; print l}'`, `awk 'BEGIN{system("cat .env")}'` and
+  `awk 'BEGIN{ARGV[1]=".env";ARGC=2}{print}'`, which print it under BSD sed and the one true awk, and GNU's
+  `sed '1e cat .env' f`; the guard denies them. A script or program no reading accepts is denied as
+  `program-too-complex` too; a `-f` script file and every file operand stay judged as before. An interpreter's inline
+  or piped program (`python -c`, `node -e`/`-p`, `perl -e`, `ruby -e`, `php -r`, `deno eval`, `bun -e`) is read as
+  the pieces between its quotes, brackets and operators, with the escapes of the languages' plain strings decoded
+  (`secrets/inline.rs`): a piece that names a secret is a read. Upstream judges the program as one path and allows
+  `python3 -c "print(open('.env').read())"`, which prints it; the guard denies it, and `python3 -c "print('.env')"`
+  too, which reads nothing. A name the program builds as it runs (`'.' + 'env'`) is read by neither.
 - `[zsh-arithmetic-in-span]` Under zsh's reading the secret guard takes `$[ … ]`, and a `$(( … ))` holding a quote, as
   arithmetic inside a `$( )` span's body too (`secrets/spans.rs`, `paren_close`; `secrets/zsh_math.rs`), as zsh 5.9
   lexes it: `true || echo $( echo $[ ' ] ); cat .env; ' ]'` and `true || echo $( echo $(( ' )) ); cat .env; ' ))'`

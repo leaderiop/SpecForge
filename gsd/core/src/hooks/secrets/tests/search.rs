@@ -87,9 +87,9 @@ fn a_backslash_splits_a_path_unless_the_word_is_a_regex() {
     }
 }
 
-/// An `-e`/`--regexp` pattern, `git grep`'s pattern, a sed script and an awk program are names when they open no file
-/// (`[program-operands]`): `sed 's/\.env/x/' f` reads `f` only. A script that can open one (`sed r`, `R`, `e`, the
-/// `e` flag; awk's `getline`, `system`, a pipe, `ARGV`), a `-f` script file and every file operand stay reads.
+/// An `-e`/`--regexp` pattern, `git grep`'s pattern, a sed script and an awk program are names (`[program-operands]`):
+/// `sed 's/\.env/x/' f` reads `f` only. What a sed script or an awk program reads or runs is judged (`programs`, its
+/// own tests); a script no sed accepts, a `-f` script file and every file operand stay reads.
 #[test]
 fn a_pattern_script_or_program_that_opens_no_file_is_a_name() {
     let allowed = [
@@ -133,7 +133,6 @@ fn a_pattern_script_or_program_that_opens_no_file_is_a_name() {
         "awk -f .env README.md",
         "awk '/x/' .env",
         "awk 1 .env",
-        r#"awk 'BEGIN{getline<"x"}/.env/' README.md"#,
         "awk '/x/' -v y=1 .env",
         "sed -f .env README.md",
         "sed --file=.env README.md",

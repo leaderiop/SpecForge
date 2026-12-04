@@ -21,6 +21,7 @@ mod expansion;
 mod feeds;
 mod limits;
 mod nesting;
+mod programs;
 mod readings;
 mod replays;
 mod rereaders;

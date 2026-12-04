@@ -210,10 +210,8 @@ pub(super) fn name_only(base: &str, operands: &[&Token]) -> Vec<usize> {
         search_operands(spec, operands)
     } else if base == "xargs" {
         xargs_search_operands(operands)
-    } else if base == "sed" || base == "gsed" {
-        programs::sed_operands(operands)
-    } else if matches!(base, "awk" | "gawk" | "mawk" | "nawk") {
-        programs::awk_operands(operands)
+    } else if let Some(program) = programs::program(base, operands) {
+        program.names
     } else if base == "cp" || base == "mv" {
         let mut positional = Vec::new();
         let mut end_of_options = false;

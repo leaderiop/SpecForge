@@ -22,6 +22,7 @@ mod feeds;
 mod git;
 mod group;
 mod heredoc;
+mod inline;
 mod names;
 mod param_reader;
 mod params;
@@ -110,6 +111,14 @@ fn deny(code: &str, tool: &str, target: &str) -> HookOutput {
             names::MAX_GLOB_ALTERNATIVES,
             names::MAX_EXPANDED_BYTES
         ),
+        // upstream reads no program (`[program-operands]`)
+        "program-too-complex" => "Secret read guard (gsd.secret_read_guard): this Bash command runs a program \
+             that runs a command or reads a file whose text or name it computes as it runs (sed's e command with \
+             no command, or the s///e flag, which run the text sed reads; an awk getline <, pipe, system() or \
+             ARGV assignment given a variable or a concatenation; a gawk extension), and is denied rather than \
+             read, because that command or file cannot be checked for secret-file reads. Spell the command or the \
+             file name as one literal string in the program."
+            .into(),
         "glob-too-complex" => format!(
             "Secret read guard (gsd.secret_read_guard): the Grep glob '{target}' expands to more than 64 \
              alternatives and cannot be checked for secret-file matches. Use a narrower glob."
@@ -229,6 +238,7 @@ pub(super) fn secret_read_guard(f: &Facts) -> HookOutput {
                 Some(Unread::Unterminated) => return deny("ansi-c-unterminated", tool, ""),
                 Some(Unread::Undecodable) => return deny("ansi-c-undecodable", tool, ""),
                 Some(Unread::Braces) => return deny("brace-list-too-complex", tool, ""),
+                Some(Unread::Program) => return deny("program-too-complex", tool, ""),
                 None => {}
             }
         }
