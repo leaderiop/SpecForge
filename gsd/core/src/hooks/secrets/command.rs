@@ -7,167 +7,15 @@
 //! sudo's exact no-value long options (`flags`) win over a prefix match, so `--login` is never `--login-class`.
 //! gsd-core v1.24.0 #5514: the words of an `env -S`/`--split-string` string stand where the option stood
 //! (`env_split`), and a shell reserved word before the command (`then`, `!`, `do`) hides nothing, where upstream takes
-//! it as the command word (`[env-split-string-reserved-word]`). What stays open, as upstream says: a wrapper, or a
-//! wrapper option taking a separate value, the table does not list.
+//! it as the command word (`[env-split-string-reserved-word]`). The table is `wrappers`, swept wider than upstream's;
+//! what stays open, as upstream says: a wrapper, or a wrapper option taking a separate value, the table does not list.
 
 use super::env_split;
 use super::names::last_segment;
 use super::rereaders::{MAX_NESTING_DEPTH, Unread, hold};
 use super::shell::Token;
+use super::wrappers::{WRAPPERS, Wrapper, ZSH_MODIFIERS};
 
-/// What `resolve` steps over after a wrapper: `short` letters and `long` options that take a separate value word,
-/// leading `VAR=value` words (`assigns`) and positional `operands` (timeout's DURATION). `flags` are the long options
-/// that take no value, matched exactly before any prefix of `long` (getopt_long prefers an exact match). `split` is
-/// the option whose value env splits into the words it runs (`-S`, `--split-string`). From the man pages; a wrong
-/// entry fails open (the option's value becomes the command word).
-struct Wrapper {
-    short: &'static str,
-    long: &'static [&'static str],
-    flags: &'static [&'static str],
-    assigns: bool,
-    operands: usize,
-    split: Option<(char, &'static str)>,
-}
-
-const BARE: Wrapper = Wrapper {
-    short: "",
-    long: &[],
-    flags: &[],
-    assigns: false,
-    operands: 0,
-    split: None,
-};
-/// The `WRAPPERS` that are zsh's own precommand modifiers and `repeat`, read as such only where the shell reads a
-/// command.
-const ZSH_MODIFIERS: [&str; 4] = ["noglob", "nocorrect", "-", "repeat"];
-
-const WRAPPERS: [(&str, Wrapper); 18] = [
-    (
-        "sudo",
-        Wrapper {
-            short: "aCcDghpRrTtUu",
-            long: &[
-                "--auth-type",
-                "--close-from",
-                "--login-class",
-                "--chdir",
-                "--group",
-                "--host",
-                "--prompt",
-                "--chroot",
-                "--role",
-                "--command-timeout",
-                "--type",
-                "--other-user",
-                "--user",
-            ],
-            flags: &[
-                "--askpass",
-                "--background",
-                "--bell",
-                "--edit",
-                "--help",
-                "--list",
-                "--login",
-                "--non-interactive",
-                "--preserve-env",
-                "--preserve-groups",
-                "--remove-timestamp",
-                "--reset-timestamp",
-                "--set-home",
-                "--shell",
-                "--stdin",
-                "--validate",
-                "--version",
-            ],
-            ..BARE
-        },
-    ),
-    (
-        "doas",
-        Wrapper {
-            short: "aCu",
-            ..BARE
-        },
-    ),
-    (
-        "env",
-        Wrapper {
-            short: "uCSaP",
-            long: &["--unset", "--chdir", "--split-string", "--argv0"],
-            assigns: true,
-            split: Some(('S', "--split-string")),
-            ..BARE
-        },
-    ),
-    (
-        "nice",
-        Wrapper {
-            short: "n",
-            long: &["--adjustment"],
-            ..BARE
-        },
-    ),
-    ("nohup", BARE),
-    ("command", BARE),
-    // zsh's precommand modifiers, where upstream takes them as the command word (`[env-split-string-reserved-word]`)
-    ("noglob", BARE),
-    ("nocorrect", BARE),
-    ("-", BARE),
-    (
-        "repeat",
-        Wrapper {
-            operands: 1,
-            ..BARE
-        },
-    ),
-    (
-        "time",
-        Wrapper {
-            short: "fo",
-            long: &["--format", "--output"],
-            ..BARE
-        },
-    ),
-    (
-        "timeout",
-        Wrapper {
-            short: "sk",
-            long: &["--signal", "--kill-after"],
-            operands: 1,
-            ..BARE
-        },
-    ),
-    (
-        "stdbuf",
-        Wrapper {
-            short: "ioe",
-            long: &["--input", "--output", "--error"],
-            ..BARE
-        },
-    ),
-    ("setsid", BARE),
-    // `busybox sh -c`, `chroot NEWROOT cmd` and `flock FILE cmd` run the command that follows (#6114)
-    ("busybox", BARE),
-    (
-        "chroot",
-        Wrapper {
-            long: &["--userspec", "--groups"],
-            operands: 1,
-            ..BARE
-        },
-    ),
-    (
-        "flock",
-        Wrapper {
-            short: "wE",
-            long: &["--timeout", "--wait", "--conflict-exit-code"],
-            operands: 1,
-            ..BARE
-        },
-    ),
-    ("exec", Wrapper { short: "a", ..BARE }),
-];
 pub(super) const NON_READING: [&str; 16] = [
     "test", "[", "[[", "ls", "stat", "touch", "rm", "chmod", "chown", "mkdir", "basename",
     "dirname", "realpath", "file", "echo", "printf",
@@ -209,8 +57,11 @@ pub(super) struct Command<'a> {
     pub assigns: Vec<&'a Token>,
 }
 
-/// How many words the wrapper option `word` occupies: 2 when it takes a separate value word, else 1.
+/// How many words the wrapper option `word` occupies: 1 and the value words it takes.
 fn option_width(word: &str, w: &Wrapper) -> usize {
+    if let Some((_, n)) = w.words.iter().find(|(o, _)| *o == word) {
+        return 1 + n;
+    }
     if word.starts_with("--") {
         // getopt_long takes an exact match over a longer option it prefixes (`sudo --login` is not
         // `--login-class`), else any unambiguous prefix (`--adj 5`).
@@ -264,13 +115,18 @@ fn at<'t>(words: &[&'t Token], split: &'t [Token], a: At) -> &'t Token {
 /// Pops a wrapper's own options, assignments and operands (`-n 5`, `-i A=1`, `--`) off `pending`, the words still to
 /// read with the next one last. A split option's string is split under the reading in force (`env_split`) and its
 /// words pushed where it stood, so env goes on reading options among them; the unsplit reading skips it as a value.
+/// Returns what it saw: whether any option, and whether one that starts a shell (`Wrapper::shell`).
 fn skip_wrapper_args(
     pending: &mut Vec<At>,
     assigns: &mut Vec<At>,
     words: &[&Token],
     split: &mut Vec<Token>,
     w: &Wrapper,
-) {
+) -> Seen {
+    let mut seen = Seen::default();
+    for _ in 0..w.leading {
+        pending.pop();
+    }
     let (mut options_ended, mut assigned) = (false, false);
     while let Some(&top) = pending.last() {
         let word = at(words, split, top);
@@ -286,6 +142,8 @@ fn skip_wrapper_args(
             pending.pop();
         } else if !options_ended && text.len() > 1 && text.starts_with('-') {
             let width = option_width(text, w);
+            seen.option = true;
+            seen.shell |= starts_shell(text, w);
             let string = split_value(text, w).map(|v| v.map(str::to_string));
             let (seg, level) = (word.seg, word.split);
             pending.pop();
@@ -301,17 +159,24 @@ fn skip_wrapper_args(
                         push_split(pending, split, &value, seg, level, d);
                     }
                 }
-                _ if width == 2 => {
-                    pending.pop();
+                _ => {
+                    for _ in 1..width {
+                        pending.pop();
+                    }
                 }
-                _ => {}
             }
         } else {
             break;
         }
     }
     for _ in 0..w.operands {
-        pending.pop();
+        let numeric = |a: &At| {
+            let t = &at(words, split, *a).text;
+            !t.is_empty() && t.bytes().all(|b| b.is_ascii_digit())
+        };
+        if !w.numeric || pending.last().is_some_and(numeric) {
+            pending.pop();
+        }
     }
     // `timeout 5 -- cmd`: some getopt builds still accept `--` after DURATION.
     if w.operands > 0
@@ -321,6 +186,22 @@ fn skip_wrapper_args(
     {
         pending.pop();
     }
+    seen
+}
+
+/// What a wrapper's options said (`skip_wrapper_args`).
+#[derive(Default)]
+struct Seen {
+    option: bool,
+    shell: bool,
+}
+
+/// Whether the wrapper option `word` makes it start a shell when no command follows: a listed word, or a short
+/// option's letter in a cluster (`sudo -is`).
+fn starts_shell(word: &str, w: &Wrapper) -> bool {
+    w.shell.iter().any(|o| {
+        *o == word || o.len() == 2 && !word.starts_with("--") && word[1..].contains(&o[1..])
+    })
 }
 
 /// Pushes the words env splits `value` into onto `pending`, the first last, each one string deeper than `level`. A
@@ -380,14 +261,23 @@ pub(super) fn resolve<'a>(words: &[&'a Token], split: &'a mut Vec<Token>) -> Opt
             break;
         }
         program |= !modifier;
-        pending.pop();
-        skip_wrapper_args(&mut pending, &mut assigns, words, split, w);
-        // `flock FILE -c CMD` runs `$SHELL -c CMD` (util-linux): the shell stands before the `-c`
-        if let Some(&top) = pending.last()
-            && base == "flock"
-            && matches!(at(words, split, top).text.as_str(), "-c" | "--command")
-        {
-            let (seg, level) = (at(words, split, top).seg, at(words, split, top).split);
+        let wrapper = pending.pop()?;
+        let (seg, level) = (
+            at(words, split, wrapper).seg,
+            at(words, split, wrapper).split,
+        );
+        let seen = skip_wrapper_args(&mut pending, &mut assigns, words, split, w);
+        // `runcon CONTEXT cmd`: with no option, the first word is the context
+        if base == "runcon" && !seen.option {
+            pending.pop();
+        }
+        // `flock FILE -c CMD` runs `$SHELL -c CMD` (util-linux): the shell stands before the `-c`; `sudo -s`,
+        // `doas -s` and `fakeroot` with no command start a shell that reads its input
+        let flock_script = pending.last().is_some_and(|&top| {
+            base == "flock" && matches!(at(words, split, top).text.as_str(), "-c" | "--command")
+        });
+        let shell = pending.is_empty() && (seen.shell || w.shell.contains(&"*"));
+        if flock_script || shell {
             split.push(Token::split_word("sh".into(), seg, level));
             pending.push(At::Split(split.len() - 1));
         }

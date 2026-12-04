@@ -12,6 +12,7 @@ use std::cell::Cell;
 
 use super::command::Command;
 use super::programs;
+use super::runners;
 use super::shell::Token;
 
 /// How many nested scripts the scans read one inside another, how many commands started one by another, and how many
@@ -69,9 +70,9 @@ pub(super) fn held<T>(f: impl FnOnce() -> T) -> (T, Option<Unread>) {
 }
 
 /// The shells that run a script from `-c`, a file operand or their input (a heredoc, a here-string, a pipe). `su`
-/// is here for `su [user] -c 'cmd'`.
-pub(super) const SHELL_INTERPRETERS: [&str; 10] = [
-    "bash", "sh", "zsh", "dash", "ksh", "su", "ash", "fish", "csh", "tcsh",
+/// and `runuser` are here for `su [user] -c 'cmd'`.
+pub(super) const SHELL_INTERPRETERS: [&str; 11] = [
+    "bash", "sh", "zsh", "dash", "ksh", "su", "runuser", "ash", "fish", "csh", "tcsh",
 ];
 /// xargs's option letters that take a value, the rest of the word or else the next word: GNU's and BSD's (`-J`, `-R`,
 /// `-S` are BSD's, `-a`, `-d` GNU's).
@@ -238,6 +239,8 @@ pub(super) fn reruns<'a>(cmd: &Command<'a>, launches: usize) -> Vec<Rerun<'a>> {
         if !shell_args(ops).command {
             runs.push(Rerun::ShellInput(ops.clone()));
         }
+        // `runuser -u USER cmd` runs words (`runners`)
+        runs.extend(runners::reruns(base, ops));
         runs
     } else {
         match base {
@@ -254,7 +257,7 @@ pub(super) fn reruns<'a>(cmd: &Command<'a>, launches: usize) -> Vec<Rerun<'a>> {
             // a `-` after env's `--`: macOS env runs a program `-`, GNU env reads it as `-i` and runs what follows
             "-" => vec![Rerun::Command(ops.clone())],
             "watch" => watch(ops).into_iter().collect(),
-            _ => Vec::new(),
+            _ => runners::reruns(base, ops),
         }
     };
     if launches >= MAX_NESTING_DEPTH {

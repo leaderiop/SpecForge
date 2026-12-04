@@ -30,12 +30,14 @@ mod params;
 mod printf;
 mod programs;
 mod rereaders;
+mod runners;
 mod scan;
 mod shell;
 mod spans;
 mod startup;
 #[cfg(test)]
 mod tests;
+mod wrappers;
 mod zsh_math;
 
 use specforge_extension_sdk::prelude::*;

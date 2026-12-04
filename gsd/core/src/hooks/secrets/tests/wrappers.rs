@@ -74,3 +74,162 @@ fn a_sudo_or_doas_option_value_does_not_hide_the_command() {
         .collect();
     assert!(differ.is_empty(), "{}", differ.join("\n"));
 }
+
+fn holds(rows: &[(&str, &str)]) {
+    let differ: Vec<String> = rows
+        .iter()
+        .filter_map(|&(command, want)| {
+            let got = said(command);
+            (got != want).then(|| format!("{command:?}: {got}, want {want}"))
+        })
+        .collect();
+    assert!(
+        differ.is_empty(),
+        "{} of {}: {differ:#?}",
+        differ.len(),
+        rows.len()
+    );
+}
+
+/// Each wrapper of coreutils, util-linux, the BSD and macOS base systems and the common tools runs the command after
+/// its own options and their values; one whose command is a shell string or a shell's input runs that (`script -c`,
+/// `runuser … -c`, `sg`, `newgrp`, `sudo -s`, `tmux`). The command is read, and the debugger it starts is a spawn.
+#[test]
+fn every_wrapper_runs_the_command_after_its_options() {
+    let read = [
+        "script -q /dev/null sh -c 'cat .env'",
+        "script -q -t 0 /dev/null sh -c 'cat .env'",
+        "script -qF /dev/null sh -c 'cat .env'",
+        "script -c 'cat .env' log",
+        "script -qc 'cat .env' log",
+        "script --command 'cat .env' log",
+        "script --com='cat .env' log",
+        "script log -c 'cat .env'",
+        "script -t -c 'cat .env' log",
+        "script -q /dev/null <<< 'cat .env'",
+        "echo 'cat .env' | script -q log",
+        "caffeinate -i sh -c 'cat .env'",
+        "caffeinate -t 5 sh -c 'cat .env'",
+        "caffeinate -w 1 sh -c 'cat .env'",
+        "sandbox-exec -n no-network sh -c 'cat .env'",
+        "sandbox-exec -p '(version 1)' -D a=b sh -c 'cat .env'",
+        "arch -arm64 sh -c 'cat .env'",
+        "arch -arm64e sh -c 'cat .env'",
+        "arch -arch arm64 sh -c 'cat .env'",
+        "arch -d X -e A=1 sh -c 'cat .env'",
+        "taskpolicy -c utility sh -c 'cat .env'",
+        "taskpolicy -b sh -c 'cat .env'",
+        "xcrun sh -c 'cat .env'",
+        "xcrun -sdk macosx sh -c 'cat .env'",
+        "xcrun --sdk macosx -r sh -c 'cat .env'",
+        "dtruss -t open sh -c 'cat .env'",
+        "lockf l sh -c 'cat .env'",
+        "lockf -t 5 l sh -c 'cat .env'",
+        "ktrace -f t sh -c 'cat .env'",
+        "cpuset -l 0 sh -c 'cat .env'",
+        "rtprio 5 sh -c 'cat .env'",
+        "idprio 5 sh -c 'cat .env'",
+        "daemon -o out sh -c 'cat .env'",
+        "ssh-agent sh -c 'cat .env'",
+        "ssh-agent -t 5 sh -c 'cat .env'",
+        "dbus-run-session -- sh -c 'cat .env'",
+        "dbus-run-session --config-file f sh -c 'cat .env'",
+        "systemd-run --user --pty sh -c 'cat .env'",
+        "systemd-run -p A=b --unit x -t sh -c 'cat .env'",
+        "unbuffer -p sh -c 'cat .env'",
+        "ionice -c 3 sh -c 'cat .env'",
+        "ionice -c3 -n 7 sh -c 'cat .env'",
+        "ionice --class 2 sh -c 'cat .env'",
+        "chrt -f 10 sh -c 'cat .env'",
+        "chrt --other sh -c 'cat .env'",
+        "chrt -T 100 -d 0 sh -c 'cat .env'",
+        "taskset 0x3 sh -c 'cat .env'",
+        "taskset -c 0,1 sh -c 'cat .env'",
+        "uclampset -m 0 sh -c 'cat .env'",
+        "setarch x86_64 -R sh -c 'cat .env'",
+        "linux32 sh -c 'cat .env'",
+        "setpriv --reuid 1000 --init-groups sh -c 'cat .env'",
+        "unshare --setuid 0 -r sh -c 'cat .env'",
+        "unshare -w /tmp sh -c 'cat .env'",
+        "nsenter -t 1 -m sh -c 'cat .env'",
+        "prlimit -o RESOURCE sh -c 'cat .env'",
+        "runcon -t x sh -c 'cat .env'",
+        "runcon ctx sh -c 'cat .env'",
+        "chroot -u u / sh -c 'cat .env'",
+        "runuser -u root -- sh -c 'cat .env'",
+        "runuser -u root sh -c 'cat .env'",
+        "runuser root -c 'cat .env'",
+        "runuser -l root -c 'cat .env'",
+        "su -s /bin/sh -c 'cat .env' root",
+        "sg staff -c 'cat .env'",
+        "sg staff 'cat .env'",
+        "newgrp staff <<< 'cat .env'",
+        "sudo -s <<< 'cat .env'",
+        "sudo -i <<< 'cat .env'",
+        "doas -s <<< 'cat .env'",
+        "pkexec --user root sh -c 'cat .env'",
+        "gosu root sh -c 'cat .env'",
+        "su-exec root sh -c 'cat .env'",
+        "setuidgid u sh -c 'cat .env'",
+        "envdir d sh -c 'cat .env'",
+        "setlock l sh -c 'cat .env'",
+        "softlimit -m 100 sh -c 'cat .env'",
+        "chpst -u u sh -c 'cat .env'",
+        "fakeroot -l lib sh -c 'cat .env'",
+        "fakeroot <<< 'cat .env'",
+        "firejail --quiet sh -c 'cat .env'",
+        "bwrap --ro-bind / / --dev /dev sh -c 'cat .env'",
+        "strace -o log -e trace=open sh -c 'cat .env'",
+        "ltrace -o log sh -c 'cat .env'",
+        "valgrind --tool=none sh -c 'cat .env'",
+        "eatmydata sh -c 'cat .env'",
+        "nocache sh -c 'cat .env'",
+        "catchsegv sh -c 'cat .env'",
+        "faketime 2020-01-01 sh -c 'cat .env'",
+        "proxychains4 -q -f f sh -c 'cat .env'",
+        "torsocks -u u sh -c 'cat .env'",
+        "rlwrap -f f sh -c 'cat .env'",
+        "builtin eval 'cat .env'",
+        "screen -D -m sh -c 'cat .env > o'",
+        "screen -S s -X stuff 'cat .env^M'",
+        "tmux new-session -d 'cat .env > o'",
+        "tmux send-keys 'cat .env' Enter",
+        "hyperfine --show-output 'cat .env'",
+        "parallel ::: 'cat .env'",
+        "entr -s 'cat .env'",
+        "watchexec 'cat .env'",
+        "at now <<< 'cat .env'",
+        "batch <<< 'cat .env'",
+    ];
+    let mut rows: Vec<(&str, &str)> = read.iter().map(|c| (*c, "read .env")).collect();
+    // the option values and operands are stepped over, not read as the command
+    rows.extend(
+        [
+            "script -c 'ls .env' log",
+            "script -c 'echo hi' log",
+            "caffeinate -t 5 ls .env",
+            "arch -arch arm64 ls .env",
+            "ionice -c 3 ls .env",
+            "chrt -f 10 ls .env",
+            "taskset 0x3 ls .env",
+            "runcon ctx ls .env",
+            "runuser -u root -- sh -c 'ls .env'",
+            "sg staff 'ls .env'",
+            "tmux new-session -d 'ls'",
+            "sudo -s",
+            "newgrp staff",
+        ]
+        .map(|c| (c, "allow")),
+    );
+    rows.extend(
+        [
+            "script -q /dev/null claude --agent gsd-debugger -p hi",
+            "script -c 'claude --agent gsd-debugger -p hi' log",
+            "caffeinate claude --agent gsd-debugger -p hi",
+            "tmux new-session -d 'claude --agent gsd-debugger'",
+            "runuser -u root claude --agent gsd-debugger",
+        ]
+        .map(|c| (c, "spawn")),
+    );
+    holds(&rows);
+}
