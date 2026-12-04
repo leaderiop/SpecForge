@@ -72,7 +72,7 @@ fn script<'a>(ops: &[&'a Token]) -> Vec<Rerun<'a>> {
             };
             let value = attached.map(str::to_string).or_else(|| {
                 k += 1;
-                ops.get(k - 1).map(|v| v.text.clone())
+                ops.get(k - 1).map(|v| v.text.to_string())
             });
             if *option == "--command" {
                 runs.extend(value.map(Rerun::Script));
@@ -90,7 +90,7 @@ fn script<'a>(ops: &[&'a Token]) -> Vec<Rerun<'a>> {
             if GNU_VALUED.contains(c) {
                 let value = if rest.is_empty() {
                     k += 1;
-                    ops.get(k - 1).map(|v| v.text.clone())
+                    ops.get(k - 1).map(|v| v.text.to_string())
                 } else {
                     Some(rest.to_string())
                 };
@@ -189,7 +189,7 @@ fn shell_strings<'a>(ops: &[&'a Token], valued: &str) -> Vec<Rerun<'a>> {
         .map(|w| {
             let typed = ["\\n", "\\r", "^M", "^J"]
                 .iter()
-                .fold(w.text.clone(), |t, key| t.replace(key, "\n"));
+                .fold(w.text.to_string(), |t, key| t.replace(key, "\n"));
             Rerun::Script(typed)
         })
         .collect();

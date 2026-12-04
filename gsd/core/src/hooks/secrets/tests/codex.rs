@@ -81,7 +81,7 @@ fn an_argv_line_reads_back_as_its_words() {
             let words: Vec<String> = with_shell(shell, || tokenize(&line).0)
                 .into_iter()
                 .filter(|t| t.kind == Kind::Word)
-                .map(|t| t.text)
+                .map(|t| t.text.to_string())
                 .collect();
             assert_eq!(words, argv, "{line:?} under {shell:?}");
         }

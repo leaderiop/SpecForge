@@ -83,7 +83,8 @@ fn existing_file(var: &str, value: &std::ffi::OsStr) -> Result<PathBuf, String> 
 /// 3.98 G once each nested script was read without a rescan per dollar-quoting form or a second copy of its tag; the
 /// heredoc bodies past the token limit spend 5.26 G (5.97 G before). The most is now a line of 200 000 bare `zsh`
 /// (`hooks_hostile`, held to 6 G of its own): 13.71 G on 2026-12-04, then 6.0 G once each command's name lookups and
-/// word lists stopped copying and calling, 60 % of this cap. The cap is about 50 % of a hook's timeout at the ~4 G
+/// word lists stopped copying and calling, then 5.49 G once a separator's text and the call's command list were no
+/// longer copied, 55 % of this cap. The cap is about 50 % of a hook's timeout at the ~4 G
 /// instructions/s measured on a loaded machine.
 pub const WORK: u64 = 10_000_000_000;
 

@@ -239,7 +239,7 @@ fn scan_command(command: &str, depth: usize) -> Option<String> {
                     .filter(|_| matches!(t.text.as_str(), "<" | "0<"))
                     .and_then(feeds::procsub_printed);
                 if t.text.ends_with("<<<") {
-                    here_strings.push(target.text.clone());
+                    here_strings.push(target.text.to_string());
                 } else if let Some(texts) = fed.or_else(|| {
                     // a `<` from a file the line wrote feeds its text (`written`)
                     matches!(t.text.as_str(), "<" | "0<")
@@ -249,10 +249,10 @@ fn scan_command(command: &str, depth: usize) -> Option<String> {
                     // a `<` from a process substitution feeds stdin what it prints, as a here-string does
                     here_strings.extend(texts);
                 } else if t.read && names_secret_operand(&target.text) {
-                    return Some(target.text.clone());
+                    return Some(target.text.to_string());
                 } else if t.read && params::matching(&target.text, names_secret_operand).is_some() {
                     // the denial names the word as written, as upstream's does (#6132)
-                    return Some(target.text.clone());
+                    return Some(target.text.to_string());
                 } else if t.read
                     && let Some(word) = braced(target).into_iter().find(|w| names_secret_operand(w))
                 {
@@ -444,7 +444,7 @@ fn judge_command(
     });
     // a file an interpreter's inline or piped program names (`inline`), after the operand upstream reads whole
     operand.or_else(|| {
-        let words = operands.iter().map(|o| o.text.clone());
+        let words = operands.iter().map(|o| o.text.to_string());
         inline::is_interpreter(base)
             .then(|| {
                 words

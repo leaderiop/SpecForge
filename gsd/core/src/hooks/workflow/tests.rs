@@ -39,7 +39,7 @@ fn edit_of(class: &str, file: &str, session: Option<Value>) -> Facts<'static> {
 
 /// A shell call of `commands` (each split at `&&`, `;`, `|`, `||` and into words by whitespace) on `branch`.
 fn on_branch(branch: &str, commands: &[&str]) -> Facts<'static> {
-    let words = commands
+    let words: Vec<Vec<String>> = commands
         .iter()
         .flat_map(|c| c.split(['&', ';', '|']))
         .map(|c| c.split_whitespace().map(String::from).collect::<Vec<_>>())
@@ -50,7 +50,7 @@ fn on_branch(branch: &str, commands: &[&str]) -> Facts<'static> {
         class: "shell".into(),
         tool: "Bash".into(),
         input: json!({"command": commands.join(" ")}),
-        commands: words,
+        commands: words.into(),
         git: Some(crate::hooks::facts::Git {
             toplevel: "/t".into(),
             git_dir: "/t/.git".into(),
@@ -340,7 +340,8 @@ fn only_a_git_add_with_a_force_flag_before_the_double_dash_is_a_force_add() {
         ["git", "-cuser.name=a b", "add", "-f", "x"]
             .map(String::from)
             .to_vec(),
-    ];
+    ]
+    .into();
     assert!(denied(&f), "a glued -c value may hold spaces");
     assert!(!blocks("git add -f x", "feature"), "not an agent branch");
     assert!(!blocks("git add -f x", ""), "detached");

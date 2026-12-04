@@ -109,7 +109,7 @@ fn walk_git_globals(operands: &[&Token]) -> (Option<usize>, Vec<Setting>) {
         if GIT_GLOBAL_VALUE_OPTIONS.contains(&t) {
             if (t == "-c" || t == "--config-env") && k + 1 < operands.len() {
                 configs.push(Setting {
-                    text: operands[k + 1].text.clone(),
+                    text: operands[k + 1].text.to_string(),
                     from_env: t != "-c",
                 });
             }
@@ -138,7 +138,7 @@ fn walk_git_globals(operands: &[&Token]) -> (Option<usize>, Vec<Setting>) {
             if operands[j].text == "-c" {
                 j += 1;
                 configs.push(Setting {
-                    text: operands[j].text.clone(),
+                    text: operands[j].text.to_string(),
                     from_env: false,
                 });
             }

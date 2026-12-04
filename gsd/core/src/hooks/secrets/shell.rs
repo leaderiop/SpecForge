@@ -163,10 +163,64 @@ pub(super) enum Kind {
     Heredoc,
 }
 
+/// A token's text: a separator's is the static string it is, so the many separators of a long line own no copy.
+#[derive(Clone)]
+pub(super) enum Text {
+    Static(&'static str),
+    Own(String),
+}
+
+impl std::ops::Deref for Text {
+    type Target = str;
+
+    fn deref(&self) -> &str {
+        match self {
+            Text::Static(text) => text,
+            Text::Own(text) => text,
+        }
+    }
+}
+
+impl Text {
+    pub(super) fn as_str(&self) -> &str {
+        self
+    }
+}
+
+impl std::fmt::Debug for Text {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Debug::fmt(self.as_str(), f)
+    }
+}
+
+impl PartialEq<&str> for Text {
+    fn eq(&self, other: &&str) -> bool {
+        self.as_str() == *other
+    }
+}
+
+impl PartialEq<str> for Text {
+    fn eq(&self, other: &str) -> bool {
+        self.as_str() == other
+    }
+}
+
+impl From<String> for Text {
+    fn from(text: String) -> Self {
+        Text::Own(text)
+    }
+}
+
+impl From<&'static str> for Text {
+    fn from(text: &'static str) -> Self {
+        Text::Static(text)
+    }
+}
+
 #[derive(Debug, Clone)]
 pub(super) struct Token {
     pub kind: Kind,
-    pub text: String,
+    pub text: Text,
     /// A heredoc's tag was quoted: its body is not expanded.
     pub quoted: bool,
     pub seg: usize,
@@ -182,10 +236,10 @@ pub(super) struct Token {
     pub braces: bool,
 }
 
-fn token(kind: Kind, text: String, seg: usize) -> Token {
+fn token(kind: Kind, text: impl Into<Text>, seg: usize) -> Token {
     Token {
         kind,
-        text,
+        text: text.into(),
         quoted: false,
         seg,
         read: false,
@@ -282,9 +336,9 @@ impl Lexer {
         self.expect_tag.is_some() && reading().tags_as_words
     }
 
-    fn sep(&mut self, text: &str) {
+    fn sep(&mut self, text: &'static str) {
         self.flush();
-        self.tokens.push(token(Kind::Sep, text.into(), self.seg));
+        self.tokens.push(token(Kind::Sep, text, self.seg));
         self.seg += 1;
     }
 
@@ -654,7 +708,7 @@ pub(super) fn tokenize(src: &str) -> (Vec<Token>, Vec<String>) {
                 i += if two { 2 } else { 1 };
             }
             '(' | ')' => {
-                lx.sep(&ch.to_string());
+                lx.sep(if ch == '(' { "(" } else { ")" });
                 i += 1;
             }
             '{' | '}'
@@ -662,7 +716,7 @@ pub(super) fn tokenize(src: &str) -> (Vec<Token>, Vec<String>) {
                     && at(i + 1).is_none_or(|n| n.is_whitespace() || ";&|)".contains(n))
                     && lx.brace_is_group(ch) =>
             {
-                lx.sep(&ch.to_string());
+                lx.sep(if ch == '{' { "{" } else { "}" });
                 i += 1;
             }
             _ => {

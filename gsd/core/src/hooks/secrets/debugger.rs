@@ -192,7 +192,7 @@ fn spawn_of(cmd: &Command, at: Fed, depth: usize, launches: usize) -> Option<Str
         && let Some(hit) = cmd
             .operands
             .iter()
-            .map(|o| o.text.clone())
+            .map(|o| o.text.to_string())
             .chain(input_texts(at.input, at.s, at.segs))
             .find_map(|text| inline::named_spawn(&text))
     {
@@ -211,7 +211,7 @@ fn spawn_of(cmd: &Command, at: Fed, depth: usize, launches: usize) -> Option<Str
     let mut expanded = Vec::with_capacity(cmd.operands.len());
     for o in &cmd.operands {
         let mut readings = Vec::new();
-        for text in std::iter::once(o.text.clone()).chain(defaults_of(&o.text)) {
+        for text in std::iter::once(o.text.to_string()).chain(defaults_of(&o.text)) {
             let Some(words) = expand_operand_word(&text) else {
                 hold(Unread::Braces);
                 return None;

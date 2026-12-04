@@ -37,7 +37,7 @@ impl Input<'_> {
         let parts: Vec<String> = self
             .heredocs
             .iter()
-            .map(|h| h.text.clone())
+            .map(|h| h.text.to_string())
             .chain(self.here_strings.iter().cloned())
             .collect();
         (!parts.is_empty()).then_some(parts)
@@ -71,7 +71,7 @@ pub(super) fn here_string_targets(tokens: &[&Token]) -> Vec<String> {
         .windows(2)
         .filter(|w| w[0].kind == Kind::Op && !w[0].dup && w[0].text.ends_with("<<<"))
         .filter(|w| w[1].kind == Kind::Word)
-        .map(|w| w[1].text.clone())
+        .map(|w| w[1].text.to_string())
         .collect()
 }
 
@@ -429,7 +429,7 @@ pub(super) fn xargs_input(
         &piped
             .operands
             .iter()
-            .map(|w| w.text.clone())
+            .map(|w| w.text.to_string())
             .collect::<Vec<_>>(),
     )
 }

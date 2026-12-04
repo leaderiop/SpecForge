@@ -1,6 +1,8 @@
 //! What a hook is told, as a struct of this crate's own (D-r44-2): `HookInput` and its facts are not nameable from
 //! an extension, and a struct built in one place lets the unit tests build a host's event without a host.
 
+use std::borrow::Cow;
+
 use serde_json::Value;
 use specforge_extension_sdk::prelude::*;
 
@@ -44,7 +46,7 @@ pub struct Facts<'a> {
     pub input: Value,
     pub paths: Vec<PathFact>,
     /// A shell tool's command split at its control operators, each command its words.
-    pub commands: Vec<Vec<String>>,
+    pub commands: Cow<'a, [Vec<String>]>,
     /// `post_tool`: the host's tool response.
     pub response: Option<Value>,
     /// The host's clock when the hook fired (RFC 3339 UTC); empty when it passed none.
@@ -101,7 +103,7 @@ impl<'a> Facts<'a> {
                     in_git_dir: p.in_git_dir,
                 })
                 .collect(),
-            commands: f.commands.clone(),
+            commands: Cow::Borrowed(&f.commands),
             response: f.response.clone(),
             now: call.now().to_string(),
             prompt: f.prompt.clone(),
