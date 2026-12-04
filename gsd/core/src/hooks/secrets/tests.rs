@@ -16,6 +16,7 @@ mod ansi_c;
 mod braces;
 mod codex;
 mod depth;
+mod docs;
 mod env_split;
 mod expansion;
 mod feeds;

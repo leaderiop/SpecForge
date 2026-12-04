@@ -77,6 +77,7 @@ fn every_ported_source_is_attributed() {
                     | "accounting.rs"
                     | "corpus.rs"
                     | "depth.rs"
+                    | "docs.rs"
                     | "expansion.rs"
                     | "links.rs"
             )
