@@ -350,7 +350,7 @@ fn judge_command(
     }
     let hit = match base {
         "xargs" => feeds::xargs_input(operands, input, s, segs, depth),
-        "git" | "git.exe" => scan_git_config(operands, depth),
+        "git" | "git.exe" => scan_git_config(operands, &cmd.assigns, depth),
         _ => None,
     };
     if hit.is_some() {

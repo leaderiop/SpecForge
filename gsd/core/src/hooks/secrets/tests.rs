@@ -31,8 +31,9 @@ mod v1_24;
 mod wrappers;
 
 /// The cases of v1.24.0's suite ported: replayed from the recording, or run by a test `v1_24::PORTED` names (267 once
-/// `[operand-brace-expansion]` skipped `grep -if{.env,x} pat f`, 289 once the #4432 and #5784 cases that agree replay).
-const CASES_PORTED: usize = 289;
+/// `[operand-brace-expansion]` skipped `grep -if{.env,x} pat f`, 289 once the #4432 and #5784 cases that agree replay,
+/// 287 once `[command-settings]` skipped three #5045 cases).
+const CASES_PORTED: usize = 287;
 const SUITE: &str = include_str!(gsd_kit::snapshot!("tests/gsd-secret-read-guard.test.cjs"));
 const RECORDING: &str = include_str!(gsd_kit::snapshot!("hook-cases/gsd-secret-read-guard.json"));
 
@@ -208,6 +209,22 @@ const SKIPPED: &[(&str, &str)] = &[
         "gsd-secret-read-guard: bundled short-flag clusters (#5046) > expansion form matches its unbundled form: grep \
          -if{.env,x} pat f",
         "diverges: [operand-brace-expansion] bash expands it to grep -if.env -ifx, so -f reads .env and it is denied",
+    ),
+    (
+        "gsd-secret-read-guard: command-valued git config (#5045) > allows \"git -c core.pager='cat .env' log\"",
+        "diverges: [command-settings] git runs core.pager as a shell command, which prints .env on a terminal, so it \
+         is denied",
+    ),
+    (
+        "gsd-secret-read-guard: command-valued git config (#5045) > allows \"git -c alias.x='echo .env' x\"",
+        "diverges: [command-settings] the alias runs `git echo .env`, judged as that command is: its operand .env is \
+         a read",
+    ),
+    (
+        "gsd-secret-read-guard: command-valued git config (#5045) > property: ordinary config values mentioning \
+         secret reads are still data",
+        "diverges: [command-settings] its core.pager values are commands git runs, so `cat .env` there is denied; \
+         its user.name and diff.externalCommand values stay allowed",
     ),
     (
         "gsd-secret-read-guard: the default of a ${…} word is a name the command reads (#6132) > many expansions in one word are judged in bounded time",
@@ -427,7 +444,7 @@ fn secret_read_guard_matches_upstreams_cases() {
 
 /// The calls of v1.24.0's recording `judge` replays (`Some`): the rest are skipped cases, crash-policy calls and calls
 /// with no payload. A `judge` that skips too much, or a payload `claude_facts` stops reading, lowers it.
-const CALLS_JUDGED: usize = 4142;
+const CALLS_JUDGED: usize = 4100;
 
 #[test]
 fn the_replay_judges_every_call_it_can() {

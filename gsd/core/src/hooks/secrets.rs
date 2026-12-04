@@ -20,6 +20,7 @@ mod debugger;
 mod env_split;
 mod feeds;
 mod git;
+mod git_config;
 mod group;
 mod heredoc;
 mod inline;
@@ -111,11 +112,12 @@ fn deny(code: &str, tool: &str, target: &str) -> HookOutput {
             names::MAX_GLOB_ALTERNATIVES,
             names::MAX_EXPANDED_BYTES
         ),
-        // upstream reads no program (`[program-operands]`)
+        // upstream reads no program (`[program-operands]`) and no command setting (`[command-settings]`)
         "program-too-complex" => "Secret read guard (gsd.secret_read_guard): this Bash command runs a program \
              that runs a command or reads a file whose text or name it computes as it runs (sed's e command with \
              no command, or the s///e flag, which run the text sed reads; an awk getline <, pipe, system() or \
-             ARGV assignment given a variable or a concatenation; a gawk extension), and is denied rather than \
+             ARGV assignment given a variable or a concatenation; a gawk extension; a git --config-env command \
+             setting whose variable the command does not set), and is denied rather than \
              read, because that command or file cannot be checked for secret-file reads. Spell the command or the \
              file name as one literal string in the program."
             .into(),

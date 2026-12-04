@@ -335,6 +335,23 @@ Not verified:
   (`secrets/inline.rs`): a piece that names a secret is a read. Upstream judges the program as one path and allows
   `python3 -c "print(open('.env').read())"`, which prints it; the guard denies it, and `python3 -c "print('.env')"`
   too, which reads nothing. A name the program builds as it runs (`'.' + 'env'`) is read by neither.
+- `[command-settings]` The secret guard reads a variable or a git setting whose value another program runs as a shell
+  command as the shell reads a script (`secrets/startup.rs`, `secrets/git_config.rs`): `PAGER`, `MANPAGER`,
+  `GIT_PAGER`, `EDITOR`, `VISUAL`, `GIT_EDITOR`, `GIT_SEQUENCE_EDITOR`, `GIT_SSH_COMMAND`, `GIT_SSH`,
+  `GIT_EXTERNAL_DIFF`, `GIT_ASKPASS`, `GIT_PROXY_COMMAND`, `SSH_ASKPASS`, `SUDO_ASKPASS`, `LESSOPEN` and `LESSCLOSE`;
+  and git's `core.pager`, `pager.*`, `core.editor`, `sequence.editor`, `core.sshCommand`, `diff.external`,
+  `diff.*.textconv`, `diff.*.command`, `merge.*.driver`, `filter.*.{clean,smudge,process}`, `credential.helper`
+  (as `git credential-<value>` unless it starts with `!` or `/`), `core.fsmonitor`, `core.askPass`, `core.gitProxy`
+  and `gpg.program`, and an alias, `!` a shell script, else `git <value>`. It reads them however they are set: `-c`,
+  `--config-env` (from the variable the command sets; a command setting whose variable is set elsewhere is denied as
+  `program-too-complex`), `GIT_CONFIG_PARAMETERS` and `GIT_CONFIG_VALUE_n`; another setting's value that names a
+  secret (`commit.template`, `include.path`) is a read, and an `ext::` remote's command is read too. Upstream reads
+  only `alias.*=!…` and `diff.external`, and its #5045 suite allows `git -c core.pager='cat .env' log` and
+  `git -c alias.x='echo .env' x`; the first prints `.env` under `script` (a terminal), the second runs
+  `git echo .env`, which both guards deny as a command, so the guard denies both, and the property case whose
+  `core.pager` values are `cat .env`. Each read row of the variables printed a fake `.env` under bash, zsh, dash and
+  ksh in a scratch repository, but `MANPAGER`, the askpass programs and the proxy, which need a terminal, a prompt or a
+  server (their manuals).
 - `[zsh-arithmetic-in-span]` Under zsh's reading the secret guard takes `$[ … ]`, and a `$(( … ))` holding a quote, as
   arithmetic inside a `$( )` span's body too (`secrets/spans.rs`, `paren_close`; `secrets/zsh_math.rs`), as zsh 5.9
   lexes it: `true || echo $( echo $[ ' ] ); cat .env; ' ]'` and `true || echo $( echo $(( ' )) ); cat .env; ' ))'`

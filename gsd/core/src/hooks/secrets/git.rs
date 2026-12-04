@@ -1,13 +1,13 @@
 //! Ported from gsd-core v1.24.0 hooks/gsd-secret-read-guard.js (the git, container and copy readers of `findSecretRead`), MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
 //!
 //! What git, a container runtime, `cp`/`mv` and a search command take that is only a name: a pathspec, an
-//! `--env-file` value, a copy's target, a search pattern, jq program or exclusion value (#5884). And the
-//! command-valued `git -c` keys (`alias.x=!…`, `diff.external`), whose value is a script to scan.
+//! `--env-file` value, a copy's target, a search pattern, jq program or exclusion value (#5884). And the settings
+//! `git -c` and `--config-env` give, and the `ext::` remotes, judged by `git_config`.
 
+use super::git_config;
 use super::names::last_segment;
 use super::programs;
 use super::rereaders::xargs_args;
-use super::scan::find_secret_read;
 use super::shell::Token;
 
 const CONTAINER_RUNTIMES: [&str; 4] = ["docker", "docker-compose", "podman", "nerdctl"];
@@ -113,9 +113,15 @@ const RM_FLAGS: &[&str] = &[
     "--sparse",
 ];
 
-/// `(sub, configs)`: the index of the git subcommand (none when an unknown option hides it) and every `-c` value
-/// before it.
-fn walk_git_globals(operands: &[&Token]) -> (Option<usize>, Vec<String>) {
+/// A setting a git global option gives: `-c key=value`, or `--config-env key=VAR` (`from_env`).
+struct Setting {
+    text: String,
+    from_env: bool,
+}
+
+/// `(sub, settings)`: the index of the git subcommand (none when an unknown option hides it) and every `-c` and
+/// `--config-env` setting before it.
+fn walk_git_globals(operands: &[&Token]) -> (Option<usize>, Vec<Setting>) {
     let mut configs = Vec::new();
     let mut k = 0;
     while k < operands.len() {
@@ -124,8 +130,11 @@ fn walk_git_globals(operands: &[&Token]) -> (Option<usize>, Vec<String>) {
             return (Some(k), configs);
         }
         if GIT_GLOBAL_VALUE_OPTIONS.contains(&t) {
-            if t == "-c" && k + 1 < operands.len() {
-                configs.push(operands[k + 1].text.clone());
+            if (t == "-c" || t == "--config-env") && k + 1 < operands.len() {
+                configs.push(Setting {
+                    text: operands[k + 1].text.clone(),
+                    from_env: t != "-c",
+                });
             }
             k += 2;
             continue;
@@ -134,10 +143,16 @@ fn walk_git_globals(operands: &[&Token]) -> (Option<usize>, Vec<String>) {
             k += 1;
             continue;
         }
-        if t.starts_with("--")
-            && t.split_once('=')
-                .is_some_and(|(o, _)| GIT_GLOBAL_EQUALS_FORM_OPTIONS.contains(&o))
+        if let Some((o, value)) = t.split_once('=')
+            && t.starts_with("--")
+            && GIT_GLOBAL_EQUALS_FORM_OPTIONS.contains(&o)
         {
+            if o == "--config-env" {
+                configs.push(Setting {
+                    text: value.to_string(),
+                    from_env: true,
+                });
+            }
             k += 1;
             continue;
         }
@@ -145,7 +160,10 @@ fn walk_git_globals(operands: &[&Token]) -> (Option<usize>, Vec<String>) {
         while j + 1 < operands.len() {
             if operands[j].text == "-c" {
                 j += 1;
-                configs.push(operands[j].text.clone());
+                configs.push(Setting {
+                    text: operands[j].text.clone(),
+                    from_env: false,
+                });
             }
             j += 1;
         }
@@ -154,24 +172,25 @@ fn walk_git_globals(operands: &[&Token]) -> (Option<usize>, Vec<String>) {
     (None, configs)
 }
 
-pub(super) fn scan_git_config(operands: &[&Token], depth: usize) -> Option<String> {
-    for config in walk_git_globals(operands).1 {
-        let Some((key, value)) = config.split_once('=') else {
-            continue;
-        };
-        let key = key.to_lowercase();
-        let script = if key.starts_with("alias.") && value.starts_with('!') {
-            &value[1..]
-        } else if key == "diff.external" {
-            value
-        } else {
-            continue;
-        };
-        if let Some(hit) = find_secret_read(script, depth + 1) {
-            return Some(hit);
+/// The secret a git command's settings read (`git_config`), with `assigns` the variables the command sets, and an
+/// `ext::` remote among its operands.
+pub(super) fn scan_git_config(
+    operands: &[&Token],
+    assigns: &[&Token],
+    depth: usize,
+) -> Option<String> {
+    let settings = walk_git_globals(operands).1.into_iter().find_map(|s| {
+        if s.from_env {
+            return git_config::config_env_read(&s.text, assigns, depth);
         }
-    }
-    None
+        let (key, value) = s.text.split_once('=')?;
+        git_config::setting_read(key, value, depth)
+    });
+    settings.or_else(|| {
+        operands
+            .iter()
+            .find_map(|o| git_config::ext_read(&o.text, depth))
+    })
 }
 
 fn is_listed_flag(text: &str, flags: &[&str]) -> bool {
