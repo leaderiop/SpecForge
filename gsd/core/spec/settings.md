@@ -40,7 +40,7 @@ Typed as GSD types them (K6 takes K3's field types), with three shapes GSD's JSO
 
 | GSD key | Declared as |
 |---|---|
-| `brave_search`, `firecrawl`, `exa_search`, `tavily_search`, `ref_search`, `perplexity`, `jina`, `serply_search` (`string \| boolean \| null`) | a bool setting that forces the source on or off, with no default under any of the seven (unset: detected from the key's presence, as GSD does at `config-new-project`; GSD also detects from `~/.gsd/<name>_api_key` files, which the environment-only secrets do not read), and a secret read from `BRAVE_API_KEY`, `FIRECRAWL_API_KEY`, `EXA_API_KEY`, `TAVILY_API_KEY`, `REF_API_KEY`, `PERPLEXITY_API_KEY`, `JINA_API_KEY`, named `<flag>_key` (`brave_search_key`, `firecrawl_key`, `exa_search_key`, `tavily_search_key`, `ref_search_key`, `perplexity_key`, `jina_key`) because the kernel refuses a secret that shares a setting's name; `specforge gsd import` prints the flag and reports the variable to export, never the value; Serply's key half, `serply_search_key` read from `SERPLY_API_KEY`, is declared the same way, so an imported Serply key is never printed either |
+| `brave_search`, `firecrawl`, `exa_search`, `tavily_search`, `ref_search`, `perplexity`, `jina`, `serply_search` (`string \| boolean \| null`) | a bool setting that forces the source on or off, with no default under any of them (unset: detected from the key's presence, as GSD does at `config-new-project`; GSD also detects from `~/.gsd/<name>_api_key` files, which the environment-only secrets do not read), and a secret read from `BRAVE_API_KEY`, `FIRECRAWL_API_KEY`, `EXA_API_KEY`, `TAVILY_API_KEY`, `REF_API_KEY`, `PERPLEXITY_API_KEY`, `JINA_API_KEY`, named `<flag>_key` (`brave_search_key`, `firecrawl_key`, `exa_search_key`, `tavily_search_key`, `ref_search_key`, `perplexity_key`, `jina_key`) because the kernel refuses a secret that shares a setting's name; `specforge gsd import` prints the flag and reports the variable to export, never the value; Serply's key half, `serply_search_key` read from `SERPLY_API_KEY`, is declared the same way, so an imported Serply key is never printed either |
 | `model_profile_overrides.<runtime>.<tier>` (`string \| object`) | the block `{model str R, reasoning_effort enum}`; the import rewrites a bare string to `{model}` |
 | a key GSD leaves unset (`(none)`, `null`, _unset_, or a capability's empty string or `-1`) | no default; `null` is unset |
 | `resolve_model_ids` (`false \| true \| "omit"`) | an enum `aliases \| ids \| omit`, default `aliases`; the import maps `false`, `true` and `"omit"` |
@@ -63,7 +63,7 @@ documented one.
 
 `workflow.security_asvs_level` is an integer 1..3, default 1.
 
-`hooks.secret_read_exempt` (v1.24.0, #4432) is a list of paths, default empty. It is declared and read by nothing: the
+`hooks.secret_read_exempt` (gsd-core 1.21.0, #4432, #5834) is a list of paths, default empty. It is declared and read by nothing: the
 secret-read guard still denies a listed file, as the host gives no hook a read of the file's git state
 (`[secret-read-exempt-inert]` in `gsd/parity/ACCEPTANCE.md`).
 
