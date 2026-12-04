@@ -6,10 +6,8 @@
 //! another program starts (`xargs sudo sh -c`, `find -exec`, `watch -x`) is judged as the command it is (`rereaders`,
 //! gsd-core v1.24.0 #6114). The command a segment's words run is found past its wrappers by `command`.
 
-use std::collections::BTreeMap;
-
 use super::ansi_c;
-use super::command::{Command, NON_READING, resolve};
+use super::command::{Command, NON_READING, listed, resolve};
 use super::feeds::{self, Input};
 use super::git::{name_only, scan_git_config};
 use super::heredoc;
@@ -55,74 +53,105 @@ pub(super) fn operand_names_secret(text: &str) -> bool {
     v.as_bytes().get(end) == Some(&b'=') && names_secret_operand(&v[end + 1..])
 }
 
-/// The segments of a line, for the scans that look at the command before a pipe.
+/// The segments of a line, for the scans that look at the command before a pipe. Each segment's tokens are a run of
+/// one list ordered by segment, cut at `starts`; a segment's number counts the separators before it, so there are no
+/// more segments than the line has tokens.
 pub(super) struct Segments<'a> {
-    by_seg: BTreeMap<usize, Vec<&'a Token>>,
-    sep_after: BTreeMap<usize, &'a str>,
-    heredocs: BTreeMap<usize, Vec<&'a Token>>,
+    /// The words and redirection operators, by segment: segment `s`'s are `tokens[starts[s]..starts[s + 1]]`.
+    tokens: Vec<&'a Token>,
+    starts: Vec<usize>,
+    /// The heredoc bodies, cut the same way.
+    heredocs: Vec<&'a Token>,
+    heredoc_starts: Vec<usize>,
+    sep_after: Vec<Option<&'a str>>,
+}
+
+/// `tokens` in segment order, each segment's in line order, and where each segment's run starts (`last + 2` offsets).
+fn by_segment<'a>(
+    tokens: impl Iterator<Item = &'a Token>,
+    last: usize,
+) -> (Vec<&'a Token>, Vec<usize>) {
+    let mut list: Vec<&Token> = tokens.collect();
+    // stable, and linear on a line already in order
+    list.sort_by_key(|t| t.seg);
+    let mut starts = vec![0; last + 2];
+    for t in &list {
+        starts[t.seg + 1] += 1;
+    }
+    for s in 1..starts.len() {
+        starts[s] += starts[s - 1];
+    }
+    (list, starts)
 }
 
 impl<'a> Segments<'a> {
     /// A line's tokens by segment, and the number of its last segment.
     pub(super) fn of(tokens: &'a [Token]) -> (Self, usize) {
-        let mut segs = Segments {
-            by_seg: BTreeMap::new(),
-            sep_after: BTreeMap::new(),
-            heredocs: BTreeMap::new(),
-        };
-        let mut last = 0;
-        for t in tokens {
-            last = last.max(t.seg);
-            match t.kind {
-                Kind::Sep => {
-                    segs.sep_after.insert(t.seg, t.text.as_str());
-                }
-                Kind::Heredoc => segs.heredocs.entry(t.seg).or_default().push(t),
-                _ => segs.by_seg.entry(t.seg).or_default().push(t),
-            }
+        let last = tokens.iter().map(|t| t.seg).max().unwrap_or(0);
+        let mut sep_after = vec![None; last + 1];
+        for t in tokens.iter().filter(|t| t.kind == Kind::Sep) {
+            sep_after[t.seg] = Some(t.text.as_str());
         }
+        let own = tokens
+            .iter()
+            .filter(|t| !matches!(t.kind, Kind::Sep | Kind::Heredoc));
+        let (list, starts) = by_segment(own, last);
+        let bodies = tokens.iter().filter(|t| t.kind == Kind::Heredoc);
+        let (heredocs, heredoc_starts) = by_segment(bodies, last);
+        let segs = Segments {
+            tokens: list,
+            starts,
+            heredocs,
+            heredoc_starts,
+            sep_after,
+        };
         (segs, last)
     }
 
     /// `(operator, previous segment)` before segment `s`: the last non-grouping separator, and the nearest earlier
     /// segment that holds a word.
     pub(super) fn preceding(&self, s: usize) -> (Option<&str>, Option<usize>) {
-        let Some(prev) = (0..s).rev().find(|p| {
-            self.by_seg
-                .get(p)
-                .is_some_and(|ts| ts.iter().any(|t| t.kind == Kind::Word))
-        }) else {
+        let Some(prev) = (0..s)
+            .rev()
+            .find(|&p| self.tokens_of(p).iter().any(|t| t.kind == Kind::Word))
+        else {
             return (None, None);
         };
-        let op = (prev..s)
-            .filter_map(|q| self.sep_after.get(&q).copied())
-            .rfind(|t| !["(", ")", "{", "}"].contains(t));
+        let op = self
+            .sep_after
+            .get(prev..s)
+            .unwrap_or_default()
+            .iter()
+            .flatten()
+            .copied()
+            .rfind(|t| !matches!(t.as_bytes(), b"(" | b")" | b"{" | b"}"));
         (op, Some(prev))
     }
 
     /// The tokens of segment `seg` but its heredoc bodies: words and redirection operators.
     pub(super) fn tokens_of(&self, seg: usize) -> &[&Token] {
-        self.by_seg.get(&seg).map(Vec::as_slice).unwrap_or_default()
+        run(&self.tokens, &self.starts, seg)
     }
 
     /// The heredoc bodies segment `seg` opens.
     pub(super) fn heredocs_of(&self, seg: usize) -> &[&Token] {
-        self.heredocs
-            .get(&seg)
-            .map(Vec::as_slice)
-            .unwrap_or_default()
+        run(&self.heredocs, &self.heredoc_starts, seg)
     }
 
     pub(super) fn words_of(&self, seg: usize) -> Vec<&Token> {
-        self.by_seg
-            .get(&seg)
-            .map(|ts| {
-                ts.iter()
-                    .copied()
-                    .filter(|t| t.kind == Kind::Word)
-                    .collect()
-            })
-            .unwrap_or_default()
+        self.tokens_of(seg)
+            .iter()
+            .copied()
+            .filter(|t| t.kind == Kind::Word)
+            .collect()
+    }
+}
+
+/// Segment `seg`'s run of `list`, cut at `starts`; empty past the last segment.
+fn run<'l, 'a>(list: &'l [&'a Token], starts: &[usize], seg: usize) -> &'l [&'a Token] {
+    match (starts.get(seg), starts.get(seg + 1)) {
+        (Some(&a), Some(&b)) => &list[a..b],
+        _ => &[],
     }
 }
 
@@ -183,14 +212,17 @@ fn scan_command(command: &str, depth: usize) -> Option<String> {
         }
     }
     let (segs, max_seg) = Segments::of(&tokens);
+    let mut words = Vec::new();
     for s in 0..=max_seg {
         if stopped() {
             return None;
         }
-        let Some(seg_tokens) = segs.by_seg.get(&s) else {
+        let seg_tokens = segs.tokens_of(s);
+        if seg_tokens.is_empty() {
             continue;
-        };
-        let (mut words, mut here_strings) = (Vec::new(), Vec::new());
+        }
+        words.clear();
+        let mut here_strings = Vec::new();
         let mut k = 0;
         while k < seg_tokens.len() {
             let t = seg_tokens[k];
@@ -341,7 +373,7 @@ fn judge_command(
     launches: usize,
 ) -> Option<String> {
     let operands = &cmd.operands;
-    let base = cmd.base.as_str();
+    let base = &*cmd.base;
     if base == "source" || base == "." {
         for w in operands {
             let file = !feeds::is_stdin_path(&w.text) && w.procsub.is_none();
@@ -373,9 +405,9 @@ fn judge_command(
     if base == "eval" {
         return None;
     }
-    let hit = match base {
-        "xargs" => feeds::xargs_input(operands, input, s, segs, depth),
-        "git" | "git.exe" => scan_git_config(operands, &cmd.assigns, depth, SECRET),
+    let hit = match base.as_bytes() {
+        b"xargs" => feeds::xargs_input(operands, input, s, segs, depth),
+        b"git" | b"git.exe" => scan_git_config(operands, &cmd.assigns, depth, SECRET),
         _ => None,
     };
     if hit.is_some() {
@@ -393,7 +425,7 @@ fn judge_command(
     }) {
         return Some(read);
     }
-    if NON_READING.contains(&base) {
+    if listed(&NON_READING, base) {
         return None;
     }
     let exempt = name_only(base, operands);

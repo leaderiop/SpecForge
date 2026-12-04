@@ -29,6 +29,12 @@ pub(super) fn last_segment(tok: &str) -> &str {
 
 /// The last segment, `\` a separator only when `backslash_separates`.
 fn segment(tok: &str, backslash_separates: bool) -> &str {
+    if !tok
+        .bytes()
+        .any(|b| b == b'/' || (backslash_separates && b == b'\\'))
+    {
+        return tok;
+    }
     let sep = |c: char| c == '/' || (backslash_separates && c == '\\');
     let s = tok.trim_end_matches(sep);
     s.rsplit(sep).next().unwrap_or(s)
@@ -61,7 +67,7 @@ pub(super) fn names_secret(tok: &str) -> bool {
 }
 
 fn names_secret_by(tok: &str, backslash_separates: bool) -> bool {
-    if tok.is_empty() {
+    if !holds_secret_name(tok) {
         return false;
     }
     let lower = tok.to_lowercase();
@@ -71,6 +77,21 @@ fn names_secret_by(tok: &str, backslash_separates: bool) -> bool {
     lower
         .rfind(':')
         .is_some_and(|colon| is_secret_basename(segment(&lower[colon + 1..], backslash_separates)))
+}
+
+/// Whether `tok` holds `.env` or `.secrets` in any ASCII case, as every name `names_secret_by` takes for a secret does
+/// once lowercased: `to_lowercase` turns no other character into an ASCII dot or letter of either (only `İ` and the
+/// Kelvin sign lowercase to ASCII, `i` and `k`), so a word without one is no secret and is not copied.
+fn holds_secret_name(tok: &str) -> bool {
+    let b = tok.as_bytes();
+    b.iter().enumerate().any(|(k, &c)| {
+        c == b'.'
+            && [&b"env"[..], b"secrets"].iter().any(|name| {
+                b[k + 1..]
+                    .get(..name.len())
+                    .is_some_and(|w| w.eq_ignore_ascii_case(name))
+            })
+    })
 }
 
 /// A drive (`C:\`) or UNC (`\\host`) prefix: a Windows path, whose `\` always separates.

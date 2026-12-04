@@ -6,6 +6,7 @@
 //! `watchexec`). Upstream reads none of them; `script -q /dev/null sh -c 'cat .env'` and `newgrp staff <<< 'cat .env'`
 //! printed a fake `.env` on macOS, and `tmux new-session -d 'cat .env > o'` wrote it where `cat o` read it.
 
+use super::command::listed;
 use super::rereaders::Rerun;
 use super::shell::Token;
 
@@ -22,15 +23,15 @@ const SHELL_STRINGS: [&str; 6] = [
 
 /// What `base` with operands `ops` runs, when it is one of these commands.
 pub(super) fn reruns<'a>(base: &str, ops: &[&'a Token]) -> Vec<Rerun<'a>> {
-    match base {
-        "script" => script(ops),
-        "runuser" => user_command(ops).into_iter().collect(),
-        "sg" => sg(ops).into_iter().collect(),
+    match base.as_bytes() {
+        b"script" => script(ops),
+        b"runuser" => user_command(ops).into_iter().collect(),
+        b"sg" => sg(ops).into_iter().collect(),
         // a shell (newgrp's) or a job (at's, batch's) read from the input
-        "newgrp" | "at" | "batch" => vec![Rerun::ShellInput(Vec::new())],
+        b"newgrp" | b"at" | b"batch" => vec![Rerun::ShellInput(Vec::new())],
         // screen's options that take a value word (`-S name`), so the command after them is found
-        "screen" => shell_strings(ops, "cehpSsTt"),
-        _ if SHELL_STRINGS.contains(&base) => shell_strings(ops, ""),
+        b"screen" => shell_strings(ops, "cehpSsTt"),
+        _ if listed(&SHELL_STRINGS, base) => shell_strings(ops, ""),
         _ => Vec::new(),
     }
 }

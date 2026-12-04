@@ -13,25 +13,17 @@ use super::names::{last_segment, names_secret_operand};
 /// Whether `base` is an interpreter whose program text may name a file: python, pypy, node, deno, bun, perl, ruby or
 /// php, with a version suffix (`python3.12`, `perl5.34`) or `.exe`.
 pub(super) fn is_interpreter(base: &str) -> bool {
-    let base = base
-        .strip_suffix(".exe")
-        .unwrap_or(base)
-        .to_ascii_lowercase();
+    let base = base.strip_suffix(".exe").unwrap_or(base);
     let family = base.trim_end_matches(|c: char| c.is_ascii_digit() || c == '.');
-    matches!(
-        family,
-        "python"
-            | "pythonw"
-            | "pypy"
-            | "node"
-            | "nodejs"
-            | "deno"
-            | "bun"
-            | "perl"
-            | "ruby"
-            | "php"
-    )
+    INTERPRETERS
+        .iter()
+        .any(|i| i.len() == family.len() && family.eq_ignore_ascii_case(i))
 }
+
+/// The interpreters `is_interpreter` names, in any ASCII case.
+const INTERPRETERS: [&str; 10] = [
+    "python", "pythonw", "pypy", "node", "nodejs", "deno", "bun", "perl", "ruby", "php",
+];
 
 /// The first secret a piece of `text` names, as written or decoded.
 pub(super) fn named_read(text: &str) -> Option<String> {

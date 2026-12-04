@@ -312,7 +312,7 @@ fn too_complex(text: &str) -> Option<String> {
 /// The first variant of `text` (or a field of one, where an unquoted expansion splits) that `check` accepts, expanded
 /// again until none holds a default; `text` when it cannot be read exhaustively, the scan stopped as too complex.
 pub(super) fn matching(text: &str, check: impl Fn(&str) -> bool) -> Option<String> {
-    if !text.contains("${") {
+    if !text.as_bytes().windows(2).any(|w| w == b"${") {
         return None;
     }
     if text.len() > MAX_PARAM_TEXT {

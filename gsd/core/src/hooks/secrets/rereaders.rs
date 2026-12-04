@@ -10,7 +10,7 @@
 
 use std::cell::Cell;
 
-use super::command::Command;
+use super::command::{Command, listed};
 use super::grammar::{SHELL_INTERPRETERS, shell_args, shell_scripts};
 use super::programs;
 use super::runners;
@@ -151,10 +151,10 @@ pub(super) enum Rerun<'a> {
 /// it is past the limit); a command started past `MAX_NESTING_DEPTH` launches is held here.
 pub(super) fn reruns<'a>(cmd: &Command<'a>, launches: usize) -> Vec<Rerun<'a>> {
     let ops = &cmd.operands;
-    let base = cmd.base.as_str();
+    let base = &*cmd.base;
     let mut runs = if base == "eval" {
         vec![Rerun::Script(joined(ops))]
-    } else if SHELL_INTERPRETERS.contains(&base) {
+    } else if listed(&SHELL_INTERPRETERS, base) {
         let mut runs: Vec<Rerun> = shell_scripts(ops).into_iter().map(Rerun::Script).collect();
         if !shell_args(ops).command {
             runs.push(Rerun::ShellInput(ops.clone()));
@@ -163,20 +163,20 @@ pub(super) fn reruns<'a>(cmd: &Command<'a>, launches: usize) -> Vec<Rerun<'a>> {
         runs.extend(runners::reruns(base, ops));
         runs
     } else {
-        match base {
-            "xargs" => xargs_args(ops)
+        match base.as_bytes() {
+            b"xargs" => xargs_args(ops)
                 .sub
                 .map(|sub| Rerun::Command(ops[sub..].to_vec()))
                 .into_iter()
                 .collect(),
-            "find" | "find.exe" => find_actions(ops),
+            b"find" | b"find.exe" => find_actions(ops),
             // the commands a sed script or an awk program runs (`programs`)
-            "sed" | "gsed" | "awk" | "gawk" | "mawk" | "nawk" => programs::program(base, ops)
+            b"sed" | b"gsed" | b"awk" | b"gawk" | b"mawk" | b"nawk" => programs::program(base, ops)
                 .map(|p| p.effects.runs.into_iter().map(Rerun::Script).collect())
                 .unwrap_or_default(),
             // a `-` after env's `--`: macOS env runs a program `-`, GNU env reads it as `-i` and runs what follows
-            "-" => vec![Rerun::Command(ops.clone())],
-            "watch" => watch(ops).into_iter().collect(),
+            b"-" => vec![Rerun::Command(ops.clone())],
+            b"watch" => watch(ops).into_iter().collect(),
             _ => runners::reruns(base, ops),
         }
     };

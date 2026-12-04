@@ -14,7 +14,7 @@
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 
-use super::command::{Command, NON_READING};
+use super::command::{Command, NON_READING, listed};
 use super::feeds::{self, Input};
 use super::grammar::{SHELL_INTERPRETERS, assignment};
 use super::inline;
@@ -133,7 +133,7 @@ impl Store {
 
 /// Whether `name` is a startup file's name.
 fn is_startup(name: &str) -> bool {
-    ZSH_STARTUP.contains(&name) || HOME_STARTUP.contains(&name)
+    name.starts_with('.') && (ZSH_STARTUP.contains(&name) || HOME_STARTUP.contains(&name))
 }
 
 thread_local! {
@@ -238,7 +238,7 @@ pub(super) fn runs<'a>(cmd: &Command<'a>) -> Vec<Rerun<'a>> {
     if !STORE.with_borrow(|s| s.used) {
         return out;
     }
-    let base = cmd.base.as_str();
+    let base = &*cmd.base;
     if cmd.word.text.contains('/') {
         for t in texts(&cmd.word.text) {
             out.push(if is_program(&t) {
@@ -253,7 +253,7 @@ pub(super) fn runs<'a>(cmd: &Command<'a>) -> Vec<Rerun<'a>> {
     {
         out.extend(texts(&file.text).into_iter().map(Rerun::Program));
     }
-    if SHELL_INTERPRETERS.contains(&base) {
+    if listed(&SHELL_INTERPRETERS, base) {
         out.extend(startup_runs(cmd));
     }
     out
@@ -357,10 +357,10 @@ pub(super) fn record(
     let writes = tokens
         .windows(2)
         .any(|w| is_write(w[0]) && w[1].kind == Kind::Word);
-    let base = cmd.map_or("", |c| c.base.as_str());
+    let base = cmd.map_or("", |c| &*c.base);
     let zdots: Vec<String> = words.iter().filter_map(|w| zdotdir(&w.text)).collect();
     // a copy writes its destination below, from its sources' texts
-    let copies = matches!(base, "cp" | "mv" | "ln" | "install");
+    let copies = matches!(base.as_bytes(), b"cp" | b"mv" | b"ln" | b"install");
     let names = cmd.filter(|c| !c.operands.is_empty() && !copies && !leaves_files(c));
     if !writes && zdots.is_empty() && names.is_none() && !copies && base != "tee" {
         return;
@@ -418,8 +418,8 @@ pub(super) fn record(
                 .map(|o| o.text.as_str())
                 .filter(|t| !t.starts_with('-'))
                 .collect();
-            match base {
-                "tee" => {
+            match base.as_bytes() {
+                b"tee" => {
                     let append = c
                         .operands
                         .iter()
@@ -428,7 +428,7 @@ pub(super) fn record(
                         write(store, f, tee_text.clone(), append);
                     }
                 }
-                "cp" | "mv" | "ln" | "install" if ops.len() >= 2 => {
+                b"cp" | b"mv" | b"ln" | b"install" if ops.len() >= 2 => {
                     let (dest, sources) = ops.split_last().unwrap_or((&"", &[]));
                     for src in sources {
                         let text = store.text(&key(src)).flatten();
@@ -469,12 +469,12 @@ fn is_write(op: &Token) -> bool {
 
 /// The characters that end a file name inside a word a command is given (`--output=s.sh`, `print > "s.sh"`).
 fn ends_name(c: char) -> bool {
-    c.is_whitespace() || "'\"`()[]{}<>,;=+|&!*?$@#%^:".contains(c)
+    c.is_whitespace() || u8::try_from(c).is_ok_and(|b| b"'\"`()[]{}<>,;=+|&!*?$@#%^:".contains(&b))
 }
 
 /// Whether `cmd` leaves the files it names as they were, or runs one (a shell, `source`): naming a file there writes
 /// nothing.
 fn leaves_files(cmd: &Command) -> bool {
-    let base = cmd.base.as_str();
-    NON_READING.contains(&base) || READERS.contains(&base) || SHELL_INTERPRETERS.contains(&base)
+    let base = &*cmd.base;
+    listed(&SHELL_INTERPRETERS, base) || listed(&NON_READING, base) || listed(&READERS, base)
 }

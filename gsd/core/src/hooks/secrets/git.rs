@@ -4,6 +4,7 @@
 //! `--env-file` value, a copy's target, a search pattern, jq program or exclusion value (#5884). And the settings
 //! `git -c` and `--config-env` give, and the `ext::` remotes, judged by `git_config`.
 
+use super::command::listed;
 use super::git_config;
 use super::grammar::{GIT_GLOBAL_FLAGS, GIT_GLOBAL_VALUE_OPTIONS};
 use super::names::last_segment;
@@ -185,7 +186,7 @@ fn is_listed_flag(text: &str, flags: &[&str]) -> bool {
 /// The indices of the operands that are only names: a container's `--env-file` value, a git pathspec, a copy's target,
 /// a search command's pattern, program or exclusion value (also as xargs's sub-command).
 pub(super) fn name_only(base: &str, operands: &[&Token]) -> Vec<usize> {
-    if CONTAINER_RUNTIMES.contains(&base) {
+    if listed(&CONTAINER_RUNTIMES, base) {
         let mut out = Vec::new();
         let mut k = 0;
         while k < operands.len() {
@@ -477,10 +478,10 @@ const JQ: SearchSpec = SearchSpec {
 };
 
 fn search_spec(base: &str) -> Option<&'static SearchSpec> {
-    match base {
-        "grep" | "egrep" | "fgrep" => Some(&GREP),
-        "rg" => Some(&RG),
-        "jq" => Some(&JQ),
+    match base.as_bytes() {
+        b"grep" | b"egrep" | b"fgrep" => Some(&GREP),
+        b"rg" => Some(&RG),
+        b"jq" => Some(&JQ),
         _ => None,
     }
 }

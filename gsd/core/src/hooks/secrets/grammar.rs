@@ -15,7 +15,8 @@ pub(super) const RESERVED: [&str; 9] = [
 /// The variable a word sets and the value it gives it: `NAME=value`, `NAME+=value`, `NAME[sub]=value` (upstream's
 /// `ASSIGNMENT_PREFIX_RE`), which bash, zsh and ksh take before a command as they take a plain one.
 pub(super) fn assignment(text: &str) -> Option<(&str, &str)> {
-    let (left, value) = text.split_once('=')?;
+    let eq = text.bytes().position(|b| b == b'=')?;
+    let (left, value) = (&text[..eq], &text[eq + 1..]);
     let left = left.strip_suffix('+').unwrap_or(left);
     let name = match left.split_once('[') {
         Some((name, sub)) if sub.ends_with(']') && !sub[..sub.len() - 1].contains(']') => name,
@@ -48,7 +49,7 @@ const SHELL_VALUE_LETTERS: &str = "oOR";
 
 /// A word of letters after a `-` or a `+`: a shell's option cluster.
 fn cluster(text: &str) -> Option<&str> {
-    let letters = text.strip_prefix(['-', '+'])?;
+    let letters = text.strip_prefix('-').or_else(|| text.strip_prefix('+'))?;
     (!letters.is_empty() && letters.chars().all(|c| c.is_ascii_alphabetic())).then_some(letters)
 }
 
@@ -108,6 +109,10 @@ pub(super) fn shell_scripts<T: AsRef<str>>(ops: &[T]) -> Vec<String> {
         .collect();
     for (k, word) in ops.iter().enumerate() {
         let text = word.as_ref();
+        // every script option and cluster starts so
+        if !text.starts_with(['-', '+']) {
+            continue;
+        }
         let attached = SCRIPT_OPTIONS
             .iter()
             .find_map(|o| text.strip_prefix(o)?.strip_prefix('='));
@@ -119,6 +124,9 @@ pub(super) fn shell_scripts<T: AsRef<str>>(ops: &[T]) -> Vec<String> {
         {
             found.extend(ops.get(k + 1).map(AsRef::as_ref));
         }
+    }
+    if found.len() < 2 {
+        return found.into_iter().map(str::to_string).collect();
     }
     // each text once: a script scanned twice would spend the scan budget twice
     let mut seen = std::collections::HashSet::new();

@@ -20,7 +20,7 @@ use std::cell::RefCell;
 use super::ansi_c;
 use super::command::{Command, resolve};
 use super::feeds::{
-    Input, command_words, fed_strings, input_texts, shell_input_texts, sourced_texts,
+    Input, command_words_into, fed_strings, input_texts, shell_input_texts, sourced_texts,
 };
 use super::git::scan_git_config;
 use super::heredoc;
@@ -101,6 +101,7 @@ fn spawn_in(command: &str, depth: usize) -> Option<String> {
         }
     }
     let (segs, last) = Segments::of(&tokens);
+    let mut words = Vec::new();
     for s in 0..=last {
         let seg_tokens = segs.tokens_of(s);
         let fed = fed_strings(seg_tokens);
@@ -112,7 +113,7 @@ fn spawn_in(command: &str, depth: usize) -> Option<String> {
             s,
             segs: &segs,
         };
-        let words = command_words(seg_tokens);
+        command_words_into(seg_tokens, &mut words);
         // a variable a shell, git or another program runs, wherever it is set, as the secret scan reads it
         if let Some(hit) = words
             .iter()
@@ -182,7 +183,7 @@ fn spawn_of(cmd: &Command, at: Fed, depth: usize, launches: usize) -> Option<Str
         }
     }
     // git's command settings, and an interpreter's inline or piped program, as the secret scan reads them
-    if matches!(cmd.base.as_str(), "git" | "git.exe")
+    if matches!(cmd.base.as_bytes(), b"git" | b"git.exe")
         && let Some(hit) = scan_git_config(&cmd.operands, &cmd.assigns, depth, SPAWN)
     {
         return Some(hit);

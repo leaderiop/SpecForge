@@ -10,6 +10,9 @@
 //! it as the command word (`[env-split-string-reserved-word]`). The table is `wrappers`, swept wider than upstream's;
 //! what stays open, as upstream says: a wrapper, or a wrapper option taking a separate value, the table does not list.
 
+use std::borrow::Cow;
+use std::sync::OnceLock;
+
 use super::env_split;
 use super::grammar::{RESERVED, assignment};
 use super::names::last_segment;
@@ -29,9 +32,54 @@ fn is_assignment(text: &str) -> bool {
 /// before it, its own and those a wrapper (env) takes, an `env -S` string's among them.
 pub(super) struct Command<'a> {
     pub word: &'a Token,
-    pub base: String,
+    pub base: Cow<'a, str>,
     pub operands: Vec<&'a Token>,
     pub assigns: Vec<&'a Token>,
+}
+
+/// Whether `list` names `word`, each name's length and first byte compared before its bytes: every command word is
+/// looked up in several lists, and most are in none.
+pub(super) fn listed(list: &[&str], word: &str) -> bool {
+    let w = word.as_bytes();
+    list.iter().any(|n| {
+        let n = n.as_bytes();
+        n.len() == w.len() && n.first() == w.first() && n == w
+    })
+}
+
+/// The entry of `WRAPPERS` named `name`, among those with its first byte: every command word is looked up, most
+/// of them no wrapper, so the few names a byte starts are all it compares.
+fn wrapper(name: &str) -> Option<&'static (&'static str, Wrapper)> {
+    static BY_FIRST: OnceLock<Vec<Vec<&'static (&'static str, Wrapper)>>> = OnceLock::new();
+    let by_first = BY_FIRST.get_or_init(|| {
+        let mut all = vec![Vec::new(); 256];
+        for entry in &WRAPPERS {
+            all[usize::from(entry.0.as_bytes()[0])].push(entry);
+        }
+        all
+    });
+    let first = *name.as_bytes().first()?;
+    by_first[usize::from(first)]
+        .iter()
+        .find(|(n, _)| *n == name)
+        .copied()
+}
+
+/// The text of the word on top of `pending`, the next one `resolve` reads.
+fn top<'s>(words: &[&'s Token], split: &'s [Token], pending: &[At]) -> Option<&'s str> {
+    pending.last().map(|&a| at(words, split, a).text.as_str())
+}
+
+/// `word` lowercased as `str::to_lowercase` does it, with no copy when it is already: an ASCII word with no capital.
+fn lowercase(word: &str) -> Cow<'_, str> {
+    if word
+        .bytes()
+        .any(|b| b.is_ascii_uppercase() || !b.is_ascii())
+    {
+        Cow::Owned(word.to_lowercase())
+    } else {
+        Cow::Borrowed(word)
+    }
 }
 
 /// A word `resolve` reads: the line's `words[k]`, or `split[k]`, a word an `env -S` string split into.
@@ -172,27 +220,38 @@ thread_local! {
 pub(super) fn resolve<'a>(words: &[&'a Token], split: &'a mut Vec<Token>) -> Option<Command<'a>> {
     #[cfg(test)]
     RESOLVED_WORDS.with(|n| n.set(n.get() + words.len()));
+    // most commands: a first word that is no reserved word, assignment or wrapper is the command word, with no walk
+    if let Some((&head, operands)) = words.split_first() {
+        let base = lowercase(last_segment(&head.text));
+        if !listed(&RESERVED, &head.text) && !is_assignment(&head.text) && wrapper(&base).is_none()
+        {
+            return Some(Command {
+                word: head,
+                base,
+                operands: operands.to_vec(),
+                assigns: Vec::new(),
+            });
+        }
+    }
     let mut pending: Vec<At> = (0..words.len()).rev().map(At::Own).collect();
-    let text =
-        |pending: &[At], split: &[Token]| pending.last().map(|&a| at(words, split, a).text.clone());
     // a reserved word stands only where a command starts, so every one is before any assignment or wrapper
-    while text(&pending, split).is_some_and(|t| RESERVED.contains(&t.as_str())) {
+    while top(words, split, &pending).is_some_and(|t| listed(&RESERVED, t)) {
         pending.pop();
     }
     let mut assigns = Vec::new();
-    while text(&pending, split).is_some_and(|t| is_assignment(&t)) {
+    while top(words, split, &pending).is_some_and(is_assignment) {
         assigns.extend(pending.pop());
     }
     // zsh's modifiers are the shell's: after a wrapper that runs a program they are that program's name (`env -- -
     // cat .env` runs a `-` on macOS, which `rereaders` also reads as GNU env's `-i`; a `-` among env's options is its
     // `-i`, `skip_wrapper_args`)
     let mut program = false;
-    while let Some(word) = text(&pending, split) {
-        let base = last_segment(&word).to_lowercase();
-        let Some((_, w)) = WRAPPERS.iter().find(|(name, _)| *name == base) else {
+    while let Some(word) = top(words, split, &pending) {
+        let base = lowercase(last_segment(word));
+        let Some((name, w)) = wrapper(&base) else {
             break;
         };
-        let modifier = ZSH_MODIFIERS.contains(&base.as_str());
+        let modifier = ZSH_MODIFIERS.contains(name);
         if program && modifier {
             break;
         }
@@ -204,13 +263,13 @@ pub(super) fn resolve<'a>(words: &[&'a Token], split: &'a mut Vec<Token>) -> Opt
         );
         let seen = skip_wrapper_args(&mut pending, &mut assigns, words, split, w);
         // `runcon CONTEXT cmd`: with no option, the first word is the context
-        if base == "runcon" && !seen.option {
+        if *name == "runcon" && !seen.option {
             pending.pop();
         }
         // `flock FILE -c CMD` runs `$SHELL -c CMD` (util-linux): the shell stands before the `-c`; `sudo -s`,
         // `doas -s` and `fakeroot` with no command start a shell that reads its input
         let flock_script = pending.last().is_some_and(|&top| {
-            base == "flock" && matches!(at(words, split, top).text.as_str(), "-c" | "--command")
+            *name == "flock" && matches!(at(words, split, top).text.as_str(), "-c" | "--command")
         });
         let shell = pending.is_empty() && (seen.shell || w.shell.contains(&"*"));
         if flock_script || shell {
@@ -222,7 +281,7 @@ pub(super) fn resolve<'a>(words: &[&'a Token], split: &'a mut Vec<Token>) -> Opt
     let split: &'a [Token] = split;
     Some(Command {
         word: at(words, split, head),
-        base: last_segment(&at(words, split, head).text).to_lowercase(),
+        base: lowercase(last_segment(&at(words, split, head).text)),
         operands: pending.iter().rev().map(|&a| at(words, split, a)).collect(),
         assigns: assigns.iter().map(|&a| at(words, split, a)).collect(),
     })

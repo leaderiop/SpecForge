@@ -46,9 +46,9 @@ pub(super) struct Program {
 /// The program of `base`'s operands, for a command that reads one; a program that computes what it runs is held as
 /// too complex (`Unread::Program`).
 pub(super) fn program(base: &str, operands: &[&Token]) -> Option<Program> {
-    let p = match base {
-        "sed" | "gsed" => sed_program(operands),
-        "awk" | "gawk" | "mawk" | "nawk" => awk_program(operands),
+    let p = match base.as_bytes() {
+        b"sed" | b"gsed" => sed_program(operands),
+        b"awk" | b"gawk" | b"mawk" | b"nawk" => awk_program(operands),
         _ => return None,
     };
     if p.effects.computed {

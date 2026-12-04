@@ -14,7 +14,7 @@
 //! field or an httpie item names after an `@` is opened and sent; the keyword before it (`skipShellKeywords`) is
 //! stepped over by `command::resolve`, for every command.
 
-use super::command::{Command, NON_READING, resolve};
+use super::command::{Command, NON_READING, listed, resolve};
 use super::grammar::{SHELL_INTERPRETERS, shell_args, shell_scripts};
 use super::names::{last_segment, names_secret_operand};
 use super::params;
@@ -47,6 +47,13 @@ impl Input<'_> {
 /// The words of a segment's command: a redirection's target (`<<< text`, `> file`) is not an operand.
 pub(super) fn command_words<'a>(tokens: &[&'a Token]) -> Vec<&'a Token> {
     let mut words = Vec::new();
+    command_words_into(tokens, &mut words);
+    words
+}
+
+/// `command_words` into `words`, cleared first: a scan reuses one buffer for every segment of a line.
+pub(super) fn command_words_into<'a>(tokens: &[&'a Token], words: &mut Vec<&'a Token>) {
+    words.clear();
     let mut k = 0;
     while let Some(&t) = tokens.get(k) {
         k += 1;
@@ -56,7 +63,6 @@ pub(super) fn command_words<'a>(tokens: &[&'a Token]) -> Vec<&'a Token> {
             words.push(t);
         }
     }
-    words
 }
 
 /// The here-string targets of a segment's tokens: the word after each `<<<`.
@@ -226,11 +232,11 @@ pub(super) fn printed(words: &[&Token], input: Input) -> Option<Vec<String>> {
     let mut split = Vec::new();
     let cmd = resolve(words, &mut split)?;
     let ops: Vec<&str> = cmd.operands.iter().map(|w| w.text.as_str()).collect();
-    match cmd.base.as_str() {
-        "cat" => cat_printed(&cmd, input),
+    match cmd.base.as_bytes() {
+        b"cat" => cat_printed(&cmd, input),
         // tee prints its stdin; the files it names are outputs
-        "tee" => input.texts(),
-        "echo" => {
+        b"tee" => input.texts(),
+        b"echo" => {
             let skip = cmd
                 .operands
                 .iter()
@@ -242,7 +248,7 @@ pub(super) fn printed(words: &[&Token], input: Input) -> Option<Vec<String>> {
                 .count();
             Some(printf::echo(&ops[skip..]))
         }
-        "printf" => printf::printf(&ops),
+        b"printf" => printf::printf(&ops),
         _ => None,
     }
 }
@@ -382,7 +388,7 @@ pub(super) fn xargs_input(
     let started = resolve(&operands[sub..], &mut split);
     let shell = started
         .as_ref()
-        .filter(|c| SHELL_INTERPRETERS.contains(&c.base.as_str()));
+        .filter(|c| listed(&SHELL_INTERPRETERS, &c.base));
     let replace = args.replace;
     let judge = |words: &[String]| {
         shell
@@ -483,8 +489,13 @@ fn httpie_file(item: &str) -> Option<&str> {
 /// the one upstream names: the `-F` word, or the item.
 pub(super) fn request_item(cmd: &Command) -> Option<String> {
     let ops = &cmd.operands;
-    match cmd.base.strip_suffix(".exe").unwrap_or(&cmd.base) {
-        "gh" if ops.first().is_some_and(|w| w.text == "api") => {
+    match cmd
+        .base
+        .strip_suffix(".exe")
+        .unwrap_or(&cmd.base)
+        .as_bytes()
+    {
+        b"gh" if ops.first().is_some_and(|w| w.text == "api") => {
             ops.iter().enumerate().skip(1).find_map(|(k, word)| {
                 let text = word.text.as_str();
                 let next = || ops.get(k + 1).map(|v| v.text.as_str());
@@ -498,7 +509,7 @@ pub(super) fn request_item(cmd: &Command) -> Option<String> {
                 names_secret_variant(path).then(|| text.to_string())
             })
         }
-        "http" | "https" => {
+        b"http" | b"https" => {
             // `http [METHOD] URL [ITEM…]`: the URL is not an item (`http example.com/a@.env` reads nothing)
             let positionals: Vec<&str> = ops
                 .iter()
