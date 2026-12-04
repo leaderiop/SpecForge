@@ -78,13 +78,26 @@ use terminal::{Stream, Terminal};
 fn version() -> String {
     let protocol = specforge_protocol_types::PROTOCOL_VERSION;
     match env!("SPECFORGE_COMMIT") {
-        "" => format!("{} (protocol {protocol})", env!("CARGO_PKG_VERSION")),
+        "" => format!(
+            "{} (protocol {protocol}{SOURCE_BUILTINS})",
+            env!("CARGO_PKG_VERSION")
+        ),
         commit => format!(
-            "{} ({commit}, protocol {protocol})",
+            "{} ({commit}, protocol {protocol}{SOURCE_BUILTINS})",
             env!("CARGO_PKG_VERSION")
         ),
     }
 }
+
+/// A source build (`source-builtins`, ADR 0395) names the `gsd_core.wasm` it embeds after its protocol: the gsd
+/// suite's harness refuses a binary that names none, or one older than that file.
+#[cfg(feature = "source-builtins")]
+const SOURCE_BUILTINS: &str = concat!(
+    ", source builtins: ",
+    env!("SPECFORGE_SOURCE_GSD_CORE_WASM")
+);
+#[cfg(not(feature = "source-builtins"))]
+const SOURCE_BUILTINS: &str = "";
 
 #[derive(Parser)]
 #[command(

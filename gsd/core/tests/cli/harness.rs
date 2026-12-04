@@ -4,7 +4,8 @@
 //! `SPECFORGE_BIN` is the binary and `GSD_SECURITY_WASM` the `@gsd/security` component; a missing one fails the test
 //! naming the commands that build them. The binary embeds the source build of `@gsd/core` and `@gsd/import`: the `gsd`
 //! check builds it with the `source-builtins` feature under the profile `gsd-source` (ADR 0395), so every test sees the
-//! commit under test.
+//! commit under test. A binary whose `--version` names no embedded `gsd_core.wasm`, or one older than that file, fails
+//! the test (`source`).
 
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
@@ -12,6 +13,9 @@ use std::process::Command;
 
 #[path = "harness_collect.rs"]
 mod collect;
+
+#[path = "harness_source.rs"]
+mod source;
 
 #[path = "harness_ab.rs"]
 pub mod ab;
@@ -410,7 +414,7 @@ impl Project {
     fn spawn(&self, args: &[&str], env: &[(&str, &str)], stdin: &str) -> Run {
         use std::io::Write;
         use std::process::Stdio;
-        let mut child = Command::new(required("SPECFORGE_BIN"))
+        let mut child = Command::new(source::specforge_bin())
             .args(args)
             .env("SPECFORGE_WASMTIME_CACHE", compile_cache())
             .env("SPECFORGE_WASM_FUEL", WORK.to_string())
@@ -454,7 +458,7 @@ impl Project {
             Mode::empty(),
         )
         .expect("open the pty slave");
-        let output = Command::new(required("SPECFORGE_BIN"))
+        let output = Command::new(source::specforge_bin())
             .args(args)
             .env("SPECFORGE_WASMTIME_CACHE", compile_cache())
             .env("SPECFORGE_WASM_FUEL", WORK.to_string())
