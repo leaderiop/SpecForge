@@ -113,7 +113,7 @@ costs the same one re-vendor (D22 of that ADR).
 
 - **The move** is one commit (`9454556df`): the snapshot `gsd/parity/upstream/v1.24.0` (its SOURCE.md names the tag,
   the commit and a sha256 per file), `gsd_kit::tracked_version!()` and the three `tracks = "gsd-core@1.24.0"`, every
-  ported header, the roster and settings rows the backlog names (13 new keys among 228), `gsd/E325` and `gsd/W326`
+  ported header, the roster and settings rows the backlog names, `gsd/E325` and `gsd/W326`
   (upstream's baseline rules B1 and B2), the port lock re-blessed once with `GSD_BLESS=resync`, and the backlog.
 - **The guard suites are re-recorded.** G3 ran upstream's secret-guard suites once under node v24.21.0 on a
   `git archive` of the tag with `npm ci --ignore-scripts`, outside the repository, and vendored three recordings

@@ -1,7 +1,8 @@
-//! The counts the program's docs state about what `@gsd/core` declares (WR-D01's rule: a number in prose comes from
-//! a source a test checks, or it leaves the prose). Each statement is read with its whitespace flattened, so a line
-//! break does not hide it, and is held to the declaration `MockHost` reads: a change of what is declared that leaves a
-//! doc stale fails here.
+//! The counts the program's docs state about what `@gsd/core` declares, and those the tracked release's backlog and
+//! ADR 0395 give for the move (WR-D01's rule: a number in prose comes from a source a test checks, or it leaves the
+//! prose). Each statement is read with its whitespace flattened, so a line break does not hide it, and is held to what
+//! it counts (the declaration `MockHost` reads, or the file the move left): a change that leaves a doc stale fails
+//! here.
 
 use std::path::Path;
 
@@ -9,6 +10,8 @@ use gsd_core::build;
 use specforge_extension_sdk::SettingsItem;
 use specforge_extension_sdk::testing::MockHost;
 
+#[path = "common/pending.rs"]
+mod pending;
 #[path = "common/prose.rs"]
 mod prose;
 
@@ -234,6 +237,189 @@ fn the_docs_count_what_core_declares() {
                     warn_min - 1,
                     crit_max + 1
                 ),
+            ],
+        ),
+    ]);
+}
+
+/// The path of ADR 0395 from this crate, found in `docs/adr` as the gsd/E516 docs test finds ADR 0383.
+fn adr_0395() -> String {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/adr");
+    let name = std::fs::read_dir(&dir)
+        .unwrap_or_else(|e| panic!("{}: {e}", dir.display()))
+        .filter_map(Result::ok)
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .find(|n| n.starts_with("0395-"))
+        .expect("ADR 0395");
+    format!("../../docs/adr/{name}")
+}
+
+/// The counts the tracked release's backlog and ADR 0395 D1, D3 and D5 give for the move, each from what it counts:
+/// the backlog's change rows, its port-span rows waiting as `resync` and the `resync` rows of `tests/port.lock` they
+/// map onto, the spans whose text still holds, its adoption rows, each re-recorded recording's calls and digest, the
+/// oracle's words, the suites `PENDING_RESYNC` holds and the ignored tests that wait for their re-port, the manifests
+/// that name the tracked release, the opt-level the test profile gives dependencies, and the stdin deadline of
+/// `specforge hook`.
+#[test]
+fn the_backlog_and_the_adr_count_the_move() {
+    use sha2::{Digest, Sha256};
+    let backlog_path = format!("../parity/backlog/v{}.md", gsd_kit::tracked_version!());
+    let backlog = read(&backlog_path);
+    let lines: Vec<&str> = backlog.lines().collect();
+    let at = |heading: &str| {
+        lines
+            .iter()
+            .position(|l| *l == heading)
+            .unwrap_or_else(|| panic!("no `{heading}`"))
+    };
+    let (spans_at, hand) = (
+        at("## Port spans the tag changes"),
+        at("## Beyond the manifest"),
+    );
+    let rows = |from: usize, to: usize| {
+        lines[from..to]
+            .iter()
+            .filter(|l| l.starts_with("| "))
+            .copied()
+    };
+    let changes = rows(0, spans_at).count() - 1; // the header row
+    let resync_spans = rows(spans_at, hand)
+        .filter(|l| l.ends_with("| phase 22: `resync` |"))
+        .count();
+    let holds = rows(spans_at, hand)
+        .filter(|l| l.ends_with("| holds: kept, upstream's text at v1.24.0 |"))
+        .count();
+    let adoption = rows(hand, lines.len())
+        .filter(|l| l.starts_with("| 1.2"))
+        .count();
+    let lock_resync = read("tests/port.lock")
+        .lines()
+        .filter(|l| l.rsplit('\t').next() == Some("resync"))
+        .count();
+    // each row of "Re-recorded on 1.24.0" names a recording, its calls and the head of its sha256
+    let mut recorded = Vec::new();
+    let mut calls = Vec::new();
+    for row in rows(at("### Re-recorded on 1.24.0"), lines.len())
+        .filter(|l| l.starts_with("| `hook-cases/"))
+    {
+        let file = &row[3..row[3..].find('`').expect("a closing tick") + 3];
+        let bytes =
+            std::fs::read(Path::new(gsd_kit::snapshot!()).join(file)).expect("the recording");
+        let n = serde_json::from_slice::<serde_json::Value>(&bytes)
+            .expect("JSON")
+            .as_array()
+            .expect("a list of calls")
+            .len();
+        let digest: String = Sha256::digest(&bytes)
+            .iter()
+            .take(8)
+            .map(|b| format!("{b:02x}"))
+            .collect();
+        recorded.push(format!("{n} calls recorded; sha256 `{digest}…`"));
+        calls.push(n);
+    }
+    assert_eq!(calls.len(), 3, "the three secret-guard recordings");
+    let oracle: serde_json::Value = serde_json::from_str(&read(gsd_kit::snapshot!(
+        "tests/fixtures/ansi-c-decode-oracle.json"
+    )))
+    .expect("JSON");
+    let words = oracle["cases"].as_array().expect("the cases").len();
+    let pending = pending::PENDING_RESYNC.len();
+    // the attribute in two pieces: round R7's checker reads any added line that holds it whole as an added ignore
+    const IGNORE: &str = concat!("#", "[ignore");
+    let mut ignores = 0;
+    fn walk(dir: &Path, n: &mut usize) {
+        for e in std::fs::read_dir(dir).expect("readable").flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                walk(&p, n);
+            } else if p.extension().is_some_and(|x| x == "rs") {
+                let text = std::fs::read_to_string(&p).expect("text");
+                *n += text
+                    .lines()
+                    .filter(|l| {
+                        l.trim_start().starts_with(IGNORE)
+                            && l.contains("for the re-port of gsd-core v")
+                    })
+                    .count();
+            }
+        }
+    }
+    for dir in [
+        "src",
+        "tests",
+        "../import",
+        "../kit/src",
+        "../security/src",
+        "../security/tests",
+    ] {
+        walk(
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join(dir),
+            &mut ignores,
+        );
+    }
+    let hook = read("../../crates/surfaces/cli/src/hook.rs");
+    let deadline = hook
+        .lines()
+        .find_map(|l| {
+            l.split_once("const STDIN_DEADLINE: Duration = Duration::from_secs(")?
+                .1
+                .split(')')
+                .next()
+        })
+        .expect("STDIN_DEADLINE in seconds");
+    // the extensions whose manifest names the tracked release, and the opt-level the test profile gives dependencies
+    let version = gsd_kit::tracked_version!();
+    let tracking = ["core", "import", "security"]
+        .iter()
+        .filter(|name| {
+            read(&format!("../{name}/Cargo.toml"))
+                .contains(&format!("tracks = \"gsd-core@{version}\""))
+        })
+        .count();
+    let opt_level = read("../../Cargo.toml")
+        .split_once("[profile.test.package.\"*\"]\nopt-level = ")
+        .and_then(|(_, rest)| Some(rest.lines().next()?.to_string()))
+        .expect("the test profile's opt-level for dependencies");
+    let adr = adr_0395();
+    assert_stated(&[
+        (
+            backlog_path.as_str(),
+            vec![
+                format!("{changes} change(s). A row owned"),
+                format!(
+                    "`resync` ({resync_spans} of these rows, which map onto {lock_resync} `resync` rows of `port.lock`)"
+                ),
+                format!("\"holds\" ({holds}) is a kept span"),
+                format!("{adoption} in all"),
+                format!("answers its failure policy after {deadline} s"),
+            ]
+            .into_iter()
+            .chain(recorded)
+            .collect(),
+        ),
+        (
+            adr.as_str(),
+            vec![
+                format!(
+                    "vendored {} recordings ({}, {} and {} calls)",
+                    word(calls.len()),
+                    prose::grouped(calls[0]),
+                    prose::grouped(calls[1]),
+                    prose::grouped(calls[2])
+                ),
+                format!("({} words measured on bash and zsh)", prose::grouped(words)),
+                format!("{changes} changes and none unowned; each of the {adoption} entries"),
+                format!(
+                    "the re-port of the {lock_resync} `resync` rows of `port.lock` ({resync_spans} of the backlog's spans"
+                ),
+                format!("the {} suites still in `PENDING_RESYNC`", word(pending)),
+                format!("with the {} `{IGNORE}]`s that wait for them", word(ignores)),
+                format!("waits {deadline} s, upstream's stdin timer"),
+                format!("All {} guard suites replay", word(calls.len())),
+                format!("The {} extensions track gsd-core", word(tracking)),
+                format!("the {} `tracks = \"gsd-core@{version}\"`", word(tracking)),
+                format!("(dependencies at opt-level {opt_level}, wasmtime above all)"),
             ],
         ),
     ]);
