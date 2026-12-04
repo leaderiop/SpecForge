@@ -72,6 +72,16 @@ fn the_docs_count_what_core_declares() {
         .iter()
         .filter(|r| r.code.trim_start_matches("gsd/") == "E307")
         .count();
+    let e201 = d
+        .validation_rules
+        .iter()
+        .filter(|r| r.code.trim_start_matches("gsd/") == "E201")
+        .count();
+    let judged = d
+        .validation_rules
+        .iter()
+        .filter(|r| r.judged.is_some())
+        .count();
     let codes = d.codes.len();
     let settings: Vec<_> = d
         .settings
@@ -121,6 +131,12 @@ fn the_docs_count_what_core_declares() {
         .collect::<std::collections::BTreeSet<_>>()
         .len();
     let profiles = setting("profile").enum_values.len();
+    let backlog = format!("../parity/backlog/v{}.md", gsd_kit::tracked_version!());
+    let model_profiles = setting("model_profile").enum_values.len();
+    let lanes = settings
+        .iter()
+        .filter(|s| s.name.starts_with("review.context_window_tokens."))
+        .count();
     let number =
         |n: &Option<serde_json::Number>| n.as_ref().map(ToString::to_string).unwrap_or_default();
     let warning = setting("hooks.context_warning_threshold");
@@ -177,6 +193,11 @@ fn the_docs_count_what_core_declares() {
                 ),
                 format!("({assets} ported assets under `assets/`"),
                 format!("the {} declarative `gsd/E307` rules", word(e307)),
+                format!(
+                    "(a context has canonical refs: {} declarative rules under one code)",
+                    word(e201)
+                ),
+                format!("and {} judged rules take an agent's verdict", word(judged)),
                 format!("all {codes} `gsd/` codes"),
                 format!("and {families} families"),
                 format!(
@@ -204,6 +225,12 @@ fn the_docs_count_what_core_declares() {
                     word(profiles)
                 ),
                 format!("`model_overrides.<agent>` of the {agents} core agents"),
+                format!("`model_profile` ({} values:", word(model_profiles)),
+                format!(
+                    "GSD refuses a warning of {} and a critical of {}",
+                    warn_min - 1,
+                    crit_max + 1
+                ),
                 format!("the {compact_w} agents that have a compact variant"),
                 format!("{} more are bool, default **true**", capital(surface)),
                 format!("(`context_window` and `workflow.smart_zone_tokens` at least {window})"),
@@ -238,6 +265,13 @@ fn the_docs_count_what_core_declares() {
                     crit_max + 1
                 ),
             ],
+        ),
+        (
+            backlog.as_str(),
+            vec![format!(
+                "the {} `review.context_window_tokens.<lane>` keys are declared",
+                word(lanes)
+            )],
         ),
     ]);
 }

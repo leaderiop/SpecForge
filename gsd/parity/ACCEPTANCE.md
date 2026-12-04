@@ -418,7 +418,7 @@ Not verified:
 - `[secret-read-exempt-inert]` `hooks.secret_read_exempt` is declared and read by nothing: the secret-read guard does
   not read the HEAD tree, so a listed file is still denied where upstream allows an exempted file committed at HEAD
   (#4432; `tests/cli/hooks_guards.rs`, `an_exempt_listed_secret_is_still_denied`). Upstream's exemptions suite tests a
-  library that is inert here, so it is accounted with no recording and 0 guard calls (`secrets/tests/replays.rs`).
+  library that is inert here, so it is accounted with no recording and no guard call (`secrets/tests/replays.rs`).
 - `[codex-config-dir-boundary]` The Codex conversion keeps Claude Code's own `~/.claude.json`, `~/.claude-plugin`,
   `~/.claude-work` and `~/.claude.d` (and their `$HOME/` forms) byte for byte: it ends the bare home forms at #5715's
   config-dir boundary (`CLAUDE_HOME_BARE_BOUNDARY`), as the Cursor rewrite does upstream. gsd-core v1.24.0's

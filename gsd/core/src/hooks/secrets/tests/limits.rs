@@ -487,3 +487,54 @@ fn a_command_allowed_past_upstreams_budget_is_read_to_its_last_word() {
         );
     }
 }
+
+/// ACCEPTANCE's `[scan-budget-tokens]` quotes the sweep above: the reach the guard reads and the size it denies, and
+/// the largest substituted script and commit message it allows, with the tokens that script takes. Each verdict is the
+/// guard's and the token count is its scan's, so a change of the guard that moves one leaves the prose failing here.
+#[test]
+fn acceptance_quotes_the_sweeps_verdicts() {
+    use super::docs::{flat, grouped};
+    let allowed = |script: fn(usize, &str) -> String, chars: usize| {
+        let answer = bash(&script(chars, ""));
+        (
+            answer.decision != Some(Decision::Deny),
+            shell::LAST_SCANNED.get(),
+        )
+    };
+    let (read_case, read_substituted, denied_case) = (30_000, 3_000, 40_000);
+    let (looser_substituted, looser_message) = (5_000, 77_000);
+    assert!(allowed(case_blocks, read_case).0 && allowed(substituted, read_substituted).0);
+    assert!(
+        !allowed(case_blocks, denied_case).0,
+        "{denied_case} case-block characters are allowed"
+    );
+    let (substituted_allowed, tokens) = allowed(substituted, looser_substituted);
+    assert!(
+        substituted_allowed,
+        "{looser_substituted} substituted characters are denied"
+    );
+    assert!(allowed(commit_message, looser_message).0);
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../parity/ACCEPTANCE.md");
+    let acceptance = flat(&std::fs::read_to_string(path).expect("ACCEPTANCE.md"));
+    for stated in [
+        format!(
+            "a {}-character case-block script read from a heredoc and a {}-character one inside `$( )`, and denies the \
+             {}-character one",
+            grouped(read_case),
+            grouped(read_substituted),
+            grouped(denied_case)
+        ),
+        format!(
+            "the guard allows a {}-character script inside `$( )` ({} tokens) and a commit message whose `cat` heredoc \
+             body is past {} characters",
+            grouped(looser_substituted),
+            grouped(tokens),
+            grouped(looser_message)
+        ),
+    ] {
+        assert!(
+            acceptance.contains(&stated),
+            "ACCEPTANCE does not state \"{stated}\""
+        );
+    }
+}

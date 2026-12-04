@@ -7,14 +7,14 @@
 use crate::hooks::secrets::{MAX_COMMAND_LENGTH, names, params, rereaders, shell, zsh_math};
 
 /// `text` with every run of whitespace one space, so a statement reads the same wherever its lines break.
-fn flat(text: &str) -> String {
+pub(super) fn flat(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 const WORDS: [&str; 6] = ["zero", "one", "two", "three", "four", "five"];
 
 /// `n` with a comma between each group of three digits, as the ADR writes a large count.
-fn grouped(n: usize) -> String {
+pub(super) fn grouped(n: usize) -> String {
     let digits = n.to_string();
     let mut out = String::new();
     for (i, c) in digits.chars().enumerate() {
@@ -158,6 +158,7 @@ fn the_docs_state_the_guards_limits() {
                 ),
                 format!("The secret guard's scan budget counts tokens: {tokens} across"),
                 format!("and the readers' {steps_mib} MiB of steps"),
+                format!("size of the {} scripts is denied", WORDS[swept]),
                 format!(
                     "({appends} appends to one file, {zdotdirs} `ZDOTDIR` values or startup files, {handed_mib} MiB of written text"
                 ),
