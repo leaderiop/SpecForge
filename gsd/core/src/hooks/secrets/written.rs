@@ -14,11 +14,12 @@
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 
-use super::command::{Command, NON_READING, assignment};
+use super::command::{Command, NON_READING};
 use super::feeds::{self, Input};
+use super::grammar::{SHELL_INTERPRETERS, assignment};
 use super::inline;
 use super::names::last_segment;
-use super::rereaders::{Rerun, SHELL_INTERPRETERS, Unread, hold};
+use super::rereaders::{Rerun, Unread, hold};
 use super::scan::Segments;
 use super::shell::{Kind, Token};
 

@@ -187,6 +187,22 @@ fn pre_commit_fires_only_for_git_commit_with_its_message() {
     );
     run_hook(&hosted, "validate_commit", &shell("git commit -F msg.txt"));
     assert!(hosted.input("hook__validate_commit")["commit"]["message"].is_null());
+
+    // The words before git read as the secret guard reads them: a value git global, flock's script, chroot's value
+    // and a git named by its path are commits; `command -v` and `sudo -l` run nothing.
+    for command in [
+        "git --shallow-file nofile commit -m \"wip stuff\"",
+        "flock /tmp/l -c 'git commit -m \"wip stuff\"'",
+        "chroot --userspec bob:bob / git commit -m \"wip stuff\"",
+        "nice -n 5 /usr/bin/git commit -m \"wip stuff\"",
+    ] {
+        let run = run_hook(&hosted, "validate_commit", &shell(command));
+        assert_eq!(run.answer["decision"], "deny", "{command}: {run:?}");
+    }
+    for command in ["command -v git commit -m x", "sudo -l git commit -m x"] {
+        let run = run_hook(&hosted, "validate_commit", &shell(command));
+        assert!(run.exports.is_empty(), "{command}: {run:?}");
+    }
 }
 
 #[specforge_test(requirement = "FEATURE-013")]

@@ -7,7 +7,8 @@
 //! list hid the command it runs (`script -q /dev/null sh -c 'cat .env'`, `caffeinate`, `sandbox-exec`, `arch`,
 //! `xcrun` and `lockf` printed a fake `.env` on macOS). The ones whose command is a shell script, not words (`script`,
 //! `su`, `runuser`, `sg`, `newgrp`, and the runners that take shell strings: `tmux`, `hyperfine`, …), are read by
-//! `rereaders`.
+//! `rereaders`. The kernel's commit fact compiles this file as a module of its own (`#[path]`, as `table`), so it
+//! steps over the same wrappers; it holds no `use`.
 
 /// What `resolve` steps over after a wrapper: `short` letters and `long` options that take a separate value word,
 /// `words` exact option words that take that many value words (`-arch NAME`, bwrap's `--bind SRC DEST`), leading
@@ -42,6 +43,50 @@ const BARE: Wrapper = Wrapper {
     split: None,
     shell: &[],
 };
+
+impl Wrapper {
+    /// How many words the wrapper option `word` occupies: 1 and the value words it takes.
+    pub fn width(&self, word: &str) -> usize {
+        if let Some((_, n)) = self.words.iter().find(|(o, _)| *o == word) {
+            return 1 + n;
+        }
+        if word.starts_with("--") {
+            // getopt_long takes an exact match over a longer option it prefixes (`sudo --login` is not
+            // `--login-class`), else any unambiguous prefix (`--adj 5`).
+            let valued = !word.contains('=')
+                && !self.flags.contains(&word)
+                && word.len() > 2
+                && self.long.iter().any(|l| l.starts_with(word));
+            return if valued { 2 } else { 1 };
+        }
+        let valued = word
+            .char_indices()
+            .skip(1)
+            .find(|&(_, c)| self.short.contains(c));
+        // `-n5` carries its value; a valued letter last takes the next word.
+        1 + usize::from(valued.is_some_and(|(i, _)| i + 1 == word.len()))
+    }
+
+    /// The string env splits when `word` is its split option: `Some(Some(value))` attached (`-Sv`,
+    /// `--split-string=v`, `-iSv`), `Some(None)` when it is the next word, `None` for any other word (upstream's
+    /// `splitOptionValue`).
+    pub fn split_value<'t>(&self, word: &'t str) -> Option<Option<&'t str>> {
+        let (short, long) = self.split?;
+        if word.starts_with("--") {
+            let (name, value) = word
+                .split_once('=')
+                .map_or((word, None), |(n, v)| (n, Some(v)));
+            return (name.len() > 2 && long.starts_with(name)).then_some(value);
+        }
+        // the first valued letter takes the rest of the word: another letter's value is not a split string
+        let (i, c) = word
+            .char_indices()
+            .skip(1)
+            .find(|&(_, c)| self.short.contains(c))?;
+        let rest = &word[i + c.len_utf8()..];
+        (c == short).then_some((!rest.is_empty()).then_some(rest))
+    }
+}
 
 /// One operand before the command: a user, a directory, a lock file, a mask.
 const ONE: Wrapper = Wrapper {

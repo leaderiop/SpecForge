@@ -417,9 +417,11 @@ fn every_guard_answers_on_every_host() {
 }
 
 /// The commit hook reads the commit behind a wrapper's own options (`nice -n 5`) as it reads a plain one: the same
-/// refusal, on every host.
+/// refusal, on every host. So do the forms the kernel reads through the secret guard's grammar on Claude Code: a git
+/// global option that takes a value (`--shallow-file`), flock's `-c` script, chroot's `--userspec` value and a git named
+/// by its path; `command -v` runs nothing, so it is no commit.
 #[test]
-fn a_commit_behind_nice_n_is_judged_like_a_plain_one() {
+fn a_commit_behind_a_wrapper_or_a_git_option_is_judged_like_a_plain_one() {
     let p = taskboard();
     p.settings(json!({"hooks.community": true}));
     let home = Home::new();
@@ -444,4 +446,15 @@ fn a_commit_behind_nice_n_is_judged_like_a_plain_one() {
             "{host}"
         );
     }
+    let plain = judged("claude-code", "git commit -m \"added stuff\"");
+    for command in [
+        "git --shallow-file nofile commit -m \"added stuff\"",
+        "flock /tmp/l -c 'git commit -m \"added stuff\"'",
+        "chroot --userspec bob:bob / git commit -m \"added stuff\"",
+        "/usr/bin/git commit -m \"added stuff\"",
+    ] {
+        assert_eq!(judged("claude-code", command), plain, "{command}");
+    }
+    let listed = judged("claude-code", "command -v git commit -m \"added stuff\"");
+    assert!(!listed.0, "{listed:?}");
 }

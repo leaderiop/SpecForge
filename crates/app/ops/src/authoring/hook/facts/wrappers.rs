@@ -1,203 +1,211 @@
-//! What the commit fact reads past before `git`: the command wrappers, each with its own options and operands.
+//! What the commit fact reads past before a command: the reserved words, the assignments and the wrappers, each wrapper
+//! with its option grammar. The grammar is the secret guard's own (`facts::table` and `facts::grammar`), so the commit
+//! fact and the guard step over the same words.
 
-/// A command that runs the command after its own words, and what those words are.
-struct Wrapper {
-    name: &'static str,
-    /// The letters of its short options that take a value (`-n 5`, `-n5`).
-    short: &'static str,
-    /// Its long options that take a separate value word (`--adjustment 5`); `--opt=value` is one word.
-    long: &'static [&'static str],
-    /// Its long options that take none, so an exact one never reads as a longer valued one it prefixes (`--login`
-    /// against `--login-class`).
-    flags: &'static [&'static str],
-    /// Its positional words after the options (timeout's DURATION, chroot's NEWROOT, flock's FILE).
-    operands: usize,
-}
+use super::grammar::{RESERVED, assignment};
+use super::table::{self, WRAPPERS, ZSH_MODIFIERS};
 
-const BARE: Wrapper = Wrapper {
-    name: "",
-    short: "",
-    long: &[],
-    flags: &[],
-    operands: 0,
-};
-
-/// The wrappers and their options, as upstream v1.24.0's table has them (`hooks/gsd-secret-read-guard.js`, from the
-/// man pages); the kernel cannot import the guest's, another workspace. env's `-S` value is skipped as a value.
-const WRAPPERS: [Wrapper; 14] = [
-    Wrapper {
-        name: "sudo",
-        short: "aCcDghpRrTtUu",
-        long: &[
-            "--auth-type",
-            "--close-from",
-            "--login-class",
-            "--chdir",
-            "--group",
-            "--host",
-            "--prompt",
-            "--chroot",
-            "--role",
-            "--command-timeout",
-            "--type",
-            "--other-user",
-            "--user",
-        ],
-        flags: &[
-            "--askpass",
-            "--background",
-            "--bell",
-            "--edit",
-            "--help",
+/// The options under which a wrapper runs no command and only tells of one: `command -v` and `-V` print how a name
+/// resolves; sudo's `-l` lists whether it may run, `-e` edits the files it names (sudoedit), and `-v`, `-K`, `-V` and
+/// `-h` run nothing. Short letters, then long options. sudo's `-k` with a command runs it.
+const RUNS_NOTHING: [(&str, &str, &[&str]); 2] = [
+    ("command", "vV", &[]),
+    (
+        "sudo",
+        "levKVh",
+        &[
             "--list",
-            "--login",
-            "--non-interactive",
-            "--preserve-env",
-            "--preserve-groups",
-            "--remove-timestamp",
-            "--reset-timestamp",
-            "--set-home",
-            "--shell",
-            "--stdin",
+            "--edit",
             "--validate",
+            "--remove-timestamp",
             "--version",
+            "--help",
         ],
-        ..BARE
-    },
-    Wrapper {
-        name: "doas",
-        short: "aCu",
-        ..BARE
-    },
-    Wrapper {
-        name: "env",
-        short: "uCSaP",
-        long: &["--unset", "--chdir", "--split-string", "--argv0"],
-        ..BARE
-    },
-    Wrapper {
-        name: "nice",
-        short: "n",
-        long: &["--adjustment"],
-        ..BARE
-    },
-    Wrapper {
-        name: "nohup",
-        ..BARE
-    },
-    Wrapper {
-        name: "command",
-        ..BARE
-    },
-    Wrapper {
-        name: "time",
-        short: "fo",
-        long: &["--format", "--output"],
-        ..BARE
-    },
-    Wrapper {
-        name: "timeout",
-        short: "sk",
-        long: &["--signal", "--kill-after"],
-        operands: 1,
-        ..BARE
-    },
-    Wrapper {
-        name: "stdbuf",
-        short: "ioe",
-        long: &["--input", "--output", "--error"],
-        ..BARE
-    },
-    Wrapper {
-        name: "setsid",
-        ..BARE
-    },
-    Wrapper {
-        name: "busybox",
-        ..BARE
-    },
-    Wrapper {
-        name: "chroot",
-        operands: 1,
-        ..BARE
-    },
-    Wrapper {
-        name: "flock",
-        short: "wE",
-        long: &["--timeout", "--wait", "--conflict-exit-code"],
-        operands: 1,
-        ..BARE
-    },
-    Wrapper {
-        name: "exec",
-        short: "a",
-        ..BARE
-    },
+    ),
 ];
 
-impl Wrapper {
-    /// How many words the option `word` takes: 2 when its value is the next word, else 1.
-    fn option_width(&self, word: &str) -> usize {
-        if word.starts_with("--") {
-            // getopt_long takes an exact name over a longer one it prefixes, else any unambiguous prefix.
-            let valued = !word.contains('=')
-                && !self.flags.contains(&word)
-                && self.long.iter().any(|long| long.starts_with(word));
-            return if valued { 2 } else { 1 };
-        }
-        for (at, letter) in word.char_indices().skip(1) {
-            if self.short.contains(letter) {
-                // `-n5` carries its value.
-                return if at + letter.len_utf8() == word.len() {
-                    2
-                } else {
-                    1
-                };
-            }
-        }
-        1
+/// What a command's words run, past what stands before the command.
+#[derive(Debug, PartialEq)]
+pub(super) enum Runs {
+    /// The command word is `words[at]`.
+    Command(usize),
+    /// A shell runs the words from `at` on as its options and operands: `flock FILE -c CMD` runs `$SHELL -c CMD`.
+    Shell(usize),
+    /// The words env runs from a split string (`env -S 'git commit …'`): those it splits, then the words after it.
+    Split(Vec<String>),
+    /// No command: a wrapper that only tells of one (`command -v git`, `sudo -l git`), or nothing after the wrappers.
+    Nothing,
+}
+
+/// Whether `word`, an option of the wrapper `name` (`w`), makes it run nothing: a listed long option, or a listed
+/// letter in a cluster before the first letter that takes a value.
+fn runs_nothing(name: &str, w: &table::Wrapper, word: &str) -> bool {
+    let Some((_, letters, long)) = RUNS_NOTHING.iter().find(|(n, ..)| *n == name) else {
+        return false;
+    };
+    if word.starts_with("--") {
+        return long.contains(&word);
     }
+    word.chars()
+        .skip(1)
+        .take_while(|c| !w.short.contains(*c))
+        .any(|c| letters.contains(c))
 }
 
-/// `NAME=value` before a command.
-fn assignment(word: &str) -> bool {
-    word.split_once('=').is_some_and(|(name, _)| {
-        name.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
-            && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
-    })
-}
-
-/// The index of the command word in `words`: past the assignments and the wrappers, each with its own options, a
-/// `--` ending them, and its operands.
-pub(super) fn skip_wrappers(words: &[String]) -> usize {
+/// What `words` run: past the reserved words, the assignments and the wrappers, each wrapper's options (as its row of
+/// the guard's table reads them), its `--`, its operands and, for env, its assignments and lone `-`.
+pub(super) fn runs(words: &[String]) -> Runs {
+    let text = |at: usize| words.get(at).map(String::as_str);
     let mut at = 0;
-    while let Some(word) = words.get(at) {
-        if assignment(word) {
-            at += 1;
-            continue;
-        }
-        let name = word.rsplit('/').next().unwrap_or(word).to_ascii_lowercase();
-        let Some(wrapper) = WRAPPERS.iter().find(|w| w.name == name) else {
+    while text(at).is_some_and(|w| RESERVED.contains(&w)) {
+        at += 1;
+    }
+    while text(at).is_some_and(|w| assignment(w).is_some()) {
+        at += 1;
+    }
+    // zsh's modifiers are the shell's: after a wrapper that runs a program they are that program's name
+    let mut program = false;
+    while let Some(word) = text(at) {
+        let name = word.rsplit('/').next().unwrap_or(word).to_lowercase();
+        let Some((_, w)) = WRAPPERS.iter().find(|(n, _)| *n == name) else {
             break;
         };
-        at += 1;
-        while let Some(word) = words.get(at) {
-            if word == "--" {
+        let modifier = ZSH_MODIFIERS.contains(&name.as_str());
+        if program && modifier {
+            break;
+        }
+        program |= !modifier;
+        at += 1 + w.leading;
+        let (mut ended, mut assigned, mut option) = (false, false, false);
+        while let Some(word) = text(at) {
+            if w.assigns && assignment(word).is_some() {
+                assigned = true;
                 at += 1;
-                break;
-            } else if assignment(word) {
+            } else if w.assigns && !ended && !assigned && word == "-" {
+                // env's lone `-` is its `-i`
                 at += 1;
-            } else if word.len() > 1 && word.starts_with('-') {
-                at += wrapper.option_width(word);
+            } else if !ended && word == "--" {
+                ended = true;
+                at += 1;
+            } else if !ended && word.len() > 1 && word.starts_with('-') {
+                option = true;
+                if runs_nothing(&name, w, word) {
+                    return Runs::Nothing;
+                }
+                if let Some(attached) = w.split_value(word) {
+                    let (string, rest) = match attached {
+                        Some(string) => (string, at + 1),
+                        None => (text(at + 1).unwrap_or_default(), at + 2),
+                    };
+                    let mut split = vec![name.clone()];
+                    split
+                        .extend(specforge_protocol_types::shell::words(string).unwrap_or_default());
+                    split.extend(words.iter().skip(rest).cloned());
+                    return Runs::Split(split);
+                }
+                at += w.width(word);
             } else {
                 break;
             }
         }
-        at += wrapper.operands;
-        // `timeout 5 -- cmd`: some getopt builds still take `--` after DURATION.
-        if wrapper.operands > 0 && words.get(at).is_some_and(|w| w == "--") {
+        for _ in 0..w.operands {
+            let numeric =
+                text(at).is_some_and(|t| !t.is_empty() && t.bytes().all(|b| b.is_ascii_digit()));
+            if !w.numeric || numeric {
+                at += 1;
+            }
+        }
+        // `timeout 5 -- cmd`: some getopt builds still take `--` after DURATION
+        if w.operands > 0 && text(at) == Some("--") {
             at += 1;
         }
+        // `runcon CONTEXT cmd`: with no option, the first word is the context
+        if name == "runcon" && !option {
+            at += 1;
+        }
+        if name == "flock" && matches!(text(at), Some("-c" | "--command")) {
+            return Runs::Shell(at);
+        }
     }
-    at.min(words.len())
+    if at < words.len() {
+        Runs::Command(at)
+    } else {
+        Runs::Nothing
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn runs_of(line: &str) -> Runs {
+        runs(&specforge_protocol_types::shell::words(line).unwrap())
+    }
+
+    /// The word a line runs, as `runs` finds it.
+    fn word_of(line: &str) -> Option<String> {
+        let words = specforge_protocol_types::shell::words(line).unwrap();
+        match runs(&words) {
+            Runs::Command(at) => Some(words[at].clone()),
+            other => panic!("{line}: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn each_wrapper_is_read_with_its_own_options() {
+        for (line, word) in [
+            ("chroot --userspec bob:bob / git commit", "git"),
+            ("chroot --groups a,b / git commit", "git"),
+            ("chroot -u bob / git commit", "git"),
+            ("nice -n 5 /usr/bin/git commit", "/usr/bin/git"),
+            ("then A+=1 git commit", "git"),
+            ("! git commit", "git"),
+            ("runcon ctx git commit", "git"),
+            ("runcon -t t git commit", "git"),
+            ("chrt 5 git commit", "git"),
+            ("chrt -b git commit", "git"),
+            ("setarch x86_64 -R git commit", "git"),
+            ("bwrap --bind / / --dev /dev git commit", "git"),
+            ("arch -arch x86_64 git commit", "git"),
+            ("env - git commit", "git"),
+            ("env -u X - A=1 git commit", "git"),
+            ("noglob git commit", "git"),
+            ("env noglob commit", "noglob"),
+            ("sudo -k git commit", "git"),
+            ("command git commit", "git"),
+        ] {
+            assert_eq!(word_of(line).as_deref(), Some(word), "{line}");
+        }
+    }
+
+    #[test]
+    fn flock_c_runs_a_shell_and_env_s_splits() {
+        assert_eq!(runs_of("flock /tmp/l -c 'git commit'"), Runs::Shell(2));
+        assert_eq!(runs_of("flock -w 5 /tmp/l --command x"), Runs::Shell(4));
+        let split = |w: &[&str]| Runs::Split(w.iter().map(ToString::to_string).collect());
+        assert_eq!(
+            runs_of("env -S 'git commit' -m x"),
+            split(&["env", "git", "commit", "-m", "x"])
+        );
+        assert_eq!(
+            runs_of("env -S'-i git commit'"),
+            split(&["env", "-i", "git", "commit"])
+        );
+    }
+
+    #[test]
+    fn a_wrapper_that_only_tells_of_a_command_runs_nothing() {
+        for line in [
+            "command -v git commit",
+            "command -V git commit",
+            "sudo -l git commit",
+            "sudo -nl git commit",
+            "sudo --list git commit",
+            "sudo -e git commit",
+            "sudo -v",
+            "nice",
+        ] {
+            assert_eq!(runs_of(line), Runs::Nothing, "{line}");
+        }
+    }
 }

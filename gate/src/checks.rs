@@ -318,6 +318,8 @@ pub static CHECKS: &[Check] = &[
             "Cargo.toml",
             "Cargo.lock",
             "clippy.toml",
+            "gsd/core/src/hooks/secrets/grammar.rs",
+            "gsd/core/src/hooks/secrets/wrappers.rs",
         ]),
         compiles: true,
         after: &[],
@@ -553,6 +555,9 @@ const READ_FROM_OUTSIDE: &[(&str, &[&str])] = &[
             "tree-sitter-specforge",
         ],
     ),
+    // the secret guard's grammar, which the commit fact compiles as its own (`#[path]`)
+    ("gsd/core/src/hooks/secrets/grammar.rs", &["specforge-ops"]),
+    ("gsd/core/src/hooks/secrets/wrappers.rs", &["specforge-ops"]),
     (
         "gsd/core/tests/golden/kinds.json",
         &["specforge-component", "xtask"],

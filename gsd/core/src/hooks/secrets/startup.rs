@@ -9,8 +9,8 @@
 //! `script`), but `MANPAGER`, the askpass programs and `GIT_PROXY_COMMAND`, which need a terminal, a prompt or a
 //! server. zsh's `ZDOTDIR` names a directory whose startup files (`.zshenv`, `.zshrc`, …) no secret is named as.
 
-use super::command::assignment;
 use super::git_config;
+use super::grammar::assignment;
 use super::rereaders::Judge;
 use super::shell::Token;
 use super::written;

@@ -5,6 +5,7 @@
 //! `git -c` and `--config-env` give, and the `ext::` remotes, judged by `git_config`.
 
 use super::git_config;
+use super::grammar::{GIT_GLOBAL_FLAGS, GIT_GLOBAL_VALUE_OPTIONS};
 use super::names::last_segment;
 use super::programs;
 use super::rereaders::{Judge, xargs_args};
@@ -21,16 +22,6 @@ const COPY_NAME_ONLY_FLAGS: [&str; 8] = [
     "-v",
     "--verbose",
 ];
-const GIT_GLOBAL_VALUE_OPTIONS: [&str; 8] = [
-    "-C",
-    "-c",
-    "--git-dir",
-    "--work-tree",
-    "--namespace",
-    "--config-env",
-    "--attr-source",
-    "--shallow-file",
-];
 const GIT_GLOBAL_EQUALS_FORM_OPTIONS: [&str; 6] = [
     "--git-dir",
     "--work-tree",
@@ -38,21 +29,6 @@ const GIT_GLOBAL_EQUALS_FORM_OPTIONS: [&str; 6] = [
     "--config-env",
     "--attr-source",
     "--exec-path",
-];
-const GIT_GLOBAL_FLAGS: [&str; 13] = [
-    "-p",
-    "--paginate",
-    "-P",
-    "--no-pager",
-    "--no-replace-objects",
-    "--no-lazy-fetch",
-    "--no-optional-locks",
-    "--no-advice",
-    "--bare",
-    "--literal-pathspecs",
-    "--glob-pathspecs",
-    "--noglob-pathspecs",
-    "--icase-pathspecs",
 ];
 const CHECK_IGNORE_FLAGS: &[&str] = &[
     "-q",

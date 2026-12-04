@@ -11,6 +11,7 @@
 //! what stays open, as upstream says: a wrapper, or a wrapper option taking a separate value, the table does not list.
 
 use super::env_split;
+use super::grammar::{RESERVED, assignment};
 use super::names::last_segment;
 use super::rereaders::{MAX_NESTING_DEPTH, Unread, hold};
 use super::shell::Token;
@@ -20,30 +21,6 @@ pub(super) const NON_READING: [&str; 16] = [
     "test", "[", "[[", "ls", "stat", "touch", "rm", "chmod", "chown", "mkdir", "basename",
     "dirname", "realpath", "file", "echo", "printf",
 ];
-/// bash's reserved words that may stand before a simple command where a command starts (`{` is a separator here, and
-/// `time` a wrapper).
-const RESERVED: [&str; 9] = [
-    "!", "if", "then", "else", "elif", "while", "until", "do", "coproc",
-];
-
-/// The variable a word sets and the value it gives it: `NAME=value`, `NAME+=value`, `NAME[sub]=value` (upstream's
-/// `ASSIGNMENT_PREFIX_RE`), which bash, zsh and ksh take before a command as they take a plain one.
-pub(super) fn assignment(text: &str) -> Option<(&str, &str)> {
-    let (left, value) = text.split_once('=')?;
-    let left = left.strip_suffix('+').unwrap_or(left);
-    let name = match left.split_once('[') {
-        Some((name, sub)) if sub.ends_with(']') && !sub[..sub.len() - 1].contains(']') => name,
-        Some(_) => return None,
-        None => left,
-    };
-    let valid = name
-        .chars()
-        .next()
-        .is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
-        && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
-    valid.then_some((name, value))
-}
-
 fn is_assignment(text: &str) -> bool {
     assignment(text).is_some()
 }
@@ -55,47 +32,6 @@ pub(super) struct Command<'a> {
     pub base: String,
     pub operands: Vec<&'a Token>,
     pub assigns: Vec<&'a Token>,
-}
-
-/// How many words the wrapper option `word` occupies: 1 and the value words it takes.
-fn option_width(word: &str, w: &Wrapper) -> usize {
-    if let Some((_, n)) = w.words.iter().find(|(o, _)| *o == word) {
-        return 1 + n;
-    }
-    if word.starts_with("--") {
-        // getopt_long takes an exact match over a longer option it prefixes (`sudo --login` is not
-        // `--login-class`), else any unambiguous prefix (`--adj 5`).
-        let valued = !word.contains('=')
-            && !w.flags.contains(&word)
-            && word.len() > 2
-            && w.long.iter().any(|l| l.starts_with(word));
-        return if valued { 2 } else { 1 };
-    }
-    let valued = word
-        .char_indices()
-        .skip(1)
-        .find(|&(_, c)| w.short.contains(c));
-    // `-n5` carries its value; a valued letter last takes the next word.
-    1 + usize::from(valued.is_some_and(|(i, _)| i + 1 == word.len()))
-}
-
-/// The string env splits when `word` is its split option: `Some(Some(value))` attached (`-Sv`, `--split-string=v`,
-/// `-iSv`), `Some(None)` when it is the next word, `None` for any other word (upstream's `splitOptionValue`).
-fn split_value<'t>(word: &'t str, w: &Wrapper) -> Option<Option<&'t str>> {
-    let (short, long) = w.split?;
-    if word.starts_with("--") {
-        let (name, value) = word
-            .split_once('=')
-            .map_or((word, None), |(n, v)| (n, Some(v)));
-        return (name.len() > 2 && long.starts_with(name)).then_some(value);
-    }
-    // the first valued letter takes the rest of the word: another letter's value is not a split string
-    let (i, c) = word
-        .char_indices()
-        .skip(1)
-        .find(|&(_, c)| w.short.contains(c))?;
-    let rest = &word[i + c.len_utf8()..];
-    (c == short).then_some((!rest.is_empty()).then_some(rest))
 }
 
 /// A word `resolve` reads: the line's `words[k]`, or `split[k]`, a word an `env -S` string split into.
@@ -141,10 +77,10 @@ fn skip_wrapper_args(
             options_ended = true;
             pending.pop();
         } else if !options_ended && text.len() > 1 && text.starts_with('-') {
-            let width = option_width(text, w);
+            let width = w.width(text);
             seen.option = true;
             seen.shell |= starts_shell(text, w);
-            let string = split_value(text, w).map(|v| v.map(str::to_string));
+            let string = w.split_value(text).map(|v| v.map(str::to_string));
             let (seg, level) = (word.seg, word.split);
             pending.pop();
             if string.is_some() {

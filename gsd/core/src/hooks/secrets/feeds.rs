@@ -15,10 +15,11 @@
 //! stepped over by `command::resolve`, for every command.
 
 use super::command::{Command, NON_READING, resolve};
+use super::grammar::{SHELL_INTERPRETERS, shell_args, shell_scripts};
 use super::names::{last_segment, names_secret_operand};
 use super::params;
 use super::printf;
-use super::rereaders::{SHELL_INTERPRETERS, shell_args, shell_scripts, xargs_args};
+use super::rereaders::xargs_args;
 use super::scan::{Segments, find_secret_read, operand_names_secret, operand_secret};
 use super::shell::{Kind, Token, tokenize};
 use super::written;

@@ -7,9 +7,24 @@ use serde_json::Value;
 use specforge_effects::git::{Git, Located, locate_within};
 use specforge_protocol_types::{CommitFact, GitFacts, PathFact, shell};
 
+/// The secret guard's grammar (`@gsd/core`'s `secrets/grammar.rs` and its wrapper table `secrets/wrappers.rs`),
+/// compiled here as modules of this one: the commit fact and the guard read the same words one way.
+#[path = "../../../../../../gsd/core/src/hooks/secrets/grammar.rs"]
+#[expect(
+    dead_code,
+    reason = "`ShellArgs::stdin`: a shell's script read from its input holds no words here"
+)]
+mod grammar;
+#[path = "../../../../../../gsd/core/src/hooks/secrets/wrappers.rs"]
+#[expect(
+    dead_code,
+    reason = "`Wrapper::shell` names the options that start a shell reading its input, which holds no command's words here"
+)]
+mod table;
 mod wrappers;
 
-use wrappers::skip_wrappers;
+use grammar::{GIT_GLOBAL_FLAGS, GIT_GLOBAL_VALUE_OPTIONS, SHELL_INTERPRETERS, shell_scripts};
+use wrappers::{Runs, runs};
 
 /// The paths a tool's input names: `file_path`, `path`, `notebook_path`, each of `paths` and each file a patch text
 /// names.
@@ -141,38 +156,50 @@ pub fn shell_commands(input: &Value) -> Vec<Vec<String>> {
 /// The `git commit` a command line makes: its message (`-m` or `--message`, alone or in a cluster of short options such
 /// as `-am`) and whether it amends; none when no command of the line is a commit. A message the commit takes from
 /// elsewhere (`-F`, `-C`, `-c`, `--fixup`, `--squash`, the editor) is none, not empty.
-// shortcut: `git commit` is found by its words (the wrappers of `WRAPPERS` walked with their options, git's global
-// options skipped, `sh -c '…'` read); an alias, a script, `xargs` and the command `env -S` splits are not seen, and
-// the cleanup mode a git config sets is not read. Upgrade when a commit hook must judge those.
+// shortcut: `git commit` is found by its words (the wrappers of the secret guard's table walked with their options,
+// git's global options skipped, a shell's `-c` script and env's `-S` string read, three deep); an alias, a script file,
+// `xargs` and a command a variable holds are not seen, and the cleanup mode a git config sets is not read. Upgrade
+// when a commit hook must judge those.
 pub fn commit(input: &Value) -> Option<CommitFact> {
     commit_of_line(input.get("command")?.as_str()?, 0)
 }
 
 fn commit_of_line(line: &str, depth: usize) -> Option<CommitFact> {
     let commands = shell::commands(line).ok()?;
-    for words in &commands {
-        if let Some(inner) = shell_c(words).filter(|_| depth < 3) {
-            if let Some(fact) = commit_of_line(inner, depth + 1) {
-                return Some(fact);
-            }
-        } else if let Some((globals, args)) = commit_args(words) {
-            return Some(commit_fact(globals, args));
-        }
-    }
-    None
+    commands
+        .iter()
+        .find_map(|words| commit_of_words(words, depth))
 }
 
-/// The script of `sh -c '…'` (or bash, zsh), the wrappers skipped.
-fn shell_c(words: &[String]) -> Option<&str> {
-    let mut it = words[skip_wrappers(words)..].iter();
-    let name = it.next()?.rsplit('/').next()?;
-    if !matches!(name, "sh" | "bash" | "zsh") {
-        return None;
+/// The commit one command's words make: git's, or one in the script a shell they start runs, or in the words env
+/// splits, `depth` such readings deep.
+fn commit_of_words(words: &[String], depth: usize) -> Option<CommitFact> {
+    let scripts = |args: &[String]| {
+        shell_scripts(args)
+            .into_iter()
+            .filter(|_| depth < 3)
+            .find_map(|script| commit_of_line(&script, depth + 1))
+    };
+    match runs(words) {
+        Runs::Command(at) => {
+            // as upstream compares the command's last path segment, lowercased (`/usr/bin/git`, `GIT`)
+            let name = words[at]
+                .rsplit('/')
+                .next()
+                .unwrap_or_default()
+                .to_lowercase();
+            if name == "git" {
+                commit_args(&words[at + 1..]).map(|(globals, args)| commit_fact(globals, args))
+            } else if SHELL_INTERPRETERS.contains(&name.as_str()) {
+                scripts(&words[at + 1..])
+            } else {
+                None
+            }
+        }
+        Runs::Shell(at) => scripts(&words[at..]),
+        Runs::Split(split) if depth < 3 => commit_of_words(&split, depth + 1),
+        Runs::Split(_) | Runs::Nothing => None,
     }
-    let flag = |w: &String| w.starts_with('-') && !w.starts_with("--");
-    let mut rest = it.skip_while(|w| flag(w) && !w.ends_with('c'));
-    rest.next().filter(|w| flag(w) && w.ends_with('c'))?;
-    rest.next().map(String::as_str)
 }
 
 /// Whether `name` is `--cleanup` or a prefix of it git accepts (at least `--cl`).
@@ -265,40 +292,25 @@ fn commit_fact(globals: &[String], words: &[String]) -> CommitFact {
     }
 }
 
-/// Git's global options whose value is the next word (upstream v1.24.0's `ARGUMENT_TAKING_FLAGS`,
-/// `hooks/lib/git-cmd.js`, the same set as the guest's workflow guard); `--opt=value` is one word.
-const GIT_VALUE_GLOBALS: [&str; 13] = [
-    "-C",
-    "-c",
-    "--git-dir",
-    "--work-tree",
-    "--namespace",
-    "--super-prefix",
-    "--exec-path",
-    "--html-path",
-    "--man-path",
-    "--info-path",
-    "--list-cmds",
-    "--config-env",
-    "--attr-source",
-];
-
-/// The words after `commit` when `words` is `git [global options] commit …`, the wrappers skipped.
+/// `(globals, args)` when `words`, git's after its name, are `[global options] commit …`: the global options and the
+/// words after `commit`. git's global options are the secret guard's lists (`grammar`); an option neither list holds
+/// may take a value, so the word after it is read as either (git before 2.42 read `--super-prefix X`).
 fn commit_args(words: &[String]) -> Option<(&[String], &[String])> {
-    let start = skip_wrappers(words);
-    let mut it = words.iter().enumerate().skip(start);
-    if it.next().map(|(_, w)| w.as_str()) != Some("git") {
-        return None;
-    }
-    while let Some((at, word)) = it.next() {
-        match word.as_str() {
-            w if GIT_VALUE_GLOBALS.contains(&w) => {
-                it.next();
-            }
-            w if w.starts_with('-') => {}
-            "commit" => return Some((&words[start..at], &words[at + 1..])),
-            _ => return None,
+    let mut at = 0;
+    while let Some(word) = words.get(at).map(String::as_str) {
+        if word == "commit" {
+            return Some((&words[..at], &words[at + 1..]));
         }
+        if !word.starts_with('-') {
+            return None;
+        }
+        let unknown = !GIT_GLOBAL_FLAGS.contains(&word) && !word.contains('=');
+        let value = GIT_GLOBAL_VALUE_OPTIONS.contains(&word)
+            || unknown
+                && words
+                    .get(at + 1)
+                    .is_some_and(|next| next != "commit" && !next.starts_with('-'));
+        at += 1 + usize::from(value);
     }
     None
 }
@@ -539,7 +551,7 @@ mod tests {
             "doas -u bob git commit -m x",
             "time -o t.txt git commit -m x",
             "nohup setsid command git commit -m x",
-            "A=1 nice -n 5 B=2 git commit -m x",
+            "A=1 nice -n 5 env B=2 git commit -m x",
         ] {
             assert_eq!(message_of(line).as_deref(), Some("x"), "{line}");
         }
@@ -566,6 +578,12 @@ mod tests {
             "git --super-prefix sub/ commit -m x",
             "git --namespace ns -C sub commit -m x",
             "git --attr-source=HEAD commit -m x",
+            "git --shallow-file nofile commit -m x",
+            "git --git-dir=.git --work-tree . commit -m x",
+            "git --git-dir .git commit -m x",
+            "git -c user.name=a -C sub commit -m x",
+            "git --exec-path=/usr/libexec/git-core commit -m x",
+            "git --no-pager -P --bare commit -m x",
         ] {
             assert_eq!(message_of(line).as_deref(), Some("x"), "{line}");
         }
@@ -630,6 +648,28 @@ mod tests {
         }
     }
 
+    /// flock(1)'s `flock FILE -c COMMAND` runs `sh -c COMMAND`; chroot's `--userspec` and `--groups` take a value; the
+    /// command is git by its last path segment; env's `-S` string and a reserved word stand before a command.
+    #[test]
+    fn a_commit_behind_flock_c_chroot_userspec_or_a_path_is_found() {
+        for line in [
+            "flock /tmp/l -c 'git commit -m x'",
+            "flock -w 5 /tmp/l --command 'git commit -m x'",
+            "chroot --userspec bob:bob / git commit -m x",
+            "chroot --groups a,b / git commit -m x",
+            "nice -n 5 /usr/bin/git commit -m x",
+            "/usr/bin/git commit -m x",
+            "./git commit -m x",
+            "~/bin/git commit -m x",
+            "env -S 'git commit -m x'",
+            "if true; then git commit -m x; fi",
+            "bash -cx 'git commit -m x'",
+            "dash -c 'git commit -m x'",
+        ] {
+            assert_eq!(message_of(line).as_deref(), Some("x"), "{line}");
+        }
+    }
+
     #[test]
     fn what_is_no_commit_is_none() {
         for line in [
@@ -637,6 +677,13 @@ mod tests {
             "git log --grep commit",
             "echo git commit",
             "git",
+            "command -v git commit -m x",
+            "command -V git commit -m x",
+            "sudo -l git commit -m x",
+            "sudo --list git commit -m x",
+            "sudo -e git commit -m x",
+            // nice runs a program named `B=2`: only env takes an assignment
+            "nice -n 5 B=2 git commit -m x",
         ] {
             assert!(commit_of(line).is_none(), "{line}");
         }

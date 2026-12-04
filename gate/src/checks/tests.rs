@@ -359,6 +359,24 @@ fn a_file_outside_the_workspace_that_a_member_tests_read_selects_that_member() {
         ),
         only(&["specforge-component", "specforge-lsp", "xtask"])
     );
+    // The secret guard's grammar is compiled into the kernel's commit fact (`#[path]`): its build, tests and clippy.
+    for shared in [
+        "gsd/core/src/hooks/secrets/grammar.rs",
+        "gsd/core/src/hooks/secrets/wrappers.rs",
+    ] {
+        for check in ["build", "tests"] {
+            assert_eq!(
+                selection(check, Mode::Quick, &[shared]),
+                only(&["specforge-ops"]),
+                "{check} {shared}"
+            );
+        }
+        assert_eq!(
+            selection("clippy", Mode::Quick, &[shared]),
+            Selection::Everything,
+            "{shared}"
+        );
+    }
     // Another file of `gsd/` is read by no member's test.
     assert_eq!(
         selection("tests", Mode::Quick, &["gsd/core/src/lib.rs"]),

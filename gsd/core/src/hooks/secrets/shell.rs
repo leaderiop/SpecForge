@@ -196,6 +196,12 @@ fn token(kind: Kind, text: String, seg: usize) -> Token {
     }
 }
 
+impl AsRef<str> for Token {
+    fn as_ref(&self) -> &str {
+        &self.text
+    }
+}
+
 impl Token {
     /// A word an `env -S` string nested `split` deep splits into, in segment `seg`.
     pub(super) fn split_word(text: String, seg: usize, split: usize) -> Self {
