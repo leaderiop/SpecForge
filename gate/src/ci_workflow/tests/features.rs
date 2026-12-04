@@ -24,7 +24,10 @@ const NOT_OURS: [&str; 3] = [
 /// and the harness's how-to that spells that build out for a person.
 const BUILDS: [&str; 2] = ["gate/src/run.rs", "gsd/core/tests/cli/harness.rs"];
 
-/// Each `path:line` of a file tracked under `root` that is no prose (`.md`) and turns the feature on: the every-feature
+/// This file: its doc comments name the pattern the guard looks for, so the walk skips it, and only it.
+const OWN_SOURCE: &str = "gate/src/ci_workflow/tests/features.rs";
+
+/// Each `path:line` of a file tracked under `root` that is no prose (`.md`) nor `OWN_SOURCE` and turns the feature on: the every-feature
 /// flag (but in `NOT_OURS`), a manifest line naming the feature that is not its own declaration (a `default` list, a
 /// dependency's `features`), or `<crate>/source-builtins` outside a manifest and `BUILDS`.
 fn feature_switches(root: &Path) -> Vec<String> {
@@ -43,7 +46,7 @@ fn feature_switches(root: &Path) -> Vec<String> {
     let mut found = Vec::new();
     for path in paths
         .split('\0')
-        .filter(|p| !p.is_empty() && !p.ends_with(".md"))
+        .filter(|p| !p.is_empty() && !p.ends_with(".md") && *p != OWN_SOURCE)
     {
         // a file that is no text (a blob, an image) holds no command line
         let Ok(text) = std::fs::read_to_string(root.join(path)) else {
@@ -97,6 +100,18 @@ fn no_build_turns_on_source_builtins() {
             format!("// {EVERY_FEATURE}\n"),
         ),
         ("gate/src/run.rs", format!("\"specforge-cli/{FEATURE}\",\n")),
+        (
+            OWN_SOURCE,
+            format!("// cargo build {EVERY_FEATURE} -F a/{FEATURE}\n"),
+        ),
+        (
+            "gate/src/ci_workflow/tests/features.rs.orig",
+            format!("// cargo build {EVERY_FEATURE}\n"),
+        ),
+        (
+            "gate/src/ci_workflow/tests/feature.rs",
+            format!("// -F a/{FEATURE}\n"),
+        ),
         ("untracked.sh", format!("cargo build {EVERY_FEATURE}\n")),
     ];
     for (path, text) in &files {
@@ -126,6 +141,8 @@ fn no_build_turns_on_source_builtins() {
             ".config/x.toml:1",
             "crates/a/Cargo.toml:4",
             "crates/b/Cargo.toml:2",
+            "gate/src/ci_workflow/tests/feature.rs:1",
+            "gate/src/ci_workflow/tests/features.rs.orig:1",
             "scripts/t.sh:1",
             "xtask/src/main.rs:2"
         ]
