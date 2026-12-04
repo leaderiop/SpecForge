@@ -114,7 +114,25 @@ pub(super) fn shell_input_texts(
             Some(inner) => procsub_printed(inner).unwrap_or_default(),
             None => written::texts(&f.text),
         },
-        None => input_texts(input, s, segs),
+        None => {
+            held_cat(s, segs);
+            input_texts(input, s, segs)
+        }
+    }
+}
+
+/// Holds the shell input a `cat FILE… |` before segment `s` prints, when the line wrote a file there with text the
+/// guard cannot read (`written::texts`); the text it can read is `printed`'s.
+fn held_cat(s: usize, segs: &Segments) {
+    let (Some("|" | "|&"), Some(prev)) = segs.preceding(s) else {
+        return;
+    };
+    let words = segs.words_of(prev);
+    let mut split = Vec::new();
+    if let Some(cmd) = resolve(&words, &mut split).filter(|c| c.base == "cat") {
+        for w in cmd.operands.iter().filter(|w| !w.text.starts_with('-')) {
+            written::texts(&w.text);
+        }
     }
 }
 
@@ -177,9 +195,22 @@ pub(super) fn stdout_text(
     if words.is_empty() {
         return Some(vec![String::new()]);
     }
-    printed(words, input).or_else(|| {
-        let mut split = Vec::new();
-        let cmd = resolve(words, &mut split)?;
+    let mut split = Vec::new();
+    let cmd = resolve(words, &mut split)?;
+    // echo ends its line, which `printed` leaves off for a shell that reads it whole; a file appended to keeps it
+    let newline = cmd.base == "echo"
+        && !cmd
+            .operands
+            .iter()
+            .take_while(|w| w.text.len() > 1 && w.text.starts_with('-'))
+            .any(|w| w.text[1..].chars().all(|c| "neE".contains(c)) && w.text.contains('n'));
+    let printed = printed(words, input).map(|texts| {
+        texts
+            .into_iter()
+            .map(|t| if newline { t + "\n" } else { t })
+            .collect()
+    });
+    printed.or_else(|| {
         let passes_on = input.texts().is_none()
             && (cmd.base == "tee"
                 || cmd.base == "cat" && cmd.operands.iter().all(|w| w.text.starts_with('-')));
