@@ -513,7 +513,9 @@ pub fn to_cursor(content: &str) -> String {
 
 /// `from` -> `to` where the config dir ends: no word character, `-`, or `.` and a word character follows
 /// (`CLAUDE_HOME_BARE_BOUNDARY`, `(?![\w-]|\.\w)`, #5715), so Claude Code's own `.claude.json`, `.claude-plugin` and
-/// `.claude.d` keep their bytes (#5906).
+/// `.claude.d` keep their bytes (#5906). That boundary is upstream's for `cursor_paths` (`_applyRuntimeRewrites`). For
+/// `codex_paths` it is ours: v1.24.0's `convertClaudeToCodexMarkdown` still ends the home forms at `\b` and rewrites
+/// those names, a divergence named `[codex-config-dir-boundary]` in ACCEPTANCE.
 fn replace_config_dir(text: &str, from: &str, to: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;

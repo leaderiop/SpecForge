@@ -412,6 +412,13 @@ Not verified:
   not read the HEAD tree, so a listed file is still denied where upstream allows an exempted file committed at HEAD
   (#4432; `tests/cli/hooks_guards.rs`, `an_exempt_listed_secret_is_still_denied`). Upstream's exemptions suite tests a
   library that is inert here, so it is accounted with no recording and 0 guard calls (`secrets/tests/replays.rs`).
+- `[codex-config-dir-boundary]` The Codex conversion keeps Claude Code's own `~/.claude.json`, `~/.claude-plugin`,
+  `~/.claude-work` and `~/.claude.d` (and their `$HOME/` forms) byte for byte: it ends the bare home forms at #5715's
+  config-dir boundary (`CLAUDE_HOME_BARE_BOUNDARY`), as the Cursor rewrite does upstream. gsd-core v1.24.0's
+  `convertClaudeToCodexMarkdown` still ends them at `\b` (`src/runtime-artifact-conversion.cts:2232-2233`) and turns
+  them into `.codex` names that are not Codex's files. Ours rewrites a subset of what upstream rewrites, never a
+  third text (`gsd/kit/src/prompt/host/tests.rs`, `the_codex_boundary_is_ours_and_rewrites_no_form_upstream_keeps`);
+  the probe golden stays upstream's recording, compared with this one form changed.
 
 ## Needs a change outside `gsd/`
 

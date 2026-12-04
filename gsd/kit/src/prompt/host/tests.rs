@@ -68,7 +68,8 @@ fn codex_conversion_matches_upstreams_vectors() {
 /// #5715 / #5906: Claude Code's own `.claude`-prefixed files are no config dir. The look-alike forms of
 /// `tests/path-replacement.test.cjs` (`default-install output for .claude look-alikes`, `.claude.json and .claude.d
 /// style names keep their bytes`, `.claude-plugin and .claudeignore are left alone`) stay byte-identical through the
-/// Codex and Cursor conversions; the config dir itself is still rewritten.
+/// Codex and Cursor conversions; the config dir itself is still rewritten. Cursor's is upstream's rule; Codex's is
+/// ours (`[codex-config-dir-boundary]`, `the_codex_boundary_is_ours_and_rewrites_no_form_upstream_keeps`).
 #[test]
 fn claude_json_and_claude_plugin_survive_the_codex_and_cursor_conversions() {
     for form in [
@@ -103,6 +104,53 @@ fn claude_json_and_claude_plugin_survive_the_codex_and_cursor_conversions() {
         ),
         "~/.cursor/x, ~/.cursor/y, ./.cursor/z, ~/.cursor, ~/.cursor and ./.cursor."
     );
+}
+
+/// `[codex-config-dir-boundary]`: v1.24.0's `convertClaudeToCodexMarkdown` still ends the home forms at `\b`, so it
+/// turns Claude Code's own `~/.claude.json`, `~/.claude-plugin`, `~/.claude-work` and `~/.claude.d` into `.codex` names;
+/// ours ends them at #5715's config-dir boundary and keeps them. Each row is one input, upstream's output (its rules,
+/// `:2228-2241`, on a scratch regex oracle) and ours: ours is upstream's or the input, never a third text.
+#[test]
+fn the_codex_boundary_is_ours_and_rewrites_no_form_upstream_keeps() {
+    for rule in [
+        r"converted.replace(/\$HOME\/\.claude\b/g, '$HOME/.codex');",
+        r"converted.replace(/~\/\.claude\b/g, '~/.codex');",
+    ] {
+        assert!(SOURCE.contains(rule), "{rule}");
+    }
+    for (input, upstream, ours) in [
+        ("~/.claude.json", "~/.codex.json", "~/.claude.json"),
+        (
+            "$HOME/.claude.json",
+            "$HOME/.codex.json",
+            "$HOME/.claude.json",
+        ),
+        (
+            "~/.claude-plugin/x",
+            "~/.codex-plugin/x",
+            "~/.claude-plugin/x",
+        ),
+        (
+            "$HOME/.claude-plugin",
+            "$HOME/.codex-plugin",
+            "$HOME/.claude-plugin",
+        ),
+        ("~/.claude-work/x", "~/.codex-work/x", "~/.claude-work/x"),
+        ("~/.claude.d/x", "~/.codex.d/x", "~/.claude.d/x"),
+        ("~/.claude", "~/.codex", "~/.codex"),
+        ("$HOME/.claude", "$HOME/.codex", "$HOME/.codex"),
+        ("~/.claude.", "~/.codex.", "~/.codex."),
+        (
+            "~/.claude and $HOME/.claude,",
+            "~/.codex and $HOME/.codex,",
+            "~/.codex and $HOME/.codex,",
+        ),
+        ("~/.claudeish", "~/.claudeish", "~/.claudeish"),
+        ("~/.claude/agents", "~/.codex/agents", "~/.codex/agents"),
+    ] {
+        assert_eq!(to_codex(input), ours, "{input}");
+        assert!(ours == upstream || ours == input, "{input}: a third text");
+    }
 }
 
 /// The skill mentions of `convertSlashCommandsToCodexSkillMentions` (#712).
@@ -278,14 +326,20 @@ fn claude_gets_hyphen_names_and_no_other_runtimes_notes() {
 /// two goldens were written by:
 /// `m.convertClaudeToCodexMarkdown(probe)` and
 /// `m._applyRuntimeRewrites(m.convertClaudeToCursorMarkdown(probe), 'cursor', '~/.cursor/', true)`.
-/// One form of the Codex golden is ours, not v1.18.0's: `~/.claude-work/x` keeps its bytes, as #5715's config-dir
-/// boundary (`CLAUDE_HOME_BARE_BOUNDARY`) has it, where that converter's `\b` made it `~/.codex-work/x`.
+/// The Codex output is that golden with one form changed, the named divergence `[codex-config-dir-boundary]`:
+/// `~/.claude-work/x` keeps its bytes, where the converter's `\b` makes it `~/.codex-work/x`.
 #[test]
 fn the_conversions_equal_upstreams_compiled_converters_on_the_probe() {
     let probe = include_str!("../../../tests/golden/host/probe.md");
+    let upstream = include_str!("../../../tests/golden/host/codex.md");
+    assert_eq!(
+        upstream.matches("~/.codex-work/x").count(),
+        1,
+        "the recorded form"
+    );
     assert_eq!(
         to_codex(probe),
-        include_str!("../../../tests/golden/host/codex.md")
+        upstream.replace("~/.codex-work/x", "~/.claude-work/x")
     );
     assert_eq!(
         to_cursor(probe),
