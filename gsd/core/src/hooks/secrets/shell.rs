@@ -267,9 +267,13 @@ impl Lexer {
     /// A substitution `s[a..b]` in a heredoc tag is part of the tag, taken literally; it is sliced only while a tag is
     /// expected, as upstream does.
     fn literal_in_tag(&mut self, s: &[char], a: usize, b: usize) {
-        if self.expect_tag.is_some() && reading().tags_as_words {
+        if self.in_tag() {
             self.buf += &sub(s, a, b);
         }
+    }
+
+    fn in_tag(&self) -> bool {
+        self.expect_tag.is_some() && reading().tags_as_words
     }
 
     fn sep(&mut self, text: &str) {
@@ -390,7 +394,12 @@ impl Lexer {
 
 /// Tokenizes `src`: the tokens in order, and the bodies of the command substitutions to scan on their own.
 pub(super) fn tokenize(src: &str) -> (Vec<Token>, Vec<String>) {
-    let s: Vec<char> = src.chars().collect();
+    // each nested script is tokenized again, so an ASCII one is widened byte by byte, with no UTF-8 decoding
+    let s: Vec<char> = if src.is_ascii() {
+        src.bytes().map(char::from).collect()
+    } else {
+        src.chars().collect()
+    };
     let mut lx = Lexer {
         tokens: Vec::new(),
         nested: Vec::new(),
@@ -481,8 +490,14 @@ pub(super) fn tokenize(src: &str) -> (Vec<Token>, Vec<String>) {
             '$' if at(i + 1) == Some('(') => {
                 lx.has_word = true;
                 let e = paren_close(&s, i + 2, 0);
-                lx.nested.push(sub(&s, i + 2, e));
-                lx.literal_in_tag(&s, i, e + 1);
+                let body = sub(&s, i + 2, e);
+                // the tag's text is `$(`, the body already sliced and the `)`: slicing the span again copied it twice
+                if lx.in_tag() {
+                    lx.buf += "$(";
+                    lx.buf += &body;
+                    lx.buf.extend(s.get(e));
+                }
+                lx.nested.push(body);
                 // a heredoc opened in a span of a tag word waits for nothing: the word is taken literally
                 if lx.expect_tag.is_some() {
                     heredoc::forget_since(0);

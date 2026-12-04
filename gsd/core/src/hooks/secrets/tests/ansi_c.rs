@@ -7,7 +7,7 @@
 
 use super::v1_24::bash;
 use super::*;
-use crate::hooks::secrets::ansi_c::{Shell, decode};
+use crate::hooks::secrets::ansi_c::{Shell, decode, reads_each_way};
 
 /// What the guard says of `command`: `read <file>`, `spawn`, `unterminated`, `undecodable`, `allow`, or the reason of
 /// another denial.
@@ -315,5 +315,37 @@ fn an_escape_spelled_or_plain_string_decodes_to_itself() {
             .cloned()
             .collect::<Vec<_>>()
             .join("\n")
+    );
+}
+
+/// `reads_each_way` reads the line once: it says what joining the continuations and searching for each form said,
+/// on every line of up to five characters the forms are made of.
+#[test]
+fn the_reading_check_reads_the_line_once_as_the_searches_did() {
+    let searched = |command: &str| {
+        let joined = command.replace("\\\n", "");
+        ["$'", "$\"", "$${", "$$("]
+            .iter()
+            .any(|form| joined.contains(form))
+            || (joined.contains(['\'', '"']) && (joined.contains("((") || joined.contains("$[")))
+    };
+    let alphabet = ['$', '\'', '"', '{', '(', '[', '\\', '\n', 'a'];
+    let (mut lines, mut wrong) = (vec![String::new()], Vec::new());
+    for _ in 0..5 {
+        lines = lines
+            .iter()
+            .flat_map(|l| alphabet.iter().map(move |c| format!("{l}{c}")))
+            .collect();
+        for line in &lines {
+            if reads_each_way(line) != searched(line) {
+                wrong.push(format!("{line:?}"));
+            }
+        }
+    }
+    assert!(
+        wrong.is_empty(),
+        "{} differ: {}",
+        wrong.len(),
+        wrong[..wrong.len().min(10)].join(", ")
     );
 }

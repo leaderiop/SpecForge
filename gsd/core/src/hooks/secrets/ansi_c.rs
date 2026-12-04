@@ -444,12 +444,29 @@ pub(super) fn tag_word(
 
 /// Whether `command` holds a form the shells read differently: `$'`, `$"`, `$${` or `$$(`, or a quote beside `((` or
 /// `$[` (zsh's arithmetic, `zsh_math`), line continuations joined first (bash joins them before it reads a quote).
+/// One pass, no copy: each nested script comes back here, so a rescan per form cost every level the whole text again.
 pub(super) fn reads_each_way(command: &str) -> bool {
-    let joined = command.replace("\\\n", "");
-    ["$'", "$\"", "$${", "$$("]
-        .iter()
-        .any(|form| joined.contains(form))
-        || (joined.contains(['\'', '"']) && (joined.contains("((") || joined.contains("$[")))
+    // bytes: every form is ASCII, and no byte of a longer UTF-8 character is
+    let (mut quote, mut math) = (false, false);
+    let (mut before, mut last) = (0, 0);
+    let mut bs = command.bytes().peekable();
+    while let Some(c) = bs.next() {
+        if c == b'\\' && bs.peek() == Some(&b'\n') {
+            bs.next();
+            continue;
+        }
+        match (before, last, c) {
+            (_, b'$', b'\'' | b'"') | (b'$', b'$', b'{' | b'(') => return true,
+            (_, b'(', b'(') | (_, b'$', b'[') => math = true,
+            _ => {}
+        }
+        quote |= matches!(c, b'\'' | b'"');
+        if quote && math {
+            return true;
+        }
+        (before, last) = (last, c);
+    }
+    false
 }
 
 /// Runs the scan `f` of `command` under bash's, zsh's and dash's readings and then the plain one, until one finds

@@ -90,11 +90,15 @@ pub(super) fn read_tag(s: &[char], mut i: usize, depth: usize) -> SpanTag {
         let words = r.tags_as_words;
         let waiting = waiting_len();
         while let Some(&c) = s.get(i) {
-            if if words {
-                " \t\n;&|<>()".contains(c)
-            } else {
-                c.is_whitespace() || ";&|<>()".contains(c)
-            } {
+            // a `matches!`, not a search of a string per character: a tag can hold a megabyte of the line
+            let metachar = matches!(c, ';' | '&' | '|' | '<' | '>' | '(' | ')');
+            if metachar
+                || if words {
+                    matches!(c, ' ' | '\t' | '\n')
+                } else {
+                    c.is_whitespace()
+                }
+            {
                 break;
             }
             // A substitution inside the word belongs to the tag, taken literally (`E$(x)F` waits for `E$(x)F`).

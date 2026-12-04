@@ -75,10 +75,11 @@ fn existing_file(var: &str, value: &std::ffi::OsStr) -> Result<PathBuf, String> 
 /// in place of any clock: a hook's `timeout_ms` and an extension's `max_execution_ms` (held as the work it allows).
 /// Whether a call answers then depends on its input, not on how busy the machine is: under the workspace's tests a
 /// 2.6 s hook passed its 5000 ms timeout, and a 3.5 s pass its 30 s limit (#157, #159). The most a call of the suite
-/// spends: the secret guard on 127 closed spans (`hooks_hostile`), 5.6 G on 2026-11-03, 9.52 G on 2026-12-04 and
-/// 10.27 G once the guard read git's command settings, which that input never reaches (a change of code layout
-/// alone); about 60 % of a hook's timeout at the ~4 G instructions/s measured on a loaded machine.
-pub const WORK: u64 = 12_000_000_000;
+/// spends: the secret guard on 127 closed spans (`hooks_hostile`), 5.6 G on 2026-11-03 and 10.27 G on 2026-12-04, then
+/// 3.98 G once each nested script was read without a rescan per dollar-quoting form or a second copy of its tag; the
+/// most is now the heredoc bodies past the token limit, 5.19 G (5.97 G before), about half of this cap. The cap is
+/// about 50 % of a hook's timeout at the ~4 G instructions/s measured on a loaded machine.
+pub const WORK: u64 = 10_000_000_000;
 
 /// The pinned time of the baseline commit.
 const BASELINE_AT: &str = "2026-10-28T08:00:00Z";
