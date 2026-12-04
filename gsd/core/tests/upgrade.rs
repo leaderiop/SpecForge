@@ -260,6 +260,18 @@ fn tracked() -> String {
     format!("v{}", gsd_core::TRACKS.trim_start_matches("gsd-core@"))
 }
 
+/// Whether the backlog of `tag` is written after the move: `tracks` names `tag`.
+fn after_the_move(tag: &str) -> bool {
+    tag == tracked()
+}
+
+/// The move is the tracked tag's: a backlog of two foreign tags, written while another is tracked, is not after it.
+#[test]
+fn only_the_tracked_tag_is_after_the_move() {
+    assert!(after_the_move(&tracked()));
+    assert!(!after_the_move("v1.26.0"));
+}
+
 #[test]
 fn upgrade_diff_of_the_tracked_release_is_empty() {
     let old = snapshot();
@@ -463,7 +475,7 @@ fn a_changed_upstream_line_lists_the_spans_over_it() {
         lines[row.up - 1 + row.n / 2].push_str(" (changed upstream)");
     }
     let new = lines.join("\n");
-    let touched = port_map::changed(&rows, path, &old, &new);
+    let touched = port_map::port_changed::changed(&rows, path, &old, &new);
     let mut both = vec![kept, own];
     both.sort_by_key(|r| r.up);
     assert_eq!(touched, both);
@@ -562,7 +574,7 @@ fn write_the_backlog() {
             continue;
         };
         let new = std::fs::read_to_string(dir.join("to/files").join(path)).unwrap_or_default();
-        spans.extend(port_map::changed(&lock, path, &old, &new));
+        spans.extend(port_map::port_changed::changed(&lock, path, &old, &new));
     }
     let out = core_dir().join("../parity/backlog");
     std::fs::create_dir_all(&out).expect("the backlog dir");
@@ -572,7 +584,7 @@ fn write_the_backlog() {
     let fresh = diff::render(&tag, &from, &rows, &spans);
     std::fs::write(
         &path,
-        diff::kept(existing.as_deref(), &fresh, from != tracked()),
+        diff::kept(existing.as_deref(), &fresh, after_the_move(&tag)),
     )
     .expect("the backlog");
     let kinds: BTreeSet<&str> = rows.iter().map(|r| r.change).collect();

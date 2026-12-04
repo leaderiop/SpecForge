@@ -93,7 +93,10 @@ fn e325_is_silent_on_a_criterion_that_fails_at_head() {
 #[test]
 fn a_guard_with_its_mutation_suppresses_e325() {
     assert!(codes(&["[HEAD=3 EXPECT==3 GUARD MUTATION: tests/guard.rs#L4]"]).is_empty());
-    assert!(codes(&["[HEAD=3 EXPECT==3 @abc1234 GUARD MUTATION: r1 UNPINNED]"]).len() == 1);
+    assert_eq!(
+        codes(&["[HEAD=3 EXPECT==3 @abc1234 GUARD MUTATION: r1 UNPINNED]"]),
+        ["W326"]
+    );
     // a GUARD without its MUTATION reference still fires, and says so
     let found = check(&PassInput {
         entities: vec![plan(&[]), task(&["[HEAD=3 EXPECT==3 GUARD]"], "x")],

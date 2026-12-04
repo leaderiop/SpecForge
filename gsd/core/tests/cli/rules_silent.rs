@@ -34,6 +34,31 @@ fn the_clean_twin_is_silent_for_the_unjudged_codes() {
     }
 }
 
+/// W326's silence, earned: the taskboard twin, its task T1 of plan 01-01 given real baseline text (five notations that
+/// read and fail at HEAD, and a comment that is no `# baseline at HEAD:` one), reports no code under any profile.
+#[test]
+fn w326_is_silent_on_the_twin_with_readable_baselines() {
+    const BASELINES: [&str; 6] = [
+        "`grep -c addTask src/tasks.js` [HEAD=0 EXPECT==1]",
+        "[HEAD=absent EXPECT==present]",
+        "[HEAD=present EXPECT>0]",
+        "[HEAD=2 EXPECT&gt;2]",
+        "[HEAD=error:1 EXPECT!=error:1]",
+        "# baseline at the HEAD: 3",
+    ];
+    const DONE: &str = "  done        \"addTask returns a task with id 1 on an empty board\"";
+    for (profile, _) in PROFILES {
+        let p = taskboard();
+        p.edit(
+            "spec/plans.spec",
+            DONE,
+            &format!("  acceptance  {}\n{DONE}", json!(BASELINES)),
+        );
+        p.settings(json!({ "profile": profile }));
+        assert_eq!(p.codes(), Vec::<String>::new(), "{profile}");
+    }
+}
+
 /// What the vault twin carries by design under every profile (its README), sorted: `@gsd/security`'s undeclared peer
 /// `@specforge/checks` (W019), phase 02's one success criterion (gsd/W103), the duplicate threat ID the fixture exists
 /// to carry (gsd.security/E101, once per claim), and the security workflow's owed verdicts (gsd.security/W302 on each

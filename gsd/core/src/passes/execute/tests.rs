@@ -231,23 +231,33 @@ fn a_breaking_subject_is_read_as_its_type() {
     assert_eq!(red_before_green(&input, &[green]).len(), 1);
 }
 
-/// gsd-core v1.24.0 #6528: a RED commit made only of capitalised test files (`Tests/FooTest.php`, `Foo.TEST.js`,
-/// `Foo_Test.go`) is a RED. W403 finds a RED by its `test` type, never by a path, so letter case cannot hide one.
+/// gsd-core v1.24.0 #6528 found a RED by a case-sensitive test-file pathspec, so a RED made only of capitalised test
+/// files (`Tests/FooTest.php`, `Foo.TEST.js`, `Foo_Test.go`) was missed. W403 reads no path: a RED is a `test` commit
+/// by its type, so the fix has nothing here to apply to. What can regress is a path reading added later, and the
+/// control pins its absence: a `chore` commit made only of those test files is no RED, and the GREEN after it still
+/// warns.
 #[test]
-fn a_capitalised_test_file_counts_as_a_test() {
+fn a_red_is_read_by_its_type_never_by_its_test_files() {
     let input = tdd_input(&["tdd"]);
-    let red = Commit {
-        files: ["Tests/FooTest.php", "Foo.TEST.js", "Foo_Test.go"]
+    let tests = || {
+        ["Tests/FooTest.php", "Foo.TEST.js", "Foo_Test.go"]
             .map(String::from)
-            .to_vec(),
-        ..commit("test", Some("P/T1"))
+            .to_vec()
     };
     let green = Commit {
         files: vec!["src/Foo.php".into()],
         ..commit("feat", Some("P/T1"))
     };
+    let red = Commit {
+        files: tests(),
+        ..commit("test", Some("P/T1"))
+    };
     assert!(red_before_green(&input, &[red, green.clone()]).is_empty());
-    assert_eq!(red_before_green(&input, &[green]).len(), 1);
+    let chore = Commit {
+        files: tests(),
+        ..commit("chore", Some("P/T1"))
+    };
+    assert_eq!(red_before_green(&input, &[chore, green]).len(), 1);
 }
 
 fn task_input(plan_status: &str) -> PassInput {

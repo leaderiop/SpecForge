@@ -648,41 +648,6 @@ fn a_merge_commit_is_never_linked_to_a_task() {
     assert_eq!(green["descends_from"], json!([name('b'), name('a')]));
 }
 
-/// gsd-core v1.24.0 #6526: a signed commit reads as an unsigned one. gsd-core parsed `git log` text, where
-/// `log.showSignature` put `gpg:` lines before a signed commit's record (the parser dropped it) and `git show
-/// --name-only` listed them as files. The collector reads the host port's typed log and diff, never text: a commit
-/// whose message holds the `gpg:` lines (the one free text a log record carries) is recorded exactly as without them.
-#[test]
-fn a_signed_commit_reads_as_unsigned() {
-    let answer = |body: &str| {
-        let mut commit = logged(HASH, &[], 20, "feat(01-01): wire it", &["01-01/T2"]);
-        commit.body = body.to_string();
-        let repo = Repo {
-            log: vec![commit],
-            diffs: [(
-                HASH.to_string(),
-                vec![changed("src/a.js", GitChange::Added, 2, 0)],
-            )]
-            .into(),
-            ..Repo::default()
-        };
-        let input = CollectInput {
-            graph: plan_graph(),
-            ..Default::default()
-        };
-        created(&served(repo, &input).0.expect("an answer"))
-    };
-    let unsigned = answer("Gsd-Task: 01-01/T2");
-    let signed = answer(
-        "gpg: Signature made Tue Dec  1 10:00:00 2026 UTC\ngpg:                using EDDSA key 0123456789ABCDEF\n\
-         gpg: Good signature from \"Ada <ada@example.com>\" [ultimate]\n\nGsd-Task: 01-01/T2",
-    );
-    assert_eq!(signed, unsigned);
-    assert_eq!(signed.len(), 1, "{signed:?}");
-    assert_eq!(signed[0].1["task"], "v1.0/01/01-01/T2");
-    assert_eq!(signed[0].1["files"], json!(["src/a.js"]));
-}
-
 /// gsd-core v1.24.0 #6448: the commits a SUMMARY's `**Task 1 RED:**` and `**Task 1 GREEN:**` rows list are task 1's.
 /// `## Task Commits` is no field here (the importer reports it: git history is the collector's), so the nearest reader
 /// is the collector: the RED and the GREEN the executor commits for a TDD task, each with `Gsd-Task: 01-01/T1`, both

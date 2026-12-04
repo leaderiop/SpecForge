@@ -22,19 +22,13 @@ use port_map::Span;
 #[test]
 fn no_own_span_names_a_gsd_file() {
     let mut hits = Vec::new();
-    let lock = port_map::lock_rows();
     for asset in port_map::assets() {
         let body = port_map::asset_body(&asset).join("\n");
-        // The lock lists an asset's spans in the map's order, and its group cell says which wait for their re-port.
-        let waits = lock
-            .iter()
-            .filter(|r| r.asset == asset)
-            .map(|r| r.group == "resync");
+        // a span's group says whether it waits for its re-port
         let own: Vec<std::ops::Range<usize>> = port_map::map(&asset)
             .into_iter()
-            .zip(waits)
-            .filter_map(|(span, waits)| match span {
-                Span::Own { asset, .. } if !waits => Some(asset),
+            .filter_map(|span| match span {
+                Span::Own { asset, group, .. } if group != "resync" => Some(asset),
                 Span::Own { .. } | Span::Kept { .. } => None,
             })
             .collect();

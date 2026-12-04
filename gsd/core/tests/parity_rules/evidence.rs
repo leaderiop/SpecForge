@@ -287,7 +287,7 @@ pub const RULE_EVIDENCE: [(&str, Evidence); 77] = [
         "W326",
         Evidence::Tests {
             fires: "a_legacy_baseline_comment_is_w326",
-            silent: "the_clean_twin_is_silent_for_the_unjudged_codes",
+            silent: "w326_is_silent_on_the_twin_with_readable_baselines",
         },
     ),
     (
