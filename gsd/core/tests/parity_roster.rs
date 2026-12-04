@@ -506,6 +506,14 @@ fn each_acceptance_where_path_exists() {
             .next()
             .expect("a `path` in Where");
         assert!(root.join(&path).is_file(), "{path}: no such file");
+        // the Capabilities counts are parsed from the program README's capability table: the row names that file
+        if cells[0] == "Capabilities" {
+            let named = std::fs::read_to_string(root.join(&path)).expect("readable");
+            assert_eq!(
+                named, README,
+                "{path}: not the README the capability table is parsed from"
+            );
+        }
         checked += 1;
     }
     assert_eq!(checked, 9);

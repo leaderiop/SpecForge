@@ -4,15 +4,16 @@ This is the checklist for the core program (r36 to r44). Each row counts the ite
 inventory (`parity/upstream/v1.24.0/`): how many `@gsd/core` builds, how many another `@gsd/*` extension owns, how many
 do not apply to SpecForge, and how many are named and not built. `core/tests/parity_roster.rs`
 (`the_acceptance_counts_match`) computes every number from the tables the checks already hold and fails when this file
-disagrees. Every row but Capabilities is computed from tables of code; Capabilities is parsed from the capability table of
-`core/README.md`, so that table is the source of its numbers.
+disagrees. Every row but Capabilities is computed from tables of code; Capabilities is parsed from the capability
+table of the program's `README.md` (`gsd/README.md`, "GSD capabilities, one by one"), so that table is the source of
+its numbers.
 
 | Family | Total | Built | Owned later | Not applicable | Named open | Where |
 |---|---|---|---|---|---|---|
 | Commands | 72 | 50 | 22 | 0 | 0 | `core/tests/common/roster.rs` |
 | Agents | 65 | 25 | 40 | 0 | 0 | `core/src/agents/roster.rs` |
 | Hooks | 29 | 16 | 0 | 11 | 2 | `core/src/hooks/roster.rs` |
-| Capabilities | 47 | 17 | 11 | 0 | 19 | `core/README.md` capability table |
+| Capabilities | 47 | 17 | 11 | 0 | 19 | `README.md` capability table |
 | Workflows and references | 306 | 234 | 55 | 11 | 6 | `core/tests/parity_roster/assets.rs` |
 | CLI modules | 309 | 177 | 21 | 111 | 0 | `core/tests/parity_roster/modules.rs` |
 | Config keys | 228 | 173 | 37 | 18 | 0 | `core/spec/settings.md` |
@@ -24,31 +25,32 @@ Concepts (the model: phases, plans, milestones, requirements, decisions, UAT, ve
 
 ## Status by family
 
-- Commands: all 72 are accounted. The 50 core commands are `specforge gsd <command>` verbs or prompts; the rest belong
-  to the other extensions. The `parity_roster` check fails on a command the snapshot has and the roster lacks.
-- Agents: 25 of the 64 items (the core agents and their compact forms) are embedded and installed; the other 39 belong
-  to `@gsd/ai`, `@gsd/ui`, `@gsd/codebase` and `@gsd/ops`.
-- Hooks: 16 of the 29 upstream hook items are built (13 files ported as 15 hooks of `@gsd/core`, and the 3 Cursor
-  renderings of events they port); 11 are dropped, each with its reason in `hooks/roster.rs` (8 not ported, among them
-  the agent isolation guard and the path export, and the
-  Cursor `stop`, `subagent-start` and `subagent-stop` files, which no hook of ours feeds); the 2 Windsurf files are
-  named and open (Windsurf is a later host). `core.spec_guard` is the kernel's and is
-  wired by every install.
-- Capabilities: 17 built (14 in `@gsd/core`, 3 as install renderers), 10 owned by an extension, 18 named and open: 16
-  renderers for hosts SpecForge does not install for yet, and `claude-orchestration` and `external-job`, which need the
-  `specforged` harness (only their settings keys exist).
-- Workflows and references: 234 are embedded or replaced by a typed command, 53 are owned, 10 do not apply; each of the
-  78 not embedded names why in `assets.rs`.
-- CLI modules: 170 are ported or are the host half of a `specforge` command, 21 are owned, 97 do not apply (the argv
-  router, the capability loader, the runtimes SpecForge does not install for, `security.cjs`, the per-repository release
-  tags, the argument-heredoc terminator).
-- Config keys: of 212, 160 are declared in `@gsd/core`, 35 are owned by an extension and 17 do not apply, in
-  `core/spec/settings.md`.
-- Gate-cutover verdicts: 93 of the 171 are reproduced by a test or by construction (the typed commands refuse the
-  argument shape); 51 belong to an extension, 14 are the gate engine, and 13 are core codes whose verdict is not reproduced: 10
-  that no twin reaches, and 3 that a twin reaches and answers differently (`Diverges`, below). Each is named, with its
-  reason, in `core/tests/parity_rules/cutover.rs`.
-- Codes: 75 of the 75 codes fire and stay silent in a named test.
+The counts are the table's, which the checks compute; this section says what stands behind each column.
+
+- Commands: every command of the snapshot is accounted. The core commands are `specforge gsd <command>` verbs or
+  prompts; the rest belong to the other extensions. The `parity_roster` check fails on a command the snapshot has and
+  the roster lacks.
+- Agents: the core agents and their compact forms are embedded and installed; the others belong to `@gsd/ai`,
+  `@gsd/ui`, `@gsd/codebase` and `@gsd/ops`.
+- Hooks: the upstream hook files `@gsd/core` ports as its hooks are built, and so are the Cursor renderings of events
+  they port; each dropped file has its reason in `hooks/roster.rs` (among them the agent isolation guard, the path
+  export, and the Cursor `stop`, `subagent-start` and `subagent-stop` files, which no hook of ours feeds); the Windsurf
+  files are named and open (Windsurf is a later host). `core.spec_guard` is the kernel's and is wired by every install.
+- Capabilities: built in `@gsd/core` or as install renderers; owned by an extension (`deep-verify` among them, by
+  `@gsd/ui`); named and open: the renderers for hosts SpecForge does not install for yet, `claude-orchestration` and
+  `external-job`, which need the `specforged` harness, and `advisor-prefilter`, which waits for its round (only their
+  settings keys exist).
+- Workflows and references: embedded or replaced by a typed command, owned, not applicable, or named open (a
+  `Later(...)` row, for a later round); each one not embedded names why in `assets.rs`.
+- CLI modules: ported or the host half of a `specforge` command, owned, or not applicable (the argv router, the
+  capability loader, the runtimes SpecForge does not install for, `security.cjs`, the per-repository release tags, the
+  argument-heredoc terminator).
+- Config keys: declared in `@gsd/core`, owned by an extension, or not applicable, in `core/spec/settings.md`.
+- Gate-cutover verdicts: reproduced by a test or by construction (the typed commands refuse the argument shape), owned
+  by an extension, the gate engine's, or core codes whose verdict is not reproduced: one no twin reaches, or one a twin
+  reaches and answers differently (`Diverges`, below). Each is named, with its reason, in
+  `core/tests/parity_rules/cutover.rs`.
+- Codes: every code fires and stays silent in a named test.
 - Verification: the verifier's `gsd/E501` verdict on a truth reads what it cites, files and tests, and one that cites
   nothing is refused; an artifact's reads its `path` and a key link's its `from` and `to` (ADR 0377). A must-have owes
   its verdict once its plan is complete, a plan check while its plan is open, and a judgment-tier prohibition owes
@@ -126,7 +128,7 @@ Not verified:
 - Known limits of the checks (r44 post-fix minors): `secrets.rs`'s 1 MiB limit counts bytes, not UTF-16 units, and errs
   toward refusing; the Codex and Cursor agents and skills (130 files) are pinned by `{bytes, sha256}` in `tree.json`
   only, with no full-text golden read by a person (a drift is caught, a wrong first blessing is not);
-  `config_keys_match_the_snapshot` checks a count, and the membership of the 212 keys is accounted by
+  `config_keys_match_the_snapshot` checks a count, and the membership of the snapshot's keys is accounted by
   `settings_roster.rs`; a refused install can still write `.mcp.json` (claude) or `hooks.json` (codex).
 - A `statusline.rs.bak` was committed in `0ba3b8c0b` and removed in `d665cd81b`; it is absent at HEAD and the history
   is not rewritten.
