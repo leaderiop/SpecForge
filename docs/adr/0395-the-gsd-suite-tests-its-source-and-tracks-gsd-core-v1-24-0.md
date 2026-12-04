@@ -75,8 +75,8 @@ variant is another compilation of the same table.
   `rust-analyzer.cargo.features = "all"` is the common case. That is the guard working. A developer leaves
   `rust-analyzer.cargo.features` at its default, or lists the features it needs without `source-builtins`; one who
   wants the editor on the source suite sets `rust-analyzer.cargo.extraEnv` with the two variables pointing at built
-  wasm. No build path in `gate/`, `.github/`, `xtask/` or `.cargo/` turns every feature on, held by the gate test
-  `no_build_turns_on_every_feature`.
+  wasm. No tracked file but the gate's own build turns every feature or `source-builtins` on (a workflow, script,
+  cargo config or manifest anywhere), held by the gate test `no_build_turns_on_source_builtins`.
 - `[profile.gsd-source]` lives in the root `.cargo/config.toml`, not in the root `Cargo.toml`, because round R7 (v1.8)
   keeps that manifest unchanged until its phase 22 re-vendor. A profile defined there
   with `inherits = "test"` builds into `target/gsd-source/` and keeps `[profile.test.package."*"]` (dependencies at

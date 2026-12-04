@@ -5,6 +5,8 @@ mod parse;
 #[cfg(unix)]
 mod prune;
 
+mod features;
+
 const CI: &str = ".github/workflows/ci.yml";
 const BOOTSTRAP: &str = ".github/workflows/bootstrap.yml";
 
@@ -734,61 +736,4 @@ fn the_prune_job_runs_only_on_mains_pushes_with_actions_write_alone() {
         prune.env("GH_TOKEN").is_none() && holders.len() == 1,
         "the token reaches more than the step that lists and deletes: the job's env, or {holders:?}"
     );
-}
-
-/// The every-feature flag, built from its two halves so this file never matches itself.
-const EVERY_FEATURE: &str = concat!("--all", "-features");
-
-/// Each `path:line` (from `root`, `/`-separated) of a file under `.github/workflows/`, `gate/` or `xtask/`, or of
-/// `.cargo/config.toml`, that holds the every-feature flag.
-fn every_feature_builds(root: &std::path::Path) -> Vec<String> {
-    fn walk(path: &std::path::Path, root: &std::path::Path, found: &mut Vec<String>) {
-        if path.is_dir() {
-            let mut entries: Vec<_> = std::fs::read_dir(path)
-                .unwrap_or_else(|e| panic!("{}: {e}", path.display()))
-                .map(|entry| entry.expect("a directory entry").path())
-                .collect();
-            entries.sort();
-            for entry in entries {
-                walk(&entry, root, found);
-            }
-        } else if let Ok(text) = std::fs::read_to_string(path) {
-            let shown = path
-                .strip_prefix(root)
-                .expect("under the root")
-                .to_string_lossy()
-                .replace('\\', "/");
-            for (i, line) in text.lines().enumerate() {
-                if line.contains(EVERY_FEATURE) {
-                    found.push(format!("{shown}:{}", i + 1));
-                }
-            }
-        }
-    }
-    let mut found = Vec::new();
-    for start in [".github/workflows", "gate", "xtask", ".cargo/config.toml"] {
-        let path = root.join(start);
-        if path.exists() {
-            walk(&path, root, &mut found);
-        }
-    }
-    found
-}
-
-/// A build with every feature turns on `source-builtins`, which needs the two source-wasm variables and must never
-/// reach CI, the gate or a task (ADR 0395): no workflow, gate or xtask file and no cargo config asks for one.
-#[test]
-fn no_build_turns_on_every_feature() {
-    let planted = tempfile::tempdir().unwrap();
-    std::fs::create_dir_all(planted.path().join("xtask/src")).unwrap();
-    std::fs::write(
-        planted.path().join("xtask/src/main.rs"),
-        format!("fn main() {{}}\n// cargo build {EVERY_FEATURE}\n"),
-    )
-    .unwrap();
-    assert_eq!(
-        every_feature_builds(planted.path()),
-        ["xtask/src/main.rs:2"]
-    );
-    assert_eq!(every_feature_builds(repo_root()), Vec::<String>::new());
 }
