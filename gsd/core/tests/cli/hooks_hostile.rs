@@ -1,7 +1,9 @@
-//! The F7 audit, kept as a test: no hook of `@gsd/core` traps on a deeply nested or oversized input. Every hook
-//! declares the default `allow` failure policy, so a trap lets the call through; each must answer or stay silent.
-//! `@gsd/security` declares no host hooks. The guest is the same wasm on every host, so each hook is probed on one
-//! host that renders it (Claude Code, or Cursor for `read_guard`), with events its tool filter passes.
+//! The F7 audit, kept as a test: no hook of `@gsd/core` traps on a deeply nested or oversized input. Every hook but
+//! `secret_read_guard` declares the default `allow` failure policy, so a trap lets the call through; the secret guard
+//! declares `on_failure: deny` (`[guard-always-fail-closed]`), so a trap there denies a call it never read. Each must
+//! answer or stay silent. `@gsd/security` declares no host hooks. The guest is the same wasm on every host, so each
+//! hook is probed on one host that renders it (Claude Code, or Cursor for `read_guard`), with events its tool filter
+//! passes.
 
 use serde_json::json;
 
