@@ -20,6 +20,7 @@ use super::programs;
 use super::rereaders::{Judge, Rerun, Unread, hold, reruns, too_deep};
 use super::shell::{Kind, Reading, Token, reading, stopped, tokenize, with_reading};
 use super::startup;
+use super::written;
 
 /// The secret scan as a reader's judge: a script's read, and a file a value names.
 pub(super) const SECRET: Judge = Judge {
@@ -144,7 +145,7 @@ pub(super) fn find_secret_read(command: &str, depth: usize) -> Option<String> {
     if stopped() || too_deep(command, depth) {
         return None;
     }
-    let hit = ansi_c::each_shell(command, || scan_command(command, depth));
+    let hit = ansi_c::each_shell(command, || whole_line(command, depth));
     // The scan with the `${…}` reader off, whose verdict stands (upstream's `readAsBefore`): where the shell's grammar
     // outruns the reader (a `#` comment or a `case` pattern's `)` in a `$( )` in a `${…}`) the reader can end one later
     // than the shell and miss a read the simple end finds.
@@ -156,10 +157,18 @@ pub(super) fn find_secret_read(command: &str, depth: usize) -> Option<String> {
                 as_before: true,
                 ..reading()
             },
-            || ansi_c::each_shell(command, || scan_command(command, depth)),
+            || ansi_c::each_shell(command, || whole_line(command, depth)),
         );
     }
     hit
+}
+
+/// `scan_command`, with the line's writes forgotten when it is the whole line (`written`).
+fn whole_line(command: &str, depth: usize) -> Option<String> {
+    if depth == 0 {
+        written::reset();
+    }
+    scan_command(command, depth)
 }
 
 /// One reading of `find_secret_read`.
@@ -199,7 +208,12 @@ fn scan_command(command: &str, depth: usize) -> Option<String> {
                     .and_then(feeds::procsub_printed);
                 if t.text.ends_with("<<<") {
                     here_strings.push(target.text.clone());
-                } else if let Some(texts) = fed {
+                } else if let Some(texts) = fed.or_else(|| {
+                    // a `<` from a file the line wrote feeds its text (`written`)
+                    matches!(t.text.as_str(), "<" | "0<")
+                        .then(|| written::known(&target.text))
+                        .flatten()
+                }) {
                     // a `<` from a process substitution feeds stdin what it prints, as a here-string does
                     here_strings.extend(texts);
                 } else if t.read && names_secret_operand(&target.text) {
@@ -223,6 +237,7 @@ fn scan_command(command: &str, depth: usize) -> Option<String> {
         }
         let mut split = Vec::new();
         let Some(cmd) = resolve(&words, &mut split) else {
+            written::record(seg_tokens, &words, None, s, &segs);
             continue;
         };
         if let Some(hit) = cmd
@@ -242,6 +257,7 @@ fn scan_command(command: &str, depth: usize) -> Option<String> {
         {
             return Some(hit);
         }
+        written::record(seg_tokens, &words, Some(&cmd), s, &segs);
     }
     None
 }
@@ -328,13 +344,12 @@ fn judge_command(
     let base = cmd.base.as_str();
     if base == "source" || base == "." {
         for w in operands {
-            let hit = if feeds::is_stdin_path(&w.text) || w.procsub.is_some() {
+            let file = !feeds::is_stdin_path(&w.text) && w.procsub.is_none();
+            let hit = file.then(|| operand_secret(&w.text)).flatten().or_else(|| {
                 feeds::sourced_texts(w, input, s, segs)
                     .iter()
                     .find_map(|src| find_secret_read_with_defaults(src, depth + 1))
-            } else {
-                operand_secret(&w.text)
-            };
+            });
             if hit.is_some() {
                 return hit;
             }
@@ -344,6 +359,7 @@ fn judge_command(
     for run in reruns(cmd, launches) {
         let hit = match run {
             Rerun::Script(script) => find_secret_read_with_defaults(&script, depth + 1),
+            Rerun::Program(text) => inline::named_read(&text),
             Rerun::ShellInput(operands) => scan_shell_input(&operands, input, s, segs, depth),
             // the input a segment feeds is its launcher's, not the started command's
             Rerun::Command(words) => resolve(&words, &mut Vec::new()).and_then(|started| {

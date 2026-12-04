@@ -379,6 +379,30 @@ Not verified:
   size of the three scripts is denied as too complex or allowed inside the budget, and that an allowed one with
   `cat .env` as its last line is denied as that read (`tests/limits.rs`,
   `a_command_allowed_past_upstreams_budget_is_read_to_its_last_word`).
+- `[same-line-scripts]` The secret guard reads a script the command line writes before it runs it
+  (`secrets/written.rs`). Each segment's writes are recorded as the scans walk the line: the text a redirect (`>`,
+  `>>`, `>|`, `&>`, `1>`) takes from echo, printf, a `cat` heredoc or what is piped into `cat` or `tee`, what `tee`
+  writes, a copy (`cp`, `mv`, `ln`, `install`) of a file the line wrote, and `>>` appended. A run of the file is
+  judged as a script by the readers that judge the line, for the secret scan and the debugger-spawn check both: a
+  shell's file operand (`sh`, `bash`, `zsh`, `dash`, `ksh FILE`, through every wrapper and xargs), `source` and `.`,
+  `sh < FILE`, `cat FILE | sh`, `BASH_ENV=` and `ENV=`, `./FILE` run directly, zsh's startup files under each
+  `ZDOTDIR` the line sets and the shells' startup files under `~`; an interpreter's script file, or a file whose `#!`
+  names one, is read by the inline programs' literal rule. So `printf 'cat .env\n' > s.sh; sh s.sh` and `printf 'cat
+  .env\n' > z/.zshenv; ZDOTDIR=z zsh -c :` are denied, each of which printed a fake `.env` under bash, zsh, dash and
+  ksh. A file the line writes with text the guard cannot read (another command's output, a stderr redirect, a
+  download, a copy of a file on disk, a file a program or tool names), then runs, is denied as `script-unreadable`, and
+  so is a run past the store's limits (64 appends to one file, 32 `ZDOTDIR` values or startup files, 1 MiB of written
+  text handed to the runs of one scan). Upstream reads no script the agent runs (the "reads inside scripts the agent
+  executes" gap its v1.24.0 header documents), so it allows them. A file the line writes without naming it (an
+  archive's, a build's) is the on-disk case below.
+- `[on-disk-scripts]` The secret guard does not read a script already on disk that a command runs (`sh s.sh`,
+  `./s.sh`, `source s.sh`, `BASH_ENV=s.sh`, a startup file) when the command line did not write it: it judges the
+  command's text only. This is equal to upstream, whose v1.24.0 header documents "reads inside scripts the agent
+  executes" as a gap. Reading it needs a hook file read the host does not grant: `Operation::is_effectful`
+  (`crates/leaf/protocol-types/src/operation.rs`) covers Command, McpTool, McpResource and Collect only, so the SDK
+  answers a hook's file read with `Denial::CallKind` (`crates/runtime/extension-sdk/src/host.rs`), and
+  `registry::inputs::served` serves `Input::Files` to Pass, Command and Collector only, whose `PathFact` carries
+  existence and size, no text (ADR 0293 D6). Owned by R8 (owner decision 2026-12-04).
 - `[executor-runtime-informational]` A plan's `executor_runtime` is a plain string read by no rule (D-32): a plan
   that names one validates with exactly the findings it has without it (`tests/cli/plan_rules.rs`,
   `executor_runtime_is_informational`). gsd-core v1.24.0 refuses it on a plan with a checkpoint task or

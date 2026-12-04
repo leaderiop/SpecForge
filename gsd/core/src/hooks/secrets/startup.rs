@@ -13,6 +13,7 @@ use super::command::assignment;
 use super::git_config;
 use super::rereaders::Judge;
 use super::shell::Token;
+use super::written;
 
 /// The variables whose value names a file the shell, readline or git reads: bash's startup file for a shell that is
 /// not interactive, the POSIX shells' for one that is, the history and readline files, bash's host list, and git's
@@ -68,7 +69,18 @@ pub(super) fn assigned_read(word: &Token, depth: usize, judge: Judge) -> Option<
     }
     let (name, value) = assignment(text)?;
     if FILE_VARIABLES.contains(&name) {
-        return (judge.file)(value).map(|_| text.to_string());
+        let sourced = || {
+            matches!(name, "BASH_ENV" | "ENV")
+                .then(|| {
+                    written::texts(value)
+                        .iter()
+                        .find_map(|t| (judge.script)(t, depth + 1))
+                })
+                .flatten()
+        };
+        return (judge.file)(value)
+            .map(|_| text.to_string())
+            .or_else(sourced);
     }
     if SCRIPT_VARIABLES.contains(&name) {
         return (judge.script)(value, depth + 1);

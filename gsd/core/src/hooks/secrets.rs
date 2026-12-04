@@ -38,6 +38,7 @@ mod startup;
 #[cfg(test)]
 mod tests;
 mod wrappers;
+mod written;
 mod zsh_math;
 
 use specforge_extension_sdk::prelude::*;
@@ -122,6 +123,14 @@ fn deny(code: &str, tool: &str, target: &str) -> HookOutput {
              setting whose variable the command does not set), and is denied rather than \
              read, because that command or file cannot be checked for secret-file reads. Spell the command or the \
              file name as one literal string in the program."
+            .into(),
+        // upstream reads no script the agent runs (`[same-line-scripts]`)
+        "script-unreadable" => "Secret read guard (gsd.secret_read_guard): this Bash command writes a file whose text \
+             the guard cannot read (another command's output, a stderr redirect, a download, a copy of a file on disk, \
+             a program or a tool that names the file) and then runs it (sh FILE, ./FILE, source or ., BASH_ENV or ENV, \
+             a zsh or shell startup file, an interpreter's script), and is denied rather than read, because the \
+             script it runs cannot be checked for secret-file reads. Write the script with echo, printf, cat or tee \
+             from text in the command, or run its commands directly."
             .into(),
         "glob-too-complex" => format!(
             "Secret read guard (gsd.secret_read_guard): the Grep glob '{target}' expands to more than 64 \
@@ -243,6 +252,7 @@ pub(super) fn secret_read_guard(f: &Facts) -> HookOutput {
                 Some(Unread::Undecodable) => return deny("ansi-c-undecodable", tool, ""),
                 Some(Unread::Braces) => return deny("brace-list-too-complex", tool, ""),
                 Some(Unread::Program) => return deny("program-too-complex", tool, ""),
+                Some(Unread::Written) => return deny("script-unreadable", tool, ""),
                 None => {}
             }
         }

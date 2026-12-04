@@ -14,6 +14,7 @@ use super::command::Command;
 use super::programs;
 use super::runners;
 use super::shell::Token;
+use super::written;
 
 /// How many nested scripts the scans read one inside another, how many commands started one by another, and how many
 /// `env -S` strings split one out of another (#5514). Past any of them nothing is read: the command is held as too
@@ -35,7 +36,8 @@ pub(super) struct Judge {
 /// What of a command a scan could not read: past a limit, the scripts or started commands nested in it, or its
 /// `env -S` strings; a `$'…'` word with no value to check, one that never closes or does not decode (gsd-core
 /// v1.24.0 #5255, `ansi-c-unterminated` and `ansi-c-undecodable`); a `claude` operand whose brace list expands past
-/// what the spawn check reads (#6439); or a program that runs a command or reads a file it computes (`programs`).
+/// what the spawn check reads (#6439); a program that runs a command or reads a file it computes (`programs`); or a
+/// file the line wrote with text the guard cannot read, then runs (`written`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Unread {
     Scripts,
@@ -44,6 +46,7 @@ pub(super) enum Unread {
     Undecodable,
     Braces,
     Program,
+    Written,
 }
 
 thread_local! {
@@ -236,6 +239,8 @@ pub(super) enum Rerun<'a> {
     ShellInput(Vec<&'a Token>),
     /// The words of a command another program starts: xargs's sub-command, a find action, `watch -x`'s command.
     Command(Vec<&'a Token>),
+    /// A program an interpreter runs from a file the line wrote (`written`), read by `inline`'s literal rule.
+    Program(String),
 }
 
 /// What `cmd` runs again, `launches` started commands deep. A script is returned at any depth (its scan holds it when
@@ -271,6 +276,8 @@ pub(super) fn reruns<'a>(cmd: &Command<'a>, launches: usize) -> Vec<Rerun<'a>> {
             _ => runners::reruns(base, ops),
         }
     };
+    // a file the line wrote, run as a script or a program (`written`)
+    runs.extend(written::runs(cmd));
     if launches >= MAX_NESTING_DEPTH {
         runs.retain(|run| match run {
             Rerun::Command(words) if !words.is_empty() => {

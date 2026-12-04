@@ -21,6 +21,7 @@ use super::printf;
 use super::rereaders::{SHELL_INTERPRETERS, shell_args, shell_scripts, xargs_args};
 use super::scan::{Segments, find_secret_read, operand_names_secret, operand_secret};
 use super::shell::{Kind, Token, tokenize};
+use super::written;
 
 /// What a segment feeds its command on stdin besides a pipe: its heredoc bodies and here-strings.
 #[derive(Clone, Copy, Default)]
@@ -75,7 +76,10 @@ pub(super) fn fed_strings(tokens: &[&Token]) -> Vec<String> {
         if w[0].kind == Kind::Op
             && !w[0].dup
             && matches!(w[0].text.as_str(), "<" | "0<")
-            && let Some(texts) = w[1].procsub.as_deref().and_then(procsub_printed)
+            && let Some(texts) = w[1]
+                .procsub
+                .as_deref()
+                .map_or_else(|| written::known(&w[1].text), procsub_printed)
         {
             fed.extend(texts);
         }
@@ -106,25 +110,24 @@ pub(super) fn shell_input_texts(
         .map(|k| operands[k])
         .filter(|f| !is_stdin_path(&f.text));
     match file {
-        Some(f) => f
-            .procsub
-            .as_deref()
-            .and_then(procsub_printed)
-            .unwrap_or_default(),
+        Some(f) => match f.procsub.as_deref() {
+            Some(inner) => procsub_printed(inner).unwrap_or_default(),
+            None => written::texts(&f.text),
+        },
         None => input_texts(input, s, segs),
     }
 }
 
-/// The script `source` or `.` runs from `word`: what it is fed when the word names stdin, what a `<( )` prints; none
-/// for a file, which the secret scan judges as an operand.
+/// The script `source` or `.` runs from `word`: what it is fed when the word names stdin, what a `<( )` prints, the
+/// text the line wrote to a file (`written`); a file's name the secret scan judges as an operand too.
 pub(super) fn sourced_texts(word: &Token, input: Input, s: usize, segs: &Segments) -> Vec<String> {
     if is_stdin_path(&word.text) {
         return input_texts(input, s, segs);
     }
-    word.procsub
-        .as_deref()
-        .and_then(procsub_printed)
-        .unwrap_or_default()
+    match word.procsub.as_deref() {
+        Some(inner) => procsub_printed(inner).unwrap_or_default(),
+        None => written::texts(&word.text),
+    }
 }
 
 /// Whether `path` names stdin: `/dev/stdin`, `/dev/fd/0`, or Linux's `/proc/self/fd/0`.
@@ -143,9 +146,45 @@ fn cat_printed(cmd: &Command, input: Input) -> Option<Vec<String>> {
         .filter(|w| !w.text.starts_with('-') || stdin(w))
         .peekable();
     if named.peek().is_some() && !named.any(|w| stdin(&w)) {
-        return None;
+        return written_cat(cmd);
     }
     input.texts()
+}
+
+/// What `cat FILE…` prints when the line wrote each file with text the guard reads (`written`): each reading of each,
+/// one after another.
+fn written_cat(cmd: &Command) -> Option<Vec<String>> {
+    let mut all = vec![String::new()];
+    for w in cmd.operands.iter().filter(|w| !w.text.starts_with('-')) {
+        let texts = written::known(&w.text)?;
+        all = all
+            .iter()
+            .flat_map(|a| texts.iter().map(move |t| format!("{a}{t}")))
+            .take(8)
+            .collect();
+    }
+    Some(all)
+}
+
+/// What segment `s`'s command prints to its stdout when the guard can read it: what `printed` reads, what a bare `cat`
+/// or a `tee` passes on from the pipe into it, and nothing for no command (`> f` empties `f`).
+pub(super) fn stdout_text(
+    words: &[&Token],
+    input: Input,
+    s: usize,
+    segs: &Segments,
+) -> Option<Vec<String>> {
+    if words.is_empty() {
+        return Some(vec![String::new()]);
+    }
+    printed(words, input).or_else(|| {
+        let mut split = Vec::new();
+        let cmd = resolve(words, &mut split)?;
+        let passes_on = input.texts().is_none()
+            && (cmd.base == "tee"
+                || cmd.base == "cat" && cmd.operands.iter().all(|w| w.text.starts_with('-')));
+        passes_on.then(|| piped_text(s, segs)).flatten()
+    })
 }
 
 /// The texts `words` print, which a shell or xargs may read from a pipe or a process substitution: what echo and

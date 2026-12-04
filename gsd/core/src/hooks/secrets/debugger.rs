@@ -31,6 +31,7 @@ use super::rereaders::{Judge, Rerun, Unread, hold, reruns, too_deep};
 use super::scan::Segments;
 use super::shell::{Kind, Reading, Token, reading, tokenize, with_reading};
 use super::startup;
+use super::written;
 
 /// The spawn check as a reader's judge (`startup`, `git_config`): the launch in a script; a file starts none.
 pub(super) const SPAWN: Judge = Judge {
@@ -60,7 +61,12 @@ pub(super) fn find_debugger_spawn(command: &str, depth: usize) -> Option<String>
     if too_deep(command, depth) {
         return None;
     }
-    ansi_c::each_shell(command, || spawn_in(command, depth))
+    ansi_c::each_shell(command, || {
+        if depth == 0 {
+            written::reset();
+        }
+        spawn_in(command, depth)
+    })
 }
 
 /// The debugger-spawn scan of a whole command (upstream's `findDebuggerCliSpawnEitherWay`): it reads spans as before
@@ -116,11 +122,13 @@ fn spawn_in(command: &str, depth: usize) -> Option<String> {
         }
         let mut split = Vec::new();
         let Some(cmd) = resolve(&words, &mut split) else {
+            written::record(seg_tokens, &words, None, s, &segs);
             continue;
         };
         if let Some(hit) = spawn_of(&cmd, at, depth, 0).or_else(|| word_defaults(&cmd, at, depth)) {
             return Some(hit);
         }
+        written::record(seg_tokens, &words, Some(&cmd), s, &segs);
     }
     None
 }
@@ -162,6 +170,7 @@ fn spawn_of(cmd: &Command, at: Fed, depth: usize, launches: usize) -> Option<Str
     for run in reruns(cmd, launches) {
         let hit = match run {
             Rerun::Script(script) => find_debugger_spawn(&script, depth + 1),
+            Rerun::Program(text) => inline::named_spawn(&text),
             Rerun::Command(words) => resolve(&words, &mut Vec::new())
                 .and_then(|started| spawn_of(&started, at, depth, launches + 1)),
             Rerun::ShellInput(ops) => {
