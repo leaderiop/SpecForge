@@ -92,6 +92,27 @@ fn every_rostered_hook_is_declared_and_every_declared_hook_is_rostered() {
     assert_eq!(declared, rostered());
 }
 
+/// Each hook count the program README and this crate's give (`the 15 hooks`, `| 15 hooks (`) is the number of hooks
+/// declared: a count in prose is held to the code it counts.
+#[test]
+fn the_readmes_count_the_declared_hooks() {
+    let declared = MockHost::new(build()).declaration().surfaces.hooks.len();
+    for (name, readme) in [
+        ("README.md", include_str!("../../README.md")),
+        ("core/README.md", include_str!("../README.md")),
+    ] {
+        let counts: Vec<usize> = readme
+            .split(" hooks")
+            .filter_map(|before| before.rsplit([' ', '|', '(']).next()?.parse().ok())
+            .collect();
+        assert!(!counts.is_empty(), "{name} gives no hook count");
+        assert!(
+            counts.iter().all(|&n| n == declared),
+            "{name} counts {counts:?} hooks, {declared} are declared"
+        );
+    }
+}
+
 const CLASSES: [&str; 11] = [
     "read",
     "write",
