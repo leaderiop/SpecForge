@@ -135,6 +135,30 @@ fn an_unreadable_event_applies_the_failure_policy() {
     assert!(run.out.stdout.contains("\"deny\""), "{}", run.out.stdout);
 }
 
+/// A thread the OS refuses for the stdin read is an unreadable event, never a panic (exit 101, which a host takes as a
+/// non-blocking error and lets the call through): a deny-policy hook denies and names why.
+#[specforge_test(requirement = "FEATURE-013")]
+fn a_refused_stdin_thread_fails_closed() {
+    let stdin = crate::hook::read_stdin(|_| Err(std::io::Error::other("injected: no thread")));
+    let why = stdin.clone().expect_err("no thread read stdin");
+    assert!(why.contains("injected: no thread"), "{why}");
+    let project = project(json!({}), json!({}));
+    let run = super::hook_read(
+        &project,
+        "t.write_guard",
+        "claude-code",
+        &["--event", "pre_tool", "--tools", "write"],
+        stdin,
+    );
+    assert_eq!(run.out.code, 0, "{}", run.out.stderr);
+    assert!(run.out.stdout.contains("\"deny\""), "{}", run.out.stdout);
+    assert!(
+        run.out.stderr.contains("injected: no thread"),
+        "{}",
+        run.out.stderr
+    );
+}
+
 #[cfg(unix)]
 #[specforge_test(requirement = "FEATURE-013")]
 fn a_hook_is_told_the_real_path_and_toplevel_of_an_outside_path() {

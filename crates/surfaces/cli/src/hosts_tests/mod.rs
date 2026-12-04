@@ -175,6 +175,17 @@ pub fn hook_bytes(
     args: &[&str],
     stdin: &[u8],
 ) -> Hooked {
+    hook_read(project, id, host, args, Ok(stdin.to_vec()))
+}
+
+/// [`hook`] over what reading stdin gave: its bytes, or why it was not read.
+pub fn hook_read(
+    project: &TestProject,
+    id: &str,
+    host: &str,
+    args: &[&str],
+    stdin: Result<Vec<u8>, String>,
+) -> Hooked {
     let mut argv = vec![
         "specforge".to_string(),
         id.to_string(),
@@ -187,7 +198,7 @@ pub fn hook_bytes(
     let compiled_at = std::cell::Cell::new(None);
     let (terminal, capture) = Terminal::captured("", Facts::PIPED);
     let exit = cli.args.run_with(
-        Ok(stdin.to_vec()),
+        stdin,
         project.root(),
         |_| {
             let env = project.environment_in(Arc::clone(&runtime) as SharedRuntime);

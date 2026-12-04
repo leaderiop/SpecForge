@@ -54,26 +54,7 @@ pub(crate) struct Args {
 impl Args {
     /// The hook reads git through its own timed port, not `_ports.git`, so its host never waits on a status.
     pub(crate) fn run(self, terminal: &Terminal, _ports: &specforge_effects::Ports) -> Exit {
-        let (sent, received) = std::sync::mpsc::channel();
-        // A reader still blocked at the deadline dies with the process.
-        std::thread::spawn(move || {
-            let mut stdin = Vec::new();
-            // One byte past the limit says it was passed; a stdin that cannot be read is what was read of it.
-            let _ = std::io::stdin()
-                .take(STDIN_LIMIT + 1)
-                .read_to_end(&mut stdin);
-            let _ = sent.send(stdin);
-        });
-        let stdin = received
-            .recv_timeout(STDIN_DEADLINE)
-            .map_err(|why| match why {
-                std::sync::mpsc::RecvTimeoutError::Timeout => {
-                    format!("stdin was not closed within {} s", STDIN_DEADLINE.as_secs())
-                }
-                std::sync::mpsc::RecvTimeoutError::Disconnected => {
-                    "stdin could not be read".to_string()
-                }
-            });
+        let stdin = read_stdin(|reader| std::thread::Builder::new().spawn(reader).map(drop));
         let cwd = std::env::current_dir().unwrap_or_default();
         // A hook's git status degrades quietly after 1.5 s, as upstream's probes do (ADR 0320).
         let git: specforge_effects::SharedGit = std::sync::Arc::new(specforge_git::Gix::within(
@@ -117,6 +98,39 @@ impl Args {
             Exit::Unjudged
         }
     }
+}
+
+/// The host's event, read on a thread `spawn` starts so a host that never closes stdin is answered at the deadline; a
+/// reader still blocked then dies with the process. `Err` is why it was not read: a deadline passed, a reader that
+/// stopped, or a thread the OS refused, each answered as an unreadable event by the hook's own policy (a secret guard
+/// denies).
+pub(crate) fn read_stdin(
+    spawn: impl FnOnce(Box<dyn FnOnce() + Send>) -> std::io::Result<()>,
+) -> Result<Vec<u8>, String> {
+    let (sent, received) = std::sync::mpsc::channel();
+    let reader = Box::new(move || {
+        let mut stdin = Vec::new();
+        // One byte past the limit says it was passed; a stdin that cannot be read is what was read of it.
+        let _ = std::io::stdin()
+            .take(STDIN_LIMIT + 1)
+            .read_to_end(&mut stdin);
+        let _ = sent.send(stdin);
+    });
+    if let Err(why) = spawn(reader) {
+        return Err(format!(
+            "stdin could not be read: no thread to read it: {why}"
+        ));
+    }
+    received
+        .recv_timeout(STDIN_DEADLINE)
+        .map_err(|why| match why {
+            std::sync::mpsc::RecvTimeoutError::Timeout => {
+                format!("stdin was not closed within {} s", STDIN_DEADLINE.as_secs())
+            }
+            std::sync::mpsc::RecvTimeoutError::Disconnected => {
+                "stdin could not be read".to_string()
+            }
+        })
 }
 
 /// The nearest directory at or above `from` that holds `specforge.json`.
