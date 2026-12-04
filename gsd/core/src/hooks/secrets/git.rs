@@ -9,7 +9,8 @@ use super::git_config;
 use super::grammar::{GIT_GLOBAL_FLAGS, GIT_GLOBAL_VALUE_OPTIONS};
 use super::names::last_segment;
 use super::programs;
-use super::rereaders::{Judge, xargs_args};
+use super::rereaders::xargs_args;
+use super::scan::Found;
 use super::shell::Token;
 
 const CONTAINER_RUNTIMES: [&str; 4] = ["docker", "docker-compose", "podman", "nerdctl"];
@@ -149,26 +150,29 @@ fn walk_git_globals(operands: &[&Token]) -> (Option<usize>, Vec<Setting>) {
     (None, configs)
 }
 
-/// The secret a git command's settings read (`git_config`), with `assigns` the variables the command sets, and an
-/// `ext::` remote among its operands.
+/// What a git command's settings read or launch (`git_config`), with `assigns` the variables the command sets, and an
+/// `ext::` remote among its operands. Whether it reads.
 pub(super) fn scan_git_config(
     operands: &[&Token],
     assigns: &[&Token],
     depth: usize,
-    judge: Judge,
-) -> Option<String> {
-    let settings = walk_git_globals(operands).1.into_iter().find_map(|s| {
-        if s.from_env {
-            return git_config::config_env_read(&s.text, assigns, depth, judge);
+    found: &mut Found,
+) -> bool {
+    for s in walk_git_globals(operands).1 {
+        let read = if s.from_env {
+            git_config::config_env_read(&s.text, assigns, depth, found)
+        } else {
+            s.text
+                .split_once('=')
+                .is_some_and(|(key, value)| git_config::setting_read(key, value, depth, found))
+        };
+        if read {
+            return true;
         }
-        let (key, value) = s.text.split_once('=')?;
-        git_config::setting_read(key, value, depth, judge)
-    });
-    settings.or_else(|| {
-        operands
-            .iter()
-            .find_map(|o| git_config::ext_read(&o.text, depth, judge))
-    })
+    }
+    operands
+        .iter()
+        .any(|o| git_config::ext_read(&o.text, depth, found))
 }
 
 fn is_listed_flag(text: &str, flags: &[&str]) -> bool {

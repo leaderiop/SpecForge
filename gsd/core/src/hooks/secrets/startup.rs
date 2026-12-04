@@ -11,7 +11,7 @@
 
 use super::git_config;
 use super::grammar::assignment;
-use super::rereaders::Judge;
+use super::scan::{Found, operand_secret};
 use super::shell::Token;
 use super::written;
 
@@ -53,41 +53,36 @@ const COMMAND_VARIABLES: [&str; 16] = [
     "LESSCLOSE",
 ];
 
-/// The secret file a word reads by setting one of those variables, wherever it stands (before a command, as env's
-/// operand, after `export` or `declare -x`, alone): the word itself for a file, the read in the script a prompt or an
-/// exported function (`BASH_FUNC_name%%=() { … }`, which bash imports from its environment) runs.
-pub(super) fn assigned_read(word: &Token, depth: usize, judge: Judge) -> Option<String> {
+/// What a word reads or launches by setting one of those variables, wherever it stands (before a command, as env's
+/// operand, after `export` or `declare -x`, alone): a file, named by the word itself, or what the script a prompt or an
+/// exported function (`BASH_FUNC_name%%=() { … }`, which bash imports from its environment) runs. Whether it reads.
+pub(super) fn assigned_read(word: &Token, depth: usize, found: &mut Found) -> bool {
     let text = word.text.as_str();
     if let Some(body) = text
         .strip_prefix("BASH_FUNC_")
         .and_then(|rest| rest.split_once("%%=").map(|(_, body)| body))
     {
-        return (judge.script)(
+        return found.script(
             body.trim_start().strip_prefix("()").unwrap_or(body),
             depth + 1,
         );
     }
-    let (name, value) = assignment(text)?;
+    let Some((name, value)) = assignment(text) else {
+        return false;
+    };
     if FILE_VARIABLES.contains(&name) {
-        let sourced = || {
-            matches!(name, "BASH_ENV" | "ENV")
-                .then(|| {
-                    written::texts(value)
-                        .iter()
-                        .find_map(|t| (judge.script)(t, depth + 1))
-                })
-                .flatten()
-        };
-        return (judge.file)(value)
-            .map(|_| text.to_string())
-            .or_else(sourced);
+        return found.read(operand_secret(value).map(|_| text.to_string()))
+            || (matches!(name, "BASH_ENV" | "ENV")
+                && written::texts(value)
+                    .iter()
+                    .any(|t| found.script(t, depth + 1)));
     }
     if SCRIPT_VARIABLES.contains(&name) {
-        return (judge.script)(value, depth + 1);
+        return found.script(value, depth + 1);
     }
     if COMMAND_VARIABLES.contains(&name) {
         let command = value.trim_start_matches(['|', '-']);
-        return (judge.script)(command, depth + 1);
+        return found.script(command, depth + 1);
     }
-    git_config::variable_read(name, value, depth, judge)
+    git_config::variable_read(name, value, depth, found)
 }

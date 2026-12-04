@@ -11,7 +11,7 @@
 //! (`[expansion-too-complex]`).
 
 use super::ansi_c::{self, Shell};
-use super::scan::find_secret_read;
+use super::scan::Found;
 use super::shell::{Stop, stop};
 
 /// How many variants of one word are judged.
@@ -350,30 +350,26 @@ pub(super) fn matching(text: &str, check: impl Fn(&str) -> bool) -> Option<Strin
     too_complex(text)
 }
 
-/// The first secret file a script reads, as written and with each `${…}` default expanded, so `eval ${x:-cat .env}`
-/// reads what `eval cat .env` does.
-pub(super) fn find_secret_read_with_defaults(text: &str, depth: usize) -> Option<String> {
-    find_secret_read(text, depth).or_else(|| {
-        text.contains("${")
-            .then(|| in_variants(text, depth))
-            .flatten()
-    })
+/// Walks a script as written and with each `${…}` default expanded, so `eval ${x:-cat .env}` reads what `eval cat
+/// .env` does; whether it reads.
+pub(super) fn walk_with_defaults(text: &str, depth: usize, found: &mut Found) -> bool {
+    found.script(text, depth) || (text.contains("${") && in_variants(text, depth, found))
 }
 
-fn in_variants(text: &str, depth: usize) -> Option<String> {
+fn in_variants(text: &str, depth: usize, found: &mut Found) -> bool {
     if text.len() > MAX_PARAM_TEXT {
-        return too_complex(text);
+        return found.read(too_complex(text));
     }
     let mut layer = vec![text.to_string()];
     for _ in 0..MAX_PARAM_LEVELS {
         let mut next = Vec::new();
         for word in &layer {
             let Some(expanded) = variants(word, MAX_SCRIPT_VARIANTS, true) else {
-                return too_complex(text);
+                return found.read(too_complex(text));
             };
             for v in expanded {
-                if let Some(hit) = find_secret_read(&v, depth) {
-                    return Some(hit);
+                if found.script(&v, depth) {
+                    return true;
                 }
                 if v.contains("${") {
                     next.push(v);
@@ -381,12 +377,12 @@ fn in_variants(text: &str, depth: usize) -> Option<String> {
             }
         }
         if next.is_empty() {
-            return None;
+            return false;
         }
         if next.len() > MAX_SCRIPT_VARIANTS {
-            return too_complex(text);
+            return found.read(too_complex(text));
         }
         layer = next;
     }
-    too_complex(text)
+    found.read(too_complex(text))
 }

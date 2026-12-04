@@ -404,18 +404,17 @@ fn a_bundled_value_is_judged_like_the_same_value_unbundled() {
     );
 }
 
-/// Only a command that opens a heredoc can read differently: any other is not scanned again (`cat .env` would be
-/// denied by any scan, so `None` means none ran).
+/// Only a command that opens a heredoc can read differently: any other is not walked again (`cat .env` would be
+/// denied by any walk, so `None` means none ran).
 #[test]
 fn no_heredoc_runs_one_reading() {
-    assert_eq!(
-        scan::find_secret_read_under_other_readings("cat .env"),
-        None
-    );
-    assert_eq!(
-        scan::find_secret_read_under_other_readings("cat <<EOF\nx\nEOF\ncat .env"),
-        Some(".env".into())
-    );
+    let other = |command: &str| {
+        let mut found = scan::Found::new(false);
+        super::super::readings::under_other_readings(command, &mut found, false, &mut false);
+        found.read
+    };
+    assert_eq!(other("cat .env"), None);
+    assert_eq!(other("cat <<EOF\nx\nEOF\ncat .env"), Some(".env".into()));
 }
 
 #[test]

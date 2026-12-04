@@ -16,21 +16,41 @@ use super::shell::{Stop, reading, stop};
 /// a line of unclosed openers would otherwise take quadratic time; past it the scan stops (`Stop::Arithmetic`).
 pub(super) const MAX_MATH_STEPS: usize = 8 * 1024 * 1024;
 
-// The characters read so far inside `shell::judged`; `None` outside it, where nothing is counted, as its tokens.
-thread_local!(static STEPS: Cell<Option<usize>> = const { Cell::new(None) });
+thread_local! {
+    // The characters read so far inside `shell::judged`; `None` outside it, where nothing is counted, as its tokens.
+    static STEPS: Cell<Option<usize>> = const { Cell::new(None) };
+    // How many verdicts the walk running now judges by what the readers read (`per_verdict`).
+    static VERDICTS: Cell<usize> = const { Cell::new(1) };
+}
 
 /// Sets the characters read so far, returning the count before (`shell::judged` starts each scan at 0).
 pub(super) fn set_steps(n: Option<usize>) -> Option<usize> {
     STEPS.replace(n)
 }
 
-/// Charges `n` characters; false, with the scan stopped (`Stop::Arithmetic`), once the budget is spent. The `${…}`
-/// reader (`param_reader`) charges the same budget, as upstream's readers share `readerSteps`.
+/// Runs `f` with each character the readers read charged once per verdict judged by it (`verdicts`): a walk that finds
+/// both the secret read and the debugger launch in one reading of a line spends what the two scans it replaced spent,
+/// one reading each, so no line is read within a budget it overran before. The count before is restored, even if `f`
+/// panics.
+pub(super) fn per_verdict<T>(verdicts: usize, f: impl FnOnce() -> T) -> T {
+    struct Restore(usize);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            VERDICTS.set(self.0);
+        }
+    }
+    let _restore = Restore(VERDICTS.replace(verdicts));
+    f()
+}
+
+/// Charges `n` characters, once per verdict (`per_verdict`); false, with the scan stopped (`Stop::Arithmetic`), once
+/// the budget is spent. The `${…}` reader (`param_reader`) charges the same budget, as upstream's readers share
+/// `readerSteps`.
 pub(super) fn charge(n: usize) -> bool {
     let Some(before) = STEPS.get() else {
         return true;
     };
-    let spent = before.saturating_add(n);
+    let spent = before.saturating_add(n.saturating_mul(VERDICTS.get()));
     STEPS.set(Some(spent));
     if spent > MAX_MATH_STEPS {
         stop(Stop::Arithmetic);

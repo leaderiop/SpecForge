@@ -262,16 +262,21 @@ Not verified:
   commit body, where upstream's verify gate also reads the files the summaries list and the commits' bodies
   (`src/gate-decision-coverage-verify.cts`). The gate-cutover verdict `decision-coverage-verify-final` stays unreproduced
   for that reason (`core/tests/parity_rules/cutover.rs`).
-- `[debugger-reads-rereaders]` The secret guard's spawn check reads every command a re-reader runs, as the secret-read
-  scan does (one helper, `secrets/rereaders.rs`): the debugger started by xargs's sub-command, a `find -exec` action,
-  `watch` or `watch -x` is denied. It reads what a shell or `source` runs from its input through the secret scan's
-  reader too (`secrets/feeds.rs`: a heredoc, a here-string, a pipe, a `<( )`), and the `${…}` defaults of the
-  command word and of claude's operands (`params`), so `echo 'claude --agent gsd-debugger' | bash`,
-  `bash <<< 'claude --agent gsd-debugger'` and `claude --agent ${x:-gsd-debugger}` are denied. The readers of a
-  command variable, a git command setting and an interpreter's inline or piped program take the scan they serve
-  (`rereaders::Judge`), so `GIT_PAGER='claude --agent gsd-debugger' git -p log`, `git -c alias.x='!claude --agent
-  gsd-debugger' x` and `python3 -c "import os; os.system('claude --agent gsd-debugger')"` are denied too. Upstream's
-  spawn check reads none of those (#6147, the v1.24.0 header of `gsd-secret-read-guard.js`), so it allows them.
+- `[debugger-reads-rereaders]` The secret guard finds the debugger spawn in the walk that finds the secret read
+  (`secrets/scan.rs`, `scan::walk`): each script is tokenized once and each command resolved once, and every command
+  another one runs is walked for both, so the two cannot read a command differently. The debugger started by xargs's
+  sub-command, a `find -exec` action, `watch` or `watch -x` is denied (`secrets/rereaders.rs`), and so is one a shell
+  or `source` runs from its input (`secrets/feeds.rs`: a heredoc, a here-string, a pipe, a `<( )`), the words xargs
+  hands a shell as its script, a `${…}` default or a brace list of the command word or of a script, a `${…}` default
+  of claude's operands (`params`), a command variable, a git command setting and an interpreter's inline or piped
+  program: `echo 'claude --agent gsd-debugger' | bash`, `bash <<< 'claude --agent gsd-debugger'`, `claude --agent
+  ${x:-gsd-debugger}`, `printf 'claude --agent gsd-debugger' | xargs -I{} sh -c {}`, `{claude,--agent,gsd-debugger}`,
+  `GIT_PAGER='claude --agent gsd-debugger' git -p log`, `git -c alias.x='!claude --agent gsd-debugger' x` and `python3
+  -c "import os; os.system('claude --agent gsd-debugger')"`. Upstream's spawn check reads none of those (#6147, the
+  v1.24.0 header of `gsd-secret-read-guard.js`), so it allows them. A command another program starts runs on its
+  launcher's input, for the read too: `find . -exec sh \; <<'EOF'` (or `watch -x sh <<<`) with `cat .env` in what is fed
+  is a read, which upstream's `scanLaunchedCommand` hands no heredoc or here-string and allows; no recorded call flips
+  (`secrets/tests/spawns.rs`, `the_read_and_the_launch_are_found_in_the_same_places`).
 - `[guard-always-fail-closed]` The secret guard denies on its own error: it declares `on_failure: deny` and no `when`,
   so a trap, a timeout or an unreadable event denies the call and no setting turns the guard off or open
   (`core/tests/hooks.rs`, `ops/tests/operations/hooks.rs`). Upstream's `ON_CRASH` policy allows on a crash unless

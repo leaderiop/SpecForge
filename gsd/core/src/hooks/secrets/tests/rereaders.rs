@@ -265,10 +265,11 @@ fn a_chain_of_launchers_is_read_in_linear_work() {
         let words = command.split_whitespace().count();
         command::RESOLVED_WORDS.with(|n| n.set(0));
         assert_eq!(said(&command), "read .env", "{launcher}");
-        // the secret scan and the spawn scan: the segment, then at most three started commands each
+        // one walk finds the read and the launch: the segment, at most three started commands, and the sub-command
+        // xargs reads its input for
         let resolved = command::RESOLVED_WORDS.with(std::cell::Cell::get);
         assert!(
-            resolved <= 8 * words,
+            resolved <= 5 * words,
             "{launcher}: {resolved} words resolved of {words}"
         );
     }

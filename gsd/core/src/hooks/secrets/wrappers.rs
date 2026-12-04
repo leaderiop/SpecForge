@@ -1,8 +1,8 @@
 //! Ported from gsd-core v1.24.0 hooks/gsd-secret-read-guard.js (`WRAPPERS`), MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
 //!
 //! The commands that run the command after their own options, each with its option grammar (`command::resolve` steps
-//! over them; the secret scan and the debugger-spawn check both resolve through it). Upstream lists sudo, doas, env,
-//! nice, nohup, command, time, timeout, stdbuf, setsid, busybox, chroot, flock and exec. The rest are swept from
+//! over them, for the walk that finds the secret read and the debugger launch). Upstream lists sudo, doas, env, nice,
+//! nohup, command, time, timeout, stdbuf, setsid, busybox, chroot, flock and exec. The rest are swept from
 //! coreutils, util-linux, the BSD and macOS base systems and common tools (their manuals): a wrapper the table does not
 //! list hid the command it runs (`script -q /dev/null sh -c 'cat .env'`, `caffeinate`, `sandbox-exec`, `arch`,
 //! `xcrun` and `lockf` printed a fake `.env` on macOS). The ones whose command is a shell script, not words (`script`,

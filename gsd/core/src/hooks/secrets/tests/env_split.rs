@@ -142,9 +142,9 @@ fn a_reserved_word_before_env_split_string_hides_nothing() {
     assert!(misses.is_empty(), "{}", misses.join("\n"));
 }
 
-/// `property: env -S words read as if written out, or as the string skipped`: under each `env -S` reading the secret
-/// scan and then the spawn check run, so a launch the unsplit reading sees is the denial before a read only a
-/// splitting reading finds, as upstream ranks them.
+/// `property: env -S words read as if written out, or as the string skipped`: each `env -S` reading is walked for the
+/// read and the launch, so a launch the unsplit reading sees is the denial before a read only a splitting reading
+/// finds, as upstream ranks them.
 #[test]
 fn a_launch_the_unsplit_reading_sees_outranks_a_split_read() {
     let tab = |a: &str, b: &str| format!("{a}\t{b}");

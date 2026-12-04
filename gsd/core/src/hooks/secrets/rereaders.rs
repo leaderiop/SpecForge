@@ -1,9 +1,9 @@
 //! Ported from gsd-core v1.24.0 hooks/gsd-secret-read-guard.js (the rescans of `findSecretRead` and `findDebuggerCliSpawn`), MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
 //!
 //! What a command runs besides reading its own operands: the script an `eval` or a shell's `-c` reads, a shell's
-//! input, and the command another program starts. The secret scan and the debugger-spawn scan both take a command's
-//! reruns from here, so every re-reader reaches both. Upstream's spawn check reads no xargs, find or watch
-//! sub-command (#6147); ours does (`[debugger-reads-rereaders]`).
+//! input, and the command another program starts. The walk that finds the secret read and the debugger launch
+//! (`scan::walk`) takes a command's reruns from here, so every re-reader reaches both. Upstream's spawn check reads no
+//! xargs, find or watch sub-command (#6147); ours does (`[debugger-reads-rereaders]`).
 //!
 //! gsd-core v1.24.0 #6114 (`scanFindActions`, `scanLaunchedCommand`, `scanWatch`, xargs's sub-command through the
 //! wrapper table, ash, fish, csh and tcsh) and #6433 (watch's `-q`/`--equexit` value).
@@ -22,17 +22,6 @@ use super::written;
 /// nested (gsd-core v1.24.0 #6136, `readEachWay`), and denied unless a read or a spawn found elsewhere in it is the
 /// denial.
 pub(super) const MAX_NESTING_DEPTH: usize = 3;
-
-/// What a reader that finds a script or a file name in a command asks of it: the secret scan's read (`scan::SECRET`)
-/// or the debugger-spawn check's launch (`debugger::SPAWN`), so a variable, a git setting or a program reaches both
-/// scans through one reader.
-#[derive(Clone, Copy)]
-pub(super) struct Judge {
-    /// The read or the launch in a script `depth` scripts deep.
-    pub script: fn(&str, usize) -> Option<String>,
-    /// The read of a file a value names; a file starts no debugger.
-    pub file: fn(&str) -> Option<String>,
-}
 
 /// What of a command a scan could not read: past a limit, the scripts or started commands nested in it, or its
 /// `env -S` strings; a `$'…'` word with no value to check, one that never closes or does not decode (gsd-core

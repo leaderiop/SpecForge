@@ -5,7 +5,7 @@
 //! in it is the denial; an empty body past the limit holds nothing to read. Upstream names the denial
 //! `nesting-too-deep`, ours `command-too-nested` (`[nesting-code]`).
 
-use super::super::{debugger, rereaders};
+use super::super::{rereaders, scan};
 use super::v1_24::bash;
 use super::*;
 
@@ -155,8 +155,8 @@ fn a_script_nested_past_three_levels_is_denied() {
         })
         .collect();
     assert!(misses.is_empty(), "{}", misses.join("\n"));
-    // the spawn scan runs outside the secret scan and holds what it cannot read on its own
+    // the walk that looks for the launch holds what it cannot read past the limit
     let deep = layers(bash_c, "claude --agent gsd-debugger -p x", 4);
-    let (spawn, why) = rereaders::held(|| debugger::find_debugger_spawn(&deep, 0));
-    assert_eq!((spawn, why), (None, Some(rereaders::Unread::Scripts)));
+    let (found, why) = rereaders::held(|| scan::walk(&deep, 0, true));
+    assert_eq!((found.spawn, why), (None, Some(rereaders::Unread::Scripts)));
 }

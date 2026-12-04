@@ -184,3 +184,25 @@ fn an_orphan_heredoc_in_a_body_or_before_a_spawn_hides_nothing() {
     ));
     holds(all);
 }
+
+/// The `${…}` reader's second walk (`readAsBefore`) runs where the line holds a `${` once its continuations are joined:
+/// the check reads the line in place and answers as joining it first would, over every string of `$`, `{`, `\`, a
+/// newline and a letter up to six characters long.
+#[test]
+fn a_parameter_opener_is_found_across_continuations_without_a_copy() {
+    let alphabet = ['$', '{', '\\', '\n', 'a'];
+    let mut strings = vec![String::new()];
+    let mut checked = 0;
+    for _ in 0..6 {
+        strings = strings
+            .iter()
+            .flat_map(|s| alphabet.iter().map(move |c| format!("{s}{c}")))
+            .collect();
+        for s in &strings {
+            let joined = s.replace("\\\n", "").contains("${");
+            assert_eq!(super::super::readings::opens_parameter(s), joined, "{s:?}");
+            checked += 1;
+        }
+    }
+    assert_eq!(checked, 5 + 25 + 125 + 625 + 3125 + 15625);
+}

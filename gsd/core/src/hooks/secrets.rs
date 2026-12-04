@@ -3,7 +3,8 @@
 //! `secret_read_guard` (D-r44-8): a Read, a Grep or a shell command that reads `.env`, `.env.<suffix>` or `.secrets`
 //! is refused, the templates (`.env.example`, `.sample`, `.template`, `.dist`) excepted. The shell command is read
 //! from the tool's own `command` (upstream's tokenizer, ported), because the host's words lose where one command
-//! ends and the next begins. Starting `gsd-debugger` as a CLI process is refused too.
+//! ends and the next begins. Starting `gsd-debugger` as a CLI process is refused too: one walk of the line, under each
+//! of its readings (`readings`), finds the read and the launch (`scan::walk`).
 //!
 //! gsd-core modules this file ports: secrets.cjs. With #5627 (wrapper options, linear walk), #5046 (bundled short
 //! flags) and #5513 (heredoc readings), and gsd-core v1.24.0's #5852 (sudo and doas values),
@@ -30,6 +31,7 @@ mod param_reader;
 mod params;
 mod printf;
 mod programs;
+mod readings;
 mod rereaders;
 mod runners;
 mod scan;
@@ -206,28 +208,11 @@ pub(super) fn secret_read_guard(f: &Facts) -> HookOutput {
             if command.len() > MAX_COMMAND_LENGTH {
                 return deny("command-too-large", tool, "");
             }
-            // each scan reads the line once per reading of an `env -S` string it holds (`env_split`)
-            // under each reading the secret scan, then the debugger-spawn check: the first read or launch any reading
-            // finds is the denial, as upstream's `scanBashReadings` ranks them (#5514)
+            // the line is walked once per reading of an `env -S` string it holds (`env_split`), each walk finding the
+            // secret read and the debugger launch (`readings`): the first read or launch any reading finds is the
+            // denial, as upstream's `scanBashReadings` ranks them (#5514)
             let ((found, stop), deep) = rereaders::held(|| {
-                shell::judged(|| {
-                    env_split::each_reading(|| {
-                        scan::find_secret_read(&command, 0)
-                            .or_else(|| scan::find_secret_read_under_other_readings(&command))
-                            .map(|hit| ("secret-read", hit))
-                            // a stopped scan is denied as such, and a `$'…'` word with no value is the secret scan's
-                            // block: the spawn check, which counts no tokens, does not run after either
-                            .or_else(|| {
-                                if shell::stopped() || rereaders::holds_unreadable_span() {
-                                    return None;
-                                }
-                                shell::untallied(|| {
-                                    debugger::find_debugger_spawn_either_way(&command)
-                                })
-                                .map(|spawn| ("debugger-cli-spawn", spawn))
-                            })
-                    })
-                })
+                shell::judged(|| env_split::each_reading(|| readings::read_or_spawn(&command)))
             });
             // Judged before the read: a stopped scan did not read the rest, so no hit is no evidence.
             match stop {

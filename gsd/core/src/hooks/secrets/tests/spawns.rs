@@ -1,14 +1,14 @@
 //! Ported from gsd-core v1.24.0 tests/gsd-secret-read-guard.test.cjs, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
 //!
-//! The debugger-spawn check reads what the secret scan reads, through the same readers (`[debugger-reads-rereaders]`):
-//! a pager, editor or other command variable (`startup`), a git command setting however it is set (`git_config`), a
-//! sed or awk program's commands (`programs`) and an interpreter's inline or piped program (`inline`). Upstream's
-//! `findDebuggerCliSpawn` reads none of them.
+//! The debugger launch is found in the walk that finds the secret read, through the same readers
+//! (`[debugger-reads-rereaders]`): a pager, editor or other command variable (`startup`), a git command setting however
+//! it is set (`git_config`), a sed or awk program's commands (`programs`) and an interpreter's inline or piped program
+//! (`inline`). Upstream's `findDebuggerCliSpawn` reads none of them.
 
 use super::v1_24::bash;
 use super::*;
 
-/// What the guard says of `command`: `spawn`, `allow`, or the reason of another denial.
+/// What the guard says of `command`: `spawn`, `read .env`, `allow`, or the reason of another denial.
 fn said(command: &str) -> String {
     let answer = bash(command);
     let reason = answer.reason.unwrap_or_default();
@@ -16,9 +16,58 @@ fn said(command: &str) -> String {
         "allow".into()
     } else if reason.contains("'--agent gsd-debugger'") {
         "spawn".into()
+    } else if reason.contains("would read '.env'") {
+        "read .env".into()
     } else {
         reason
     }
+}
+
+/// One walk finds the read and the launch, so a command that runs `cat .env` in some place also runs `claude --agent
+/// gsd-debugger` there: a started command on its launcher's input (`find -exec`, `watch -x`), xargs's input as a
+/// shell's script, the command word's brace list, a `${…}` default of a script, a sourced or piped script.
+#[test]
+fn the_read_and_the_launch_are_found_in_the_same_places() {
+    let places = [
+        "sh -c '@'",
+        "eval '@'",
+        "printf '@' | sh",
+        "sh <<'EOF'\n@\nEOF",
+        "source <(printf '@')",
+        "find . -exec sh -c '@' \\;",
+        "find . -maxdepth 0 -exec sh \\; <<'EOF'\n@\nEOF",
+        "find . -maxdepth 0 -exec sh \\; <<<'@'",
+        "watch -x sh <<<'@'",
+        "printf '@' | xargs -I{} sh -c {}",
+        "echo '@' | xargs -0 sh -c",
+        "sh -c \"${x:-@}\"",
+        "GIT_PAGER='@' git -p log",
+        "git -c core.pager='@' -p log",
+        "python3 -c \"import os; os.system('@')\"",
+        "{#}",
+        "sh -c '{#}'",
+    ];
+    let mut differ = Vec::new();
+    for place in places {
+        for (words, want) in [
+            ("cat .env", "read .env"),
+            ("claude --agent gsd-debugger", "spawn"),
+        ] {
+            let command = place
+                .replace('@', words)
+                .replace('#', &words.replace(' ', ","));
+            let got = said(&command);
+            if got != want {
+                differ.push(format!("{command:?}: {got}, want {want}"));
+            }
+        }
+    }
+    assert!(
+        differ.is_empty(),
+        "{} of {}: {differ:#?}",
+        differ.len(),
+        2 * places.len()
+    );
 }
 
 #[test]

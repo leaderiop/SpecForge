@@ -20,7 +20,7 @@ use super::names::{last_segment, names_secret_operand};
 use super::params;
 use super::printf;
 use super::rereaders::xargs_args;
-use super::scan::{Segments, find_secret_read, operand_names_secret, operand_secret};
+use super::scan::{Found, Segments, operand_names_secret, operand_secret};
 use super::shell::{Kind, Token, tokenize};
 use super::written;
 
@@ -103,7 +103,7 @@ pub(super) fn input_texts(input: Input, s: usize, segs: &Segments) -> Vec<String
 
 /// The scripts a shell given no `-c` runs, by its operands: the script file (a `<( )` rebuilt), else its input. `-s`
 /// keeps the input as the script, and the operands after it are its positional parameters (gsd-core v1.24.0 #6182).
-/// The secret scan and the spawn check both read a shell's input from here.
+/// The walk reads a shell's input from here, for the secret read and the debugger launch alike.
 pub(super) fn shell_input_texts(
     operands: &[&Token],
     input: Input,
@@ -335,16 +335,17 @@ fn xargs_words(text: &str, delimiter: Option<&str>) -> Vec<String> {
 }
 
 /// `… | xargs [-I STR] SHELL -c [SCRIPT]`: each word xargs reads, as it hands it on, is the script (no script, or
-/// the script is the replace string), or takes the replace string's place in it.
+/// the script is the replace string), or takes the replace string's place in it. Whether one reads.
 fn xargs_shell_scripts(
     shell_operands: &[&Token],
     replace: Option<&str>,
     words: &[String],
     depth: usize,
-) -> Option<String> {
+    found: &mut Found,
+) -> bool {
     let scripts = shell_scripts(shell_operands);
     if scripts.is_empty() && !shell_args(shell_operands).command {
-        return None;
+        return false;
     }
     // a `-c` with no script after it runs each word xargs hands on
     let scripts: Vec<Option<&str>> = if scripts.is_empty() {
@@ -352,56 +353,62 @@ fn xargs_shell_scripts(
     } else {
         scripts.iter().map(|s| Some(s.as_str())).collect()
     };
-    words.iter().find_map(|w| {
+    for w in words {
         let word = xargs_unquoted(w);
-        scripts.iter().find_map(|&script| {
+        for &script in &scripts {
             let text = match (script, replace) {
                 (None, _) => word.clone(),
                 (Some(s), Some(r)) if s == r => word.clone(),
                 (Some(s), Some(r)) if !r.is_empty() && s.contains(r) => s.replace(r, &word),
-                _ => return None,
+                _ => continue,
             };
-            find_secret_read(&text, depth + 1)
-        })
-    })
+            if found.script(&text, depth + 1) {
+                return true;
+            }
+        }
+    }
+    false
 }
 
 /// The names xargs reads on stdin, judged as its sub-command's operands: the words of a here-string or heredoc fed
 /// to it, else of the command piped into it (`find … | xargs cat`); a shell sub-command runs each word, or its
 /// script with the word in place of the replace string (#6114, #6433). Read only where stdin holds the names: `-a
 /// FILE` replaces it, and a sub-command that reads nothing as written (`xargs ls`, not `xargs sudo ls`) reads none.
+/// Whether one is read.
 pub(super) fn xargs_input(
     operands: &[&Token],
     input: Input,
     s: usize,
     segs: &Segments,
     depth: usize,
-) -> Option<String> {
+    found: &mut Found,
+) -> bool {
     let args = xargs_args(operands);
-    let sub = args.sub?;
+    let Some(sub) = args.sub else {
+        return false;
+    };
     if args.arg_file
         || NON_READING.contains(&last_segment(&operands[sub].text).to_lowercase().as_str())
     {
-        return None;
+        return false;
     }
     let mut split = Vec::new();
     let started = resolve(&operands[sub..], &mut split);
     let shell = started
         .as_ref()
         .filter(|c| listed(&SHELL_INTERPRETERS, &c.base));
-    let replace = args.replace;
-    let judge = |words: &[String]| {
-        shell
-            .and_then(|sh| xargs_shell_scripts(&sh.operands, replace.as_deref(), words, depth))
-            .or_else(|| {
-                // the denial names the word xargs reads as written, as upstream's does (#6132)
+    let replace = args.replace.as_deref();
+    let judge = |words: &[String], found: &mut Found| {
+        shell.is_some_and(|sh| xargs_shell_scripts(&sh.operands, replace, words, depth, found))
+            // the denial names the word xargs reads as written, as upstream's does (#6132)
+            || found.read(
                 words
                     .iter()
                     .find(|w| {
                         operand_secret(w).is_some() || operand_names_secret(&xargs_unquoted(w))
                     })
-                    .cloned()
-            })
+                    .cloned(),
+            )
     };
     let words = |text: &str| xargs_words(text, args.delimiter.as_deref());
     let fed: Vec<String> = input
@@ -411,26 +418,32 @@ pub(super) fn xargs_input(
         .chain(input.heredocs.iter().map(|h| h.text.as_str()))
         .flat_map(words)
         .collect();
-    if let Some(hit) = judge(&fed) {
-        return Some(hit);
+    if judge(&fed, found) {
+        return true;
     }
     let (op, prev) = segs.preceding(s);
     if !matches!(op, Some("|" | "|&")) {
-        return None;
+        return false;
     }
     // what is piped in, when it is knowable, else the names the command before the pipe is given (`find … | xargs`)
     if let Some(texts) = piped_text(s, segs) {
-        return texts.iter().find_map(|t| judge(&words(t)));
+        return texts.iter().any(|t| judge(&words(t), found));
     }
-    let piped_words = segs.words_of(prev?);
+    let Some(prev) = prev else {
+        return false;
+    };
+    let piped_words = segs.words_of(prev);
     let mut piped_split = Vec::new();
-    let piped = resolve(&piped_words, &mut piped_split)?;
+    let Some(piped) = resolve(&piped_words, &mut piped_split) else {
+        return false;
+    };
     judge(
         &piped
             .operands
             .iter()
             .map(|w| w.text.to_string())
             .collect::<Vec<_>>(),
+        found,
     )
 }
 
