@@ -407,15 +407,15 @@ fn a_brace_list_in_an_operand_is_expanded_before_the_read() {
     holds(&cases);
 }
 
-/// Braced words at the input cap are read in bounded time: one word of six groups (64 copies of nearly 1 MiB), 4,000
+/// Braced words at the input cap are read in linear work: one word of six groups (64 copies of nearly 1 MiB), 4,000
 /// operands of six groups each, and 250 one-alternative groups before nearly 1 MiB, where each group had copied the
-/// whole word once per alternative (6 s, or the trap, through the CLI).
+/// whole word once per alternative (6 s, or the trap, through the CLI). The bound is on the bytes the expanders read
+/// and write (`names::EXPANSION_STEPS`), not on time: the wall clock flaked under the parallel gate.
 #[test]
-fn braced_words_at_the_input_cap_are_read_in_bounded_time() {
-    let started = std::time::Instant::now();
+fn braced_words_at_the_input_cap_are_read_in_linear_work() {
     let six = "{a,b}{c,d}{e,f}{g,h}{i,j}{k,l}";
     let deep = format!("read {}/.env", "a".repeat(250));
-    holds(&[
+    in_linear_work(&[
         (
             format!("cat {six}{}", "x".repeat(MAX_COMMAND_LENGTH - 40)),
             "braces-too-complex",
@@ -440,22 +440,37 @@ fn braced_words_at_the_input_cap_are_read_in_bounded_time() {
             deep.as_str(),
         ),
     ]);
-    assert!(
-        started.elapsed() < std::time::Duration::from_secs(10),
-        "{:?}",
-        started.elapsed()
-    );
+}
+
+/// The bytes the brace expanders read and write for each command a guard judges at most `WORK_PER_BYTE` times its
+/// length, and plus the scan's expansion budget: linear, whatever the command holds. A command is scanned under a few
+/// readings and by both scans, each expanding its words again.
+const WORK_PER_BYTE: usize = 8;
+
+/// `holds`, with each command's expansion work bounded by its length (`names::EXPANSION_STEPS`), not by time.
+fn in_linear_work(rows: &[(String, &str)]) {
+    holds(rows);
+    for (command, _) in rows {
+        names::EXPANSION_STEPS.with(|s| s.set(0));
+        let _ = said(command);
+        let steps = names::EXPANSION_STEPS.with(std::cell::Cell::get);
+        let shown: String = command.chars().take(60).collect();
+        assert!(
+            steps <= WORK_PER_BYTE * command.len() + names::MAX_EXPANDED_BYTES,
+            "{shown:?} ({} bytes) took {steps} expansion steps",
+            command.len()
+        );
+    }
 }
 
 /// A word of letter ranges is read in one pass, however many it holds: 4,000 `{a..a}`, and the 1 MiB command of them,
 /// are past the 256 ranges the expander reads and denied as too complex in bounded time, where each range was one
 /// level of recursion that copied the word (quadratic) and about 4,000 overflowed the stack. Under the cap each range
-/// still expands.
+/// still expands. The bound is on the expanders' work (`names::EXPANSION_STEPS`), not on time.
 #[test]
 fn a_word_of_many_letter_ranges_is_read_in_one_pass() {
     let ranges = |n: usize| format!("claude --agent x{} -p x", "{a..a}".repeat(n));
-    let started = std::time::Instant::now();
-    holds(&[
+    in_linear_work(&[
         (ranges(4_000), "braces-too-complex"),
         (ranges((MAX_COMMAND_LENGTH - 30) / 6), "braces-too-complex"),
         (ranges(256), "allow"),
@@ -464,9 +479,4 @@ fn a_word_of_many_letter_ranges_is_read_in_one_pass() {
             "spawn",
         ),
     ]);
-    assert!(
-        started.elapsed() < std::time::Duration::from_secs(10),
-        "{:?}",
-        started.elapsed()
-    );
 }

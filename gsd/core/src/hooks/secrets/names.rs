@@ -115,14 +115,33 @@ pub(super) fn set_expanded(n: Option<usize>) -> Option<usize> {
     EXPANDED.replace(n)
 }
 
-/// Charges `n` bytes to the scan's expansion budget; false once it is spent.
+#[cfg(test)]
+thread_local! {
+    /// The bytes the brace expanders have read and written on this thread: a test bounds their work by it.
+    pub(super) static EXPANSION_STEPS: Cell<usize> = const { Cell::new(0) };
+}
+
+/// Counts `n` bytes of the expanders' work, for that test.
+#[cfg(test)]
+fn step(n: usize) {
+    EXPANSION_STEPS.with(|s| s.set(s.get() + n));
+}
+#[cfg(not(test))]
+fn step(_: usize) {}
+
+/// Charges `n` bytes to the scan's expansion budget; false once it is spent, and the bytes are not written.
 fn charge(n: usize) -> bool {
     let Some(before) = EXPANDED.get() else {
+        step(n);
         return true;
     };
     let spent = before.saturating_add(n);
     EXPANDED.set(Some(spent));
-    spent <= MAX_EXPANDED_BYTES
+    let within = spent <= MAX_EXPANDED_BYTES;
+    if within {
+        step(n);
+    }
+    within
 }
 
 /// A brace word read once: literal text, or a `{…}` group's alternatives, each read the same way.
@@ -142,6 +161,7 @@ pub(super) fn expand_braces(glob: &str) -> Option<Vec<String>> {
     }
     let mut close = HashMap::new();
     let mut open = Vec::new();
+    step(glob.len());
     for (i, c) in glob.bytes().enumerate() {
         match c {
             b'{' => open.push(i),
@@ -164,9 +184,11 @@ fn parts<'a>(s: &'a str, close: &HashMap<usize, usize>, mut i: usize, end: usize
         let Some(&shut) = close.get(&open).filter(|&&c| c < end) else {
             break;
         };
+        step(open - i);
         out.push(Part::Text(&s[i..open]));
         let (mut alts, mut start, mut k) = (Vec::new(), open + 1, open + 1);
         while k < shut {
+            step(1);
             match b[k] {
                 // a nested group's commas are its own
                 b'{' => k = close.get(&k).copied().unwrap_or(k),
@@ -182,6 +204,7 @@ fn parts<'a>(s: &'a str, close: &HashMap<usize, usize>, mut i: usize, end: usize
         out.push(Part::Group(alts));
         i = shut + 1;
     }
+    step(end - i);
     out.push(Part::Text(&s[i..end]));
     out
 }
@@ -241,6 +264,7 @@ pub(super) fn expand_operand_word(text: &str) -> Option<Vec<String>> {
             let mut words = vec![String::new()];
             let mut rest = word.as_str();
             while let Some((start, end, from, to)) = letter_range(rest) {
+                step(end);
                 changed = true;
                 ranges += 1;
                 let letters = from.min(to)..=from.max(to);
@@ -264,6 +288,7 @@ pub(super) fn expand_operand_word(text: &str) -> Option<Vec<String>> {
                 }
                 rest = &rest[end..];
             }
+            step(rest.len());
             next.extend(words.into_iter().map(|w| w + rest));
         }
         layer = next;
