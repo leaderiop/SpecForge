@@ -21,6 +21,17 @@ use super::shell::Token;
 /// denial.
 pub(super) const MAX_NESTING_DEPTH: usize = 3;
 
+/// What a reader that finds a script or a file name in a command asks of it: the secret scan's read (`scan::SECRET`)
+/// or the debugger-spawn check's launch (`debugger::SPAWN`), so a variable, a git setting or a program reaches both
+/// scans through one reader.
+#[derive(Clone, Copy)]
+pub(super) struct Judge {
+    /// The read or the launch in a script `depth` scripts deep.
+    pub script: fn(&str, usize) -> Option<String>,
+    /// The read of a file a value names; a file starts no debugger.
+    pub file: fn(&str) -> Option<String>,
+}
+
 /// What of a command a scan could not read: past a limit, the scripts or started commands nested in it, or its
 /// `env -S` strings; a `$'…'` word with no value to check, one that never closes or does not decode (gsd-core
 /// v1.24.0 #5255, `ansi-c-unterminated` and `ansi-c-undecodable`); a `claude` operand whose brace list expands past

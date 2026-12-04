@@ -11,7 +11,7 @@
 
 use super::command::assignment;
 use super::git_config;
-use super::scan::{find_secret_read, operand_secret};
+use super::rereaders::Judge;
 use super::shell::Token;
 
 /// The variables whose value names a file the shell, readline or git reads: bash's startup file for a shell that is
@@ -55,27 +55,27 @@ const COMMAND_VARIABLES: [&str; 16] = [
 /// The secret file a word reads by setting one of those variables, wherever it stands (before a command, as env's
 /// operand, after `export` or `declare -x`, alone): the word itself for a file, the read in the script a prompt or an
 /// exported function (`BASH_FUNC_name%%=() { … }`, which bash imports from its environment) runs.
-pub(super) fn assigned_read(word: &Token, depth: usize) -> Option<String> {
+pub(super) fn assigned_read(word: &Token, depth: usize, judge: Judge) -> Option<String> {
     let text = word.text.as_str();
     if let Some(body) = text
         .strip_prefix("BASH_FUNC_")
         .and_then(|rest| rest.split_once("%%=").map(|(_, body)| body))
     {
-        return find_secret_read(
+        return (judge.script)(
             body.trim_start().strip_prefix("()").unwrap_or(body),
             depth + 1,
         );
     }
     let (name, value) = assignment(text)?;
     if FILE_VARIABLES.contains(&name) {
-        return operand_secret(value).map(|_| text.to_string());
+        return (judge.file)(value).map(|_| text.to_string());
     }
     if SCRIPT_VARIABLES.contains(&name) {
-        return find_secret_read(value, depth + 1);
+        return (judge.script)(value, depth + 1);
     }
     if COMMAND_VARIABLES.contains(&name) {
         let command = value.trim_start_matches(['|', '-']);
-        return find_secret_read(command, depth + 1);
+        return (judge.script)(command, depth + 1);
     }
-    git_config::variable_read(name, value, depth)
+    git_config::variable_read(name, value, depth, judge)
 }

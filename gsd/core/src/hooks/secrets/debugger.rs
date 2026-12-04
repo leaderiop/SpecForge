@@ -4,7 +4,9 @@
 //! What a command runs again comes from `rereaders`, as for the secret scan, so a debugger an `eval`, a shell's
 //! `-c`, `watch`, xargs's sub-command or a find action starts is a spawn (`[debugger-reads-rereaders]`), and so is one a
 //! shell or `source` reads from its input (a heredoc, a here-string, a pipe, a process substitution: `feeds`) or one
-//! a `${…}` default of the command word or of a claude operand names (`params`), as the secret scan reads them.
+//! a `${…}` default of the command word or of a claude operand names (`params`), as the secret scan reads them. The
+//! readers of a command variable (`startup`), a git command setting (`git_config`) and an interpreter's program
+//! (`inline::named_spawn`) are the secret scan's, given this check as their judge (`SPAWN`).
 //!
 //! gsd-core v1.24.0 #6439 (`expandOperandWord`, in `names`, and `debuggerAgentInOperands`): bash expands `{a,b}` and `{a..z}` before
 //! `claude` reads its argv, so every operand is expanded into the words bash would produce before the `--agent` scan:
@@ -17,13 +19,28 @@ use std::cell::RefCell;
 
 use super::ansi_c;
 use super::command::{Command, resolve};
-use super::feeds::{Input, command_words, fed_strings, shell_input_texts, sourced_texts};
+use super::feeds::{
+    Input, command_words, fed_strings, input_texts, shell_input_texts, sourced_texts,
+};
+use super::git::scan_git_config;
 use super::heredoc;
+use super::inline;
 use super::names::expand_operand_word;
 use super::params;
-use super::rereaders::{Rerun, Unread, hold, reruns, too_deep};
+use super::rereaders::{Judge, Rerun, Unread, hold, reruns, too_deep};
 use super::scan::Segments;
 use super::shell::{Kind, Reading, Token, reading, tokenize, with_reading};
+use super::startup;
+
+/// The spawn check as a reader's judge (`startup`, `git_config`): the launch in a script; a file starts none.
+pub(super) const SPAWN: Judge = Judge {
+    script: find_debugger_spawn,
+    file: no_file,
+};
+
+fn no_file(_: &str) -> Option<String> {
+    None
+}
 
 /// What segment `s` of a line feeds its command: its input, and the line's segments, for the text piped into it.
 #[derive(Clone, Copy)]
@@ -33,7 +50,7 @@ struct Fed<'a> {
     segs: &'a Segments<'a>,
 }
 
-fn is_debugger(value: &str) -> bool {
+pub(super) fn is_debugger(value: &str) -> bool {
     value.rsplit(':').next() == Some("gsd-debugger")
 }
 
@@ -90,6 +107,13 @@ fn spawn_in(command: &str, depth: usize) -> Option<String> {
             segs: &segs,
         };
         let words = command_words(seg_tokens);
+        // a variable a shell, git or another program runs, wherever it is set, as the secret scan reads it
+        if let Some(hit) = words
+            .iter()
+            .find_map(|w| startup::assigned_read(w, depth, SPAWN))
+        {
+            return Some(hit);
+        }
         let mut split = Vec::new();
         let Some(cmd) = resolve(&words, &mut split) else {
             continue;
@@ -147,6 +171,22 @@ fn spawn_of(cmd: &Command, at: Fed, depth: usize, launches: usize) -> Option<Str
         if hit.is_some() {
             return hit;
         }
+    }
+    // git's command settings, and an interpreter's inline or piped program, as the secret scan reads them
+    if matches!(cmd.base.as_str(), "git" | "git.exe")
+        && let Some(hit) = scan_git_config(&cmd.operands, &cmd.assigns, depth, SPAWN)
+    {
+        return Some(hit);
+    }
+    if inline::is_interpreter(&cmd.base)
+        && let Some(hit) = cmd
+            .operands
+            .iter()
+            .map(|o| o.text.clone())
+            .chain(input_texts(at.input, at.s, at.segs))
+            .find_map(|text| inline::named_spawn(&text))
+    {
+        return Some(hit);
     }
     if cmd.base == "source" || cmd.base == "." {
         return cmd

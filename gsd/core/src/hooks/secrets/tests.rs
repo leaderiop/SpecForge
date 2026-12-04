@@ -26,6 +26,7 @@ mod readings;
 mod replays;
 mod rereaders;
 mod search;
+mod spawns;
 mod startup;
 mod v1_24;
 mod wrappers;

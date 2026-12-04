@@ -6,8 +6,7 @@
 //! secret is a read of it (`commit.template`, `include.path`). An `ext::` remote runs its command too. Upstream reads
 //! only `alias.x=!…` and `diff.external`. The keys are from git-config(1).
 
-use super::rereaders::{Unread, hold};
-use super::scan::{find_secret_read, operand_secret};
+use super::rereaders::{Judge, Unread, hold};
 use super::shell::Token;
 
 /// Whether git runs `key`'s value (lower case) as a shell command: a pager, an editor, ssh, a diff or merge driver, a
@@ -36,17 +35,17 @@ fn runs_value(key: &str) -> bool {
 
 /// The secret a setting `key` = `value` reads: the value as a command git runs (an alias given as `git <value>`, a
 /// credential helper as `git credential-<value>`), a value naming a secret file, or an `ext::` remote.
-pub(super) fn setting_read(key: &str, value: &str, depth: usize) -> Option<String> {
+pub(super) fn setting_read(key: &str, value: &str, depth: usize, judge: Judge) -> Option<String> {
     let key = key.to_ascii_lowercase();
-    if let Some(hit) = ext_read(value, depth).or_else(|| {
+    if let Some(hit) = ext_read(value, depth, judge).or_else(|| {
         key.strip_prefix("url.")
-            .and_then(|url| ext_read(url, depth))
+            .and_then(|url| ext_read(url, depth, judge))
     }) {
         return Some(hit);
     }
     // a setting git does not run may name a file it reads (`commit.template`, `include.path`)
     if !key.starts_with("alias.") && !runs_value(&key) {
-        return operand_secret(value);
+        return (judge.file)(value);
     }
     let script = if let Some(shell) = value.strip_prefix('!') {
         shell.to_string()
@@ -57,12 +56,12 @@ pub(super) fn setting_read(key: &str, value: &str, depth: usize) -> Option<Strin
     } else {
         value.to_string()
     };
-    find_secret_read(&script, depth + 1)
+    (judge.script)(&script, depth + 1)
 }
 
 /// The secret an `ext::` remote's command reads: its words split at unescaped blanks, `% ` a blank inside one and
 /// `%%` a `%` (git-remote-ext(1)), each passed to the shell reader quoted.
-pub(super) fn ext_read(url: &str, depth: usize) -> Option<String> {
+pub(super) fn ext_read(url: &str, depth: usize, judge: Judge) -> Option<String> {
     let command = url.strip_prefix("ext::")?;
     let mut words = vec![String::new()];
     let mut cs = command.chars();
@@ -86,12 +85,17 @@ pub(super) fn ext_read(url: &str, depth: usize) -> Option<String> {
         .filter(|w| !w.is_empty())
         .map(|w| format!("'{}'", w.replace('\'', r"'\''")))
         .collect();
-    find_secret_read(&line.join(" "), depth + 1)
+    (judge.script)(&line.join(" "), depth + 1)
 }
 
 /// The secret a `--config-env=KEY=VAR` setting reads, the value being `VAR` as the command's own assignments set it;
 /// a judged key whose variable is set elsewhere is held, as its command cannot be read.
-pub(super) fn config_env_read(setting: &str, assigns: &[&Token], depth: usize) -> Option<String> {
+pub(super) fn config_env_read(
+    setting: &str,
+    assigns: &[&Token],
+    depth: usize,
+    judge: Judge,
+) -> Option<String> {
     let (key, var) = setting.rsplit_once('=')?;
     let value = assigns.iter().rev().find_map(|a| {
         a.text
@@ -100,7 +104,7 @@ pub(super) fn config_env_read(setting: &str, assigns: &[&Token], depth: usize) -
             .map(|(_, value)| value)
     });
     match value {
-        Some(value) => setting_read(key, value, depth),
+        Some(value) => setting_read(key, value, depth, judge),
         None => {
             let key = key.to_ascii_lowercase();
             if runs_value(&key) || key.starts_with("alias.") {
@@ -113,11 +117,11 @@ pub(super) fn config_env_read(setting: &str, assigns: &[&Token], depth: usize) -
 
 /// The secret a variable that carries git settings reads: `GIT_CONFIG_PARAMETERS`, each `'key'='value'` (or the older
 /// `'key=value'`) in it, and `GIT_CONFIG_VALUE_n` as the value of any key.
-pub(super) fn variable_read(name: &str, value: &str, depth: usize) -> Option<String> {
+pub(super) fn variable_read(name: &str, value: &str, depth: usize, judge: Judge) -> Option<String> {
     if name.starts_with("GIT_CONFIG_VALUE_") {
-        return operand_secret(value)
-            .or_else(|| ext_read(value, depth))
-            .or_else(|| find_secret_read(value.strip_prefix('!').unwrap_or(value), depth + 1));
+        return (judge.file)(value)
+            .or_else(|| ext_read(value, depth, judge))
+            .or_else(|| (judge.script)(value.strip_prefix('!').unwrap_or(value), depth + 1));
     }
     if name != "GIT_CONFIG_PARAMETERS" {
         return None;
@@ -138,7 +142,7 @@ pub(super) fn variable_read(name: &str, value: &str, depth: usize) -> Option<Str
                 }
             }
         };
-        if let Some(hit) = setting_read(&key, &value, depth) {
+        if let Some(hit) = setting_read(&key, &value, depth, judge) {
             return Some(hit);
         }
     }

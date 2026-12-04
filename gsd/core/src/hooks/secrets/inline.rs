@@ -7,7 +7,8 @@
 //! names a secret is a read of it. A name the program builds as it runs (`'.' + 'env'`) is not seen, as upstream
 //! documents; a script file the interpreter runs is a file operand, judged as one.
 
-use super::names::names_secret_operand;
+use super::debugger::is_debugger;
+use super::names::{last_segment, names_secret_operand};
 
 /// Whether `base` is an interpreter whose program text may name a file: python, pypy, node, deno, bun, perl, ruby or
 /// php, with a version suffix (`python3.12`, `perl5.34`) or `.exe`.
@@ -38,6 +39,24 @@ pub(super) fn named_read(text: &str) -> Option<String> {
         .into_iter()
         .flat_map(|piece| decodings(&piece))
         .find(|name| names_secret_operand(name))
+}
+
+/// The debugger a program starts: a `claude` piece (any path to it), then an `--agent` piece and a debugger piece
+/// right after it, each as written or decoded (`os.system('claude --agent gsd-debugger')`, `subprocess.run(['claude',
+/// '--agent', 'gsd-debugger'])`, `--agent=gsd-debugger`, as `=` ends a piece).
+pub(super) fn named_spawn(text: &str) -> Option<String> {
+    let pieces: Vec<Vec<String>> = pieces(text).iter().map(|p| decodings(p)).collect();
+    let claude = pieces.iter().position(|d| {
+        d.iter()
+            .any(|p| matches!(last_segment(p), "claude" | "claude.exe"))
+    })?;
+    pieces[claude..].windows(2).find_map(|pair| {
+        pair[0]
+            .iter()
+            .any(|p| p == "--agent")
+            .then(|| pair[1].iter().find(|p| is_debugger(p)).cloned())
+            .flatten()
+    })
 }
 
 /// The characters that end a piece: blanks, quotes, brackets and the operators and separators of the languages. `/`,

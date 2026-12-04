@@ -7,7 +7,7 @@
 use super::git_config;
 use super::names::last_segment;
 use super::programs;
-use super::rereaders::xargs_args;
+use super::rereaders::{Judge, xargs_args};
 use super::shell::Token;
 
 const CONTAINER_RUNTIMES: [&str; 4] = ["docker", "docker-compose", "podman", "nerdctl"];
@@ -178,18 +178,19 @@ pub(super) fn scan_git_config(
     operands: &[&Token],
     assigns: &[&Token],
     depth: usize,
+    judge: Judge,
 ) -> Option<String> {
     let settings = walk_git_globals(operands).1.into_iter().find_map(|s| {
         if s.from_env {
-            return git_config::config_env_read(&s.text, assigns, depth);
+            return git_config::config_env_read(&s.text, assigns, depth, judge);
         }
         let (key, value) = s.text.split_once('=')?;
-        git_config::setting_read(key, value, depth)
+        git_config::setting_read(key, value, depth, judge)
     });
     settings.or_else(|| {
         operands
             .iter()
-            .find_map(|o| git_config::ext_read(&o.text, depth))
+            .find_map(|o| git_config::ext_read(&o.text, depth, judge))
     })
 }
 

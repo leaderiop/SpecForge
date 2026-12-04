@@ -267,8 +267,11 @@ Not verified:
   `watch` or `watch -x` is denied. It reads what a shell or `source` runs from its input through the secret scan's
   reader too (`secrets/feeds.rs`: a heredoc, a here-string, a pipe, a `<( )`), and the `${…}` defaults of the
   command word and of claude's operands (`params`), so `echo 'claude --agent gsd-debugger' | bash`,
-  `bash <<< 'claude --agent gsd-debugger'` and `claude --agent ${x:-gsd-debugger}` are denied. Upstream's spawn
-  check reads none of those (#6147, the v1.24.0 header of `gsd-secret-read-guard.js`), so it allows them.
+  `bash <<< 'claude --agent gsd-debugger'` and `claude --agent ${x:-gsd-debugger}` are denied. The readers of a
+  command variable, a git command setting and an interpreter's inline or piped program take the scan they serve
+  (`rereaders::Judge`), so `GIT_PAGER='claude --agent gsd-debugger' git -p log`, `git -c alias.x='!claude --agent
+  gsd-debugger' x` and `python3 -c "import os; os.system('claude --agent gsd-debugger')"` are denied too. Upstream's
+  spawn check reads none of those (#6147, the v1.24.0 header of `gsd-secret-read-guard.js`), so it allows them.
 - `[guard-always-fail-closed]` The secret guard denies on its own error: it declares `on_failure: deny` and no `when`,
   so a trap, a timeout or an unreadable event denies the call and no setting turns the guard off or open
   (`core/tests/hooks.rs`, `ops/tests/operations/hooks.rs`). Upstream's `ON_CRASH` policy allows on a crash unless

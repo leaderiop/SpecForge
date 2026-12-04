@@ -17,9 +17,15 @@ use super::inline;
 use super::names::{expand_operand_word, names_secret_operand};
 use super::params::{self, find_secret_read_with_defaults};
 use super::programs;
-use super::rereaders::{Rerun, Unread, hold, reruns, too_deep};
+use super::rereaders::{Judge, Rerun, Unread, hold, reruns, too_deep};
 use super::shell::{Kind, Reading, Token, reading, stopped, tokenize, with_reading};
 use super::startup;
+
+/// The secret scan as a reader's judge: a script's read, and a file a value names.
+pub(super) const SECRET: Judge = Judge {
+    script: find_secret_read,
+    file: operand_secret,
+};
 
 /// Whether an operand names a secret file: `@file`, `--opt=file`, and in a single-dash word (`-2if.env`) both the
 /// two-character strip and the value after the run of option characters (`-if.env`, `-nf=.env`; #5046). At most
@@ -209,7 +215,10 @@ fn scan_command(command: &str, depth: usize) -> Option<String> {
             }
         }
         // a word that sets a variable a shell or git reads as a file, or runs, wherever it stands (`startup`)
-        if let Some(hit) = words.iter().find_map(|w| startup::assigned_read(w, depth)) {
+        if let Some(hit) = words
+            .iter()
+            .find_map(|w| startup::assigned_read(w, depth, SECRET))
+        {
             return Some(hit);
         }
         let mut split = Vec::new();
@@ -219,7 +228,7 @@ fn scan_command(command: &str, depth: usize) -> Option<String> {
         if let Some(hit) = cmd
             .assigns
             .iter()
-            .find_map(|w| startup::assigned_read(w, depth))
+            .find_map(|w| startup::assigned_read(w, depth, SECRET))
         {
             return Some(hit);
         }
@@ -350,7 +359,7 @@ fn judge_command(
     }
     let hit = match base {
         "xargs" => feeds::xargs_input(operands, input, s, segs, depth),
-        "git" | "git.exe" => scan_git_config(operands, &cmd.assigns, depth),
+        "git" | "git.exe" => scan_git_config(operands, &cmd.assigns, depth, SECRET),
         _ => None,
     };
     if hit.is_some() {
