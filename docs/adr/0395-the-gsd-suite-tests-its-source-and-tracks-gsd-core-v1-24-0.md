@@ -132,7 +132,8 @@ costs the same one re-vendor (D22 of that ADR).
 
 A divergence is a bullet `- [tag]` under "Known divergences (named, not fixed)" in `gsd/parity/ACCEPTANCE.md`; an
 accounted skip names it as `diverges: [tag]`, and the accounting fails on a tag that section does not hold. Phase 21
-names eleven:
+names these, and its review fixes named `[operand-brace-expansion]`, `[program-operands]`, `[command-settings]`,
+`[same-line-scripts]`, `[on-disk-scripts]` and `[codex-config-dir-boundary]`, each in ACCEPTANCE with its test:
 
 - `[guard-always-fail-closed]` The secret guard denies on its own error and no setting turns it off or open, where
   upstream's `ON_CRASH` allows a crash unless an environment variable says deny (`core/tests/hooks.rs`,
@@ -161,7 +162,11 @@ names eleven:
   upstream's test pins allowed (the accounted skip in `secrets/tests.rs`).
 - `[scan-budget-tokens]` The scan budget counts tokens (`MAX_SCAN_TOKENS`, raised to 524,288 in phase 21) where
   upstream counts characters and separators, so its budget-unit cases have no counterpart; the reach upstream
-  documents is read (`secrets/tests/limits.rs`, `a_script_of_upstreams_documented_reach_is_scanned`).
+  documents is read (`secrets/tests/limits.rs`, `a_script_of_upstreams_documented_reach_is_scanned`). It is looser
+  than upstream in its verdict, and only where it read the whole command: past upstream's budget the guard allows a
+  command only when its scan stopped for no limit and held no part unread, and a scan whose readings need more than
+  the token budget stops as `command-too-complex` (`ff45681a1`; `secrets/tests/limits.rs`,
+  `a_command_allowed_past_upstreams_budget_is_read_to_its_last_word`, sweeps three scripts across the budget).
 
 The reason: a stricter answer than upstream's is kept only where a real shell reads the file, and every difference is
 written where the accounting can hold it to its tag.
