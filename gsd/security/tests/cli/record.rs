@@ -298,7 +298,7 @@ fn record_fence(p: &Project, evidence: &str) -> std::process::Output {
         .replace("{file}", evidence);
     let bin = tempfile::tempdir().expect("a bin dir");
     std::os::unix::fs::symlink(
-        std::env::var_os("SPECFORGE_BIN").expect("SPECFORGE_BIN"),
+        crate::harness::specforge_bin(),
         bin.path().join("specforge"),
     )
     .expect("a link");

@@ -54,9 +54,80 @@ fn source_build(bin: &Path, version: &str) -> Result<(), String> {
     }
 }
 
+/// The places under `root` that read `SPECFORGE_BIN` from the environment or name it as a string, `path:line`: the
+/// `.rs` files of each `tests/` directory but this one, which holds the one read.
+#[cfg(test)]
+fn direct_reads(root: &Path) -> Vec<String> {
+    fn walk(dir: &Path, files: &mut Vec<PathBuf>) {
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() && entry.file_name() != "target" {
+                walk(&path, files);
+            } else if path.extension().is_some_and(|e| e == "rs") {
+                files.push(path);
+            }
+        }
+    }
+    let mut files = Vec::new();
+    walk(root, &mut files);
+    files.sort();
+    let mut hits = Vec::new();
+    for file in files {
+        let rel = file.strip_prefix(root).unwrap_or(&file);
+        let in_tests = rel.components().any(|c| c.as_os_str() == "tests");
+        if !in_tests || rel.ends_with("tests/cli/harness_source.rs") {
+            continue;
+        }
+        let text = std::fs::read_to_string(&file).unwrap_or_default();
+        for (k, line) in text.lines().enumerate() {
+            let quoted = line.contains(concat!('"', "SPECFORGE_BIN", '"'));
+            let read = line.contains("env::var") && line.contains("SPECFORGE_BIN");
+            if quoted || read {
+                hits.push(format!("{}:{}", rel.display(), k + 1));
+            }
+        }
+    }
+    hits
+}
+
 #[cfg(test)]
 mod tests {
-    use super::source_build;
+    use super::{direct_reads, source_build};
+
+    /// Every gsd test reaches the binary through `specforge_bin`, so none runs a plain or stale build unchecked; a
+    /// planted read in a temp tree is found, the positive control.
+    #[test]
+    fn no_test_reads_the_binary_past_the_harness() {
+        let gsd = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        assert_eq!(direct_reads(&gsd), Vec::<String>::new());
+        let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"))
+            .join(format!("harness-reads-{}", env!("CARGO_PKG_NAME")));
+        let _ = std::fs::remove_dir_all(&dir);
+        for (file, text) in [
+            (
+                "x/tests/cli/a.rs",
+                "let b = std::env::var_os(\n    \"SPECFORGE_BIN\",\n);\n",
+            ),
+            (
+                "x/tests/b.rs",
+                "let b = std::env::var(BIN_SPECFORGE_BIN);\n",
+            ),
+            (
+                "x/tests/cli/harness_source.rs",
+                "required(\"SPECFORGE_BIN\")\n",
+            ),
+            ("x/src/c.rs", "std::env::var_os(\"SPECFORGE_BIN\")\n"),
+            ("x/tests/d.rs", "/// `SPECFORGE_BIN` is the binary\n"),
+        ] {
+            let path = dir.join(file);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, text).unwrap();
+        }
+        assert_eq!(direct_reads(&dir), ["x/tests/b.rs:1", "x/tests/cli/a.rs:2"]);
+    }
 
     #[test]
     fn a_plain_or_stale_binary_is_refused() {

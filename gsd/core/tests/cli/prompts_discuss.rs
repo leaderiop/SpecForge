@@ -239,7 +239,7 @@ fn the_discuss_prompts_read_the_phase_spec_from_the_graph() {
 #[test]
 fn check_spec_finds_the_phase_spec_in_the_graph() {
     let p = super::harness::project("discuss");
-    let bin = std::path::PathBuf::from(std::env::var_os("SPECFORGE_BIN").expect("SPECFORGE_BIN"));
+    let bin = crate::harness::specforge_bin();
     let path = format!(
         "{}:{}",
         bin.parent().expect("a directory").display(),

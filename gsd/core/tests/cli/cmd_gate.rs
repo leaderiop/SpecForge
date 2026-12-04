@@ -210,7 +210,7 @@ fn the_build_and_test_gates_run_the_projects_package_manager() {
         r#"{"scripts": {"build": "tsc", "test": "vitest"}}"#,
     );
     p.write("pnpm-lock.yaml", "lockfileVersion: 9\n");
-    let bin = std::path::PathBuf::from(std::env::var_os("SPECFORGE_BIN").expect("SPECFORGE_BIN"));
+    let bin = crate::harness::specforge_bin();
     let path = format!(
         "{}:{}",
         bin.parent().expect("a directory").display(),

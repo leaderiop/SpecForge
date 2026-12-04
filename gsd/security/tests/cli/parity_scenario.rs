@@ -264,7 +264,7 @@ fn the_ship_prompts_hook_line_gives_the_security_gate() {
         .expect("the ship:pre line");
     let bin = tempfile::tempdir().expect("a bin dir");
     std::os::unix::fs::symlink(
-        std::env::var_os("SPECFORGE_BIN").expect("SPECFORGE_BIN"),
+        crate::harness::specforge_bin(),
         bin.path().join("specforge"),
     )
     .expect("a link");

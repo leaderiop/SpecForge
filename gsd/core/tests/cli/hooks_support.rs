@@ -25,7 +25,7 @@ impl Home {
         let dir = tempfile::tempdir().expect("a temp home");
         let bin = dir.path().join("bin");
         std::fs::create_dir_all(&bin).expect("bin");
-        let binary = std::env::var_os("SPECFORGE_BIN").expect("SPECFORGE_BIN");
+        let binary = crate::harness::specforge_bin();
         std::os::unix::fs::symlink(binary, bin.join("specforge")).expect("a symlink");
         Home { dir }
     }

@@ -75,7 +75,7 @@ impl Shell {
                 std::os::unix::fs::symlink(path, bin.path().join(tool)).expect("a link");
             }
         }
-        let specforge = std::env::var_os("SPECFORGE_BIN").expect("SPECFORGE_BIN (see harness.rs)");
+        let specforge = crate::harness::specforge_bin();
         std::os::unix::fs::symlink(specforge, bin.path().join("specforge")).expect("a link");
         Shell { bash, bin }
     }

@@ -201,7 +201,7 @@ fn autonomous_bounds_stay_numbers_of_the_open_milestone() {
 /// Runs `script` with bash in `dir`, answering stdout. The built `specforge` is first on PATH: the blocks read git
 /// through `specforge git`.
 fn bash_in(dir: &std::path::Path, script: &str) -> String {
-    let real = std::path::PathBuf::from(std::env::var_os("SPECFORGE_BIN").expect("SPECFORGE_BIN"));
+    let real = crate::harness::specforge_bin();
     let out = Command::new("bash")
         .args(["-ec", script])
         .current_dir(dir)

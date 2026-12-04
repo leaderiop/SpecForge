@@ -78,7 +78,7 @@ fn the_backlog_review_lists_and_promotes_across_milestones() {
             .unwrap_or_else(|| panic!("no line starts with {start}"))
             .to_string()
     };
-    let bin = std::path::PathBuf::from(std::env::var_os("SPECFORGE_BIN").expect("SPECFORGE_BIN"));
+    let bin = crate::harness::specforge_bin();
     let path = format!(
         "{}:{}",
         bin.parent().expect("a directory").display(),
@@ -153,7 +153,7 @@ fn review_probes_the_local_servers_and_needs_no_runtime_lib() {
         .expect("the probe line");
     assert!(probe.contains(" http://127.0.0.1:9\""), "{probe}");
     // the real binary first on PATH: the probe asks `specforge http`
-    let real = std::path::PathBuf::from(std::env::var_os("SPECFORGE_BIN").expect("SPECFORGE_BIN"));
+    let real = crate::harness::specforge_bin();
     let out = std::process::Command::new("bash")
         .args(["-c", probe])
         .env(

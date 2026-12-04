@@ -125,7 +125,7 @@ fn planned_checks(p: &Project) -> Vec<String> {
 /// `code` run under bash in the project for `quick_id` (and a task description, and `env`), with `specforge` on the
 /// `PATH`.
 fn bash(p: &Project, code: &str, quick_id: &str, env: &[(&str, &str)]) -> std::process::Output {
-    let bin = std::path::PathBuf::from(std::env::var_os("SPECFORGE_BIN").expect("SPECFORGE_BIN"));
+    let bin = crate::harness::specforge_bin();
     let path = format!(
         "{}:{}",
         bin.parent().expect("a directory").display(),
