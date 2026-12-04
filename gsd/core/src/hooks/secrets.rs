@@ -22,7 +22,7 @@ mod env_split;
 mod feeds;
 mod git;
 mod git_config;
-mod grammar;
+pub(super) mod grammar;
 mod group;
 mod heredoc;
 mod inline;

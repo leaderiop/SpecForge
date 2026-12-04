@@ -241,6 +241,10 @@ Not verified:
 - The "silent" evidence of 39 of the 77 built codes is the unedited twin (`rules_silent.rs`): it proves the code is not
   raised there, not that the rule judged a clean case.
 - `[agent-namespace-one-rule]` `workflow_guard` reads the agent namespace as `worktree_path_guard` does, with `worktree-wf_` and the charset; upstream's workflow guard has the two prefixes `agent-` and `worktree-agent-`.
+- `[git-globals-one-walk]` `workflow_guard` steps over git's global options with the tables and the walk the secret
+  guard and the commit fact read (`secrets/grammar.rs`), so a force-add behind the hidden `--shallow-file <file>` or
+  behind `--no-literal-pathspecs` (git takes both; `git-cmd.js` lists neither) is refused, and an option no table holds
+  is read both with and without a value; upstream's `skipToSubcommand` stops at an option it does not list.
 - `[protected-set]` `branch_check` protects `main`, `master`, `develop`, `trunk`, `release/…`, `git.protected_branches` and `git.base_branch`, and `git.allow_default_branch_commits` changes `blocks_commit`, not `protected`, so ship's and the `none` strategy's warnings still show on `main`. Upstream also reads the real default branch; the git port answers no remotes, so `origin/HEAD` is not read here.
 - `[gate-argv]` The build and test gates run `gate_command`'s argv through `specforge run`, never a string under `bash -c`, so a file name
   is never read as shell (upstream's python arm runs one that is). Only the `workflow.<target>_command` setting is a shell string, by its contract.

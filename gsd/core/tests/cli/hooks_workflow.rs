@@ -210,10 +210,12 @@ fn a_force_add_on_an_agent_branch_is_refused() {
     }
 }
 
-/// git-cmd.js 1.24 (#5821): a force-add behind `--no-advice`, `--config-env` or `--attr-source`, on a real repository's
-/// agent branch, is refused; on `main` it is not. Needs git: it fails when `git init` does.
+/// A force-add behind any global option git takes before `add` (git-cmd.js 1.24's `--no-advice`, `--config-env` and
+/// `--attr-source` among them, the hidden `--shallow-file` and `--no-literal-pathspecs`; each checked to force-add on
+/// git 2.54), on a real repository's agent branch, is refused; on `main` it is not. Needs git: it fails when
+/// `git init` does.
 #[test]
-fn a_force_add_behind_no_advice_config_env_or_attr_source_is_refused() {
+fn a_force_add_behind_any_global_option_git_takes_is_refused() {
     let force = |p: &Project, home: &Home, host: &str, command: &str| {
         let input = json!({"command": command});
         let event = tool_event(p, host, "pre", tool_name(host, "shell"), &input, None);
@@ -239,6 +241,18 @@ fn a_force_add_behind_no_advice_config_env_or_attr_source_is_refused() {
                 "git --config-env core.x=ENVVAR add -f .env",
                 "git --attr-source HEAD add --force .env",
                 "git --attr-source=HEAD add -f .env",
+                "git --shallow-file x add -f .env",
+                "git --no-literal-pathspecs add -f .env",
+                "git -C d add -f .env",
+                "git -c k.v=1 add -f .env",
+                "git --git-dir .git add -f .env",
+                "git --git-dir=.git add -f .env",
+                "git --work-tree . add -f .env",
+                "git --work-tree=. add -f .env",
+                "git --namespace n add -f .env",
+                "git --namespace=n add -f .env",
+                "git --exec-path=p add -f .env",
+                "git --config-env=core.x=ENVVAR add -f .env",
             ] {
                 let (denied, reason, _) = force(&p, &home, host, command);
                 assert_eq!(denied, blocked, "{host} {branch} {command}: {reason}");

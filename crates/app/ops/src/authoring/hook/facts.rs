@@ -12,7 +12,8 @@ use specforge_protocol_types::{CommitFact, GitFacts, PathFact, shell};
 #[path = "../../../../../../gsd/core/src/hooks/secrets/grammar.rs"]
 #[expect(
     dead_code,
-    reason = "`ShellArgs::stdin`: a shell's script read from its input holds no words here"
+    reason = "`ShellArgs::stdin`: a shell's script read from its input holds no words here; \
+              `GIT_GLOBAL_EQUALS_FORM_OPTIONS`: the commit fact reads any `--opt=value` as one word"
 )]
 mod grammar;
 #[path = "../../../../../../gsd/core/src/hooks/secrets/wrappers.rs"]
@@ -23,7 +24,7 @@ mod grammar;
 mod table;
 mod wrappers;
 
-use grammar::{GIT_GLOBAL_FLAGS, GIT_GLOBAL_VALUE_OPTIONS, SHELL_INTERPRETERS, shell_scripts};
+use grammar::{SHELL_INTERPRETERS, git_subcommand, shell_scripts};
 use wrappers::{Runs, runs};
 
 /// The paths a tool's input names: `file_path`, `path`, `notebook_path`, each of `paths` and each file a patch text
@@ -293,26 +294,10 @@ fn commit_fact(globals: &[String], words: &[String]) -> CommitFact {
 }
 
 /// `(globals, args)` when `words`, git's after its name, are `[global options] commit …`: the global options and the
-/// words after `commit`. git's global options are the secret guard's lists (`grammar`); an option neither list holds
-/// may take a value, so the word after it is read as either (git before 2.42 read `--super-prefix X`).
+/// words after `commit`, by the walk the secret guard's grammar and `@gsd/core`'s workflow guard read
+/// (`grammar::git_subcommand`: an option no list holds is read both with and without a value).
 fn commit_args(words: &[String]) -> Option<(&[String], &[String])> {
-    let mut at = 0;
-    while let Some(word) = words.get(at).map(String::as_str) {
-        if word == "commit" {
-            return Some((&words[..at], &words[at + 1..]));
-        }
-        if !word.starts_with('-') {
-            return None;
-        }
-        let unknown = !GIT_GLOBAL_FLAGS.contains(&word) && !word.contains('=');
-        let value = GIT_GLOBAL_VALUE_OPTIONS.contains(&word)
-            || unknown
-                && words
-                    .get(at + 1)
-                    .is_some_and(|next| next != "commit" && !next.starts_with('-'));
-        at += 1 + usize::from(value);
-    }
-    None
+    git_subcommand(words, "commit").map(|at| (&words[..at], &words[at + 1..]))
 }
 
 #[cfg(test)]
@@ -576,6 +561,7 @@ mod tests {
             "git --attr-source HEAD commit -m x",
             "git --config-env core.editor=EDITOR commit -m x",
             "git --super-prefix sub/ commit -m x",
+            "git --super-prefix -C commit -m x",
             "git --namespace ns -C sub commit -m x",
             "git --attr-source=HEAD commit -m x",
             "git --shallow-file nofile commit -m x",

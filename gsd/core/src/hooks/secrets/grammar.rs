@@ -1,4 +1,4 @@
-//! Ported from gsd-core v1.24.0 hooks/gsd-secret-read-guard.js (`SHELL_INTERPRETERS`, `GIT_GLOBAL_VALUE_OPTIONS`, `GIT_GLOBAL_FLAGS`, `ASSIGNMENT_PREFIX_RE`), MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
+//! Ported from gsd-core v1.24.0 hooks/gsd-secret-read-guard.js (`SHELL_INTERPRETERS`, `GIT_GLOBAL_VALUE_OPTIONS`, `GIT_GLOBAL_FLAGS`, `GIT_GLOBAL_EQUALS_FORM_OPTIONS`, `ASSIGNMENT_PREFIX_RE`), MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
 //!
 //! The grammar of the words before and around a command that the kernel's commit fact reads too: the shell reserved
 //! words and assignments before a command, a shell's own options (where its `-c` script is), and git's global options.
@@ -14,7 +14,7 @@ pub(super) const RESERVED: [&str; 9] = [
 
 /// The variable a word sets and the value it gives it: `NAME=value`, `NAME+=value`, `NAME[sub]=value` (upstream's
 /// `ASSIGNMENT_PREFIX_RE`), which bash, zsh and ksh take before a command as they take a plain one.
-pub(super) fn assignment(text: &str) -> Option<(&str, &str)> {
+pub(crate) fn assignment(text: &str) -> Option<(&str, &str)> {
     let eq = text.bytes().position(|b| b == b'=')?;
     let (left, value) = (&text[..eq], &text[eq + 1..]);
     let left = left.strip_suffix('+').unwrap_or(left);
@@ -137,7 +137,11 @@ pub(super) fn shell_scripts<T: AsRef<str>>(ops: &[T]) -> Vec<String> {
         .collect()
 }
 
-/// git's global options whose value is the next word; `--opt=value` is one word.
+/// git's global options whose value is the next word; `--opt=value` is one word. With the flags and the `=` forms
+/// below: every option git(1) lists (at 2.54) after which git runs the subcommand that follows, and the hidden
+/// `--shallow-file`. The others (`--version`, `--help`, a bare `--exec-path`, `--html-path`, `--list-cmds=`) run none,
+/// and a reader fails closed on any option no table holds. git takes `-C`, `-c` and `--shallow-file` only with the
+/// separate word.
 pub(super) const GIT_GLOBAL_VALUE_OPTIONS: [&str; 8] = [
     "-C",
     "-c",
@@ -165,3 +169,43 @@ pub(super) const GIT_GLOBAL_FLAGS: [&str; 13] = [
     "--noglob-pathspecs",
     "--icase-pathspecs",
 ];
+
+/// git's global options that also take their value attached, as `--opt=value`; a bare `--exec-path` prints the path
+/// and exits.
+pub(super) const GIT_GLOBAL_EQUALS_FORM_OPTIONS: [&str; 6] = [
+    "--git-dir",
+    "--work-tree",
+    "--namespace",
+    "--config-env",
+    "--attr-source",
+    "--exec-path",
+];
+
+/// The index of `sub` in `words`, git's words after its name, when some reading of git's global options puts the
+/// subcommand there. A value option takes the next word, a flag and an `--opt=value` word none; an option neither
+/// table holds may take the next word or not (git before 2.42 took `--super-prefix <path>`; git-cmd.js takes one after
+/// `--html-path`), so both readings are walked: the guard that looks for `add` and the commit fact that looks for
+/// `commit` are never looser than either reading.
+pub(crate) fn git_subcommand<T: AsRef<str>>(words: &[T], sub: &str) -> Option<usize> {
+    // where a reading of the words before can stand; each step goes forward, so one sweep visits them in order
+    let mut reach = vec![false; words.len() + 2];
+    reach[0] = true;
+    for (at, word) in words.iter().enumerate() {
+        let word = word.as_ref();
+        if !reach[at] {
+            continue;
+        }
+        if word == sub {
+            return Some(at);
+        }
+        if !word.starts_with('-') {
+            continue;
+        }
+        let value = GIT_GLOBAL_VALUE_OPTIONS.contains(&word);
+        reach[at + 1 + usize::from(value)] = true;
+        if !value && !GIT_GLOBAL_FLAGS.contains(&word) && !word.contains('=') {
+            reach[at + 2] = true;
+        }
+    }
+    None
+}

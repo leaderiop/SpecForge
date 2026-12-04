@@ -6,7 +6,7 @@
 
 use super::command::listed;
 use super::git_config;
-use super::grammar::{GIT_GLOBAL_FLAGS, GIT_GLOBAL_VALUE_OPTIONS};
+use super::grammar::{GIT_GLOBAL_EQUALS_FORM_OPTIONS, GIT_GLOBAL_FLAGS, GIT_GLOBAL_VALUE_OPTIONS};
 use super::names::last_segment;
 use super::programs;
 use super::rereaders::xargs_args;
@@ -23,14 +23,6 @@ const COPY_NAME_ONLY_FLAGS: [&str; 8] = [
     "--no-clobber",
     "-v",
     "--verbose",
-];
-const GIT_GLOBAL_EQUALS_FORM_OPTIONS: [&str; 6] = [
-    "--git-dir",
-    "--work-tree",
-    "--namespace",
-    "--config-env",
-    "--attr-source",
-    "--exec-path",
 ];
 const CHECK_IGNORE_FLAGS: &[&str] = &[
     "-q",
