@@ -123,7 +123,8 @@ costs the same one re-vendor (D22 of that ADR).
 - **The backlog closes** (`gsd/parity/backlog/v1.24.0.md`): 478 changes and none unowned; each of the 384 entries of
   the release notes from 1.20.0 to 1.24.0 has a row with the commit it landed in or why not; each port span the
   changes touch says where it stands.
-- **Phase 22 holds the rest**: the re-port of the 585 `resync` spans, the three suites still in `PENDING_RESYNC`
+- **Phase 22 holds the rest**: the re-port of the 580 `resync` rows of `port.lock` (585 of the backlog's spans, in
+  v1.19.0's numbering, map onto them), the three suites still in `PENDING_RESYNC`
   (`gsd-statusline`, `perf-317-context-monitor-fs`, `worktree-safety`) with the two `#[ignore]`s that wait for them,
   the re-recording of the taskboard, vault and ledger goldens, and the one re-vendor that makes `builtins` green.
 
