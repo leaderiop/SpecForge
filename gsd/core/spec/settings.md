@@ -36,7 +36,7 @@ one `@gsd/*` extension or listed below as not applicable, with its reason.
 | `@gsd/ops` | `workflow.code_review`, `workflow.code_review_*`, `code_quality.*`, `mempalace.*`, `profile-pipeline.*` |
 | `@gsd/codebase` | `workflow.drift_threshold`, `workflow.drift_action`, `workflow.plan_drift_precheck`, `intel.*` |
 
-Typed as GSD types them (K6 takes K3's field types), with three shapes GSD's JSON leaves loose:
+Typed as GSD types them (K6 takes K3's field types), with these shapes GSD's JSON leaves loose:
 
 | GSD key | Declared as |
 |---|---|
