@@ -124,7 +124,7 @@ Not verified:
   of D-r44-2's six reasons or `diverges: [tag]`, the one amendment, for a difference listed under "Known divergences"
   by the same `[tag]`; the accounting fails on a tag that section does not hold.
 - `hooks-opt-in.test.cjs` (80 cases) is vendored and accounted: a case is ported when it decides a `validate_commit` verdict,
-  and skipped with a reason when it tests the installer, the opt-in, bash's word handling, or one of two divergences.
+  and skipped with a reason when it tests the installer, the opt-in, bash's word handling, or one of three divergences.
 - Known limits of the checks (r44 post-fix minors): `secrets.rs`'s 1 MiB limit counts bytes, not UTF-16 units, and errs
   toward refusing; the Codex and Cursor agents and skills (130 files) are pinned by `{bytes, sha256}` in `tree.json`
   only, with no full-text golden read by a person (a drift is caught, a wrong first blessing is not);
@@ -163,7 +163,7 @@ Not verified:
     reports it (REVIEW-security-part2 m3 and the fail-closed contract).
   - `[audit-counts-per-entity]` an audit run's `total`, `closed` and `open` count threat entities: the supply-chain row
     `T-NN-SC`, which every plan keeps, is counted once per plan, and so is a duplicated ID, where upstream's register holds
-    the supply-chain row once per phase (the vault twin: 6 against upstream's 3). The decision to append a run is the same
+    the supply-chain row once per phase (the vault twin, `the_audit_trail_appends_once_per_change_as_append_audit_did`). The decision to append a run is the same
     (REVIEW-security-part2 N4).
   - `[no-superseded-plans]` no superseded-plan exclusion in the duplicate scan: a superseded plan is removed in the core model.
   - `[stride-enum]` the STRIDE category is an enum of six words, not free text; the importer maps letters.
@@ -238,7 +238,7 @@ Not verified:
   judgment-tier prohibition without evidence and halts or marks it unverified; here W525 warns at `check` until the
   verifier records a fresh verdict, which is a model's and not authoritative, so it never halts).
 - The 10 other unreached verdicts are named in `cutover.rs`.
-- The "silent" evidence of 39 of the 75 built codes is the unedited twin (`rules_silent.rs`): it proves the code is not
+- The "silent" evidence of 39 of the 77 built codes is the unedited twin (`rules_silent.rs`): it proves the code is not
   raised there, not that the rule judged a clean case.
 - `[agent-namespace-one-rule]` `workflow_guard` reads the agent namespace as `worktree_path_guard` does, with `worktree-wf_` and the charset; upstream's workflow guard has the two prefixes `agent-` and `worktree-agent-`.
 - `[protected-set]` `branch_check` protects `main`, `master`, `develop`, `trunk`, `release/…`, `git.protected_branches` and `git.base_branch`, and `git.allow_default_branch_commits` changes `blocks_commit`, not `protected`, so ship's and the `none` strategy's warnings still show on `main`. Upstream also reads the real default branch; the git port answers no remotes, so `origin/HEAD` is not read here.
@@ -431,15 +431,15 @@ Not verified:
 
 Each needs a crate, a gate, an ADR, a protocol change or a revendor, so none is done here:
 
-- Hosts other than Claude Code, Codex and Cursor (the 16 named renderers).
-- A black-box twin for the 14 verdicts above needs rules the kernel does not have.
+- Hosts other than Claude Code, Codex and Cursor (the renderers the capability table names open).
+- A black-box twin for the 13 verdicts above needs rules the kernel does not have.
 
 ## What is not in the program
 
 | Not in the program | What it would hold |
 |---|---|
-| `@gsd/ai`, `@gsd/ui`, `@gsd/codebase`, `@gsd/ops` | 20 commands (ops 13, codebase 3, ai 2, ui 2), 18 agents, their capabilities, the ui and codebase-drift gate-cutover verdicts, graphify |
-| `@gsd/import` | the 22nd command, `/gsd-import` |
+| `@gsd/ai`, `@gsd/ui`, `@gsd/codebase`, `@gsd/ops` | 20 commands (ops 13, codebase 3, ai 2, ui 2), 20 agents, their capabilities, the ui and codebase-drift gate-cutover verdicts, graphify |
+| `@gsd/import` | the command `/gsd-import` |
 | `@gsd/path`, `@gsd/loop` | the gsd-path and gsd-loop profiles |
 | The `specforged` harness | `/gsd-autonomous` unattended, `claude-orchestration`, `external-job` |
 | More host renderers | opencode, copilot, windsurf, kilo, kimi, kimi-code, antigravity, cline, trae, qwen, hermes, codebuddy, augment, zcode, vscode, pi |

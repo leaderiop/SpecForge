@@ -233,11 +233,11 @@ ADR 0300 serves a commit's source files to the baseline, so `re_verification` re
 
 | Not built | Why | Where it is named |
 |---|---|---|
-| The other `@gsd/*` extensions (ai, ui, codebase, ops and the rest) | each is its own program; the 9 capabilities, 51 gate-cutover verdicts and 31 config keys they own are listed, not built | [ACCEPTANCE.md](parity/ACCEPTANCE.md) |
-| Renderers for the other hosts (16 capabilities) | later install renderers | the capability table above |
-| 14 gate-cutover verdicts | 11 no twin reaches, 3 a twin answers differently | `core/tests/parity_rules/cutover.rs`, [ACCEPTANCE.md](parity/ACCEPTANCE.md) |
+| The other `@gsd/*` extensions (ai, ui, codebase, ops and the rest) | each is its own program; the capabilities, gate-cutover verdicts and config keys they own are listed, not built | [ACCEPTANCE.md](parity/ACCEPTANCE.md) |
+| Renderers for the other hosts | later install renderers | the capability table above |
+| The gate-cutover verdicts no twin reproduces | each is reached by no twin, or answered differently by the twin that reaches it | `core/tests/parity_rules/cutover.rs`, [ACCEPTANCE.md](parity/ACCEPTANCE.md) |
 | The `specforged` harness | `/gsd-autonomous` unattended; `claude-orchestration` and `external-job` have settings keys only | the capability table above |
-| The other extensions' commands and agents | 21 commands and 37 agents are owned by them | [ACCEPTANCE.md](parity/ACCEPTANCE.md) |
+| The other extensions' commands and agents | owned by them | [ACCEPTANCE.md](parity/ACCEPTANCE.md) |
 | Codex and Cursor verified in the host | drafts until run there | [ACCEPTANCE.md](parity/ACCEPTANCE.md) |
 | Publishing | `@gsd/core` ships inside `specforge` as a builtin and is not published | [ACCEPTANCE.md](parity/ACCEPTANCE.md) |
 

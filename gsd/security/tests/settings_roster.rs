@@ -2,6 +2,8 @@
 //! variant presets that follow `@gsd/core`.
 
 use gsd_security::build;
+#[path = "../../core/tests/common/prose.rs"]
+mod prose;
 use serde_json::Value;
 use specforge_extension_sdk::testing::MockHost;
 
@@ -130,4 +132,35 @@ fn the_variant_follows_compact_content() {
         values["true"]["settings"]["specforge.agent_variant"],
         "compact"
     );
+}
+
+/// Core's `spec/settings.md` states the bounds and the default of `workflow.security_asvs_level`, and ACCEPTANCE how
+/// many words the STRIDE category takes: each as `@gsd/security` declares it.
+#[test]
+fn the_docs_state_the_asvs_level_and_the_stride_words() {
+    // read when the test runs, so a doc edit is judged without a rebuild
+    let read = |path: &str| {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(path);
+        std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+    };
+    let items = items();
+    let asvs = setting(&items, "workflow.security_asvs_level");
+    prose::assert_stated(&[
+        (
+            "core/spec/settings.md",
+            &read("../core/spec/settings.md"),
+            vec![format!(
+                "`workflow.security_asvs_level` is an integer {}..{}, default {}",
+                asvs["minimum"], asvs["maximum"], asvs["default"]
+            )],
+        ),
+        (
+            "ACCEPTANCE.md",
+            &read("../parity/ACCEPTANCE.md"),
+            vec![format!(
+                "the STRIDE category is an enum of {} words",
+                prose::word(gsd_security::kinds::CATEGORY.len())
+            )],
+        ),
+    ]);
 }

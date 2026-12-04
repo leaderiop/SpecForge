@@ -21,6 +21,8 @@ mod cutover;
 mod evidence;
 #[path = "parity_roster/modules.rs"]
 mod modules;
+#[path = "common/prose.rs"]
+mod prose;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -549,4 +551,164 @@ fn the_program_docs_shell_blocks_parse() {
             "{name} has no shell block"
         );
     }
+}
+
+/// The counts ACCEPTANCE's prose and both READMEs quote, each from the table, directory or recording it counts: the
+/// hooks and config keys of the family table, the codes whose silent evidence is the unedited twin, the gate-cutover
+/// verdicts no twin reproduces (and security's), the commands and agents of the extensions not in the program, the
+/// goldens, the hook-case recordings and the install files pinned by digest only.
+#[test]
+fn the_docs_quote_the_counts_of_the_tables() {
+    use cutover::{Class, GATE_CUTOVER};
+    use evidence::{Evidence, RULE_EVIDENCE};
+    let parity = Path::new(env!("CARGO_MANIFEST_DIR")).join("../parity");
+    let names = |dir: &Path| -> Vec<String> {
+        let mut out: Vec<String> = std::fs::read_dir(dir)
+            .unwrap_or_else(|e| panic!("{}: {e}", dir.display()))
+            .map(|e| {
+                e.expect("an entry")
+                    .file_name()
+                    .to_string_lossy()
+                    .into_owned()
+            })
+            .collect();
+        out.sort();
+        out
+    };
+    let hooks = accept::hooks();
+    let keys = accept::config_keys();
+    let version = gsd_kit::tracked_version!();
+    let cut = |f: fn(&Class) -> bool| GATE_CUTOVER.iter().filter(|(_, c)| f(c)).count();
+    let not_reproduced = cut(|c| matches!(c, Class::NotReproduced(_)));
+    let diverges = cut(|c| matches!(c, Class::Diverges(_)));
+    let security_verdicts = cut(|c| matches!(c, Class::Owned(o) if *o == "@gsd/security"));
+    let twin_silent = RULE_EVIDENCE
+        .iter()
+        .filter(|(_, e)| {
+            matches!(e, Evidence::Tests { silent, .. } if *silent == "the_clean_twin_is_silent_for_the_unjudged_codes")
+        })
+        .count();
+    let commands = |ext: &'static str| {
+        ROSTER
+            .iter()
+            .filter(|(_, o)| *o == Owner::Extension(ext))
+            .count()
+    };
+    let (ops, codebase, ai, ui) = (
+        commands("@gsd/ops"),
+        commands("@gsd/codebase"),
+        commands("@gsd/ai"),
+        commands("@gsd/ui"),
+    );
+    // the agents of the four, by the Agents table of contributions/README.md (`roster.rs` holds it to the snapshot)
+    let agents: usize = gsd_kit::markdown::tables(CONTRIBUTIONS)
+        .into_iter()
+        .find(|t| t.header[..2] == ["Owner", "Agents"])
+        .expect("the Agents table")
+        .rows
+        .iter()
+        .filter(|cells| {
+            ["@gsd/ops", "@gsd/codebase", "@gsd/ai", "@gsd/ui"].contains(&cells[0].as_str())
+        })
+        .map(|cells| gsd_kit::markdown::inline_code(&cells[1]).len())
+        .sum();
+    // the taskboard goldens as the scenario check counts them (`reports/` holds tool reports); the vault's are the
+    // `.json` the security scenario compares (its `junit.xml` is a tool report)
+    let taskboard = names(&parity.join("goldens/taskboard"))
+        .iter()
+        .filter(|n| *n != "reports")
+        .count();
+    let vault = names(&parity.join("goldens/vault"))
+        .iter()
+        .filter(|n| n.ends_with(".json"))
+        .count();
+    let recordings = names(Path::new(gsd_kit::snapshot!("hook-cases")));
+    let guard = recordings
+        .iter()
+        .filter(|n| n.starts_with("gsd-secret-read-guard"))
+        .count();
+    let injection = recordings.len() - guard;
+    // the Codex and Cursor agents and skills: in `tree.json`, by bytes and digest, and in no full-text golden
+    let mut pinned = 0;
+    for host in ["codex", "cursor"] {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/golden/install")
+            .join(host);
+        let tree: Value = serde_json::from_str(
+            &std::fs::read_to_string(dir.join("tree.json")).expect("tree.json"),
+        )
+        .expect("JSON");
+        let full = names(&dir);
+        for path in tree.as_object().expect("an object").keys() {
+            if path.contains("/agents/") || path.contains("/skills/") {
+                let file = path.rsplit('/').next().expect("a name");
+                assert!(
+                    !full.iter().any(|n| n == file),
+                    "{host}: {path} has a full-text golden"
+                );
+                pinned += 1;
+            }
+        }
+    }
+    // read when the test runs, so a doc edit is judged without a rebuild
+    let doc = |path: &str| {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(path);
+        std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+    };
+    let (acceptance, readme, readme_core) = (
+        doc("../parity/ACCEPTANCE.md"),
+        doc("../README.md"),
+        doc("README.md"),
+    );
+    prose::assert_stated(&[
+        (
+            "ACCEPTANCE.md",
+            &acceptance,
+            vec![
+                format!(
+                    "The \"silent\" evidence of {twin_silent} of the {} built codes",
+                    RULE_EVIDENCE.len()
+                ),
+                format!(
+                    "{} gate-cutover verdicts are divergences",
+                    prose::capital(diverges)
+                ),
+                format!("The {not_reproduced} other unreached verdicts are named in"),
+                format!(
+                    "A black-box twin for the {} verdicts above",
+                    not_reproduced + diverges
+                ),
+                format!("Gate-cutover verdicts of security: {security_verdicts}."),
+                format!(
+                    "{} commands (ops {ops}, codebase {codebase}, ai {ai}, ui {ui}), {agents} agents",
+                    ops + codebase + ai + ui
+                ),
+                format!("the taskboard goldens ({taskboard})"),
+                format!("the security vault goldens ({vault})"),
+                format!(
+                    "The secret-read guard's {} hook-case recordings are {version}'s",
+                    prose::word(guard)
+                ),
+                format!("its {} suites replay and account", prose::word(guard)),
+                format!("the {} injection recordings are", prose::word(injection)),
+                format!("the Codex and Cursor agents and skills ({pinned} files)"),
+            ],
+        ),
+        (
+            "README.md",
+            &readme,
+            vec![format!("hooks are {} of {}", hooks[1], hooks[0])],
+        ),
+        (
+            "core/README.md",
+            &readme_core,
+            vec![
+                format!("hooks are {} of {} upstream items", hooks[1], hooks[0]),
+                format!(
+                    "the {} core keys of gsd-core {version}'s {}",
+                    keys[1], keys[0]
+                ),
+            ],
+        ),
+    ]);
 }

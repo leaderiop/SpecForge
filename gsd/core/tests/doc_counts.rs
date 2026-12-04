@@ -9,52 +9,33 @@ use gsd_core::build;
 use specforge_extension_sdk::SettingsItem;
 use specforge_extension_sdk::testing::MockHost;
 
-/// The English words for the counts a doc states in words, by value.
-#[rustfmt::skip]
-const WORDS: [&str; 21] = [
-    "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
-    "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty",
-];
+#[path = "common/prose.rs"]
+mod prose;
 
-fn word(n: usize) -> &'static str {
-    WORDS
-        .get(n)
-        .copied()
-        .unwrap_or_else(|| panic!("no word for {n}"))
-}
-
-/// `word(n)` with its first letter upper case, as a sentence starts it.
-fn capital(n: usize) -> String {
-    let w = word(n);
-    w[..1].to_uppercase() + &w[1..]
-}
-
-/// `text` with every run of whitespace one space, so a statement reads the same wherever its lines break.
-fn flat(text: &str) -> String {
-    text.split_whitespace().collect::<Vec<_>>().join(" ")
-}
+use prose::{capital, word};
 
 fn read(path: &str) -> String {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(path);
-    flat(&std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display())))
+    std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
 }
 
-/// Each `(doc, statements)` pair: every statement stands in the doc.
+/// Each `(doc, statements)` pair: every statement stands in the doc, read from disk.
 fn assert_stated(places: &[(&str, Vec<String>)]) {
-    let mut missing = Vec::new();
-    for (doc, statements) in places {
-        let text = read(doc);
-        missing.extend(
-            statements
-                .iter()
-                .filter(|s| !text.contains(s.as_str()))
-                .map(|s| format!("{doc}: \"{s}\"")),
-        );
-    }
-    assert!(
-        missing.is_empty(),
-        "stated nowhere:\n{}",
-        missing.join("\n")
+    let texts: Vec<String> = places.iter().map(|(doc, _)| read(doc)).collect();
+    let places: Vec<(&str, &str, Vec<String>)> = places
+        .iter()
+        .zip(&texts)
+        .map(|((doc, statements), text)| (*doc, text.as_str(), statements.clone()))
+        .collect();
+    prose::assert_stated(&places);
+}
+
+#[test]
+fn a_large_count_is_grouped_by_three() {
+    use prose::grouped;
+    assert_eq!(
+        [grouped(7), grouped(381), grouped(4339), grouped(524_288)],
+        ["7", "381", "4,339", "524,288"]
     );
 }
 

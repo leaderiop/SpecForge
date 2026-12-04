@@ -377,3 +377,30 @@ fn a_title_that_is_not_a_literal_is_a_case() {
     let all: Vec<String> = cases(src).into_iter().map(|c| c.path).collect();
     assert_eq!(all, ["<non-literal title: desc>", "one"]);
 }
+
+/// ACCEPTANCE's "Not verified" names as many of D-r44-2's reasons as the accounting takes, its `diverges:` amendment
+/// apart.
+#[cfg(test)]
+#[test]
+fn acceptance_counts_the_reasons() {
+    const WORDS: [&str; 10] = [
+        "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine",
+    ];
+    let reasons = REASONS.iter().filter(|r| **r != "diverges:").count();
+    // read when the test runs (from core or from the security crate that includes this file), so a doc edit is judged
+    // without a rebuild
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../parity/ACCEPTANCE.md");
+    let acceptance = std::fs::read_to_string(path)
+        .expect("ACCEPTANCE.md")
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    let stated = format!(
+        "one of D-r44-2's {} reasons or `diverges: [tag]`",
+        WORDS[reasons]
+    );
+    assert!(
+        acceptance.contains(&stated),
+        "ACCEPTANCE does not state \"{stated}\""
+    );
+}

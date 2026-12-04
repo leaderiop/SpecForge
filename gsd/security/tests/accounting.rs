@@ -7,6 +7,8 @@
 )]
 #[path = "../../core/src/hooks/accounting.rs"]
 mod accounting;
+#[path = "../../core/tests/common/prose.rs"]
+mod prose;
 
 const BLOCKING_CONFIG: &str = include_str!(gsd_kit::snapshot!(
     "tests/injection-blocking-config.test.cjs"
@@ -683,4 +685,29 @@ fn the_67_cases_of_secure_phase_are_accounted() {
             "{case}: {test} does not assert on {needle}"
         );
     }
+}
+
+/// ACCEPTANCE's security section counts the accounted cases: each suite's as the accounting reads them, and the two
+/// cases of `secure-phase-single-writer.test.cjs` (v1.24.0 deleted the file) that `port.rs` runs.
+#[test]
+fn acceptance_counts_the_accounted_cases() {
+    let secure = accounting::cases(SECURE_PHASE).len();
+    let blocking = accounting::cases(BLOCKING_CONFIG).len();
+    let single = include_str!("port.rs")
+        .matches("\nfn single_writer_")
+        .count();
+    prose::assert_stated(&[(
+        "ACCEPTANCE.md",
+        // read when the test runs, so a doc edit is judged without a rebuild
+        &std::fs::read_to_string(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../parity/ACCEPTANCE.md"
+        ))
+        .expect("ACCEPTANCE.md"),
+        vec![format!(
+            "Suites: {} cases are accounted, {secure} of `secure-phase.test.cjs`, {blocking} of \
+             `injection-blocking-config.test.cjs` (#1577) and {single} of",
+            secure + blocking + single
+        )],
+    )]);
 }
