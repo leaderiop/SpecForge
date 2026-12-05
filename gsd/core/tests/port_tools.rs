@@ -91,7 +91,7 @@ const KEEP: &[(&str, &str)] = &[
     // runs the user's own CLI to check it lists a subcommand
     (
         "agents/gsd-verifier.md",
-        r#"node $CLI_PATH --help 2>&1 | grep -q "$EXPECTED_SUBCOMMAND""#,
+        r#"specforge run --deadline 10 --format json -- node "$CLI_PATH" --help"#,
     ),
 ];
 

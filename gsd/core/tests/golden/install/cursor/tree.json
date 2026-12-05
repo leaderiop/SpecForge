@@ -56,8 +56,8 @@
     "sha256": "1468c95cfe5dbe9875320bc804c536388985e53892e10f368d9806024c12db9b"
   },
   ".cursor/agents/gsd-verifier.md": {
-    "bytes": 58442,
-    "sha256": "894c675b43b687c7335d79fbe32e4a4199abf84dc37b54a24233b2f54905326f"
+    "bytes": 58548,
+    "sha256": "cd96bf7787a3272ec4386f690179891d4ab37b5a9b47cad161e487078f4ac3a1"
   },
   ".cursor/hooks.json": {
     "bytes": 2050,

@@ -56,8 +56,8 @@
     "sha256": "37e13ade308d6887260dbfae250b8efaa6dd244445c6d25ed4beb0b6f2de579c"
   },
   ".codex/agents/gsd-verifier.toml": {
-    "bytes": 58496,
-    "sha256": "a4230065a01c8840b76b7c18f25ffb2e85b2a32b1fa5f1252dcd668f2c09139f"
+    "bytes": 58602,
+    "sha256": "5c82a94419344f54ab3517c014b303daced6aa526a2d22e64b4d1be8ad752000"
   },
   ".codex/config.toml": {
     "bytes": 124,

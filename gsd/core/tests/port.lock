@@ -913,9 +913,7 @@ agents/gsd-roadmapper.md	own	766+1	1	94c364f70e0c	f54bba7cea09	agent
 agents/gsd-roadmapper.md	kept	767+8	200a239eb40c
 agents/gsd-roadmapper.md	own	775+4	2	fe02daf1944b	77ddc5603d69	typed-edit
 agents/gsd-roadmapper.md	kept	779+13	f58db4d5d22c
-agents/gsd-verifier.md	kept	13+42	5756709d4862
-agents/gsd-verifier.md	own	55+0	1	e3b0c44298fc	3d9916fb3873	resync
-agents/gsd-verifier.md	kept	55+27	de14a08b0734
+agents/gsd-verifier.md	kept	13+69	6dbf9a8947b0
 agents/gsd-verifier.md	own	82+5	4	5dc8bbdc13d2	7f6dff274afe	ported-name
 agents/gsd-verifier.md	kept	87+4	e76e212fcd12
 agents/gsd-verifier.md	own	91+2	2	1695e2015cc5	b55cecccb28a	served
@@ -924,7 +922,7 @@ agents/gsd-verifier.md	own	97+1	1	338f7b33d39d	7ba986b41dbf	agent
 agents/gsd-verifier.md	kept	98+13	fd17a1c00298
 agents/gsd-verifier.md	own	111+0	2	e3b0c44298fc	bc06ef26253c	agent
 agents/gsd-verifier.md	kept	111+1	ad332335cfaa
-agents/gsd-verifier.md	own	112+7	4	5ea031b0a58a	22ee85e63290	resync
+agents/gsd-verifier.md	own	112+7	4	5ea031b0a58a	22ee85e63290	ported-name
 agents/gsd-verifier.md	kept	119+8	be3db6661d38
 agents/gsd-verifier.md	own	127+1	1	1679c9b6f168	ed0a5fbcada9	ported-name
 agents/gsd-verifier.md	kept	128+7	22f083c92516
@@ -956,7 +954,7 @@ agents/gsd-verifier.md	own	356+1	1	9feb27ab469f	e1b99b4dd337	agent
 agents/gsd-verifier.md	kept	357+2	5f046190424d
 agents/gsd-verifier.md	own	359+9	9	864b92960cd1	301a3c2439ea	agent
 agents/gsd-verifier.md	kept	368+9	6034b7fb9b8f
-agents/gsd-verifier.md	own	377+4	4	d23ae2d91d42	737be70e6f83	resync
+agents/gsd-verifier.md	own	377+4	4	d23ae2d91d42	737be70e6f83	served
 agents/gsd-verifier.md	kept	381+3	2b67c0f37977
 agents/gsd-verifier.md	own	384+1	1	adfb78a7ac49	cc3a3e1f808c	agent
 agents/gsd-verifier.md	kept	385+2	5f046190424d
@@ -982,22 +980,24 @@ agents/gsd-verifier.md	own	423+1	1	6bbff7613e32	f96b98215065	agent
 agents/gsd-verifier.md	kept	424+9	c4f63e9c291c
 agents/gsd-verifier.md	own	433+1	1	9ca220215448	45e36b06cc9a	agent
 agents/gsd-verifier.md	kept	434+7	4d734c231a52
-agents/gsd-verifier.md	own	441+1	1	d63e2548d3ae	c9ab9d7b58c0	served
-agents/gsd-verifier.md	kept	442+5	6fff710c6c65
+agents/gsd-verifier.md	own	441+4	4	2f022023989a	c0f71c933248	served
+agents/gsd-verifier.md	kept	445+2	2a49502c4bf4
 agents/gsd-verifier.md	own	447+10	10	2459e7197d71	d8bfc519028e	served
 agents/gsd-verifier.md	kept	457+32	e6f5d45a8603
 agents/gsd-verifier.md	own	489+1	1	7df01a2d0410	f3d8b2cc99f3	served
 agents/gsd-verifier.md	kept	490+2	0272ec488780
 agents/gsd-verifier.md	own	492+1	1	00c7c9847be9	29ffa050eb31	served
-agents/gsd-verifier.md	kept	493+10	67b9cea8f485
+agents/gsd-verifier.md	kept	493+5	fdfa8b482710
+agents/gsd-verifier.md	own	498+1	1	2020b2e91924	3b7d8d501610	served
+agents/gsd-verifier.md	kept	499+4	186a17f5acf6
 agents/gsd-verifier.md	own	503+1	1	6bab7bce982b	a31ebfbb8e80	ported-name
 agents/gsd-verifier.md	kept	504+3	67b3bb6b22f0
 agents/gsd-verifier.md	own	507+1	1	5e6f66d02891	819a0f18e926	agent
-agents/gsd-verifier.md	kept	508+14	ba9d8eaa64af
-agents/gsd-verifier.md	own	522+3	3	5e5f7e083d29	b86f864a489e	resync
-agents/gsd-verifier.md	kept	525+11	e8c2a63213a1
-agents/gsd-verifier.md	own	536+1	1	5e8e5eaa8930	6a92c7543404	resync
-agents/gsd-verifier.md	kept	537+11	8e145865912e
+agents/gsd-verifier.md	kept	508+6	2c2c9ba708a2
+agents/gsd-verifier.md	own	514+1	1	ffea4aaba005	e36e28015689	served
+agents/gsd-verifier.md	kept	515+7	ddfbdc6e1715
+agents/gsd-verifier.md	own	522+1	1	07ea7636dcbc	ea87fbddfcd6	agent
+agents/gsd-verifier.md	kept	523+25	1020b4fa4565
 agents/gsd-verifier.md	own	548+0	22	e3b0c44298fc	e424ba8f1645	agent
 agents/gsd-verifier.md	kept	548+18	b945567c6057
 agents/gsd-verifier.md	own	566+1	1	a9b2ef776a0a	35fbc7800086	ported-name
@@ -1012,7 +1012,7 @@ agents/gsd-verifier.md	own	660+1	1	4f37d21590b4	5116ea3c4334	agent
 agents/gsd-verifier.md	kept	661+2	5f046190424d
 agents/gsd-verifier.md	own	663+4	4	5048e977d2e1	f71f8756fc2f	ported-name
 agents/gsd-verifier.md	kept	667+9	1867a925d5a5
-agents/gsd-verifier.md	own	676+63	12	8d5cabab0e85	e1fd1a16596c	resync
+agents/gsd-verifier.md	own	676+63	12	8d5cabab0e85	e1fd1a16596c	ported-name
 agents/gsd-verifier.md	kept	739+27	13955b17f60d
 agents/gsd-verifier.md	own	766+1	1	c02c88e1608d	aafdc13b06b6	review
 agents/gsd-verifier.md	kept	767+62	da0d02296c42

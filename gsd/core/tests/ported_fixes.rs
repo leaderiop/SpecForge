@@ -263,3 +263,27 @@ fn the_planner_reference_names_the_plan_structure_codes() {
         }
     }
 }
+
+/// v1.21 #41 (upstream #5928): the verifier harvests every `<human-check>` block a plan deferred to the end of the
+/// phase, a pre-verified one too: a verdict already recorded in its `<expected>` is no reason to drop it from the human
+/// verification list, and `<expected>` reaches the list unmodified. It is deduplicated only against the verifier's own
+/// analysis.
+#[test]
+fn the_verifier_harvests_pre_verified_human_checks() {
+    let verifier = installed("gsd-verifier");
+    let merge = verifier
+        .lines()
+        .find(|l| l.starts_with("Merge those harvested items"))
+        .expect("the verifier's harvest merge line");
+    for said in [
+        "Harvest every block, even one whose `<expected>` already records a verdict",
+        "a recorded verdict is not a reason to omit the check",
+        "`<expected>` is carried through unmodified",
+        "Deduplicate only against your own analysis",
+    ] {
+        assert!(
+            merge.contains(said),
+            "the merge line does not say {said:?}: {merge}"
+        );
+    }
+}

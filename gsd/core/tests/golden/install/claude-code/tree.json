@@ -56,8 +56,8 @@
     "sha256": "13762884e79f981cc98646bdf0b35aab27580fb7d616bade7e292c388a47ba79"
   },
   ".claude/agents/gsd-verifier.md": {
-    "bytes": 59075,
-    "sha256": "c05d1b2d344370fdc0ff0e1cf6d2286c32d52a04eb810997f17538fce05bef36"
+    "bytes": 59181,
+    "sha256": "f09f9f5604681f9b26a106ae394056541ccc9a557635813b0bf68c787a489159"
   },
   ".claude/settings.json": {
     "bytes": 3736,
