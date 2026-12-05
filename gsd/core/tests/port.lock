@@ -2965,7 +2965,7 @@ gsd-core/workflows/discuss-phase/templates/discussion-log.md	kept	52+2	47c06c561
 gsd-core/workflows/do.md	kept	1+11	9e272ace2962
 gsd-core/workflows/do.md	own	12+2	2	ba492cb89236	de227a767a7b	ported-name
 gsd-core/workflows/do.md	kept	14+21	d372d62cb9db
-gsd-core/workflows/do.md	own	35+4	4	16a0c8d80399	72ee24e50932	resync
+gsd-core/workflows/do.md	own	35+4	4	16a0c8d80399	72ee24e50932	ported-name
 gsd-core/workflows/do.md	kept	39+39	4e4ca73e8ef9
 gsd-core/workflows/do.md	own	78+1	1	450820bd831f	940f33b8aa6c	ported-name
 gsd-core/workflows/do.md	kept	79+68	c0f6200bc398
@@ -4150,7 +4150,7 @@ gsd-core/workflows/onboard.md	own	238+4	4	8226ceb454e0	f95c4ea9cb76	workflow
 gsd-core/workflows/onboard.md	kept	242+14	0fca488ee9a1
 gsd-core/workflows/onboard.md	own	256+1	1	5ceb3c872e5e	dfae75e73ccd	workflow
 gsd-core/workflows/onboard.md	kept	257+2	5f046190424d
-gsd-core/workflows/onboard.md	own	259+1	1	d305725afed0	7284cecfeb21	resync
+gsd-core/workflows/onboard.md	own	259+1	1	d305725afed0	7284cecfeb21	ported-name
 gsd-core/workflows/onboard.md	kept	260+10	5383688ab272
 gsd-core/workflows/onboard.md	own	270+4	4	8226ceb454e0	f95c4ea9cb76	workflow
 gsd-core/workflows/onboard.md	kept	274+1	8890c2a571a5
@@ -5875,8 +5875,8 @@ gsd-core/workflows/ship.md	kept	602+31	2c42e0b46897
 gsd-core/workflows/ship.md	own	633+1	0	ce6512471ffc	e3b0c44298fc	relic
 gsd-core/workflows/ship.md	kept	634+3	42aa931b8015
 gsd-core/workflows/smart-entry.md	kept	1+1	67c8626203ca
-gsd-core/workflows/smart-entry.md	own	2+3	3	943351ddeb4b	bf8dd1f775d1	resync
-gsd-core/workflows/smart-entry.md	kept	5+15	4641f63bf6f5
+gsd-core/workflows/smart-entry.md	own	2+1	1	c25fed02394f	b5e45664afb9	ported-name
+gsd-core/workflows/smart-entry.md	kept	3+17	14c8ebb56f77
 gsd-core/workflows/smart-entry.md	own	20+3	3	a9ebe1b072db	2f9b15ba2dfb	ported-name
 gsd-core/workflows/smart-entry.md	kept	23+9	500bd5b40061
 gsd-core/workflows/smart-entry.md	own	32+3	3	52dd74c846ed	4185f22fb940	ported-name
