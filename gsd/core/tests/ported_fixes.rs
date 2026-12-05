@@ -13,6 +13,8 @@ mod workflow_steps;
 
 #[path = "ported_fixes/review.rs"]
 mod review;
+#[path = "ported_fixes/settings.rs"]
+mod settings;
 
 const HOSTS: [&str; 3] = ["claude-code", "codex", "cursor"];
 

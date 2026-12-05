@@ -5590,41 +5590,33 @@ gsd-core/workflows/session-report.md	own	145+1	1	bcdf2eba55f7	a05f721ce75a	porte
 gsd-core/workflows/session-report.md	kept	146+1	9ed795ff80bc
 gsd-core/workflows/session-report.md	own	147+1	0	223b316e02af	e3b0c44298fc	relic
 gsd-core/workflows/session-report.md	kept	148+3	bb96f2b88c65
-gsd-core/workflows/settings-advanced.md	kept	1+3	da673b2ac17f
-gsd-core/workflows/settings-advanced.md	own	4+2	3	2e641e3b7ec2	1591473362f4	resync
+gsd-core/workflows/settings-advanced.md	kept	1+4	d8df8dc881a5
+gsd-core/workflows/settings-advanced.md	own	5+1	1	c4990231d7b0	c4791b3aac98	review
 gsd-core/workflows/settings-advanced.md	kept	6+20	d7007db426e8
 gsd-core/workflows/settings-advanced.md	own	26+2	2	0766de41e23f	927b20f22338	ported-name
 gsd-core/workflows/settings-advanced.md	kept	28+1	3ba628c0f678
 gsd-core/workflows/settings-advanced.md	own	29+3	3	8e9ae1310fe0	8b81777de065	ported-name
 gsd-core/workflows/settings-advanced.md	kept	32+1	421185ca32f0
-gsd-core/workflows/settings-advanced.md	own	33+1	1	f42df2ee65bb	30dd21ed44b7	resync
+gsd-core/workflows/settings-advanced.md	own	33+1	1	f42df2ee65bb	30dd21ed44b7	ported-name
 gsd-core/workflows/settings-advanced.md	kept	34+5	d10c82b99671
 gsd-core/workflows/settings-advanced.md	own	39+1	1	763cb525ab90	d22e7449e688	ported-name
 gsd-core/workflows/settings-advanced.md	kept	40+4	a29f1adeeca3
 gsd-core/workflows/settings-advanced.md	own	44+1	1	73d670c20410	70ee961572e1	served
-gsd-core/workflows/settings-advanced.md	kept	45+7	e73748bd195b
-gsd-core/workflows/settings-advanced.md	own	52+2	0	b44a21a148bb	e3b0c44298fc	resync
-gsd-core/workflows/settings-advanced.md	kept	54+9	9db63e72bfc6
+gsd-core/workflows/settings-advanced.md	kept	45+18	79c6f4002b80
 gsd-core/workflows/settings-advanced.md	own	63+1	0	bd51bb2914ca	e3b0c44298fc	served
 gsd-core/workflows/settings-advanced.md	kept	64+17	baeb590c0062
 gsd-core/workflows/settings-advanced.md	own	81+2	0	3501a7a6c4c0	e3b0c44298fc	served
 gsd-core/workflows/settings-advanced.md	kept	83+27	15abe8136de9
-gsd-core/workflows/settings-advanced.md	own	110+1	1	50eac3ce5701	a1de5927ad73	resync
-gsd-core/workflows/settings-advanced.md	kept	111+2	ed7c3095638f
-gsd-core/workflows/settings-advanced.md	own	113+1	1	906d78d95fd7	c3ac6199b6dc	resync
-gsd-core/workflows/settings-advanced.md	kept	114+17	80f2818b32f0
-gsd-core/workflows/settings-advanced.md	own	131+3	1	b9858113ffd1	9e1b3b7f8a74	resync
-gsd-core/workflows/settings-advanced.md	kept	134+13	5b33764c17ca
-gsd-core/workflows/settings-advanced.md	own	147+17	0	e6be52b15e35	e3b0c44298fc	resync
-gsd-core/workflows/settings-advanced.md	kept	164+2	a5470ce28e4a
-gsd-core/workflows/settings-advanced.md	own	166+17	1	050d1377e95d	7505caa93da4	resync
-gsd-core/workflows/settings-advanced.md	kept	183+25	fef840f8c80f
-gsd-core/workflows/settings-advanced.md	own	208+8	1	c2595a73b570	3288a136ca3e	resync
-gsd-core/workflows/settings-advanced.md	kept	216+10	b90fd596ef4e
-gsd-core/workflows/settings-advanced.md	own	226+1	1	7339f9fd6c55	ea0f09b83e51	resync
-gsd-core/workflows/settings-advanced.md	kept	227+4	bffb413c47a8
-gsd-core/workflows/settings-advanced.md	own	231+1	1	c93092e4f71c	63ec4fd9e560	resync
-gsd-core/workflows/settings-advanced.md	kept	232+26	ebf94bb0bf78
+gsd-core/workflows/settings-advanced.md	own	110+1	1	50eac3ce5701	dddf3d569699	served
+gsd-core/workflows/settings-advanced.md	kept	111+3	29db8b831654
+gsd-core/workflows/settings-advanced.md	own	114+1	1	d770bd001f12	cfc2956f36ff	prose
+gsd-core/workflows/settings-advanced.md	kept	115+37	39fe96423acf
+gsd-core/workflows/settings-advanced.md	own	152+1	1	23f18d9a461c	d8580adbb621	prose
+gsd-core/workflows/settings-advanced.md	kept	153+18	548646f4c9b3
+gsd-core/workflows/settings-advanced.md	own	171+1	1	b43195c71d30	da457f0145aa	prose
+gsd-core/workflows/settings-advanced.md	kept	172+10	74dec67d9d1e
+gsd-core/workflows/settings-advanced.md	own	182+1	1	1612b2758d91	7505caa93da4	prose
+gsd-core/workflows/settings-advanced.md	kept	183+75	a1dd9215a75d
 gsd-core/workflows/settings-advanced.md	own	258+9	0	ec96607cc507	e3b0c44298fc	relic
 gsd-core/workflows/settings-advanced.md	kept	267+111	ff5d2ac42b51
 gsd-core/workflows/settings-advanced.md	own	378+18	0	f0c6a3275fa8	e3b0c44298fc	ported-name
@@ -5640,16 +5632,14 @@ gsd-core/workflows/settings-advanced.md	kept	555+5	12d0d9f5e3a8
 gsd-core/workflows/settings-advanced.md	own	560+5	5	159c2118b76b	20432b0945db	ported-name
 gsd-core/workflows/settings-advanced.md	kept	565+2	c58207640893
 gsd-core/workflows/settings-advanced.md	own	567+3	3	17b59e7278cf	b7f9ad776432	ported-name
-gsd-core/workflows/settings-advanced.md	kept	570+11	155ee4facb96
-gsd-core/workflows/settings-advanced.md	own	581+3	1	ae82fbe7ed78	ab6c1129eef6	resync
-gsd-core/workflows/settings-advanced.md	kept	584+10	9e9426df44f6
+gsd-core/workflows/settings-advanced.md	kept	570+24	c7978d6f8efb
 gsd-core/workflows/settings-advanced.md	own	594+1	0	801cf2e0bae1	e3b0c44298fc	relic
 gsd-core/workflows/settings-advanced.md	kept	595+13	9cbecefc66d7
 gsd-core/workflows/settings-advanced.md	own	608+5	0	e7418e7832e5	e3b0c44298fc	served
 gsd-core/workflows/settings-advanced.md	kept	613+22	30a07818f6e1
 gsd-core/workflows/settings-advanced.md	own	635+1	1	3b0bc37ed045	bcfe1d53dab4	ported-name
 gsd-core/workflows/settings-advanced.md	kept	636+7	ba038874115d
-gsd-core/workflows/settings-advanced.md	own	643+1	1	0aef7254c291	c8b1f03fcb96	resync
+gsd-core/workflows/settings-advanced.md	own	643+1	1	0aef7254c291	c8b1f03fcb96	prose
 gsd-core/workflows/settings-advanced.md	kept	644+10	b87d05e7b934
 gsd-core/workflows/settings-advanced.md	own	654+1	1	8ca43d624ffc	9d3c3485b7c7	served
 gsd-core/workflows/settings-advanced.md	kept	655+137	3855529003f5
@@ -5658,15 +5648,11 @@ gsd-core/workflows/settings-advanced.md	kept	797+2	6e160c562971
 gsd-core/workflows/settings-advanced.md	own	799+2	2	bb8e08be2145	5b47217330e0	ported-name
 gsd-core/workflows/settings-advanced.md	kept	801+1	9fbb2ab751d3
 gsd-core/workflows/settings-advanced.md	own	802+3	3	abd1753cba4e	84d993a5b92d	ported-name
-gsd-core/workflows/settings-advanced.md	kept	805+15	e53ec304c9d4
-gsd-core/workflows/settings-advanced.md	own	820+2	0	18801155e337	e3b0c44298fc	resync
-gsd-core/workflows/settings-advanced.md	kept	822+7	1dd422ca03af
+gsd-core/workflows/settings-advanced.md	kept	805+24	3e469bf17fa2
 gsd-core/workflows/settings-advanced.md	own	829+1	0	da498d68a79b	e3b0c44298fc	served
 gsd-core/workflows/settings-advanced.md	kept	830+9	4b3691025d8c
 gsd-core/workflows/settings-advanced.md	own	839+2	0	dab3c580cbec	e3b0c44298fc	served
-gsd-core/workflows/settings-advanced.md	kept	841+35	5bf9cec179b0
-gsd-core/workflows/settings-advanced.md	own	876+1	0	c2a4fb3d491e	e3b0c44298fc	resync
-gsd-core/workflows/settings-advanced.md	kept	877+3	8b414ed2e4de
+gsd-core/workflows/settings-advanced.md	kept	841+39	2b305a32951c
 gsd-core/workflows/settings-advanced.md	own	880+1	1	05f5f6998dd2	65ab93ff0c6f	ported-name
 gsd-core/workflows/settings-advanced.md	kept	881+10	007b9cdb5041
 gsd-core/workflows/settings-integrations.md	kept	1+4	6fb9c4c5690e
