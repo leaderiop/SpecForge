@@ -61,7 +61,7 @@
     "- gsd-verifier — Verifies phase completion, checks quality gates",
     "- gsd-code-reviewer — Reviews source files for bugs, security issues, and code quality"
   ],
-  "bytes": 58851,
+  "bytes": 58867,
   "end": [
     "Execute end-to-end.",
     "Preserve all workflow gates (validation, task description, planning, execution, state updates, commits).",
@@ -195,7 +195,7 @@
       "upstream": "gsd-core",
       "version": "v1.24.0"
     },
-    "digest": "sha256:08ceddc2f1cf3c2932fc37839e2f3ef53c1c759548814a451492a2ccfe23a5de",
+    "digest": "sha256:13b39480e40ec9a902ea54b6e30b3a7efd5780875e3814eafae565f5dd9ed20b",
     "prompt": "@gsd/core@VERSION:quick",
     "steps": [
       {
@@ -263,5 +263,5 @@
       }
     ]
   },
-  "sha256": "08ceddc2f1cf3c2932fc37839e2f3ef53c1c759548814a451492a2ccfe23a5de"
+  "sha256": "13b39480e40ec9a902ea54b6e30b3a7efd5780875e3814eafae565f5dd9ed20b"
 }

@@ -10,6 +10,22 @@ Display banner:
 ◆ Spawning verifier... (runs in a subagent — no output until it returns, ~1–5 min; expected, not a freeze)
 ```
 
+**The verifier's contributions (#6349, #5984).** Capability rules addressed to this verifier: the active
+`contribution` hooks with `into: verifier` at execute:post. Advisory: any failure leaves the prompt without them and
+never blocks verification.
+
+```bash
+VERIFIER_HOOKS_JSON=$(for c in ai codebase ops security ui; do specforge gsd "$c-hooks" execute:post --pick . 2>/dev/null || [ $? -eq 2 ] || echo "⚠ $c-hooks failed: its hooks are left out" >&2; done)   # one compact JSON answer per line, one per capability extension
+VERIFIER_CONTRIBUTIONS=""   # composed in-context from VERIFIER_HOOKS_JSON, below
+```
+
+Read the `activeHooks` of every line of `VERIFIER_HOOKS_JSON` in-context (do NOT pipe it through a shell parser) and
+keep each hook with `kind == "contribution"`, `into == "verifier"` and a non-empty string `fragment.inline`. A literal
+closing tag inside a fragment is escaped (`</capability_verifier_rules>` becomes `<\/capability_verifier_rules>`) so
+third-party text cannot end the block early. When any is kept, set `VERIFIER_CONTRIBUTIONS` to
+`<capability_verifier_rules>`, a newline, the fragments joined by a blank line, a newline and
+`</capability_verifier_rules>`; otherwise it stays empty. An empty or unparseable line contributes nothing.
+
 ```
 Agent(
   prompt="Verify quick task goal achievement.
@@ -21,6 +37,8 @@ Task goal: ${DESCRIPTION}
 </required_reading>
 
 ${AGENT_SKILLS_VERIFIER}
+
+${VERIFIER_CONTRIBUTIONS}
 
 Check must_haves against actual codebase. Record a verdict on each truth of plan ${quick_id}, as your Record the verdicts step says: the verification's status is computed from them.",
   subagent_type="gsd-verifier",
