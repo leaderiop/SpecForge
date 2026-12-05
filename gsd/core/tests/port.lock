@@ -3572,17 +3572,17 @@ gsd-core/workflows/fast.md	kept	131+3	8081c0795db4
 gsd-core/workflows/graduation.md	kept	1+23	462e5212fa23
 gsd-core/workflows/graduation.md	own	24+5	5	68f253332476	a4ff526619e5	ported-name
 gsd-core/workflows/graduation.md	kept	29+17	df4a14e0467b
-gsd-core/workflows/graduation.md	own	46+3	1	3d85767fce87	da84b2877305	resync
+gsd-core/workflows/graduation.md	own	46+3	1	3d85767fce87	da84b2877305	ported-name
 gsd-core/workflows/graduation.md	kept	49+3	826e23583b3c
 gsd-core/workflows/graduation.md	own	52+1	1	16db276b2889	3408db22b22f	prose
 gsd-core/workflows/graduation.md	kept	53+1	b61856b047b6
 gsd-core/workflows/graduation.md	own	54+1	1	553e6e08a697	3c9fece9bf6a	prose
 gsd-core/workflows/graduation.md	kept	55+17	d3feafb27bd7
-gsd-core/workflows/graduation.md	own	72+15	9	5f72c764e5e9	9ed2a1e2e7ed	resync
+gsd-core/workflows/graduation.md	own	72+15	9	5f72c764e5e9	9ed2a1e2e7ed	prose
 gsd-core/workflows/graduation.md	kept	87+9	45566b79b087
 gsd-core/workflows/graduation.md	own	96+3	3	203f1658add8	674bb610d54c	prose
 gsd-core/workflows/graduation.md	kept	99+34	1f29c35a74aa
-gsd-core/workflows/graduation.md	own	133+30	38	cb9254854b50	0355987fc1fe	resync
+gsd-core/workflows/graduation.md	own	133+30	38	cb9254854b50	0355987fc1fe	typed-edit
 gsd-core/workflows/graduation.md	kept	163+38	1ee9f9471700
 gsd-core/workflows/graduation.md	own	201+1	1	5f685fe818f8	ae2f1a5a21a8	served
 gsd-core/workflows/graduation.md	kept	202+1	e3b0c44298fc
@@ -3611,7 +3611,7 @@ gsd-core/workflows/ingest-docs.md	own	124+1	1	a597d21aba90	d99f3d36aa39	served
 gsd-core/workflows/ingest-docs.md	kept	125+2	2121dcdd50bf
 gsd-core/workflows/ingest-docs.md	own	127+1	1	5ff198ce9fed	941253ad6d7b	served
 gsd-core/workflows/ingest-docs.md	kept	128+45	a12294644b97
-gsd-core/workflows/ingest-docs.md	own	173+1	1	d50d0a04ecad	86c2025e29d9	resync
+gsd-core/workflows/ingest-docs.md	own	173+1	1	d50d0a04ecad	86c2025e29d9	served
 gsd-core/workflows/ingest-docs.md	kept	174+10	d2e16b18cd7b
 gsd-core/workflows/ingest-docs.md	own	184+1	1	cd3f79f8defb	f124c903ba01	workflow
 gsd-core/workflows/ingest-docs.md	kept	185+6	0edbd424fbad
@@ -3639,13 +3639,13 @@ gsd-core/workflows/ingest-docs.md	own	307+7	7	5d1b802abc0f	8d5d9ecaf25b	prose
 gsd-core/workflows/ingest-docs.md	kept	314+4	809b3c8ba8e7
 gsd-core/workflows/ingest-docs.md	own	318+1	1	b48b6a8e6f54	12333502706d	prose
 gsd-core/workflows/ingest-docs.md	kept	319+7	99f56a693768
-gsd-core/workflows/ingest-docs.md	own	326+1	1	bb3f954ee2ad	64a3b8f4eae6	resync
+gsd-core/workflows/ingest-docs.md	own	326+1	1	bb3f954ee2ad	64a3b8f4eae6	ported-name
 gsd-core/workflows/ingest-docs.md	kept	327+4	f54cf3b10164
-gsd-core/workflows/ingest-docs.md	own	331+3	3	a6f22d6bbd5e	9cce805c0b2b	resync
+gsd-core/workflows/ingest-docs.md	own	331+3	3	a6f22d6bbd5e	9cce805c0b2b	ported-name
 gsd-core/workflows/ingest-docs.md	kept	334+7	dadfb3523821
 gsd-core/workflows/ingest-docs.md	own	341+1	1	a3791ab129b8	ae5372261d2c	workflow
 gsd-core/workflows/ingest-docs.md	kept	342+2	5f046190424d
-gsd-core/workflows/ingest-docs.md	own	344+15	6	682fb22d6e9f	245f91200e89	resync
+gsd-core/workflows/ingest-docs.md	own	344+15	6	682fb22d6e9f	245f91200e89	ported-name
 gsd-core/workflows/ingest-docs.md	kept	359+11	6a1933509fdc
 gsd-core/workflows/ingest-docs.md	own	370+1	1	74025dd331b0	4326bd440016	ported-name
 gsd-core/workflows/ingest-docs.md	kept	371+10	9d0c131acc64
