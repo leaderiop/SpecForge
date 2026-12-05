@@ -215,6 +215,7 @@ are the tests whose vectors `host/tests.rs` runs through the port.
 | `gsd-core/templates/roadmap.md` | `e4e35a9eb5dd4d4f2b4aed28ca6896c5bf4d652ad565f698325a56a7e840694f` |
 | `gsd-core/templates/spec.md` | `26d55bce940f0288cf1b9796b7b99374bc88f53491d445bfe8f8c88d8551900b` |
 | `gsd-core/templates/state.md` | `03d21c7d9e571d2684beaf00198d4f371832a4770255d52dab578973cbb4a0a9` |
+| `gsd-core/templates/summary.compact.md` | `6416b41b39410bcb21491ed33d81da35e975e2410a70325d082de54b61934c8e` |
 | `gsd-core/templates/summary.md` | `605125f679978bd8da28d686ae4b696473f0ed72ff096af57a790cf0f5af0433` |
 | `gsd-core/templates/user-setup.compact.md` | `b60869ee028f4c96651fe27baf6fc85167b4f4dafabcad8cd568e52b89099c79` |
 | `gsd-core/templates/user-setup.md` | `07c227403d62a9e0cae43a7ee0f9db7d667383e42fefb799067da6b39db145c0` |

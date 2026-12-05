@@ -119,10 +119,6 @@ const NOT_IN_MANIFEST: &[(&str, &str)] = &[
         "gsd-core/workflows/section-manifest.json",
         "not applicable: the data of MODULES `section-manifest.cjs`",
     ),
-    (
-        "gsd-core/templates/summary.compact.md",
-        "later: the compact SUMMARY.md template execute-plan names; the phase 22 re-port of execute-plan embeds it (UPG-05)",
-    ),
     ("hooks/hooks.json", HOOK_REGISTRATION),
     ("hooks/managed-hooks-registry.cjs", HOOK_REGISTRATION),
     ("hooks/lib/*", HOOK_LIBRARY),

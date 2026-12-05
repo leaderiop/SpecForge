@@ -165,6 +165,7 @@ pub static ASSETS: &[(&str, &str)] = &[
     asset!("gsd-core/templates/roadmap.md"),
     asset!("gsd-core/templates/spec.md"),
     asset!("gsd-core/templates/state.md"),
+    asset!("gsd-core/templates/summary.compact.md"),
     asset!("gsd-core/templates/summary.md"),
     asset!("gsd-core/templates/user-setup.compact.md"),
     asset!("gsd-core/templates/user-setup.md"),

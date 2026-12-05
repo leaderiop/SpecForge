@@ -386,3 +386,28 @@ fn every_agent_reads_a_skill_frontmatter_first() {
         "the list is not every body that names project skills"
     );
 }
+
+const COMPACT_SUMMARY: &str = "gsd-core/templates/summary.compact.md";
+
+/// v1.24.0 ships `templates/summary.compact.md`, the compact SUMMARY template execute-plan's `create_summary` step
+/// names beside the full one. It is embedded, and the rendered execute-plan reads it through the command that serves
+/// it, on every host.
+#[test]
+fn execute_plan_names_the_compact_summary_template() {
+    assert!(
+        gsd_core::prompts::asset(COMPACT_SUMMARY).is_some(),
+        "{COMPACT_SUMMARY} is not embedded"
+    );
+    let served = format!("specforge gsd reference {COMPACT_SUMMARY}");
+    for (host, text) in rendered("execute-plan") {
+        let step = text
+            .split("<step name=\"create_summary\">")
+            .nth(1)
+            .and_then(|s| s.split("</step>").next())
+            .unwrap_or_else(|| panic!("execute-plan on {host}: no create_summary step"));
+        assert!(
+            step.contains(&served),
+            "execute-plan on {host}: create_summary does not read {COMPACT_SUMMARY}"
+        );
+    }
+}

@@ -2247,6 +2247,21 @@ gsd-core/templates/spec.md	kept	333+2	b6e6d30cd912
 gsd-core/templates/state.md	kept	1+2	8c8a6f112173
 gsd-core/templates/state.md	own	3+203	13	3e6802d42463	0d45176f94bb	ported-name
 gsd-core/templates/state.md	kept	206+1	e3b0c44298fc
+gsd-core/templates/summary.compact.md	kept	1+2	c299fcf871ec
+gsd-core/templates/summary.compact.md	own	3+1	1	8d9619125c1e	b14d6162e00c	ported-name
+gsd-core/templates/summary.compact.md	kept	4+3	316deeb28892
+gsd-core/templates/summary.compact.md	own	7+151	86	30ad96adb760	55708791314d	prose
+gsd-core/templates/summary.compact.md	kept	158+1	d228b21e8c1b
+gsd-core/templates/summary.compact.md	own	159+5	3	ec7af439b5d4	87e810ffcb59	prose
+gsd-core/templates/summary.compact.md	kept	164+5	4de3ba1cb6ef
+gsd-core/templates/summary.compact.md	own	169+14	5	0fd6a6be54d1	b98236fbbd56	ported-name
+gsd-core/templates/summary.compact.md	kept	183+5	c1d2e42bd515
+gsd-core/templates/summary.compact.md	own	188+1	0	84d69922a8eb	e3b0c44298fc	served
+gsd-core/templates/summary.compact.md	kept	189+13	a814e5dc4944
+gsd-core/templates/summary.compact.md	own	202+2	0	1dfafe728c9e	e3b0c44298fc	relic
+gsd-core/templates/summary.compact.md	kept	204+2	e35c4eb5a5ae
+gsd-core/templates/summary.compact.md	own	206+6	2	911a14c3dc5f	ebfbd65ab406	prose
+gsd-core/templates/summary.compact.md	kept	212+2	b6e6d30cd912
 gsd-core/templates/summary.md	kept	1+2	c299fcf871ec
 gsd-core/templates/summary.md	own	3+124	1	53958329bc57	b14d6162e00c	resync
 gsd-core/templates/summary.md	kept	127+3	316deeb28892
@@ -3352,11 +3367,11 @@ gsd-core/workflows/execute-plan.md	own	24+1	1	63199f26e1db	a5acc2e3ff4f	ported-n
 gsd-core/workflows/execute-plan.md	kept	25+12	ca3d98299b2f
 gsd-core/workflows/execute-plan.md	own	37+1	1	77f354f25b62	9ef461dfdf9a	prose
 gsd-core/workflows/execute-plan.md	kept	38+10	7033c9cff94c
-gsd-core/workflows/execute-plan.md	own	48+10	6	9b2b90003120	baa1270ebcf1	resync
+gsd-core/workflows/execute-plan.md	own	48+10	6	9b2b90003120	baa1270ebcf1	ported-name
 gsd-core/workflows/execute-plan.md	kept	58+3	5b72c385513a
 gsd-core/workflows/execute-plan.md	own	61+1	1	9b5dc1301edc	d196b8bad137	ported-name
 gsd-core/workflows/execute-plan.md	kept	62+5	6dedbb472117
-gsd-core/workflows/execute-plan.md	own	67+2	2	64f5cf7d660c	6f77e48a811a	resync
+gsd-core/workflows/execute-plan.md	own	67+2	2	64f5cf7d660c	6f77e48a811a	served
 gsd-core/workflows/execute-plan.md	kept	69+4	68b199c8f449
 gsd-core/workflows/execute-plan.md	own	73+1	1	c1f75bdf269f	963803dbd9c6	ported-name
 gsd-core/workflows/execute-plan.md	kept	74+2	5f046190424d
@@ -3366,30 +3381,30 @@ gsd-core/workflows/execute-plan.md	own	90+0	1	e3b0c44298fc	e3b0c44298fc	markdown
 gsd-core/workflows/execute-plan.md	kept	90+1	ad332335cfaa
 gsd-core/workflows/execute-plan.md	own	91+2	2	6d24430581bc	8aee2801e259	served
 gsd-core/workflows/execute-plan.md	kept	93+6	55e42570d9ce
-gsd-core/workflows/execute-plan.md	own	99+6	6	216d164c4d6d	ded861e92365	resync
+gsd-core/workflows/execute-plan.md	own	99+6	6	216d164c4d6d	ded861e92365	ported-name
 gsd-core/workflows/execute-plan.md	kept	105+24	56f6f567c895
 gsd-core/workflows/execute-plan.md	own	129+1	1	fae12417868b	40c24e67cf89	prose
 gsd-core/workflows/execute-plan.md	kept	130+11	ef9b379ddc86
 gsd-core/workflows/execute-plan.md	own	141+1	1	62a338bed8b8	e61c99e99d57	ported-name
 gsd-core/workflows/execute-plan.md	kept	142+6	a73f2e6feaf3
-gsd-core/workflows/execute-plan.md	own	148+11	5	b6ef9db955d3	d5e28ea92432	resync
+gsd-core/workflows/execute-plan.md	own	148+3	3	3e505568db08	9b2661914cff	ported-name
+gsd-core/workflows/execute-plan.md	kept	151+7	b09d0e9e3065
+gsd-core/workflows/execute-plan.md	own	158+1	1	87000bcaeedd	4daef05be715	served
 gsd-core/workflows/execute-plan.md	kept	159+7	575cbb7c0132
 gsd-core/workflows/execute-plan.md	own	166+17	2	5032cff66ff8	7f435f06684b	ported-name
 gsd-core/workflows/execute-plan.md	kept	183+11	facf2733e009
 gsd-core/workflows/execute-plan.md	own	194+12	9	6113bcda5f76	18a9ce853197	ported-name
 gsd-core/workflows/execute-plan.md	kept	206+7	5194f3de7209
-gsd-core/workflows/execute-plan.md	own	213+1	1	980ff37811e7	2d7e0a4d0816	resync
+gsd-core/workflows/execute-plan.md	own	213+1	1	980ff37811e7	2d7e0a4d0816	served
 gsd-core/workflows/execute-plan.md	kept	214+8	c469530aaec4
 gsd-core/workflows/execute-plan.md	own	222+1	1	acb43f5d3de9	b6681a7b1ee3	ported-name
 gsd-core/workflows/execute-plan.md	kept	223+13	7519154b5f3d
 gsd-core/workflows/execute-plan.md	own	236+1	1	9f4176fa4ef3	5494aeac5ba6	ported-name
-gsd-core/workflows/execute-plan.md	kept	237+35	7321fd1fc6c2
-gsd-core/workflows/execute-plan.md	own	272+1	1	4adb97b002bd	476e02ba85b8	review
+gsd-core/workflows/execute-plan.md	kept	237+33	909bd7328437
+gsd-core/workflows/execute-plan.md	own	270+3	10	5c0a27eb4777	a388f9093b3b	prose
 gsd-core/workflows/execute-plan.md	kept	273+20	c3b1455e747c
 gsd-core/workflows/execute-plan.md	own	293+1	1	bbab1f41e5c9	bba9e92aaaf3	review
-gsd-core/workflows/execute-plan.md	kept	294+16	c51a90e4d5d8
-gsd-core/workflows/execute-plan.md	own	310+1	1	aac8749e7ac9	a168a7e0c27a	resync
-gsd-core/workflows/execute-plan.md	kept	311+32	308ff6df3540
+gsd-core/workflows/execute-plan.md	kept	294+49	1c8756d44de2
 gsd-core/workflows/execute-plan.md	own	343+1	3	c9a42f57bf32	14f71e84a697	review
 gsd-core/workflows/execute-plan.md	kept	344+18	09398d7f26a7
 gsd-core/workflows/execute-plan.md	own	362+0	6	e3b0c44298fc	c88177ce2f34	prose
@@ -3402,25 +3417,25 @@ gsd-core/workflows/execute-plan.md	own	389+1	1	24eda7a07e63	9d780d8615d2	prose
 gsd-core/workflows/execute-plan.md	kept	390+3	914761721fd0
 gsd-core/workflows/execute-plan.md	own	393+14	4	e8ffa3dc366e	e4e9e92f170a	served
 gsd-core/workflows/execute-plan.md	kept	407+5	09c1eeb33102
-gsd-core/workflows/execute-plan.md	own	412+4	13	f7dbedf95043	11a054dcd236	resync
+gsd-core/workflows/execute-plan.md	own	412+4	13	f7dbedf95043	11a054dcd236	relic
 gsd-core/workflows/execute-plan.md	kept	416+3	29c796fe728e
-gsd-core/workflows/execute-plan.md	own	419+30	11	d577b02b14ec	58f6f399f10a	resync
+gsd-core/workflows/execute-plan.md	own	419+30	11	d577b02b14ec	ce08e5e2854d	ported-name
 gsd-core/workflows/execute-plan.md	kept	449+1	ad332335cfaa
-gsd-core/workflows/execute-plan.md	own	450+16	3	567a568abaf8	75a87e372bc0	resync
+gsd-core/workflows/execute-plan.md	own	450+16	3	567a568abaf8	75a87e372bc0	ported-name
 gsd-core/workflows/execute-plan.md	kept	466+4	f4a5dac683bd
-gsd-core/workflows/execute-plan.md	own	470+15	1	61696dbc3351	ec84b2acab40	resync
+gsd-core/workflows/execute-plan.md	own	470+15	1	61696dbc3351	ec84b2acab40	ported-name
 gsd-core/workflows/execute-plan.md	kept	485+2	5f046190424d
-gsd-core/workflows/execute-plan.md	own	487+6	5	fa304d5a4e2b	5f59dc3c7c67	resync
+gsd-core/workflows/execute-plan.md	own	487+6	5	fa304d5a4e2b	5f59dc3c7c67	ported-name
 gsd-core/workflows/execute-plan.md	kept	493+3	3cacbfa14142
-gsd-core/workflows/execute-plan.md	own	496+21	1	7b77553df83b	9a18a748d654	resync
+gsd-core/workflows/execute-plan.md	own	496+21	1	7b77553df83b	9a18a748d654	ported-name
 gsd-core/workflows/execute-plan.md	kept	517+3	489ba56e1a59
-gsd-core/workflows/execute-plan.md	own	520+15	2	083f7e99ab8d	d621c86335bc	resync
+gsd-core/workflows/execute-plan.md	own	520+15	2	083f7e99ab8d	d621c86335bc	ported-name
 gsd-core/workflows/execute-plan.md	kept	535+3	277cb94f4b2f
 gsd-core/workflows/execute-plan.md	own	538+6	1	b9d39d0795ef	8e7fd3c7010c	prose
 gsd-core/workflows/execute-plan.md	kept	544+2	5f046190424d
-gsd-core/workflows/execute-plan.md	own	546+9	1	fdd6ccd921d1	62321d2c7733	resync
+gsd-core/workflows/execute-plan.md	own	546+9	1	fdd6ccd921d1	62321d2c7733	ported-name
 gsd-core/workflows/execute-plan.md	kept	555+4	2b88d62b37e8
-gsd-core/workflows/execute-plan.md	own	559+18	2	7818c7d46b49	8e2eafec64b3	resync
+gsd-core/workflows/execute-plan.md	own	559+18	2	7818c7d46b49	8e2eafec64b3	ported-name
 gsd-core/workflows/execute-plan.md	kept	577+3	a9652c730a91
 gsd-core/workflows/execute-plan.md	own	580+5	5	31f735d3a05c	d37d510d454d	prose
 gsd-core/workflows/execute-plan.md	kept	585+2	5f046190424d
