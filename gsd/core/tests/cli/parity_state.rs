@@ -7,6 +7,7 @@ use std::path::Path;
 
 use serde_json::{Value, json};
 
+use super::accounted::accounted;
 use crate::harness::{Project, taskboard};
 
 fn parity(path: &str) -> String {
@@ -108,16 +109,54 @@ fn phase_01_is_complete_as_upstream_says() {
 #[test]
 fn completed_phases_and_percent_match_upstream() {
     let p = verified_taskboard();
-    let state = golden("state-json")["progress"].clone();
+    let state = golden("state-json");
+    let session = "a session note STATE.md carries, written by the workflow; the twin has no STATE.md, its state is \
+                   the graph (ADR 0343 D3)";
+    accounted(
+        "state json",
+        &state,
+        &["current_phase", "current_phase_name", "progress"],
+        &[
+            ("gsd_state_version", session),
+            ("status", session),
+            ("stopped_at", session),
+            ("last_updated", session),
+            ("last_activity", session),
+            ("last_activity_desc", session),
+            (
+                "state_head",
+                "the commit STATE.md was read at; the twin reads no STATE.md",
+            ),
+        ],
+    );
     let milestone = p.fields_of("v1.0")["progress"].clone();
     assert_eq!(
         (&milestone["phases_complete"], &milestone["percent"]),
         (&json!(1), &json!(25))
     );
     assert_eq!(
-        (&state["completed_phases"], &state["percent"]),
-        (&json!(1), &json!(25))
+        state["progress"],
+        json!({
+            "total_phases": milestone["phases"],
+            "completed_phases": milestone["phases_complete"],
+            "total_plans": milestone["plans"],
+            "completed_plans": milestone["plans_complete"],
+            "percent": milestone["percent"],
+        })
     );
+    // The current phase is the first one not complete, by its number and title.
+    let current = ["01", "02", "02.1", "03"]
+        .into_iter()
+        .find(|n| p.fields_of(&format!("v1.0/{n}"))["status"] != "complete")
+        .expect("a phase not complete");
+    assert_eq!(state["current_phase"], current);
+    let phases = p.nodes_of("phase");
+    let title = phases
+        .iter()
+        .find(|n| n["id"] == format!("v1.0/{current}"))
+        .expect("the phase")["title"]
+        .clone();
+    assert_eq!(state["current_phase_name"], title);
 }
 
 /// A `SUMMARY.md`'s frontmatter and bold one-liner, read by the subset of YAML GSD's summaries use.

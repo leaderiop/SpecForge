@@ -7,6 +7,11 @@ use std::path::Path;
 
 use serde_json::Value;
 
+use serde_json::json;
+
+use super::accounted::accounted;
+use super::parity_gates::setting;
+use super::parity_plans::{checked, entity_of};
 use crate::harness::{Project, taskboard};
 
 fn parity(path: &str) -> String {
@@ -168,10 +173,48 @@ fn taskboard_discuss_matches_planning() {
         "{questions:?}"
     );
 
-    // gsd-tools finds nothing stale, and the twin reports no W406.
+    // `verify context-drift 2`: a stale artifact is a `gsd/W406` on a research, spec or validation of the phase (its
+    // file `NN-RESEARCH.md` is the entity's name), the gate skips a phase with no context or none of those artifacts,
+    // `workflow.context_drift_action` says whether it blocks, and the message is empty exactly when nothing is stale
+    // (a stale one's sentence is gsd-tools'; the twin's is W406's, which names each stale artifact too).
+    let drift = golden("verify-context-drift-2.json");
+    accounted(
+        "verify-context-drift-2",
+        &drift,
+        &["block", "skipped", "stale_artifacts", "action", "message"],
+        &[],
+    );
+    let stale: Vec<String> = checked(&p)
+        .iter()
+        .filter(|d| d["code"] == "gsd/W406")
+        .map(entity_of)
+        .filter(|e| e.starts_with("v1.0/02/"))
+        .map(|e| format!("{}.md", e.rsplit('/').next().unwrap_or_default()))
+        .collect();
+    let action = setting(&p, "workflow.context_drift_action");
+    let artifacts = ["research", "phase_spec", "validation"]
+        .iter()
+        .any(|kind| !of_kind(&phase, kind).is_empty());
     assert_eq!(
-        golden("verify-context-drift-2.json")["stale_artifacts"],
-        serde_json::json!([])
+        json!({
+            "block": action == "block" && !stale.is_empty(),
+            "skipped": of_kind(&phase, "context").is_empty() || !artifacts,
+            "stale_artifacts": stale,
+            "action": action,
+        }),
+        json!({
+            "block": drift["block"],
+            "skipped": drift["skipped"],
+            "stale_artifacts": drift["stale_artifacts"],
+            "action": drift["action"],
+        }),
+        "verify-context-drift-2"
+    );
+    let message = drift["message"].as_str().expect("a message");
+    assert_eq!(message.is_empty(), stale.is_empty(), "{message}");
+    assert!(
+        stale.iter().all(|s| message.contains(s.as_str())),
+        "{message}"
     );
     assert!(!check.all().contains("W406"), "{}", check.all());
 }

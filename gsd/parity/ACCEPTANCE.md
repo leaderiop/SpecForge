@@ -232,6 +232,9 @@ Not verified:
   no package version.
 - A threshold's bounds are whole numbers (D-K20a-9): a warning between 0 and 1 and a critical between 99 and 100 are
   refused (`hooks.context_critical_threshold` refuses `99.5`), which GSD accepts.
+- `[uat-acknowledged-marker]` `audit-uat`'s `acknowledged_files` counts the UAT files gsd-tools skipped for their
+  `audit_acknowledged` frontmatter marker; a twin UAT session has no such marker, so an open gap stays reported until a
+  gap-closure plan resolves it (`core/tests/cli/parity_verify.rs`).
 - Three gate-cutover verdicts are divergences: `tdd-review-checkpoint-red-only` and `tdd-review-checkpoint-mixed-violation`
   (upstream blocks a TDD plan with a RED and no GREEN, or no RED and GREEN commit; W403 judges a recorded GREEN with no
   RED before it and is silent otherwise) and `prohibition-enforcement-request-file-judgment-mode` (upstream flags a

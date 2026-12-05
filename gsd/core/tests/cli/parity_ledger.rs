@@ -246,7 +246,7 @@ fn tools(name: &str) -> Value {
 }
 
 /// The twin's answer to `specforge gsd <command> --format json`.
-fn answer(p: &Project, command: &str) -> Value {
+pub(super) fn answer(p: &Project, command: &str) -> Value {
     let run = gsd(p, command, &["--format", "json"]);
     assert_eq!(run.code, 0, "{}", run.all());
     serde_json::from_str(&run.stdout)
@@ -268,15 +268,15 @@ fn disk_status(status: &str, has_context: bool, has_research: bool) -> &'static 
 
 /// A twin phase as `roadmap analyze` reads a phase: its fields, title, status, and whether a context and a research
 /// sit beside it.
-struct TwinPhase {
-    title: String,
-    fields: Value,
-    has_context: bool,
-    has_research: bool,
+pub(super) struct TwinPhase {
+    pub(super) title: String,
+    pub(super) fields: Value,
+    pub(super) has_context: bool,
+    pub(super) has_research: bool,
 }
 
 impl TwinPhase {
-    fn of(p: &Project, id: &str) -> Self {
+    pub(super) fn of(p: &Project, id: &str) -> Self {
         let run = p.run(&["query", id, "--depth", "1", "--format", "json"]);
         assert_eq!(run.code, 0, "query {id}: {}", run.all());
         let graph: Value = serde_json::from_str(&run.stdout).expect("query prints JSON");
@@ -291,16 +291,16 @@ impl TwinPhase {
         }
     }
 
-    fn status(&self) -> &str {
+    pub(super) fn status(&self) -> &str {
         self.fields["status"].as_str().unwrap_or_default()
     }
 
-    fn disk_status(&self) -> &'static str {
+    pub(super) fn disk_status(&self) -> &'static str {
         disk_status(self.status(), self.has_context, self.has_research)
     }
 
     /// `(summaries, plans)` from `plans_complete`, `N/M`.
-    fn counts(&self) -> (u64, u64) {
+    pub(super) fn counts(&self) -> (u64, u64) {
         let text = self.fields["plans_complete"]
             .as_str()
             .expect("plans_complete");
