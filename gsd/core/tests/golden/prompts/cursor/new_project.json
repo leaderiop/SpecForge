@@ -24,7 +24,7 @@
     "- the `milestone` and `phase` entities — phase structure",
     "- the computed project state — project memory",
     "",
-    "**After this command:** Run `/gsd-plan-phase 1` to start execution.",
+    "**After this command:** Run `/gsd-discuss-phase 1` to clarify the approach (or `/gsd-plan-phase 1` to plan directly); then `/gsd-execute-phase 1` to execute.",
     "</objective>",
     "",
     "<execution_context>",
@@ -61,7 +61,7 @@
     "```bash",
     ""
   ],
-  "bytes": 76954,
+  "bytes": 77044,
   "end": [
     "TIER=\"{v1, v2 or out_of_scope}\"",
     "IFS= read -rd '' REASON <<'TEXT' || true; REASON=${REASON%$'\\n'}",
@@ -195,7 +195,7 @@
       "upstream": "gsd-core",
       "version": "v1.24.0"
     },
-    "digest": "sha256:4723786bf90a4f0ce3a4842d909cf01917683530dbaa11ca533c83a1594803cb",
+    "digest": "sha256:375492639dd6310b7aeaba36307f85e5779dcc65a3d5efe6c7e457e62a7b3f3f",
     "prompt": "@gsd/core@VERSION:new_project",
     "steps": [
       {
@@ -227,5 +227,5 @@
       }
     ]
   },
-  "sha256": "4723786bf90a4f0ce3a4842d909cf01917683530dbaa11ca533c83a1594803cb"
+  "sha256": "375492639dd6310b7aeaba36307f85e5779dcc65a3d5efe6c7e457e62a7b3f3f"
 }

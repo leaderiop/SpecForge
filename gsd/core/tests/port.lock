@@ -1139,11 +1139,11 @@ commands/gsd/mvp-phase.md	kept	50+2	d91cca276930
 commands/gsd/new-milestone.md	kept	14+8	00ad21a6eb5f
 commands/gsd/new-milestone.md	own	22+1	1	ae3d4e18d246	61aa12cef7bc	served
 commands/gsd/new-milestone.md	kept	23+2	4ffd641ce9f1
-commands/gsd/new-milestone.md	own	25+7	7	33beaf810e5d	a20e3682b821	resync
-commands/gsd/new-milestone.md	kept	32+21	ce9e72a47e56
+commands/gsd/new-milestone.md	own	25+5	5	19c4bff540e3	5ba2b6442a4e	ported-name
+commands/gsd/new-milestone.md	kept	30+23	53017449a314
 commands/gsd/new-project.md	kept	14+18	814a7397810b
-commands/gsd/new-project.md	own	32+8	8	88748302481d	195836ad186b	resync
-commands/gsd/new-project.md	kept	40+15	2ee736d64137
+commands/gsd/new-project.md	own	32+6	6	9925f3983e14	df0f764f2229	ported-name
+commands/gsd/new-project.md	kept	38+17	6e3527454e0f
 commands/gsd/next.md	kept	13+8	8d423f09394c
 commands/gsd/next.md	own	21+1	1	990a8ec4cd22	159d8cdef647	ported-name
 commands/gsd/next.md	kept	22+15	47887faaee28

@@ -18,7 +18,7 @@
     "- the `milestone` and `phase` entities — phase structure (continues numbering)",
     "- the computed project state — reset for new milestone",
     "",
-    "**After:** `/gsd-plan-phase [N]` to start execution.",
+    "**After:** Run `/gsd-discuss-phase [N]` to clarify the approach (or `/gsd-plan-phase [N]` to plan directly); then `/gsd-execute-phase [N]` to execute.",
     "</objective>",
     "",
     "<execution_context>",
@@ -61,7 +61,7 @@
     "",
     "MILESTONE_NAME=\"Next\""
   ],
-  "bytes": 62641,
+  "bytes": 62739,
   "end": [
     "the roadmap wait for it, and the roadmapper maps each `v1` requirement to exactly one phase (the phase's",
     "`requirements`). Coverage, traceability and status are computed from the phases, plans and verifications that cover a",
@@ -195,7 +195,7 @@
       "upstream": "gsd-core",
       "version": "v1.24.0"
     },
-    "digest": "sha256:6436ac47a5de126ef502414b456f5c37a5638947aad899b344fdeb3e63170d34",
+    "digest": "sha256:40353d136d317897c0ae468d0b1a1505432c62bc9d043957619ee6cd37b33b8f",
     "prompt": "@gsd/core@VERSION:new_milestone",
     "steps": [
       {
@@ -227,5 +227,5 @@
       }
     ]
   },
-  "sha256": "6436ac47a5de126ef502414b456f5c37a5638947aad899b344fdeb3e63170d34"
+  "sha256": "40353d136d317897c0ae468d0b1a1505432c62bc9d043957619ee6cd37b33b8f"
 }
