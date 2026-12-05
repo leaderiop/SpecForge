@@ -1153,7 +1153,7 @@ commands/gsd/onboard.md	kept	15+13	3432f83e07d0
 commands/gsd/onboard.md	own	28+3	3	690ed2d7801b	66ea0555bf7d	ported-name
 commands/gsd/onboard.md	kept	31+22	2103a531eed4
 commands/gsd/pause-work.md	kept	12+6	76ce7f72a8b8
-commands/gsd/pause-work.md	own	18+1	1	f69993445db5	65c953ce5b4c	resync
+commands/gsd/pause-work.md	own	18+1	1	f69993445db5	65c953ce5b4c	relic
 commands/gsd/pause-work.md	kept	19+4	5c1f26f3ea44
 commands/gsd/pause-work.md	own	23+1	1	8590c4194efe	6bde664d8f23	workflow
 commands/gsd/pause-work.md	kept	24+19	789efe9bd575
@@ -1214,7 +1214,7 @@ commands/gsd/quick.md	kept	183+7	29bf5fb1bb7f
 commands/gsd/quick.md	own	190+1	1	d016c79e04d6	d31750b807be	ported-name
 commands/gsd/quick.md	kept	191+2	09aa09e17b37
 commands/gsd/resume-work.md	kept	12+6	3815f114bf4d
-commands/gsd/resume-work.md	own	18+3	2	04248e564112	5b26906b4dff	resync
+commands/gsd/resume-work.md	own	18+3	2	04248e564112	5b26906b4dff	relic
 commands/gsd/resume-work.md	kept	21+13	621e6ab70f2c
 commands/gsd/review-backlog.md	kept	12+10	0468403c481f
 commands/gsd/review-backlog.md	own	22+7	5	5451c8963ca5	9f97f40baf6e	resync
