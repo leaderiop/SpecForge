@@ -2567,7 +2567,7 @@ gsd-core/workflows/autonomous/templates/minimal-context.md	kept	1+42	5b5a283dbfc
 gsd-core/workflows/complete-milestone.md	kept	1+2	b1623ed95a76
 gsd-core/workflows/complete-milestone.md	own	3+1	1	9fc419417525	3ebfa310bc90	typed-edit
 gsd-core/workflows/complete-milestone.md	kept	4+7	9b96f40a849c
-gsd-core/workflows/complete-milestone.md	own	11+3	3	1187ba443782	dd7440901af6	resync
+gsd-core/workflows/complete-milestone.md	own	11+3	3	1187ba443782	dd7440901af6	ported-name
 gsd-core/workflows/complete-milestone.md	kept	14+7	0127fef26853
 gsd-core/workflows/complete-milestone.md	own	21+5	5	2e61f0a2cead	1ab2ba3a3147	ported-name
 gsd-core/workflows/complete-milestone.md	kept	26+2	2765fed41cda
@@ -2581,7 +2581,7 @@ gsd-core/workflows/complete-milestone.md	own	65+3	3	09a6bd3df91f	dbf53e0438c0	ty
 gsd-core/workflows/complete-milestone.md	kept	68+2	d3325a506fe8
 gsd-core/workflows/complete-milestone.md	own	70+3	3	da61c80be615	8de42b67479e	ported-name
 gsd-core/workflows/complete-milestone.md	kept	73+7	7b995ce7ecb1
-gsd-core/workflows/complete-milestone.md	own	80+7	3	c9472736f6f7	0f0b61da092e	resync
+gsd-core/workflows/complete-milestone.md	own	80+7	3	c9472736f6f7	0f0b61da092e	ported-name
 gsd-core/workflows/complete-milestone.md	kept	87+10	2017350a1ee2
 gsd-core/workflows/complete-milestone.md	own	97+4	2	255637f5a6d0	1c9eec012477	served
 gsd-core/workflows/complete-milestone.md	kept	101+3	96b1a4eb7396
@@ -2591,7 +2591,7 @@ gsd-core/workflows/complete-milestone.md	own	133+0	3	e3b0c44298fc	c377cde11a7f	r
 gsd-core/workflows/complete-milestone.md	kept	133+14	d5e1dd252906
 gsd-core/workflows/complete-milestone.md	own	147+1	1	41a8ddc4b16e	4e92267df688	served
 gsd-core/workflows/complete-milestone.md	kept	148+4	cbb2461dd916
-gsd-core/workflows/complete-milestone.md	own	152+2	1	6c5f0d3e0c95	3421abda3c90	resync
+gsd-core/workflows/complete-milestone.md	own	152+2	1	6c5f0d3e0c95	3421abda3c90	ported-name
 gsd-core/workflows/complete-milestone.md	kept	154+36	97c179438826
 gsd-core/workflows/complete-milestone.md	own	190+5	2	140fd9875692	784b7547f1b0	served
 gsd-core/workflows/complete-milestone.md	kept	195+10	e3bf076e8126
@@ -2599,13 +2599,13 @@ gsd-core/workflows/complete-milestone.md	own	205+1	1	1b206386360e	77ede1348288	r
 gsd-core/workflows/complete-milestone.md	kept	206+12	37351f6686d4
 gsd-core/workflows/complete-milestone.md	own	218+1	1	f330a7f4ee6e	433c7db04f3c	answer
 gsd-core/workflows/complete-milestone.md	kept	219+2	d592032f0d39
-gsd-core/workflows/complete-milestone.md	own	221+5	3	bd728636b1cb	d8f1e8e9872e	resync
+gsd-core/workflows/complete-milestone.md	own	221+5	3	bd728636b1cb	d8f1e8e9872e	ported-name
 gsd-core/workflows/complete-milestone.md	kept	226+18	14c1b70440e8
 gsd-core/workflows/complete-milestone.md	own	244+3	1	39e682b82b20	897cd0595bef	ported-name
 gsd-core/workflows/complete-milestone.md	kept	247+3	d498704c2b04
 gsd-core/workflows/complete-milestone.md	own	250+1	1	1353d0483c56	9b875b90b0c6	prose
 gsd-core/workflows/complete-milestone.md	kept	251+2	5f046190424d
-gsd-core/workflows/complete-milestone.md	own	253+8	4	f9ac00846638	a6109f60737a	resync
+gsd-core/workflows/complete-milestone.md	own	253+8	4	f9ac00846638	a6109f60737a	ported-name
 gsd-core/workflows/complete-milestone.md	kept	261+3	bab71b8eec63
 gsd-core/workflows/complete-milestone.md	own	264+1	1	a6daff37666e	ccdeb9f2b61c	prose
 gsd-core/workflows/complete-milestone.md	kept	265+6	23562e902744
@@ -2613,15 +2613,15 @@ gsd-core/workflows/complete-milestone.md	own	271+11	3	1003c97e1be6	0452b1af8544	
 gsd-core/workflows/complete-milestone.md	kept	282+2	5f046190424d
 gsd-core/workflows/complete-milestone.md	own	284+29	22	5802520c1c55	1e7ec89d1d19	ported-name
 gsd-core/workflows/complete-milestone.md	kept	313+1	ad332335cfaa
-gsd-core/workflows/complete-milestone.md	own	314+12	9	c729fcfbf46c	5777e41bbf14	resync
+gsd-core/workflows/complete-milestone.md	own	314+12	9	c729fcfbf46c	5777e41bbf14	ported-name
 gsd-core/workflows/complete-milestone.md	kept	326+5	a67f04dbf61d
-gsd-core/workflows/complete-milestone.md	own	331+71	4	b49bd45bd564	861c58784270	resync
+gsd-core/workflows/complete-milestone.md	own	331+71	4	b49bd45bd564	861c58784270	ported-name
 gsd-core/workflows/complete-milestone.md	kept	402+1	ad332335cfaa
-gsd-core/workflows/complete-milestone.md	own	403+17	1	c3df5791ef4c	981d77f56493	resync
+gsd-core/workflows/complete-milestone.md	own	403+17	1	c3df5791ef4c	981d77f56493	ported-name
 gsd-core/workflows/complete-milestone.md	kept	420+4	560dbc01f626
 gsd-core/workflows/complete-milestone.md	own	424+3	1	bce849fd2e75	7f85e5a8f08a	ported-name
 gsd-core/workflows/complete-milestone.md	kept	427+2	5f046190424d
-gsd-core/workflows/complete-milestone.md	own	429+10	4	4e108ca1218c	896f59b75106	resync
+gsd-core/workflows/complete-milestone.md	own	429+10	4	4e108ca1218c	896f59b75106	ported-name
 gsd-core/workflows/complete-milestone.md	kept	439+10	61ca65d87968
 gsd-core/workflows/complete-milestone.md	own	449+6	4	1eca7689d192	87faf026d6f8	ported-name
 gsd-core/workflows/complete-milestone.md	kept	455+3	a7c8daec3a8a
@@ -2654,9 +2654,9 @@ gsd-core/workflows/complete-milestone.md	kept	638+3	9293e0db8d3c
 gsd-core/workflows/complete-milestone.md	own	641+2	2	a7d12d5b7b3f	459cf8709810	prose
 gsd-core/workflows/complete-milestone.md	kept	643+5	2a328612a480
 gsd-core/workflows/complete-milestone/detail/elaboration.md	kept	1+9	f11312356871
-gsd-core/workflows/complete-milestone/detail/elaboration.md	own	10+131	11	88238b05a508	d0c84a922351	resync
+gsd-core/workflows/complete-milestone/detail/elaboration.md	own	10+131	11	88238b05a508	d0c84a922351	ported-name
 gsd-core/workflows/complete-milestone/detail/elaboration.md	kept	141+8	6258f4cf20a3
-gsd-core/workflows/complete-milestone/detail/elaboration.md	own	149+12	8	873db029be66	0b16221dab4d	resync
+gsd-core/workflows/complete-milestone/detail/elaboration.md	own	149+12	8	873db029be66	0b16221dab4d	ported-name
 gsd-core/workflows/complete-milestone/detail/elaboration.md	kept	161+8	15e5dca451dc
 gsd-core/workflows/complete-milestone/detail/elaboration.md	own	169+2	2	7613da56a1d7	67520396ffa4	served
 gsd-core/workflows/complete-milestone/detail/elaboration.md	kept	171+5	373a4bf112ef
@@ -2671,10 +2671,10 @@ gsd-core/workflows/complete-milestone/detail/elaboration.md	kept	277+4	1f2bd87f4
 gsd-core/workflows/complete-milestone/steps/git-tag.md	kept	1+6	c4cbd8d4cf02
 gsd-core/workflows/complete-milestone/steps/git-tag.md	own	7+2	2	874a604203e5	569403b52136	served
 gsd-core/workflows/complete-milestone/steps/git-tag.md	kept	9+8	4ddc07c9a91a
-gsd-core/workflows/complete-milestone/steps/git-tag.md	own	17+1	1	e0243f7d4197	16717a4348e4	resync
+gsd-core/workflows/complete-milestone/steps/git-tag.md	own	17+1	1	e0243f7d4197	16717a4348e4	prose
 gsd-core/workflows/complete-milestone/steps/git-tag.md	kept	18+13	8235ad083114
 gsd-core/workflows/complete-milestone/steps/project-md-evolution-review.md	kept	1+7	d990c6c9a683
-gsd-core/workflows/complete-milestone/steps/project-md-evolution-review.md	own	8+5	2	4ab4c8e5ed56	19394077382e	resync
+gsd-core/workflows/complete-milestone/steps/project-md-evolution-review.md	own	8+5	2	4ab4c8e5ed56	19394077382e	ported-name
 gsd-core/workflows/complete-milestone/steps/project-md-evolution-review.md	kept	13+24	071c2d83f632
 gsd-core/workflows/complete-milestone/steps/project-md-evolution-review.md	own	37+1	1	fd73a9d39a92	0ad656b4e88c	workflow
 gsd-core/workflows/complete-milestone/steps/project-md-evolution-review.md	kept	38+21	84fde3dfff19
@@ -3683,17 +3683,17 @@ gsd-core/workflows/manager.md	kept	317+20	cfd4a15accf4
 gsd-core/workflows/manager.md	own	337+1	1	c4b582c33fa0	91297432b9ec	typed-edit
 gsd-core/workflows/manager.md	kept	338+110	836a94beffb6
 gsd-core/workflows/milestone-summary.md	kept	1+12	f10cb4d1359e
-gsd-core/workflows/milestone-summary.md	own	13+11	8	8ae590c0441d	79baf895f343	resync
+gsd-core/workflows/milestone-summary.md	own	13+11	8	8ae590c0441d	79baf895f343	ported-name
 gsd-core/workflows/milestone-summary.md	kept	24+8	17d45fa27e4b
-gsd-core/workflows/milestone-summary.md	own	32+12	5	ab7da2e98d9b	e3f22c13b593	resync
+gsd-core/workflows/milestone-summary.md	own	32+12	5	ab7da2e98d9b	e3f22c13b593	ported-name
 gsd-core/workflows/milestone-summary.md	kept	44+3	a2660afe32be
-gsd-core/workflows/milestone-summary.md	own	47+7	6	35dee281659f	f22c16731ddb	resync
+gsd-core/workflows/milestone-summary.md	own	47+7	6	35dee281659f	f22c16731ddb	prose
 gsd-core/workflows/milestone-summary.md	kept	54+2	3e7cbcb8502a
-gsd-core/workflows/milestone-summary.md	own	56+8	7	838a911772eb	fdea895d8a34	resync
+gsd-core/workflows/milestone-summary.md	own	56+8	7	838a911772eb	fdea895d8a34	ported-name
 gsd-core/workflows/milestone-summary.md	kept	64+3	d5efaa406c7c
 gsd-core/workflows/milestone-summary.md	own	67+1	1	d35a2ccabdfc	0d56aebab8ce	workflow
 gsd-core/workflows/milestone-summary.md	kept	68+2	5f046190424d
-gsd-core/workflows/milestone-summary.md	own	70+14	12	0de7e75929e8	e939dbb1f5b9	resync
+gsd-core/workflows/milestone-summary.md	own	70+14	12	0de7e75929e8	e939dbb1f5b9	ported-name
 gsd-core/workflows/milestone-summary.md	kept	84+3	8da3313f1aee
 gsd-core/workflows/milestone-summary.md	own	87+1	1	ec58d23d266a	7e6d08d91925	workflow
 gsd-core/workflows/milestone-summary.md	kept	88+7	4e7ce23b7fb7
@@ -3701,7 +3701,7 @@ gsd-core/workflows/milestone-summary.md	own	95+1	1	ef7f809e31c0	8565094e5d67	ser
 gsd-core/workflows/milestone-summary.md	kept	96+3	ed1a9d0a67b2
 gsd-core/workflows/milestone-summary.md	own	99+6	6	4f4a24d53ffc	46c8e883caa9	served
 gsd-core/workflows/milestone-summary.md	kept	105+1	ad332335cfaa
-gsd-core/workflows/milestone-summary.md	own	106+11	7	95e6f195bd70	7a014b13f7ef	resync
+gsd-core/workflows/milestone-summary.md	own	106+11	7	95e6f195bd70	7a014b13f7ef	ported-name
 gsd-core/workflows/milestone-summary.md	kept	117+12	b4e6c9590eeb
 gsd-core/workflows/milestone-summary.md	own	129+1	1	d2546662762f	c04d5a5616bf	ported-name
 gsd-core/workflows/milestone-summary.md	kept	130+29	716ecce5ebcd
@@ -3723,7 +3723,7 @@ gsd-core/workflows/milestone-summary.md	own	225+1	1	3df44af7fbb1	44e1812d85a6	po
 gsd-core/workflows/milestone-summary.md	kept	226+12	11bb5bfae4f6
 gsd-core/workflows/milestone-summary.md	own	238+1	1	18918b1157be	8561c9c0a03d	workflow
 gsd-core/workflows/milestone-summary.md	kept	239+2	5f046190424d
-gsd-core/workflows/milestone-summary.md	own	241+3	2	905a1b949671	1f1356bac0c5	resync
+gsd-core/workflows/milestone-summary.md	own	241+3	2	905a1b949671	1f1356bac0c5	ported-name
 gsd-core/workflows/milestone-summary.md	kept	244+2	47c06c561d5c
 gsd-core/workflows/mvp-phase.md	kept	1+1	67c8626203ca
 gsd-core/workflows/mvp-phase.md	own	2+1	1	46e45c0a7e4f	756ea51e1834	prose
