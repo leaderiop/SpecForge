@@ -1055,10 +1055,8 @@ commands/gsd/audit-milestone.md	kept	37+7	4ce8c9f87024
 commands/gsd/audit-uat.md	kept	10+12	b69e07492976
 commands/gsd/audit-uat.md	own	22+3	2	61a2171eb121	9e169d3a15b0	ported-name
 commands/gsd/audit-uat.md	kept	25+2	85e50eb5cc3e
-commands/gsd/autonomous.md	kept	16+6	76ce7f72a8b8
-commands/gsd/autonomous.md	own	22+1	1	b60d61486ad7	e7d9eb84a689	resync
-commands/gsd/autonomous.md	kept	23+4	902e8f60e134
-commands/gsd/autonomous.md	own	27+2	2	95a697dc19cf	2204e1626cbb	resync
+commands/gsd/autonomous.md	kept	16+11	98572fc77630
+commands/gsd/autonomous.md	own	27+2	2	95a697dc19cf	2204e1626cbb	relic
 commands/gsd/autonomous.md	kept	29+17	8d8d374c48d4
 commands/gsd/autonomous.md	own	46+5	5	5770a88fc3c3	3197f1053489	ported-name
 commands/gsd/autonomous.md	kept	51+7	8aaae1aab614
@@ -1090,9 +1088,9 @@ commands/gsd/discuss-phase.md	kept	34+20	39d1814279f7
 commands/gsd/discuss-phase.md	own	54+2	2	32cc7443d2fb	83bd7c0f7ba8	ported-name
 commands/gsd/discuss-phase.md	kept	56+27	39a8ae5ff0ce
 commands/gsd/execute-phase.md	kept	18+38	048acc639fca
-commands/gsd/execute-phase.md	own	56+1	0	b38fbcc57951	e3b0c44298fc	resync
+commands/gsd/execute-phase.md	own	56+1	0	b38fbcc57951	e3b0c44298fc	relic
 commands/gsd/execute-phase.md	kept	57+5	f61ab30cd322
-commands/gsd/execute-phase.md	own	62+1	0	f17813053db6	e3b0c44298fc	resync
+commands/gsd/execute-phase.md	own	62+1	0	f17813053db6	e3b0c44298fc	served
 commands/gsd/execute-phase.md	kept	63+3	61dbee71a16f
 commands/gsd/execute-phase.md	own	66+1	1	6d7397bf330a	b5d3ea419b0b	ported-name
 commands/gsd/execute-phase.md	kept	67+7	fc28099d1958
@@ -1106,7 +1104,7 @@ commands/gsd/ingest-docs.md	kept	15+6	76ce7f72a8b8
 commands/gsd/ingest-docs.md	own	21+6	6	c5a1b1316797	954f4b06d202	ported-name
 commands/gsd/ingest-docs.md	kept	27+21	e752fa123821
 commands/gsd/manager.md	kept	16+12	2b187c9088cb
-commands/gsd/manager.md	own	28+1	1	a7f8f56b1be5	4290f99c1c95	resync
+commands/gsd/manager.md	own	28+1	1	a7f8f56b1be5	4290f99c1c95	relic
 commands/gsd/manager.md	kept	29+12	6b1508a42462
 commands/gsd/manager.md	own	41+1	1	8d26c25cd610	ed97377e7294	ported-name
 commands/gsd/manager.md	kept	42+10	a7cea316efcc
@@ -1191,15 +1189,15 @@ commands/gsd/quick-batch.md	kept	117+2	09aa09e17b37
 commands/gsd/quick.md	kept	16+10	42a0c24d36ad
 commands/gsd/quick.md	own	26+2	2	d9712a03c6ba	bb9300a6c321	ported-name
 commands/gsd/quick.md	kept	28+45	c3df39a0e5cc
-commands/gsd/quick.md	own	73+14	10	310b9b5f6313	a7e29a288ef5	resync
+commands/gsd/quick.md	own	73+14	10	310b9b5f6313	a7e29a288ef5	ported-name
 commands/gsd/quick.md	kept	87+1	9c3c7e7c1928
 commands/gsd/quick.md	own	88+4	4	e5b4bc8404f1	632a9a923c1c	workflow
 commands/gsd/quick.md	kept	92+27	8f0d82026587
-commands/gsd/quick.md	own	119+6	4	0d771c6cbea2	087ed720edbc	resync
+commands/gsd/quick.md	own	119+6	4	0d771c6cbea2	087ed720edbc	ported-name
 commands/gsd/quick.md	kept	125+6	69e3dfcd2982
 commands/gsd/quick.md	own	131+1	1	c8dcd48e3f52	a5b8661f1edb	ported-name
 commands/gsd/quick.md	kept	132+15	902f8a21f218
-commands/gsd/quick.md	own	147+6	4	9be503da6976	d834e0035df6	resync
+commands/gsd/quick.md	own	147+6	4	9be503da6976	d834e0035df6	ported-name
 commands/gsd/quick.md	kept	153+4	6204fac2e952
 commands/gsd/quick.md	own	157+2	2	250629a8a24c	aa117c058839	ported-name
 commands/gsd/quick.md	kept	159+2	41beeb2bbe9f

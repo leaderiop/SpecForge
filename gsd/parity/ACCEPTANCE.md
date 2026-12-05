@@ -436,6 +436,12 @@ Not verified:
   them into `.codex` names that are not Codex's files. Ours rewrites a subset of what upstream rewrites, never a
   third text (`gsd/kit/src/prompt/host/tests.rs`, `the_codex_boundary_is_ours_and_rewrites_no_form_upstream_keeps`);
   the probe golden stays upstream's recording, compared with this one form changed.
+- `[no-tdd-deviations]` A phase run records no TDD deviation and takes no `--force-mvp-gate "<reason>"` (D-05): no
+  embedded asset tells an agent to write a TDD deviations file or to pass the flag (`tests/ported_fixes.rs`,
+  `no_asset_writes_tdd_deviations`). gsd-core v1.24.0's flag writes one attributed acceptance per violating TDD plan
+  into `<phase-dir>/TDD-DEVIATIONS.md` to release a phase its TDD review blocked (`commands/gsd/execute-phase.md`,
+  #6451). No TDD finding blocks a phase here (W403 is a warning), so there is nothing to release; a blocking TDD gate
+  would record a `deviation` entity, never a Markdown file. execute-phase's two flag spans stay collapsed.
 
 ## Needs a change outside `gsd/`
 

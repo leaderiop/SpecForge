@@ -4,6 +4,8 @@
 use gsd_core::prompts::render_text;
 use prompt_combos::prompts;
 
+#[path = "common/files.rs"]
+mod files;
 #[path = "common/prompt_combos.rs"]
 mod prompt_combos;
 
@@ -128,4 +130,52 @@ fn the_pr_branch_hint_takes_the_bare_branch() {
             );
         }
     }
+}
+
+/// What gsd-core v1.24.0 added to the phase run and `@gsd/core` refuses (`[no-tdd-deviations]`, ACCEPTANCE.md): the
+/// TDD deviations file, and the force-MVP-gate flag that takes a reason and writes it. A blocking TDD gate here would
+/// record a `deviation` entity; the older lines that name `--force-mvp-gate` as an escape hatch not yet built stay.
+const TDD_DEVIATIONS: [&str; 3] = ["TDD-DEVIATIONS", "--force-mvp-gate \"", "FORCE_MVP_GATE"];
+
+/// The lines of `text` that write the deviations file or take the force-MVP-gate flag, as `{path}:{n}: {line}`.
+fn tdd_deviations(path: &str, text: &str) -> Vec<String> {
+    text.lines()
+        .enumerate()
+        .filter(|(_, l)| TDD_DEVIATIONS.iter().any(|p| l.contains(p)))
+        .map(|(n, l)| format!("{path}:{}: {}", n + 1, l.trim()))
+        .collect()
+}
+
+/// No embedded asset of `@gsd/core` or `@gsd/security` tells an agent to write a TDD deviations file or to pass the
+/// force-MVP-gate flag. The check first catches v1.24.0's own line planted in a copy of execute-phase.md.
+#[test]
+fn no_asset_writes_tdd_deviations() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let command = "commands/gsd/execute-phase.md";
+    let theirs = std::fs::read_to_string(
+        std::path::Path::new(gsd_kit::snapshot!("commands/gsd")).join("execute-phase.md"),
+    )
+    .expect("v1.24.0's execute-phase.md");
+    let planted = theirs
+        .lines()
+        .find(|l| l.contains("TDD-DEVIATIONS.md"))
+        .expect("v1.24.0 names the deviations file");
+    let ours = std::fs::read_to_string(root.join("assets").join(command)).expect("ours");
+    let caught = tdd_deviations(command, &format!("{ours}\n{planted}\n"));
+    assert!(
+        caught.iter().any(|hit| hit.ends_with(planted.trim())),
+        "the check misses v1.24.0's line: {caught:?}"
+    );
+    let mut hits = Vec::new();
+    for dir in ["assets", "../security/assets"] {
+        let base = root.join(dir);
+        for path in files::under(&base) {
+            if path.extension().is_some_and(|e| e == "md") {
+                let rel = path.strip_prefix(&base).expect("under the base");
+                let text = std::fs::read_to_string(&path).expect("an asset");
+                hits.extend(tdd_deviations(&rel.to_string_lossy(), &text));
+            }
+        }
+    }
+    assert!(hits.is_empty(), "TDD deviations:\n{}", hits.join("\n"));
 }
