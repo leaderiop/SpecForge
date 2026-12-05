@@ -287,3 +287,82 @@ fn the_verifier_harvests_pre_verified_human_checks() {
         );
     }
 }
+
+/// The agents whose bodies name project skills, each `<id>` or `<id>.compact`: v1.24 #14 re-ported them to read a
+/// skill's frontmatter first.
+const READS_SKILLS: [&str; 7] = [
+    "gsd-executor",
+    "gsd-planner",
+    "gsd-verifier",
+    "gsd-phase-researcher",
+    "gsd-plan-checker",
+    "gsd-integration-checker",
+    "gsd-integration-checker.compact",
+];
+
+/// Every agent body `@gsd/core` installs, `(<id> or <id>.compact, re-pointed text)`.
+fn agent_bodies() -> Vec<(String, String)> {
+    let mut bodies = Vec::new();
+    for agent in gsd_core::agents::roster::AGENTS.iter() {
+        let after = gsd_core::agents::after_body(agent.id);
+        bodies.push((
+            agent.id.to_string(),
+            gsd_core::agents::repointed(&format!("{}{after}", agent.full)),
+        ));
+        if let Some(compact) = agent.compact {
+            bodies.push((
+                format!("{}.compact", agent.id),
+                gsd_core::agents::repointed(&format!("{compact}{after}")),
+            ));
+        }
+    }
+    bodies
+}
+
+/// v1.24 #14: an agent reads each project skill's frontmatter (`name`, `description`) first and its whole `SKILL.md`
+/// only when the description fits the task. The rule is the skills discovery reference the agent's `Project skills`
+/// line names, read with the agent; no body tells it to read every `SKILL.md` whole.
+#[test]
+fn every_agent_reads_a_skill_frontmatter_first() {
+    let whole = |l: &str| {
+        let l = l.to_lowercase();
+        l.contains("read `skill.md` for each")
+            || l.contains("read `skill.md` per skill")
+            || l.contains("read each `skill.md`")
+            || l.contains("read `skill.md` for each skill")
+    };
+    let bodies = agent_bodies();
+    for name in READS_SKILLS {
+        let (_, body) = bodies
+            .iter()
+            .find(|(n, _)| n == name)
+            .unwrap_or_else(|| panic!("{name} is not an installed body"));
+        let line = body
+            .lines()
+            .find(|l| l.starts_with("**Project skills:**"))
+            .unwrap_or_else(|| panic!("{name}: no `**Project skills:**` line"));
+        let rules = named_references(line);
+        assert!(
+            !rules.is_empty(),
+            "{name}: its project skills line names no reference: {line}"
+        );
+        for (path, text) in rules {
+            assert!(
+                text.contains("frontmatter")
+                    && text.contains("only when its `description` fits the task"),
+                "{name}: {path} does not say frontmatter first, the body only when it applies"
+            );
+            assert!(
+                !text.lines().any(whole),
+                "{name}: {path} reads every SKILL.md whole"
+            );
+        }
+        for (n, l) in body.lines().enumerate() {
+            assert!(
+                !whole(l),
+                "{name}:{}: reads every SKILL.md whole: {l}",
+                n + 1
+            );
+        }
+    }
+}

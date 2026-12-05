@@ -79,8 +79,8 @@ fn every_specforge_command_an_agent_runs_is_a_tool_its_role_grants() {
     // judges' recording sections name three each (`query --inputs`, `gsd record-verdict`, `trace`), the three granted
     // `validate` a fourth (`check`), and the verifier's a fifth (`gsd re-verify`); the plan checker's thread section
     // names four (`trace --plan` and `gsd thread-plan`, twice each). The phase researcher's record fence names its
-    // open question's `new open_question` line.
-    assert_eq!(checked, 224, "commands checked");
+    // open question's `new open_question` line, and the plan checker's gate step reads its baselines from `check`.
+    assert_eq!(checked, 225, "commands checked");
     assert_eq!(
         cli_only.into_iter().collect::<Vec<_>>(),
         ["files", "git", "http", "run", "settings"],

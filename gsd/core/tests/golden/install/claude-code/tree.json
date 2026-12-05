@@ -20,8 +20,8 @@
     "sha256": "82ae0dc66420315fd8b3fa3e05c3970bfd0d84c3d97a619cb8c7adae182aad2d"
   },
   ".claude/agents/gsd-integration-checker.md": {
-    "bytes": 21467,
-    "sha256": "5a2842f0410b48a4f87e9d5575936a5b53e999ea51a05bf8f9369958d3a70d07"
+    "bytes": 21129,
+    "sha256": "3190a0156be11aa60a4e6627f33f96004439f1a9b8a4039c51a158cf6b8b9f53"
   },
   ".claude/agents/gsd-nyquist-auditor.md": {
     "bytes": 10717,
@@ -36,8 +36,8 @@
     "sha256": "03421f9e6639ffcb1b14e6e457fbc66d338c81b0827b21a55090c2579bd30e5f"
   },
   ".claude/agents/gsd-plan-checker.md": {
-    "bytes": 54293,
-    "sha256": "e598c81995a4f4d3c045692a232c40fb9a8b3ceca86cbdd97c1e872dc4a86e07"
+    "bytes": 54601,
+    "sha256": "aa1736d17eb1dbfc4796d8a29ec12035990f2bf47c4385ee256bde45274c407c"
   },
   ".claude/agents/gsd-planner.md": {
     "bytes": 59121,

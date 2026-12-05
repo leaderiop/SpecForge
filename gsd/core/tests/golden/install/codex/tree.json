@@ -20,8 +20,8 @@
     "sha256": "bf154249767435b04be38b80e49157198b75d3981fac9f0c4ce4eadb2adec0ca"
   },
   ".codex/agents/gsd-integration-checker.toml": {
-    "bytes": 21069,
-    "sha256": "01d6b1e9656e6fe1650100abd3ac497083b63dd394d5cd9bf64f2964af0c31be"
+    "bytes": 20731,
+    "sha256": "4e93ff986bb43b0c83bf13860908dab95abad3f0528c32e5d77d61b00fd13402"
   },
   ".codex/agents/gsd-nyquist-auditor.toml": {
     "bytes": 10281,
@@ -36,8 +36,8 @@
     "sha256": "890709c31ed8c56d2f13a181aff318f5277cbe9b2a2dc786961057f3d256e8c7"
   },
   ".codex/agents/gsd-plan-checker.toml": {
-    "bytes": 53851,
-    "sha256": "773542f319f56c5205f776007e5f880d9c78acbb01a296028bde9b60f72f4ac2"
+    "bytes": 54159,
+    "sha256": "361acc3a69713f004cf78e837dfe547238ce47c894ce36d4e9aa6b2ac9eeae6b"
   },
   ".codex/agents/gsd-planner.toml": {
     "bytes": 58463,

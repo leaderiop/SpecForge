@@ -256,25 +256,17 @@ agents/gsd-executor.md	own	877+1	1	e785f412ff91	ec30ee64062b	agent
 agents/gsd-executor.md	kept	878+22	2d3da4cb7a3c
 agents/gsd-executor.md	own	900+4	5	7de27400d075	db1b92271c3a	review
 agents/gsd-executor.md	kept	904+3	caebfd115204
-agents/gsd-integration-checker.compact.md	kept	7+38	85feb22156f0
-agents/gsd-integration-checker.compact.md	own	45+2	1	2b1305a41299	e930e75800ce	resync
-agents/gsd-integration-checker.compact.md	kept	47+2	585fcedf9de5
-agents/gsd-integration-checker.compact.md	own	49+0	5	e3b0c44298fc	4a140e5e7a21	resync
-agents/gsd-integration-checker.compact.md	kept	49+29	9953780144a0
-agents/gsd-integration-checker.compact.md	own	78+3	3	597fc969c8f6	c233b3a70a14	resync
+agents/gsd-integration-checker.compact.md	kept	7+71	9356bc5e4054
+agents/gsd-integration-checker.compact.md	own	78+3	3	597fc969c8f6	c233b3a70a14	ported-name
 agents/gsd-integration-checker.compact.md	kept	81+21	cd2b4fa4549c
 agents/gsd-integration-checker.compact.md	own	102+4	5	0a10274189f8	dfb7039fd343	agent
 agents/gsd-integration-checker.compact.md	kept	106+7	290c9707ab53
 agents/gsd-integration-checker.compact.md	own	113+2	3	c2a0bbc87d1d	527c4f0e2b6b	agent
 agents/gsd-integration-checker.compact.md	kept	115+128	cd9c9ddbc1d9
-agents/gsd-integration-checker.md	kept	7+30	8f23f34784a6
-agents/gsd-integration-checker.md	own	37+2	1	2b1305a41299	feb53eb1a6f2	resync
-agents/gsd-integration-checker.md	kept	39+2	585fcedf9de5
-agents/gsd-integration-checker.md	own	41+0	7	e3b0c44298fc	a3dc5d74389f	resync
-agents/gsd-integration-checker.md	kept	41+49	af1aa2cc909d
-agents/gsd-integration-checker.md	own	90+2	0	621fdba0f22f	e3b0c44298fc	resync
+agents/gsd-integration-checker.md	kept	7+83	ead384342242
+agents/gsd-integration-checker.md	own	90+2	0	621fdba0f22f	e3b0c44298fc	relic
 agents/gsd-integration-checker.md	kept	92+1	ad332335cfaa
-agents/gsd-integration-checker.md	own	93+11	3	37439456afa3	2cdf0b508484	resync
+agents/gsd-integration-checker.md	own	93+11	3	37439456afa3	2cdf0b508484	ported-name
 agents/gsd-integration-checker.md	kept	104+31	db246e758850
 agents/gsd-integration-checker.md	own	135+3	3	8f0c2dd3cd82	6db2e48967cd	served
 agents/gsd-integration-checker.md	kept	138+2	be5a1d7dfa8a
@@ -489,19 +481,13 @@ agents/gsd-phase-researcher.md	own	890+2	2	b1212709668a	d90c5ca84190	typed-edit
 agents/gsd-phase-researcher.md	kept	892+11	9565463ea041
 agents/gsd-plan-checker.md	kept	7+4	e3c4e2076bb7
 agents/gsd-plan-checker.md	own	11+1	1	c9f846d2ee79	e0707e383b2b	agent
-agents/gsd-plan-checker.md	kept	12+48	a05291fbf8c8
-agents/gsd-plan-checker.md	own	60+2	1	adaafdc8749f	feb53eb1a6f2	resync
-agents/gsd-plan-checker.md	kept	62+2	4d8414df83b4
-agents/gsd-plan-checker.md	own	64+0	7	e3b0c44298fc	c2183e23c499	resync
-agents/gsd-plan-checker.md	kept	64+16	23c663bb2fd8
-agents/gsd-plan-checker.md	own	80+8	8	05a544dbc3ed	d5b4565099f5	resync
+agents/gsd-plan-checker.md	kept	12+68	fec424554345
+agents/gsd-plan-checker.md	own	80+8	8	05a544dbc3ed	d5b4565099f5	agent
 agents/gsd-plan-checker.md	kept	88+37	a2d8632c201d
 agents/gsd-plan-checker.md	own	125+7	15	ad0393d61eb9	a40e20b87d7a	agent
 agents/gsd-plan-checker.md	kept	132+167	68463a9ba68d
 agents/gsd-plan-checker.md	own	299+11	11	022452bea592	6ae2ba7cc4ff	agent
-agents/gsd-plan-checker.md	kept	310+216	e45f22f49249
-agents/gsd-plan-checker.md	own	526+5	0	7236edd4207e	e3b0c44298fc	resync
-agents/gsd-plan-checker.md	kept	531+94	19341e1b114d
+agents/gsd-plan-checker.md	kept	310+315	7edad8ca605d
 agents/gsd-plan-checker.md	own	625+1	1	8cea98703df4	4bb1f7b9e0d0	agent
 agents/gsd-plan-checker.md	kept	626+12	2c49b8c1f6e0
 agents/gsd-plan-checker.md	own	638+3	4	16f83e34c6c1	04816599ef54	agent
@@ -526,7 +512,7 @@ agents/gsd-plan-checker.md	own	691+1	1	edada5a48d1d	4dd9adb2b869	served
 agents/gsd-plan-checker.md	kept	692+2	0b52cc253c00
 agents/gsd-plan-checker.md	own	694+1	1	473d948954cb	58e56ca160c2	agent
 agents/gsd-plan-checker.md	kept	695+2	036c0df8d828
-agents/gsd-plan-checker.md	own	697+1	1	333cf7207fce	b4fdac31ecb6	resync
+agents/gsd-plan-checker.md	own	697+1	1	333cf7207fce	801b9eeeac59	files
 agents/gsd-plan-checker.md	kept	698+12	ff93021e00f8
 agents/gsd-plan-checker.md	own	710+2	2	9233abfe3ef2	db79a168de75	review
 agents/gsd-plan-checker.md	kept	712+3	817f1a3c8274
@@ -564,9 +550,9 @@ agents/gsd-plan-checker.md	own	857+5	3	3966db272062	f37fe3ef2a93	served
 agents/gsd-plan-checker.md	kept	862+18	141128761353
 agents/gsd-plan-checker.md	own	880+2	2	c3b0037d9435	efd0afa46e5a	ported-name
 agents/gsd-plan-checker.md	kept	882+80	86baf956b4f3
-agents/gsd-plan-checker.md	own	962+14	0	6c595ce88cda	e3b0c44298fc	resync
+agents/gsd-plan-checker.md	own	962+14	0	6c595ce88cda	e3b0c44298fc	served
 agents/gsd-plan-checker.md	kept	976+71	9f62ca110759
-agents/gsd-plan-checker.md	own	1047+2	0	98622e20d1b5	e3b0c44298fc	resync
+agents/gsd-plan-checker.md	own	1047+2	0	98622e20d1b5	e3b0c44298fc	served
 agents/gsd-plan-checker.md	kept	1049+44	13deeadbca6f
 agents/gsd-planner.md	kept	13+10	5314484b14a3
 agents/gsd-planner.md	own	23+1	1	20cdb0b15e49	c97a032be06d	agent
@@ -1792,9 +1778,9 @@ gsd-core/references/prohibition-probe.md	own	143+1	1	d5640b7c1354	e043c9c31d82	s
 gsd-core/references/prohibition-probe.md	kept	144+187	5f40ed8416d2
 gsd-core/references/prohibition-probe.md	own	331+1	1	449cce9c673a	3f9c1cb5e9fd	resync
 gsd-core/references/prohibition-probe.md	kept	332+2	0f9140e81fa1
-gsd-core/references/project-skills-discovery.md	kept	1+5	7923222fe9ab
-gsd-core/references/project-skills-discovery.md	own	6+6	5	cc7a77a36092	830a9cc1e1f1	resync
-gsd-core/references/project-skills-discovery.md	kept	12+10	4636357d3865
+gsd-core/references/project-skills-discovery.md	kept	1+6	0967df8767ed
+gsd-core/references/project-skills-discovery.md	own	7+3	3	96e872cb9313	11d6fc8f3767	ported-name
+gsd-core/references/project-skills-discovery.md	kept	10+12	5888d840f1a0
 gsd-core/references/questioning.md	kept	1+16	1230c430baa9
 gsd-core/references/questioning.md	own	17+1	1	0087299963bb	3df68d484690	prose
 gsd-core/references/questioning.md	kept	18+7	213f4bbe1b52
