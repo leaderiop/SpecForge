@@ -3557,9 +3557,9 @@ gsd-core/workflows/extract-learnings.md	kept	272+2	ec57828f019a
 gsd-core/workflows/fast.md	kept	1+59	9ce4f1384c18
 gsd-core/workflows/fast.md	own	60+11	5	822268efa5ee	d2581b9662fe	ported-name
 gsd-core/workflows/fast.md	kept	71+6	850c67be3c0b
-gsd-core/workflows/fast.md	own	77+13	2	1032d29aabd3	51563d7eba82	resync
+gsd-core/workflows/fast.md	own	77+13	2	1032d29aabd3	51563d7eba82	ported-name
 gsd-core/workflows/fast.md	kept	90+1	ad332335cfaa
-gsd-core/workflows/fast.md	own	91+11	3	483503fa1913	0a9df0c60e2f	resync
+gsd-core/workflows/fast.md	own	91+11	3	483503fa1913	0a9df0c60e2f	ported-name
 gsd-core/workflows/fast.md	kept	102+19	681dcea6c684
 gsd-core/workflows/fast.md	own	121+1	1	94820ecdd20b	1af155a73c28	prose
 gsd-core/workflows/fast.md	kept	122+8	a27407e20f2d
@@ -3658,13 +3658,13 @@ gsd-core/workflows/list-workspaces.md	kept	22+34	203684a8938a
 gsd-core/workflows/list-workspaces.md	own	56+2	2	14e3b77b9705	fb8b4bc7de3c	ported-name
 gsd-core/workflows/list-workspaces.md	kept	58+3	c95d594b0139
 gsd-core/workflows/manager.md	kept	1+21	dccdec44cf71
-gsd-core/workflows/manager.md	own	22+11	12	c4a6e8c6f9ae	7cd57017835e	resync
+gsd-core/workflows/manager.md	own	22+11	12	c4a6e8c6f9ae	7cd57017835e	ported-name
 gsd-core/workflows/manager.md	kept	33+3	e3e158d960c7
 gsd-core/workflows/manager.md	own	36+1	1	45421a1ba41d	8d4d7e26518a	workflow
 gsd-core/workflows/manager.md	kept	37+4	9e7cfd10fde0
 gsd-core/workflows/manager.md	own	41+1	1	9b9f06094f9b	81230f28ea04	ported-name
 gsd-core/workflows/manager.md	kept	42+28	eee2ba16ba39
-gsd-core/workflows/manager.md	own	70+7	3	a9a58e4082bf	ba5e3266322a	resync
+gsd-core/workflows/manager.md	own	70+7	3	a9a58e4082bf	ba5e3266322a	ported-name
 gsd-core/workflows/manager.md	kept	77+20	2730eb90be9b
 gsd-core/workflows/manager.md	own	97+1	1	7448faa14791	7347a8091fae	review
 gsd-core/workflows/manager.md	kept	98+129	89f9e3d08d6c
