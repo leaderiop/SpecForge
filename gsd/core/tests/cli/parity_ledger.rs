@@ -7,11 +7,11 @@
 //! gsd-tools 1.24.0 answered over the fixture (`goldens/ledger/*.json`, `record-ledger.sh` with `GSD_CORE_DIR`),
 //! field by field: each field upstream answers is compared or named with the reason the twin does not carry it.
 
-use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 
+use super::accounted::accounted;
 use super::commands_support::gsd;
 use super::harness::{
     Project, RUST_TEST_COLLECTORS, ledger, planning_truths_and_summaries, unjudged,
@@ -251,30 +251,6 @@ fn answer(p: &Project, command: &str) -> Value {
     assert_eq!(run.code, 0, "{}", run.all());
     serde_json::from_str(&run.stdout)
         .unwrap_or_else(|e| panic!("`gsd {command}` prints JSON ({e}): {}", run.all()))
-}
-
-/// Every field of a gsd-tools object is compared or named with the reason the twin does not carry it: a field
-/// upstream adds fails here until a comparison reads it or a stated divergence names it.
-fn accounted(what: &str, upstream: &Value, compared: &[&str], divergent: &[(&str, &str)]) {
-    let fields: BTreeSet<&str> = upstream
-        .as_object()
-        .unwrap_or_else(|| panic!("{what} is an object"))
-        .keys()
-        .map(String::as_str)
-        .collect();
-    let named: BTreeSet<&str> = compared
-        .iter()
-        .copied()
-        .chain(divergent.iter().map(|(field, _)| *field))
-        .collect();
-    assert_eq!(
-        fields, named,
-        "{what}: every field gsd-tools answers is compared or a stated divergence"
-    );
-    assert!(
-        divergent.iter().all(|(_, reason)| !reason.is_empty()),
-        "{what}: a divergence states its reason"
-    );
 }
 
 /// gsd-tools' `toDiskStatus` (phase-status.cts) over the twin's phase status and its context and research.

@@ -2,6 +2,8 @@
 
 mod ab_protocol;
 mod ab_seeds;
+#[path = "../common/accounted.rs"]
+mod accounted;
 mod agents;
 mod answer_members;
 // The extension's own UTC clock text, to build times relative to now.
@@ -92,6 +94,7 @@ mod node;
 mod node_test;
 mod parity_discuss;
 mod parity_gate_cutover;
+mod parity_gates;
 mod parity_ledger;
 mod parity_plans;
 mod parity_roadmap;
