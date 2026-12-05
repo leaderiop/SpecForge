@@ -5000,6 +5000,17 @@
           },
           {
             "default_value": null,
+            "description": "true exactly when a summary names this plan",
+            "edge": null,
+            "field_type": "bool",
+            "inverse_of": null,
+            "name": "summarized",
+            "required": false,
+            "target_kind": null,
+            "writer": "computed"
+          },
+          {
+            "default_value": null,
             "description": "the sorted, distinct files of its recorded commits; absent without one",
             "edge": null,
             "field_type": "string_list",

@@ -139,6 +139,7 @@ mod rejudge_scope;
 mod release_gate;
 mod render_prompts;
 mod rendered_lines;
+mod resume;
 mod roadmap;
 #[path = "../common/roster.rs"]
 mod roster;

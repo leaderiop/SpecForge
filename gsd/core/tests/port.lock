@@ -5368,25 +5368,25 @@ gsd-core/workflows/remove-workspace.md	kept	100+13	3bcacdca6803
 gsd-core/workflows/resume-project.md	kept	1+6	a927dfb0d651
 gsd-core/workflows/resume-project.md	own	7+1	1	9577fb269ee6	f1bf0fc66994	ported-name
 gsd-core/workflows/resume-project.md	kept	8+17	8d87b90d8459
-gsd-core/workflows/resume-project.md	own	25+13	14	a4ccc6297d9d	866620f4a0b1	resync
+gsd-core/workflows/resume-project.md	own	25+13	14	a4ccc6297d9d	866620f4a0b1	ported-name
 gsd-core/workflows/resume-project.md	kept	38+11	7394be3162de
-gsd-core/workflows/resume-project.md	own	49+6	2	9c0c087f6fcf	06cb6b028866	resync
+gsd-core/workflows/resume-project.md	own	49+6	2	9c0c087f6fcf	06cb6b028866	ported-name
 gsd-core/workflows/resume-project.md	kept	55+21	b07939305e46
-gsd-core/workflows/resume-project.md	own	76+58	0	9f2211959227	e3b0c44298fc	resync
+gsd-core/workflows/resume-project.md	own	76+58	0	9f2211959227	e3b0c44298fc	ported-name
 gsd-core/workflows/resume-project.md	kept	134+7	0f8e994d6de1
-gsd-core/workflows/resume-project.md	own	141+23	14	ebdf808f69ad	83ade804a967	resync
+gsd-core/workflows/resume-project.md	own	141+23	14	ebdf808f69ad	83ade804a967	ported-name
 gsd-core/workflows/resume-project.md	kept	164+2	92f9e47ba085
-gsd-core/workflows/resume-project.md	own	166+5	4	e37e873e9ffb	da5a63f32404	resync
+gsd-core/workflows/resume-project.md	own	166+5	4	e37e873e9ffb	deb450fc8024	answer
 gsd-core/workflows/resume-project.md	kept	171+8	bccf6e16dc96
-gsd-core/workflows/resume-project.md	own	179+14	12	010e8ceb7c6a	c4be8fe9af5f	resync
+gsd-core/workflows/resume-project.md	own	179+14	13	010e8ceb7c6a	18ac853b76b9	workflow
 gsd-core/workflows/resume-project.md	kept	193+2	0ee62e435907
-gsd-core/workflows/resume-project.md	own	195+1	1	408d1314354f	3517e0c49152	resync
+gsd-core/workflows/resume-project.md	own	195+1	1	408d1314354f	3517e0c49152	served
 gsd-core/workflows/resume-project.md	kept	196+28	97c298460c6a
 gsd-core/workflows/resume-project.md	own	224+1	1	d5ca88dcc36a	72c68696f109	workflow
 gsd-core/workflows/resume-project.md	kept	225+26	7ea703f2936f
 gsd-core/workflows/resume-project.md	own	251+8	1	287ac3dd44af	c27ca9ebcd30	ported-name
 gsd-core/workflows/resume-project.md	kept	259+5	3f5c92cffe5d
-gsd-core/workflows/resume-project.md	own	264+5	5	4db5cfd86274	1d72c85987bf	resync
+gsd-core/workflows/resume-project.md	own	264+5	5	4db5cfd86274	63f62a5abe2b	workflow
 gsd-core/workflows/resume-project.md	kept	269+35	9cc9cd872c43
 gsd-core/workflows/resume-project.md	own	304+1	1	ac3e1bf54bbc	5280108f0eeb	args
 gsd-core/workflows/resume-project.md	kept	305+1	0190e3bd10c3
@@ -5394,12 +5394,12 @@ gsd-core/workflows/resume-project.md	own	306+1	1	72dfd1fda69c	b43000206e52	prose
 gsd-core/workflows/resume-project.md	kept	307+1	0190e3bd10c3
 gsd-core/workflows/resume-project.md	own	308+1	1	4c543d21e226	d9b4b945ef8b	prose
 gsd-core/workflows/resume-project.md	kept	309+11	e1b64df78585
-gsd-core/workflows/resume-project.md	own	320+3	1	5e1e1f750592	444d52ff4cc9	resync
-gsd-core/workflows/resume-project.md	kept	323+7	b8ebc43b2e2a
-gsd-core/workflows/resume-project.md	own	330+66	0	79e7fa4796a0	e3b0c44298fc	resync
-gsd-core/workflows/resume-project.md	kept	396+1	21169c14582f
-gsd-core/workflows/resume-project.md	own	397+1	1	2e2146ff8a1a	4b43c05ada4d	resync
-gsd-core/workflows/resume-project.md	kept	398+11	643ba016c49c
+gsd-core/workflows/resume-project.md	own	320+3	1	5e1e1f750592	444d52ff4cc9	ported-name
+gsd-core/workflows/resume-project.md	kept	323+8	c392fc002721
+gsd-core/workflows/resume-project.md	own	331+1	1	e44aba0d0106	ca99dea109fd	prose
+gsd-core/workflows/resume-project.md	kept	332+2	5f046190424d
+gsd-core/workflows/resume-project.md	own	334+59	1	f1232dee83ce	6d2ec1c8d8af	ported-name
+gsd-core/workflows/resume-project.md	kept	393+16	f103ccc2baef
 gsd-core/workflows/resume-project.md	own	409+1	1	89452002b8b1	48f919b5ae4d	args
 gsd-core/workflows/resume-project.md	kept	410+11	a4491a07951d
 gsd-core/workflows/resume-project.md	own	421+1	1	1725f4ce49c1	41efda261a3d	args

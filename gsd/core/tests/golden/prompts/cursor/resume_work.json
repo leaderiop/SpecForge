@@ -61,7 +61,7 @@
     "</step>",
     ""
   ],
-  "bytes": 21658,
+  "bytes": 22497,
   "end": [
     "",
     "</process>",
@@ -186,7 +186,7 @@
     "<name> <value>`.",
     ""
   ],
-  "lines": 548,
+  "lines": 557,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
@@ -195,7 +195,7 @@
       "upstream": "gsd-core",
       "version": "v1.24.0"
     },
-    "digest": "sha256:728f7063365380efee3a301681e8606a8c48177dd15ccdecc5b79a8827f742d3",
+    "digest": "sha256:a115b86d8282f894934b311e1b3a7490916c37c46cba0dec4eb24bab09d0480b",
     "prompt": "@gsd/core@VERSION:resume_work",
     "steps": [
       {
@@ -207,5 +207,5 @@
       }
     ]
   },
-  "sha256": "728f7063365380efee3a301681e8606a8c48177dd15ccdecc5b79a8827f742d3"
+  "sha256": "a115b86d8282f894934b311e1b3a7490916c37c46cba0dec4eb24bab09d0480b"
 }

@@ -67,6 +67,9 @@ pub const PLAN: Kind = Kind::new(
             .c()
             .doc("derived from the plan-check verdict and the summary"),
         bool("quick").c().doc("no phase: a quick task"),
+        bool("summarized")
+            .c()
+            .doc("true exactly when a summary names this plan"),
         strs("files_touched")
             .c()
             .doc("the sorted, distinct files of its recorded commits; absent without one"),
