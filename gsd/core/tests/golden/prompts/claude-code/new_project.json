@@ -61,7 +61,7 @@
     "```bash",
     ""
   ],
-  "bytes": 76068,
+  "bytes": 77790,
   "end": [
     "TIER=\"{v1, v2 or out_of_scope}\"",
     "IFS= read -rd '' REASON <<'TEXT' || true; REASON=${REASON%$'\\n'}",
@@ -186,7 +186,7 @@
     "  \"features.thinking_partner\": false,",
     "  \"gates.confirm_milestone_scope\": true,"
   ],
-  "lines": 1852,
+  "lines": 1883,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
@@ -195,7 +195,7 @@
       "upstream": "gsd-core",
       "version": "v1.24.0"
     },
-    "digest": "sha256:dc63ca3d1b112042c1090560a58658aec8319110c626f31706dc00d417372c5c",
+    "digest": "sha256:f2e1969cba35cca9582ddc176f2135420080cf97b329b13ea3494737a6ff575a",
     "prompt": "@gsd/core@VERSION:new_project",
     "steps": [
       {
@@ -227,5 +227,5 @@
       }
     ]
   },
-  "sha256": "dc63ca3d1b112042c1090560a58658aec8319110c626f31706dc00d417372c5c"
+  "sha256": "f2e1969cba35cca9582ddc176f2135420080cf97b329b13ea3494737a6ff575a"
 }

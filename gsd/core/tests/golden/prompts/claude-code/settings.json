@@ -61,7 +61,7 @@
     "- `workflow.code_review` — enable /gsd-code-review and /gsd-code-review --fix commands (default: true if absent)",
     "- `workflow.code_review_depth` — default depth for /gsd-code-review: `quick`, `standard`, or `deep` (default: `\"standard\"` if absent; only relevant when `code_review` is on)"
   ],
-  "bytes": 43418,
+  "bytes": 44381,
   "end": [
     "These settings apply to future /gsd-plan-phase and /gsd-execute-phase runs.",
     "",
@@ -79,7 +79,7 @@
     "",
     "<success_criteria>",
     "- [ ] Current config read",
-    "- [ ] User presented with 23 settings, the keys of the section layout above, grouped into its six sections: Planning, Execution, Docs & Output, Features, Model & Pipeline, Misc. `code_review_depth` is conditional on `code_review=on`. Model profile uses a two-question split (Q1: Adaptive / Standard tier / Inherit; Q2: Quality / Balanced / Budget — only when Standard tier chosen) to stay within the 4-option AskUserQuestion cap while exposing all 5 valid profiles (#3784). Drift Guard (`plan_review.source_grounding`) is in the Planning section.",
+    "- [ ] User presented with 24 settings, the keys of the section layout above, grouped into its six sections: Planning, Execution, Docs & Output, Features, Model & Pipeline, Misc. `code_review_depth` is conditional on `code_review=on`. Model profile uses a two-question split (Q1: Adaptive / Standard tier / Inherit; Q2: Quality / Balanced / Budget — only when Standard tier chosen) to stay within the 4-option AskUserQuestion cap while exposing all 5 valid profiles (#3784). Drift Guard (`plan_review.source_grounding`) is in the Planning section.",
     "- [ ] Config updated with model_profile, workflow, and git sections",
     "- [ ] No global defaults written (there are none here)",
     "- [ ] Changes confirmed to user",
@@ -186,7 +186,7 @@
     "  \"features.thinking_partner\": false,",
     "  \"gates.confirm_milestone_scope\": true,"
   ],
-  "lines": 781,
+  "lines": 793,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
@@ -195,8 +195,8 @@
       "upstream": "gsd-core",
       "version": "v1.24.0"
     },
-    "digest": "sha256:b9fcad239f2f2125fe4037e533907f747399d2ecc183533b364c7c26e9ce9704",
+    "digest": "sha256:121e683bbc90cefe73d0e6a23a9ae7d27d730f1bbfa498b56394d439a719aa84",
     "prompt": "@gsd/core@VERSION:settings"
   },
-  "sha256": "b9fcad239f2f2125fe4037e533907f747399d2ecc183533b364c7c26e9ce9704"
+  "sha256": "121e683bbc90cefe73d0e6a23a9ae7d27d730f1bbfa498b56394d439a719aa84"
 }

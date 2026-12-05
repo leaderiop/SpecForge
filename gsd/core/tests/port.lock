@@ -3861,9 +3861,9 @@ gsd-core/workflows/new-milestone/steps/reset-phase-safety.md	kept	16+3	b20cd7a3b
 gsd-core/workflows/new-milestone/steps/reset-phase-safety.md	own	19+1	1	f2a17af0d52d	f27fbe7594ef	args
 gsd-core/workflows/new-milestone/steps/reset-phase-safety.md	kept	20+1	e3b0c44298fc
 gsd-core/workflows/new-project.md	kept	1+32	064fb70656f5
-gsd-core/workflows/new-project.md	own	33+14	11	a215f27d3efc	074f9851641d	resync
+gsd-core/workflows/new-project.md	own	33+14	11	a215f27d3efc	074f9851641d	ported-name
 gsd-core/workflows/new-project.md	kept	47+3	5b72c385513a
-gsd-core/workflows/new-project.md	own	50+1	1	97f5ddf318d4	dfc106f39f1c	resync
+gsd-core/workflows/new-project.md	own	50+1	1	97f5ddf318d4	dfc106f39f1c	served
 gsd-core/workflows/new-project.md	kept	51+17	1abe0d686e44
 gsd-core/workflows/new-project.md	own	68+3	3	0d55d89b0245	94a422da57c8	prose
 gsd-core/workflows/new-project.md	kept	71+23	5db3dff00a01
@@ -3877,7 +3877,7 @@ gsd-core/workflows/new-project.md	own	113+1	1	5729aaeefd99	20bfdc45056f	served
 gsd-core/workflows/new-project.md	kept	114+13	21913ee04a95
 gsd-core/workflows/new-project.md	own	127+1	1	c019317497dc	fd47dd8369ad	ported-name
 gsd-core/workflows/new-project.md	kept	128+21	e7f992e59225
-gsd-core/workflows/new-project.md	own	149+1	1	cb4590b285ed	d8d4137876ad	resync
+gsd-core/workflows/new-project.md	own	149+1	1	cb4590b285ed	d8d4137876ad	prose
 gsd-core/workflows/new-project.md	kept	150+33	71b841dbaf06
 gsd-core/workflows/new-project.md	own	183+1	1	df87f115ce0d	5645ef3fd19b	prose
 gsd-core/workflows/new-project.md	kept	184+2	34a0179158fe
@@ -3889,41 +3889,33 @@ gsd-core/workflows/new-project.md	own	193+3	3	e1836eb88861	dc74117377e8	prose
 gsd-core/workflows/new-project.md	kept	196+3	c5233ab79127
 gsd-core/workflows/new-project.md	own	199+98	6	635742e563b7	60c7af78cbb9	ported-name
 gsd-core/workflows/new-project.md	kept	297+1	ad332335cfaa
-gsd-core/workflows/new-project.md	own	298+2	1	ad5b64e0a388	c782169313b2	resync
+gsd-core/workflows/new-project.md	own	298+2	1	ad5b64e0a388	c782169313b2	ported-name
 gsd-core/workflows/new-project.md	kept	300+6	8bc2ec03fba5
 gsd-core/workflows/new-project.md	own	306+5	2	ab85be121a20	de8948b64d79	prose
 gsd-core/workflows/new-project.md	kept	311+5	e5a378c7998f
 gsd-core/workflows/new-project.md	own	316+1	0	3e20a9e4c1bb	e3b0c44298fc	served
-gsd-core/workflows/new-project.md	kept	317+5	d0baac741b42
-gsd-core/workflows/new-project.md	own	322+1	0	5ec460e411a6	e3b0c44298fc	resync
-gsd-core/workflows/new-project.md	kept	323+8	f65218c0470d
+gsd-core/workflows/new-project.md	kept	317+14	f80dee4c6f5b
 gsd-core/workflows/new-project.md	own	331+1	0	08699a24ab30	e3b0c44298fc	review
-gsd-core/workflows/new-project.md	kept	332+5	175ee8acedf5
-gsd-core/workflows/new-project.md	own	337+1	0	6a21300a3633	e3b0c44298fc	resync
-gsd-core/workflows/new-project.md	kept	338+31	0b449520a23f
-gsd-core/workflows/new-project.md	own	369+7	5	85a529cc16e9	451c955e4c19	resync
+gsd-core/workflows/new-project.md	kept	332+37	d708b356635f
+gsd-core/workflows/new-project.md	own	369+7	6	85a529cc16e9	946856e38b6c	review
 gsd-core/workflows/new-project.md	kept	376+8	1555b92f07a3
 gsd-core/workflows/new-project.md	own	384+1	1	a3fec3d1b114	d5adb8e64798	review
 gsd-core/workflows/new-project.md	kept	385+21	0e367fcc64b4
 gsd-core/workflows/new-project.md	own	406+2	1	477b23c63f82	00cf66a667a4	review
-gsd-core/workflows/new-project.md	kept	408+51	3d84a27a6a36
-gsd-core/workflows/new-project.md	own	459+9	0	018f1ef76b97	e3b0c44298fc	resync
-gsd-core/workflows/new-project.md	kept	468+4	f644e87c4dcc
-gsd-core/workflows/new-project.md	own	472+3	2	cdc673763876	84045b5c11bf	resync
-gsd-core/workflows/new-project.md	kept	475+5	7f458b37798e
+gsd-core/workflows/new-project.md	kept	408+72	ed9d919b2388
 gsd-core/workflows/new-project.md	own	480+1	1	8c6a4b3a4fea	8c9cae0ef0e1	review
 gsd-core/workflows/new-project.md	kept	481+30	4b9a18f3f471
 gsd-core/workflows/new-project.md	own	511+9	0	d05ddaeb71d4	e3b0c44298fc	ported-name
-gsd-core/workflows/new-project.md	kept	520+103	56832bd41915
-gsd-core/workflows/new-project.md	own	623+18	0	6bde1b00d466	e3b0c44298fc	resync
-gsd-core/workflows/new-project.md	kept	641+11	1c79a24c9c20
-gsd-core/workflows/new-project.md	own	652+1	1	1af4a7fcd22f	534a35b8da12	resync
+gsd-core/workflows/new-project.md	kept	520+112	492cc458f80a
+gsd-core/workflows/new-project.md	own	632+1	1	54a69037fac1	a76500550c2b	review
+gsd-core/workflows/new-project.md	kept	633+19	6c57f27594b0
+gsd-core/workflows/new-project.md	own	652+1	1	1af4a7fcd22f	534a35b8da12	prose
 gsd-core/workflows/new-project.md	kept	653+2	5f046190424d
-gsd-core/workflows/new-project.md	own	655+2	2	dbd8d44d2d7e	951547fd9a75	resync
+gsd-core/workflows/new-project.md	own	655+2	2	dbd8d44d2d7e	49ba5822f181	ported-name
 gsd-core/workflows/new-project.md	kept	657+4	8fed1502f39d
 gsd-core/workflows/new-project.md	own	661+9	0	7e60996d003d	e3b0c44298fc	ported-name
 gsd-core/workflows/new-project.md	kept	670+3	0d9df6b46aad
-gsd-core/workflows/new-project.md	own	673+1	1	3369800036ac	3c7f0fa2b86e	resync
+gsd-core/workflows/new-project.md	own	673+1	1	3369800036ac	3c7f0fa2b86e	ported-name
 gsd-core/workflows/new-project.md	kept	674+8	cdb0f4b6e21f
 gsd-core/workflows/new-project.md	own	682+1	1	b881db5614a7	9415e450a36e	served
 gsd-core/workflows/new-project.md	kept	683+2	5f046190424d
@@ -3933,7 +3925,7 @@ gsd-core/workflows/new-project.md	own	701+9	8	09b94a1d3723	c7f123504828	ported-n
 gsd-core/workflows/new-project.md	kept	710+27	0b2c80781b8a
 gsd-core/workflows/new-project.md	own	737+1	1	d0d3416a8b37	0cf1d1fd4f78	prose
 gsd-core/workflows/new-project.md	kept	738+2	5f046190424d
-gsd-core/workflows/new-project.md	own	740+1	10	f2e29ce53faf	f8d5ced62931	resync
+gsd-core/workflows/new-project.md	own	740+1	10	f2e29ce53faf	f8d5ced62931	prose
 gsd-core/workflows/new-project.md	kept	741+6	6aa063ff8383
 gsd-core/workflows/new-project.md	own	747+2	2	166f9771c455	4d51c40310f6	served
 gsd-core/workflows/new-project.md	kept	749+11	e80cb9c48a63
@@ -3947,7 +3939,7 @@ gsd-core/workflows/new-project.md	own	776+4	1	26adeba707ac	0d1980aa6998	prose
 gsd-core/workflows/new-project.md	kept	780+5	63d0b7ea47e3
 gsd-core/workflows/new-project.md	own	785+3	2	96559e5d2cb6	ab8938663a73	prose
 gsd-core/workflows/new-project.md	kept	788+7	31b7a3d46dda
-gsd-core/workflows/new-project.md	own	795+7	26	ba32b7bd1a96	d76e44cf69a5	resync
+gsd-core/workflows/new-project.md	own	795+7	26	ba32b7bd1a96	d76e44cf69a5	ported-name
 gsd-core/workflows/new-project.md	kept	802+3	61d8e0b1e3c3
 gsd-core/workflows/new-project.md	own	805+1	1	3fa32c40c3b9	1347d6ac7453	prose
 gsd-core/workflows/new-project.md	kept	806+6	f6405e580aaa
@@ -3959,15 +3951,15 @@ gsd-core/workflows/new-project.md	own	837+1	1	d531c35cc9d6	3aebb3ff5c5a	review
 gsd-core/workflows/new-project.md	kept	838+9	f5ea92513137
 gsd-core/workflows/new-project.md	own	847+1	1	bc754ec3fa69	80789cc2bcaa	prose
 gsd-core/workflows/new-project.md	kept	848+67	65bcb383cd2d
-gsd-core/workflows/new-project.md	own	915+10	5	2e6519824bdc	50fc8a8fd782	resync
+gsd-core/workflows/new-project.md	own	915+10	5	2e6519824bdc	50fc8a8fd782	prose
 gsd-core/workflows/new-project.md	kept	925+45	69e85676622d
-gsd-core/workflows/new-project.md	own	970+1	1	fa11ee6721d7	41869ca30766	resync
+gsd-core/workflows/new-project.md	own	970+1	1	fa11ee6721d7	41869ca30766	ported-name
 gsd-core/workflows/new-project.md	kept	971+27	7d58a082cb05
 gsd-core/workflows/new-project.md	own	998+14	1	d033ab21fa63	5448dd3dfa91	prose
 gsd-core/workflows/new-project.md	kept	1012+10	8515952a4ba0
 gsd-core/workflows/new-project.md	own	1022+3	1	42887f63aebc	60aebbff1837	prose
 gsd-core/workflows/new-project.md	kept	1025+3	04f89f1a14cd
-gsd-core/workflows/new-project.md	own	1028+6	0	50a4c8c2a42b	e3b0c44298fc	resync
+gsd-core/workflows/new-project.md	own	1028+6	0	50a4c8c2a42b	e3b0c44298fc	relic
 gsd-core/workflows/new-project.md	kept	1034+10	5a4ba3988d2f
 gsd-core/workflows/new-project.md	own	1044+1	1	3243641cfe3c	1b6ef9f296f3	typed-edit
 gsd-core/workflows/new-project.md	kept	1045+2	4fcc07a465f2
@@ -3979,29 +3971,29 @@ gsd-core/workflows/new-project.md	own	1113+1	1	4f70ca6a3c5d	456ab0085108	prose
 gsd-core/workflows/new-project.md	kept	1114+15	14d67760825b
 gsd-core/workflows/new-project.md	own	1129+1	1	7f70c433034c	61a6efd1e1b0	prose
 gsd-core/workflows/new-project.md	kept	1130+2	338827ab8c14
-gsd-core/workflows/new-project.md	own	1132+6	0	cad236b2ae74	e3b0c44298fc	resync
+gsd-core/workflows/new-project.md	own	1132+6	0	cad236b2ae74	e3b0c44298fc	relic
 gsd-core/workflows/new-project.md	kept	1138+2	5d707789cf2e
 gsd-core/workflows/new-project.md	own	1140+1	1	19d5a2babd1b	75abde354f8e	prose
 gsd-core/workflows/new-project.md	kept	1141+10	25eb952de750
-gsd-core/workflows/new-project.md	own	1151+1	1	c6ae0cf73b3d	0bc9e518eefb	resync
+gsd-core/workflows/new-project.md	own	1151+1	1	c6ae0cf73b3d	0bc9e518eefb	prose
 gsd-core/workflows/new-project.md	kept	1152+4	854828658fbf
 gsd-core/workflows/new-project.md	own	1156+1	1	8753c8565961	e6858fece5c1	ported-name
 gsd-core/workflows/new-project.md	kept	1157+7	75b978ed2320
-gsd-core/workflows/new-project.md	own	1164+1	1	af566bd96933	362e8f980468	resync
+gsd-core/workflows/new-project.md	own	1164+1	1	af566bd96933	362e8f980468	ported-name
 gsd-core/workflows/new-project.md	kept	1165+13	0f37f590e801
-gsd-core/workflows/new-project.md	own	1178+5	5	e8cf7f6ee8ec	8539e9d1bef1	resync
+gsd-core/workflows/new-project.md	own	1178+5	5	e8cf7f6ee8ec	8539e9d1bef1	ported-name
 gsd-core/workflows/new-project.md	kept	1183+15	2785ff11ed27
 gsd-core/workflows/new-project.md	own	1198+1	1	02052d654ce7	5b12e12b089e	relic
 gsd-core/workflows/new-project.md	kept	1199+2	5f046190424d
-gsd-core/workflows/new-project.md	own	1201+2	2	c2202ccd4a98	d2301e6b955c	resync
+gsd-core/workflows/new-project.md	own	1201+2	2	c2202ccd4a98	d2301e6b955c	ported-name
 gsd-core/workflows/new-project.md	kept	1203+9	0ff30b4d381b
 gsd-core/workflows/new-project.md	own	1212+1	1	2aaf28ab1fba	977556e527b7	prose
 gsd-core/workflows/new-project.md	kept	1213+21	67cd96ee67a2
 gsd-core/workflows/new-project.md	own	1234+1	1	2aaf28ab1fba	977556e527b7	prose
 gsd-core/workflows/new-project.md	kept	1235+17	a14a1fbfa009
-gsd-core/workflows/new-project.md	own	1252+3	3	f229c83993e5	0710e07e2efc	resync
+gsd-core/workflows/new-project.md	own	1252+3	3	f229c83993e5	0710e07e2efc	ported-name
 gsd-core/workflows/new-project.md	kept	1255+5	267988984c41
-gsd-core/workflows/new-project.md	own	1260+3	3	20631574f71b	dbe5bc048bc8	resync
+gsd-core/workflows/new-project.md	own	1260+3	3	20631574f71b	dbe5bc048bc8	prose
 gsd-core/workflows/new-project.md	kept	1263+6	866249c20b58
 gsd-core/workflows/new-project.md	own	1269+1	1	3846db6e5151	dcd1fadb0b9c	ported-name
 gsd-core/workflows/new-project.md	kept	1270+3	d0e4d7b0d01a
@@ -4048,16 +4040,16 @@ gsd-core/workflows/new-project/steps/auto-mode-config.md	kept	1+6	4b76366d6512
 gsd-core/workflows/new-project/steps/auto-mode-config.md	own	7+1	1	1f3c958a5e5b	91818e18d3d2	review
 gsd-core/workflows/new-project/steps/auto-mode-config.md	kept	8+21	a0261142115d
 gsd-core/workflows/new-project/steps/auto-mode-config.md	own	29+9	0	d05ddaeb71d4	e3b0c44298fc	ported-name
-gsd-core/workflows/new-project/steps/auto-mode-config.md	kept	38+89	17da2f2b324b
-gsd-core/workflows/new-project/steps/auto-mode-config.md	own	127+18	0	7339a44109bf	e3b0c44298fc	resync
-gsd-core/workflows/new-project/steps/auto-mode-config.md	kept	145+15	0e014f098e10
+gsd-core/workflows/new-project/steps/auto-mode-config.md	kept	38+98	9b2b042ca7ba
+gsd-core/workflows/new-project/steps/auto-mode-config.md	own	136+1	1	54a69037fac1	a76500550c2b	review
+gsd-core/workflows/new-project/steps/auto-mode-config.md	kept	137+23	c4e855fd49d8
 gsd-core/workflows/new-project/steps/auto-mode-config.md	own	160+2	2	4a70a8f334ee	d48e98a25990	prose
 gsd-core/workflows/new-project/steps/auto-mode-config.md	kept	162+9	2b76c588f3a4
-gsd-core/workflows/new-project/steps/auto-mode-config.md	own	171+1	1	1af4a7fcd22f	534a35b8da12	resync
+gsd-core/workflows/new-project/steps/auto-mode-config.md	own	171+1	1	1af4a7fcd22f	534a35b8da12	prose
 gsd-core/workflows/new-project/steps/auto-mode-config.md	kept	172+2	5f046190424d
-gsd-core/workflows/new-project/steps/auto-mode-config.md	own	174+6	4	363b5f5724d2	597660ba0fca	resync
+gsd-core/workflows/new-project/steps/auto-mode-config.md	own	174+6	4	363b5f5724d2	9cb5c6c13c6d	ported-name
 gsd-core/workflows/new-project/steps/auto-mode-config.md	kept	180+4	846a356fd758
-gsd-core/workflows/new-project/steps/auto-mode-config.md	own	184+2	2	a193d15c7d42	ca061e646df5	resync
+gsd-core/workflows/new-project/steps/auto-mode-config.md	own	184+2	2	a193d15c7d42	ca061e646df5	ported-name
 gsd-core/workflows/new-project/steps/auto-mode-config.md	kept	186+5	b92b50cd1ff7
 gsd-core/workflows/new-project/steps/auto-mode-config.md	own	191+1	1	f7d3242ca733	f1183433230a	ported-name
 gsd-core/workflows/new-project/steps/auto-mode-config.md	kept	192+4	03635b9a101d
@@ -5656,9 +5648,9 @@ gsd-core/workflows/settings-advanced.md	kept	841+39	2b305a32951c
 gsd-core/workflows/settings-advanced.md	own	880+1	1	05f5f6998dd2	65ab93ff0c6f	ported-name
 gsd-core/workflows/settings-advanced.md	kept	881+10	007b9cdb5041
 gsd-core/workflows/settings-integrations.md	kept	1+4	6fb9c4c5690e
-gsd-core/workflows/settings-integrations.md	own	5+1	1	1216ae718f81	9cfa4b9bfd68	resync
+gsd-core/workflows/settings-integrations.md	own	5+1	1	1216ae718f81	9cfa4b9bfd68	ported-name
 gsd-core/workflows/settings-integrations.md	kept	6+8	24a6aa2f429c
-gsd-core/workflows/settings-integrations.md	own	14+3	3	4243631475ec	26ad4d92c521	resync
+gsd-core/workflows/settings-integrations.md	own	14+3	3	4243631475ec	26ad4d92c521	prose
 gsd-core/workflows/settings-integrations.md	kept	17+2	0cc67504e181
 gsd-core/workflows/settings-integrations.md	own	19+4	4	215fdadf8e88	d79c14ea8cb9	workflow
 gsd-core/workflows/settings-integrations.md	kept	23+1	6fc5e60898ce
@@ -5668,7 +5660,7 @@ gsd-core/workflows/settings-integrations.md	own	50+3	3	c9bb63a686e4	c59d38a1f550
 gsd-core/workflows/settings-integrations.md	kept	53+1	3ba628c0f678
 gsd-core/workflows/settings-integrations.md	own	54+3	3	8e9ae1310fe0	8b81777de065	ported-name
 gsd-core/workflows/settings-integrations.md	kept	57+1	421185ca32f0
-gsd-core/workflows/settings-integrations.md	own	58+1	1	f42df2ee65bb	30dd21ed44b7	resync
+gsd-core/workflows/settings-integrations.md	own	58+1	1	f42df2ee65bb	30dd21ed44b7	ported-name
 gsd-core/workflows/settings-integrations.md	kept	59+14	c4b0f08ba0c9
 gsd-core/workflows/settings-integrations.md	own	73+1	1	7874dabf6888	dc8aea464f63	workflow
 gsd-core/workflows/settings-integrations.md	kept	74+3	286448d018a0
@@ -5695,9 +5687,9 @@ gsd-core/workflows/settings-integrations.md	kept	336+8	1ce865c4306d
 gsd-core/workflows/settings-integrations.md	own	344+2	2	1c449a21a681	c244b0c65c6a	workflow
 gsd-core/workflows/settings-integrations.md	kept	346+4	4a3b3cf8b9e5
 gsd-core/workflows/settings.md	kept	1+1	67c8626203ca
-gsd-core/workflows/settings.md	own	2+1	1	3a39b71ff616	f9f9c51eebb7	resync
+gsd-core/workflows/settings.md	own	2+1	1	3a39b71ff616	f9f9c51eebb7	served
 gsd-core/workflows/settings.md	kept	3+12	7145f644502f
-gsd-core/workflows/settings.md	own	15+14	6	b22d5359e042	f1a810a19420	resync
+gsd-core/workflows/settings.md	own	15+14	6	b22d5359e042	f1a810a19420	ported-name
 gsd-core/workflows/settings.md	kept	29+4	b28fac2a3468
 gsd-core/workflows/settings.md	own	33+2	1	08fe4a956106	5f3d70438e70	ported-name
 gsd-core/workflows/settings.md	kept	35+4	a29f1adeeca3
@@ -5710,9 +5702,7 @@ gsd-core/workflows/settings.md	kept	57+1	d4f234eab4a6
 gsd-core/workflows/settings.md	own	58+2	0	ce1d074570fe	e3b0c44298fc	served
 gsd-core/workflows/settings.md	kept	60+2	4e60a595d8be
 gsd-core/workflows/settings.md	own	62+1	0	6944540124ce	e3b0c44298fc	ported-name
-gsd-core/workflows/settings.md	kept	63+2	4562fca85be1
-gsd-core/workflows/settings.md	own	65+1	0	c7d1e55bbc7d	e3b0c44298fc	resync
-gsd-core/workflows/settings.md	kept	66+15	d3c39435a217
+gsd-core/workflows/settings.md	kept	63+18	b0c9ab26b348
 gsd-core/workflows/settings.md	own	81+1	1	d0da01e34fe3	293152cdf967	ported-name
 gsd-core/workflows/settings.md	kept	82+7	e3613fb68a82
 gsd-core/workflows/settings.md	own	89+1	1	3f8e74d514e7	74e7d2fe3c11	ported-name
@@ -5725,7 +5715,7 @@ gsd-core/workflows/settings.md	own	119+1	1	4f8dab8c0dc4	2ad9f2dc1b6e	review
 gsd-core/workflows/settings.md	kept	120+2	6342427c05bb
 gsd-core/workflows/settings.md	own	122+1	1	4f7de227c394	b84295c9b10c	review
 gsd-core/workflows/settings.md	kept	123+2	02194faaed15
-gsd-core/workflows/settings.md	own	125+1	1	c89bc75e1b21	05a1ff297e4a	resync
+gsd-core/workflows/settings.md	own	125+1	1	c89bc75e1b21	1b73cffd8fda	review
 gsd-core/workflows/settings.md	kept	126+2	2cfa1be35aba
 gsd-core/workflows/settings.md	own	128+1	1	d483b54b8cad	ec49b383585c	review
 gsd-core/workflows/settings.md	kept	129+2	50591a86f99e
@@ -5736,9 +5726,9 @@ gsd-core/workflows/settings.md	kept	135+2	abd4cafd7b3f
 gsd-core/workflows/settings.md	own	137+1	1	c1c3b1119622	a88787710f9f	review
 gsd-core/workflows/settings.md	kept	138+3	feda7bbddf01
 gsd-core/workflows/settings.md	own	141+2	0	279e50ec1ec9	e3b0c44298fc	review
-gsd-core/workflows/settings.md	kept	143+162	0d4698e89be4
-gsd-core/workflows/settings.md	own	305+9	0	7f521f4432f9	e3b0c44298fc	resync
-gsd-core/workflows/settings.md	kept	314+29	a7fc46b99909
+gsd-core/workflows/settings.md	kept	143+166	bb5b74651cbb
+gsd-core/workflows/settings.md	own	309+1	1	cccd9df88d77	81a8568a588f	review
+gsd-core/workflows/settings.md	kept	310+33	8856d6bfdb78
 gsd-core/workflows/settings.md	own	343+1	1	21c120d57596	ec8232fa56e1	prose
 gsd-core/workflows/settings.md	kept	344+72	3c9e65e936e3
 gsd-core/workflows/settings.md	own	416+9	0	480af5392ad7	e3b0c44298fc	ported-name
@@ -5748,20 +5738,18 @@ gsd-core/workflows/settings.md	kept	444+6	eeeac19b94b0
 gsd-core/workflows/settings.md	own	450+18	0	a2daf137e573	e3b0c44298fc	ported-name
 gsd-core/workflows/settings.md	kept	468+12	039fee02bcdf
 gsd-core/workflows/settings.md	own	480+1	0	0cc7b28a7bc1	e3b0c44298fc	review
-gsd-core/workflows/settings.md	kept	481+19	5ed581f3c7bd
-gsd-core/workflows/settings.md	own	500+2	1	5d7220b8b0f7	8a148fbc82ab	resync
-gsd-core/workflows/settings.md	kept	502+7	3b340267d918
+gsd-core/workflows/settings.md	kept	481+28	03526f46d70b
 gsd-core/workflows/settings.md	own	509+4	0	b91aee11fc2f	e3b0c44298fc	review
 gsd-core/workflows/settings.md	kept	513+25	8135fb0ce670
 gsd-core/workflows/settings.md	own	538+1	1	82713a8afb67	49a6eccbdc55	ported-name
 gsd-core/workflows/settings.md	kept	539+15	800fa6d237b3
 gsd-core/workflows/settings.md	own	554+1	0	2523b171ea4f	e3b0c44298fc	served
 gsd-core/workflows/settings.md	kept	555+3	14bae557d56e
-gsd-core/workflows/settings.md	own	558+1	1	86eef145d7ee	684c3300426b	resync
+gsd-core/workflows/settings.md	own	558+1	1	86eef145d7ee	9b79d37cb12d	ported-name
 gsd-core/workflows/settings.md	kept	559+3	04b23c56ded8
 gsd-core/workflows/settings.md	own	562+1	1	0c2d4ed4824b	f5482c4d5ac5	ported-name
 gsd-core/workflows/settings.md	kept	563+3	c15f43a663e1
-gsd-core/workflows/settings.md	own	566+62	5	b4044ad398e2	a5698a5788a9	resync
+gsd-core/workflows/settings.md	own	566+62	5	b4044ad398e2	a5698a5788a9	workflow
 gsd-core/workflows/settings.md	kept	628+20	28a308fef584
 gsd-core/workflows/settings.md	own	648+1	0	8638fc2b0ea3	e3b0c44298fc	served
 gsd-core/workflows/settings.md	kept	649+1	ee60d7418c63
@@ -5769,9 +5757,11 @@ gsd-core/workflows/settings.md	own	650+1	0	fa33d718d01e	e3b0c44298fc	served
 gsd-core/workflows/settings.md	kept	651+8	d32177aed49d
 gsd-core/workflows/settings.md	own	659+0	1	e3b0c44298fc	1c0e6ee78eae	review
 gsd-core/workflows/settings.md	kept	659+2	58bd969c8b06
-gsd-core/workflows/settings.md	own	661+2	1	0528c21a19e5	ac0b23656fbe	resync
+gsd-core/workflows/settings.md	own	661+0	1	e3b0c44298fc	ac0b23656fbe	review
+gsd-core/workflows/settings.md	kept	661+1	75cbf597c30e
+gsd-core/workflows/settings.md	own	662+1	0	76d085b54ee4	e3b0c44298fc	served
 gsd-core/workflows/settings.md	kept	663+17	57231d8cf4ef
-gsd-core/workflows/settings.md	own	680+1	1	af65779d7513	d6fe648e02c3	resync
+gsd-core/workflows/settings.md	own	680+1	1	af65779d7513	b10fc0f610c0	served
 gsd-core/workflows/settings.md	kept	681+1	775f4bb5f08b
 gsd-core/workflows/settings.md	own	682+1	1	421af67f908b	8ca276a3c89d	workflow
 gsd-core/workflows/settings.md	kept	683+3	b75f7be1d6e5

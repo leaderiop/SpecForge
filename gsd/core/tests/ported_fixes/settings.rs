@@ -1,7 +1,7 @@
 //! The text re-ports of the settings workflows: the planner stall keys of the advanced prompt (v1.20 row 11, upstream
-//! #5827).
+//! #5827) and the executor routing question of new-project and settings (v1.21-v1.22 row 53, upstream #6225).
 
-use super::{HOSTS, rendered_with};
+use super::{HOSTS, rendered, rendered_with};
 
 /// The text of the advanced settings workflow as `/gsd-config --advanced` renders it on `host`: from its purpose to
 /// its success criteria.
@@ -81,6 +81,98 @@ fn the_advanced_settings_prompt_sets_the_planner_stall_keys() {
         assert!(
             update.contains("`specforge settings set @gsd/core <key> <value>`"),
             "{host}: update_config does not write through the settings verb"
+        );
+    }
+}
+
+/// The question that asks which executors may run plans, as v1.22.0 words it, and its two answers.
+const ROUTING_QUESTION: &str = "Executor for plans: use gsd-executor only, or allow other executors installed on this runtime (named by a plan's agent_hint)?";
+const ROUTING_ANSWERS: [(&str, &str); 2] = [
+    ("Allow installed executors (Recommended)", "true"),
+    ("gsd-executor only", "false"),
+];
+const ROUTING_KEY: &str = "workflow.agent_hint_routing";
+
+/// The setting keys `text` names, each as a whole word.
+fn keys_named(text: &str) -> Vec<&'static str> {
+    gsd_core::settings::key_names()
+        .filter(|key| {
+            let word = format!(
+                r"(^|[^A-Za-z0-9_.]){}([^A-Za-z0-9_.]|$)",
+                regex::escape(key)
+            );
+            regex::Regex::new(&word)
+                .expect("a key pattern")
+                .is_match(text)
+        })
+        .collect()
+}
+
+/// `text` asks the routing question and offers its two answers.
+fn asks_the_routing_question(name: &str, text: &str) {
+    let at = text
+        .find(ROUTING_QUESTION)
+        .unwrap_or_else(|| panic!("{name}: never asks which executors may run plans"));
+    let question = &text[at..];
+    let question = &question[..question.find("\n  }").expect("the question's end")];
+    for (answer, _) in ROUTING_ANSWERS {
+        assert!(
+            question.contains(&format!("label: \"{answer}\"")),
+            "{name}: the routing question does not offer {answer:?}"
+        );
+    }
+}
+
+/// v1.22 #53 (upstream #6225, #6211): new-project (its questions and its auto-mode step) and settings ask which
+/// executors may run plans and write the answer to `workflow.agent_hint_routing` and no other key. In new-project the
+/// lines that map the answer name that key alone and give each answer its value; in settings the section layout
+/// gives the question's header that key alone, and the confirmation shows it.
+#[test]
+fn new_project_and_settings_ask_the_routing_question() {
+    let step = "gsd-core/workflows/new-project/steps/auto-mode-config.md";
+    let mut new_project: Vec<(String, String)> = rendered("new-project")
+        .into_iter()
+        .map(|(host, text)| (format!("new-project on {host}"), text))
+        .collect();
+    let body = gsd_core::prompts::asset(step).unwrap_or_else(|| panic!("{step} is not embedded"));
+    new_project.push((step.to_string(), body.to_string()));
+    for (name, text) in &new_project {
+        asks_the_routing_question(name, text);
+        let map = text
+            .find("// Map the Executor answer")
+            .map(|at| text[at..].split("\n\n").next().expect("a paragraph"))
+            .unwrap_or_else(|| panic!("{name}: nothing maps the Executor answer to a setting"));
+        assert_eq!(
+            keys_named(map),
+            [ROUTING_KEY],
+            "{name}: the Executor answer is not written to {ROUTING_KEY} alone: {map}"
+        );
+        for (answer, value) in ROUTING_ANSWERS {
+            assert!(
+                map.lines()
+                    .any(|l| l.contains(&format!("\"{answer}\"")) && l.trim_end().ends_with(value)),
+                "{name}: the Executor answer {answer:?} does not map to {value}: {map}"
+            );
+        }
+    }
+    for (host, text) in rendered("settings") {
+        let name = format!("settings on {host}");
+        asks_the_routing_question(&name, &text);
+        let item = text
+            .find("Executor (`")
+            .map(|at| &text[at..at + text[at..].find(')').expect("the item's end")])
+            .unwrap_or_else(|| {
+                panic!("{name}: the section layout gives the Executor question no key")
+            });
+        assert_eq!(
+            keys_named(item),
+            [ROUTING_KEY],
+            "{name}: the Executor question writes another key: {item}"
+        );
+        assert!(
+            text.lines()
+                .any(|l| l.starts_with("| Executor ") && l.contains("gsd-executor only")),
+            "{name}: the confirmation shows no Executor row"
         );
     }
 }

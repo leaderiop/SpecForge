@@ -116,6 +116,24 @@ AskUserQuestion([
 //   Q1 "Standard tier…" + Q2 "Quality"  → model_profile = "quality"
 //   Q1 "Standard tier…" + Q2 "Balanced" → model_profile = "balanced"
 //   Q1 "Standard tier…" + Q2 "Budget"   → model_profile = "budget"
+
+// Executor policy (#6211): always asked, after the model-profile questions and
+// independent of them.
+AskUserQuestion([
+  {
+    header: "Executor",
+    question: "Executor for plans: use gsd-executor only, or allow other executors installed on this runtime (named by a plan's agent_hint)?",
+    multiSelect: false,
+    options: [
+      { label: "Allow installed executors (Recommended)", description: "A plan whose agent_hint names an executor agent installed on this runtime runs on that agent; a hint that does not resolve runs on gsd-executor. GSD roles such as gsd-verifier are never used as executors. Plans without a hint run on gsd-executor." },
+      { label: "gsd-executor only", description: "Every plan runs on gsd-executor; agent_hint is ignored." }
+    ]
+  }
+])
+
+// Map the Executor answer → workflow.agent_hint_routing:
+//   "Allow installed executors (Recommended)" → true
+//   "gsd-executor only"                       → false
 ```
 
 **Round 3 — PR body onboarding:**
@@ -147,7 +165,7 @@ Record the settings with all choices (the settings default the rest):
 ```bash
 # the commands below are specforge commands: there is no launcher to define
 # no folder to create: the entities live in the spec
-# the choices go in as settings, one `specforge settings set @gsd/core <name> <value>` per answer (mode yolo, granularity, parallelization, model_profile, workflow.*, plan_review.source_grounding); the PR body sections stay at their defaults
+# the choices go in as settings, one `specforge settings set @gsd/core <name> <value>` per answer (mode yolo, granularity, parallelization, model_profile, workflow.*, workflow.agent_hint_routing from the Executor answer, plan_review.source_grounding); the PR body sections stay at their defaults
 ```
 
 **Commit config.json:**

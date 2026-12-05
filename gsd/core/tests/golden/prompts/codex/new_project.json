@@ -61,7 +61,7 @@
     "```bash",
     ""
   ],
-  "bytes": 84547,
+  "bytes": 86269,
   "end": [
     "TIER=\"{v1, v2 or out_of_scope}\"",
     "IFS= read -rd '' REASON <<'TEXT' || true; REASON=${REASON%$'\\n'}",
@@ -186,7 +186,7 @@
     "",
     "Generic-agent workaround (multi_agent_v1 schema — NO agent_type field):"
   ],
-  "lines": 1964,
+  "lines": 1995,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
@@ -195,7 +195,7 @@
       "upstream": "gsd-core",
       "version": "v1.24.0"
     },
-    "digest": "sha256:6649fcec0ae23bebc406611070a850b8f1319f44f2f240af26a291813393c6a6",
+    "digest": "sha256:f31c24d0344bfdd77c04c76fc8917186641c32e1ee53cd3ecec2dcb163758f6e",
     "prompt": "@gsd/core@VERSION:new_project",
     "steps": [
       {
@@ -227,5 +227,5 @@
       }
     ]
   },
-  "sha256": "6649fcec0ae23bebc406611070a850b8f1319f44f2f240af26a291813393c6a6"
+  "sha256": "f31c24d0344bfdd77c04c76fc8917186641c32e1ee53cd3ecec2dcb163758f6e"
 }

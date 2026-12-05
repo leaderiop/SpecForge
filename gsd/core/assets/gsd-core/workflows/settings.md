@@ -50,6 +50,7 @@ Parse current values (default to `true` if not present):
 - `git.branching_strategy` — branching approach (default: `"none"`)
 - `workflow.use_worktrees` — whether parallel executor agents run in worktree isolation (honored when the runtime declares a `dispatch.isolation` primitive — `harness-worktree` or `orchestrator-worktree`; runtimes declaring `none` default it to `false` and fail closed on an explicit `true` — #1521, #2486, #2584)
 - `workflow.compact_content` — load token-minimized instruction variants where they exist, trading rarely-needed elaboration for a smaller always-loaded instruction window (default: false if absent; #4139)
+- `workflow.agent_hint_routing` — executor policy: `true` lets a plan's `agent_hint:` pick an installed executor agent (GSD roles refused); `false` runs every plan on `gsd-executor` (default: true if absent; #6211)
 - `model_policy.provider` — provider slug for model policy (default: `null`; known values: anthropic, openai, google, qwen; set via /gsd:config --advanced)
 - `model_policy.budget` — budget level for model policy (default: `null`; known values: high, medium, low; set via /gsd:config --advanced)
 - `model_policy.high` — model ID for high-cost tier (default: `null`; set via /gsd:config --advanced)
@@ -109,7 +110,7 @@ Section layout (each setting with the question `header` that asks it and its key
 Research (`workflow.research`), Plan Check (`workflow.plan_check`), Drift Guard (`plan_review.source_grounding`), Pattern Mapper (`workflow.pattern_mapper`), Nyquist (`workflow.nyquist_validation`), UI Phase (`workflow.ui_phase`), UI Gate (`workflow.ui_safety_gate`), AI Phase (`workflow.ai_integration_phase`)
 
 ### Execution
-Verifier (`workflow.verifier`), TDD (`workflow.tdd_mode`), Code Review (`workflow.code_review`), Review Depth (`workflow.code_review_depth`) _(conditional — only when code_review=on)_, UI Review (`workflow.ui_review`)
+Verifier (`workflow.verifier`), TDD (`workflow.tdd_mode`), Code Review (`workflow.code_review`), Review Depth (`workflow.code_review_depth`) _(conditional — only when code_review=on)_, UI Review (`workflow.ui_review`), Executor (`workflow.agent_hint_routing`)
 
 ### Docs & Output
 Skip Discuss (`workflow.skip_discuss`), Worktrees (`workflow.use_worktrees`)
@@ -287,6 +288,15 @@ AskUserQuestion([
     ]
   },
   {
+    question: "Executor for plans: use gsd-executor only, or allow other executors installed on this runtime (named by a plan's agent_hint)?",
+    header: "Executor",
+    multiSelect: false,
+    options: [
+      { label: "Allow installed executors (Recommended)", description: "A plan's agent_hint may name an executor agent installed on this runtime; a hint that does not resolve runs on gsd-executor. GSD roles are never executors." },
+      { label: "gsd-executor only", description: "Every plan runs on gsd-executor; agent_hint is ignored." }
+    ]
+  },
+  {
     question: "Auto-advance pipeline? (discuss → plan → execute automatically)",
     header: "Auto",
     multiSelect: false,
@@ -445,7 +455,8 @@ Merge new settings into existing config.json:
     "discuss_mode": "discuss" | "assumptions",
     "skip_discuss": true/false,
     "use_worktrees": true/false,  // never written as true when the runtime's dispatch.isolation is none; omitted entirely when the user chose "Leave unchanged" (#2486)
-    "compact_content": true/false
+    "compact_content": true/false,
+    "agent_hint_routing": true/false
   },
   "plan_review": {
     "source_grounding": true/false
@@ -497,7 +508,7 @@ Merge new settings into existing config.json:
 
   `code_review_depth` is written only if the `code_review` question was answered `on`; otherwise leave the existing value in place.
 
-- **Non-capability keys** (`model_profile`, `workflow.plan_check`, `workflow.verifier`, `workflow.auto_advance`, `workflow.text_mode`, `workflow.compact_content`, `workflow.research_before_questions`, `workflow.discuss_mode`, `workflow.skip_discuss`, `workflow.use_worktrees`, `plan_review.source_grounding`, `git.*`, `hooks.*`, `model_policy.*`): write via `specforge settings set @gsd/core <key.path> <value>` as before.
+- **Non-capability keys** (`model_profile`, `workflow.plan_check`, `workflow.verifier`, `workflow.auto_advance`, `workflow.text_mode`, `workflow.compact_content`, `workflow.agent_hint_routing`, `workflow.research_before_questions`, `workflow.discuss_mode`, `workflow.skip_discuss`, `workflow.use_worktrees`, `plan_review.source_grounding`, `git.*`, `hooks.*`, `model_policy.*`): write via `specforge settings set @gsd/core <key.path> <value>` as before.
 
 `model_profile` is written on Q1 "Adaptive (Recommended)" (→ adaptive) or Q1 "Inherit" (→ inherit) immediately; for Q1 "Standard tier…", `model_profile` is written from Q2's answer. If Q1 = "Standard tier…" but Q2 is cancelled, leave the existing `model_profile` value unchanged — do not write any new value.
 
@@ -543,6 +554,7 @@ Display:
 | Context Warnings     | {On/Off} |
 | Compact Content      | {On/Off} |
 | Research Qs          | {On/Off} |
+| Executor             | {Allow installed executors/gsd-executor only} |
 
 These settings apply to future /gsd:plan-phase and /gsd:execute-phase runs.
 
@@ -560,7 +572,7 @@ Quick commands:
 
 <success_criteria>
 - [ ] Current config read
-- [ ] User presented with 23 settings, the keys of the section layout above, grouped into its six sections: Planning, Execution, Docs & Output, Features, Model & Pipeline, Misc. `code_review_depth` is conditional on `code_review=on`. Model profile uses a two-question split (Q1: Adaptive / Standard tier / Inherit; Q2: Quality / Balanced / Budget — only when Standard tier chosen) to stay within the 4-option AskUserQuestion cap while exposing all 5 valid profiles (#3784). Drift Guard (`plan_review.source_grounding`) is in the Planning section.
+- [ ] User presented with 24 settings, the keys of the section layout above, grouped into its six sections: Planning, Execution, Docs & Output, Features, Model & Pipeline, Misc. `code_review_depth` is conditional on `code_review=on`. Model profile uses a two-question split (Q1: Adaptive / Standard tier / Inherit; Q2: Quality / Balanced / Budget — only when Standard tier chosen) to stay within the 4-option AskUserQuestion cap while exposing all 5 valid profiles (#3784). Drift Guard (`plan_review.source_grounding`) is in the Planning section.
 - [ ] Config updated with model_profile, workflow, and git sections
 - [ ] No global defaults written (there are none here)
 - [ ] Changes confirmed to user

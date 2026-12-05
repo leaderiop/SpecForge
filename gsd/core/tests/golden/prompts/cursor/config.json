@@ -61,7 +61,7 @@
     "specforge settings --format json --extension @gsd/core",
     "```"
   ],
-  "bytes": 96815,
+  "bytes": 97778,
   "end": [
     "- [ ] `agent_skills.<agent-type>` slugs validated against `[a-zA-Z0-9_-]+` before write; `review.models.<cli>` slugs accepted only from the registry-derived settable set; skill lists written as JSON arrays (never comma-joined strings)",
     "- [ ] Config merge preserves all keys outside the three sections this workflow owns",
@@ -186,7 +186,7 @@
     "<name> <value>`.",
     ""
   ],
-  "lines": 2019,
+  "lines": 2031,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
@@ -195,8 +195,8 @@
       "upstream": "gsd-core",
       "version": "v1.24.0"
     },
-    "digest": "sha256:1bbf433fccb487ae4a36962df74ee09f98f317e1b6c2c100e8b033d00c7fbd16",
+    "digest": "sha256:ed530d90eb8ce7088705f852ad3c75140f6dcfc22fc8301976035a576c4ebcc8",
     "prompt": "@gsd/core@VERSION:config"
   },
-  "sha256": "1bbf433fccb487ae4a36962df74ee09f98f317e1b6c2c100e8b033d00c7fbd16"
+  "sha256": "ed530d90eb8ce7088705f852ad3c75140f6dcfc22fc8301976035a576c4ebcc8"
 }
