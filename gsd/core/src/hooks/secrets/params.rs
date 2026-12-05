@@ -17,13 +17,13 @@ use super::shell::{Stop, stop};
 /// How many variants of one word are judged.
 pub(super) const MAX_PARAM_VARIANTS: usize = 4096;
 /// How many variants of one script are scanned.
-const MAX_SCRIPT_VARIANTS: usize = 256;
+pub(super) const MAX_SCRIPT_VARIANTS: usize = 256;
 /// How many times the variants are expanded again.
 pub(super) const MAX_PARAM_LEVELS: usize = 32;
 /// The longest word expanded.
-const MAX_PARAM_TEXT: usize = 262_144;
+pub(super) const MAX_PARAM_TEXT: usize = 262_144;
 /// The characters a word's variants may add up to.
-const MAX_PARAM_VARIANT_CHARS: usize = 2_000_000;
+pub(super) const MAX_PARAM_VARIANT_CHARS: usize = 2_000_000;
 
 /// The byte index of the `}` closing the `${` whose text starts at `i`: quotes, `$'…'` spans and nested `${` are read.
 pub(super) fn close(text: &str, mut i: usize) -> Option<usize> {

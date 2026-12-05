@@ -418,6 +418,29 @@ fn commit_message(chars: usize, last: &str) -> String {
     format!("git commit -m \"$(cat <<'EOF'\n{body}EOF\n{last})\"")
 }
 
+/// A script of `chars` characters, `last` its last line.
+type Script = fn(usize, &str) -> String;
+
+/// The budget sweep's scripts, each with the sizes it is run at: the sweep below runs them, and the docs that say how
+/// many scripts it sweeps are held to this list (`docs`).
+pub(super) const SWEPT: [(&str, Script, &[usize]); 3] = [
+    (
+        "case blocks",
+        case_blocks,
+        &[10_000, 30_000, 35_000, 40_000],
+    ),
+    (
+        "substituted",
+        substituted,
+        &[3_000, 4_000, 5_000, 6_000, 8_000],
+    ),
+    (
+        "commit message",
+        commit_message,
+        &[20_000, 77_000, 80_000, 150_000],
+    ),
+];
+
 /// `[scan-budget-tokens]`: the guard allows only a scan that ran to its end (a stopped scan or a held part denies
 /// before any allow, `secrets.rs`), so a command it allows past upstream's budget is read to its last word. Each
 /// script below, at each size, is either denied as too complex or allowed. When it is allowed, its scan read every
@@ -426,27 +449,9 @@ fn commit_message(chars: usize, last: &str) -> String {
 /// characters, which upstream denies as `command-too-complex`, are allowed and read whole.
 #[test]
 fn a_command_allowed_past_upstreams_budget_is_read_to_its_last_word() {
-    type Script = fn(usize, &str) -> String;
-    let scripts: [(&str, Script, &[usize]); 3] = [
-        (
-            "case blocks",
-            case_blocks,
-            &[10_000, 30_000, 35_000, 40_000],
-        ),
-        (
-            "substituted",
-            substituted,
-            &[3_000, 4_000, 5_000, 6_000, 8_000],
-        ),
-        (
-            "commit message",
-            commit_message,
-            &[20_000, 77_000, 80_000, 150_000],
-        ),
-    ];
     let (mut allowed, mut past_budget) = (Vec::new(), Vec::new());
     let mut wrong = Vec::new();
-    for (name, script, sizes) in scripts {
+    for (name, script, sizes) in SWEPT {
         for &chars in sizes {
             let answer = bash(&script(chars, ""));
             let reason = answer.reason.unwrap_or_default();
@@ -494,7 +499,7 @@ fn a_command_allowed_past_upstreams_budget_is_read_to_its_last_word() {
 #[test]
 fn acceptance_quotes_the_sweeps_verdicts() {
     use super::docs::{flat, grouped};
-    let allowed = |script: fn(usize, &str) -> String, chars: usize| {
+    let allowed = |script: Script, chars: usize| {
         let answer = bash(&script(chars, ""));
         (
             answer.decision != Some(Decision::Deny),

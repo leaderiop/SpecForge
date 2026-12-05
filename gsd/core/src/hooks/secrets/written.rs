@@ -28,12 +28,12 @@ const MAX_TEXT: usize = 256 * 1024;
 /// The most readings a written file keeps (printf's per shell, times each append's); more are unreadable.
 const MAX_VARIANTS: usize = 8;
 /// The most `>>` appends to one file; more are unreadable, so that appending stays linear.
-const MAX_APPENDS: usize = 64;
+pub(super) const MAX_APPENDS: usize = 64;
 /// The text the store hands out and copies across one scan of a line, as much as a command may hold; past it every
 /// written file is unreadable, so a line that runs one file many times is read no longer than one that spells it out.
-const MAX_HANDED: usize = 1024 * 1024;
+pub(super) const MAX_HANDED: usize = 1024 * 1024;
 /// The most `ZDOTDIR` values a line sets; past them a zsh run is unreadable.
-const MAX_ZDOTDIRS: usize = 32;
+pub(super) const MAX_ZDOTDIRS: usize = 32;
 /// zsh's startup files, read from `$ZDOTDIR`, else `~`.
 const ZSH_STARTUP: [&str; 5] = [".zshenv", ".zprofile", ".zshrc", ".zlogin", ".zlogout"];
 /// The startup files bash, sh, dash and ksh read from `~` (each shell's own: all are judged for any shell).

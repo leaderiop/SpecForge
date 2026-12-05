@@ -1,10 +1,13 @@
 //! The secret guard's limits as the docs state them: each count ACCEPTANCE's divergences, the v1.24.0 backlog's
-//! adoption rows and ADR 0395 D4 give for a limit is the constant that sets it. A constant private to its reader
-//! module is read from its definition in the source; the source reader is held to the compiler on every constant
-//! visible here. The docs are read when the test runs, so a doc edit is judged without a rebuild.
+//! adoption rows and ADR 0395 D4 give for a limit is the constant that sets it, named here. The docs are read when the
+//! test runs, so a doc edit is judged without a rebuild.
 
 // the reader modules by their full path: `tests` has its own `rereaders` and `written`
-use crate::hooks::secrets::{MAX_COMMAND_LENGTH, names, params, rereaders, shell, zsh_math};
+use crate::hooks::secrets::{
+    MAX_COMMAND_LENGTH, names, params, rereaders, shell, written, zsh_math,
+};
+
+use super::limits::SWEPT;
 
 /// `text` with every run of whitespace one space, so a statement reads the same wherever its lines break.
 pub(super) fn flat(text: &str) -> String {
@@ -26,104 +29,34 @@ pub(super) fn grouped(n: usize) -> String {
     out
 }
 
-/// The value of `const NAME: usize = <expr>;` in `source`, where the expression is a product of whole numbers or a
-/// shift (`256 * 1024`, `4 << 20`, `2_000_000`).
-fn limit(source: &str, name: &str) -> usize {
-    let head = format!("const {name}: usize = ");
-    let expr = source
-        .lines()
-        .find_map(|l| Some(l.split_once(head.as_str())?.1.split(';').next()?.trim()))
-        .unwrap_or_else(|| panic!("no `{head}`"));
-    let int = |s: &str| -> usize {
-        s.trim()
-            .replace('_', "")
-            .parse()
-            .unwrap_or_else(|_| panic!("{name}: `{s}` is not a whole number"))
-    };
-    match expr.split_once("<<") {
-        Some((a, b)) => int(a) << int(b),
-        None => expr.split('*').map(int).product(),
-    }
-}
-
 /// The statements whose counts are the limits, by doc; every one must stand in its doc.
 #[test]
 fn the_docs_state_the_guards_limits() {
     let root = env!("CARGO_MANIFEST_DIR");
-    let raw = |path: &str| {
+    let read = |path: &str| {
         let path = format!("{root}/{path}");
-        std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{path}: {e}"))
+        flat(&std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{path}: {e}")))
     };
-    let read = |path: &str| flat(&raw(path));
-    let src = |file: &str| raw(&format!("src/hooks/{file}"));
-    let (params, names, written) = (
-        src("secrets/params.rs"),
-        src("secrets/names.rs"),
-        src("secrets/written.rs"),
-    );
-    // the parser reads what the compiler does, where the constant is visible here
-    let visible = [
-        (
-            limit(&params, "MAX_PARAM_VARIANTS"),
-            params::MAX_PARAM_VARIANTS,
-        ),
-        (limit(&params, "MAX_PARAM_LEVELS"), params::MAX_PARAM_LEVELS),
-        (
-            limit(&names, "MAX_GLOB_ALTERNATIVES"),
-            names::MAX_GLOB_ALTERNATIVES,
-        ),
-        (
-            limit(&names, "MAX_EXPANDED_BYTES"),
-            names::MAX_EXPANDED_BYTES,
-        ),
-        (
-            limit(&src("secrets/shell.rs"), "MAX_SCAN_TOKENS"),
-            shell::MAX_SCAN_TOKENS,
-        ),
-        (
-            limit(&src("secrets/shell.rs"), "MAX_SPAN_DEPTH"),
-            shell::MAX_SPAN_DEPTH,
-        ),
-        (
-            limit(&src("secrets/zsh_math.rs"), "MAX_MATH_STEPS"),
-            zsh_math::MAX_MATH_STEPS,
-        ),
-        (
-            limit(&src("secrets/rereaders.rs"), "MAX_NESTING_DEPTH"),
-            rereaders::MAX_NESTING_DEPTH,
-        ),
-        (
-            limit(&src("secrets.rs"), "MAX_COMMAND_LENGTH"),
-            MAX_COMMAND_LENGTH,
-        ),
-    ];
-    for (parsed, compiled) in visible {
-        assert_eq!(parsed, compiled, "the source reader");
-    }
     let (variants, levels) = (params::MAX_PARAM_VARIANTS, params::MAX_PARAM_LEVELS);
-    let script_variants = limit(&params, "MAX_SCRIPT_VARIANTS");
+    let script_variants = params::MAX_SCRIPT_VARIANTS;
     let (word_kib, variant_mb) = (
-        limit(&params, "MAX_PARAM_TEXT") / 1024,
-        limit(&params, "MAX_PARAM_VARIANT_CHARS") / 1_000_000,
+        params::MAX_PARAM_TEXT / 1024,
+        params::MAX_PARAM_VARIANT_CHARS / 1_000_000,
     );
     let brace = names::MAX_GLOB_ALTERNATIVES;
-    let ranges = limit(&names, "MAX_BRACE_GROUPS");
+    let ranges = names::MAX_BRACE_GROUPS;
     let expanded_mib = names::MAX_EXPANDED_BYTES >> 20;
     let (span, nesting) = (shell::MAX_SPAN_DEPTH, rereaders::MAX_NESTING_DEPTH);
     let nesting_w = WORDS[nesting];
     let tokens = shell::MAX_SCAN_TOKENS;
     let steps_mib = zsh_math::MAX_MATH_STEPS >> 20;
     let (appends, zdotdirs, handed_mib) = (
-        limit(&written, "MAX_APPENDS"),
-        limit(&written, "MAX_ZDOTDIRS"),
-        limit(&written, "MAX_HANDED") >> 20,
+        written::MAX_APPENDS,
+        written::MAX_ZDOTDIRS,
+        written::MAX_HANDED >> 20,
     );
     let command_mib = MAX_COMMAND_LENGTH >> 20;
-    // the budget sweep's scripts, as `limits.rs` types its list
-    let swept: usize = src("secrets/tests/limits.rs")
-        .split_once("let scripts: [(&str, Script, &[usize]); ")
-        .and_then(|(_, rest)| rest.split(']').next()?.parse().ok())
-        .expect("the budget sweep's list of scripts");
+    let swept = SWEPT.len();
     let adr = {
         let dir = format!("{root}/../../docs/adr");
         let name = std::fs::read_dir(&dir)
@@ -207,20 +140,4 @@ fn the_docs_state_the_guards_limits() {
         "stated nowhere:\n{}",
         missing.join("\n")
     );
-}
-
-/// The parser of [`limit`], on each shape of definition it reads, and its refusal of one it does not.
-#[test]
-fn the_limit_reader_reads_each_shape() {
-    let src = "const A: usize = 4096;\nconst B: usize = 256 * 1024;\nconst C: usize = 4 << 20;\nconst D: usize = 2_000_000;";
-    assert_eq!(
-        [
-            limit(src, "A"),
-            limit(src, "B"),
-            limit(src, "C"),
-            limit(src, "D")
-        ],
-        [4096, 262_144, 4 << 20, 2_000_000]
-    );
-    assert!(std::panic::catch_unwind(|| limit("const E: usize = F + 1;", "E")).is_err());
 }

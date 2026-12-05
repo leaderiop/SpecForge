@@ -120,7 +120,7 @@ pub(super) fn names_secret_operand(tok: &str) -> bool {
 }
 
 /// The brace groups a glob may hold: `{}` x 50,000 overflowed upstream's stack and is `glob-too-complex` there.
-const MAX_BRACE_GROUPS: usize = 256;
+pub(super) const MAX_BRACE_GROUPS: usize = 256;
 
 thread_local! {
     /// The bytes the brace expanders have read and written inside one `shell::judged` scan; `None` outside one.
