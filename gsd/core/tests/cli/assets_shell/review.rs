@@ -265,7 +265,8 @@ fn an_appended_read_stops_the_block_when_refused() {
         .map(str::trim)
         .filter(|l| l.starts_with("specforge files read") && l.contains(">>"))
         .collect();
-    assert_eq!(appends.len(), 3, "{appends:?}");
+    // the manifest into the one prompt (#4559 dropped the instructions copy) and each lane result
+    assert_eq!(appends.len(), 2, "{appends:?}");
     let p = crate::harness::project("empty");
     std::fs::write(p.root().join("lane.json"), b"caf\xe9\n").expect("a lane result");
     for line in appends {

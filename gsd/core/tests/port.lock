@@ -5420,21 +5420,17 @@ gsd-core/workflows/resume-project.md	own	487+1	1	1b39ead0d4e2	95ec8ed24b26	serve
 gsd-core/workflows/resume-project.md	kept	488+4	b75e87aec855
 gsd-core/workflows/resume-project.md	own	492+1	1	17924a8a6b5c	52f55f2f9c66	workflow
 gsd-core/workflows/resume-project.md	kept	493+2	0b7a67a8b936
-gsd-core/workflows/review.md	kept	1+2	acc14932173b
-gsd-core/workflows/review.md	own	3+8	0	ecb370f0fead	e3b0c44298fc	resync
-gsd-core/workflows/review.md	kept	11+3	cd1f142e9257
+gsd-core/workflows/review.md	kept	1+13	c80cbfffd088
 gsd-core/workflows/review.md	own	14+1	1	575a4426e13b	5cb962d2ac38	prose
 gsd-core/workflows/review.md	kept	15+9	aaacefce8349
 gsd-core/workflows/review.md	own	24+1	1	22f60d79842d	1ee0b708b811	prose
 gsd-core/workflows/review.md	kept	25+2	5f046190424d
 gsd-core/workflows/review.md	own	27+10	2	4ada963395e9	9e776d3a86bb	ported-name
 gsd-core/workflows/review.md	kept	37+2	a419043d18a4
-gsd-core/workflows/review.md	own	39+16	15	a64fd67dc084	76ef3d9a6217	resync
+gsd-core/workflows/review.md	own	39+16	15	a64fd67dc084	efe8755aa422	ported-name
 gsd-core/workflows/review.md	kept	55+3	8320f65ca620
 gsd-core/workflows/review.md	own	58+11	2	ae847f015717	ab81cfb8e328	served
-gsd-core/workflows/review.md	kept	69+14	49bb8b4f855b
-gsd-core/workflows/review.md	own	83+2	1	0ed83c2202a3	d83b3f403fd4	resync
-gsd-core/workflows/review.md	kept	85+11	ca7442d444a0
+gsd-core/workflows/review.md	kept	69+27	4171551b0dda
 gsd-core/workflows/review.md	own	96+2	2	fbac8e73fe09	87be66494233	jq
 gsd-core/workflows/review.md	kept	98+6	739537ec0c7c
 gsd-core/workflows/review.md	own	104+1	1	7e64e450ce63	0a795f2b0636	served
@@ -5447,69 +5443,63 @@ gsd-core/workflows/review.md	own	174+1	3	5225716a86fa	d2f7740c005c	review
 gsd-core/workflows/review.md	kept	175+3	aa836136abe3
 gsd-core/workflows/review.md	own	178+1	1	06c33fe8febd	07c111a1347a	served
 gsd-core/workflows/review.md	kept	179+3	972337f59de1
-gsd-core/workflows/review.md	own	182+2	2	e21013908617	4f48d3ae1f66	resync
+gsd-core/workflows/review.md	own	182+2	2	e21013908617	4f48d3ae1f66	ported-name
 gsd-core/workflows/review.md	kept	184+3	1ed3a7906509
-gsd-core/workflows/review.md	own	187+1	1	2bfe0e81ee33	b86d4339a287	resync
+gsd-core/workflows/review.md	own	187+1	1	2bfe0e81ee33	b86d4339a287	prose
 gsd-core/workflows/review.md	kept	188+28	5461cc7800d1
-gsd-core/workflows/review.md	own	216+2	2	9007091e515e	658a39652316	ported-name
-gsd-core/workflows/review.md	kept	218+39	f8c8155aec7c
-gsd-core/workflows/review.md	own	257+1	1	d93f07599888	54d22c2b4e90	resync
-gsd-core/workflows/review.md	kept	258+7	3ca6fcc8aacf
-gsd-core/workflows/review.md	own	265+0	16	e3b0c44298fc	b36ed18481c2	resync
-gsd-core/workflows/review.md	kept	265+6	d8d1e240cc53
-gsd-core/workflows/review.md	own	271+2	2	f1231d4c32cc	44c43bbcc480	resync
-gsd-core/workflows/review.md	kept	273+5	d89feb56ef75
-gsd-core/workflows/review.md	own	278+2	3	b988d26365ce	c7217531227f	resync
-gsd-core/workflows/review.md	kept	280+2	674bf93364d0
+gsd-core/workflows/review.md	own	216+2	2	9007091e515e	148e055768fd	ported-name
+gsd-core/workflows/review.md	kept	218+64	e50e3308c183
 gsd-core/workflows/review.md	own	282+3	3	3834302e6aaf	bac14571fc6a	served
-gsd-core/workflows/review.md	kept	285+5	3ef4733ee521
-gsd-core/workflows/review.md	own	290+2	4	e2b20a44f4c5	3cbbc083da08	resync
-gsd-core/workflows/review.md	kept	292+10	c642c8805160
-gsd-core/workflows/review.md	own	302+18	3	c160587b307d	e7bc095f25f2	resync
-gsd-core/workflows/review.md	kept	320+1	b4bdc8481097
-gsd-core/workflows/review.md	own	321+5	23	641a13123adb	61b297cc14bb	resync
+gsd-core/workflows/review.md	kept	285+18	fa4e9e795711
+gsd-core/workflows/review.md	own	303+1	1	2c504d90b907	8172b69a1883	served
+gsd-core/workflows/review.md	kept	304+4	ca47351c7c9f
+gsd-core/workflows/review.md	own	308+1	1	c856540c081f	b6184f513291	relic
+gsd-core/workflows/review.md	kept	309+4	7842384ce939
+gsd-core/workflows/review.md	own	313+0	12	e3b0c44298fc	b0984bf60104	answer
+gsd-core/workflows/review.md	kept	313+1	2de17a22286d
+gsd-core/workflows/review.md	own	314+7	4	aeb21e1ff876	1b2369595603	ported-name
+gsd-core/workflows/review.md	kept	321+4	85553f62e27c
+gsd-core/workflows/review.md	own	325+1	1	98836e827e5c	7f2ed9a78761	served
 gsd-core/workflows/review.md	kept	326+61	570b9f0c6fe6
 gsd-core/workflows/review.md	own	387+4	4	5b3845643abd	cb1f27dcc7e5	git
 gsd-core/workflows/review.md	kept	391+3	b07bcc0133ae
-gsd-core/workflows/review.md	own	394+7	30	22e2321f03dd	9dd6a1c5c79d	resync
+gsd-core/workflows/review.md	own	394+7	6	22e2321f03dd	8a98ce667fd9	ported-name
 gsd-core/workflows/review.md	kept	401+7	adc3527aceda
 gsd-core/workflows/review.md	own	408+2	2	994ef05243ca	d344bfa2c2a5	prose
 gsd-core/workflows/review.md	kept	410+4	0be926092504
-gsd-core/workflows/review.md	own	414+1	1	cd6c67a735e5	eae2932ead45	resync
+gsd-core/workflows/review.md	own	414+1	1	cd6c67a735e5	1a0511cb7740	answer
 gsd-core/workflows/review.md	kept	415+1	c92710a404d3
-gsd-core/workflows/review.md	own	416+4	21	7161f36d5ee0	45646facdec2	resync
+gsd-core/workflows/review.md	own	416+4	14	7161f36d5ee0	3eacd94ab447	answer
 gsd-core/workflows/review.md	kept	420+4	cb39db349616
-gsd-core/workflows/review.md	own	424+3	3	8996a0ea745a	e3f6ffdbeab3	resync
+gsd-core/workflows/review.md	own	424+3	3	8996a0ea745a	e3f6ffdbeab3	ported-name
 gsd-core/workflows/review.md	kept	427+13	3d9641f1843b
 gsd-core/workflows/review.md	own	440+1	1	8bcc28528c7d	271a5d6b0518	served
 gsd-core/workflows/review.md	kept	441+23	2c83ec8c06d6
 gsd-core/workflows/review.md	own	464+1	1	ddb2832a46af	cb5f311e24ff	prose
-gsd-core/workflows/review.md	kept	465+5	c53d9c199b79
-gsd-core/workflows/review.md	own	470+4	2	ded1416b7b1d	7cf2c7abdd3c	resync
+gsd-core/workflows/review.md	kept	465+6	b955fdf8b3d0
+gsd-core/workflows/review.md	own	471+3	3	69c122b8017a	94d54e5512a3	answer
 gsd-core/workflows/review.md	kept	474+4	225e53f5e07f
-gsd-core/workflows/review.md	own	478+4	2	3f7eefc9cb8c	c67e8de2dd91	resync
-gsd-core/workflows/review.md	kept	482+11	03ee2df632d1
-gsd-core/workflows/review.md	own	493+4	2	5803e51f678e	fde3d72abd8a	resync
-gsd-core/workflows/review.md	kept	497+15	5fd10f8963e1
-gsd-core/workflows/review.md	own	512+1	1	a791dee45867	d9d42b904bf3	resync
-gsd-core/workflows/review.md	kept	513+4	479fc62cd6de
+gsd-core/workflows/review.md	own	478+4	2	3f7eefc9cb8c	c67e8de2dd91	served
+gsd-core/workflows/review.md	kept	482+14	a39eb5223709
+gsd-core/workflows/review.md	own	496+1	1	f9cad9e1bdeb	5a26049c56aa	served
+gsd-core/workflows/review.md	kept	497+20	5ed6792b6a67
 gsd-core/workflows/review.md	own	517+3	3	cce8fb39f2d0	5657eebae6e9	prose
 gsd-core/workflows/review.md	kept	520+2	67505b76f4c8
 gsd-core/workflows/review.md	own	522+1	1	9ccf623dcceb	095c387a9735	prose
-gsd-core/workflows/review.md	kept	523+1	37556d5632a9
-gsd-core/workflows/review.md	own	524+1	1	bce1821a621d	d63f13c83e18	resync
-gsd-core/workflows/review.md	kept	525+4	88f39a38ac83
+gsd-core/workflows/review.md	kept	523+6	f9860d2c4d63
 gsd-core/workflows/review.md	own	529+1	1	6e69dfc08add	2bfe7c4088cd	served
-gsd-core/workflows/review.md	kept	530+5	cdb63ba1c6d8
-gsd-core/workflows/review.md	own	535+4	4	b49da495fb9b	9d95f611cec4	resync
-gsd-core/workflows/review.md	kept	539+8	986cce6c34ff
-gsd-core/workflows/review.md	own	547+1	1	940c552d1130	857a4ac0a36f	resync
+gsd-core/workflows/review.md	kept	530+6	f77e718cb8f0
+gsd-core/workflows/review.md	own	536+2	2	acb63fca33b5	9eb1405af6a7	answer
+gsd-core/workflows/review.md	kept	538+9	080e4a53c82d
+gsd-core/workflows/review.md	own	547+1	1	940c552d1130	ba24fb8ef445	served
 gsd-core/workflows/review.md	kept	548+11	9992b7de4821
-gsd-core/workflows/review.md	own	559+5	4	8ecf15001dc1	f74054746ac3	resync
+gsd-core/workflows/review.md	own	559+1	1	b02c5344a953	748db4552d37	served
+gsd-core/workflows/review.md	kept	560+3	25bc00eea56e
+gsd-core/workflows/review.md	own	563+1	1	c75569c039b3	3adc5ff17087	served
 gsd-core/workflows/review.md	kept	564+1	d0eadee43976
 gsd-core/workflows/review.md	own	565+1	1	061be7fd5412	4edcda8256ba	files
-gsd-core/workflows/review.md	kept	566+3	9ef8c068e82b
-gsd-core/workflows/review.md	own	569+3	3	d9bddc5b7aa8	ca232a933a40	resync
+gsd-core/workflows/review.md	kept	566+4	3278a9dcda94
+gsd-core/workflows/review.md	own	570+2	2	7cbb4f367f2a	53a99e5f90d7	answer
 gsd-core/workflows/review.md	kept	572+10	b5d1848d829e
 gsd-core/workflows/review.md	own	582+2	2	6a6d6d2fb5d3	437c036d5f59	review
 gsd-core/workflows/review.md	kept	584+5	b5ad9727ab25
@@ -5519,15 +5509,13 @@ gsd-core/workflows/review.md	own	596+1	1	8bcc28528c7d	271a5d6b0518	served
 gsd-core/workflows/review.md	kept	597+9	be3042410618
 gsd-core/workflows/review.md	own	606+12	2	5613f8439912	aece0348725f	ported-name
 gsd-core/workflows/review.md	kept	618+5	61bd6a7f0276
-gsd-core/workflows/review.md	own	623+18	5	67553632f33f	c7d3befc6437	resync
-gsd-core/workflows/review.md	kept	641+3	67b3bb6b22f0
-gsd-core/workflows/review.md	own	644+107	41	d0bf7c60eada	17d5de06bfb1	resync
+gsd-core/workflows/review.md	own	623+128	52	c76960801a53	c2aa65d81560	ported-name
 gsd-core/workflows/review.md	kept	751+1	ad332335cfaa
 gsd-core/workflows/review.md	own	752+1	2	873eb03057c3	73d266a1df0b	ported-name
 gsd-core/workflows/review.md	kept	753+5	c5a0cfc00509
 gsd-core/workflows/review.md	own	758+1	1	be8f4ceb5027	015af67437a2	served
-gsd-core/workflows/review.md	kept	759+5	ce9843eaa397
-gsd-core/workflows/review.md	own	764+2	2	4cd864b0c34e	899fb4dd2a35	resync
+gsd-core/workflows/review.md	kept	759+6	de9814343737
+gsd-core/workflows/review.md	own	765+1	1	4e217e79c985	4861991266bc	prose
 gsd-core/workflows/review.md	kept	766+2	76dc75bd5dd1
 gsd-core/workflows/review.md	own	768+1	1	90bbb778bb0a	3b105b6e4458	workflow
 gsd-core/workflows/review.md	kept	769+13	71f761685ed5
@@ -5535,21 +5523,45 @@ gsd-core/workflows/review.md	own	782+1	1	e10684ed8479	b737d53d0327	prose
 gsd-core/workflows/review.md	kept	783+5	da18ee112bb7
 gsd-core/workflows/review.md	own	788+1	1	9621bcae7573	15cfb5243842	files
 gsd-core/workflows/review.md	kept	789+1	7abd2ab96072
-gsd-core/workflows/review.md	own	790+11	12	e6b11034f5ab	80b146234fa1	resync
+gsd-core/workflows/review.md	own	790+7	6	9d602473e17e	fa8d65924fd4	files
+gsd-core/workflows/review.md	kept	797+1	5bf953099477
+gsd-core/workflows/review.md	own	798+3	3	461690b700c8	522522503946	ported-name
 gsd-core/workflows/review.md	kept	801+6	3bfe58966198
 gsd-core/workflows/review.md	own	807+6	6	5cb65371e627	3abcd3edcace	files
 gsd-core/workflows/review.md	kept	813+5	99eafd993249
-gsd-core/workflows/review.md	own	818+23	0	b0fb1cfa7076	e3b0c44298fc	resync
-gsd-core/workflows/review.md	kept	841+1	097441abe062
-gsd-core/workflows/review.md	own	842+31	19	76ecef97eb09	c2bc60a63d5f	resync
+gsd-core/workflows/review.md	own	818+1	1	9ab31ddb3c24	097441abe062	files
+gsd-core/workflows/review.md	kept	819+2	53ec1f6b28aa
+gsd-core/workflows/review.md	own	821+4	3	7ed32754ad67	266f196a7e34	files
+gsd-core/workflows/review.md	kept	825+1	43df224f37a4
+gsd-core/workflows/review.md	own	826+47	14	e78705606840	ec6e098722a6	served
 gsd-core/workflows/review.md	kept	873+1	7dd530c4d36d
 gsd-core/workflows/review.md	own	874+1	1	abf83db85485	8e239ec048fd	files
-gsd-core/workflows/review.md	kept	875+2	80c351ba4d8e
-gsd-core/workflows/review.md	own	877+96	0	5c2d19c40e49	e3b0c44298fc	resync
+gsd-core/workflows/review.md	kept	875+5	a76e934d9a95
+gsd-core/workflows/review.md	own	880+4	6	ebf887684f13	a75dd79095f3	args
+gsd-core/workflows/review.md	kept	884+4	8a5877c604b7
+gsd-core/workflows/review.md	own	888+2	2	eff6c702f3d3	902e451f18bd	prose
+gsd-core/workflows/review.md	kept	890+6	2e6fa48949c7
+gsd-core/workflows/review.md	own	896+11	6	6f5f7691c17e	edabf2944aeb	answer
+gsd-core/workflows/review.md	kept	907+16	f79c9caa42f6
+gsd-core/workflows/review.md	own	923+2	2	546d35408d8c	c6fe8f66a9db	prose
+gsd-core/workflows/review.md	kept	925+2	6acebb3e933b
+gsd-core/workflows/review.md	own	927+1	1	75eec6c27e01	5990bafbc7a6	prose
+gsd-core/workflows/review.md	kept	928+11	0fbb5c528ce2
+gsd-core/workflows/review.md	own	939+8	8	9f2c5d6cb31a	0b9e2b2428a2	answer
+gsd-core/workflows/review.md	kept	947+3	476e98b7d2f0
+gsd-core/workflows/review.md	own	950+2	3	fff8503b4430	46b2a38b0508	answer
+gsd-core/workflows/review.md	kept	952+3	7ef57b901d27
+gsd-core/workflows/review.md	own	955+1	1	225e68698ad1	e3b0c44298fc	answer
+gsd-core/workflows/review.md	kept	957+3	d3634a2b1aa5
+gsd-core/workflows/review.md	own	960+3	18	1ea5a7620480	59cd04479ed0	jq
+gsd-core/workflows/review.md	kept	963+2	18bf9ac5f04b
+gsd-core/workflows/review.md	own	965+2	1	aa5a878c980f	4d9082e2094a	answer
+gsd-core/workflows/review.md	kept	967+2	4107c3561410
+gsd-core/workflows/review.md	own	969+4	5	4f141c7a9e05	c9db76e9b06d	prose
 gsd-core/workflows/review.md	kept	973+6	8a502157d95d
 gsd-core/workflows/review.md	own	979+1	1	ecf493b032ae	68c506e8c642	prose
 gsd-core/workflows/review.md	kept	980+3	98ecbf31b1f1
-gsd-core/workflows/review.md	own	983+2	0	0dbddac23d02	e3b0c44298fc	resync
+gsd-core/workflows/review.md	own	983+2	2	0dbddac23d02	0b8e99077418	served
 gsd-core/workflows/review.md	kept	985+2	f06da1895c23
 gsd-core/workflows/review/steps/reviewer-instances-note-1.md	kept	1+5	8e99eab70c78
 gsd-core/workflows/review/steps/reviewer-instances-note-2.md	kept	1+4	25672f5511d7

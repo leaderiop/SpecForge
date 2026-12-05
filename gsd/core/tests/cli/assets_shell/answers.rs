@@ -173,8 +173,8 @@ fn the_uat_debt_follows_the_uat_test_kinds_rule() {
 }
 
 /// A lane's plan coverage is `specforge gsd plan-coverage`, over the phase's own plans, not a shell
-/// loop over a manifest file. The manifest and the plan copies list the same plans: the phase's, where the
-/// `--depth 2` query also reached the next phase's 02-01 (upstream globs the phase's own `*-PLAN.md`).
+/// loop over a manifest file. The manifest lists the phase's own plans, where the `--depth 2` query also reached the
+/// next phase's 02-01 (upstream globs the phase's own `*-PLAN.md`), and no plan is copied for a lane to trim (#4559).
 #[test]
 fn the_plan_coverage_is_specforges() {
     let sh = shell();
@@ -227,14 +227,14 @@ fn the_plan_coverage_is_specforges() {
         &setup,
         &[],
         &format!(
-            "{}\n{}\nprintf '[%s]%s' \"$PLAN_COUNT\" \"$PLAN_ID_BULLETS\"; for f in \"$RUN_DIR\"/gsd-review-plan-*; do echo \"${{f##*/}}\"; done",
-            block(&text, "for PLAN_REF in $(specforge", "done"),
+            "{}\nprintf '[%s]%s' \"$PLAN_COUNT\" \"$PLAN_ID_BULLETS\"",
             block(&text, "PLAN_COUNT=0", "done"),
         ),
     );
-    assert_eq!(
-        out, "[2]- 01-01\n- 01-02\ngsd-review-plan-01-01.md\ngsd-review-plan-01-02.md\n",
-        "{err}"
+    assert_eq!(out, "[2]- 01-01\n- 01-02\n", "{err}");
+    assert!(
+        !text.contains("gsd-review-plan-"),
+        "the review still copies a plan per lane"
     );
 }
 

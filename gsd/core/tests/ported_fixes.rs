@@ -11,6 +11,9 @@ mod prompt_combos;
 #[path = "common/workflow_steps.rs"]
 mod workflow_steps;
 
+#[path = "ported_fixes/review.rs"]
+mod review;
+
 const HOSTS: [&str; 3] = ["claude-code", "codex", "cursor"];
 
 /// The text of the prompt `command` (its stem, `new-project`) on every host, rendered with no argument.
