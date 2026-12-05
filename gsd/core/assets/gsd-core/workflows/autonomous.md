@@ -3,7 +3,7 @@
 
 <purpose>
 
-Drive milestone phases autonomously — all remaining phases, a range via `--from N`/`--to N`, or a single phase via `--only N`. For each incomplete phase: discuss → plan → execute using Skill() flat invocations. When `--converge` is set, route the planning step through plan-review convergence before execution. Pauses only for explicit user decisions (grey area acceptance, blockers, validation requests). Re-reads the milestone's phases (`specforge gsd progress-report`) after each phase to catch dynamically inserted phases.
+Drive milestone phases autonomously — all remaining phases, a range via `--from N`/`--to N`, or a single phase via `--only N`. For each incomplete phase: discuss → plan → execute using Skill() flat invocations. When `--converge` is set, route the planning step through plan-review convergence before execution. Pauses only for explicit user decisions (grey areas that need the user, blockers, validation requests). Re-reads the milestone's phases (`specforge gsd progress-report`) after each phase to catch dynamically inserted phases.
 
 </purpose>
 
@@ -268,7 +268,7 @@ The discuss step in `--auto` mode MUST NOT loop. If CONTEXT.md already exists af
 Skill(skill="gsd-discuss-phase", args="${PHASE_NUM}")
 ```
 
-**If `INTERACTIVE` is NOT set:** Execute the smart_discuss step for this phase (batch table proposals, auto-optimized).
+**If `INTERACTIVE` is NOT set:** Execute the smart_discuss step for this phase (classified grey-area questions).
 
 After discuss completes (either mode), verify context was written:
 
@@ -381,6 +381,8 @@ EXECUTE_POST_HOOKS_JSON=$(for c in ai codebase ops security ui; do specforge gsd
 ```
 
 Resolve active step hooks from `EXECUTE_POST_HOOKS_JSON` where `kind == "step"` and `ref.skill == "code-review"`.
+
+A `kind == "contribution"` hook is never dispatched here: an `into: verifier` contribution reached the verifier through execute-phase's verify step (`gsd-core/workflows/execute-phase/steps/verify-phase-goal.md`), which the `Skill(skill="gsd-execute-phase", …)` call above ran (#6349, #5984).
 
 If no active code-review step hook exists: display "Code review skipped (code-review capability inactive)" and proceed to 3d. This covers `workflow.code_review=false` through the Capability Registry; do not query the code-review toggle directly here.
 
@@ -525,7 +527,7 @@ Display the review result summary and score from UI-REVIEW.md if produced. Conti
 
 > Full instructions are in `gsd-core/references/autonomous-smart-discuss.md`. Read that file now and follow it exactly.
 
-Smart discuss is an autonomous-optimized variant of `gsd-discuss-phase`. Its grey area answers are proposed in batch tables that the user accepts or overrides per area, and it records the same `context` and `decision` entities discuss-phase records.
+Smart discuss is an autonomous-optimized variant of `gsd-discuss-phase`. It auto-decides reversible technical questions (logged), asks the rest (preference questions neutrally), and records the same `context` and `decision` entities discuss-phase records.
 
 **Inputs:** `PHASE_NUM` from execute_phase.
 
@@ -685,7 +687,7 @@ If `MILESTONE_STATE` is not `shipped`, go to handle_blocker: "Complete milestone
 Skill(skill="gsd-cleanup")
 ```
 
-Cleanup shows its own dry-run and asks user for approval internally — this is an acceptable pause per CTRL-01 since it's an explicit decision about file deletion.
+Cleanup shows its own dry-run and asks for approval internally — an acceptable pause per CTRL-01 (an explicit decision about file deletion).
 
 **5d. Final Completion**
 
@@ -738,7 +740,7 @@ When any phase operation fails or a blocker is detected, present 3 options via A
 
 <success_criteria>
 - [ ] All incomplete phases executed in order (smart discuss → ui-phase → plan → execute → ui-review each)
-- [ ] Smart discuss proposes grey area answers in tables, user accepts or overrides per area
+- [ ] Smart discuss auto-decides reversible technical questions and asks the rest
 - [ ] Progress banners displayed between phases
 - [ ] Execute-phase runs without a transition step: autonomous manages transitions
 - [ ] Post-execution verification reads VERIFICATION.md and routes on status

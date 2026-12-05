@@ -253,29 +253,29 @@ fn the_threat_id_gate_names_threat_ids_not_init() {
     }
 }
 
-/// The workflows whose declared loop points are held. Each later re-port of a workflow with a `points:` header adds
-/// it, red first; the last of them asserts this is every such workflow.
-const RENDERS_ITS_POINTS: &[&str] = &[
-    "gsd-core/workflows/discuss-phase.md",
-    "gsd-core/workflows/execute-phase.md",
-    "gsd-core/workflows/plan-phase.md",
-    "gsd-core/workflows/review.md",
-    "gsd-core/workflows/verify-work.md",
-    "gsd-core/workflows/ship.md",
-];
-
 /// v1.22 #59 (upstream #6082): a loop point a workflow declares in its `gsd:loop-host` header is one its run
-/// dispatches. Every point of the `points:` line is asked of the capability extensions by the workflow or by a step
-/// file it names; a declared point nothing asks for is a contribution that never runs.
+/// dispatches. Every point of the `points:` line of every embedded workflow is asked of the capability extensions by
+/// the workflow or by a step file it names; a declared point nothing asks for is a contribution that never runs.
 #[test]
 fn every_declared_loop_point_is_rendered() {
-    for path in RENDERS_ITS_POINTS {
+    let declaring: Vec<&str> = gsd_core::prompts::asset_paths()
+        .filter(|p| p.starts_with("gsd-core/workflows/"))
+        .filter(|p| {
+            gsd_core::prompts::asset(p)
+                .is_some_and(|text| text.lines().any(|l| l.starts_with("points:")))
+        })
+        .collect();
+    assert!(
+        declaring.len() >= 6,
+        "the workflows that declare loop points: {declaring:?}"
+    );
+    for path in declaring {
         let texts = workflow_steps::with_steps(path);
         let points: Vec<String> = texts[0]
             .1
             .lines()
             .find_map(|l| l.strip_prefix("points:"))
-            .unwrap_or_else(|| panic!("{path}: no `points:` header"))
+            .expect("a `points:` header")
             .split(',')
             .map(|p| p.trim().to_string())
             .filter(|p| !p.is_empty())

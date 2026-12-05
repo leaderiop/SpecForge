@@ -25,7 +25,7 @@
     "",
     "<purpose>",
     "",
-    "Drive milestone phases autonomously — all remaining phases, a range via `--from N`/`--to N`, or a single phase via `--only N`. For each incomplete phase: discuss → plan → execute using Skill() flat invocations. When `--converge` is set, route the planning step through plan-review convergence before execution. Pauses only for explicit user decisions (grey area acceptance, blockers, validation requests). Re-reads the milestone's phases (`specforge gsd progress-report`) after each phase to catch dynamically inserted phases.",
+    "Drive milestone phases autonomously — all remaining phases, a range via `--from N`/`--to N`, or a single phase via `--only N`. For each incomplete phase: discuss → plan → execute using Skill() flat invocations. When `--converge` is set, route the planning step through plan-review convergence before execution. Pauses only for explicit user decisions (grey areas that need the user, blockers, validation requests). Re-reads the milestone's phases (`specforge gsd progress-report`) after each phase to catch dynamically inserted phases.",
     "",
     "</purpose>",
     "",
@@ -61,7 +61,7 @@
     "```",
     ""
   ],
-  "bytes": 56624,
+  "bytes": 56894,
   "end": [
     "- Missing Next Up block after completions",
     "",
@@ -186,7 +186,7 @@
     "<name> <value>`.",
     ""
   ],
-  "lines": 1246,
+  "lines": 1248,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
@@ -195,7 +195,7 @@
       "upstream": "gsd-core",
       "version": "v1.24.0"
     },
-    "digest": "sha256:55861b0e88f823928b23d71621a1458cf6bc7c41ad03b13627082f192b27bf71",
+    "digest": "sha256:ec1a3fbb0cc7c8db2ac239e684d86400c596d45ccbdf5baa0319297c9274b223",
     "prompt": "@gsd/core@VERSION:autonomous",
     "steps": [
       {
@@ -242,5 +242,5 @@
       }
     ]
   },
-  "sha256": "55861b0e88f823928b23d71621a1458cf6bc7c41ad03b13627082f192b27bf71"
+  "sha256": "ec1a3fbb0cc7c8db2ac239e684d86400c596d45ccbdf5baa0319297c9274b223"
 }

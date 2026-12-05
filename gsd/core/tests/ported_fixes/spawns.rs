@@ -4,6 +4,23 @@
 
 use super::{rendered, workflow_steps};
 
+/// Every top-level embedded workflow (`gsd-core/workflows/<stem>.md`) with the step files it names, by path.
+fn workflows() -> Vec<(&'static str, Vec<(String, String)>)> {
+    gsd_core::prompts::asset_paths()
+        .filter(|p| {
+            p.strip_prefix("gsd-core/workflows/")
+                .is_some_and(|name| !name.contains('/'))
+        })
+        .map(|p| (p, workflow_steps::with_steps(p)))
+        .collect()
+}
+
+/// The stem of a workflow path: `gsd-core/workflows/quick.md` is `quick`, its prompt's stem.
+fn stem(path: &str) -> &str {
+    path.trim_start_matches("gsd-core/workflows/")
+        .trim_end_matches(".md")
+}
+
 /// The lines of `text` that name project skills and how they are read.
 fn skills_lines(text: &str) -> Vec<&str> {
     text.lines()
@@ -15,8 +32,8 @@ fn skills_lines(text: &str) -> Vec<&str> {
         .collect()
 }
 
-/// The prompts whose executor, planner or researcher spawn is held to read project skills by description: each
-/// later re-port of a spawning workflow adds its prompt.
+/// The prompts whose executor, planner or researcher spawn is held to read project skills by description: every
+/// workflow whose run names project skills (asserted below).
 const SPAWNS_READ_SKILLS: &[&str] = &["execute-phase", "plan-phase", "quick"];
 
 /// v1.24 #17: a spawned agent reads each project skill's `SKILL.md` frontmatter, and the whole file only when its
@@ -43,14 +60,31 @@ fn a_spawn_prompt_reads_skills_by_description() {
             }
         }
     }
+    let naming: Vec<&str> = workflows()
+        .into_iter()
+        .filter(|(_, texts)| texts.iter().any(|(_, text)| !skills_lines(text).is_empty()))
+        .map(|(path, _)| stem(path))
+        .collect();
+    assert_eq!(
+        naming, SPAWNS_READ_SKILLS,
+        "SPAWNS_READ_SKILLS is not every workflow that names project skills"
+    );
 }
 
 const SPAWN: &str = "subagent_type=\"gsd-verifier\"";
 const RUNS_EXECUTE_PHASE: &str = "Skill(skill=\"gsd-execute-phase\"";
 
+/// Whether a workflow's run asks the capability extensions for its `execute:post` hooks.
+fn collects_execute_post(texts: &[(String, String)]) -> bool {
+    texts
+        .iter()
+        .any(|(_, text)| text.contains("specforge gsd \"$c-hooks\" execute:post "))
+}
+
 /// The workflows whose run hands the `into: verifier` contributions to the verifier: each spawns `gsd-verifier`
-/// itself, or collects `execute:post` hooks and runs execute-phase, whose verify step spawns it.
+/// itself, or collects `execute:post` hooks and runs execute-phase, whose verify step spawns it (asserted below).
 const HANDS_THE_VERIFIER_ITS_RULES: &[&str] = &[
+    "gsd-core/workflows/autonomous.md",
     "gsd-core/workflows/execute-phase.md",
     "gsd-core/workflows/quick-batch.md",
     "gsd-core/workflows/quick.md",
@@ -95,4 +129,17 @@ fn into_verifier_contributions_reach_the_verifier() {
             "{step}: the verifier's prompt does not carry its contributions after its skills"
         );
     }
+    let handing: Vec<&str> = workflows()
+        .into_iter()
+        .filter(|(_, texts)| {
+            texts.iter().any(|(_, text)| text.contains(SPAWN))
+                || (collects_execute_post(texts) && texts[0].1.contains(RUNS_EXECUTE_PHASE))
+        })
+        .map(|(path, _)| path)
+        .collect();
+    assert_eq!(
+        handing, HANDS_THE_VERIFIER_ITS_RULES,
+        "HANDS_THE_VERIFIER_ITS_RULES is not every workflow that spawns the verifier or runs execute-phase after \
+         collecting execute:post hooks"
+    );
 }

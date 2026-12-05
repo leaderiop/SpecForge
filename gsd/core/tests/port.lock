@@ -2434,7 +2434,7 @@ gsd-core/workflows/audit-uat.md	kept	63+54	027531de093b
 gsd-core/workflows/audit-uat.md	own	117+0	2	e3b0c44298fc	8be4a31dc2e6	review
 gsd-core/workflows/audit-uat.md	kept	117+23	ded1dc35e0f3
 gsd-core/workflows/autonomous.md	kept	1+4	fcf6ea8860ae
-gsd-core/workflows/autonomous.md	own	5+1	1	af11a38bcb26	90adfd3ddb25	resync
+gsd-core/workflows/autonomous.md	own	5+1	1	af11a38bcb26	41453baf0be2	served
 gsd-core/workflows/autonomous.md	kept	6+15	06fd5fad3f64
 gsd-core/workflows/autonomous.md	own	21+1	1	fd68585bf9f9	501d04283c12	args
 gsd-core/workflows/autonomous.md	kept	22+2	5f046190424d
@@ -2444,7 +2444,7 @@ gsd-core/workflows/autonomous.md	own	31+34	10	dd6b218b043e	e8fe574f512b	served
 gsd-core/workflows/autonomous.md	kept	65+6	b06d61c19f4a
 gsd-core/workflows/autonomous.md	own	71+1	1	f1365fc6bd2f	78658189c057	served
 gsd-core/workflows/autonomous.md	kept	72+4	88ef32cae66d
-gsd-core/workflows/autonomous.md	own	76+10	7	716d9090a0e5	14a76ae2d4a1	resync
+gsd-core/workflows/autonomous.md	own	76+10	7	716d9090a0e5	14a76ae2d4a1	ported-name
 gsd-core/workflows/autonomous.md	kept	86+4	9f2033e6199c
 gsd-core/workflows/autonomous.md	own	90+1	1	45ca84d6433c	5090187228de	args
 gsd-core/workflows/autonomous.md	kept	91+2	5f046190424d
@@ -2458,9 +2458,9 @@ gsd-core/workflows/autonomous.md	own	126+1	1	9e4b8eb58ed0	50631a9ef771	review
 gsd-core/workflows/autonomous.md	kept	127+13	a9bc093cca16
 gsd-core/workflows/autonomous.md	own	140+4	4	6f6f287f9664	2204c4ac61b3	served
 gsd-core/workflows/autonomous.md	kept	144+4	1bdf70f185fc
-gsd-core/workflows/autonomous.md	own	148+1	1	5a69e896e2fb	0a95b6d2fe51	resync
+gsd-core/workflows/autonomous.md	own	148+1	1	5a69e896e2fb	0a95b6d2fe51	served
 gsd-core/workflows/autonomous.md	kept	149+10	6b258671a271
-gsd-core/workflows/autonomous.md	own	159+10	4	14991a9db700	99f69003034a	resync
+gsd-core/workflows/autonomous.md	own	159+10	4	14991a9db700	99f69003034a	ported-name
 gsd-core/workflows/autonomous.md	kept	169+4	708e29c1ad7a
 gsd-core/workflows/autonomous.md	own	173+1	8	6c3fca018669	a2403cf43d3a	prose
 gsd-core/workflows/autonomous.md	kept	174+2	435f4e61d014
@@ -2474,7 +2474,7 @@ gsd-core/workflows/autonomous.md	own	233+4	6	7944201eb984	9a9ae35caa44	ported-na
 gsd-core/workflows/autonomous.md	kept	237+10	a08817b9786c
 gsd-core/workflows/autonomous.md	own	247+4	4	28f449407db8	4160b2d10df7	prose
 gsd-core/workflows/autonomous.md	kept	251+6	75220f83a11d
-gsd-core/workflows/autonomous.md	own	257+6	2	c2b75e4f314f	4ed6a2a58c21	resync
+gsd-core/workflows/autonomous.md	own	257+6	2	c2b75e4f314f	4ed6a2a58c21	ported-name
 gsd-core/workflows/autonomous.md	kept	263+15	0923e7500960
 gsd-core/workflows/autonomous.md	own	278+1	1	97b3d8253dcb	1781f9865b2a	ported-name
 gsd-core/workflows/autonomous.md	kept	279+8	c8d6c48dba3f
@@ -2483,10 +2483,8 @@ gsd-core/workflows/autonomous.md	kept	288+2	5f046190424d
 gsd-core/workflows/autonomous.md	own	290+4	4	29e81ac9d9d0	23ba5967ffac	ported-name
 gsd-core/workflows/autonomous.md	kept	294+4	e817e179eb81
 gsd-core/workflows/autonomous.md	own	298+1	1	d811b59046a1	ace3593df57e	ported-name
-gsd-core/workflows/autonomous.md	kept	299+15	45ee836ba162
-gsd-core/workflows/autonomous.md	own	314+1	1	586574046cb4	d2163c3524c5	resync
-gsd-core/workflows/autonomous.md	kept	315+4	382ae62504c7
-gsd-core/workflows/autonomous.md	own	319+9	5	3702b0020dd4	39873878055d	resync
+gsd-core/workflows/autonomous.md	kept	299+20	0a6ad68a2a81
+gsd-core/workflows/autonomous.md	own	319+9	5	3702b0020dd4	39873878055d	ported-name
 gsd-core/workflows/autonomous.md	kept	328+5	68bd68c544e0
 gsd-core/workflows/autonomous.md	own	333+1	1	70df22717670	6bd9bce1e2b1	prose
 gsd-core/workflows/autonomous.md	kept	334+8	9b199742194c
@@ -2503,7 +2501,9 @@ gsd-core/workflows/autonomous.md	kept	413+5	ca1408373667
 gsd-core/workflows/autonomous.md	own	418+1	1	fd3cc316f2d7	13a09cdd2b49	args
 gsd-core/workflows/autonomous.md	kept	419+8	37018bd0f78d
 gsd-core/workflows/autonomous.md	own	427+1	1	314a2b5eb49a	57e8558307e4	ported-name
-gsd-core/workflows/autonomous.md	kept	428+25	e21b1100bc4d
+gsd-core/workflows/autonomous.md	kept	428+4	4e3f9bff7194
+gsd-core/workflows/autonomous.md	own	432+0	2	e3b0c44298fc	252fb88830a5	prose
+gsd-core/workflows/autonomous.md	kept	432+21	1efbc0c50a69
 gsd-core/workflows/autonomous.md	own	453+4	3	0b0f56541d25	a8321973b703	ported-name
 gsd-core/workflows/autonomous.md	kept	457+5	e256e47b1412
 gsd-core/workflows/autonomous.md	own	462+3	11	7bf3fec70683	81587854cbd1	ported-name
@@ -2524,30 +2524,26 @@ gsd-core/workflows/autonomous.md	own	549+5	5	964c380a8170	9d6ba105cca5	ported-na
 gsd-core/workflows/autonomous.md	kept	554+3	0ba9fe731db0
 gsd-core/workflows/autonomous.md	own	557+1	1	ba2dd19af8bb	7c77924d9703	prose
 gsd-core/workflows/autonomous.md	kept	558+18	85cf1b3f1fc3
-gsd-core/workflows/autonomous.md	own	576+1	1	42728a5880a3	62b3f63514ac	resync
+gsd-core/workflows/autonomous.md	own	576+1	1	42728a5880a3	7ccb25513466	prose
 gsd-core/workflows/autonomous.md	kept	577+26	068caf385c49
 gsd-core/workflows/autonomous.md	own	603+1	1	23d483f82bcb	d02368907ee6	ported-name
 gsd-core/workflows/autonomous.md	kept	604+2	5f046190424d
-gsd-core/workflows/autonomous.md	own	606+16	10	69d7ffc03fce	dacee3f87490	resync
+gsd-core/workflows/autonomous.md	own	606+16	10	69d7ffc03fce	dacee3f87490	ported-name
 gsd-core/workflows/autonomous.md	kept	622+3	7d8d4fc5a48e
 gsd-core/workflows/autonomous.md	own	625+1	1	3a8dc6632e44	f8e6683a93cf	served
 gsd-core/workflows/autonomous.md	kept	626+50	a1949e8fd927
-gsd-core/workflows/autonomous.md	own	676+4	1	3b1b51715307	0f1f74006732	resync
+gsd-core/workflows/autonomous.md	own	676+4	1	3b1b51715307	0f1f74006732	ported-name
 gsd-core/workflows/autonomous.md	kept	680+26	3b19d094ac29
 gsd-core/workflows/autonomous.md	own	706+1	1	35aa964c9487	5d1218f2b6a2	served
 gsd-core/workflows/autonomous.md	kept	707+14	e2757ade77a9
 gsd-core/workflows/autonomous.md	own	721+1	1	4e2278674896	b369f3623272	served
 gsd-core/workflows/autonomous.md	kept	722+12	901f9acd1639
-gsd-core/workflows/autonomous.md	own	734+13	4	69e89e304ed7	21023fd8b46e	resync
-gsd-core/workflows/autonomous.md	kept	747+7	dd5f8ced1894
-gsd-core/workflows/autonomous.md	own	754+1	1	0fd315c993d8	b1c87738604e	resync
-gsd-core/workflows/autonomous.md	kept	755+23	0497cecc9723
+gsd-core/workflows/autonomous.md	own	734+13	4	69e89e304ed7	21023fd8b46e	ported-name
+gsd-core/workflows/autonomous.md	kept	747+31	ecd56c140dbe
 gsd-core/workflows/autonomous.md	own	778+1	1	f81007f72c52	d3a92152497e	review
 gsd-core/workflows/autonomous.md	kept	779+6	7de1af284ad7
 gsd-core/workflows/autonomous.md	own	785+3	3	887ceb2277eb	202fa8d1485b	served
-gsd-core/workflows/autonomous.md	kept	788+19	ae453e065d95
-gsd-core/workflows/autonomous.md	own	807+1	1	dbe0a8a23845	d5eda5177bb5	resync
-gsd-core/workflows/autonomous.md	kept	808+1	d099cdcb659f
+gsd-core/workflows/autonomous.md	kept	788+21	b5ac4065d1a8
 gsd-core/workflows/autonomous.md	own	809+1	1	4d1294c187d8	6cb15ee081ba	served
 gsd-core/workflows/autonomous.md	kept	810+6	75ed9c85b167
 gsd-core/workflows/autonomous.md	own	816+2	2	73b0334151f1	07b57366aaa8	served

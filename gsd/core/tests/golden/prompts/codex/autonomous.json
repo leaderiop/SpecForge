@@ -25,7 +25,7 @@
     "",
     "<purpose>",
     "",
-    "Drive milestone phases autonomously — all remaining phases, a range via `--from N`/`--to N`, or a single phase via `--only N`. For each incomplete phase: discuss → plan → execute using Skill() flat invocations. When `--converge` is set, route the planning step through plan-review convergence before execution. Pauses only for explicit user decisions (grey area acceptance, blockers, validation requests). Re-reads the milestone's phases (`specforge gsd progress-report`) after each phase to catch dynamically inserted phases.",
+    "Drive milestone phases autonomously — all remaining phases, a range via `--from N`/`--to N`, or a single phase via `--only N`. For each incomplete phase: discuss → plan → execute using Skill() flat invocations. When `--converge` is set, route the planning step through plan-review convergence before execution. Pauses only for explicit user decisions (grey areas that need the user, blockers, validation requests). Re-reads the milestone's phases (`specforge gsd progress-report`) after each phase to catch dynamically inserted phases.",
     "",
     "</purpose>",
     "",
@@ -61,7 +61,7 @@
     "```",
     ""
   ],
-  "bytes": 64309,
+  "bytes": 64579,
   "end": [
     "- Missing Next Up block after completions",
     "",
@@ -186,7 +186,7 @@
     "",
     "Generic-agent workaround (multi_agent_v1 schema — NO agent_type field):"
   ],
-  "lines": 1343,
+  "lines": 1345,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
@@ -195,7 +195,7 @@
       "upstream": "gsd-core",
       "version": "v1.24.0"
     },
-    "digest": "sha256:267b5f8419160a95316e3e76ec964395775d7165450205a75609c064fd365ce7",
+    "digest": "sha256:f1638953ac3455bf81aefc1c37ace7349c56b8add0e1e1bd1b5868d9a29f5b03",
     "prompt": "@gsd/core@VERSION:autonomous",
     "steps": [
       {
@@ -242,5 +242,5 @@
       }
     ]
   },
-  "sha256": "267b5f8419160a95316e3e76ec964395775d7165450205a75609c064fd365ce7"
+  "sha256": "f1638953ac3455bf81aefc1c37ace7349c56b8add0e1e1bd1b5868d9a29f5b03"
 }
