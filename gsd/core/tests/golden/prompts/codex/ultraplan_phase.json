@@ -50,18 +50,18 @@
     "",
     "```bash",
     "if [ \"$CLAUDECODE\" = \"1\" ] || [ -n \"$CLAUDE_CODE_ENTRYPOINT\" ]; then",
-    "  CC_VERSION=\"$(claude --version 2>/dev/null | grep -Eo '[0-9]+\\.[0-9]+\\.[0-9]+' | head -n1)\"",
-    "  if [ -n \"$CC_VERSION\" ] && [ \"$(printf '%s\\n' \"2.1.91\" \"$CC_VERSION\" | sort -V | head -n1)\" = \"2.1.91\" ]; then",
-    "    echo \"claude-code:${CC_VERSION}\"",
+    "  # what `claude --version` printed: empty when claude is not installed (the run's `.exit` reads 127)",
+    "  V=$(specforge run --pick .stdout -- claude --version)",
+    "  if [ \"$(specforge gsd version-at-least --version \"$V\" --min 2.1.91 --pick .at_least)\" = \"true\" ]; then",
+    "    echo \"claude-code:$(specforge gsd version-at-least --version \"$V\" --min 2.1.91 --pick .found)\"",
     "  else",
     "    echo \"\"",
     "  fi",
     "else",
     "  echo \"\"",
-    "fi",
-    "```"
+    "fi"
   ],
-  "bytes": 29268,
+  "bytes": 29386,
   "end": [
     "| Phase | Status | Plans | Progress |",
     "|-------|--------|-------|----------|",
@@ -186,7 +186,7 @@
     "",
     "Generic-agent workaround (multi_agent_v1 schema — NO agent_type field):"
   ],
-  "lines": 738,
+  "lines": 739,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
@@ -195,7 +195,7 @@
       "upstream": "gsd-core",
       "version": "v1.24.0"
     },
-    "digest": "sha256:2f45175a056e79be0ca5ae05617701d03482d7543ffa336e710b8d187d62b1b9",
+    "digest": "sha256:ed6ba67fb4fc85ce14ffcdcbff8db80eecd74b11e7f40f3160d38102c5509430",
     "prompt": "@gsd/core@VERSION:ultraplan_phase",
     "steps": [
       {
@@ -213,5 +213,5 @@
     ],
     "subject": "v1.0/02"
   },
-  "sha256": "2f45175a056e79be0ca5ae05617701d03482d7543ffa336e710b8d187d62b1b9"
+  "sha256": "ed6ba67fb4fc85ce14ffcdcbff8db80eecd74b11e7f40f3160d38102c5509430"
 }

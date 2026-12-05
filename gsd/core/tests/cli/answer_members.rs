@@ -74,6 +74,11 @@ const MODES: &[Mode] = &[
         ],
     ),
     ("verification-debt", taskboard, &[]),
+    (
+        "version-at-least",
+        taskboard,
+        &["--version", "2.1.337 (Claude Code)", "--min", "2.1.91"],
+    ),
     ("workstreams", workstreams, &["list"]),
     ("workstreams", workstreams, &["progress"]),
     (

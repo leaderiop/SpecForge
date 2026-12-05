@@ -6093,8 +6093,10 @@ gsd-core/workflows/transition.md	kept	727+4	b098d6ce4649
 gsd-core/workflows/transition/steps/workstream-collision-check.md	kept	1+10	515bf23907c9
 gsd-core/workflows/transition/steps/workstream-collision-check.md	own	11+1	1	59770c62dfce	84489c2691bf	ported-name
 gsd-core/workflows/transition/steps/workstream-collision-check.md	kept	12+7	c80960d6b87f
-gsd-core/workflows/ultraplan-phase.md	kept	1+66	3ca0aa1e8dc2
-gsd-core/workflows/ultraplan-phase.md	own	67+12	12	d59eec93d637	edd6fc1dd1da	resync
+gsd-core/workflows/ultraplan-phase.md	kept	1+32	3f4b688cc6dd
+gsd-core/workflows/ultraplan-phase.md	own	33+3	4	f6e62cefc473	72050a905d19	served
+gsd-core/workflows/ultraplan-phase.md	kept	36+31	4bbc93ce064f
+gsd-core/workflows/ultraplan-phase.md	own	67+12	12	d59eec93d637	edd6fc1dd1da	ported-name
 gsd-core/workflows/ultraplan-phase.md	kept	79+4	a514e951f449
 gsd-core/workflows/ultraplan-phase.md	own	83+1	1	888b87cd4a11	a208f39ba6a2	ported-name
 gsd-core/workflows/ultraplan-phase.md	kept	84+9	b3891febf793

@@ -31,6 +31,7 @@ mod user_story;
 mod verdict;
 mod verification_debt;
 mod verify;
+mod version;
 mod waive_trailer;
 mod windows;
 mod workstreams;
@@ -121,4 +122,5 @@ pub fn declare(c: &mut ContributionsBuilder) {
     quick::declare(c);
     learning::declare(c);
     surface::declare(c);
+    version::declare(c);
 }

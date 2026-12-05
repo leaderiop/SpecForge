@@ -159,6 +159,7 @@ mod verify_paths;
 mod verify_rules;
 mod verify_status;
 mod verify_verdicts;
+mod version;
 mod waive_trailer;
 
 use harness::project;

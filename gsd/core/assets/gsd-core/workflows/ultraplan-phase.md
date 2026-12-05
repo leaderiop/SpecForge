@@ -31,9 +31,10 @@ Check that the session is running inside Claude Code:
 
 ```bash
 if [ "$CLAUDECODE" = "1" ] || [ -n "$CLAUDE_CODE_ENTRYPOINT" ]; then
-  CC_VERSION="$(claude --version 2>/dev/null | grep -Eo '[0-9]+\.[0-9]+\.[0-9]+' | head -n1)"
-  if [ -n "$CC_VERSION" ] && [ "$(printf '%s\n' "2.1.91" "$CC_VERSION" | sort -V | head -n1)" = "2.1.91" ]; then
-    echo "claude-code:${CC_VERSION}"
+  # what `claude --version` printed: empty when claude is not installed (the run's `.exit` reads 127)
+  V=$(specforge run --pick .stdout -- claude --version)
+  if [ "$(specforge gsd version-at-least --version "$V" --min 2.1.91 --pick .at_least)" = "true" ]; then
+    echo "claude-code:$(specforge gsd version-at-least --version "$V" --min 2.1.91 --pick .found)"
   else
     echo ""
   fi
