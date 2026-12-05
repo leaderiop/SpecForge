@@ -147,7 +147,7 @@ fn no_capabilities() -> WasiCtx {
 /// stream or socket that can block.
 fn refuse_timers(linker: &mut Linker<HostState>) -> wasmtime::Result<()> {
     linker.allow_shadowing(true);
-    // shortcut: the version wasmtime-wasi 49 links; a wasmtime upgrade that
+    // shortcut: the version wasmtime-wasi 51 links; a wasmtime upgrade that
     // changes it fails `an_extension_waiting_on_a_timer_does_not_block_the_host`.
     let mut clock = linker.instance("wasi:clocks/monotonic-clock@0.2.12")?;
     for subscribe in ["subscribe-duration", "subscribe-instant"] {
@@ -273,7 +273,7 @@ impl Drop for EpochTicker {
     }
 }
 
-/// A `WasmRuntime` backed by wasmtime 49 Component Model instances.
+/// A `WasmRuntime` backed by wasmtime 51 Component Model instances.
 pub struct ComponentRuntime {
     engine: Engine,
     /// Loaded plugins. The map lock guards membership only; each plugin has

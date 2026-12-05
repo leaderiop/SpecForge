@@ -169,7 +169,7 @@ text read withholds files that look like credentials (`.env*`, `*.pem`, `*.key`,
 `.git/config`) and refuses anything whose
 real path leaves the project, but any other project file is readable, and nothing asks
 you first. `specforge extensions` and `specforge doctor` list every declared read: look
-before you add an extension you do not trust (ADR 0293). The host embeds wasmtime 49.x
+before you add an extension you do not trust (ADR 0293). The host embeds wasmtime 51.x
 directly through the component model, with no intermediate plugin layer, so
 runtime security fixes can be taken as soon as wasmtime ships them. CI runs
 `cargo audit` against every committed `Cargo.lock` with no ignore list and

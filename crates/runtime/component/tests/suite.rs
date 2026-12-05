@@ -23,6 +23,8 @@ mod greet_sdk;
 mod imports;
 #[path = "native_tier_gate.rs"]
 mod native_tier_gate;
+#[path = "nested_instance.rs"]
+mod nested_instance;
 #[path = "runtime.rs"]
 mod runtime;
 #[path = "sandbox_limits.rs"]
