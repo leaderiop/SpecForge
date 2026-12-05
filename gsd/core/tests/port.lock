@@ -4812,7 +4812,7 @@ gsd-core/workflows/pr-branch.md	kept	561+8	18a6de6e68d8
 gsd-core/workflows/pr-branch.md	own	569+3	3	85f5739d303e	ced4696fb276	ported-name
 gsd-core/workflows/pr-branch.md	kept	572+5	5a0b87452d9f
 gsd-core/workflows/progress.md	kept	1+16	d1bc3264f6a0
-gsd-core/workflows/progress.md	own	17+13	14	a6df730ff447	16ca09fdfd7f	resync
+gsd-core/workflows/progress.md	own	17+13	14	a6df730ff447	16ca09fdfd7f	ported-name
 gsd-core/workflows/progress.md	kept	30+1	ad332335cfaa
 gsd-core/workflows/progress.md	own	31+1	1	d5b0f53121d9	883ca6799d4b	ported-name
 gsd-core/workflows/progress.md	kept	32+4	bee41e798250
@@ -4828,7 +4828,7 @@ gsd-core/workflows/progress.md	own	74+1	1	377553d1c640	56b535f19a02	ported-name
 gsd-core/workflows/progress.md	kept	75+2	eb8996b66603
 gsd-core/workflows/progress.md	own	77+2	2	504ef642ff71	6c1893cc8539	ported-name
 gsd-core/workflows/progress.md	kept	79+8	09bd385823f3
-gsd-core/workflows/progress.md	own	87+1	1	469a8fb16bf8	8d8c79867370	resync
+gsd-core/workflows/progress.md	own	87+1	1	469a8fb16bf8	8d8c79867370	ported-name
 gsd-core/workflows/progress.md	kept	88+18	7fc0c36647d7
 gsd-core/workflows/progress.md	own	106+1	1	43e0979cd958	2fa6dfb42c5d	ported-name
 gsd-core/workflows/progress.md	kept	107+10	8f0df64bcda7
@@ -4852,9 +4852,9 @@ gsd-core/workflows/progress.md	own	236+1	1	ad0aeab982f9	632361569f53	args
 gsd-core/workflows/progress.md	kept	237+12	9aac9076a778
 gsd-core/workflows/progress.md	own	249+2	2	fa739046d970	285e8c3d8f49	review
 gsd-core/workflows/progress.md	kept	251+2	5f046190424d
-gsd-core/workflows/progress.md	own	253+6	4	7511786d06c7	a28a36bd8d58	resync
+gsd-core/workflows/progress.md	own	253+6	4	7511786d06c7	a28a36bd8d58	ported-name
 gsd-core/workflows/progress.md	kept	259+10	f4846cd493e4
-gsd-core/workflows/progress.md	own	269+3	1	195ea84f78fa	2ff418ea93dc	resync
+gsd-core/workflows/progress.md	own	269+3	1	195ea84f78fa	2ff418ea93dc	ported-name
 gsd-core/workflows/progress.md	kept	272+8	40d81d4c929e
 gsd-core/workflows/progress.md	own	280+1	1	76c5e7d0421a	8385b3646f95	review
 gsd-core/workflows/progress.md	kept	281+2	5f046190424d
@@ -4874,7 +4874,7 @@ gsd-core/workflows/progress.md	own	367+1	1	57c830857620	a411adf0e2d7	args
 gsd-core/workflows/progress.md	kept	368+8	23c6d3396801
 gsd-core/workflows/progress.md	own	376+1	1	c4e14a97dd46	d0a6a412abfd	review
 gsd-core/workflows/progress.md	kept	377+4	6fad467d0e01
-gsd-core/workflows/progress.md	own	381+2	2	84707234e71d	24061c6f9de7	resync
+gsd-core/workflows/progress.md	own	381+2	2	84707234e71d	24061c6f9de7	ported-name
 gsd-core/workflows/progress.md	kept	383+9	53efc5a9cdc5
 gsd-core/workflows/progress.md	own	392+1	1	efe86f53b2f1	a9a63f9aa9e6	review
 gsd-core/workflows/progress.md	kept	393+4	dfbaef3d18b7
@@ -4916,7 +4916,7 @@ gsd-core/workflows/progress.md	own	550+1	1	8e29ec51b003	da3877d7966c	served
 gsd-core/workflows/progress.md	kept	551+3	95255f50bc07
 gsd-core/workflows/progress.md	own	554+1	1	b17da974c94b	de68031b5771	served
 gsd-core/workflows/progress.md	kept	555+32	7fd9c6373876
-gsd-core/workflows/progress.md	own	587+2	2	6357027e6e59	63f0b29c9143	resync
+gsd-core/workflows/progress.md	own	587+2	2	6357027e6e59	63f0b29c9143	ported-name
 gsd-core/workflows/progress.md	kept	589+40	372cbdfa5cf0
 gsd-core/workflows/progress.md	own	629+1	1	58cabf6af27c	c9f81e950f65	args
 gsd-core/workflows/progress.md	kept	630+4	0cb6ac40b83c
@@ -4933,11 +4933,11 @@ gsd-core/workflows/progress.md	kept	699+2	5fc0b50caa0d
 gsd-core/workflows/progress.md	own	701+1	1	fd93d0b2f729	9359e7b5eec7	args
 gsd-core/workflows/progress.md	kept	702+18	a0b367d6cfa8
 gsd-core/workflows/progress/steps/forensic-audit.md	kept	1+25	2308dfc3c24c
-gsd-core/workflows/progress/steps/forensic-audit.md	own	26+6	3	37502961c704	6dcf692c1b2e	resync
+gsd-core/workflows/progress/steps/forensic-audit.md	own	26+6	3	37502961c704	6dcf692c1b2e	ported-name
 gsd-core/workflows/progress/steps/forensic-audit.md	kept	32+7	1453020a41ad
-gsd-core/workflows/progress/steps/forensic-audit.md	own	39+1	1	d51d93bf2a27	9b6126c54676	resync
+gsd-core/workflows/progress/steps/forensic-audit.md	own	39+1	1	d51d93bf2a27	9b6126c54676	served
 gsd-core/workflows/progress/steps/forensic-audit.md	kept	40+1	ad332335cfaa
-gsd-core/workflows/progress/steps/forensic-audit.md	own	41+3	1	da4b9645cf0b	c20f5d17d173	resync
+gsd-core/workflows/progress/steps/forensic-audit.md	own	41+3	1	da4b9645cf0b	c20f5d17d173	ported-name
 gsd-core/workflows/progress/steps/forensic-audit.md	kept	44+10	8b023cbec6ed
 gsd-core/workflows/progress/steps/forensic-audit.md	own	54+1	1	117be108aed8	a9fa4a2d0beb	ported-name
 gsd-core/workflows/progress/steps/forensic-audit.md	kept	55+1	ad332335cfaa
@@ -4951,7 +4951,7 @@ gsd-core/workflows/progress/steps/forensic-audit.md	own	87+1	1	c093c142897b	072d
 gsd-core/workflows/progress/steps/forensic-audit.md	kept	88+4	cfcc37b35124
 gsd-core/workflows/progress/steps/forensic-audit.md	own	92+1	3	f947a1bf4bfb	ff5999614f2f	prose
 gsd-core/workflows/progress/steps/forensic-audit.md	kept	93+1	ad332335cfaa
-gsd-core/workflows/progress/steps/forensic-audit.md	own	94+6	5	ed2b5204648b	f443bf86d3f2	resync
+gsd-core/workflows/progress/steps/forensic-audit.md	own	94+6	5	ed2b5204648b	f443bf86d3f2	ported-name
 gsd-core/workflows/progress/steps/forensic-audit.md	kept	100+2	9624b78b38b1
 gsd-core/workflows/progress/steps/forensic-audit.md	own	102+2	2	a5034f12aadf	0d0e798e16b8	prose
 gsd-core/workflows/progress/steps/forensic-audit.md	kept	104+21	56853d519278
