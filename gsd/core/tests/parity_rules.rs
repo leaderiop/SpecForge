@@ -199,3 +199,36 @@ fn the_divergences_and_the_unreached_verdicts_are_counted_apart() {
     );
     assert_eq!(names(|c| matches!(c, Class::NotReproduced(_))).len(), 10);
 }
+
+/// The tracked release's backlog counts the UI safety gate's recorded verdicts, which `@gsd/ui` owns (#5646): the
+/// rows of [`GATE_CUTOVER`] that name the gate, each classified as `@gsd/ui`'s.
+#[test]
+fn the_backlog_counts_the_safety_gate_verdicts_gsd_ui_owns() {
+    let gate: Vec<&Class> = GATE_CUTOVER
+        .iter()
+        .filter(|(name, _)| name.contains("ui-safety-gate"))
+        .map(|(_, class)| class)
+        .collect();
+    assert!(
+        gate.iter().all(|c| matches!(c, Class::Owned("@gsd/ui"))),
+        "a safety-gate verdict is not @gsd/ui's"
+    );
+    let path = core_dir().join(format!(
+        "../parity/backlog/v{}.md",
+        gsd_kit::tracked_version!()
+    ));
+    let backlog =
+        std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    let stated = format!(
+        "owned by `@gsd/ui`, with the safety gate's {} verdicts re-vendored",
+        gate.len()
+    );
+    let row = backlog
+        .lines()
+        .find(|l| l.contains("safety gate needs static frontend evidence"))
+        .unwrap_or_default();
+    assert!(
+        backlog.contains(&stated),
+        "the backlog does not state \"{stated}\": {row}"
+    );
+}
