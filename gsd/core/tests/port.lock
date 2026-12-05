@@ -2336,7 +2336,7 @@ gsd-core/workflows/add-tests.md	own	15+1	1	610c39df4a69	50639440ca40	args
 gsd-core/workflows/add-tests.md	kept	16+2	8ff58960e6f3
 gsd-core/workflows/add-tests.md	own	18+1	1	68169837c70a	e45faf812dbb	args
 gsd-core/workflows/add-tests.md	kept	19+17	701dcd93dabd
-gsd-core/workflows/add-tests.md	own	36+11	8	c00e7a404caf	fe7c03814a42	resync
+gsd-core/workflows/add-tests.md	own	36+11	8	c00e7a404caf	fe7c03814a42	ported-name
 gsd-core/workflows/add-tests.md	kept	47+5	91ef51d89790
 gsd-core/workflows/add-tests.md	own	52+2	2	83a77dc32c46	fc8f8c84b2d1	ported-name
 gsd-core/workflows/add-tests.md	kept	54+10	bf4766100a2b
@@ -2695,13 +2695,13 @@ gsd-core/workflows/diagnose-issues.md	own	70+1	1	26206bb6d2ed	59baa69fa64a	prose
 gsd-core/workflows/diagnose-issues.md	kept	71+17	66817f8886ff
 gsd-core/workflows/diagnose-issues.md	own	88+1	1	10f4f8496507	c0a5736343bf	ported-name
 gsd-core/workflows/diagnose-issues.md	kept	89+11	644c75f61b92
-gsd-core/workflows/diagnose-issues.md	own	100+7	3	4e27c9f6b35d	79b9b580793d	resync
+gsd-core/workflows/diagnose-issues.md	own	100+7	3	4e27c9f6b35d	79b9b580793d	ported-name
 gsd-core/workflows/diagnose-issues.md	kept	107+14	a4e50f8e1409
 gsd-core/workflows/diagnose-issues.md	own	121+1	1	b84938743392	51866782f13b	ported-name
 gsd-core/workflows/diagnose-issues.md	kept	122+1	5765863ffa27
 gsd-core/workflows/diagnose-issues.md	own	123+1	1	6688837a93ae	20f713f499cd	ported-name
 gsd-core/workflows/diagnose-issues.md	kept	124+8	699a1448021e
-gsd-core/workflows/diagnose-issues.md	own	132+3	2	bf8f46aa7095	a7d1ac48b08b	resync
+gsd-core/workflows/diagnose-issues.md	own	132+3	2	bf8f46aa7095	a7d1ac48b08b	ported-name
 gsd-core/workflows/diagnose-issues.md	kept	135+2	e84445f54fbb
 gsd-core/workflows/diagnose-issues.md	own	137+1	1	f6740a5a68eb	1f2776f0158a	ported-name
 gsd-core/workflows/diagnose-issues.md	kept	138+36	60a7752db82f
@@ -2715,7 +2715,7 @@ gsd-core/workflows/diagnose-issues.md	own	219+1	2	df005532506b	228d49404aa4	pros
 gsd-core/workflows/diagnose-issues.md	kept	220+42	89d7e4238282
 gsd-core/workflows/diagnose-issues.md	own	262+23	22	2d3f6730bfd9	c55ecb281ada	ported-name
 gsd-core/workflows/diagnose-issues.md	kept	285+1	ad332335cfaa
-gsd-core/workflows/diagnose-issues.md	own	286+3	1	482d52422ce0	0d2cfc77eeca	resync
+gsd-core/workflows/diagnose-issues.md	own	286+3	1	482d52422ce0	0d2cfc77eeca	ported-name
 gsd-core/workflows/diagnose-issues.md	kept	289+39	cb3589f167e2
 gsd-core/workflows/diagnose-issues.md	own	328+1	1	47b4bdb46929	dc3132f29b13	ported-name
 gsd-core/workflows/diagnose-issues.md	kept	329+9	d4dfb5332da8
@@ -3524,11 +3524,11 @@ gsd-core/workflows/extract-learnings.md	own	4+1	1	6d2fecff81e3	1376663fabba	work
 gsd-core/workflows/extract-learnings.md	kept	5+7	5da18e3eff7c
 gsd-core/workflows/extract-learnings.md	own	12+1	1	2a23b793c49f	9cce418d1c23	prose
 gsd-core/workflows/extract-learnings.md	kept	13+8	cc40a9f6c567
-gsd-core/workflows/extract-learnings.md	own	21+14	11	9d0d35cb9eb4	f9f28653b51b	resync
+gsd-core/workflows/extract-learnings.md	own	21+14	11	9d0d35cb9eb4	f9f28653b51b	ported-name
 gsd-core/workflows/extract-learnings.md	kept	35+6	11e3affeed0f
 gsd-core/workflows/extract-learnings.md	own	41+2	2	f9be206fba5a	f517998132b9	workflow
 gsd-core/workflows/extract-learnings.md	kept	43+4	bd831ed9fa18
-gsd-core/workflows/extract-learnings.md	own	47+3	3	7e60c3e5deac	c97b94c98208	resync
+gsd-core/workflows/extract-learnings.md	own	47+3	3	7e60c3e5deac	c97b94c98208	prose
 gsd-core/workflows/extract-learnings.md	kept	50+12	2ebaf337527b
 gsd-core/workflows/extract-learnings.md	own	62+1	1	7b06d728b805	d8044e3bd3cc	prose
 gsd-core/workflows/extract-learnings.md	kept	63+44	e503e9fa4d0a
@@ -3542,7 +3542,7 @@ gsd-core/workflows/extract-learnings.md	own	201+12	7	85f9b77a1792	3c6717f10430	p
 gsd-core/workflows/extract-learnings.md	kept	213+6	81e1d97e464d
 gsd-core/workflows/extract-learnings.md	own	219+1	1	ac5077a8648f	4a9d8104bd90	workflow
 gsd-core/workflows/extract-learnings.md	kept	220+2	5f046190424d
-gsd-core/workflows/extract-learnings.md	own	222+1	1	7d6718f205dc	4a0cc2ee8c29	resync
+gsd-core/workflows/extract-learnings.md	own	222+1	1	7d6718f205dc	4a0cc2ee8c29	ported-name
 gsd-core/workflows/extract-learnings.md	kept	223+4	f3c9324704c4
 gsd-core/workflows/extract-learnings.md	own	227+0	1	e3b0c44298fc	e3b0c44298fc	markdown
 gsd-core/workflows/extract-learnings.md	kept	227+3	302276c36da5
@@ -5574,9 +5574,9 @@ gsd-core/workflows/session-report.md	own	4+1	1	ed77eee08e8c	4aa76bf3799f	ported-
 gsd-core/workflows/session-report.md	kept	5+18	a75a5cb3036f
 gsd-core/workflows/session-report.md	own	23+1	1	093cfc1bc63f	87f6d8cb9daa	served
 gsd-core/workflows/session-report.md	kept	24+2	6be2d70aa744
-gsd-core/workflows/session-report.md	own	26+4	4	c1ab9e4edc48	2129ac4e5a70	resync
+gsd-core/workflows/session-report.md	own	26+4	4	c1ab9e4edc48	2129ac4e5a70	served
 gsd-core/workflows/session-report.md	kept	30+5	849f456c70ae
-gsd-core/workflows/session-report.md	own	35+1	1	ae7b75184c30	da4f00a35281	resync
+gsd-core/workflows/session-report.md	own	35+1	1	ae7b75184c30	da4f00a35281	prose
 gsd-core/workflows/session-report.md	kept	36+3	826c1421a04b
 gsd-core/workflows/session-report.md	own	39+2	2	c9ce24337441	dc92d50c6d91	ported-name
 gsd-core/workflows/session-report.md	kept	41+17	7a58c5c81437
