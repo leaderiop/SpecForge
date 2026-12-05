@@ -92,6 +92,7 @@ For each item where `fetch` is present, invoke the MCP tool matching `fetch.prov
 | `tavily` | `mcp__tavily__search` with `fetch.query` |
 | `perplexity` | `mcp__perplexity__*` (use the appropriate perplexity MCP tool for the query) |
 | `brave` | built-in `WebSearch` (@gsd/core has no Brave seam) |
+| `serply` | `mcp__serply__google_search` with `fetch.query` |
 | `firecrawl` | `mcp__firecrawl__scrape` with url (scrape kind) or `mcp__firecrawl__search` |
 | `websearch` | built-in `WebSearch` tool |
 | `webfetch` | built-in `WebFetch` tool |

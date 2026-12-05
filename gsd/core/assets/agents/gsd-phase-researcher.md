@@ -40,7 +40,6 @@ Before researching, discover project context:
 **Project instructions:** Read `./CLAUDE.md` if it exists in the working directory. Follow all project-specific guidelines, security requirements, and coding conventions.
 
 **Project skills:** @~/.claude/gsd-core/references/project-skills-discovery.md
-- Load `rules/*.md` as needed during **research**.
 - Research output should account for project skill patterns and conventions.
 
 **agent_skills:** self-load per @~/.claude/gsd-core/references/agent-skills-bootstrap.md (agent type: `gsd-phase-researcher`)
@@ -129,6 +128,7 @@ For each question, invoke the MCP tool matching its provider:
 | `tavily` | `mcp__tavily__search` with the question |
 | `perplexity` | `mcp__perplexity__*` (use the appropriate perplexity MCP tool for the query) |
 | `brave` | the brave MCP tool if you have one, else built-in `WebSearch` |
+| `serply` | `mcp__serply__google_search` with `fetch.query` |
 | `firecrawl` | `mcp__firecrawl__scrape` with the url (scrape kind) or `mcp__firecrawl__search` |
 | `websearch` | built-in `WebSearch` tool |
 | `webfetch` | built-in `WebFetch` tool |
@@ -221,15 +221,17 @@ Packages discovered via WebSearch or training data and not yet verified must be 
 Run the appropriate command for the phase's primary language:
 
 ```bash
-# Node.js / JavaScript phases
-npm view <pkg> version
+PKG="{the package name}"
+# Node.js / JavaScript phases: the latest version
+specforge http get "https://registry.npmjs.org/$PKG/latest" --pick .json.version
 
-# Python phases
-pip index versions <pkg>
+# Python phases: the latest version (each release is a key of .json.releases)
+specforge http get "https://pypi.org/pypi/$PKG/json" --pick .json.info.version
 
-# Rust phases
-cargo search <pkg>
+# Rust phases: the newest version
+specforge http get "https://crates.io/api/v1/crates/$PKG" --pick .json.crate.max_version
 ```
+A refusal or a 404 (`--pick .status`) means the registry does not hold the name.
 
 Cross-ecosystem confusion (a Python package name that exists on npm but not PyPI) is a
 documented hallucination vector (~9% rate). Always verify on the correct ecosystem registry.
@@ -237,7 +239,7 @@ documented hallucination vector (~9% rate). Always verify on the correct ecosyst
 ### Step 3 — Check for suspicious postinstall scripts (Node.js phases)
 
 ```bash
-npm view <pkg> scripts.postinstall 2>/dev/null
+specforge http get "https://registry.npmjs.org/$PKG/latest" --pick .json.scripts.postinstall   # empty: none
 ```
 
 A `postinstall` script that references network calls or filesystem paths outside the project
@@ -294,9 +296,9 @@ npm install [packages]
 
 **Version verification:** Before writing the Standard Stack table, verify each recommended package exists and is current using the ecosystem-appropriate command:
 \`\`\`bash
-npm view [package] version          # Node.js phases
-pip index versions [package]        # Python phases
-cargo search [package]              # Rust phases
+specforge http get "https://registry.npmjs.org/[package]/latest" --pick .json.version       # Node.js phases
+specforge http get "https://pypi.org/pypi/[package]/json" --pick .json.info.version          # Python phases
+specforge http get "https://crates.io/api/v1/crates/[package]" --pick .json.crate.max_version  # Rust phases
 \`\`\`
 Document the verified version and publish date. Training data versions may be months stale — always confirm against the correct ecosystem registry.
 
@@ -644,23 +646,18 @@ Plans that assume a tool is available without checking lead to silent failures a
 # CLI tools — run each through specforge (exit 127: not installed) and keep its first line
 V=$(specforge run -- "$TOOL" --version 2>/dev/null); [ $? = 127 ] && echo "$TOOL: missing" || echo "$TOOL: ${V%%$'\n'*}"
 
-# Runtimes — check version meets minimum
-node --version 2>/dev/null
-python3 --version 2>/dev/null
-ruby --version 2>/dev/null
+# Runtimes (check the version meets the minimum) and package managers — the same line for each
+for TOOL in node python3 ruby npm pip3 cargo; do
+  V=$(specforge run -- "$TOOL" --version 2>/dev/null); [ $? = 127 ] && echo "$TOOL: missing" || echo "$TOOL: ${V%%$'\n'*}"
+done
 
-# Package managers
-npm --version 2>/dev/null
-pip3 --version 2>/dev/null
-cargo --version 2>/dev/null
-
-# Databases / services — check if process is running or port is open
-pg_isready 2>/dev/null
-redis-cli ping 2>/dev/null
+# Databases / services — check if process is running or port is open (exit 127: the client is not installed)
+specforge run --deadline 5 -- pg_isready 2>/dev/null       # exit 0: accepting connections
+specforge run --deadline 5 -- redis-cli ping 2>/dev/null   # PONG: up
 specforge http get http://localhost:27017 --timeout 2s --pick .ok 2>/dev/null
 
-# Docker
-docker info 2>/dev/null | head -3
+# Docker — exit 0: the daemon answers; 127: docker is not installed
+specforge run --deadline 10 --pick .exit -- docker info
 ```
 
 3. **Give the findings a heading of the research**, `## Environment Availability`:

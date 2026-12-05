@@ -106,7 +106,7 @@ agents/gsd-advisor-researcher.md	kept	34+80	032807786eab
 agents/gsd-assumptions-analyzer.compact.md	kept	7+10	054343be2ae8
 agents/gsd-assumptions-analyzer.compact.md	own	17+1	1	e7ea18ea3a12	4844e78b69a4	agent
 agents/gsd-assumptions-analyzer.compact.md	kept	18+13	de94e014cbef
-agents/gsd-assumptions-analyzer.compact.md	own	31+3	3	70f8d028a609	3f79b39744bf	resync
+agents/gsd-assumptions-analyzer.compact.md	own	31+3	3	70f8d028a609	3f79b39744bf	ported-name
 agents/gsd-assumptions-analyzer.compact.md	kept	34+49	794c13145ec7
 agents/gsd-assumptions-analyzer.md	kept	7+7	08002289a0e0
 agents/gsd-assumptions-analyzer.md	own	14+1	1	60631fef28cd	071a960dd4fa	agent
@@ -404,9 +404,7 @@ agents/gsd-phase-researcher.md	kept	16+9	c80338f11767
 agents/gsd-phase-researcher.md	own	25+1	1	c8ec10430734	25899fe2a456	agent
 agents/gsd-phase-researcher.md	kept	26+7	c2da085c174d
 agents/gsd-phase-researcher.md	own	33+1	1	7188708f542d	3c9b7db12cfb	ported-name
-agents/gsd-phase-researcher.md	kept	34+20	f485806b6d0a
-agents/gsd-phase-researcher.md	own	54+0	1	e3b0c44298fc	91686943e150	resync
-agents/gsd-phase-researcher.md	kept	54+4	4db49d467e5a
+agents/gsd-phase-researcher.md	kept	34+24	18cc79276a50
 agents/gsd-phase-researcher.md	own	58+1	1	9b0171030d3d	56631fb6242d	served
 agents/gsd-phase-researcher.md	kept	59+37	b3c67ddf00bb
 agents/gsd-phase-researcher.md	own	96+7	7	2106addbc18d	a05e330ecfa5	agent
@@ -419,7 +417,9 @@ agents/gsd-phase-researcher.md	own	132+1	1	18e9b59439e0	744192a387ca	served
 agents/gsd-phase-researcher.md	kept	133+6	a4b957cde2c0
 agents/gsd-phase-researcher.md	own	139+2	2	f078651985b5	576011a93a7f	served
 agents/gsd-phase-researcher.md	kept	141+1	4e6d0aef8d7b
-agents/gsd-phase-researcher.md	own	142+3	2	d90d51603024	69e908872b49	resync
+agents/gsd-phase-researcher.md	own	142+1	1	9401cb65c037	d36e7436583a	ported-name
+agents/gsd-phase-researcher.md	kept	143+1	aa1e18b1de14
+agents/gsd-phase-researcher.md	own	144+1	1	cb3744a29393	95d01840c186	prose
 agents/gsd-phase-researcher.md	kept	145+7	87e0157d9d1f
 agents/gsd-phase-researcher.md	own	152+3	3	22b8c052636f	ddac271614fd	agent
 agents/gsd-phase-researcher.md	kept	155+2	5f046190424d
@@ -436,30 +436,32 @@ agents/gsd-phase-researcher.md	kept	215+2	5f046190424d
 agents/gsd-phase-researcher.md	own	217+12	6	7bafaecd2b0b	7d350638441d	ported-name
 agents/gsd-phase-researcher.md	kept	229+2	3d9accfcd557
 agents/gsd-phase-researcher.md	own	231+3	3	a223a42f3999	6fc826bd5339	agent
-agents/gsd-phase-researcher.md	kept	234+28	87a7479c9128
+agents/gsd-phase-researcher.md	kept	234+8	6184e308fa78
+agents/gsd-phase-researcher.md	own	242+9	11	486ab91ef2de	abdce0c533bb	jq
+agents/gsd-phase-researcher.md	kept	251+7	18d85b8ed486
+agents/gsd-phase-researcher.md	own	258+1	1	8084fde79bda	b2112db27602	served
+agents/gsd-phase-researcher.md	kept	259+3	186e64882cd7
 agents/gsd-phase-researcher.md	own	262+1	1	fe71705f2823	d575b2b10b5d	agent
 agents/gsd-phase-researcher.md	kept	263+7	64bde37e1807
-agents/gsd-phase-researcher.md	own	270+1	1	1ab21f91b450	5dfc0ad07e7b	resync
-agents/gsd-phase-researcher.md	kept	271+184	3972e1eec338
+agents/gsd-phase-researcher.md	own	270+1	1	1ab21f91b450	5dfc0ad07e7b	relic
+agents/gsd-phase-researcher.md	kept	271+44	84e383e8531d
+agents/gsd-phase-researcher.md	own	315+3	3	37894bf26013	15462893cceb	served
+agents/gsd-phase-researcher.md	kept	318+137	70bf50acf2a1
 agents/gsd-phase-researcher.md	own	455+1	1	782dafcfcfb2	9cd0b12a868d	ported-name
 agents/gsd-phase-researcher.md	kept	456+28	a3322d230a05
 agents/gsd-phase-researcher.md	own	484+1	1	5aedda22eee4	25316296e69d	agent
 agents/gsd-phase-researcher.md	kept	485+55	0763b6121905
-agents/gsd-phase-researcher.md	own	540+7	7	f3ca3ebd62ff	3ea9bbccc41e	resync
+agents/gsd-phase-researcher.md	own	540+7	7	f3ca3ebd62ff	3ea9bbccc41e	ported-name
 agents/gsd-phase-researcher.md	kept	547+3	37910c515d77
 agents/gsd-phase-researcher.md	own	550+2	2	c65336e3ac1f	0dc235ea2343	served
 agents/gsd-phase-researcher.md	kept	552+17	06ef13f90d83
 agents/gsd-phase-researcher.md	own	569+3	2	f908c5493a8e	55390bfa68b8	agent
 agents/gsd-phase-researcher.md	kept	572+2	5f046190424d
-agents/gsd-phase-researcher.md	own	574+22	5	0e399ac05fec	96ce5271e301	resync
+agents/gsd-phase-researcher.md	own	574+22	5	0e399ac05fec	96ce5271e301	ported-name
 agents/gsd-phase-researcher.md	kept	596+37	3f08e25890fd
 agents/gsd-phase-researcher.md	own	633+1	1	3c75dd401c5c	f6d27e97fcd4	agent
 agents/gsd-phase-researcher.md	kept	634+46	4c687d56fa9b
-agents/gsd-phase-researcher.md	own	680+2	2	412a949e9dfb	7fe7fb4925ec	served
-agents/gsd-phase-researcher.md	kept	682+14	a00aa8cb0f90
-agents/gsd-phase-researcher.md	own	696+1	1	a9bb7b42ab5f	704b09ba0060	served
-agents/gsd-phase-researcher.md	kept	697+5	369e501e3323
-agents/gsd-phase-researcher.md	own	702+1	1	ae4c5c7cbc69	7803549aaebb	agent
+agents/gsd-phase-researcher.md	own	680+23	18	a5ba30169923	f9a9c672bca3	served
 agents/gsd-phase-researcher.md	kept	703+28	bb605c9eae2d
 agents/gsd-phase-researcher.md	own	731+1	1	db8dc47bc34e	cf9fe9f6ee8e	ported-name
 agents/gsd-phase-researcher.md	kept	732+22	1d85c5ece93f
@@ -634,8 +636,8 @@ agents/gsd-project-researcher.compact.md	own	25+5	5	c57e6c566614	1db09e0822dc	ag
 agents/gsd-project-researcher.compact.md	kept	30+52	5fd7b10c37c3
 agents/gsd-project-researcher.compact.md	own	82+2	2	0803b4e58810	0ebf1ff2c383	ported-name
 agents/gsd-project-researcher.compact.md	kept	84+20	07f2aa418f60
-agents/gsd-project-researcher.compact.md	own	104+2	1	8bf9417a2c70	be6ac184ca41	resync
-agents/gsd-project-researcher.compact.md	kept	106+13	3b79aeb540ab
+agents/gsd-project-researcher.compact.md	own	104+1	1	9401cb65c037	be6ac184ca41	ported-name
+agents/gsd-project-researcher.compact.md	kept	105+14	660a42730d0c
 agents/gsd-project-researcher.compact.md	own	119+1	1	3fdb1d33e3e5	3ceed6cf233a	ported-name
 agents/gsd-project-researcher.compact.md	kept	120+16	b3f9d64a716e
 agents/gsd-project-researcher.compact.md	own	136+1	1	0304b9d9cc80	0308948ab76b	ported-name
@@ -665,8 +667,8 @@ agents/gsd-project-researcher.md	own	26+5	5	c57e6c566614	1db09e0822dc	agent
 agents/gsd-project-researcher.md	kept	31+52	8f964825b0a7
 agents/gsd-project-researcher.md	own	83+2	2	0803b4e58810	0ebf1ff2c383	ported-name
 agents/gsd-project-researcher.md	kept	85+20	4e61497a0ece
-agents/gsd-project-researcher.md	own	105+2	1	8bf9417a2c70	be6ac184ca41	resync
-agents/gsd-project-researcher.md	kept	107+13	c4493645639f
+agents/gsd-project-researcher.md	own	105+1	1	9401cb65c037	be6ac184ca41	ported-name
+agents/gsd-project-researcher.md	kept	106+14	98b2863db4e0
 agents/gsd-project-researcher.md	own	120+1	1	3fdb1d33e3e5	3ceed6cf233a	ported-name
 agents/gsd-project-researcher.md	kept	121+16	b3f9d64a716e
 agents/gsd-project-researcher.md	own	137+1	1	0304b9d9cc80	0308948ab76b	ported-name
@@ -698,7 +700,7 @@ agents/gsd-research-synthesizer.compact.md	own	26+2	2	a4c84928666a	04b49d280743	
 agents/gsd-research-synthesizer.compact.md	kept	28+7	4321fe85d24d
 agents/gsd-research-synthesizer.compact.md	own	35+1	1	51f7444b7b58	536c02585113	agent
 agents/gsd-research-synthesizer.compact.md	kept	36+14	7f05fd570604
-agents/gsd-research-synthesizer.compact.md	own	50+14	3	a29203d6f56e	63dd76703320	resync
+agents/gsd-research-synthesizer.compact.md	own	50+14	3	a29203d6f56e	63dd76703320	ported-name
 agents/gsd-research-synthesizer.compact.md	kept	64+7	68e12f12da61
 agents/gsd-research-synthesizer.compact.md	own	71+4	4	e92e80fe11ac	f909aa54d0b2	served
 agents/gsd-research-synthesizer.compact.md	kept	75+7	c74fbaea68e7
@@ -706,13 +708,13 @@ agents/gsd-research-synthesizer.compact.md	own	82+1	1	b986b778d265	07d342f5b4a5	
 agents/gsd-research-synthesizer.compact.md	kept	83+7	ff556e08a93d
 agents/gsd-research-synthesizer.compact.md	own	90+4	4	acb7db5d4d70	87b0e8eb2f0b	agent
 agents/gsd-research-synthesizer.compact.md	kept	94+3	87863d2079df
-agents/gsd-research-synthesizer.compact.md	own	97+3	3	436d674a85f5	e753b94312df	resync
+agents/gsd-research-synthesizer.compact.md	own	97+3	3	436d674a85f5	e753b94312df	relic
 agents/gsd-research-synthesizer.compact.md	kept	100+2	724167150fb6
-agents/gsd-research-synthesizer.compact.md	own	102+12	6	b4da3413f60b	7a0532dd6f0d	resync
+agents/gsd-research-synthesizer.compact.md	own	102+12	6	b4da3413f60b	7a0532dd6f0d	typed-edit
 agents/gsd-research-synthesizer.compact.md	kept	114+3	1339c00343fc
 agents/gsd-research-synthesizer.compact.md	own	117+1	1	13f9f020c0cf	72fef074a815	agent
 agents/gsd-research-synthesizer.compact.md	kept	118+2	5f046190424d
-agents/gsd-research-synthesizer.compact.md	own	120+3	2	829d8cfe55c2	cd3ebd4405be	resync
+agents/gsd-research-synthesizer.compact.md	own	120+3	2	829d8cfe55c2	cd3ebd4405be	ported-name
 agents/gsd-research-synthesizer.compact.md	kept	123+4	142da064197a
 agents/gsd-research-synthesizer.compact.md	own	127+1	1	58f31bf59797	663c0234101e	agent
 agents/gsd-research-synthesizer.compact.md	kept	128+5	c085134f367c
@@ -720,7 +722,7 @@ agents/gsd-research-synthesizer.compact.md	own	133+3	1	fb79c4ca7f05	33647a60e3f1
 agents/gsd-research-synthesizer.compact.md	kept	136+7	dbc490589d43
 agents/gsd-research-synthesizer.compact.md	own	143+1	1	83723a8fc653	25682ed943b6	agent
 agents/gsd-research-synthesizer.compact.md	kept	144+5	a5c47014fc41
-agents/gsd-research-synthesizer.compact.md	own	149+6	6	7d0905433c13	cbbfd25de5ea	resync
+agents/gsd-research-synthesizer.compact.md	own	149+6	6	7d0905433c13	cbbfd25de5ea	relic
 agents/gsd-research-synthesizer.compact.md	kept	155+25	da4d18c0f089
 agents/gsd-research-synthesizer.compact.md	own	180+1	1	653ce10af0cd	a2b637d358f1	agent
 agents/gsd-research-synthesizer.compact.md	kept	181+11	f68966ebd75e
@@ -743,7 +745,7 @@ agents/gsd-research-synthesizer.md	own	31+2	2	f99cfde06c01	ba6ca3ba06a3	agent
 agents/gsd-research-synthesizer.md	kept	33+7	4321fe85d24d
 agents/gsd-research-synthesizer.md	own	40+1	1	e7577ef98dd5	6b519bada33c	agent
 agents/gsd-research-synthesizer.md	kept	41+14	7f05fd570604
-agents/gsd-research-synthesizer.md	own	55+21	7	e61f37d665e2	b4d168353010	resync
+agents/gsd-research-synthesizer.md	own	55+21	7	e61f37d665e2	b4d168353010	ported-name
 agents/gsd-research-synthesizer.md	kept	76+12	b5fd84756f0a
 agents/gsd-research-synthesizer.md	own	88+3	3	1890bdcbcde1	f095e59dce49	agent
 agents/gsd-research-synthesizer.md	kept	91+3	190d81ebd689
@@ -757,13 +759,13 @@ agents/gsd-research-synthesizer.md	own	118+1	1	61514b945443	55d47c7dd9c4	agent
 agents/gsd-research-synthesizer.md	kept	119+10	6673d1139f3f
 agents/gsd-research-synthesizer.md	own	129+4	4	acb7db5d4d70	87b0e8eb2f0b	agent
 agents/gsd-research-synthesizer.md	kept	133+3	87863d2079df
-agents/gsd-research-synthesizer.md	own	136+3	3	cf3c0740f9ba	928812094bb6	resync
+agents/gsd-research-synthesizer.md	own	136+3	3	cf3c0740f9ba	928812094bb6	relic
 agents/gsd-research-synthesizer.md	kept	139+3	93d38d8bc7ba
-agents/gsd-research-synthesizer.md	own	142+13	6	85e9fb8a7e0b	c406cc09f45f	resync
+agents/gsd-research-synthesizer.md	own	142+13	6	85e9fb8a7e0b	c406cc09f45f	typed-edit
 agents/gsd-research-synthesizer.md	kept	155+3	1339c00343fc
 agents/gsd-research-synthesizer.md	own	158+1	1	13f9f020c0cf	72fef074a815	agent
 agents/gsd-research-synthesizer.md	kept	159+2	5f046190424d
-agents/gsd-research-synthesizer.md	own	161+3	2	829d8cfe55c2	cd3ebd4405be	resync
+agents/gsd-research-synthesizer.md	own	161+3	2	829d8cfe55c2	cd3ebd4405be	ported-name
 agents/gsd-research-synthesizer.md	kept	164+4	142da064197a
 agents/gsd-research-synthesizer.md	own	168+1	1	58f31bf59797	663c0234101e	agent
 agents/gsd-research-synthesizer.md	kept	169+5	c085134f367c
@@ -775,7 +777,7 @@ agents/gsd-research-synthesizer.md	own	181+1	1	0f26524f86c4	31a382fb3820	agent
 agents/gsd-research-synthesizer.md	kept	182+7	dbc490589d43
 agents/gsd-research-synthesizer.md	own	189+1	1	83723a8fc653	25682ed943b6	agent
 agents/gsd-research-synthesizer.md	kept	190+5	a5c47014fc41
-agents/gsd-research-synthesizer.md	own	195+6	6	7d0905433c13	cbbfd25de5ea	resync
+agents/gsd-research-synthesizer.md	own	195+6	6	7d0905433c13	cbbfd25de5ea	relic
 agents/gsd-research-synthesizer.md	kept	201+25	da4d18c0f089
 agents/gsd-research-synthesizer.md	own	226+1	1	653ce10af0cd	a2b637d358f1	agent
 agents/gsd-research-synthesizer.md	kept	227+11	f68966ebd75e

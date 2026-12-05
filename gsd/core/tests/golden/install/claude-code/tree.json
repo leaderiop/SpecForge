@@ -32,8 +32,8 @@
     "sha256": "3e4e9cefa6902a92a6ecbb08a605cc295c5d02d4de4c39ff93d1a3d4a703da6b"
   },
   ".claude/agents/gsd-phase-researcher.md": {
-    "bytes": 51135,
-    "sha256": "03421f9e6639ffcb1b14e6e457fbc66d338c81b0827b21a55090c2579bd30e5f"
+    "bytes": 52051,
+    "sha256": "f7342547d451099db854af20c3e1079cfbd34c1d78974b0d20fb31a213a41a82"
   },
   ".claude/agents/gsd-plan-checker.md": {
     "bytes": 54601,
@@ -44,8 +44,8 @@
     "sha256": "43b6c96eaac2fe4e052785c6c1c5d76b9ea5f8e342cab343013a7f79c6729e99"
   },
   ".claude/agents/gsd-project-researcher.md": {
-    "bytes": 17262,
-    "sha256": "29b632a2c1b5ce9e9d4fc216398babb4030525421cfb9f6ee15adf40aaa8c2f1"
+    "bytes": 17325,
+    "sha256": "d0b591a8fa757209f9035b6cbff6a890e0634c332f800278bf72c9fdf7d3d0c0"
   },
   ".claude/agents/gsd-research-synthesizer.md": {
     "bytes": 12443,

@@ -5,8 +5,7 @@
 # take a row off when its line stops running the tool. Grouped by the building block that answers it.
 # Prose and routing probes are reworded per ADR 0343 (D7, D8), never listed: H and K stay at 0 rows.
 
-# A shape: answers shaped for the shell: --pick [0], --count, --match, --format lines. 13 rows.
-agents/gsd-phase-researcher.md	head	docker info 2>/dev/null | head -3
+# A shape: answers shaped for the shell: --pick [0], --count, --match, --format lines. 12 rows.
 gsd-core/references/verification-patterns.md	grep	npx prisma migrate status 2>/dev/null | grep -v "pending"
 gsd-core/references/worktree-path-safety.md	cat	EXPECTED_TL=$(cat "$SENTINEL" 2>/dev/null)
 gsd-core/workflows/resume-project.md	grep	for plan in $(specforge query "$MILESTONE" --depth 3 --kinds plan,summary --pick '.nodes[kind=plan].id' | grep -vxF -f <(specforge query "$MILESTONE" --depth 3 --kinds plan,summary --pick '.nodes[kind=summary].fields.plan')); do   # each plan no summary names
@@ -42,22 +41,9 @@ prompt:ship	git	git push origin ${CURRENT_BRANCH} 2>&1 || echo "⚠ track_shippi
 
 # E network: the host HTTP service and a GitHub provider. 0 rows.
 
-# F toolchain: @javascript/* and @rust/* run the project's own toolchain. 34 rows.
+# F toolchain: @javascript/* and @rust/* run the project's own toolchain. 21 rows.
 agents/gsd-nyquist-auditor.compact.md	pytest	pytest {file} -v
 agents/gsd-nyquist-auditor.md	pytest	pytest {file} -v
-agents/gsd-phase-researcher.md	cargo	cargo search <pkg>
-agents/gsd-phase-researcher.md	cargo	cargo --version 2>/dev/null
-agents/gsd-phase-researcher.md	docker	docker info 2>/dev/null | head -3
-agents/gsd-phase-researcher.md	node	node --version 2>/dev/null
-agents/gsd-phase-researcher.md	npm	npm view <pkg> version
-agents/gsd-phase-researcher.md	npm	npm view <pkg> scripts.postinstall 2>/dev/null
-agents/gsd-phase-researcher.md	npm	npm --version 2>/dev/null
-agents/gsd-phase-researcher.md	pg_isready	pg_isready 2>/dev/null
-agents/gsd-phase-researcher.md	pip	pip index versions <pkg>
-agents/gsd-phase-researcher.md	pip3	pip3 --version 2>/dev/null
-agents/gsd-phase-researcher.md	python3	python3 --version 2>/dev/null
-agents/gsd-phase-researcher.md	redis-cli	redis-cli ping 2>/dev/null
-agents/gsd-phase-researcher.md	ruby	ruby --version 2>/dev/null
 gsd-core/references/checkpoints.md	npm	npm run dev &
 gsd-core/references/ios-scaffold.md	brew	brew install xcodegen
 gsd-core/references/ios-scaffold.md	xcodebuild	xcodebuild -project MyApp.xcodeproj -scheme MyApp -destination 'platform=iOS Simulator,name=iPhone 16' build
