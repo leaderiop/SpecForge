@@ -1,6 +1,6 @@
 //! The taskboard's SpecForge twin of its plans, and the gate-cutover twin, against what gsd-tools says
 //! (parity suite): `phase-plan-index`, `verify plan-structure` and the plan-time `check` gates. The goldens come from
-//! `record.sh` (taskboard, `gsd/parity/goldens/taskboard`, recorded before the move) and from gsd-core's own
+//! `record.sh` (taskboard, `gsd/parity/goldens/taskboard`, recorded on gsd-core 1.24.0) and from gsd-core's own
 //! `tests/fixtures/gate-cutover/` (the other project).
 
 use std::collections::BTreeSet;
@@ -131,6 +131,12 @@ fn taskboard_waves_match() {
                 "{id} files_deleted"
             );
             assert_eq!(fields["objective"], plan["objective"], "{id} objective");
+            // Informational on both sides: the twin's plan carries the string and no rule reads it
+            // (ACCEPTANCE.md `[executor-runtime-informational]`).
+            assert_eq!(
+                fields["executor_runtime"], plan["executor_runtime"],
+                "{id} executor_runtime"
+            );
             let steps = nodes
                 .iter()
                 .filter(|n| n["kind"] == "task" || n["kind"] == "checkpoint")
@@ -154,10 +160,16 @@ fn taskboard_waves_match() {
 #[test]
 fn taskboard_plan_verdicts_match() {
     let p = taskboard();
+    let found = diagnostics(&p);
     for plan in ["01-01", "01-02", "02-01"] {
         let verdict = golden(&format!("verify-plan-structure-{plan}"));
         assert_eq!(verdict["valid"], true, "{plan}");
         assert_eq!(verdict["errors"], serde_json::json!([]), "{plan}");
+        assert_eq!(
+            baseline(&p, &found, plan),
+            Baseline::of(&verdict),
+            "{plan}: the baseline notation (rules B1, B2)"
+        );
     }
     // These goldens list no command (every taskboard task has a bare `<verify>`): they prove only 0 blockers. The
     // E320 and E507 proof is the gate-cutover test below.
@@ -180,7 +192,6 @@ fn taskboard_plan_verdicts_match() {
         (Some(3), Some(3))
     );
 
-    let found = diagnostics(&p);
     let silent: BTreeSet<&str> = [
         "gsd/E303", "gsd/E307", "gsd/W308", "gsd/W309", "gsd/E320", "gsd/E507", "gsd/W324",
         "gsd/W317", "gsd/E310",
@@ -191,6 +202,73 @@ fn taskboard_plan_verdicts_match() {
         .filter(|(c, ..)| silent.contains(c.as_str()))
         .collect();
     assert!(stray.is_empty(), "{stray:#?}");
+}
+
+/// What `verify plan-structure` says of a plan's baseline notations (#4309), in the terms the twin answers them.
+#[derive(Debug, PartialEq)]
+struct Baseline {
+    /// `baseline_notation_count`: the notations read whole.
+    notations: u64,
+    /// The B1 findings (`baseline_findings` with rule `B1`): `gsd/E325`.
+    b1: u64,
+    /// A B2 finding or an unreadable notation (`baseline_statuses`): `gsd/W326` covers both.
+    b2_or_unreadable: bool,
+}
+
+impl Baseline {
+    fn of(verdict: &Value) -> Self {
+        let findings = verdict["baseline_findings"].as_array().expect("findings");
+        let rule = |r: &str| findings.iter().filter(|f| f["rule"] == r).count() as u64;
+        let statuses = verdict["baseline_statuses"].as_array().expect("statuses");
+        Self {
+            notations: verdict["baseline_notation_count"]
+                .as_u64()
+                .expect("a count"),
+            b1: rule("B1"),
+            b2_or_unreadable: rule("B2") > 0 || !statuses.is_empty(),
+        }
+    }
+}
+
+/// The twin's answer for the plan `<phase>-<n>`: the notation openers in its tasks' criteria zones (`acceptance`,
+/// `verify`, `verify_text`, `verify_human`, as the `criterion_baseline` pass reads them), each read whole when no
+/// `gsd/W326` reports one unreadable, and the pass's diagnostics on its tasks.
+fn baseline(p: &Project, found: &[(String, String, String)], plan: &str) -> Baseline {
+    fn leaves(v: &Value, out: &mut Vec<String>) {
+        match v {
+            Value::String(s) => out.push(s.clone()),
+            Value::Array(items) => items.iter().for_each(|i| leaves(i, out)),
+            Value::Object(map) => map.values().for_each(|i| leaves(i, out)),
+            _ => {}
+        }
+    }
+    let id = format!("v1.0/{}/{plan}", &plan[..2]);
+    let opener = regex::Regex::new(r"\[[ \t]*HEAD[ \t]*=").expect("a regex");
+    let mut zones = Vec::new();
+    for task in neighbours(p, &id).iter().filter(|n| n["kind"] == "task") {
+        let fields = &task["fields"];
+        for field in ["acceptance", "verify_text", "verify_human"] {
+            leaves(&fields[field], &mut zones);
+        }
+        for row in fields["verify"].as_array().into_iter().flatten() {
+            for member in ["automated", "fails_when"] {
+                leaves(&row[member], &mut zones);
+            }
+        }
+    }
+    let on_plan = |code: &str| {
+        with_code(found, code)
+            .filter(|(_, entity, _)| entity.starts_with(&format!("{id}/")))
+            .count() as u64
+    };
+    Baseline {
+        notations: zones
+            .iter()
+            .map(|z| opener.find_iter(z).count() as u64)
+            .sum(),
+        b1: on_plan("gsd/E325"),
+        b2_or_unreadable: on_plan("gsd/W326") > 0,
+    }
 }
 
 /// `p` without the first `decision <name> ` block of `spec/discuss.spec`.

@@ -1,5 +1,5 @@
 //! The taskboard's SpecForge twin against what gsd-tools says about its `.planning/` (parity suite, "scenario";
-//! `gsd/parity/goldens/taskboard`, recorded before the move):
+//! `gsd/parity/goldens/taskboard`, recorded on gsd-core 1.24.0):
 //! the phases `roadmap analyze` lists, the requirements `REQUIREMENTS.md` defines and the mapping `ROADMAP.md` makes.
 //! A mismatch prints the GSD field and the SpecForge value.
 
@@ -23,6 +23,18 @@ pub(super) fn padded(number: &str) -> String {
         Some((whole, part)) => format!("{whole:0>2}.{part}"),
         None => format!("{number:0>2}"),
     }
+}
+
+/// `02.1` as `roadmap_record` keys it: each segment's leading zeros folded (`2.1`; roadmap.cts `foldPhaseId`).
+fn folded(number: &str) -> String {
+    number
+        .split('.')
+        .map(|s| {
+            let t = s.trim_start_matches('0');
+            if t.is_empty() { "0" } else { t }
+        })
+        .collect::<Vec<_>>()
+        .join(".")
 }
 
 /// `Phase 2` -> `["02"]`; `Nothing (first phase)` -> `[]`.
@@ -196,6 +208,36 @@ fn taskboard_roadmap_matches_gsd_tools() {
             format!("{:?}", mapping.get(&number).cloned().unwrap_or_default()),
             format!("{:?}", strings(&fields["requirements"])),
         );
+    }
+
+    // `roadmap_record`: whether every ROADMAP.md record of a phase (its checklist entry, its table cell) reads complete,
+    // keyed by the number with each segment's leading zeros folded (`2`, `2.1`). The twin's record of a phase is its
+    // computed status: `complete` or not.
+    let record = golden["roadmap_record"]
+        .as_object()
+        .expect("roadmap_record");
+    let mut unrecorded = Vec::new();
+    for gsd in gsd_phases {
+        let number = padded(gsd["number"].as_str().expect("a number"));
+        let complete = twin
+            .get(&number)
+            .is_some_and(|n| n["fields"]["status"] == "complete");
+        match record.get(&folded(&number)) {
+            Some(done) if *done != Value::Bool(complete) => mismatches.push(format!(
+                "phase {number} roadmap_record: GSD {done} != SpecForge {complete}"
+            )),
+            Some(_) => {}
+            None => unrecorded.push(number),
+        }
+    }
+    // gsd-tools keeps no record of a phase with neither a checklist entry nor a table row ("absent = no record",
+    // roadmap.cts #5221): the fixture's ROADMAP.md names the inserted 02.1 in its Phase Details only. The twin has no
+    // checklist to leave a phase out of, so this is the one phase its status answers and gsd-tools does not.
+    assert_eq!(unrecorded, ["02.1"], "the phases roadmap_record leaves out");
+    if record.len() + unrecorded.len() != gsd_phases.len() {
+        mismatches.push(format!(
+            "roadmap_record names a phase roadmap analyze does not list: {record:?}"
+        ));
     }
 
     for (id, tier) in defined_requirements() {

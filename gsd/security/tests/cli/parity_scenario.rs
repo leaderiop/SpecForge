@@ -1,6 +1,6 @@
 //! The vault twin answers as gsd-tools did over the vault fixture: hooks, threat IDs, the ship gate, the
-//! audit trail and the settings, each compared with the golden `record-security.sh` recorded before the move
-//! (`gsd/parity/goldens/vault/`; phase 22 re-records them on v1.24.0). A known difference is normalised here and
+//! audit trail and the settings, each compared with the golden `record-security.sh` recorded on gsd-core
+//! 1.24.0 (`gsd/parity/goldens/vault/`). A known difference is normalised here and
 //! listed in ACCEPTANCE.
 
 use std::process::Command;

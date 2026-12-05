@@ -1,5 +1,5 @@
 //! The taskboard's SpecForge twin of phase 1's execution against what gsd-tools says (parity suite, "state";
-//! `gsd/parity/goldens/taskboard`, recorded before the move):
+//! `gsd/parity/goldens/taskboard`, recorded on gsd-core 1.24.0):
 //! `progress json`, the two `SUMMARY.md` files, and the tests `npm test` recorded. What verification decides (a
 //! phase `Complete`, state json's `completed_phases` and `percent`) holds once the twin's phase 01 has its E501 verdicts, which the tests record.
 

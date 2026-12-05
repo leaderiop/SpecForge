@@ -1,7 +1,7 @@
 //! The taskboard's SpecForge twin of phase 1's UAT against what gsd-tools says about `01-UAT.md` (parity
 //! suite): `audit-uat`, the UAT's own Summary and frontmatter, and the phase's verification, whose differences from
 //! `01-VERIFICATION.md` are named below. The goldens come from `record.sh`
-//! (`gsd/parity/goldens/taskboard`, recorded before the move).
+//! (`gsd/parity/goldens/taskboard`, recorded on gsd-core 1.24.0).
 
 use std::path::Path;
 
@@ -46,6 +46,14 @@ fn the_uat_twin_reports_what_audit_uat_lists() {
     assert_eq!(found["name"], gap["truth"]);
     assert_eq!(found["reason"], gap["reason"]);
     assert_eq!(audit["summary"]["by_category"]["issue"], 1);
+    // `files_scanned`: the reports audit-uat opened, a phase's UAT and VERIFICATION files (a `deferred-items.md` too,
+    // which the fixture has none of); the twin holds each as an entity of the milestone.
+    let reports = ["uat_session", "verification"]
+        .iter()
+        .flat_map(|kind| p.nodes_of(kind))
+        .filter(|n| n["id"].as_str().is_some_and(|i| i.starts_with("v1.0/")))
+        .count();
+    assert_eq!(audit["summary"]["files_scanned"], reports);
 }
 
 const UAT_MD: &str = ".planning/phases/01-core/01-UAT.md";
