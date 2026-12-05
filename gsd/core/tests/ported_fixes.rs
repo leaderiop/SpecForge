@@ -623,3 +623,66 @@ fn no_asset_writes_return_receipts() {
     }
     assert!(hits.is_empty(), "return receipts:\n{}", hits.join("\n"));
 }
+
+/// v1.23 #4 (upstream #6493, #4617): an unattended plan-review convergence run. With `--on-escalation exit` the loop
+/// asks nothing and ends on a `CONVERGENCE_STATUS` line with one of its four values; the review agent is passed
+/// `--cycle-summary`, and the `CYCLE_SUMMARY` counters the loop prints are the open HIGH and actionable concerns of
+/// the round the review recorded, read with `specforge query` (no computed status is read).
+#[test]
+fn plan_review_convergence_reports_its_status() {
+    for host in HOSTS {
+        let text = rendered_with(
+            "plan-review-convergence",
+            host,
+            &[("phase", "3"), ("on_escalation", "exit")],
+        );
+        assert!(
+            text.contains(r#"ON_ESCALATION="exit""#),
+            "{host}: the typed --on-escalation does not reach ON_ESCALATION"
+        );
+        // `converged` is its own line; the other three are the rows of the table the final line's `{status}` takes
+        assert!(
+            text.contains("CONVERGENCE_STATUS: converged cycles={cycle}")
+                && text.contains("CONVERGENCE_STATUS: {status} cycles={cycle}"),
+            "{host}: no CONVERGENCE_STATUS line"
+        );
+        for status in ["open_conflicts", "stalled", "max_cycles"] {
+            assert!(
+                text.lines()
+                    .any(|l| l.starts_with('|')
+                        && l.trim_end().ends_with(&format!("| `{status}` |"))),
+                "{host}: CONVERGENCE_STATUS never reads {status}"
+            );
+        }
+        assert!(
+            text.contains("--cycle-summary"),
+            "{host}: the review agent is not passed --cycle-summary"
+        );
+        let summary =
+            "CYCLE_SUMMARY: current_high={HIGH_COUNT} current_actionable={ACTIONABLE_COUNT}";
+        assert!(
+            text.contains(summary),
+            "{host}: the loop prints no cycle counters ({summary})"
+        );
+        for (count, field) in [
+            ("HIGH_COUNT", "open.high"),
+            ("ACTIONABLE_COUNT", "open.actionable"),
+        ] {
+            assert!(
+                text.lines().any(|l| l
+                    .starts_with(&format!("{count}=$(specforge query \"$REVIEW_ID\""))
+                    && l.contains(field)),
+                "{host}: {count} is not read from the review round's {field}"
+            );
+        }
+        assert!(
+            !text.contains("convergence_status"),
+            "{host}: reads a computed convergence status"
+        );
+        let ask = rendered_with("plan-review-convergence", host, &[("phase", "3")]);
+        assert!(
+            ask.contains(r#"ON_ESCALATION="ask""#),
+            "{host}: --on-escalation does not default to ask"
+        );
+    }
+}

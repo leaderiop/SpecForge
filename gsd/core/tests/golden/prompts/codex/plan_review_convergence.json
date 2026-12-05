@@ -39,7 +39,7 @@
     "",
     "## 1. Parse and Normalize Arguments",
     "",
-    "The host has parsed the phase, the reviewer flags (the declared reviewer lane flags, plus `--all`), `--max-cycles N`, `--text` and `--ws`; the lines below read them.",
+    "The host has parsed the phase, the reviewer flags (the declared reviewer lane flags, plus `--all`), `--max-cycles N`, `--on-escalation ask|exit` (#4617), `--text` and `--ws`; the lines below read them.",
     "",
     "```bash",
     "",
@@ -53,15 +53,15 @@
     "",
     "MAX_CYCLES=\"3\"",
     "",
-    "```",
+    "# #4617: unattended escalation outcome. `ask` (the default) keeps the interactive question at",
+    "# step 5c; `exit` ends a non-converged run with a CONVERGENCE_STATUS line instead. The host takes",
+    "# `ask` or `exit` only and refuses any other value before cycle 1: a fallback to `ask` would hang",
+    "# the exact caller (a board worker, a CI job) that passed the flag because it cannot answer.",
+    "ON_ESCALATION=\"ask\"",
     "",
-    "## 1.5. Config Gate (feature disabled by default)",
-    "",
-    "An explicit dispatch from `$gsd-autonomous --converge` carries `--override-gate` (#4600): the",
-    "operator's explicit flag overrides this gate for that run. Standalone invocation carries no such",
-    "flag and remains gated by the config below."
+    "```"
   ],
-  "bytes": 76503,
+  "bytes": 79350,
   "end": [
     "",
     "> **NOTE:** `## PLAN COMPLETE` is the gsd-executor's completion marker but execute-phase.md does not regex-match it. Instead, it detects executor completion via spot-checks (SUMMARY.md existence, git commit state). This is intentional behavior, not a mismatch.",
@@ -186,7 +186,7 @@
     "",
     "Generic-agent workaround (multi_agent_v1 schema — NO agent_type field):"
   ],
-  "lines": 1237,
+  "lines": 1284,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
@@ -195,7 +195,7 @@
       "upstream": "gsd-core",
       "version": "v1.24.0"
     },
-    "digest": "sha256:9ae7a447086da673b4f44afa2898b36a50b938c0d494655b3f969d4366d9165c",
+    "digest": "sha256:59e2299ae136d29927cc8b78362ae54be42a180ce1b04771fff0a0a02e878a66",
     "prompt": "@gsd/core@VERSION:plan_review_convergence",
     "steps": [
       {
@@ -211,5 +211,5 @@
     ],
     "subject": "v1.0/02"
   },
-  "sha256": "9ae7a447086da673b4f44afa2898b36a50b938c0d494655b3f969d4366d9165c"
+  "sha256": "59e2299ae136d29927cc8b78362ae54be42a180ce1b04771fff0a0a02e878a66"
 }

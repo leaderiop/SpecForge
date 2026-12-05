@@ -4658,13 +4658,15 @@ gsd-core/workflows/plan-phase/steps/windows-troubleshooting.md	kept	14+11	01c373
 gsd-core/workflows/plan-review-convergence.md	kept	1+5	62e7025e7a76
 gsd-core/workflows/plan-review-convergence.md	own	6+1	1	66cd4cd13ddd	8482d3043208	review
 gsd-core/workflows/plan-review-convergence.md	kept	7+14	a2e444fa48c9
-gsd-core/workflows/plan-review-convergence.md	own	21+1	1	08d2aefe988f	4995229c2f03	resync
+gsd-core/workflows/plan-review-convergence.md	own	21+1	1	08d2aefe988f	c16202333f56	args
 gsd-core/workflows/plan-review-convergence.md	kept	22+2	5f046190424d
 gsd-core/workflows/plan-review-convergence.md	own	24+4	1	f1a1f61e251c	e3b0c44298fc	served
 gsd-core/workflows/plan-review-convergence.md	kept	28+2	243041784c58
 gsd-core/workflows/plan-review-convergence.md	own	30+1	1	385979373cef	f3b3dcfcc511	served
 gsd-core/workflows/plan-review-convergence.md	kept	31+5	a4d7a94d8ccc
-gsd-core/workflows/plan-review-convergence.md	own	36+22	2	257243e1d11f	89ac35f5d445	resync
+gsd-core/workflows/plan-review-convergence.md	own	36+2	1	f80578195cb2	89ac35f5d445	served
+gsd-core/workflows/plan-review-convergence.md	kept	38+2	1399e6f4b5a0
+gsd-core/workflows/plan-review-convergence.md	own	40+18	5	c9b6f54a4c06	3adf278a290a	served
 gsd-core/workflows/plan-review-convergence.md	kept	58+9	e1e4c7cfcdef
 gsd-core/workflows/plan-review-convergence.md	own	67+5	2	eb47a02de405	ea4bf2e52305	ported-name
 gsd-core/workflows/plan-review-convergence.md	kept	72+1	3522adac9980
@@ -4696,7 +4698,7 @@ gsd-core/workflows/plan-review-convergence.md	own	207+1	1	ef52565c6f0e	30b9969fa
 gsd-core/workflows/plan-review-convergence.md	kept	208+4	358be5fda0ed
 gsd-core/workflows/plan-review-convergence.md	own	212+1	1	8932a3494445	829299efa842	prose
 gsd-core/workflows/plan-review-convergence.md	kept	213+21	55bfc23ff628
-gsd-core/workflows/plan-review-convergence.md	own	234+12	70	b43ea1600591	b198ff9441fb	resync
+gsd-core/workflows/plan-review-convergence.md	own	234+12	71	b43ea1600591	84c846cc1a8a	answer
 gsd-core/workflows/plan-review-convergence.md	kept	246+12	fe364f5e260b
 gsd-core/workflows/plan-review-convergence.md	own	258+1	1	68955d93fe52	5f112346e9eb	ported-name
 gsd-core/workflows/plan-review-convergence.md	kept	259+3	9910debdbfc3
@@ -4720,16 +4722,22 @@ gsd-core/workflows/plan-review-convergence.md	own	361+1	5	e3b0c44298fc	34e5d1689
 gsd-core/workflows/plan-review-convergence.md	kept	362+1	6487772bef38
 gsd-core/workflows/plan-review-convergence.md	own	363+71	9	f733a6b2a78e	7016ab376591	prose
 gsd-core/workflows/plan-review-convergence.md	kept	434+6	88bd1450399e
-gsd-core/workflows/plan-review-convergence.md	own	440+3	0	f4ac0b9ccf4c	e3b0c44298fc	resync
+gsd-core/workflows/plan-review-convergence.md	own	440+3	0	f4ac0b9ccf4c	e3b0c44298fc	served
 gsd-core/workflows/plan-review-convergence.md	kept	443+1	ad332335cfaa
-gsd-core/workflows/plan-review-convergence.md	own	444+2	1	c2a7df865f53	0b7acb3e44ed	resync
+gsd-core/workflows/plan-review-convergence.md	own	444+2	1	c2a7df865f53	0b7acb3e44ed	ported-name
 gsd-core/workflows/plan-review-convergence.md	kept	446+8	5daf55d8123c
 gsd-core/workflows/plan-review-convergence.md	own	454+3	3	048d20e5fd9b	affedfe2f0d0	prose
-gsd-core/workflows/plan-review-convergence.md	kept	457+3	9671114d5f35
-gsd-core/workflows/plan-review-convergence.md	own	460+9	0	f29b5dc0377b	e3b0c44298fc	resync
-gsd-core/workflows/plan-review-convergence.md	kept	469+16	b67c4b59053d
-gsd-core/workflows/plan-review-convergence.md	own	485+34	0	ae9b6c60a5c0	e3b0c44298fc	resync
-gsd-core/workflows/plan-review-convergence.md	kept	519+10	d26ecd9b18dd
+gsd-core/workflows/plan-review-convergence.md	kept	457+5	a25bc5f2e1ac
+gsd-core/workflows/plan-review-convergence.md	own	462+2	1	2d12d7740358	83e4b36b5a67	served
+gsd-core/workflows/plan-review-convergence.md	kept	464+21	0f65ba69ea39
+gsd-core/workflows/plan-review-convergence.md	own	485+1	1	94920fb27fc1	1bca0131e4b2	relic
+gsd-core/workflows/plan-review-convergence.md	kept	486+10	c8ee3cf01a8d
+gsd-core/workflows/plan-review-convergence.md	own	496+3	2	f6a66ae8b746	2ee82931b02f	answer
+gsd-core/workflows/plan-review-convergence.md	kept	499+5	6cffd1e58769
+gsd-core/workflows/plan-review-convergence.md	own	504+7	4	ba19a6140f03	050c61667fc3	answer
+gsd-core/workflows/plan-review-convergence.md	kept	511+3	021fd6bcc409
+gsd-core/workflows/plan-review-convergence.md	own	514+2	2	7f3c69779d86	b85b4e56fe2a	relic
+gsd-core/workflows/plan-review-convergence.md	kept	516+13	1439ffad77a2
 gsd-core/workflows/plan-review-convergence.md	own	529+5	3	1e8980e69fa2	70323e8f09be	prose
 gsd-core/workflows/plan-review-convergence.md	kept	534+13	652aa1b61558
 gsd-core/workflows/plan-review-convergence.md	own	547+3	1	971c096c6cae	7a4b544903c6	prose
@@ -4746,7 +4754,7 @@ gsd-core/workflows/plan-review-convergence.md	own	593+4	4	cf5300fbceaa	695489b9f
 gsd-core/workflows/plan-review-convergence.md	kept	597+8	f8836ee47efa
 gsd-core/workflows/plan-review-convergence.md	own	605+1	1	2b5238db40f9	8252c92e5a55	args
 gsd-core/workflows/plan-review-convergence.md	kept	606+1	3110c5a09c3d
-gsd-core/workflows/plan-review-convergence.md	own	607+9	4	6b57444a7ffa	ae955280f2c1	resync
+gsd-core/workflows/plan-review-convergence.md	own	607+9	6	6b57444a7ffa	f838945a033a	answer
 gsd-core/workflows/plan-review-convergence.md	kept	616+2	fdf33bdb7aac
 gsd-core/workflows/plan-review-convergence.md	own	618+1	1	3a3614925f78	9e1b4f0f0726	prose
 gsd-core/workflows/plan-review-convergence.md	kept	619+1	b0f4da969696
