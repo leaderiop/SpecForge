@@ -73,3 +73,59 @@ fn no_agent_or_reference_grants_a_hard_reset() {
         }
     }
 }
+
+/// The text of the prompt `command` on `host`, rendered with the typed arguments `given` (`(name, value)`) and no other.
+fn rendered_with(command: &str, host: &str, given: &[(&str, &str)]) -> String {
+    let declaration = gsd_core::build().declaration();
+    let prompt = declaration
+        .surfaces
+        .prompts
+        .iter()
+        .find(|p| p.id.replace('_', "-") == command)
+        .unwrap_or_else(|| panic!("{command} is not a prompt"));
+    let values: gsd_kit::prompt::args::Values = prompt
+        .args
+        .iter()
+        .map(|a| {
+            let value = given.iter().find(|(n, _)| *n == a.name);
+            (a.name.clone(), value.map(|(_, v)| v.to_string()))
+        })
+        .collect();
+    let arguments: Vec<String> = given
+        .iter()
+        .map(|(n, v)| format!("--{} {v}", n.replace('_', "-")))
+        .collect();
+    render_text(command, host, &arguments.join(" "), &values)
+        .unwrap_or_else(|e| panic!("{command} on {host}: {e}"))
+}
+
+/// v1.23 #40 (upstream #6490): `gh pr create --base` takes a bare branch, so for a target given as `origin/main` the
+/// hint passes `main`. The bare branch is `specforge git rev`'s `remote_branch`, read once into `PR_BASE` (the target
+/// itself when it names no remote); git keeps the full ref in `$TARGET`. `cli::prompts_git` runs the lines.
+#[test]
+fn the_pr_branch_hint_takes_the_bare_branch() {
+    for host in HOSTS {
+        let text = rendered_with("pr-branch", host, &[("target", "origin/main")]);
+        assert!(
+            text.contains(r#"TARGET="origin/main""#),
+            "{host}: the typed target does not reach TARGET"
+        );
+        assert!(
+            text.contains(
+                r#"PR_BASE=$(specforge git rev "$TARGET" --pick '.revs[0].remote_branch'); [ -n "$PR_BASE" ] || PR_BASE=$TARGET"#
+            ),
+            "{host}: PR_BASE is not the bare branch of the target"
+        );
+        let hints: Vec<&str> = text
+            .lines()
+            .filter(|l| l.trim_start().starts_with("gh pr create"))
+            .collect();
+        assert!(!hints.is_empty(), "{host}: no gh pr create hint");
+        for hint in hints {
+            assert!(
+                hint.contains("--base '{PR_BASE}'"),
+                "{host}: the hint does not pass the bare branch: {hint}"
+            );
+        }
+    }
+}
