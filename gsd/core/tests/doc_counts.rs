@@ -286,6 +286,69 @@ fn adr_0395() -> String {
     format!("../../docs/adr/{name}")
 }
 
+/// The recordings a backlog section lists, from its `heading` to the next heading: each `| \`hook-cases/<file>\`` row
+/// must state its recording's calls and the head of its sha256, counted from the vendored file, as `N calls recorded;
+/// sha256 \`<16 hex>…\``. Answers each row's file and calls, in the section's order.
+fn recordings(lines: &[&str], heading: &str) -> Vec<(String, usize)> {
+    use sha2::{Digest, Sha256};
+    let from = lines
+        .iter()
+        .position(|l| *l == heading)
+        .unwrap_or_else(|| panic!("no `{heading}`"));
+    let to = lines[from + 1..]
+        .iter()
+        .position(|l| l.starts_with("## ") || l.starts_with("### "))
+        .map_or(lines.len(), |i| from + 1 + i);
+    lines[from..to]
+        .iter()
+        .filter(|l| l.starts_with("| `hook-cases/"))
+        .map(|row| {
+            let file = &row[3..row[3..].find('`').expect("a closing tick") + 3];
+            let bytes =
+                std::fs::read(Path::new(gsd_kit::snapshot!()).join(file)).expect("the recording");
+            let n = serde_json::from_slice::<serde_json::Value>(&bytes)
+                .expect("JSON")
+                .as_array()
+                .expect("a list of calls")
+                .len();
+            let digest: String = Sha256::digest(&bytes)
+                .iter()
+                .take(8)
+                .map(|b| format!("{b:02x}"))
+                .collect();
+            let stated = format!("{n} calls recorded; sha256 `{digest}…`");
+            assert!(
+                row.contains(&stated),
+                "{heading}: `{file}` states `{stated}`: {row}"
+            );
+            (file.to_string(), n)
+        })
+        .collect()
+}
+
+/// The three injection recordings re-recorded on the tracked release (G11) are each stated in the backlog's "Re-recorded
+/// in phase 22", their calls and digest counted from the vendored files.
+#[test]
+fn the_backlog_states_each_injection_recording() {
+    let backlog = read(&format!(
+        "../parity/backlog/v{}.md",
+        gsd_kit::tracked_version!()
+    ));
+    let lines: Vec<&str> = backlog.lines().collect();
+    let files: Vec<String> = recordings(&lines, "### Re-recorded in phase 22")
+        .into_iter()
+        .map(|(file, _)| file)
+        .collect();
+    assert_eq!(
+        files,
+        [
+            "hook-cases/read-injection-scanner.security.json",
+            "hook-cases/read-injection-scanner.property.json",
+            "hook-cases/injection-patterns-parity.security.json",
+        ]
+    );
+}
+
 /// The counts the move commit 9454556df left, which the backlog and ADR 0395 state as history: its port-span rows
 /// waiting as `resync`, the `resync` rows of `tests/port.lock` they map onto, the suites `PENDING_RESYNC` held and the
 /// ignored tests that waited for their re-port. A re-port changes the live counts, never these; the live state is held
@@ -303,7 +366,6 @@ const MOVE_IGNORES: usize = 2;
 /// (`crates/surfaces/cli/src/hosts_tests/hook.rs`).
 #[test]
 fn the_backlog_and_the_adr_count_the_move() {
-    use sha2::{Digest, Sha256};
     let backlog_path = format!("../parity/backlog/v{}.md", gsd_kit::tracked_version!());
     let backlog = read(&backlog_path);
     let lines: Vec<&str> = backlog.lines().collect();
@@ -330,28 +392,10 @@ fn the_backlog_and_the_adr_count_the_move() {
     let adoption = rows(hand, lines.len())
         .filter(|l| l.starts_with("| 1.2"))
         .count();
-    // each row of "Re-recorded on 1.24.0" names a recording, its calls and the head of its sha256
-    let mut recorded = Vec::new();
-    let mut calls = Vec::new();
-    for row in rows(at("### Re-recorded on 1.24.0"), lines.len())
-        .filter(|l| l.starts_with("| `hook-cases/"))
-    {
-        let file = &row[3..row[3..].find('`').expect("a closing tick") + 3];
-        let bytes =
-            std::fs::read(Path::new(gsd_kit::snapshot!()).join(file)).expect("the recording");
-        let n = serde_json::from_slice::<serde_json::Value>(&bytes)
-            .expect("JSON")
-            .as_array()
-            .expect("a list of calls")
-            .len();
-        let digest: String = Sha256::digest(&bytes)
-            .iter()
-            .take(8)
-            .map(|b| format!("{b:02x}"))
-            .collect();
-        recorded.push(format!("{n} calls recorded; sha256 `{digest}…`"));
-        calls.push(n);
-    }
+    let calls: Vec<usize> = recordings(&lines, "### Re-recorded on 1.24.0")
+        .into_iter()
+        .map(|(_, n)| n)
+        .collect();
     assert_eq!(calls.len(), 3, "the three secret-guard recordings");
     let oracle: serde_json::Value = serde_json::from_str(&read(gsd_kit::snapshot!(
         "tests/fixtures/ansi-c-decode-oracle.json"
@@ -385,10 +429,7 @@ fn the_backlog_and_the_adr_count_the_move() {
                 ),
                 format!("\"holds\" ({holds}) is a kept span"),
                 format!("{adoption} in all"),
-            ]
-            .into_iter()
-            .chain(recorded)
-            .collect(),
+            ],
         ),
         (
             adr.as_str(),

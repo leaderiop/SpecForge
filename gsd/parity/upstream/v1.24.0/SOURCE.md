@@ -534,7 +534,7 @@ Vendored byte for byte from gsd-core v1.24.0 with `git show`: the three guard sc
 
 ## r44 T2: the injection scanner and the prompt guard
 
-Vendored byte for byte from gsd-core v1.24.0 with `git show`: the two hook scripts and their shared pattern list, and the five suites that test them (read by `gsd/core/src/hooks/injection/tests.rs`; `prompt-injection-scan.security.test.cjs` and `injection-blocking-config.test.cjs` call no hook and are skipped case by case). `hook-cases/` holds the calls the suites make to a hook script and the answers upstream gave, recorded by `gsd/parity/record-hook-cases.cjs` with `REC_KEEP=100000 REC_INPUT_MAX=100000`. The three recordings are v1.18.0's: v1.24.0 changed the scanner, its pattern list and their suites (the rows below are v1.24.0's bytes), the move to v1.24.0 re-recorded only the secret-read suites (r44 T1), and `injection/tests.rs` replays and accounts the v1.18.0 calls against the v1.24.0 suites unchanged.
+Vendored byte for byte from gsd-core v1.24.0 with `git show`: the two hook scripts and their shared pattern list, and the five suites that test them (read by `gsd/core/src/hooks/injection/tests.rs`; `prompt-injection-scan.security.test.cjs` and `injection-blocking-config.test.cjs` call no hook and are skipped case by case). `hook-cases/` holds the calls the suites make to a hook script and the answers upstream gave, recorded by `gsd/parity/record-hook-cases.cjs` with `REC_KEEP=100000 REC_INPUT_MAX=100000`. The three recordings are v1.24.0's, recorded in phase 22 (G11) under node v24.21.0 on a `git archive` extract of the tag: upstream's answers are v1.18.0's call for call, and the files differ from the v1.18.0 recordings only in the names of the temporary directories the suites create.
 
 | File | sha256 |
 |---|---|
@@ -546,9 +546,9 @@ Vendored byte for byte from gsd-core v1.24.0 with `git show`: the two hook scrip
 | `tests/injection-patterns-parity.security.test.cjs` | `0e6665ecd027b0af65ad97abe72a32f6eb589d0fa9c35a543a885e6f3b5e8d51` |
 | `tests/prompt-injection-scan.security.test.cjs` | `ea5d41a667f67a4f29b8995e34beca2c327d3410a87a5aff482a06b0d6090256` |
 | `tests/injection-blocking-config.test.cjs` | `8a4b6136de66b43419e401dd13a9549179073d2ba3e0d8b5924da8f329b151b4` |
-| `hook-cases/read-injection-scanner.security.json` (recorded from v1.18.0 by `gsd/parity/record-hook-cases.cjs`, not upstream bytes) | `c936059a4a3b6745f83216993e9f995de55f83d5016935e16f949e32767b2e6f` |
-| `hook-cases/read-injection-scanner.property.json` (recorded from v1.18.0, not upstream bytes) | `e7084608eea38bee907e00e81532fcee0955a907a70fde5222493892f5cd6080` |
-| `hook-cases/injection-patterns-parity.security.json` (recorded from v1.18.0, not upstream bytes) | `05fd1d62197f9201985aa783493fe57b48044f6242c823de2cc9bb2bae07320e` |
+| `hook-cases/read-injection-scanner.security.json` (recorded from v1.24.0 by `gsd/parity/record-hook-cases.cjs` with `REC_KEEP=100000 REC_INPUT_MAX=100000` under node v24.21.0 from `tests/read-injection-scanner.security.test.cjs` in phase 22, not upstream bytes) | `1dfcdd9fdd158cdaf2d066bd069eb3a6b6f7b8bf812d2644ee0958bfc0a6a2e1` |
+| `hook-cases/read-injection-scanner.property.json` (recorded from v1.24.0 by `gsd/parity/record-hook-cases.cjs` with `REC_KEEP=100000 REC_INPUT_MAX=100000` under node v24.21.0 from `tests/read-injection-scanner.property.test.cjs` in phase 22, not upstream bytes) | `e7084608eea38bee907e00e81532fcee0955a907a70fde5222493892f5cd6080` |
+| `hook-cases/injection-patterns-parity.security.json` (recorded from v1.24.0 by `gsd/parity/record-hook-cases.cjs` with `REC_KEEP=100000 REC_INPUT_MAX=100000` under node v24.21.0 from `tests/injection-patterns-parity.security.test.cjs` in phase 22, not upstream bytes) | `9b85d0df74e20b37d8758efe4a2fc11b010cb9927879a5c9a2f5a479642a1170` |
 
 ## r44 T3: the agent isolation and worktree path guards
 
