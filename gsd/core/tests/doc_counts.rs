@@ -10,8 +10,6 @@ use gsd_core::build;
 use specforge_extension_sdk::SettingsItem;
 use specforge_extension_sdk::testing::MockHost;
 
-#[path = "common/pending.rs"]
-mod pending;
 #[path = "common/prose.rs"]
 mod prose;
 
@@ -288,12 +286,21 @@ fn adr_0395() -> String {
     format!("../../docs/adr/{name}")
 }
 
-/// The counts the tracked release's backlog and ADR 0395 D1, D3 and D5 give for the move, each from what it counts:
-/// the backlog's change rows, its port-span rows waiting as `resync` and the `resync` rows of `tests/port.lock` they
-/// map onto, the spans whose text still holds, its adoption rows, each re-recorded recording's calls and digest, the
-/// oracle's words, the suites `PENDING_RESYNC` holds and the ignored tests that wait for their re-port, the manifests
-/// that name the tracked release, and the opt-level the test profile gives dependencies. The stdin deadline of
-/// `specforge hook` both docs give is held beside its constant (`crates/surfaces/cli/src/hosts_tests/hook.rs`).
+/// The counts the move commit 9454556df left, which the backlog and ADR 0395 state as history: its port-span rows
+/// waiting as `resync`, the `resync` rows of `tests/port.lock` they map onto, the suites `PENDING_RESYNC` held and the
+/// ignored tests that waited for their re-port. A re-port changes the live counts, never these; the live state is held
+/// by `port::no_span_waits_for_resync` and `port_workflows::pending_resync_is_empty`.
+const MOVE_BACKLOG_RESYNC: usize = 585;
+const MOVE_LOCK_RESYNC: usize = 580;
+const MOVE_PENDING_RESYNC: usize = 3;
+const MOVE_IGNORES: usize = 2;
+
+/// The counts the tracked release's backlog and ADR 0395 D1, D3 and D5 give for the move: the backlog's change rows,
+/// the spans whose text still holds, its adoption rows, each re-recorded recording's calls and digest, the oracle's
+/// words, the manifests that name the tracked release and the opt-level the test profile gives dependencies, each from
+/// what it counts; and the move's `resync`, `PENDING_RESYNC` and ignore counts, from the constants above. The stdin
+/// deadline of `specforge hook` both docs give is held beside its constant
+/// (`crates/surfaces/cli/src/hosts_tests/hook.rs`).
 #[test]
 fn the_backlog_and_the_adr_count_the_move() {
     use sha2::{Digest, Sha256};
@@ -317,18 +324,11 @@ fn the_backlog_and_the_adr_count_the_move() {
             .copied()
     };
     let changes = rows(0, spans_at).count() - 1; // the header row
-    let resync_spans = rows(spans_at, hand)
-        .filter(|l| l.ends_with("| phase 22: `resync` |"))
-        .count();
     let holds = rows(spans_at, hand)
         .filter(|l| l.ends_with("| holds: kept, upstream's text at v1.24.0 |"))
         .count();
     let adoption = rows(hand, lines.len())
         .filter(|l| l.starts_with("| 1.2"))
-        .count();
-    let lock_resync = read("tests/port.lock")
-        .lines()
-        .filter(|l| l.rsplit('\t').next() == Some("resync"))
         .count();
     // each row of "Re-recorded on 1.24.0" names a recording, its calls and the head of its sha256
     let mut recorded = Vec::new();
@@ -358,40 +358,8 @@ fn the_backlog_and_the_adr_count_the_move() {
     )))
     .expect("JSON");
     let words = oracle["cases"].as_array().expect("the cases").len();
-    let pending = pending::PENDING_RESYNC.len();
     // the attribute in two pieces: round R7's checker reads any added line that holds it whole as an added ignore
     const IGNORE: &str = concat!("#", "[ignore");
-    let mut ignores = 0;
-    fn walk(dir: &Path, n: &mut usize) {
-        for e in std::fs::read_dir(dir).expect("readable").flatten() {
-            let p = e.path();
-            if p.is_dir() {
-                walk(&p, n);
-            } else if p.extension().is_some_and(|x| x == "rs") {
-                let text = std::fs::read_to_string(&p).expect("text");
-                *n += text
-                    .lines()
-                    .filter(|l| {
-                        l.trim_start().starts_with(IGNORE)
-                            && l.contains("for the re-port of gsd-core v")
-                    })
-                    .count();
-            }
-        }
-    }
-    for dir in [
-        "src",
-        "tests",
-        "../import",
-        "../kit/src",
-        "../security/src",
-        "../security/tests",
-    ] {
-        walk(
-            &Path::new(env!("CARGO_MANIFEST_DIR")).join(dir),
-            &mut ignores,
-        );
-    }
     // the extensions whose manifest names the tracked release, and the opt-level the test profile gives dependencies
     let version = gsd_kit::tracked_version!();
     let tracking = ["core", "import", "security"]
@@ -412,7 +380,8 @@ fn the_backlog_and_the_adr_count_the_move() {
             vec![
                 format!("{changes} change(s). A row owned"),
                 format!(
-                    "`resync` ({resync_spans} of these rows, which map onto {lock_resync} `resync` rows of `port.lock`)"
+                    "`resync` ({MOVE_BACKLOG_RESYNC} of these rows, which map onto {MOVE_LOCK_RESYNC} `resync` rows of \
+                     `port.lock`)"
                 ),
                 format!("\"holds\" ({holds}) is a kept span"),
                 format!("{adoption} in all"),
@@ -434,10 +403,17 @@ fn the_backlog_and_the_adr_count_the_move() {
                 format!("({} words measured on bash and zsh)", prose::grouped(words)),
                 format!("{changes} changes and none unowned; each of the {adoption} entries"),
                 format!(
-                    "the re-port of the {lock_resync} `resync` rows of `port.lock` ({resync_spans} of the backlog's spans"
+                    "the re-port of the {MOVE_LOCK_RESYNC} `resync` rows of `port.lock` ({MOVE_BACKLOG_RESYNC} of the \
+                     backlog's spans"
                 ),
-                format!("the {} suites still in `PENDING_RESYNC`", word(pending)),
-                format!("with the {} `{IGNORE}]`s that wait for them", word(ignores)),
+                format!(
+                    "the {} suites still in `PENDING_RESYNC`",
+                    word(MOVE_PENDING_RESYNC)
+                ),
+                format!(
+                    "with the {} `{IGNORE}]`s that wait for them",
+                    word(MOVE_IGNORES)
+                ),
                 format!("All {} guard suites replay", word(calls.len())),
                 format!("The {} extensions track gsd-core", word(tracking)),
                 format!("the {} `tracks = \"gsd-core@{version}\"`", word(tracking)),
