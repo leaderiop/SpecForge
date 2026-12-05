@@ -24,8 +24,8 @@
     "sha256": "4e93ff986bb43b0c83bf13860908dab95abad3f0528c32e5d77d61b00fd13402"
   },
   ".codex/agents/gsd-nyquist-auditor.toml": {
-    "bytes": 10281,
-    "sha256": "3807b4f8456e9b4481aa4ee818c04e10b8be3666417bf13ea4a96f8cafdd70dc"
+    "bytes": 10288,
+    "sha256": "6bacf7621ab2897d5e682249e7b28d2933d81e9c65f922e320fc4ebb577157e1"
   },
   ".codex/agents/gsd-pattern-mapper.toml": {
     "bytes": 15298,

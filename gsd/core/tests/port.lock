@@ -320,22 +320,18 @@ agents/gsd-nyquist-auditor.compact.md	kept	14+6	18618856a1df
 agents/gsd-nyquist-auditor.compact.md	own	20+3	3	bb4a30595992	2e3038f795c0	agent
 agents/gsd-nyquist-auditor.compact.md	kept	23+21	ef7e298bb090
 agents/gsd-nyquist-auditor.compact.md	own	44+0	1	e3b0c44298fc	6aa51f05a66e	agent
-agents/gsd-nyquist-auditor.compact.md	kept	44+4	c69bee439122
-agents/gsd-nyquist-auditor.compact.md	own	48+3	1	48661eec33b3	c0a0a4bbf138	resync
-agents/gsd-nyquist-auditor.compact.md	kept	51+1	6ebc964a2633
-agents/gsd-nyquist-auditor.compact.md	own	52+0	1	e3b0c44298fc	51b1ef3737f3	resync
-agents/gsd-nyquist-auditor.compact.md	kept	52+130	6717e20c05c3
+agents/gsd-nyquist-auditor.compact.md	kept	44+28	114f5e2975ca
+agents/gsd-nyquist-auditor.compact.md	own	72+4	6	38a0317c68af	df333722d7db	prose
+agents/gsd-nyquist-auditor.compact.md	kept	76+106	a099f5a39d8b
 agents/gsd-nyquist-auditor.md	kept	14+6	48c49f801301
 agents/gsd-nyquist-auditor.md	own	20+3	3	bb4a30595992	2e3038f795c0	agent
 agents/gsd-nyquist-auditor.md	kept	23+21	a283fa0698ba
 agents/gsd-nyquist-auditor.md	own	44+1	1	6466e6279d60	1679e2fbdf7f	agent
 agents/gsd-nyquist-auditor.md	kept	45+4	b012dde3dee7
 agents/gsd-nyquist-auditor.md	own	49+1	1	5cac75822e0c	9383fec28d78	agent
-agents/gsd-nyquist-auditor.md	kept	50+3	622927fab177
-agents/gsd-nyquist-auditor.md	own	53+2	1	14e6592e1b20	feb53eb1a6f2	resync
-agents/gsd-nyquist-auditor.md	kept	55+2	0400d8423162
-agents/gsd-nyquist-auditor.md	own	57+0	7	e3b0c44298fc	e93609942544	resync
-agents/gsd-nyquist-auditor.md	kept	57+145	826938e925b0
+agents/gsd-nyquist-auditor.md	kept	50+36	9710fb1f30cc
+agents/gsd-nyquist-auditor.md	own	86+4	6	38a0317c68af	df333722d7db	prose
+agents/gsd-nyquist-auditor.md	kept	90+112	3757607153b6
 agents/gsd-pattern-mapper.compact.md	kept	13+2	b7ba42e17cc2
 agents/gsd-pattern-mapper.compact.md	own	15+1	1	7508cdef9de4	f829b30af2c4	agent
 agents/gsd-pattern-mapper.compact.md	kept	16+6	361546411129

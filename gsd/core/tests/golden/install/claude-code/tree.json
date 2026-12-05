@@ -24,8 +24,8 @@
     "sha256": "3190a0156be11aa60a4e6627f33f96004439f1a9b8a4039c51a158cf6b8b9f53"
   },
   ".claude/agents/gsd-nyquist-auditor.md": {
-    "bytes": 10717,
-    "sha256": "dce5ff5e98cb2e03b5b51640946e923343c4df2cb12b58881c91af2b3dbd6764"
+    "bytes": 10724,
+    "sha256": "0f7781d8214ee43124f883d7732b103e4917db7d1c028e87586fb2d8cdd0ce1e"
   },
   ".claude/agents/gsd-pattern-mapper.md": {
     "bytes": 15715,

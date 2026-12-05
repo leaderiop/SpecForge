@@ -41,9 +41,7 @@ prompt:ship	git	git push origin ${CURRENT_BRANCH} 2>&1 || echo "⚠ track_shippi
 
 # E network: the host HTTP service and a GitHub provider. 0 rows.
 
-# F toolchain: @javascript/* and @rust/* run the project's own toolchain. 21 rows.
-agents/gsd-nyquist-auditor.compact.md	pytest	pytest {file} -v
-agents/gsd-nyquist-auditor.md	pytest	pytest {file} -v
+# F toolchain: @javascript/* and @rust/* run the project's own toolchain. 19 rows.
 gsd-core/references/checkpoints.md	npm	npm run dev &
 gsd-core/references/ios-scaffold.md	brew	brew install xcodegen
 gsd-core/references/ios-scaffold.md	xcodebuild	xcodebuild -project MyApp.xcodeproj -scheme MyApp -destination 'platform=iOS Simulator,name=iPhone 16' build

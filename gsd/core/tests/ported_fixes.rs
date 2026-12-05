@@ -290,7 +290,7 @@ fn the_verifier_harvests_pre_verified_human_checks() {
 
 /// The agents whose bodies name project skills, each `<id>` or `<id>.compact`: v1.24 #14 re-ported them to read a
 /// skill's frontmatter first.
-const READS_SKILLS: [&str; 7] = [
+const READS_SKILLS: [&str; 9] = [
     "gsd-executor",
     "gsd-planner",
     "gsd-verifier",
@@ -298,6 +298,8 @@ const READS_SKILLS: [&str; 7] = [
     "gsd-plan-checker",
     "gsd-integration-checker",
     "gsd-integration-checker.compact",
+    "gsd-nyquist-auditor",
+    "gsd-nyquist-auditor.compact",
 ];
 
 /// Every agent body `@gsd/core` installs, `(<id> or <id>.compact, re-pointed text)`.
