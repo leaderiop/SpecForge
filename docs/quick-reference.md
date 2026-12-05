@@ -100,7 +100,7 @@ specforge wait --for 30s --url http://localhost:3000   # 0 when it answers (any 
 specforge wait --for 0 --changed 'src/**/*.rs' --since "$T" --pick .reason   # changed | deadline; --match RE --in FILE
 specforge git repo --pick .top                     # the repository, read in process: no git program runs
 specforge git head --pick .branch                  # {sha,branch,detached,unborn,upstream,ahead,behind}
-specforge git rev HEAD~1 main:a.txt                # {revs:[{rev,sha,kind,exists}]}
+specforge git rev HEAD~1 main:a.txt                # {revs:[{rev,sha,kind,exists,remote_branch}]}
 specforge git status --pick '.untracked[]'         # the typed status, plus clean and untracked
 specforge git status --except-spec --pick .clean   # --except <path> is read from here; --except-spec is the project's
 specforge git repos wk --pick '.repos[clean=false].name'   # the repositories directly in a directory

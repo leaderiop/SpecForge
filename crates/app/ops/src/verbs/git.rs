@@ -88,6 +88,8 @@ pub struct Rev {
     pub sha: Option<String>,
     pub kind: Option<ObjectKind>,
     pub exists: bool,
+    /// For a revision written `<remote>/<branch>`: `<branch>`, on the longest configured remote that fits.
+    pub remote_branch: Option<String>,
 }
 
 /// `git status`'s answer: the typed status, plus whether the tree is clean and its untracked paths.
@@ -408,14 +410,17 @@ pub fn revs(
                     sha: Some(sha.as_str().to_string()),
                     kind: Some(ObjectKind::Commit),
                     exists: true,
+                    remote_branch: None,
                 })
                 .collect(),
         });
     }
+    let remotes = verbs.ports().git.remotes(&place).map_err(failed)?;
     let mut revs = Vec::with_capacity(asked.len());
     for rev in asked {
         let found = verbs.ports().git.resolve(&place, rev).map_err(failed)?;
         revs.push(Rev {
+            remote_branch: branching::remote_branch(rev, &remotes),
             rev: rev.clone(),
             exists: found.is_some(),
             sha: found.as_ref().map(|(sha, _)| sha.as_str().to_string()),

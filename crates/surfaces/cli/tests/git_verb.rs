@@ -187,9 +187,9 @@ fn rev_names_each_revision_or_that_it_names_nothing() {
             .exits(0)
             .answer(),
         json!({"revs": [
-            {"rev": "HEAD", "sha": sha, "kind": "commit", "exists": true},
-            {"rev": "main:a.txt", "sha": blob, "kind": "blob", "exists": true},
-            {"rev": "nosuch", "sha": null, "kind": null, "exists": false},
+            {"rev": "HEAD", "sha": sha, "kind": "commit", "exists": true, "remote_branch": null},
+            {"rev": "main:a.txt", "sha": blob, "kind": "blob", "exists": true, "remote_branch": null},
+            {"rev": "nosuch", "sha": null, "kind": null, "exists": false, "remote_branch": null},
         ]})
     );
     assert_eq!(
@@ -198,6 +198,35 @@ fn rev_names_each_revision_or_that_it_names_nothing() {
             .stdout,
         "false\n"
     );
+}
+
+/// A revision written `<remote>/<branch>` names `<branch>` on the longest configured remote that fits, whether or not
+/// the ref exists: what `gh pr create --base` takes (upstream #5972). A local name, a remote that is only a prefix of a
+/// word, and an empty or option-like rest name none.
+#[test]
+fn rev_names_the_branch_a_remote_revision_is_on() {
+    let (project, repo, _) = committed();
+    repo.remote("origin", "https://example.com/acme/widgets.git")
+        .remote("up/stream", "https://example.com/acme/up.git")
+        .remote("up", "https://example.com/acme/other.git");
+    let picked = |rev: &str| {
+        git(&project, &["rev", rev, "--pick", ".revs[0].remote_branch"])
+            .exits(0)
+            .stdout
+    };
+    for (rev, branch) in [
+        ("origin/main", "main\n"),
+        ("origin/feature/x", "feature/x\n"),
+        ("up/stream/dev", "dev\n"),
+        ("up/dev", "dev\n"),
+        ("main", ""),
+        ("feature/x", ""),
+        ("originx/main", ""),
+        ("origin/", ""),
+        ("origin/-x", ""),
+    ] {
+        assert_eq!(picked(rev), branch, "{rev}");
+    }
 }
 
 #[test]
