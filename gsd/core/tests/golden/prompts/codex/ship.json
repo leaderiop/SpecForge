@@ -61,7 +61,7 @@
     "CONFIG=$(specforge settings)",
     "```"
   ],
-  "bytes": 54669,
+  "bytes": 55195,
   "end": [
     "Branch: {branch} → ${BASE_BRANCH}",
     "Commits: {count}",
@@ -186,7 +186,7 @@
     "",
     "Generic-agent workaround (multi_agent_v1 schema — NO agent_type field):"
   ],
-  "lines": 935,
+  "lines": 939,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
@@ -195,7 +195,7 @@
       "upstream": "gsd-core",
       "version": "v1.24.0"
     },
-    "digest": "sha256:1cb85e192d3f795e6dcc32d2e455ef543b5cdc469d65b30b502ccce586d965a4",
+    "digest": "sha256:0f8990bb3422a930d0536cd1624d29ba62a4e005840ba646012a925159665dde",
     "prompt": "@gsd/core@VERSION:ship",
     "steps": [
       {
@@ -215,5 +215,5 @@
     ],
     "subject": "v1.0/01"
   },
-  "sha256": "1cb85e192d3f795e6dcc32d2e455ef543b5cdc469d65b30b502ccce586d965a4"
+  "sha256": "0f8990bb3422a930d0536cd1624d29ba62a4e005840ba646012a925159665dde"
 }

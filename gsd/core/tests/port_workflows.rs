@@ -260,6 +260,7 @@ const RENDERS_ITS_POINTS: &[&str] = &[
     "gsd-core/workflows/plan-phase.md",
     "gsd-core/workflows/review.md",
     "gsd-core/workflows/verify-work.md",
+    "gsd-core/workflows/ship.md",
 ];
 
 /// v1.22 #59 (upstream #6082): a loop point a workflow declares in its `gsd:loop-host` header is one its run

@@ -5790,11 +5790,11 @@ gsd-core/workflows/settings.md	kept	681+1	775f4bb5f08b
 gsd-core/workflows/settings.md	own	682+1	1	421af67f908b	8ca276a3c89d	workflow
 gsd-core/workflows/settings.md	kept	683+3	b75f7be1d6e5
 gsd-core/workflows/ship.md	kept	1+26	6d72d05fb9b8
-gsd-core/workflows/ship.md	own	27+10	7	659bc6a04272	280552b16bda	resync
+gsd-core/workflows/ship.md	own	27+10	7	659bc6a04272	280552b16bda	ported-name
 gsd-core/workflows/ship.md	kept	37+4	b28fac2a3468
 gsd-core/workflows/ship.md	own	41+1	4	4feb163f7ec8	a239b9641373	review
 gsd-core/workflows/ship.md	kept	42+3	c5afce15376a
-gsd-core/workflows/ship.md	own	45+4	4	675a3807603a	4149e9ad3542	resync
+gsd-core/workflows/ship.md	own	45+4	4	675a3807603a	4149e9ad3542	ported-name
 gsd-core/workflows/ship.md	kept	49+3	a09c907e1f7c
 gsd-core/workflows/ship.md	own	52+1	1	bdb49dd12873	bc4729831f34	ported-name
 gsd-core/workflows/ship.md	kept	53+12	6ad9a3bfdad9
@@ -5802,8 +5802,8 @@ gsd-core/workflows/ship.md	own	65+1	1	382927c99a1f	4157acf0051a	ported-name
 gsd-core/workflows/ship.md	kept	66+5	695f28642735
 gsd-core/workflows/ship.md	own	71+2	2	6e35dfd51b3c	b12b628a7eee	ported-name
 gsd-core/workflows/ship.md	kept	73+3	1b83eea072e7
-gsd-core/workflows/ship.md	own	76+12	0	371ceccc0879	e3b0c44298fc	resync
-gsd-core/workflows/ship.md	kept	88+2	a62c5d3f6207
+gsd-core/workflows/ship.md	own	76+11	1	e945aacf8bae	a049af6eae26	ported-name
+gsd-core/workflows/ship.md	kept	87+3	7157259ff5f7
 gsd-core/workflows/ship.md	own	90+1	1	32975d3fc3f8	ca4c76c8e35a	served
 gsd-core/workflows/ship.md	kept	91+5	551155dfb1b5
 gsd-core/workflows/ship.md	own	96+2	2	0652c0372b25	9cce05f9022e	ported-name
@@ -5817,9 +5817,7 @@ gsd-core/workflows/ship.md	kept	114+1	4511fa32b038
 gsd-core/workflows/ship.md	own	115+3	3	630e59823ad4	1cbb2d67d11f	workflow
 gsd-core/workflows/ship.md	kept	118+6	217290b93dd2
 gsd-core/workflows/ship.md	own	124+5	5	d06be8645aa2	863fc4e950da	ported-name
-gsd-core/workflows/ship.md	kept	129+3	d636e5559982
-gsd-core/workflows/ship.md	own	132+2	0	ccac1ec65db8	e3b0c44298fc	resync
-gsd-core/workflows/ship.md	kept	134+4	ada7629ee5a4
+gsd-core/workflows/ship.md	kept	129+9	0d6f9e1ad19a
 gsd-core/workflows/ship.md	own	138+4	4	0ccf0067361d	fc1e036838bd	workflow
 gsd-core/workflows/ship.md	kept	142+2	9a4be9c02823
 gsd-core/workflows/ship.md	own	144+3	3	371641fc8082	eb7d40f386f7	workflow
@@ -5860,7 +5858,7 @@ gsd-core/workflows/ship.md	own	407+1	1	b8a0d9f8adbe	c3d432e62fff	ported-name
 gsd-core/workflows/ship.md	kept	408+6	608efd62cc1a
 gsd-core/workflows/ship.md	own	414+2	2	8f7984271d83	c152b0debff9	served
 gsd-core/workflows/ship.md	kept	416+4	311ba12cea92
-gsd-core/workflows/ship.md	own	420+1	1	221c703a5f31	73f012ff4d94	resync
+gsd-core/workflows/ship.md	own	420+1	1	221c703a5f31	73f012ff4d94	ported-name
 gsd-core/workflows/ship.md	kept	421+9	b01487798f03
 gsd-core/workflows/ship.md	own	430+2	2	7be114c512b8	f32beb7d9ee3	ported-name
 gsd-core/workflows/ship.md	kept	432+7	513d48e93784
@@ -5872,9 +5870,9 @@ gsd-core/workflows/ship.md	own	450+7	4	76effb2799cd	4bdce3fdb8f2	served
 gsd-core/workflows/ship.md	kept	457+29	61935a5cba9f
 gsd-core/workflows/ship.md	own	486+1	1	f03446229ecb	13ba1c1fd38f	served
 gsd-core/workflows/ship.md	kept	487+7	0b5574dfddbb
-gsd-core/workflows/ship.md	own	494+7	3	b3f366f6d5e3	22a773ccc070	resync
+gsd-core/workflows/ship.md	own	494+7	3	b3f366f6d5e3	22a773ccc070	ported-name
 gsd-core/workflows/ship.md	kept	501+6	cb40652f40ad
-gsd-core/workflows/ship.md	own	507+4	2	a025b2413f05	d0d1c80cdf7d	resync
+gsd-core/workflows/ship.md	own	507+4	2	a025b2413f05	d0d1c80cdf7d	ported-name
 gsd-core/workflows/ship.md	kept	511+9	ce49aba6612b
 gsd-core/workflows/ship.md	own	520+1	1	d3224220f422	c0a486518eaf	workflow
 gsd-core/workflows/ship.md	kept	521+2	d5928c074013
@@ -6017,27 +6015,27 @@ gsd-core/workflows/spec-phase.md	kept	556+1	83df163420f3
 gsd-core/workflows/spec-phase.md	own	557+2	2	8711e26e4827	4878fd50244b	prose
 gsd-core/workflows/spec-phase.md	kept	559+2	f06da1895c23
 gsd-core/workflows/transition.md	kept	1+22	77972c93d21b
-gsd-core/workflows/transition.md	own	23+5	5	01964bd5c64d	418e67d8a435	resync
+gsd-core/workflows/transition.md	own	23+5	5	01964bd5c64d	418e67d8a435	ported-name
 gsd-core/workflows/transition.md	kept	28+19	7c23e3e6a5d3
 gsd-core/workflows/transition.md	own	47+1	1	856691497f6c	03fe42902a24	ported-name
 gsd-core/workflows/transition.md	kept	48+3	298a74dcaacd
 gsd-core/workflows/transition.md	own	51+8	6	033a321634c2	749cbcbffa5b	prose
 gsd-core/workflows/transition.md	kept	59+12	a28bd3424eef
-gsd-core/workflows/transition.md	own	71+7	2	db44e3ea4775	e1d7637d8d7e	resync
+gsd-core/workflows/transition.md	own	71+7	2	db44e3ea4775	e1d7637d8d7e	ported-name
 gsd-core/workflows/transition.md	kept	78+5	6b9f1e172989
 gsd-core/workflows/transition.md	own	83+0	4	e3b0c44298fc	6ce430b94eef	review
 gsd-core/workflows/transition.md	kept	83+7	4f78ce4bf551
-gsd-core/workflows/transition.md	own	90+4	2	a0e92c6f81ee	6f77e48a811a	resync
+gsd-core/workflows/transition.md	own	90+4	2	a0e92c6f81ee	6f77e48a811a	ported-name
 gsd-core/workflows/transition.md	kept	94+12	ab54947b5538
-gsd-core/workflows/transition.md	own	106+2	1	6c5f0d3e0c95	3421abda3c90	resync
+gsd-core/workflows/transition.md	own	106+2	1	6c5f0d3e0c95	3421abda3c90	ported-name
 gsd-core/workflows/transition.md	kept	108+7	748ca6ea89a5
-gsd-core/workflows/transition.md	own	115+0	1	e3b0c44298fc	ea4bf2e52305	resync
+gsd-core/workflows/transition.md	own	115+0	1	e3b0c44298fc	ea4bf2e52305	relic
 gsd-core/workflows/transition.md	kept	115+4	d8c9a11fff46
-gsd-core/workflows/transition.md	own	119+3	1	5990ca632cd9	8b68be018740	resync
+gsd-core/workflows/transition.md	own	119+3	1	5990ca632cd9	8b68be018740	ported-name
 gsd-core/workflows/transition.md	kept	122+13	612c4751dfc5
 gsd-core/workflows/transition.md	own	135+1	1	4a8bdacd5551	0663bc11bd8c	ported-name
 gsd-core/workflows/transition.md	kept	136+55	2cf80e9d2d78
-gsd-core/workflows/transition.md	own	191+3	1	7dbce3ed4aeb	d85fea4dbad4	resync
+gsd-core/workflows/transition.md	own	191+3	1	7dbce3ed4aeb	d85fea4dbad4	ported-name
 gsd-core/workflows/transition.md	kept	194+8	18e9f6c56cf3
 gsd-core/workflows/transition.md	own	202+1	1	d00046cbee6c	8d7626df4814	ported-name
 gsd-core/workflows/transition.md	kept	203+2	5f046190424d
@@ -6045,7 +6043,7 @@ gsd-core/workflows/transition.md	own	205+11	9	178e79842087	7aa88f2f4d2f	ported-n
 gsd-core/workflows/transition.md	kept	216+12	dc0792316343
 gsd-core/workflows/transition.md	own	228+1	1	21ea5f27ed37	400a81bea7de	prose
 gsd-core/workflows/transition.md	kept	229+4	672576aa2a70
-gsd-core/workflows/transition.md	own	233+4	2	956a2e7d2792	1d08a3d0e0d8	resync
+gsd-core/workflows/transition.md	own	233+4	2	956a2e7d2792	1d08a3d0e0d8	ported-name
 gsd-core/workflows/transition.md	kept	237+6	5a70224e3b5a
 gsd-core/workflows/transition.md	own	243+1	1	75414b4c053f	76df4abbb0cf	prose
 gsd-core/workflows/transition.md	kept	244+3	035e1983f086
@@ -6075,15 +6073,15 @@ gsd-core/workflows/transition.md	own	413+24	3	2272581ebead	460935a9dd23	prose
 gsd-core/workflows/transition.md	kept	437+7	deeaf281e5b6
 gsd-core/workflows/transition.md	own	444+7	6	0b69cd7a4e77	6f738da5909f	ported-name
 gsd-core/workflows/transition.md	kept	451+3	8ba5515d257c
-gsd-core/workflows/transition.md	own	454+1	1	469a8fb16bf8	7b56679c20da	resync
+gsd-core/workflows/transition.md	own	454+1	1	469a8fb16bf8	7b56679c20da	ported-name
 gsd-core/workflows/transition.md	kept	455+4	a24b7248acea
 gsd-core/workflows/transition.md	own	459+1	1	9a1cb9b8e18c	7c787b5bfd7b	ported-name
 gsd-core/workflows/transition.md	kept	460+2	5f046190424d
-gsd-core/workflows/transition.md	own	462+10	6	9bb180ac816a	6e9134327046	resync
+gsd-core/workflows/transition.md	own	462+10	6	9bb180ac816a	6e9134327046	ported-name
 gsd-core/workflows/transition.md	kept	472+11	6ae4cc96f047
 gsd-core/workflows/transition.md	own	483+1	2	278308c84e2e	a43ae6972051	review
 gsd-core/workflows/transition.md	kept	484+4	3b2d93888078
-gsd-core/workflows/transition.md	own	488+3	3	c5d608b74ce3	8bde97e37c60	resync
+gsd-core/workflows/transition.md	own	488+3	3	c5d608b74ce3	8bde97e37c60	ported-name
 gsd-core/workflows/transition.md	kept	491+16	063f75bf20b4
 gsd-core/workflows/transition.md	own	507+1	1	e0a84ae3b234	f9c7669b2116	args
 gsd-core/workflows/transition.md	kept	508+11	745e356beba2

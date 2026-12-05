@@ -74,6 +74,8 @@ Verify the work is ready to ship:
    ```
    Present `$NEXT_ACTION` to the user and, when `$NEXT_COMMAND` is non-empty, show it as the command to run next. These two are message text only — the block/allow decision has already been made from `$STATUS`, so a concurrent write between the reads cannot change the gate's verdict. The query already covers every status in its closed set, so no per-status arm is needed.
 
+1a. **Phase marked complete?** (#5221) Verified is not complete upstream, where `/gsd:verify-work` must also mark the phase complete in the roadmap. Here the phase's `status` is computed: it reads `complete` exactly when its verification is `passed`, with nothing to mark by hand, so step 1's verdict is this check too.
+
 2. **Clean working tree?**
    ```bash
    specforge git status --format human
@@ -117,6 +119,8 @@ Verify the work is ready to ship:
    Read the `activeHooks` of every line of `SHIP_PRE_HOOKS_JSON`, one per capability extension, in-context (do NOT pipe it through a shell parser).
 
    **If `activeHooks` is empty or absent:** skip this check silently and continue to the next preflight step. A capability whose `when` is off contributes no entry, and one that failed to load fails OPEN with its own warning from the resolver — neither is a block.
+
+   **Contribution dispatch:** inject every `kind == "contribution"` fragment from `SHIP_PRE_HOOKS_JSON` per `gsd-core/references/loop-hook-dispatch.md` (skip when none), before the gates and steps below.
 
    **For each active entry where `kind == "gate"`** (process in array order), following `gsd-core/references/loop-hook-dispatch.md`. Every gate is visited exactly once by this loop — the named branches below are specializations *within* it, never a separate pass, so no gate is evaluated twice.
 
