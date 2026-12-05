@@ -2724,7 +2724,7 @@ gsd-core/workflows/diagnose-issues.md	kept	339+2	45d95aa6ce6f
 gsd-core/workflows/diagnose-issues.md	own	341+1	1	6be03ff58e18	a973219e5548	prose
 gsd-core/workflows/diagnose-issues.md	kept	342+4	5b0d854b4ac6
 gsd-core/workflows/discuss-phase-assumptions.md	kept	1+64	79b850e8843d
-gsd-core/workflows/discuss-phase-assumptions.md	own	65+11	7	b2adb0a317c8	e6f47ef2384b	resync
+gsd-core/workflows/discuss-phase-assumptions.md	own	65+11	7	b2adb0a317c8	e6f47ef2384b	ported-name
 gsd-core/workflows/discuss-phase-assumptions.md	kept	76+2	7cba6c91b260
 gsd-core/workflows/discuss-phase-assumptions.md	own	78+1	1	9bf2c8f70629	42b2ebeb68e9	ported-name
 gsd-core/workflows/discuss-phase-assumptions.md	kept	79+4	b28fac2a3468
@@ -2742,9 +2742,9 @@ gsd-core/workflows/discuss-phase-assumptions.md	own	124+1	1	d2501ea266f8	b6463c9
 gsd-core/workflows/discuss-phase-assumptions.md	kept	125+15	36d3d7ceb89b
 gsd-core/workflows/discuss-phase-assumptions.md	own	140+1	1	fbbf021dcd77	595ea8a601e0	prose
 gsd-core/workflows/discuss-phase-assumptions.md	kept	141+28	748ef97bb97d
-gsd-core/workflows/discuss-phase-assumptions.md	own	169+7	3	6f876442bf9f	045318fdb8ec	resync
+gsd-core/workflows/discuss-phase-assumptions.md	own	169+7	3	6f876442bf9f	045318fdb8ec	ported-name
 gsd-core/workflows/discuss-phase-assumptions.md	kept	176+9	7f302dccf305
-gsd-core/workflows/discuss-phase-assumptions.md	own	185+3	1	6a02c0fd3540	21219fa0c403	resync
+gsd-core/workflows/discuss-phase-assumptions.md	own	185+3	1	6a02c0fd3540	21219fa0c403	ported-name
 gsd-core/workflows/discuss-phase-assumptions.md	kept	188+18	22a353584976
 gsd-core/workflows/discuss-phase-assumptions.md	own	206+1	1	62077c842663	3e406d3fb7f3	ported-name
 gsd-core/workflows/discuss-phase-assumptions.md	kept	207+8	9e9a795b9b2f
@@ -2778,7 +2778,7 @@ gsd-core/workflows/discuss-phase-assumptions.md	own	554+51	9	db61a9f59518	14b418
 gsd-core/workflows/discuss-phase-assumptions.md	kept	605+6	893714dad268
 gsd-core/workflows/discuss-phase-assumptions.md	own	611+1	1	e34052523387	1f670a3ad355	ported-name
 gsd-core/workflows/discuss-phase-assumptions.md	kept	612+5	9c0e4778998a
-gsd-core/workflows/discuss-phase-assumptions.md	own	617+18	0	b92e10bedc95	e3b0c44298fc	resync
+gsd-core/workflows/discuss-phase-assumptions.md	own	617+18	0	b92e10bedc95	e3b0c44298fc	ported-name
 gsd-core/workflows/discuss-phase-assumptions.md	kept	635+4	0dce677f4f46
 gsd-core/workflows/discuss-phase-assumptions.md	own	639+1	1	c1322fee4ddb	ec763064bc13	ported-name
 gsd-core/workflows/discuss-phase-assumptions.md	kept	640+31	1deecd2eff07
@@ -2827,13 +2827,13 @@ gsd-core/workflows/discuss-phase-power.md	kept	307+5	07e4dd189f9f
 gsd-core/workflows/discuss-phase.md	kept	1+36	b7f32ac1b682
 gsd-core/workflows/discuss-phase.md	own	37+1	1	6b9b4c2e086d	f71cdb0def1c	prose
 gsd-core/workflows/discuss-phase.md	kept	38+80	8269447c9ac6
-gsd-core/workflows/discuss-phase.md	own	118+11	8	d924fe0a4cc0	c046c39dfc80	resync
+gsd-core/workflows/discuss-phase.md	own	118+11	8	d924fe0a4cc0	c046c39dfc80	ported-name
 gsd-core/workflows/discuss-phase.md	kept	129+6	0a92e10c4d54
 gsd-core/workflows/discuss-phase.md	own	135+1	1	94c4967453e9	6d2555b940d1	args
 gsd-core/workflows/discuss-phase.md	kept	136+31	e456be22e65a
 gsd-core/workflows/discuss-phase.md	own	167+1	1	cb9fc7f6fe59	12fb58e3e979	prose
 gsd-core/workflows/discuss-phase.md	kept	168+2	5f046190424d
-gsd-core/workflows/discuss-phase.md	own	170+4	4	0fb1d0f0287c	cd818ad694a1	resync
+gsd-core/workflows/discuss-phase.md	own	170+4	4	0fb1d0f0287c	cd818ad694a1	served
 gsd-core/workflows/discuss-phase.md	kept	174+6	9940961ab4dc
 gsd-core/workflows/discuss-phase.md	own	180+3	3	59c8b66c03c3	f2fb0a70be7e	prose
 gsd-core/workflows/discuss-phase.md	kept	183+3	171de216fe9d
@@ -2851,9 +2851,9 @@ gsd-core/workflows/discuss-phase.md	own	217+4	4	8859c2ea7976	47d9d1e29d33	prose
 gsd-core/workflows/discuss-phase.md	kept	221+3	6c3bde94c4e8
 gsd-core/workflows/discuss-phase.md	own	224+1	1	e0f7026adcdb	3ec0f881e3cb	served
 gsd-core/workflows/discuss-phase.md	kept	225+14	99214cb3f2b2
-gsd-core/workflows/discuss-phase.md	own	239+10	6	a4f2a85cb314	f792b6d691f9	resync
+gsd-core/workflows/discuss-phase.md	own	239+10	6	a4f2a85cb314	f792b6d691f9	ported-name
 gsd-core/workflows/discuss-phase.md	kept	249+2	5f046190424d
-gsd-core/workflows/discuss-phase.md	own	251+6	4	f1e785776fdc	ac33f5cd9ab0	resync
+gsd-core/workflows/discuss-phase.md	own	251+6	4	f1e785776fdc	ac33f5cd9ab0	ported-name
 gsd-core/workflows/discuss-phase.md	kept	257+3	16ff9d6dbcd1
 gsd-core/workflows/discuss-phase.md	own	260+4	4	8d5718800440	33e153450d40	ported-name
 gsd-core/workflows/discuss-phase.md	kept	264+17	8d56ed2c6416
@@ -2883,7 +2883,7 @@ gsd-core/workflows/discuss-phase.md	own	472+1	1	28583141a19c	c7c2f5532dde	served
 gsd-core/workflows/discuss-phase.md	kept	473+4	7151e34b418c
 gsd-core/workflows/discuss-phase.md	own	477+1	1	ca442bbb3e65	1f321860256a	ported-name
 gsd-core/workflows/discuss-phase.md	kept	478+5	b76e097d65e6
-gsd-core/workflows/discuss-phase.md	own	483+14	0	615a34b60d72	e3b0c44298fc	resync
+gsd-core/workflows/discuss-phase.md	own	483+14	0	615a34b60d72	e3b0c44298fc	ported-name
 gsd-core/workflows/discuss-phase.md	kept	497+19	d0560b9ec4f2
 gsd-core/workflows/discuss-phase.md	own	516+3	3	47d2cfbf1a31	10ca0dad5583	served
 gsd-core/workflows/discuss-phase.md	kept	519+1	60cb9030611b
@@ -2942,7 +2942,7 @@ gsd-core/workflows/discuss-phase/modes/chain.md	kept	93+4	d248aa9fb2ed
 gsd-core/workflows/discuss-phase/modes/chain.md	own	97+1	1	8b90a9e74e16	93352a67a134	args
 gsd-core/workflows/discuss-phase/modes/chain.md	kept	98+5	72dac8eb0e00
 gsd-core/workflows/discuss-phase/modes/default.md	kept	1+19	d4db6cae67a2
-gsd-core/workflows/discuss-phase/modes/default.md	own	20+1	1	bf69737a9908	0bbf01fccb6e	resync
+gsd-core/workflows/discuss-phase/modes/default.md	own	20+1	1	bf69737a9908	0bbf01fccb6e	prose
 gsd-core/workflows/discuss-phase/modes/default.md	kept	21+104	c2cfaf3df68b
 gsd-core/workflows/discuss-phase/modes/default.md	own	125+10	6	0c8dac7f5076	1ee66f5204a1	prose
 gsd-core/workflows/discuss-phase/modes/default.md	kept	135+8	3dd63cea5d27
