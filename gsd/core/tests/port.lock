@@ -572,20 +572,16 @@ agents/gsd-planner.md	kept	13+10	5314484b14a3
 agents/gsd-planner.md	own	23+1	1	20cdb0b15e49	c97a032be06d	agent
 agents/gsd-planner.md	kept	24+14	3e234a7f3940
 agents/gsd-planner.md	own	38+1	1	92f770d3a109	380639057f18	agent
-agents/gsd-planner.md	kept	39+8	0f1d3bd9c1dd
-agents/gsd-planner.md	own	47+0	1	e3b0c44298fc	25ee56959cad	resync
-agents/gsd-planner.md	kept	47+21	d36763b33d0c
+agents/gsd-planner.md	kept	39+29	2f533c91e314
 agents/gsd-planner.md	own	68+1	1	05608c3e258f	307894c5e55d	thread
 agents/gsd-planner.md	kept	69+119	9af7a501aee2
 agents/gsd-planner.md	own	188+1	1	7d020638f73a	7621ab2f684f	agent
-agents/gsd-planner.md	kept	189+5	69927fde50ce
-agents/gsd-planner.md	own	194+1	1	f99e01cd3aad	e3145f37d3b1	resync
-agents/gsd-planner.md	kept	195+15	87d432e0d9a2
-agents/gsd-planner.md	own	210+1	1	d08157cba939	bc20ca998100	resync
-agents/gsd-planner.md	kept	211+65	122097f3eb8a
+agents/gsd-planner.md	kept	189+3	04b89ce160d9
+agents/gsd-planner.md	own	192+3	5	0df166c71eff	8f8bd250c152	prose
+agents/gsd-planner.md	kept	195+81	88b7f0253f2b
 agents/gsd-planner.md	own	276+1	1	7c6eee157d11	77d8d6ac8238	agent
 agents/gsd-planner.md	kept	277+29	ac1c144b972b
-agents/gsd-planner.md	own	306+89	61	9828b3ecfc08	f2699b00f9dd	resync
+agents/gsd-planner.md	own	306+89	61	9828b3ecfc08	f2699b00f9dd	ported-name
 agents/gsd-planner.md	kept	395+8	bac43ee40ea5
 agents/gsd-planner.md	own	403+1	1	d32f932706f6	6c6ee48ec884	thread
 agents/gsd-planner.md	kept	404+2	db1c4f5c0c4f
@@ -596,22 +592,18 @@ agents/gsd-planner.md	kept	413+15	65eb7bc2b5d5
 agents/gsd-planner.md	own	428+11	3	0656ac699a99	bf1f3b399d12	agent
 agents/gsd-planner.md	kept	439+17	c03a513fe338
 agents/gsd-planner.md	own	456+1	1	72e6091214cc	6320ed9223c3	agent
-agents/gsd-planner.md	kept	457+26	d2f97688403e
-agents/gsd-planner.md	own	483+1	1	40a5a84b7ea4	d4eb40a187a0	resync
-agents/gsd-planner.md	kept	484+54	9ccbcf0d05db
-agents/gsd-planner.md	own	538+1	1	877bc5d25c2c	7bfef901037f	resync
-agents/gsd-planner.md	kept	539+34	62341a3ddee7
+agents/gsd-planner.md	kept	457+116	4c19dc0cd46d
 agents/gsd-planner.md	own	573+11	12	61a87f5a610f	098763bc6d1f	ported-name
 agents/gsd-planner.md	kept	584+19	e01eafd4f8dd
 agents/gsd-planner.md	own	603+1	1	f10214078d93	808351c79d1e	ported-name
 agents/gsd-planner.md	kept	604+17	dff344211636
 agents/gsd-planner.md	own	621+5	5	bc5d1d8a5992	b52533d6490b	ported-name
 agents/gsd-planner.md	kept	626+4	a3fac394c217
-agents/gsd-planner.md	own	630+4	2	101e0ad978d4	323cda66147a	resync
+agents/gsd-planner.md	own	630+4	2	101e0ad978d4	323cda66147a	ported-name
 agents/gsd-planner.md	kept	634+18	b7e579fb5f5c
 agents/gsd-planner.md	own	652+1	1	e3895f84869c	9944ad622b28	ported-name
 agents/gsd-planner.md	kept	653+14	63392a12c812
-agents/gsd-planner.md	own	667+4	2	2cf6b6291107	7f1eb9adfe54	resync
+agents/gsd-planner.md	own	667+4	2	2cf6b6291107	7f1eb9adfe54	ported-name
 agents/gsd-planner.md	kept	671+19	1c772ae66659
 agents/gsd-planner.md	own	690+1	1	45b9f6e21c91	ffb3f01b7f65	ported-name
 agents/gsd-planner.md	kept	691+9	6f81fa4a12e2
@@ -627,24 +619,22 @@ agents/gsd-planner.md	own	747+0	1	e3b0c44298fc	e3b0c44298fc	markdown
 agents/gsd-planner.md	kept	747+28	a1c21bfa588d
 agents/gsd-planner.md	own	775+1	1	13b2f9242400	e70a2aecb042	thread
 agents/gsd-planner.md	kept	776+30	1deab3d8d2e6
-agents/gsd-planner.md	own	806+42	20	165d7bd0b018	e6c5e95fcaae	resync
+agents/gsd-planner.md	own	806+42	20	165d7bd0b018	e6c5e95fcaae	ported-name
 agents/gsd-planner.md	kept	848+3	3868e46b9748
-agents/gsd-planner.md	own	851+1	1	21f24256ab24	184080ecde7e	agent
+agents/gsd-planner.md	own	851+1	9	21f24256ab24	8924311607f5	agent
 agents/gsd-planner.md	kept	852+2	5f046190424d
 agents/gsd-planner.md	own	854+8	8	caabfb997fbd	bfe052c68ffc	ported-name
 agents/gsd-planner.md	kept	862+2	5f046190424d
 agents/gsd-planner.md	own	864+9	5	4971f92777d0	b2cc9dc3c017	ported-name
 agents/gsd-planner.md	kept	873+3	45f0ad754e15
-agents/gsd-planner.md	own	876+23	12	444bb48d0d11	90a221ab3196	resync
+agents/gsd-planner.md	own	876+23	12	444bb48d0d11	90a221ab3196	answer
 agents/gsd-planner.md	kept	899+4	21ab516270e7
-agents/gsd-planner.md	own	903+4	2	47d03f446ea5	6121098f8ff4	resync
+agents/gsd-planner.md	own	903+4	2	47d03f446ea5	6121098f8ff4	ported-name
 agents/gsd-planner.md	kept	907+22	9899f8e3b530
 agents/gsd-planner.md	own	929+1	2	c51f9190bedc	505b28c5d2f2	review
 agents/gsd-planner.md	kept	930+7	81d56d197c2b
-agents/gsd-planner.md	own	937+13	0	322f794b3cf7	e3b0c44298fc	resync
-agents/gsd-planner.md	kept	950+33	c28df4e1159b
-agents/gsd-planner.md	own	983+5	0	50d43b5203d6	e3b0c44298fc	resync
-agents/gsd-planner.md	kept	988+16	fc0c78eb28b6
+agents/gsd-planner.md	own	937+13	0	322f794b3cf7	e3b0c44298fc	served
+agents/gsd-planner.md	kept	950+54	9ee284596648
 agents/gsd-planner.md	own	1004+2	2	360b2e89f8b1	142028f31893	served
 agents/gsd-planner.md	kept	1006+8	d552351d2d32
 agents/gsd-planner.md	own	1014+1	1	20dcb2676a84	16e4cba4ac28	agent
@@ -1703,6 +1693,37 @@ gsd-core/references/planner-verify-command-grounding.md	own	26+24	8	30f0cd006540
 gsd-core/references/planner-verify-command-grounding.md	kept	50+4	615826b0dd41
 gsd-core/references/planner-verify-command-grounding.md	own	54+2	2	8c5ecdcfa548	8b6e9d4605e6	resync
 gsd-core/references/planner-verify-command-grounding.md	kept	56+15	5240142c5b3b
+gsd-core/references/planner-verify-command-validation.md	kept	1+3	70ee5b2398ca
+gsd-core/references/planner-verify-command-validation.md	own	4+4	4	e77987f48917	d10b8ea81b7b	review
+gsd-core/references/planner-verify-command-validation.md	kept	8+10	3fb125765f7a
+gsd-core/references/planner-verify-command-validation.md	own	18+5	7	10fcb3351347	8733572447ba	prose
+gsd-core/references/planner-verify-command-validation.md	kept	23+3	3b5c92913fde
+gsd-core/references/planner-verify-command-validation.md	own	26+15	23	c0ea9fd7998c	2d197915e9f5	prose
+gsd-core/references/planner-verify-command-validation.md	kept	41+1	4da1ec6f4778
+gsd-core/references/planner-verify-command-validation.md	own	42+3	3	fa1034cb7981	c5a45dbc8a40	prose
+gsd-core/references/planner-verify-command-validation.md	kept	45+1	05fe657d7898
+gsd-core/references/planner-verify-command-validation.md	own	46+9	24	4aa4d19d7a30	893cd23002c3	prose
+gsd-core/references/planner-verify-command-validation.md	kept	55+5	6fc11d540e64
+gsd-core/references/planner-verify-command-validation.md	own	60+6	6	15c343d9d324	e57dd112612e	prose
+gsd-core/references/planner-verify-command-validation.md	kept	66+3	9983547c5fbc
+gsd-core/references/planner-verify-command-validation.md	own	69+6	5	0676aeaa44b6	fb600e11bc99	files
+gsd-core/references/planner-verify-command-validation.md	kept	75+1	1a2a5921beef
+gsd-core/references/planner-verify-command-validation.md	own	76+1	1	2277f5cfa193	6a60f12e113f	review
+gsd-core/references/planner-verify-command-validation.md	kept	77+7	f4150d4b0bd7
+gsd-core/references/planner-verify-command-validation.md	own	84+6	6	1ffccc31e95c	74c5f2c659c6	review
+gsd-core/references/planner-verify-command-validation.md	kept	90+6	26cb6936fbae
+gsd-core/references/planner-verify-command-validation.md	own	96+1	1	d533443d78b6	be5ac7b149b8	prose
+gsd-core/references/planner-verify-command-validation.md	kept	97+1	91cefdb9d145
+gsd-core/references/planner-verify-command-validation.md	own	98+1	2	a8560b15d641	accbe54b2bfb	prose
+gsd-core/references/planner-verify-command-validation.md	kept	99+14	e1edbad791c0
+gsd-core/references/planner-verify-command-validation.md	own	113+1	1	738e37aff6c3	9bccfb84e2e9	prose
+gsd-core/references/planner-verify-command-validation.md	kept	114+1	50969ad50e20
+gsd-core/references/planner-verify-command-validation.md	own	115+1	1	60a4c17f181c	a6e5624cd547	prose
+gsd-core/references/planner-verify-command-validation.md	kept	116+1	3b2812d8ed0b
+gsd-core/references/planner-verify-command-validation.md	own	117+1	1	c7a18ea847d9	bbe7c64d2d73	review
+gsd-core/references/planner-verify-command-validation.md	kept	118+3	32368a74b2fb
+gsd-core/references/planner-verify-command-validation.md	own	121+4	5	3d68b29b0f8c	620d88f8eb09	files
+gsd-core/references/planner-verify-command-validation.md	kept	125+4	8d4ae3fa6355
 gsd-core/references/planning-config.md	kept	1+2	07e6e89ba572
 gsd-core/references/planning-config.md	own	3+10	1	7adbc4767c06	6c0e151fcf16	resync
 gsd-core/references/planning-config.md	kept	13+3	4a13bac0acf7

@@ -43,7 +43,7 @@ prompt:ship	git	git push origin ${CURRENT_BRANCH} 2>&1 || echo "⚠ track_shippi
 
 # E network: the host HTTP service and a GitHub provider. 0 rows.
 
-# F toolchain: @javascript/* and @rust/* run the project's own toolchain. 38 rows.
+# F toolchain: @javascript/* and @rust/* run the project's own toolchain. 37 rows.
 agents/gsd-nyquist-auditor.compact.md	pytest	pytest {file} -v
 agents/gsd-nyquist-auditor.md	pytest	pytest {file} -v
 agents/gsd-phase-researcher.md	cargo	cargo search <pkg>
@@ -59,7 +59,6 @@ agents/gsd-phase-researcher.md	pip3	pip3 --version 2>/dev/null
 agents/gsd-phase-researcher.md	python3	python3 --version 2>/dev/null
 agents/gsd-phase-researcher.md	redis-cli	redis-cli ping 2>/dev/null
 agents/gsd-phase-researcher.md	ruby	ruby --version 2>/dev/null
-agents/gsd-planner.md	npm	npm --prefix <dir> run <script>
 agents/gsd-verifier.md	bash	bash "$probe"
 agents/gsd-verifier.md	bash	bash "$probe"
 agents/gsd-verifier.md	node	node $CLI_PATH --help 2>&1 | grep -q "$EXPECTED_SUBCOMMAND"

@@ -179,3 +179,87 @@ fn no_asset_writes_tdd_deviations() {
     }
     assert!(hits.is_empty(), "TDD deviations:\n{}", hits.join("\n"));
 }
+
+/// The body `agent` (its id, `gsd-planner`) installs with, as Claude Code reads it: the ported body, then SpecForge's
+/// own sections, each reference re-pointed at the command that serves it.
+fn installed(agent: &str) -> String {
+    let found = gsd_core::agents::roster::AGENTS
+        .iter()
+        .find(|a| a.id == agent)
+        .unwrap_or_else(|| panic!("{agent} is not an agent"));
+    gsd_core::agents::repointed(&format!(
+        "{}{}",
+        found.full,
+        gsd_core::agents::after_body(agent)
+    ))
+}
+
+/// The embedded references a re-pointed `text` names (`specforge gsd reference <path>`), each with its text.
+fn named_references(text: &str) -> Vec<(String, &'static str)> {
+    let mut named: Vec<(String, &'static str)> = Vec::new();
+    for (at, _) in text.match_indices("specforge gsd reference ") {
+        let path: String = text[at + "specforge gsd reference ".len()..]
+            .chars()
+            .take_while(|c| !c.is_whitespace() && *c != '`')
+            .collect();
+        if named.iter().all(|(p, _)| *p != path) {
+            let body = gsd_core::prompts::asset(&path)
+                .unwrap_or_else(|| panic!("names {path}, which is not embedded"));
+            named.push((path, body));
+        }
+    }
+    named
+}
+
+const VERIFY_VALIDATION: &str = "gsd-core/references/planner-verify-command-validation.md";
+
+/// v1.23 #7 (upstream #6484): the planner checks each automated verify command without running it, by the rules of
+/// `planner-verify-command-validation.md`, so the reference is embedded and the installed planner names it.
+#[test]
+fn the_planner_embeds_its_verify_command_validation_reference() {
+    assert!(
+        gsd_core::prompts::asset(VERIFY_VALIDATION).is_some(),
+        "{VERIFY_VALIDATION} is not embedded"
+    );
+    let planner = installed("gsd-planner");
+    assert!(
+        named_references(&planner)
+            .iter()
+            .any(|(path, _)| path == VERIFY_VALIDATION),
+        "the planner does not name {VERIFY_VALIDATION}"
+    );
+}
+
+/// v1.24 #63: the planner is shown the rules gsd-core's `verify.plan-structure` applies before it writes, under the
+/// codes `specforge check` reports them by: B1 is `gsd/E325`, B2 `gsd/W326` (ADR 0394 D15). A plan's `executor_runtime`
+/// is informational here (`[executor-runtime-informational]`), so neither the planner nor a reference it names says a
+/// value of it is refused.
+#[test]
+fn the_planner_reference_names_the_plan_structure_codes() {
+    let planner = installed("gsd-planner");
+    for code in [
+        "gsd/E303", "gsd/W304", "gsd/E314", "gsd/E320", "gsd/W324", "gsd/E322", "gsd/E325",
+        "gsd/W326", "gsd/E507",
+    ] {
+        assert!(planner.contains(code), "the planner does not name {code}");
+    }
+    let refused = |l: &str| {
+        let l = l.to_lowercase();
+        l.contains("executor_runtime")
+            && ["refus", "cannot", "must be", "reject", "not allowed"]
+                .iter()
+                .any(|w| l.contains(w))
+    };
+    let mut texts = vec![("agents/gsd-planner.md".to_string(), planner.as_str())];
+    let named = named_references(&planner);
+    texts.extend(named.iter().map(|(p, t)| (p.clone(), *t)));
+    for (path, text) in texts {
+        for (n, line) in text.lines().enumerate() {
+            assert!(
+                !refused(line),
+                "{path}:{}: says an executor_runtime value is refused: {line}",
+                n + 1
+            );
+        }
+    }
+}

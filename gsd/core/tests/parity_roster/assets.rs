@@ -138,13 +138,6 @@ pub const NOT_EMBEDDED: &[(&str, &str, Why)] = &[
             "the planner's rule for `workflow.human_verify_mode`; the setting is declared and the planner agent body carries the rule",
         ),
     ),
-    (
-        "references",
-        "planner-verify-command-validation.md",
-        Later(
-            "the planner's verify-command validation reference; the phase 22 re-port of gsd-planner embeds it (UPG-05)",
-        ),
-    ),
     ("references", "sketch-interactivity.md", Owned(OPS)),
     ("references", "sketch-theme-system.md", Owned(OPS)),
     ("references", "sketch-tooling.md", Owned(OPS)),

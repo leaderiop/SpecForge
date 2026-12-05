@@ -196,6 +196,8 @@ const UNBOUND: &[&str] = &[
     "$REVIEW_ID",
     "<review>",
     "$uat_path",
+    // the cargo package a task's command names: the twin is a JavaScript project, so it holds no `pkg:cargo/` fact
+    "pkg:cargo/$PACKAGE",
     // entity ids a prompt hands its agent, each read with `--format context`
     "{roadmap_path}",
     "{context_path}",

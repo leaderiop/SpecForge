@@ -109,6 +109,7 @@ pub static ASSETS: &[(&str, &str)] = &[
     asset!("gsd-core/references/planner-revision.md"),
     asset!("gsd-core/references/planner-source-audit.md"),
     asset!("gsd-core/references/planner-verify-command-grounding.md"),
+    asset!("gsd-core/references/planner-verify-command-validation.md"),
     asset!("gsd-core/references/planning-config.md"),
     asset!("gsd-core/references/prohibition-probe-fixtures/01-streak-reminder/expected.json"),
     asset!("gsd-core/references/prohibition-probe-fixtures/02-clean-utility/expected.json"),

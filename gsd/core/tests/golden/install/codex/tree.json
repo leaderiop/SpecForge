@@ -40,8 +40,8 @@
     "sha256": "773542f319f56c5205f776007e5f880d9c78acbb01a296028bde9b60f72f4ac2"
   },
   ".codex/agents/gsd-planner.toml": {
-    "bytes": 56789,
-    "sha256": "a16298802ce268b32cfc94197b369c44708f255cc49c90d388d4fdeb440e14af"
+    "bytes": 58463,
+    "sha256": "f3b851f76a83449f6cf9c848ad0bc31bda2526cc9344358f4a8dca889ef6bc32"
   },
   ".codex/agents/gsd-project-researcher.toml": {
     "bytes": 16656,

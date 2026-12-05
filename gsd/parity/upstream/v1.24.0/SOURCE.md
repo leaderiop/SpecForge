@@ -161,6 +161,7 @@ are the tests whose vectors `host/tests.rs` runs through the port.
 | `gsd-core/references/planner-revision.md` | `3f5b3d86ae4ca8eaf248dd1804313718ed0e38c14bad999926ded522d9b57279` |
 | `gsd-core/references/planner-source-audit.md` | `7de5bdb07232ce0b1a9f9217164e1635de30c09cc129f3fc1d10f44a9de7a704` |
 | `gsd-core/references/planner-verify-command-grounding.md` | `04c8dc15875942f6488618edd6f917d311a666b1dc7a5a2c973b536979c289d0` |
+| `gsd-core/references/planner-verify-command-validation.md` | `865fcb69e8309c5baf35dcb974f33a7a17d2fbbd52668597e7e18f28baafc26d` |
 | `gsd-core/references/prohibition-probe-fixtures/01-streak-reminder/expected.json` | `f10df472f2846cc62779f4cb686d7abfc76e5b66571e4d13d84f80aced83408a` |
 | `gsd-core/references/prohibition-probe-fixtures/02-clean-utility/expected.json` | `31e8a781eeffe02099947f62a0de445af72b07a2cf444bcfa882a8d234f10018` |
 | `gsd-core/references/prohibition-probe-fixtures/03-multi-prohibition/expected.json` | `70a532a7cc1b6ae8b71ac16c959bcaba49261b2df550b7bc92dca669c2759459` |
