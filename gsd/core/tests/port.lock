@@ -2370,7 +2370,7 @@ gsd-core/workflows/analyze-dependencies.md	kept	97+3	c95d594b0139
 gsd-core/workflows/audit-milestone.md	kept	1+3	941df86109c2
 gsd-core/workflows/audit-milestone.md	own	4+1	1	8ee24b184304	5eddf2494c7b	prose
 gsd-core/workflows/audit-milestone.md	kept	5+16	dcfd9d80e8d1
-gsd-core/workflows/audit-milestone.md	own	21+12	9	2d4b821ac1de	c5c73a6f7531	resync
+gsd-core/workflows/audit-milestone.md	own	21+12	9	2d4b821ac1de	c5c73a6f7531	ported-name
 gsd-core/workflows/audit-milestone.md	kept	33+3	052fe63be0bc
 gsd-core/workflows/audit-milestone.md	own	36+1	1	ebaba0c6bc27	0e67fffdc23e	ported-name
 gsd-core/workflows/audit-milestone.md	kept	37+6	4d878207a6e6
@@ -2390,7 +2390,7 @@ gsd-core/workflows/audit-milestone.md	own	109+0	26	e3b0c44298fc	ab170ab2e05b	pro
 gsd-core/workflows/audit-milestone.md	kept	109+10	3ae814a6bfb3
 gsd-core/workflows/audit-milestone.md	own	119+10	13	c19fa27a46f3	c6af881833df	prose
 gsd-core/workflows/audit-milestone.md	kept	129+5	8af4984a3cc4
-gsd-core/workflows/audit-milestone.md	own	134+9	1	b918098a108c	d52716815dff	resync
+gsd-core/workflows/audit-milestone.md	own	134+9	1	b918098a108c	d52716815dff	ported-name
 gsd-core/workflows/audit-milestone.md	kept	143+6	8bcd2768ada9
 gsd-core/workflows/audit-milestone.md	own	149+8	8	3e145b0439c5	5874acde756b	prose
 gsd-core/workflows/audit-milestone.md	kept	157+3	e47d644bd281
@@ -2402,28 +2402,32 @@ gsd-core/workflows/audit-milestone.md	own	176+3	8	44e44ef81971	9b46c011c93b	pros
 gsd-core/workflows/audit-milestone.md	kept	179+3	c090d3cb1ee7
 gsd-core/workflows/audit-milestone.md	own	182+8	4	7aff84f16636	505d64f7400a	prose
 gsd-core/workflows/audit-milestone.md	kept	190+3	6e8e6700c008
-gsd-core/workflows/audit-milestone.md	own	193+39	15	3c9189385b89	2c0ab818cb7c	resync
+gsd-core/workflows/audit-milestone.md	own	193+39	15	3c9189385b89	2c0ab818cb7c	ported-name
 gsd-core/workflows/audit-milestone.md	kept	232+22	5ca8ec069dc6
-gsd-core/workflows/audit-milestone.md	own	254+1	1	615da3c97ff9	ed8c63fc4d72	resync
+gsd-core/workflows/audit-milestone.md	own	254+1	1	615da3c97ff9	ed8c63fc4d72	prose
 gsd-core/workflows/audit-milestone.md	kept	255+22	02a2c08b2774
-gsd-core/workflows/audit-milestone.md	own	277+1	4	615da3c97ff9	7805c5aabf10	resync
+gsd-core/workflows/audit-milestone.md	own	277+1	4	615da3c97ff9	7805c5aabf10	prose
 gsd-core/workflows/audit-milestone.md	kept	278+47	75d0bf7356b2
 gsd-core/workflows/audit-milestone.md	own	325+1	1	1aae3b756175	aca3122037e1	workflow
 gsd-core/workflows/audit-milestone.md	kept	326+5	0e59a0360ffa
-gsd-core/workflows/audit-milestone.md	own	331+1	1	68444c4ec3b4	cdd4cc9f7b64	resync
+gsd-core/workflows/audit-milestone.md	own	331+1	1	68444c4ec3b4	cdd4cc9f7b64	prose
 gsd-core/workflows/audit-milestone.md	kept	332+11	aba4f400371d
-gsd-core/workflows/audit-milestone.md	own	343+1	1	615da3c97ff9	ed8c63fc4d72	resync
+gsd-core/workflows/audit-milestone.md	own	343+1	1	615da3c97ff9	ed8c63fc4d72	prose
 gsd-core/workflows/audit-milestone.md	kept	344+39	f1ab8eb685d3
 gsd-core/workflows/audit-milestone.md	own	383+5	5	bbb029605a62	5d6871072e45	prose
 gsd-core/workflows/audit-milestone.md	kept	388+1	ae56822c6b01
 gsd-core/workflows/audit-milestone.md	own	389+5	5	3cd01375c104	7aca0987a67e	prose
 gsd-core/workflows/audit-milestone.md	kept	394+3	f4b843e04eba
 gsd-core/workflows/audit-uat.md	kept	1+12	7bdd6d21255e
-gsd-core/workflows/audit-uat.md	own	13+2	2	f00801985261	8354c226236c	ported-name
+gsd-core/workflows/audit-uat.md	own	13+2	6	f00801985261	917c160ab475	ported-name
 gsd-core/workflows/audit-uat.md	kept	15+4	c53d3482a19c
-gsd-core/workflows/audit-uat.md	own	19+11	1	c382db90ca5f	7f7746079ccd	resync
-gsd-core/workflows/audit-uat.md	kept	30+3	229382e308b5
-gsd-core/workflows/audit-uat.md	own	33+2	1	924b788dd95f	4696ff3f47d9	resync
+gsd-core/workflows/audit-uat.md	own	19+1	1	d4650014c539	1ede5cad71be	prose
+gsd-core/workflows/audit-uat.md	kept	20+3	75caeb03590a
+gsd-core/workflows/audit-uat.md	own	23+2	2	1953c465f84f	40cfffb54f62	prose
+gsd-core/workflows/audit-uat.md	kept	25+4	d06afe8ced23
+gsd-core/workflows/audit-uat.md	own	29+1	1	a91170a13f09	ffce95ffb5f6	prose
+gsd-core/workflows/audit-uat.md	kept	30+4	3941237faa32
+gsd-core/workflows/audit-uat.md	own	34+1	1	22b585c13c0c	5a5918480a2a	served
 gsd-core/workflows/audit-uat.md	kept	35+28	d2a812f67416
 gsd-core/workflows/audit-uat.md	own	63+0	1	e3b0c44298fc	e3b0c44298fc	markdown
 gsd-core/workflows/audit-uat.md	kept	63+54	027531de093b
@@ -6238,7 +6242,7 @@ gsd-core/workflows/validate-phase.md	kept	195+4	5ba473f640ba
 gsd-core/workflows/verify-work.md	kept	1+8	7a474580d009
 gsd-core/workflows/verify-work.md	own	9+1	1	4c712f8249f0	0476151d60be	prose
 gsd-core/workflows/verify-work.md	kept	10+32	16cb499fc020
-gsd-core/workflows/verify-work.md	own	42+15	13	62a2c44efc59	ac15730275f0	resync
+gsd-core/workflows/verify-work.md	own	42+15	13	62a2c44efc59	ac15730275f0	ported-name
 gsd-core/workflows/verify-work.md	kept	57+7	d31c7c934987
 gsd-core/workflows/verify-work.md	own	64+1	1	982b4b840871	05c0330f3d18	ported-name
 gsd-core/workflows/verify-work.md	kept	65+10	1d9699f9db3a
@@ -6250,7 +6254,7 @@ gsd-core/workflows/verify-work.md	own	98+2	2	31f07f31949c	d59936307522	ported-na
 gsd-core/workflows/verify-work.md	kept	100+4	2827c36f7baa
 gsd-core/workflows/verify-work.md	own	104+1	1	639c6090bfe2	ab43a664c751	ported-name
 gsd-core/workflows/verify-work.md	kept	105+19	4306c8673b42
-gsd-core/workflows/verify-work.md	own	124+5	7	d27f005fbf20	9433024c2f23	resync
+gsd-core/workflows/verify-work.md	own	124+5	7	d27f005fbf20	9433024c2f23	ported-name
 gsd-core/workflows/verify-work.md	kept	129+2	3b8a96b522e7
 gsd-core/workflows/verify-work.md	own	131+1	1	8ceef40489f0	8ad8dad6e0bf	relic
 gsd-core/workflows/verify-work.md	kept	132+16	e857eb1bc6dd
@@ -6264,7 +6268,7 @@ gsd-core/workflows/verify-work.md	own	229+1	1	7721d5c0b84b	844de3d18ec8	ported-n
 gsd-core/workflows/verify-work.md	kept	230+6	ef75cf9a18a9
 gsd-core/workflows/verify-work.md	own	236+1	1	2c252634b3f2	67372f65fda1	relic
 gsd-core/workflows/verify-work.md	kept	237+71	4207ba72516a
-gsd-core/workflows/verify-work.md	own	308+66	5	86842e1ed3d1	461a7edfd4b2	resync
+gsd-core/workflows/verify-work.md	own	308+66	5	86842e1ed3d1	461a7edfd4b2	prose
 gsd-core/workflows/verify-work.md	kept	374+7	7dc6f6bd1d36
 gsd-core/workflows/verify-work.md	own	381+1	1	2bdaf2ba532b	bca4cd4218b6	prose
 gsd-core/workflows/verify-work.md	kept	382+2	5f046190424d
@@ -6296,13 +6300,15 @@ gsd-core/workflows/verify-work.md	own	543+6	13	819860422885	193dddc93fc1	ported-
 gsd-core/workflows/verify-work.md	kept	549+4	e174f3432d93
 gsd-core/workflows/verify-work.md	own	553+4	4	1be593657b56	fc36ee9b2619	prose
 gsd-core/workflows/verify-work.md	kept	557+6	8edc848a277b
-gsd-core/workflows/verify-work.md	own	563+15	11	c32f422393ab	5483854fe943	resync
+gsd-core/workflows/verify-work.md	own	563+15	11	c32f422393ab	5483854fe943	prose
 gsd-core/workflows/verify-work.md	kept	578+1	ad332335cfaa
-gsd-core/workflows/verify-work.md	own	579+6	4	03ec59faa406	65f4dd350955	resync
+gsd-core/workflows/verify-work.md	own	579+6	4	03ec59faa406	65f4dd350955	ported-name
 gsd-core/workflows/verify-work.md	kept	585+14	bfa04ced2ac4
 gsd-core/workflows/verify-work.md	own	599+1	1	82f2caae4e2b	f8273c107857	prose
 gsd-core/workflows/verify-work.md	kept	600+9	910bc31f7ca6
-gsd-core/workflows/verify-work.md	own	609+11	9	b0b3df0f88b6	1abca381ee74	resync
+gsd-core/workflows/verify-work.md	own	609+2	2	c9d86a464859	5f1a6afc7522	ported-name
+gsd-core/workflows/verify-work.md	kept	611+4	fb01a732c3e5
+gsd-core/workflows/verify-work.md	own	615+5	5	37c065e57587	d5299afef377	answer
 gsd-core/workflows/verify-work.md	kept	620+5	99abf6b09431
 gsd-core/workflows/verify-work.md	own	625+1	1	f96a4a1a7056	8f7f9a48637e	workflow
 gsd-core/workflows/verify-work.md	kept	626+2	5f046190424d
@@ -6326,7 +6332,7 @@ gsd-core/workflows/verify-work.md	own	672+1	1	135e0213c9b1	25f2aa9466c0	served
 gsd-core/workflows/verify-work.md	kept	673+13	7428aed12b3e
 gsd-core/workflows/verify-work.md	own	686+3	3	44fc4653bb2c	4f97db7b08d1	relic
 gsd-core/workflows/verify-work.md	kept	689+2	5f046190424d
-gsd-core/workflows/verify-work.md	own	691+11	1	d6584f3b2374	e3b0c44298fc	resync
+gsd-core/workflows/verify-work.md	own	691+11	1	d6584f3b2374	e3b0c44298fc	ported-name
 gsd-core/workflows/verify-work.md	kept	702+7	40efdbfee007
 gsd-core/workflows/verify-work.md	own	709+4	4	7d820ebd8479	ff3106318d5f	ported-name
 gsd-core/workflows/verify-work.md	kept	713+7	8daf22c74bd6
@@ -6378,9 +6384,7 @@ gsd-core/workflows/verify-work/detail/elaboration.md	kept	113+12	0af6b8a73fe6
 gsd-core/workflows/verify-work/detail/elaboration.md	own	125+10	3	b9b723191c5a	5c95d5e098b4	ported-name
 gsd-core/workflows/verify-work/detail/elaboration.md	kept	135+38	7ed5c8a7a14e
 gsd-core/workflows/verify-work/detail/elaboration.md	own	173+1	1	033b09c1864b	a7e34f9f103b	prose
-gsd-core/workflows/verify-work/detail/elaboration.md	kept	174+20	c75811d33fcf
-gsd-core/workflows/verify-work/detail/elaboration.md	own	194+1	1	e6d57e2dc7e5	4b3797d59a35	resync
-gsd-core/workflows/verify-work/detail/elaboration.md	kept	195+18	852683aed578
+gsd-core/workflows/verify-work/detail/elaboration.md	kept	174+39	f48d9c0340a0
 gsd-core/workflows/verify-work/detail/elaboration.md	own	213+1	1	c927a7d3d1d8	8bdbc1924c9d	prose
 gsd-core/workflows/verify-work/detail/elaboration.md	kept	214+10	6396064cc232
 gsd-core/workflows/verify-work/detail/elaboration.md	own	224+1	1	4737bdcbab51	7645c83c2dcb	prose
@@ -6392,7 +6396,7 @@ gsd-core/workflows/verify-work/steps/automated-ui-verification.md	kept	11+23	b25
 gsd-core/workflows/verify-work/steps/automated-ui-verification.md	own	34+2	2	364f81be10aa	963914a7cc8a	ported-name
 gsd-core/workflows/verify-work/steps/automated-ui-verification.md	kept	36+26	16ea279434a1
 gsd-core/workflows/verify-work/steps/mvp-uat-framing.md	kept	1+10	fb688e135dc7
-gsd-core/workflows/verify-work/steps/mvp-uat-framing.md	own	11+9	5	bdc30201b8a6	e0af7c98008f	resync
+gsd-core/workflows/verify-work/steps/mvp-uat-framing.md	own	11+9	5	bdc30201b8a6	e0af7c98008f	ported-name
 gsd-core/workflows/verify-work/steps/mvp-uat-framing.md	kept	20+7	45b8c4063396
 gsd-core/workflows/verify-work/steps/mvp-uat-framing.md	own	27+1	1	aafad9e57962	543db218f4e6	jq
 gsd-core/workflows/verify-work/steps/mvp-uat-framing.md	kept	28+1	e3b0c44298fc

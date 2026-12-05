@@ -13,15 +13,30 @@ Run the CLI audit:
 ```bash
 # the commands below are specforge commands: there is no launcher to define
 AUDIT=$(specforge query "$MILESTONE" --depth 3 --kinds uat_test,human_item --format json)
+# #6294: what the audit read, upstream's `summary.files_scanned`: each phase's UAT sessions and verifications
+UAT_SESSIONS=$(specforge query "$MILESTONE" --depth 3 --kinds uat_session --pick '.nodes[kind=uat_session].id' --count) || exit 1
+VERIFICATIONS=$(specforge query "$MILESTONE" --depth 3 --kinds verification --pick '.nodes[kind=verification].id' --count) || exit 1
+FILES_SCANNED=$((UAT_SESSIONS + VERIFICATIONS))
 ```
 
 Parse JSON for `results` array and `summary` object.
 
-If `summary.total_items` is 0 AND `summary.parse_gap_files` is 0:
+If `FILES_SCANNED` is 0, the audit read no UAT session or verification at all, so there is nothing to call clear — an empty scan is not an all-clear:
+```
+## Nothing Scanned
+
+The audit reached no UAT session or verification, so it cannot report the project clear.
+Check that the phases you expect hold their `uat_session` / `verification` entities
+(active phases or archived milestone phases).
+```
+Stop here.
+
+If `summary.total_items` is 0 AND `summary.parse_gap_files` is 0 (and `FILES_SCANNED` is positive):
 ```
 ## All Clear
 
-No outstanding UAT or verification items found across all phases.
+No outstanding UAT or verification items found across all phases
+({FILES_SCANNED} files scanned).
 All tests are passing, resolved, or diagnosed with fix plans.
 ```
 Stop here.

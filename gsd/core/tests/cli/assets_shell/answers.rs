@@ -731,3 +731,45 @@ fn the_debt_step_reads_the_verification_debt_answer() {
     assert_eq!(out, "[]", "{err}");
     assert!(err.contains("could not be read"), "{err}");
 }
+
+/// v1.22 #6294: an audit that read no UAT session and no verification is not an all-clear. `/gsd-audit-uat` counts
+/// what it read, the milestone's `uat_session` and `verification` entities (upstream's `summary.files_scanned`, the
+/// UAT and VERIFICATION files): with none it says "Nothing Scanned" and stops; a clean audit names the count.
+#[test]
+fn audit_uat_says_nothing_scanned_for_an_empty_audit() {
+    let sh = shell();
+    let path = "gsd-core/workflows/audit-uat.md";
+    let count = |p: &Project| {
+        let (out, err) = run(
+            &sh,
+            p,
+            path,
+            "MILESTONE=v1.0",
+            &["UAT_SESSIONS=$(", "VERIFICATIONS=$(", "FILES_SCANNED=$(("],
+            "echo \"[$FILES_SCANNED]\"",
+        );
+        assert!(err.is_empty(), "{err}");
+        out
+    };
+    // the roadmap twin holds phases and no UAT session or verification; taskboard's phase 01 holds one of each
+    assert_eq!(count(&crate::harness::project("roadmap")), "[0]\n");
+    assert_eq!(count(&taskboard()), "[2]\n");
+    let text = asset(path);
+    let empty = text
+        .find("If `FILES_SCANNED` is 0")
+        .expect("the empty-audit branch");
+    let clear = text.find("## All Clear").expect("the all-clear branch");
+    assert!(
+        empty < clear,
+        "the all-clear is reached before the empty audit is ruled out"
+    );
+    let branch = &text[empty..clear];
+    assert!(
+        branch.contains("## Nothing Scanned") && branch.contains("Stop here."),
+        "{branch}"
+    );
+    assert!(
+        text.contains("({FILES_SCANNED} files scanned)"),
+        "a clean audit does not name the count"
+    );
+}

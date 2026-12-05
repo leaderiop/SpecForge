@@ -21,15 +21,30 @@
     "```bash",
     "# the commands below are specforge commands: there is no launcher to define",
     "AUDIT=$(specforge query \"$MILESTONE\" --depth 3 --kinds uat_test,human_item --format json)",
+    "# #6294: what the audit read, upstream's `summary.files_scanned`: each phase's UAT sessions and verifications",
+    "UAT_SESSIONS=$(specforge query \"$MILESTONE\" --depth 3 --kinds uat_session --pick '.nodes[kind=uat_session].id' --count) || exit 1",
+    "VERIFICATIONS=$(specforge query \"$MILESTONE\" --depth 3 --kinds verification --pick '.nodes[kind=verification].id' --count) || exit 1",
+    "FILES_SCANNED=$((UAT_SESSIONS + VERIFICATIONS))",
     "```",
     "",
     "Parse JSON for `results` array and `summary` object.",
     "",
-    "If `summary.total_items` is 0 AND `summary.parse_gap_files` is 0:",
+    "If `FILES_SCANNED` is 0, the audit read no UAT session or verification at all, so there is nothing to call clear — an empty scan is not an all-clear:",
+    "```",
+    "## Nothing Scanned",
+    "",
+    "The audit reached no UAT session or verification, so it cannot report the project clear.",
+    "Check that the phases you expect hold their `uat_session` / `verification` entities",
+    "(active phases or archived milestone phases).",
+    "```",
+    "Stop here.",
+    "",
+    "If `summary.total_items` is 0 AND `summary.parse_gap_files` is 0 (and `FILES_SCANNED` is positive):",
     "```",
     "## All Clear",
     "",
-    "No outstanding UAT or verification items found across all phases.",
+    "No outstanding UAT or verification items found across all phases",
+    "({FILES_SCANNED} files scanned).",
     "All tests are passing, resolved, or diagnosed with fix plans.",
     "```",
     "Stop here.",
@@ -44,24 +59,9 @@
     "- `pending` — tests never run",
     "- `human_uat` — human verification items",
     "- `skipped_unresolved` — skipped without clear blocking reason",
-    "",
-    "**Needs Prerequisites:**",
-    "- `server_blocked` — needs external server running",
-    "- `device_needed` — needs physical device (not simulator)",
-    "- `build_needed` — needs release/preview build",
-    "- `third_party` — needs external service configuration",
-    "",
-    "For each item in \"Testable Now\", use Grep/Read to check if the underlying feature still exists in the codebase:",
-    "- If the test references a component/function that no longer exists → mark as `stale`",
-    "- If the test references code that has been significantly rewritten → mark as `needs_update`",
-    "- Otherwise → mark as `active`",
-    "</step>",
-    "",
-    "<step name=\"present\">",
-    "",
-    "If `summary.parse_gap_files` is greater than 0, render this section FIRST (before the `## UAT Audit Report` below, or standalone if `total_items` is also 0). Filter `results` for entries with `parse_gap: true`:"
+    ""
   ],
-  "bytes": 15002,
+  "bytes": 15900,
   "end": [
     "",
     "In a phase's label, `{N}` is the phase's number, the last segment of its `id` (`v1.0/03` gives `03`).",
@@ -186,7 +186,7 @@
     "<name> <value>`.",
     ""
   ],
-  "lines": 352,
+  "lines": 367,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
@@ -195,7 +195,7 @@
       "upstream": "gsd-core",
       "version": "v1.24.0"
     },
-    "digest": "sha256:dc7d0bcb155e32727736a449180d745a493ee22b3de2d57de1662c2f8bdb8470",
+    "digest": "sha256:47839c29bb5aef7e6079c8e67f4c94e5422266834305afd283e12a821517a976",
     "prompt": "@gsd/core@VERSION:audit_uat",
     "steps": [
       {
@@ -207,5 +207,5 @@
       }
     ]
   },
-  "sha256": "dc7d0bcb155e32727736a449180d745a493ee22b3de2d57de1662c2f8bdb8470"
+  "sha256": "47839c29bb5aef7e6079c8e67f4c94e5422266834305afd283e12a821517a976"
 }
