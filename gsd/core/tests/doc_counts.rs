@@ -292,8 +292,8 @@ fn adr_0395() -> String {
 /// the backlog's change rows, its port-span rows waiting as `resync` and the `resync` rows of `tests/port.lock` they
 /// map onto, the spans whose text still holds, its adoption rows, each re-recorded recording's calls and digest, the
 /// oracle's words, the suites `PENDING_RESYNC` holds and the ignored tests that wait for their re-port, the manifests
-/// that name the tracked release, the opt-level the test profile gives dependencies, and the stdin deadline of
-/// `specforge hook`.
+/// that name the tracked release, and the opt-level the test profile gives dependencies. The stdin deadline of
+/// `specforge hook` both docs give is held beside its constant (`crates/surfaces/cli/src/hosts_tests/hook.rs`).
 #[test]
 fn the_backlog_and_the_adr_count_the_move() {
     use sha2::{Digest, Sha256};
@@ -392,16 +392,6 @@ fn the_backlog_and_the_adr_count_the_move() {
             &mut ignores,
         );
     }
-    let hook = read("../../crates/surfaces/cli/src/hook.rs");
-    let deadline = hook
-        .lines()
-        .find_map(|l| {
-            l.split_once("const STDIN_DEADLINE: Duration = Duration::from_secs(")?
-                .1
-                .split(')')
-                .next()
-        })
-        .expect("STDIN_DEADLINE in seconds");
     // the extensions whose manifest names the tracked release, and the opt-level the test profile gives dependencies
     let version = gsd_kit::tracked_version!();
     let tracking = ["core", "import", "security"]
@@ -426,7 +416,6 @@ fn the_backlog_and_the_adr_count_the_move() {
                 ),
                 format!("\"holds\" ({holds}) is a kept span"),
                 format!("{adoption} in all"),
-                format!("answers its failure policy after {deadline} s"),
             ]
             .into_iter()
             .chain(recorded)
@@ -449,7 +438,6 @@ fn the_backlog_and_the_adr_count_the_move() {
                 ),
                 format!("the {} suites still in `PENDING_RESYNC`", word(pending)),
                 format!("with the {} `{IGNORE}]`s that wait for them", word(ignores)),
-                format!("waits {deadline} s, upstream's stdin timer"),
                 format!("All {} guard suites replay", word(calls.len())),
                 format!("The {} extensions track gsd-core", word(tracking)),
                 format!("the {} `tracks = \"gsd-core@{version}\"`", word(tracking)),

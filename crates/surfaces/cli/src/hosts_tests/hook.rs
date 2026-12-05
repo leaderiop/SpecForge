@@ -310,3 +310,42 @@ fn the_spec_guard_compiles_before_it_judges() {
     );
     assert!(reply.to_string().contains("written by a human"), "{reply}");
 }
+
+/// The gsd docs that say how long `specforge hook` waits for its host to close stdin say `STDIN_DEADLINE`: the
+/// tracked release's backlog (the release `@gsd/core`'s manifest tracks) and ADR 0395 D5, read when the test runs.
+#[specforge_test(requirement = "FEATURE-013")]
+fn the_gsd_docs_state_the_stdin_deadline() {
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../..");
+    let read = |path: &str| {
+        let path = format!("{root}/{path}");
+        let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{path}: {e}"));
+        text.split_whitespace().collect::<Vec<_>>().join(" ")
+    };
+    let manifest = read("gsd/core/Cargo.toml");
+    let version = manifest
+        .split_once("tracks = \"gsd-core@")
+        .and_then(|(_, rest)| rest.split('"').next())
+        .expect("the release @gsd/core tracks");
+    let adr = std::fs::read_dir(format!("{root}/docs/adr"))
+        .expect("docs/adr")
+        .filter_map(Result::ok)
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .find(|n| n.starts_with("0395-"))
+        .expect("ADR 0395");
+    let secs = crate::hook::STDIN_DEADLINE.as_secs();
+    for (doc, stated) in [
+        (
+            format!("gsd/parity/backlog/v{version}.md"),
+            format!("answers its failure policy after {secs} s"),
+        ),
+        (
+            format!("docs/adr/{adr}"),
+            format!("waits {secs} s, upstream's stdin timer"),
+        ),
+    ] {
+        assert!(
+            read(&doc).contains(&stated),
+            "{doc} does not state \"{stated}\""
+        );
+    }
+}
