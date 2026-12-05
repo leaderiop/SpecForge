@@ -111,7 +111,7 @@ why not. The backlog before it holds the changes of its tag and what became of e
 ## Verified and not verified
 
 Verified by tests in the gate: the roster counts above, the install goldens for Claude Code, Codex and Cursor, the
-taskboard goldens (19), the hook cases recorded from the upstream hook files, and the version marker (the install and render goldens hold `VERSION`; the handshake carries the crate's version, `1.1.0`). The taskboard goldens and the security vault goldens (17) are 1.24.0's, recorded in phase 22 by `record.sh` and `record-security.sh` (G8, G9), as are the ledger's four gsd-tools goldens (`record-ledger.sh`, G10), which `core/tests/cli/parity_ledger.rs` compares with the twin field by field. The secret-read guard's three hook-case recordings are 1.24.0's (G3, `backlog/v1.24.0.md`, "Re-recorded on 1.24.0"), and its three suites replay and account with no entry in `PENDING_RESYNC`; the three injection recordings are 1.24.0's too (G11, "Re-recorded in phase 22"): upstream answers each recorded call as 1.18.0 did, and they replay and account against the 1.24.0 suites (`upstream/v1.24.0/SOURCE.md`, r44 T2).
+taskboard goldens (19), the hook cases recorded from the upstream hook files, and the version marker (the install and render goldens hold `VERSION`; the handshake carries the crate's version, `1.1.0`). The taskboard goldens and the security vault goldens (17) are 1.24.0's, recorded in phase 22 by `record.sh` and `record-security.sh` (G8, G9), as are the ledger's four gsd-tools goldens (`record-ledger.sh`, G10), which `core/tests/cli/parity_ledger.rs` compares with the twin field by field. Every field of each taskboard and vault JSON golden is likewise compared with the twin's answer or named in its test with the reason the twin does not carry it (`init execute-phase` and `init plan-phase` in `security/tests/cli/parity_vault_init.rs`, over the settings `specforge gsd import` prints for the vault's `config.json`). The secret-read guard's three hook-case recordings are 1.24.0's (G3, `backlog/v1.24.0.md`, "Re-recorded on 1.24.0"), and its three suites replay and account with no entry in `PENDING_RESYNC`; the three injection recordings are 1.24.0's too (G11, "Re-recorded in phase 22"): upstream answers each recorded call as 1.18.0 did, and they replay and account against the 1.24.0 suites (`upstream/v1.24.0/SOURCE.md`, r44 T2).
 
 Not verified:
 
@@ -232,6 +232,9 @@ Not verified:
   no package version.
 - A threshold's bounds are whole numbers (D-K20a-9): a warning between 0 and 1 and a critical between 99 and 100 are
   refused (`hooks.context_critical_threshold` refuses `99.5`), which GSD accepts.
+- `[verdict-sentences]` A gate verdict of gsd-tools carries an English sentence (`check predicate`'s `message`); the
+  twin says the verdict as a diagnostic or its gate's own message, so the sentence is not compared where the facts it
+  holds are (`security/tests/cli/parity_scenario.rs`).
 - `[uat-acknowledged-marker]` `audit-uat`'s `acknowledged_files` counts the UAT files gsd-tools skipped for their
   `audit_acknowledged` frontmatter marker; a twin UAT session has no such marker, so an open gap stays reported until a
   gap-closure plan resolves it (`core/tests/cli/parity_verify.rs`).

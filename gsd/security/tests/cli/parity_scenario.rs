@@ -7,6 +7,7 @@ use std::process::Command;
 
 use serde_json::{Value, json};
 
+use super::accounted::accounted;
 use super::harness::{
     Project, is_judged, judged, planning_truths_and_summaries, taskboard, unjudged, vault,
 };
@@ -36,6 +37,52 @@ fn gsd(p: &Project, args: &[&str]) -> Value {
     json_of(&p.run(&all))
 }
 
+const POINT: &str = "the loop point the call names; `security_hooks` takes it as its argument, and echoing it back is \
+                     the loop host's contract (ACCEPTANCE.md, CLI modules: `loop-*` is not applicable, \
+                     `parity_roster/modules.rs`)";
+const RENDERED: &str = "the hooks as Markdown for gsd-tools' loop host to paste into a workflow; core's prompts read \
+                        `activeHooks` as JSON (`SHIP_PRE_HOOKS_JSON`), and the loop host is not applicable \
+                        (ACCEPTANCE.md, CLI modules: `loop-*`, `parity_roster/modules.rs`)";
+
+/// Where each other capability of a `render-hooks` golden lands (`gsd/README.md`, "GSD capabilities, one by one"):
+/// `@gsd/security` answers only the security capability's hooks, and core asks every loaded capability extension the
+/// same question (ADR gsd/0002).
+const OTHER_CAPABILITIES: [(&str, &str); 6] = [
+    ("ai-integration", "`@gsd/ai`"),
+    ("ui", "`@gsd/ui`"),
+    ("drift", "`@gsd/codebase`"),
+    (
+        "pattern-mapper",
+        "`@gsd/core` settings and rules, not a hook",
+    ),
+    (
+        "assumption-delta",
+        "`@gsd/core` settings and rules, not a hook",
+    ),
+    ("schema-gate", "`@gsd/core` settings and rules, not a hook"),
+];
+
+/// Every field of a `render-hooks` golden is compared or named: `activeHooks` by its security entries, each other
+/// entry being the hook of a capability that lands elsewhere ([`OTHER_CAPABILITIES`]).
+fn render_hooks_accounted(name: &str, golden: &Value) {
+    accounted(
+        name,
+        golden,
+        &["activeHooks"],
+        &[("point", POINT), ("rendered", RENDERED)],
+    );
+    for hook in golden["activeHooks"].as_array().expect("activeHooks") {
+        let cap = hook["capId"].as_str().expect("a capId");
+        assert!(
+            cap == "security"
+                || OTHER_CAPABILITIES
+                    .iter()
+                    .any(|(other, lands)| *other == cap && !lands.is_empty()),
+            "{name}: the hook of {cap}, which lands nowhere named"
+        );
+    }
+}
+
 /// The entries of a golden's `activeHooks` that are the security capability's.
 fn security_entries(golden: &Value) -> Value {
     Value::Array(
@@ -57,6 +104,7 @@ fn the_hooks_are_the_security_entries_of_render_hooks() {
         ("verify:post", "render-hooks-verify-post"),
         ("ship:pre", "render-hooks-ship-pre"),
     ] {
+        render_hooks_accounted(name, &golden(name));
         let mut theirs = security_entries(&golden(name));
         assert_eq!(theirs.as_array().map(Vec::len), Some(1), "{name}");
         // [fragment-repointed]: the plan's threat model is entities here, not a `<threat_model>` block
@@ -89,6 +137,7 @@ fn with_enforcement_off_no_security_hook_is_active() {
         ("verify:post", "render-hooks-verify-post-off"),
         ("ship:pre", "render-hooks-ship-pre-off"),
     ] {
+        render_hooks_accounted(name, &golden(name));
         assert_eq!(security_entries(&golden(name)), json!([]), "{name}");
         assert_eq!(
             gsd(&p, &["security-hooks", point])["activeHooks"],
@@ -187,21 +236,60 @@ fn the_threat_ids_are_the_init_fields() {
 #[test]
 fn the_ship_gate_blocks_as_check_predicate_did() {
     let p = project();
+    // The predicate the gate evaluates is the ship:pre hook's: its kind and the value it expects.
+    let predicate =
+        gsd(&p, &["security-hooks", "ship:pre"])["activeHooks"][0]["check"]["predicate"].clone();
+    let message = "the sentence gsd-tools' predicate engine prints; the twin's gate says its verdict in its own \
+                   message, and the facts the sentence holds (the field, the artifact, the value found and the one \
+                   expected) are compared (ACCEPTANCE.md `[verdict-sentences]`)";
     // phase 1: an audit with one blocking threat open; upstream read `threats_open: 1` from its frontmatter
     let theirs = golden("check-predicate-1");
+    accounted(
+        "check-predicate-1",
+        &theirs,
+        &["block", "details"],
+        &[("message", message)],
+    );
+    accounted(
+        "check-predicate-1 details",
+        &theirs["details"],
+        &["kind", "match", "actual", "expected"],
+        &[],
+    );
     let ours = gsd(&p, &["security-gate", "01"]);
     assert_eq!(ours["block"], theirs["block"]);
+    assert_eq!(theirs["details"]["kind"], predicate["kind"]);
+    assert_eq!(theirs["details"]["expected"], predicate["equals"]);
     assert_eq!(
         ours["details"]["threats_open"].to_string(),
         theirs["details"]["actual"].as_str().expect("actual")
     );
+    assert_eq!(
+        theirs["details"]["match"],
+        ours["details"]["threats_open"] == predicate["equals"]
+    );
     assert_eq!(ours["details"]["code"], "SECURITY_SHIP_GATE_OPEN_THREATS");
     // phase 2: no audit; upstream found no SECURITY.md
     let theirs = golden("check-predicate-2");
+    accounted(
+        "check-predicate-2",
+        &theirs,
+        &["block", "details"],
+        &[("message", message)],
+    );
+    accounted(
+        "check-predicate-2 details",
+        &theirs["details"],
+        &["kind", "artifactNotFound"],
+        &[],
+    );
     let ours = gsd(&p, &["security-gate", "02"]);
     assert_eq!(ours["block"], theirs["block"]);
-    assert_eq!(theirs["details"]["artifactNotFound"], true);
-    assert_eq!(ours["details"]["exists"], false);
+    assert_eq!(theirs["details"]["kind"], predicate["kind"]);
+    assert_eq!(
+        theirs["details"]["artifactNotFound"],
+        ours["details"]["exists"] == false
+    );
     assert_eq!(ours["details"]["code"], "SECURITY_SHIP_GATE_NO_REVIEW");
 }
 
@@ -229,6 +317,9 @@ fn the_audit_trail_appends_once_per_change_as_append_audit_did() {
     };
     // the counts differ from upstream's rows (the twin also holds the supply-chain rows and the duplicate), the
     // decision to append does not
+    for name in ["append-audit-1", "append-audit-2"] {
+        accounted(name, &golden(name), &["appended"], &[]);
+    }
     assert_eq!(record(), golden("append-audit-1")["appended"]);
     assert_eq!(record(), golden("append-audit-2")["appended"]);
 }

@@ -15,6 +15,8 @@ mod harness;
 #[path = "../../../core/tests/cli/hooks_support.rs"]
 mod hooks_support;
 
+#[path = "../../../core/tests/common/accounted.rs"]
+mod accounted;
 #[path = "../../../core/tests/common/ledger.rs"]
 mod ledger;
 #[path = "../../../core/tests/common/markdown_writes.rs"]
@@ -35,6 +37,7 @@ mod install;
 mod mitigation;
 mod model;
 mod parity_scenario;
+mod parity_vault_init;
 mod prompt;
 mod record;
 mod rejudge_scope;
