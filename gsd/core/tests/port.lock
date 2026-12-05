@@ -3747,7 +3747,7 @@ gsd-core/workflows/new-milestone.md	own	3+1	1	0b9ae85dea8c	457d77d9d45c	prose
 gsd-core/workflows/new-milestone.md	kept	4+23	ef44575626b9
 gsd-core/workflows/new-milestone.md	own	27+4	4	6fc61101d7a0	fc47a079be55	args
 gsd-core/workflows/new-milestone.md	kept	31+2	5f046190424d
-gsd-core/workflows/new-milestone.md	own	33+12	10	8bb1d0ac7836	5f4ee5df8dcc	resync
+gsd-core/workflows/new-milestone.md	own	33+12	10	8bb1d0ac7836	5f4ee5df8dcc	ported-name
 gsd-core/workflows/new-milestone.md	kept	45+9	907d9a982d3e
 gsd-core/workflows/new-milestone.md	own	54+9	8	152544460300	5663a7c0e8c6	ported-name
 gsd-core/workflows/new-milestone.md	kept	63+3	abebec83dec0
@@ -3759,8 +3759,8 @@ gsd-core/workflows/new-milestone.md	own	87+1	1	805630bc6fa8	1b334352d121	ported-
 gsd-core/workflows/new-milestone.md	kept	88+2	5f046190424d
 gsd-core/workflows/new-milestone.md	own	90+1	1	e5b1c8cb16e9	f395a01b1440	ported-name
 gsd-core/workflows/new-milestone.md	kept	91+9	a53e90b25f84
-gsd-core/workflows/new-milestone.md	own	100+3	1	e2a227a6dcef	9641603540b1	resync
-gsd-core/workflows/new-milestone.md	kept	103+31	5cb46347c723
+gsd-core/workflows/new-milestone.md	own	100+1	1	e9139c0ad1f1	ee5419b769c3	relic
+gsd-core/workflows/new-milestone.md	kept	101+33	48d1d4011929
 gsd-core/workflows/new-milestone.md	own	134+1	1	c61f777d9e6e	091dbd5ae6a8	ported-name
 gsd-core/workflows/new-milestone.md	kept	135+30	f116ccaec125
 gsd-core/workflows/new-milestone.md	own	165+1	1	df54f272ddb7	551a4c7f856f	prose
@@ -3769,11 +3769,11 @@ gsd-core/workflows/new-milestone.md	own	172+3	3	b506647ae3fa	f13c036ded3b	prose
 gsd-core/workflows/new-milestone.md	kept	175+2	015253417fa8
 gsd-core/workflows/new-milestone.md	own	177+1	1	92b81d0f8f45	eb98dd1bda52	prose
 gsd-core/workflows/new-milestone.md	kept	178+1	0cb799edbed9
-gsd-core/workflows/new-milestone.md	own	179+94	10	29f9c9324c58	e24c28c41b87	resync
+gsd-core/workflows/new-milestone.md	own	179+94	10	29f9c9324c58	e24c28c41b87	ported-name
 gsd-core/workflows/new-milestone.md	kept	273+2	5f046190424d
 gsd-core/workflows/new-milestone.md	own	275+24	1	9aa57c3777cd	0c8751661510	ported-name
 gsd-core/workflows/new-milestone.md	kept	299+5	36eaef62affb
-gsd-core/workflows/new-milestone.md	own	304+20	14	6b965f923a4c	cd964d9eca27	resync
+gsd-core/workflows/new-milestone.md	own	304+20	14	6b965f923a4c	cd964d9eca27	ported-name
 gsd-core/workflows/new-milestone.md	kept	324+5	be45ed06a140
 gsd-core/workflows/new-milestone.md	own	329+3	3	403f45877360	111c77abb103	prose
 gsd-core/workflows/new-milestone.md	kept	332+25	25ae14afd2e5
@@ -3781,7 +3781,7 @@ gsd-core/workflows/new-milestone.md	own	357+1	1	79374cc0310b	c95f2f818034	prose
 gsd-core/workflows/new-milestone.md	kept	358+10	e53224bcee97
 gsd-core/workflows/new-milestone.md	own	368+0	2	e3b0c44298fc	0cf1d1fd4f78	prose
 gsd-core/workflows/new-milestone.md	kept	368+1	ad332335cfaa
-gsd-core/workflows/new-milestone.md	own	369+1	10	f2e29ce53faf	f8d5ced62931	resync
+gsd-core/workflows/new-milestone.md	own	369+1	10	f2e29ce53faf	f8d5ced62931	prose
 gsd-core/workflows/new-milestone.md	kept	370+22	566c05579b05
 gsd-core/workflows/new-milestone.md	own	392+1	1	c0ab2487c52d	c795a59bec84	prose
 gsd-core/workflows/new-milestone.md	kept	393+10	d01ae18d9e69
@@ -3801,7 +3801,7 @@ gsd-core/workflows/new-milestone.md	own	431+4	1	26adeba707ac	0d1980aa6998	prose
 gsd-core/workflows/new-milestone.md	kept	435+4	540817b3d760
 gsd-core/workflows/new-milestone.md	own	439+3	4	96559e5d2cb6	79a38a0ba6ea	prose
 gsd-core/workflows/new-milestone.md	kept	442+5	2ab003b28727
-gsd-core/workflows/new-milestone.md	own	447+9	28	ab3f67cd5348	1cc2c6722e0d	resync
+gsd-core/workflows/new-milestone.md	own	447+9	28	ab3f67cd5348	1cc2c6722e0d	ported-name
 gsd-core/workflows/new-milestone.md	kept	456+3	7ab0e91f12bd
 gsd-core/workflows/new-milestone.md	own	459+3	3	a72a0582f1aa	fe8a6abb6a12	prose
 gsd-core/workflows/new-milestone.md	kept	462+10	ce646c501f7e
@@ -3819,7 +3819,7 @@ gsd-core/workflows/new-milestone.md	own	558+3	1	31abf20ab6d7	60aebbff1837	prose
 gsd-core/workflows/new-milestone.md	kept	561+1	529dc1906004
 gsd-core/workflows/new-milestone.md	own	562+1	0	4b709662eadf	e3b0c44298fc	relic
 gsd-core/workflows/new-milestone.md	kept	563+1	ff5aca7eaa70
-gsd-core/workflows/new-milestone.md	own	564+6	0	a835008870b9	e3b0c44298fc	resync
+gsd-core/workflows/new-milestone.md	own	564+6	0	a835008870b9	e3b0c44298fc	relic
 gsd-core/workflows/new-milestone.md	kept	570+5	fca2e3a38748
 gsd-core/workflows/new-milestone.md	own	575+0	6	e3b0c44298fc	3b57e54c2f5a	prose
 gsd-core/workflows/new-milestone.md	kept	575+5	6d9547d9083b
@@ -3831,7 +3831,7 @@ gsd-core/workflows/new-milestone.md	own	587+1	1	65f07449c0c9	a668bf37d57f	prose
 gsd-core/workflows/new-milestone.md	kept	588+10	fbc6c3b0a533
 gsd-core/workflows/new-milestone.md	own	598+1	2	2a2e84e1499f	5c328abbbfd6	prose
 gsd-core/workflows/new-milestone.md	kept	599+23	06a91cdf6b7a
-gsd-core/workflows/new-milestone.md	own	622+4	4	b4d40567702d	ae5c77e5d6aa	resync
+gsd-core/workflows/new-milestone.md	own	622+4	4	b4d40567702d	ae5c77e5d6aa	served
 gsd-core/workflows/new-milestone.md	kept	626+3	15fca177467c
 gsd-core/workflows/new-milestone.md	own	629+11	5	58296371138d	66a4c3cf0dee	ported-name
 gsd-core/workflows/new-milestone.md	kept	640+8	b2d1d6e6679d
@@ -3856,7 +3856,7 @@ gsd-core/workflows/new-milestone.md	kept	735+5	044544179f02
 gsd-core/workflows/new-milestone/steps/project-md-milestone-write.md	own	1+16	18	d3f3bdd853b8	2ca5376788a2	ported-name
 gsd-core/workflows/new-milestone/steps/project-md-milestone-write.md	kept	17+1	e3b0c44298fc
 gsd-core/workflows/new-milestone/steps/reset-phase-safety.md	kept	1+10	f95b633f3ea6
-gsd-core/workflows/new-milestone/steps/reset-phase-safety.md	own	11+5	5	447d52b7540c	32f92c7a502a	resync
+gsd-core/workflows/new-milestone/steps/reset-phase-safety.md	own	11+5	5	447d52b7540c	32f92c7a502a	relic
 gsd-core/workflows/new-milestone/steps/reset-phase-safety.md	kept	16+3	b20cd7a3b3cf
 gsd-core/workflows/new-milestone/steps/reset-phase-safety.md	own	19+1	1	f2a17af0d52d	f27fbe7594ef	args
 gsd-core/workflows/new-milestone/steps/reset-phase-safety.md	kept	20+1	e3b0c44298fc

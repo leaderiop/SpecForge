@@ -61,7 +61,7 @@
     "",
     "MILESTONE_NAME=\"Next\""
   ],
-  "bytes": 62739,
+  "bytes": 63133,
   "end": [
     "the roadmap wait for it, and the roadmapper maps each `v1` requirement to exactly one phase (the phase's",
     "`requirements`). Coverage, traceability and status are computed from the phases, plans and verifications that cover a",
@@ -186,7 +186,7 @@
     "  \"features.thinking_partner\": false,",
     "  \"gates.confirm_milestone_scope\": true,"
   ],
-  "lines": 1375,
+  "lines": 1377,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
@@ -195,7 +195,7 @@
       "upstream": "gsd-core",
       "version": "v1.24.0"
     },
-    "digest": "sha256:40353d136d317897c0ae468d0b1a1505432c62bc9d043957619ee6cd37b33b8f",
+    "digest": "sha256:ef5fcce6fd63b47213f260daf0a4b95867ab2a1581452bcb08e4972ef99ba3d7",
     "prompt": "@gsd/core@VERSION:new_milestone",
     "steps": [
       {
@@ -227,5 +227,5 @@
       }
     ]
   },
-  "sha256": "40353d136d317897c0ae468d0b1a1505432c62bc9d043957619ee6cd37b33b8f"
+  "sha256": "ef5fcce6fd63b47213f260daf0a4b95867ab2a1581452bcb08e4972ef99ba3d7"
 }
