@@ -28,8 +28,8 @@
     "sha256": "21c9c80c95626c02bdc05d9f7ef717b190a46eacfed287dbe6d0ff90287647b7"
   },
   ".cursor/agents/gsd-pattern-mapper.md": {
-    "bytes": 15244,
-    "sha256": "763a7e3942d2f39a3b2e34e629f2c984a8755d5683d10d35aeb95855d79d0dfc"
+    "bytes": 15000,
+    "sha256": "5521d7f5dc5e5f1b85dd2d27f9d0647e9b12fd9649a94ee9c1cdc4ce3eb9e302"
   },
   ".cursor/agents/gsd-phase-researcher.md": {
     "bytes": 51286,
@@ -52,8 +52,8 @@
     "sha256": "047ba97559f816f75a66c9bf9269645707f4375819ae0233ab8d08576101ae3f"
   },
   ".cursor/agents/gsd-roadmapper.md": {
-    "bytes": 24870,
-    "sha256": "1468c95cfe5dbe9875320bc804c536388985e53892e10f368d9806024c12db9b"
+    "bytes": 24532,
+    "sha256": "a59324e6c960ea00582bbfe90020384e8a00c1d75f1fac7b81c6fd76729a577c"
   },
   ".cursor/agents/gsd-verifier.md": {
     "bytes": 58548,

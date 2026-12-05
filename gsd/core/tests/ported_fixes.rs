@@ -290,7 +290,7 @@ fn the_verifier_harvests_pre_verified_human_checks() {
 
 /// The agents whose bodies name project skills, each `<id>` or `<id>.compact`: v1.24 #14 re-ported them to read a
 /// skill's frontmatter first.
-const READS_SKILLS: [&str; 9] = [
+const READS_SKILLS: [&str; 13] = [
     "gsd-executor",
     "gsd-planner",
     "gsd-verifier",
@@ -300,6 +300,10 @@ const READS_SKILLS: [&str; 9] = [
     "gsd-integration-checker.compact",
     "gsd-nyquist-auditor",
     "gsd-nyquist-auditor.compact",
+    "gsd-roadmapper",
+    "gsd-roadmapper.compact",
+    "gsd-pattern-mapper",
+    "gsd-pattern-mapper.compact",
 ];
 
 /// Every agent body `@gsd/core` installs, `(<id> or <id>.compact, re-pointed text)`.
@@ -323,7 +327,8 @@ fn agent_bodies() -> Vec<(String, String)> {
 
 /// v1.24 #14: an agent reads each project skill's frontmatter (`name`, `description`) first and its whole `SKILL.md`
 /// only when the description fits the task. The rule is the skills discovery reference the agent's `Project skills`
-/// line names, read with the agent; no body tells it to read every `SKILL.md` whole.
+/// line names, read with the agent; no body tells it to read every `SKILL.md` whole. The list is every installed body
+/// that names project skills.
 #[test]
 fn every_agent_reads_a_skill_frontmatter_first() {
     let whole = |l: &str| {
@@ -367,4 +372,17 @@ fn every_agent_reads_a_skill_frontmatter_first() {
             );
         }
     }
+    let naming: Vec<&str> = bodies
+        .iter()
+        .filter(|(_, body)| body.to_lowercase().contains("project skills"))
+        .map(|(n, _)| n.as_str())
+        .collect();
+    let mut listed = READS_SKILLS.to_vec();
+    listed.sort_unstable();
+    let mut naming = naming;
+    naming.sort_unstable();
+    assert_eq!(
+        listed, naming,
+        "the list is not every body that names project skills"
+    );
 }

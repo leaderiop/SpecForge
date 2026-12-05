@@ -338,9 +338,7 @@ agents/gsd-pattern-mapper.compact.md	kept	16+6	361546411129
 agents/gsd-pattern-mapper.compact.md	own	22+1	1	f6d43a25df61	8e4b09bb580c	agent
 agents/gsd-pattern-mapper.compact.md	kept	23+3	389f310945a6
 agents/gsd-pattern-mapper.compact.md	own	26+3	3	0f4c34a1fc8a	d5d74e5318d7	agent
-agents/gsd-pattern-mapper.compact.md	kept	29+5	35635176314b
-agents/gsd-pattern-mapper.compact.md	own	34+2	1	c3d3e5623124	f043be54a836	resync
-agents/gsd-pattern-mapper.compact.md	kept	36+3	d7be2cb3ba6e
+agents/gsd-pattern-mapper.compact.md	kept	29+10	58b9e14d92a1
 agents/gsd-pattern-mapper.compact.md	own	39+1	1	4381cb5075be	e09b51ddb2dc	agent
 agents/gsd-pattern-mapper.compact.md	kept	40+7	ca6d7e1d98c1
 agents/gsd-pattern-mapper.compact.md	own	47+1	1	9dac02975c35	66bdfa294b94	agent
@@ -351,7 +349,7 @@ agents/gsd-pattern-mapper.compact.md	own	102+1	1	398fd42cf199	25ad507af672	agent
 agents/gsd-pattern-mapper.compact.md	kept	103+22	d7ebb9a6956b
 agents/gsd-pattern-mapper.compact.md	own	125+3	3	0efa0f2a57f8	46506409894a	agent
 agents/gsd-pattern-mapper.compact.md	kept	128+9	8428afc9fae5
-agents/gsd-pattern-mapper.compact.md	own	137+1	1	8e8b06dcdaa3	7ecfff3e8a6d	resync
+agents/gsd-pattern-mapper.compact.md	own	137+1	1	8e8b06dcdaa3	7ecfff3e8a6d	served
 agents/gsd-pattern-mapper.compact.md	kept	138+70	5925a32be33e
 agents/gsd-pattern-mapper.compact.md	own	208+1	1	2dccb1d86997	27a8ae215430	agent
 agents/gsd-pattern-mapper.compact.md	kept	209+36	ea64a340fcfa
@@ -369,9 +367,7 @@ agents/gsd-pattern-mapper.md	kept	16+7	be3a202a6473
 agents/gsd-pattern-mapper.md	own	23+1	1	f5968cfe1ef2	0ec5dd201731	agent
 agents/gsd-pattern-mapper.md	kept	24+3	9442442abf64
 agents/gsd-pattern-mapper.md	own	27+3	3	a197c67abc9e	8daef25549d4	agent
-agents/gsd-pattern-mapper.md	kept	30+7	a17f332d1512
-agents/gsd-pattern-mapper.md	own	37+2	7	c3d3e5623124	cfc8e8f450e2	resync
-agents/gsd-pattern-mapper.md	kept	39+3	d7be2cb3ba6e
+agents/gsd-pattern-mapper.md	kept	30+12	46e00b3428c5
 agents/gsd-pattern-mapper.md	own	42+1	1	faab750fd431	0ea7ae462834	agent
 agents/gsd-pattern-mapper.md	kept	43+7	ca6d7e1d98c1
 agents/gsd-pattern-mapper.md	own	50+1	1	219cc4b67df7	68ce4a0d93b7	agent
@@ -382,7 +378,7 @@ agents/gsd-pattern-mapper.md	own	120+1	1	6bb9d077c04a	ed342e686674	agent
 agents/gsd-pattern-mapper.md	kept	121+34	565c84fa5ca6
 agents/gsd-pattern-mapper.md	own	155+5	5	c4216d86c36a	2b30474dced6	served
 agents/gsd-pattern-mapper.md	kept	160+9	8428afc9fae5
-agents/gsd-pattern-mapper.md	own	169+1	1	3e8762566113	7ecfff3e8a6d	resync
+agents/gsd-pattern-mapper.md	own	169+1	1	3e8762566113	7ecfff3e8a6d	relic
 agents/gsd-pattern-mapper.md	kept	170+97	9100e409fd0a
 agents/gsd-pattern-mapper.md	own	267+1	1	de6450c56b35	a8544f3c7536	agent
 agents/gsd-pattern-mapper.md	kept	268+36	ea64a340fcfa
@@ -787,11 +783,7 @@ agents/gsd-roadmapper.compact.md	kept	13+4	cb6c172a3292
 agents/gsd-roadmapper.compact.md	own	17+1	1	522f0d8abb13	39bcc097573e	agent
 agents/gsd-roadmapper.compact.md	kept	18+3	1ca4897f6864
 agents/gsd-roadmapper.compact.md	own	21+1	1	21dc8c84326a	bcf818aba742	agent
-agents/gsd-roadmapper.compact.md	kept	22+3	8e8e2d1d4276
-agents/gsd-roadmapper.compact.md	own	25+3	1	37d5433d16b3	29ccade45d19	resync
-agents/gsd-roadmapper.compact.md	kept	28+1	4e15bdbf41cc
-agents/gsd-roadmapper.compact.md	own	29+0	5	e3b0c44298fc	02f0191c038c	resync
-agents/gsd-roadmapper.compact.md	kept	29+6	cae30760d2ad
+agents/gsd-roadmapper.compact.md	kept	22+13	319e810eb482
 agents/gsd-roadmapper.compact.md	own	35+2	1	44ebfd8f0da3	04c389a66e09	typed-edit
 agents/gsd-roadmapper.compact.md	kept	37+3	8473e99c5839
 agents/gsd-roadmapper.compact.md	own	40+1	1	1e631f7b76bc	9d79d999cbe6	agent
@@ -812,7 +804,7 @@ agents/gsd-roadmapper.compact.md	own	183+42	2	795fe17e9d4a	dcc8a438770e	agent
 agents/gsd-roadmapper.compact.md	kept	225+2	c23401ca27ac
 agents/gsd-roadmapper.compact.md	own	227+12	1	4976a8b94753	8c19ec39aeb6	agent
 agents/gsd-roadmapper.compact.md	kept	239+7	cc13bf18e901
-agents/gsd-roadmapper.compact.md	own	246+3	3	5167f5ab91c0	1007376e0ce8	resync
+agents/gsd-roadmapper.compact.md	own	246+3	3	5167f5ab91c0	1007376e0ce8	relic
 agents/gsd-roadmapper.compact.md	kept	249+33	8167d3d7e7c2
 agents/gsd-roadmapper.compact.md	own	282+1	1	6a30be6ab1b8	30f6e3dce06e	agent
 agents/gsd-roadmapper.compact.md	kept	283+2	740be59686db
@@ -822,15 +814,15 @@ agents/gsd-roadmapper.compact.md	own	296+1	1	80c1a65a5593	2d59e7565e2f	served
 agents/gsd-roadmapper.compact.md	kept	297+6	8b1603ec56ae
 agents/gsd-roadmapper.compact.md	own	303+1	1	9666d26e0e4a	8e85b6b6c194	agent
 agents/gsd-roadmapper.compact.md	kept	304+7	c9d4463b3c56
-agents/gsd-roadmapper.compact.md	own	311+12	4	67393bb4a6c4	7bcee173b61c	resync
+agents/gsd-roadmapper.compact.md	own	311+12	4	67393bb4a6c4	7bcee173b61c	ported-name
 agents/gsd-roadmapper.compact.md	kept	323+5	42d2d5480da2
-agents/gsd-roadmapper.compact.md	own	328+1	1	14b4e0034972	eb67a6c5a331	resync
+agents/gsd-roadmapper.compact.md	own	328+1	1	14b4e0034972	eb67a6c5a331	agent
 agents/gsd-roadmapper.compact.md	kept	329+9	3b84523d6862
-agents/gsd-roadmapper.compact.md	own	338+6	3	f9f39a28ca1e	bf94e77914ce	resync
+agents/gsd-roadmapper.compact.md	own	338+6	3	f9f39a28ca1e	bf94e77914ce	relic
 agents/gsd-roadmapper.compact.md	kept	344+16	02cc8f6a98be
 agents/gsd-roadmapper.compact.md	own	360+3	3	a21bd122a4e1	ad2e7087a132	ported-name
 agents/gsd-roadmapper.compact.md	kept	363+17	96749deba7e5
-agents/gsd-roadmapper.compact.md	own	380+4	4	012dd0f48281	16d044f0bc3f	resync
+agents/gsd-roadmapper.compact.md	own	380+4	4	012dd0f48281	16d044f0bc3f	relic
 agents/gsd-roadmapper.compact.md	kept	384+50	21c9338fbca2
 agents/gsd-roadmapper.compact.md	own	434+1	1	94c364f70e0c	f54bba7cea09	agent
 agents/gsd-roadmapper.compact.md	kept	435+8	200a239eb40c
@@ -840,11 +832,7 @@ agents/gsd-roadmapper.md	kept	13+7	1ed02218e454
 agents/gsd-roadmapper.md	own	20+0	2	e3b0c44298fc	dfba91a59072	agent
 agents/gsd-roadmapper.md	kept	20+4	a0b5f70ea6e1
 agents/gsd-roadmapper.md	own	24+1	1	3d1074c884ce	521f72f09a16	agent
-agents/gsd-roadmapper.md	kept	25+3	622927fab177
-agents/gsd-roadmapper.md	own	28+2	1	56eb56ceaa43	feb53eb1a6f2	resync
-agents/gsd-roadmapper.md	kept	30+2	932b59fcdd35
-agents/gsd-roadmapper.md	own	32+0	7	e3b0c44298fc	8943f5c6aa5f	resync
-agents/gsd-roadmapper.md	kept	32+6	cae30760d2ad
+agents/gsd-roadmapper.md	kept	25+13	b848b7beb757
 agents/gsd-roadmapper.md	own	38+2	1	89cb5d3f591e	df643f0fbd28	typed-edit
 agents/gsd-roadmapper.md	kept	40+3	8473e99c5839
 agents/gsd-roadmapper.md	own	43+1	1	ac86829bb7ec	e321aae9d64c	agent
@@ -863,13 +851,13 @@ agents/gsd-roadmapper.md	own	305+5	6	97577c38c7e9	d5412d9f1104	agent
 agents/gsd-roadmapper.md	kept	310+2	64a466ac8df5
 agents/gsd-roadmapper.md	own	312+7	1	3020fa7eb38a	c0de55e7ccc2	agent
 agents/gsd-roadmapper.md	kept	319+5	6c1cb37ae3db
-agents/gsd-roadmapper.md	own	324+82	3	0b4c11256d8f	fe4eba7165e0	resync
+agents/gsd-roadmapper.md	own	324+82	3	0b4c11256d8f	fe4eba7165e0	agent
 agents/gsd-roadmapper.md	kept	406+3	e93ec0961a23
 agents/gsd-roadmapper.md	own	409+1	1	b049b9cf7ce0	388baac9df56	agent
 agents/gsd-roadmapper.md	kept	410+10	9d7b974943fd
 agents/gsd-roadmapper.md	own	420+38	0	d11d9dc5a59c	e3b0c44298fc	served
 agents/gsd-roadmapper.md	kept	458+7	0f3a3b00c8be
-agents/gsd-roadmapper.md	own	465+3	3	5167f5ab91c0	1007376e0ce8	resync
+agents/gsd-roadmapper.md	own	465+3	3	5167f5ab91c0	1007376e0ce8	relic
 agents/gsd-roadmapper.md	kept	468+44	c2cb7a08f21f
 agents/gsd-roadmapper.md	own	512+3	2	604464763f58	b46249e31ea8	agent
 agents/gsd-roadmapper.md	kept	515+6	a1c8370f09b2
@@ -879,19 +867,19 @@ agents/gsd-roadmapper.md	own	538+1	1	0f0adb13204f	e185e959c520	agent
 agents/gsd-roadmapper.md	kept	539+14	3464c8b4357e
 agents/gsd-roadmapper.md	own	553+1	1	eccacb2648a0	7e8de2391792	agent
 agents/gsd-roadmapper.md	kept	554+17	47f07285bb91
-agents/gsd-roadmapper.md	own	571+41	7	3cc229720b43	43eb8ad18597	resync
+agents/gsd-roadmapper.md	own	571+41	7	3cc229720b43	43eb8ad18597	ported-name
 agents/gsd-roadmapper.md	kept	612+9	cfaebc32163e
-agents/gsd-roadmapper.md	own	621+1	1	f889d2194fbb	ddf615537e52	resync
+agents/gsd-roadmapper.md	own	621+1	1	f889d2194fbb	ddf615537e52	agent
 agents/gsd-roadmapper.md	kept	622+9	adc7699162a7
 agents/gsd-roadmapper.md	own	631+1	1	056c68c35f36	ca3b1ffd5117	agent
 agents/gsd-roadmapper.md	kept	632+3	cd31ce699826
-agents/gsd-roadmapper.md	own	635+7	4	5779145890ec	bf94e77914ce	resync
+agents/gsd-roadmapper.md	own	635+7	4	5779145890ec	bf94e77914ce	relic
 agents/gsd-roadmapper.md	kept	642+22	ff24ecfe1621
 agents/gsd-roadmapper.md	own	664+3	3	a21bd122a4e1	ad2e7087a132	ported-name
 agents/gsd-roadmapper.md	kept	667+12	15b02944b3bf
 agents/gsd-roadmapper.md	own	679+1	1	8ec25efb8b53	ea5e970cd6e3	agent
 agents/gsd-roadmapper.md	kept	680+8	e07d9144b37c
-agents/gsd-roadmapper.md	own	688+4	4	012dd0f48281	16d044f0bc3f	resync
+agents/gsd-roadmapper.md	own	688+4	4	012dd0f48281	16d044f0bc3f	relic
 agents/gsd-roadmapper.md	kept	692+74	353600c3c698
 agents/gsd-roadmapper.md	own	766+1	1	94c364f70e0c	f54bba7cea09	agent
 agents/gsd-roadmapper.md	kept	767+8	200a239eb40c
