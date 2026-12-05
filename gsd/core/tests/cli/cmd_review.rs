@@ -69,6 +69,111 @@ fn a_round_is_recorded_with_its_lanes_and_concerns() {
     );
 }
 
+/// gsd-core v1.24.0 #4559 (carried from the phase 21 verifier): a lane whose prompt exceeds its context cap does not
+/// run. `review-lane-cap` refuses it, the round records it among its refused lanes with reason
+/// `prompt_exceeds_context`, and `specforge query` of the round shows it; a lane under its cap is not listed.
+#[test]
+fn an_over_cap_review_lane_is_refused() {
+    let p = twin();
+    p.settings(serde_json::json!({ "review.context_window_tokens.claude": 1000 }));
+    let cap = |lane: &str, bytes: &str| {
+        json(&gsd(
+            &p,
+            "review-lane-cap",
+            &["--lane", lane, "--prompt-bytes", bytes, "--format", "json"],
+        ))
+    };
+    // a window of 1000 is a cap of 650 tokens: 2,601 bytes estimate 651
+    let claude = cap("claude", "2601");
+    assert_eq!(claude["refused"], true, "{claude}");
+    assert_eq!(claude["cap"], 650);
+    assert_eq!(claude["cap_key"], "review.context_window_tokens.claude");
+    assert!(
+        claude["stub"]
+            .as_str()
+            .is_some_and(|s| s.starts_with("claude review did not run: prompt exceeds")),
+        "{claude}"
+    );
+    assert_eq!(
+        cap("claude", "2600")["refused"],
+        false,
+        "equal to the cap runs"
+    );
+    let codex = cap("codex", "2601");
+    assert_eq!(codex["refused"], false, "{codex}");
+    assert_eq!(codex["refusal"], serde_json::Value::Null);
+    // the workflow reads the row it hands record-review with one pick
+    let picked = gsd(
+        &p,
+        "review-lane-cap",
+        &[
+            "--lane",
+            "claude",
+            "--prompt-bytes",
+            "2601",
+            "--pick",
+            ".refusal",
+        ],
+    );
+    assert_eq!(picked.code, 0, "{}", picked.all());
+    let refusal: serde_json::Value =
+        serde_json::from_str(picked.stdout.trim()).expect("the refusal is one JSON line");
+    let mut review = round();
+    review["reviewers"] = serde_json::json!([{ "name": "codex", "model": "gpt", "source": "cli" }]);
+    review["lanes"] =
+        serde_json::json!([{ "reviewer": "codex", "summary": "One gap", "risk": "medium" }]);
+    review["coverage"] = serde_json::json!([]);
+    review["concerns"] = serde_json::json!([
+        { "plan": "01-02", "reviewers": ["codex"], "severity": "high", "text": "The reload is untested", "actionable": true }
+    ]);
+    review["refused"] = serde_json::json!([refusal]);
+    let run = record(&p, &review, &[]);
+    assert_eq!(run.code, 0, "{}", run.all());
+    let refused = p.fields_of(ROUND)["refused"].clone();
+    assert_eq!(
+        refused,
+        serde_json::json!([{ "reviewer": "claude", "reason": "prompt_exceeds_context",
+                             "estimated_tokens": 651, "cap": 650, "cap_source": "context-window" }])
+    );
+    assert!(!refused.to_string().contains("codex"), "{refused}");
+}
+
+/// A refused lane reviewed nothing: it is never also a reviewer of the round, and it is named once.
+#[test]
+fn a_refused_lane_is_no_reviewer_of_the_round() {
+    let p = twin();
+    let before = bytes(&p);
+    let row = serde_json::json!({ "reviewer": "claude", "reason": "prompt_exceeds_context",
+                                  "estimated_tokens": 651, "cap": 650, "cap_source": "context-window" });
+    let mut review = round();
+    review["refused"] = serde_json::json!([row]);
+    refused(
+        &record(&p, &review, &[]),
+        "invalid_input",
+        &["refused[0].reviewer", "claude"],
+    );
+    let mut review = round();
+    let mut gemini = row.clone();
+    gemini["reviewer"] = serde_json::json!("qwen");
+    review["refused"] = serde_json::json!([gemini, gemini]);
+    refused(
+        &record(&p, &review, &[]),
+        "invalid_input",
+        &["qwen", "twice"],
+    );
+    let mut review = round();
+    let mut trimmed = row.clone();
+    trimmed["reviewer"] = serde_json::json!("qwen");
+    trimmed["reason"] = serde_json::json!("budget_too_small");
+    review["refused"] = serde_json::json!([trimmed]);
+    refused(
+        &record(&p, &review, &[]),
+        "invalid_input",
+        &["refused[0].reason", "budget_too_small"],
+    );
+    unchanged(&p, &before);
+}
+
 #[test]
 fn a_round_names_only_the_phases_plans() {
     let p = twin();

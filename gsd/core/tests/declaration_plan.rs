@@ -506,6 +506,7 @@ fn the_review_kinds_declare_the_fields_of_the_model() {
             "reviewers",
             "lanes",
             "coverage",
+            "refused",
             "consensus",
             "strengths",
             "divergent",
@@ -525,6 +526,16 @@ fn the_review_kinds_declare_the_fields_of_the_model() {
         ]
     );
     assert_eq!(field_of("review", "lanes")["field_type"], "block_list");
+    assert_eq!(
+        members(&field_of("review", "refused")),
+        [
+            ("reviewer".to_string(), true),
+            ("reason".to_string(), true),
+            ("estimated_tokens".to_string(), true),
+            ("cap".to_string(), true),
+            ("cap_source".to_string(), true)
+        ]
+    );
     assert_eq!(field_of("review", "unchecked")["append_only"], true);
     assert_eq!(field_of("review", "open")["writer"], "computed");
     assert_eq!(field_of("review", "reviewed_at")["writer"], "harness");

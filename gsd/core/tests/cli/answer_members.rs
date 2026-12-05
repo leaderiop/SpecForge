@@ -63,6 +63,16 @@ const MODES: &[Mode] = &[
             r#"{"plans": ["v1.0/02/02-01"], "reviewers": [{"name": "codex", "model": "unknown", "source": "unknown"}], "lanes": [{"reviewer": "codex", "summary": "s", "risk": "low"}], "consensus": "c", "concerns": [{"plan": "v1.0/02/02-01", "reviewers": ["codex"], "severity": "low", "text": "t"}]}"#,
         ],
     ),
+    (
+        "review-lane-cap",
+        taskboard,
+        &["--lane", "claude", "--prompt-bytes", "600000"],
+    ),
+    (
+        "review-lane-cap",
+        taskboard,
+        &["--lane", "claude", "--prompt-bytes", "4"],
+    ),
     ("security-hooks", secured, &["plan:pre"]),
     ("start-plan", taskboard, &["v1.0/02/02-01"]),
     (

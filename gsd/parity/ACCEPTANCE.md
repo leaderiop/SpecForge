@@ -449,6 +449,12 @@ Not verified:
   marker counting only at the start of one of its lines, and reads a planner's progress from its `plan` entities
   (`tests/stall_watch.rs`, `the_stall_watch_waits_for_a_real_return`): a receipt would be a second, file-held copy of
   the return. The plan checker records nothing in the graph, so its return is its only completion signal.
+- `[cap-counts-bytes]` A review lane's prompt estimate is a quarter of the prompt's UTF-8 bytes, rounded up
+  (`core/src/commands/review_cap.rs`, `the_estimate_counts_bytes_never_fewer_than_upstreams_characters`). gsd-core
+  v1.24.0 (#4559, `estimateTokens`) divides the prompt's UTF-16 length. The prompt is in the review's temp directory,
+  outside the project, so `review_lane_cap` cannot declare a read of it and takes its size, `specforge files stat`'s
+  `size` (no verb counts characters, and `files read` stops at 1 MiB). Bytes equal UTF-16 units on ASCII text and are
+  never fewer, so every prompt upstream refuses is refused; a prompt with non-ASCII text can be refused a little sooner.
 
 ## Needs a change outside `gsd/`
 

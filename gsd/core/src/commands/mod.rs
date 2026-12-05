@@ -19,6 +19,7 @@ mod refactor;
 mod reference;
 pub(crate) mod reports;
 mod review;
+mod review_cap;
 pub mod smart_entry;
 mod state;
 pub(crate) mod support;
@@ -107,6 +108,7 @@ pub fn declare(c: &mut ContributionsBuilder) {
     reports::declare(c);
     reference::declare(c);
     review::declare(c);
+    review_cap::declare(c);
     user_story::declare(c);
     edge_probe::declare(c);
     probe_rows::declare(c);

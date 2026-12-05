@@ -6220,6 +6220,77 @@
           },
           {
             "default_value": null,
+            "description": "`refused_reviewers:`: each lane refused because its prompt exceeds its context cap, never trimmed: its estimated tokens, the cap and where the cap came from",
+            "edge": null,
+            "field_type": "block_list",
+            "immutable": true,
+            "inverse_of": null,
+            "members": [
+              {
+                "default_value": null,
+                "description": null,
+                "edge": null,
+                "field_type": "string",
+                "inverse_of": null,
+                "name": "reviewer",
+                "required": true,
+                "target_kind": null
+              },
+              {
+                "default_value": null,
+                "description": null,
+                "edge": null,
+                "enum_values": [
+                  "prompt_exceeds_context"
+                ],
+                "field_type": "enum",
+                "inverse_of": null,
+                "name": "reason",
+                "required": true,
+                "target_kind": null
+              },
+              {
+                "default_value": null,
+                "description": null,
+                "edge": null,
+                "field_type": "integer",
+                "inverse_of": null,
+                "name": "estimated_tokens",
+                "required": true,
+                "target_kind": null
+              },
+              {
+                "default_value": null,
+                "description": null,
+                "edge": null,
+                "field_type": "integer",
+                "inverse_of": null,
+                "name": "cap",
+                "required": true,
+                "target_kind": null
+              },
+              {
+                "default_value": null,
+                "description": null,
+                "edge": null,
+                "enum_values": [
+                  "lane",
+                  "global",
+                  "context-window"
+                ],
+                "field_type": "enum",
+                "inverse_of": null,
+                "name": "cap_source",
+                "required": true,
+                "target_kind": null
+              }
+            ],
+            "name": "refused",
+            "required": false,
+            "target_kind": null
+          },
+          {
+            "default_value": null,
             "description": "`## Consensus Summary`",
             "edge": null,
             "field_type": "string",

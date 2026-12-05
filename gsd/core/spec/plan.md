@@ -140,9 +140,11 @@ GSD: `NN-REVIEWS.md`, the cross-AI review `/gsd-review` writes and `/gsd-plan-re
 `review` with one `review_concern` per concern, written in one call by `specforge gsd record-review <phase> --review
 '<json>'`, in the phase's file. Neither is a plan-check input: a new round stales no plan check; the replan it causes
 does. The frontmatter maps to fields (`reviewers`, `models` and `model_sources` are the `reviewers` rows,
-`plans_reviewed` is `plans`, `plan_coverage` is `coverage`, `reviewed` is `reviewed_at`); `### Agreed Concerns` are
-the concerns two or more reviewers raised, derived, not stored. The port never trims a reviewer lane, so there is no
-`trimmed_reviewers`, and convergence records one round per cycle, so the latest round is the highest `RV<n>`.
+`plans_reviewed` is `plans`, `plan_coverage` is `coverage`, `refused_reviewers` is `refused`, `reviewed` is
+`reviewed_at`); `### Agreed Concerns` are the concerns two or more reviewers raised, derived, not stored. A reviewer
+lane is never trimmed: one whose prompt exceeds its context cap does not run (`specforge gsd review-lane-cap`) and is
+a `refused` row, never a reviewer. Convergence records one round per cycle, so the latest round is the highest
+`RV<n>`.
 
 ### review
 
@@ -155,6 +157,7 @@ Name `RV1`, scoped by its phase.
 | reviewers | {name str R, model str R, source str R}* | I | `reviewers:`, `models:`, `model_sources:`; names unique |
 | lanes | {reviewer str R, summary str R, strengths strs, suggestions strs, risk enum{low, medium, high}}* | I | each reviewer's section |
 | coverage | {reviewer str R, total int, missing strs}* | I | `plan_coverage:` |
+| refused | {reviewer str R, reason enum{prompt_exceeds_context} R, estimated_tokens int R, cap int R, cap_source enum{lane, global, context-window} R}* | I | `refused_reviewers:`: the lanes refused because the prompt exceeds their context cap; names unique, none a reviewer of the round |
 | consensus | str | I | `## Consensus Summary` |
 | strengths | strs | I | `### Agreed Strengths` |
 | divergent | strs | I | `### Divergent Views` |

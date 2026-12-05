@@ -191,6 +191,7 @@ pub const REQUIRED_MEMBERS: &[(&str, &str, &[&str])] = &[
     ("review", "reviewers", &["name", "model", "source"]),
     ("review", "lanes", &["reviewer", "summary"]),
     ("review", "coverage", &["reviewer"]),
+    ("review", "refused", &["reviewer", "reason", "estimated_tokens", "cap", "cap_source"]),
     ("review", "unchecked", &["symbol", "why"]),
     ("user_setup", "env_vars", &["name"]),
     ("summary", "requires", &["phase", "provides"]),

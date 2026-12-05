@@ -8,6 +8,7 @@ use std::collections::BTreeSet;
 use serde_json::{Map, Value, json};
 use specforge_extension_sdk::prelude::*;
 
+use super::review_cap::REFUSED_REASON;
 use super::support::{answer, fields, next_id, node, now, plain, required, run, target, title};
 
 /// The keys of a round's JSON; `--round` takes only the last two.
@@ -16,6 +17,7 @@ const ROUND_KEYS: &[&str] = &[
     "reviewers",
     "lanes",
     "coverage",
+    "refused",
     "consensus",
     "strengths",
     "divergent",
@@ -25,6 +27,7 @@ const ROUND_KEYS: &[&str] = &[
 const MORE_KEYS: &[&str] = &["unchecked", "concerns"];
 const RISKS: &[&str] = &["low", "medium", "high"];
 const SEVERITIES: &[&str] = &["high", "medium", "low"];
+const CAP_SOURCES: &[&str] = &["lane", "global", "context-window"];
 
 /// The JSON of `key` in `object` read as one shape, every refusal naming where it stands (`concerns[1].text`).
 struct Reader<'a> {
@@ -244,6 +247,53 @@ fn unchecked(doc: &Reader<'_>) -> Result<Vec<Value>, String> {
         .collect()
 }
 
+/// The `refused` rows of a round, checked: each a lane that did not run because its prompt exceeds its context cap
+/// (`review_lane_cap`'s `refusal`), named once and never a reviewer of the round, since it reviewed nothing.
+fn refused(doc: &Reader<'_>, names: &BTreeSet<&str>) -> Result<Vec<Value>, String> {
+    let mut seen = BTreeSet::new();
+    let mut rows = Vec::new();
+    for row in doc.rows("refused")? {
+        row.only(&[
+            "reviewer",
+            "reason",
+            "estimated_tokens",
+            "cap",
+            "cap_source",
+        ])?;
+        let reviewer = row.needed("reviewer")?;
+        if names.contains(reviewer) {
+            return Err(format!(
+                "{}: '{reviewer}' is a reviewer of the round: a refused lane did not run",
+                row.path("reviewer")
+            ));
+        }
+        if !seen.insert(reviewer) {
+            return Err(format!(
+                "{}: '{reviewer}' is named twice",
+                row.path("reviewer")
+            ));
+        }
+        let reason = row
+            .word("reason", &[REFUSED_REASON])?
+            .ok_or_else(|| format!("{}: required", row.path("reason")))?;
+        let count = |key: &str| {
+            row.count(key)?
+                .ok_or_else(|| format!("{}: required", row.path(key)))
+        };
+        let source = row
+            .word("cap_source", CAP_SOURCES)?
+            .ok_or_else(|| format!("{}: required", row.path("cap_source")))?;
+        rows.push(json!({
+            "reviewer": reviewer,
+            "reason": reason,
+            "estimated_tokens": count("estimated_tokens")?,
+            "cap": count("cap")?,
+            "cap_source": source,
+        }));
+    }
+    Ok(rows)
+}
+
 /// `record_review <phase> --review <json> [--round <review>]`: a round with its concerns, or, with `--round`, more
 /// unchecked symbols and concerns of a round already recorded.
 fn record_review(call: &CommandCall<'_>) -> Result<CommandOutput, String> {
@@ -361,6 +411,7 @@ fn record_review(call: &CommandCall<'_>) -> Result<CommandOutput, String> {
                 }
                 coverage.push(covered);
             }
+            let refused = refused(&doc, &names)?;
             let reviewed_at = now(call)?;
             let name = next_id(graph, "review", &format!("{}/", phase.id), "RV");
             let id = format!("{}/{name}", phase.id);
@@ -379,6 +430,7 @@ fn record_review(call: &CommandCall<'_>) -> Result<CommandOutput, String> {
                     ("reviewers", json!(reviewers)),
                     ("lanes", kept(json!(lanes))),
                     ("coverage", kept(json!(coverage))),
+                    ("refused", kept(json!(refused))),
                     (
                         "consensus",
                         kept(json!(doc.text("consensus")?.unwrap_or_default())),
@@ -579,7 +631,7 @@ pub fn declare(c: &mut ContributionsBuilder) {
                 a.required().description("the phase whose plans were reviewed");
             })
             .arg("review", |a| {
-                a.description("required; the round as JSON: plans, reviewers [{name, model, source}], lanes [{reviewer, summary, strengths, suggestions, risk}], coverage [{reviewer, total, missing}], consensus, strengths, divergent, unchecked [{symbol, why}], concerns [{plan, reviewers, severity, text, actionable, drift, evidence}]");
+                a.description("required; the round as JSON: plans, reviewers [{name, model, source}], lanes [{reviewer, summary, strengths, suggestions, risk}], coverage [{reviewer, total, missing}], refused [{reviewer, reason, estimated_tokens, cap, cap_source}] (the lanes refused for their prompt cap: review_lane_cap's refusal), consensus, strengths, divergent, unchecked [{symbol, why}], concerns [{plan, reviewers, severity, text, actionable, drift, evidence}]");
             })
             .arg("round", |a| {
                 a.description("a round already recorded: the JSON then holds only unchecked and concerns, which are added to it");

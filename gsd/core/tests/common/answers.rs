@@ -54,6 +54,20 @@ pub const ANSWERS: &[(&str, &[&str])] = &[
     ("quick-init", &["items"]),
     ("record-conflict", &["conflict", "reused", "wrote"]),
     ("record-review", &["review", "concerns", "wrote"]),
+    (
+        "review-lane-cap",
+        &[
+            "lane",
+            "estimated_tokens",
+            "cap",
+            "cap_source",
+            "cap_key",
+            "context_window_tokens",
+            "refused",
+            "stub",
+            "refusal",
+        ],
+    ),
     ("security-hooks", &["activeHooks", "skippedHooks"]),
     ("start-plan", &["plan", "started", "head", "recorded"]),
     (

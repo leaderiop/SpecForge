@@ -270,6 +270,7 @@ one row per authored field, no row for another field, every upstream line holdin
 | review | reviewers | gsd-core/workflows/review.md:687 | reviewers: [claude, codex |
 | review | lanes | gsd-core/workflows/review.md:720 | ## <reviewsSection> Review |
 | review | coverage | gsd-core/workflows/review.md:701 | plan_coverage:            # only present |
+| review | refused | gsd-core/workflows/review.md:696 | refused_reviewers:        # only present |
 | review | consensus | gsd-core/workflows/review.md:735 | ## Consensus Summary |
 | review | strengths | gsd-core/workflows/review.md:739 | ### Agreed Strengths |
 | review | divergent | gsd-core/workflows/review.md:745 | ### Divergent Views |

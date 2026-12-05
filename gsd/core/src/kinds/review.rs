@@ -16,6 +16,15 @@ const LANE: &[Field] = &[
     en("risk", RISK),
 ];
 const COVERAGE: &[Field] = &[str("reviewer").r(), int("total"), strs("missing")];
+const REFUSED_REASONS: &[&str] = &["prompt_exceeds_context"];
+const CAP_SOURCES: &[&str] = &["lane", "global", "context-window"];
+const REFUSED: &[Field] = &[
+    str("reviewer").r(),
+    en("reason", REFUSED_REASONS).r(),
+    int("estimated_tokens").r(),
+    int("cap").r(),
+    en("cap_source", CAP_SOURCES).r(),
+];
 const UNCHECKED: &[Field] = &[str("symbol").r(), str("why").r()];
 const OPEN: &[Field] = &[int("high"), int("actionable")];
 
@@ -37,6 +46,9 @@ pub const REVIEW: Kind = Kind::new(
             .doc("each reviewer's section: summary, strengths, suggestions and risk"),
         blocks("coverage", COVERAGE).i().doc(
             "`plan_coverage:`: the plans each reviewer read of the total, and the ones it missed",
+        ),
+        blocks("refused", REFUSED).i().doc(
+            "`refused_reviewers:`: each lane refused because its prompt exceeds its context cap, never trimmed: its estimated tokens, the cap and where the cap came from",
         ),
         str("consensus").i().doc("`## Consensus Summary`"),
         strs("strengths").i().doc("`### Agreed Strengths`"),
