@@ -47,3 +47,29 @@ fn the_new_project_and_milestone_hand_off_to_discuss_phase() {
         }
     }
 }
+
+/// v1.23 #28 (upstream #5416): `git reset --hard` destroys work, so the executor grants itself no exception to its ban
+/// and git-integration never offers it as the way back to a good task. Every line of either text that names it says it
+/// has no exception.
+#[test]
+fn no_agent_or_reference_grants_a_hard_reset() {
+    for path in [
+        "agents/gsd-executor.md",
+        "gsd-core/references/git-integration.md",
+    ] {
+        // an agent body is embedded by the agent roster, not the prompt assets: read the file both come from
+        let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("assets")
+            .join(path);
+        let text = std::fs::read_to_string(&file).unwrap_or_else(|e| panic!("{path}: {e}"));
+        for (n, line) in text.lines().enumerate() {
+            if line.contains("git reset --hard") {
+                assert!(
+                    line.contains("no exception"),
+                    "{path}:{}: grants or offers a hard reset: {line}",
+                    n + 1
+                );
+            }
+        }
+    }
+}

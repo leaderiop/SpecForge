@@ -16,8 +16,8 @@
     "sha256": "989603fad5d09f7dbcd6d01a78de7d7f74c311d90c61e4195233d6268d765db2"
   },
   ".codex/agents/gsd-executor.toml": {
-    "bytes": 48975,
-    "sha256": "920480ab033a9a31cf1719776202d6d6c4bd0c91fcf7e8ba06ade71ca9ad90d1"
+    "bytes": 47803,
+    "sha256": "bf154249767435b04be38b80e49157198b75d3981fac9f0c4ce4eadb2adec0ca"
   },
   ".codex/agents/gsd-integration-checker.toml": {
     "bytes": 21069,

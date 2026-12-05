@@ -161,9 +161,7 @@ agents/gsd-executor.md	kept	35+3	e843f9acbe21
 agents/gsd-executor.md	own	38+5	3	e8dbaa57778c	703d37dde72f	served
 agents/gsd-executor.md	kept	43+4	51fde0765d5b
 agents/gsd-executor.md	own	47+11	9	b3210e524df6	35c8fe7e8ce6	agent
-agents/gsd-executor.md	kept	58+8	deed8be82f77
-agents/gsd-executor.md	own	66+0	1	e3b0c44298fc	e63df20816f9	resync
-agents/gsd-executor.md	kept	66+15	910b4b080c8a
+agents/gsd-executor.md	kept	58+23	d63528ace4d8
 agents/gsd-executor.md	own	81+7	6	08c6894feb6a	768fadcc0ff6	ported-name
 agents/gsd-executor.md	kept	88+1	ad332335cfaa
 agents/gsd-executor.md	own	89+4	4	18491557781f	8f45a36ee1c5	ported-name
@@ -172,7 +170,7 @@ agents/gsd-executor.md	own	96+5	14	23e5acf5b989	4930684eec6d	agent
 agents/gsd-executor.md	kept	101+4	7a329ddc97e1
 agents/gsd-executor.md	own	105+2	2	6d24430581bc	ebf617473c04	served
 agents/gsd-executor.md	kept	107+7	4621b0433ce9
-agents/gsd-executor.md	own	114+1	1	df427a8f9b94	8f22745f6a39	resync
+agents/gsd-executor.md	own	114+1	1	df427a8f9b94	8f22745f6a39	relic
 agents/gsd-executor.md	kept	115+6	777d531b518f
 agents/gsd-executor.md	own	121+3	3	ee78dfb1d1d2	745506e1f931	served
 agents/gsd-executor.md	kept	124+6	6f1cd221ec52
@@ -188,7 +186,7 @@ agents/gsd-executor.md	own	274+0	3	e3b0c44298fc	7af64a663945	agent
 agents/gsd-executor.md	kept	274+34	f565d815d7b2
 agents/gsd-executor.md	own	308+3	3	765b1da8d4fb	3f44cf8d5e91	ported-name
 agents/gsd-executor.md	kept	311+79	3f2148b824c6
-agents/gsd-executor.md	own	390+1	0	57bbe75c4a9f	e3b0c44298fc	resync
+agents/gsd-executor.md	own	390+1	0	57bbe75c4a9f	e3b0c44298fc	served
 agents/gsd-executor.md	kept	391+21	1ef64ac84261
 agents/gsd-executor.md	own	412+2	2	c8bb60611b89	3c49cb22581b	ported-name
 agents/gsd-executor.md	kept	414+12	4252c69781fd
@@ -197,20 +195,16 @@ agents/gsd-executor.md	kept	427+1	c67c1e69145f
 agents/gsd-executor.md	own	428+2	16	6e1f3bfcb0d0	3f14950d8206	agent
 agents/gsd-executor.md	kept	430+2	5f046190424d
 agents/gsd-executor.md	own	432+4	4	d5328e0107c4	1b9137c03a9b	ported-name
-agents/gsd-executor.md	kept	436+11	5dec56cfd601
-agents/gsd-executor.md	own	447+1	1	778f147de948	146e9b614ee1	served
-agents/gsd-executor.md	kept	448+3	11bd6c52030c
-agents/gsd-executor.md	own	451+1	1	de0eddb0be1b	4d763e2c45ce	served
-agents/gsd-executor.md	kept	452+1	ca2b4db60876
-agents/gsd-executor.md	own	453+1	1	7b7292da03b6	9cd0a2f2fd38	served
-agents/gsd-executor.md	kept	454+17	25ecb23dd401
+agents/gsd-executor.md	kept	436+6	f16e2fa1d950
+agents/gsd-executor.md	own	442+23	0	e331dccc41a4	e3b0c44298fc	served
+agents/gsd-executor.md	kept	465+6	d41227d15b73
 agents/gsd-executor.md	own	471+1	1	a04893094d3d	132c12f0fbf8	served
 agents/gsd-executor.md	kept	472+14	2eb866f047a1
 agents/gsd-executor.md	own	486+3	6	c7280d075672	1e8f83d01c3d	served
 agents/gsd-executor.md	kept	489+3	062a756bf38c
 agents/gsd-executor.md	own	492+10	3	446bbc7800bf	04224fea310f	ported-name
 agents/gsd-executor.md	kept	502+1	84257dea8835
-agents/gsd-executor.md	own	503+1	1	b560b4424cea	a9a6a9bd0334	resync
+agents/gsd-executor.md	own	503+1	1	b560b4424cea	a9a6a9bd0334	review
 agents/gsd-executor.md	kept	504+10	df71a36d3a69
 agents/gsd-executor.md	own	514+1	1	fb6918b4c623	0316ebfb5708	served
 agents/gsd-executor.md	kept	515+11	8fcb22a426aa
@@ -227,14 +221,12 @@ agents/gsd-executor.md	kept	575+3	ef06832c93d1
 agents/gsd-executor.md	own	578+1	1	45112a019f85	e1c5aa32277a	served
 agents/gsd-executor.md	kept	579+6	eaaadde66552
 agents/gsd-executor.md	own	585+1	1	8bd370483f0d	dacfb0553a0b	served
-agents/gsd-executor.md	kept	586+15	b354e9cf32c4
-agents/gsd-executor.md	own	601+1	1	af0f275e2506	87544e16fab9	resync
-agents/gsd-executor.md	kept	602+35	f0c46b88a553
+agents/gsd-executor.md	kept	586+51	c59da7e9a547
 agents/gsd-executor.md	own	637+1	1	5946f1f8cdaa	a1a04676112f	served
 agents/gsd-executor.md	kept	638+7	3c63fec2c01a
 agents/gsd-executor.md	own	645+0	26	e3b0c44298fc	ede3e6c3d560	agent
 agents/gsd-executor.md	kept	645+1	20a977861215
-agents/gsd-executor.md	own	646+16	3	20ab78bfb6e9	d08683f0d60b	resync
+agents/gsd-executor.md	own	646+16	3	20ab78bfb6e9	d08683f0d60b	typed-edit
 agents/gsd-executor.md	kept	662+3	c3031fd49e12
 agents/gsd-executor.md	own	665+13	5	815cd88cc639	e30d1f1c8573	agent
 agents/gsd-executor.md	kept	678+1	ad332335cfaa
@@ -250,15 +242,15 @@ agents/gsd-executor.md	own	729+19	15	f9bd4f5a18d6	718ff4cc1f20	ported-name
 agents/gsd-executor.md	kept	748+2	6013733e46c7
 agents/gsd-executor.md	own	750+18	0	2d2254a32e59	e3b0c44298fc	served
 agents/gsd-executor.md	kept	768+1	4b53aba5e2d0
-agents/gsd-executor.md	own	769+8	1	4ee626acac5f	f389d237f9ad	resync
+agents/gsd-executor.md	own	769+8	1	4ee626acac5f	f389d237f9ad	ported-name
 agents/gsd-executor.md	kept	777+2	5f046190424d
-agents/gsd-executor.md	own	779+46	20	0f92265f70f7	aa8d3a975950	resync
+agents/gsd-executor.md	own	779+46	20	0f92265f70f7	aa8d3a975950	ported-name
 agents/gsd-executor.md	kept	825+2	e6e21763b4a9
 agents/gsd-executor.md	own	827+0	2	e3b0c44298fc	e3b0c44298fc	markdown
 agents/gsd-executor.md	kept	827+3	9afcc38ba290
-agents/gsd-executor.md	own	830+4	3	40bc4cf94d42	b2c8246aec10	resync
+agents/gsd-executor.md	own	830+4	3	40bc4cf94d42	b2c8246aec10	ported-name
 agents/gsd-executor.md	kept	834+4	edaf73f4a085
-agents/gsd-executor.md	own	838+31	18	04eac68b9fb2	3979012e1a10	resync
+agents/gsd-executor.md	own	838+31	18	04eac68b9fb2	3979012e1a10	ported-name
 agents/gsd-executor.md	kept	869+8	4e914ff61701
 agents/gsd-executor.md	own	877+1	1	e785f412ff91	ec30ee64062b	agent
 agents/gsd-executor.md	kept	878+22	2d3da4cb7a3c
@@ -1487,12 +1479,10 @@ gsd-core/references/git-integration.md	own	115+1	1	8a331fdde703	2450bc857946	thr
 gsd-core/references/git-integration.md	kept	116+17	5df36ad14a7a
 gsd-core/references/git-integration.md	own	133+1	1	227621c6fb63	2eb8c36f2046	ported-name
 gsd-core/references/git-integration.md	kept	134+5	b5d6374557d3
-gsd-core/references/git-integration.md	own	139+3	1	15af0da8bfc9	62321d2c7733	resync
+gsd-core/references/git-integration.md	own	139+3	1	15af0da8bfc9	62321d2c7733	ported-name
 gsd-core/references/git-integration.md	kept	142+19	59e26d9559e6
 gsd-core/references/git-integration.md	own	161+1	1	23b641f2d122	8842cb27c4b7	ported-name
-gsd-core/references/git-integration.md	kept	162+83	2f338c3582d7
-gsd-core/references/git-integration.md	own	245+1	1	787bde67b13a	6bfe02a4a18b	resync
-gsd-core/references/git-integration.md	kept	246+13	d23511eb8e16
+gsd-core/references/git-integration.md	kept	162+97	f5e610fde03a
 gsd-core/references/git-integration.md	own	259+54	0	dbec8a3b92c0	e3b0c44298fc	ported-name
 gsd-core/references/gsd-run-resolver.md	own	1+3	3	6a15b5587cfa	b833a6a94826	ported-name
 gsd-core/references/gsd-run-resolver.md	kept	4+3	8ecbd04699a2
