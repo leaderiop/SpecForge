@@ -36,12 +36,12 @@
     "sha256": "f7342547d451099db854af20c3e1079cfbd34c1d78974b0d20fb31a213a41a82"
   },
   ".claude/agents/gsd-plan-checker.md": {
-    "bytes": 54601,
-    "sha256": "aa1736d17eb1dbfc4796d8a29ec12035990f2bf47c4385ee256bde45274c407c"
+    "bytes": 54922,
+    "sha256": "b02c1c802be816b061798bc5806070113bd9131df2e39342d6e6fa13b584bacf"
   },
   ".claude/agents/gsd-planner.md": {
-    "bytes": 59121,
-    "sha256": "43b6c96eaac2fe4e052785c6c1c5d76b9ea5f8e342cab343013a7f79c6729e99"
+    "bytes": 59400,
+    "sha256": "e56ca186a4d3520b0d66655f3cd898d75e7d3854a36e8b9615e0879a9fd02062"
   },
   ".claude/agents/gsd-project-researcher.md": {
     "bytes": 17325,

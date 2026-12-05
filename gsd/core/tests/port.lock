@@ -544,10 +544,10 @@ agents/gsd-plan-checker.md	own	857+5	3	3966db272062	f37fe3ef2a93	served
 agents/gsd-plan-checker.md	kept	862+18	141128761353
 agents/gsd-plan-checker.md	own	880+2	2	c3b0037d9435	efd0afa46e5a	ported-name
 agents/gsd-plan-checker.md	kept	882+80	86baf956b4f3
-agents/gsd-plan-checker.md	own	962+14	0	6c595ce88cda	e3b0c44298fc	served
-agents/gsd-plan-checker.md	kept	976+71	9f62ca110759
-agents/gsd-plan-checker.md	own	1047+2	0	98622e20d1b5	e3b0c44298fc	served
-agents/gsd-plan-checker.md	kept	1049+44	13deeadbca6f
+agents/gsd-plan-checker.md	own	962+13	3	23cef6b2cec9	1c3cc4feda8b	agent
+agents/gsd-plan-checker.md	kept	975+72	3341383e1f10
+agents/gsd-plan-checker.md	own	1047+1	1	39c882d28769	105c468725d1	served
+agents/gsd-plan-checker.md	kept	1048+45	9b3577ebb8d2
 agents/gsd-planner.md	kept	13+10	5314484b14a3
 agents/gsd-planner.md	own	23+1	1	20cdb0b15e49	c97a032be06d	agent
 agents/gsd-planner.md	kept	24+14	3e234a7f3940
@@ -613,8 +613,8 @@ agents/gsd-planner.md	own	903+4	2	47d03f446ea5	6121098f8ff4	ported-name
 agents/gsd-planner.md	kept	907+22	9899f8e3b530
 agents/gsd-planner.md	own	929+1	2	c51f9190bedc	505b28c5d2f2	review
 agents/gsd-planner.md	kept	930+7	81d56d197c2b
-agents/gsd-planner.md	own	937+13	0	322f794b3cf7	e3b0c44298fc	served
-agents/gsd-planner.md	kept	950+54	9ee284596648
+agents/gsd-planner.md	own	937+12	3	5911ca34db9e	70dd3a259ed0	agent
+agents/gsd-planner.md	kept	949+55	1a10362e1cb2
 agents/gsd-planner.md	own	1004+2	2	360b2e89f8b1	142028f31893	served
 agents/gsd-planner.md	kept	1006+8	d552351d2d32
 agents/gsd-planner.md	own	1014+1	1	20dcb2676a84	16e4cba4ac28	agent
@@ -4219,21 +4219,19 @@ gsd-core/workflows/plan-phase.md	kept	1+8	0f44690b3b43
 gsd-core/workflows/plan-phase.md	own	9+1	1	d0258a64c999	6cd083c68516	prose
 gsd-core/workflows/plan-phase.md	kept	10+15	2544a03b86a2
 gsd-core/workflows/plan-phase.md	own	25+1	1	bb1cbea04edc	e1167c6aed90	prose
-gsd-core/workflows/plan-phase.md	kept	26+36	d4696eb9b853
-gsd-core/workflows/plan-phase.md	own	62+1	1	e38de3d8291d	21c86a7f3a54	resync
-gsd-core/workflows/plan-phase.md	kept	63+10	ae8ed837beac
+gsd-core/workflows/plan-phase.md	kept	26+47	6f371d4866e8
 gsd-core/workflows/plan-phase.md	own	73+11	5	ffee07495618	ea150c9000fb	ported-name
 gsd-core/workflows/plan-phase.md	kept	84+4	3fcad43dabfc
 gsd-core/workflows/plan-phase.md	own	88+2	2	28c9893ca9c7	bbea5bc14c32	args
 gsd-core/workflows/plan-phase.md	kept	90+2	b7349b514038
-gsd-core/workflows/plan-phase.md	own	92+17	16	38d3588522b9	7e71a5fb5379	resync
+gsd-core/workflows/plan-phase.md	own	92+8	7	d4fb875c10ec	8a5914519d85	ported-name
+gsd-core/workflows/plan-phase.md	kept	100+4	2032d7b8df55
+gsd-core/workflows/plan-phase.md	own	104+5	5	d50a760fe685	2d7618357e66	review
 gsd-core/workflows/plan-phase.md	kept	109+5	eec253415c87
 gsd-core/workflows/plan-phase.md	own	114+1	1	0ad8dc5ef1be	d65d0a2a4ce1	prose
 gsd-core/workflows/plan-phase.md	kept	115+5	14d516cf073a
 gsd-core/workflows/plan-phase.md	own	120+1	1	cbcd006aa2e7	d82653963338	args
-gsd-core/workflows/plan-phase.md	kept	121+5	443c7d013974
-gsd-core/workflows/plan-phase.md	own	126+1	1	f98d34327be1	f420405afd8f	resync
-gsd-core/workflows/plan-phase.md	kept	127+3	b8feb6979e42
+gsd-core/workflows/plan-phase.md	kept	121+9	bf9c1cfcbb3e
 gsd-core/workflows/plan-phase.md	own	130+1	1	0dd8f46d273a	5c9cfd730f1e	served
 gsd-core/workflows/plan-phase.md	kept	131+3	121ca752046f
 gsd-core/workflows/plan-phase.md	own	134+7	4	69442a81a138	43edf86926d3	served
@@ -4253,9 +4251,7 @@ gsd-core/workflows/plan-phase.md	kept	170+9	5c2928c57333
 gsd-core/workflows/plan-phase.md	own	179+3	3	4b457be4e642	12be887c37a5	ported-name
 gsd-core/workflows/plan-phase.md	kept	182+5	f77b63628bbb
 gsd-core/workflows/plan-phase.md	own	187+1	1	b7c24fc32923	0aea60d810d6	prose
-gsd-core/workflows/plan-phase.md	kept	188+2	292b765a2434
-gsd-core/workflows/plan-phase.md	own	190+1	1	4935d52346b1	49910d2d9856	resync
-gsd-core/workflows/plan-phase.md	kept	191+6	50bed4b7b577
+gsd-core/workflows/plan-phase.md	kept	188+9	d79048f6021e
 gsd-core/workflows/plan-phase.md	own	197+1	1	bc2cac3523ad	a7e11f4dd65d	ported-name
 gsd-core/workflows/plan-phase.md	kept	198+3	edce710cdabd
 gsd-core/workflows/plan-phase.md	own	201+1	1	e5853fd2268c	f201b410f82b	served
@@ -4264,7 +4260,7 @@ gsd-core/workflows/plan-phase.md	own	210+5	2	7c9339a6244f	a5a2e430d08f	ported-na
 gsd-core/workflows/plan-phase.md	kept	215+1	47597e7be384
 gsd-core/workflows/plan-phase.md	own	216+1	1	915251152b7c	ac81aa9e57ae	args
 gsd-core/workflows/plan-phase.md	kept	217+11	f3d1e5d57eb7
-gsd-core/workflows/plan-phase.md	own	228+4	7	1ad1433fc7f7	64cd30b04937	resync
+gsd-core/workflows/plan-phase.md	own	228+4	7	1ad1433fc7f7	64cd30b04937	ported-name
 gsd-core/workflows/plan-phase.md	kept	232+3	93e8c08e90fd
 gsd-core/workflows/plan-phase.md	own	235+1	1	91b15134c8a0	744f302dc87d	ported-name
 gsd-core/workflows/plan-phase.md	kept	236+12	1d3220abd5fb
@@ -4283,24 +4279,20 @@ gsd-core/workflows/plan-phase.md	kept	319+10	db171b914c92
 gsd-core/workflows/plan-phase.md	own	329+1	1	18097309333a	0747a351ecf9	ported-name
 gsd-core/workflows/plan-phase.md	kept	330+16	338452d2abae
 gsd-core/workflows/plan-phase.md	own	346+1	1	ac435196f69d	06080016318d	ported-name
-gsd-core/workflows/plan-phase.md	kept	347+13	3eccc101a1ad
-gsd-core/workflows/plan-phase.md	own	360+3	3	638aaaf1a889	aef7ea3f4fcd	resync
-gsd-core/workflows/plan-phase.md	kept	363+31	3647ed678a71
-gsd-core/workflows/plan-phase.md	own	394+1	1	1c6196493e4a	b68b9c4d810c	resync
-gsd-core/workflows/plan-phase.md	kept	395+13	24a17fdbdf91
+gsd-core/workflows/plan-phase.md	kept	347+61	4e5912dc5641
 gsd-core/workflows/plan-phase.md	own	408+1	1	35e50e55eb65	3f93b1cb099e	ported-name
 gsd-core/workflows/plan-phase.md	kept	409+5	feb34088fb59
-gsd-core/workflows/plan-phase.md	own	414+1	1	e8c3d2415b50	bb77cafddd4a	resync
+gsd-core/workflows/plan-phase.md	own	414+1	1	e8c3d2415b50	bb77cafddd4a	ported-name
 gsd-core/workflows/plan-phase.md	kept	415+1	2fe91229ed87
 gsd-core/workflows/plan-phase.md	own	416+1	1	a21bd339d8ae	8f135aa264e3	ported-name
 gsd-core/workflows/plan-phase.md	kept	417+14	82b78fdb933b
 gsd-core/workflows/plan-phase.md	own	431+1	1	dbab03bcd277	6513416c60ca	review
 gsd-core/workflows/plan-phase.md	kept	432+8	4a4670f0ed15
-gsd-core/workflows/plan-phase.md	own	440+1	11	c67d4b2cc536	1c4020f64911	resync
+gsd-core/workflows/plan-phase.md	own	440+1	11	c67d4b2cc536	a74f06ef8f64	review
 gsd-core/workflows/plan-phase.md	kept	441+10	9fa442bd8905
-gsd-core/workflows/plan-phase.md	own	451+1	1	826411282828	99589cf686f1	resync
+gsd-core/workflows/plan-phase.md	own	451+1	1	826411282828	ef845edcbca7	prose
 gsd-core/workflows/plan-phase.md	kept	452+6	a158cba9f1fa
-gsd-core/workflows/plan-phase.md	own	458+1	1	703073a409bd	6efe138bf3ab	resync
+gsd-core/workflows/plan-phase.md	own	458+1	1	703073a409bd	42997379366f	prose
 gsd-core/workflows/plan-phase.md	kept	459+2	5f046190424d
 gsd-core/workflows/plan-phase.md	own	461+8	6	134d80ad54cd	fd9ce1ce31da	served
 gsd-core/workflows/plan-phase.md	kept	469+1	ad332335cfaa
@@ -4310,32 +4302,24 @@ gsd-core/workflows/plan-phase.md	own	482+1	1	e31faff30e79	26793a41f939	ported-na
 gsd-core/workflows/plan-phase.md	kept	483+6	e368ab768a33
 gsd-core/workflows/plan-phase.md	own	489+1	1	2d4607db959e	3d24b41fe7b8	workflow
 gsd-core/workflows/plan-phase.md	kept	490+12	2008a8f71259
-gsd-core/workflows/plan-phase.md	own	502+1	1	72120983319c	91a1a7d59dd8	resync
-gsd-core/workflows/plan-phase.md	kept	503+6	5975fabb2ab2
-gsd-core/workflows/plan-phase.md	own	509+1	1	85d60469962d	d92d9eb84019	resync
-gsd-core/workflows/plan-phase.md	kept	510+4	fbea33232c28
+gsd-core/workflows/plan-phase.md	own	502+1	1	72120983319c	91a1a7d59dd8	relic
+gsd-core/workflows/plan-phase.md	kept	503+11	d3a8415a8fdb
 gsd-core/workflows/plan-phase.md	own	514+1	1	e4ea6a005e89	1f55cb635c31	ported-name
 gsd-core/workflows/plan-phase.md	kept	515+3	59a461e33842
-gsd-core/workflows/plan-phase.md	own	518+5	8	1bcb87467ba0	a037d5157066	resync
-gsd-core/workflows/plan-phase.md	kept	523+2	a92bd4e704b3
+gsd-core/workflows/plan-phase.md	own	518+3	3	2200a3b7c505	6c44823c34c7	relic
+gsd-core/workflows/plan-phase.md	kept	521+4	2969c05ec07f
 gsd-core/workflows/plan-phase.md	own	525+2	2	e2104e7847a0	271b92588d2b	args
 gsd-core/workflows/plan-phase.md	kept	527+4	adbc9760e408
 gsd-core/workflows/plan-phase.md	own	531+1	1	f77a04fc7c0c	171dc2ee16a2	ported-name
-gsd-core/workflows/plan-phase.md	kept	532+4	976f81365dba
-gsd-core/workflows/plan-phase.md	own	536+1	1	7f67fd3691e5	c75d5296ff42	resync
-gsd-core/workflows/plan-phase.md	kept	537+4	5ee2cb6c7369
+gsd-core/workflows/plan-phase.md	kept	532+9	85b99f6e1880
 gsd-core/workflows/plan-phase.md	own	541+1	1	fc02fcfae6ff	d68e2b546b07	served
-gsd-core/workflows/plan-phase.md	kept	542+3	85c1e451c667
-gsd-core/workflows/plan-phase.md	own	545+3	3	fbfa44928001	082f982e6cf5	resync
-gsd-core/workflows/plan-phase.md	kept	548+6	a9e2ee3c59cd
+gsd-core/workflows/plan-phase.md	kept	542+12	6a1a7177dd04
 gsd-core/workflows/plan-phase.md	own	554+1	1	d3c3a5f54e7e	562aec4223d6	ported-name
-gsd-core/workflows/plan-phase.md	kept	555+3	c1cc09a9776c
-gsd-core/workflows/plan-phase.md	own	558+4	4	e8b5cff79514	7add806c08b5	resync
+gsd-core/workflows/plan-phase.md	kept	555+6	484f248e5abc
+gsd-core/workflows/plan-phase.md	own	561+1	1	3a02ad9f3080	ee0b6520bd5e	args
 gsd-core/workflows/plan-phase.md	kept	562+5	563f0710dbca
 gsd-core/workflows/plan-phase.md	own	567+1	1	fc02fcfae6ff	d68e2b546b07	served
-gsd-core/workflows/plan-phase.md	kept	568+3	85c1e451c667
-gsd-core/workflows/plan-phase.md	own	571+3	3	b0be788d94e8	5be0488c2bf5	resync
-gsd-core/workflows/plan-phase.md	kept	574+4	283852ed95ab
+gsd-core/workflows/plan-phase.md	kept	568+10	ab3d694bab01
 gsd-core/workflows/plan-phase.md	own	578+1	1	e793fcef6e2d	c7e5eaada611	review
 gsd-core/workflows/plan-phase.md	kept	579+1	4981ac778906
 gsd-core/workflows/plan-phase.md	own	580+1	1	e566e251c715	3a3d725a2aee	args
@@ -4343,16 +4327,14 @@ gsd-core/workflows/plan-phase.md	kept	581+3	b673f827ccda
 gsd-core/workflows/plan-phase.md	own	584+1	1	95ed9ae192de	4b4d234cdfbf	args
 gsd-core/workflows/plan-phase.md	kept	585+11	574e8aa88027
 gsd-core/workflows/plan-phase.md	own	596+1	1	1c93c64d3a14	bec0e47d1920	ported-name
-gsd-core/workflows/plan-phase.md	kept	597+4	1835786a6f38
-gsd-core/workflows/plan-phase.md	own	601+1	2	96bba9ddefa2	1fa6bfc0624d	resync
-gsd-core/workflows/plan-phase.md	kept	602+4	24bd69ce6745
+gsd-core/workflows/plan-phase.md	kept	597+9	ed46b39e4092
 gsd-core/workflows/plan-phase.md	own	606+1	1	58535745ec62	1cb6d20ea9e0	served
 gsd-core/workflows/plan-phase.md	kept	607+9	f7e3ebb4a049
 gsd-core/workflows/plan-phase.md	own	616+10	9	8915b091d8f0	e91ccebd9957	served
 gsd-core/workflows/plan-phase.md	kept	626+2	cf20484c5213
 gsd-core/workflows/plan-phase.md	own	628+2	2	182be28077a8	424ad1637a9b	served
 gsd-core/workflows/plan-phase.md	kept	630+5	cd0297d47f83
-gsd-core/workflows/plan-phase.md	own	635+3	2	03467f15e429	5e508dba7c5c	resync
+gsd-core/workflows/plan-phase.md	own	635+3	2	03467f15e429	5e508dba7c5c	served
 gsd-core/workflows/plan-phase.md	kept	638+3	734c7e4926ef
 gsd-core/workflows/plan-phase.md	own	641+1	1	43cf2561ccbb	d68e2b546b07	served
 gsd-core/workflows/plan-phase.md	kept	642+20	c7688354d709
@@ -4370,24 +4352,18 @@ gsd-core/workflows/plan-phase.md	own	723+3	2	4bad6bf0df73	e913c42c425d	ported-na
 gsd-core/workflows/plan-phase.md	kept	726+12	548454807d05
 gsd-core/workflows/plan-phase.md	own	738+1	2	c6584ad07762	81744e9fddc4	answer
 gsd-core/workflows/plan-phase.md	kept	739+5	7731bff1c300
-gsd-core/workflows/plan-phase.md	own	744+3	2	89e0486bdda7	09dca53c7b21	resync
+gsd-core/workflows/plan-phase.md	own	744+3	2	89e0486bdda7	29a49056f927	wait
 gsd-core/workflows/plan-phase.md	kept	747+13	47262067949b
 gsd-core/workflows/plan-phase.md	own	760+1	1	307c96a4d2ab	307c96a4d2ab	markdown
 gsd-core/workflows/plan-phase.md	kept	761+3	5105cdc8e3f6
 gsd-core/workflows/plan-phase.md	own	764+14	12	ca9d90b5f738	ab9f0d044918	review
 gsd-core/workflows/plan-phase.md	kept	778+3	82960f6be81c
-gsd-core/workflows/plan-phase.md	own	781+9	0	51439913ae03	e3b0c44298fc	resync
-gsd-core/workflows/plan-phase.md	kept	790+7	fe178a1d9ab8
-gsd-core/workflows/plan-phase.md	own	797+1	1	07e4482e146a	4c2bbe127a74	resync
-gsd-core/workflows/plan-phase.md	kept	798+12	b984b3956ff7
+gsd-core/workflows/plan-phase.md	own	781+9	0	51439913ae03	e3b0c44298fc	served
+gsd-core/workflows/plan-phase.md	kept	790+20	54db3d3ebdb3
 gsd-core/workflows/plan-phase.md	own	810+7	7	abe010cb94c1	a3601c7aae82	prose
 gsd-core/workflows/plan-phase.md	kept	817+5	d55cf5794d8c
 gsd-core/workflows/plan-phase.md	own	822+6	4	333eb490da12	f4595755f76d	review
-gsd-core/workflows/plan-phase.md	kept	828+31	7c894de12b1c
-gsd-core/workflows/plan-phase.md	own	859+1	0	ca99b77d33c5	e3b0c44298fc	resync
-gsd-core/workflows/plan-phase.md	kept	860+4	632dd3c75aee
-gsd-core/workflows/plan-phase.md	own	864+1	1	d37e5a398858	73f4692003bf	resync
-gsd-core/workflows/plan-phase.md	kept	865+6	d2043b863b5e
+gsd-core/workflows/plan-phase.md	kept	828+43	bde9b7ee4de8
 gsd-core/workflows/plan-phase.md	own	871+1	1	44daffd15032	fc2aa894b301	prose
 gsd-core/workflows/plan-phase.md	kept	872+10	a96f02f25052
 gsd-core/workflows/plan-phase.md	own	882+3	4	98e8b859ad95	b9c08f93fd31	prose
@@ -4400,19 +4376,19 @@ gsd-core/workflows/plan-phase.md	own	944+1	1	6a17eb0e7f31	9c717bcca02d	prose
 gsd-core/workflows/plan-phase.md	kept	945+8	92192fbc3b5c
 gsd-core/workflows/plan-phase.md	own	953+1	1	4e6ffb898c76	9fc05903b238	prose
 gsd-core/workflows/plan-phase.md	kept	954+5	bae819de4614
-gsd-core/workflows/plan-phase.md	own	959+2	1	6e159e00a9d7	f1b901847390	resync
+gsd-core/workflows/plan-phase.md	own	959+2	1	6e159e00a9d7	f1b901847390	relic
 gsd-core/workflows/plan-phase.md	kept	961+4	37c168c3e8c5
 gsd-core/workflows/plan-phase.md	own	965+1	1	e244468fa11c	3aedeb39aabc	wait
 gsd-core/workflows/plan-phase.md	kept	966+6	62842cfe0c48
 gsd-core/workflows/plan-phase.md	own	972+1	1	d053d94ebfcb	8dbe26ba0107	review
 gsd-core/workflows/plan-phase.md	kept	973+4	f0ead38b123e
-gsd-core/workflows/plan-phase.md	own	977+3	3	a15b03fd119c	7838efa7a537	resync
+gsd-core/workflows/plan-phase.md	own	977+3	3	a15b03fd119c	c1b00c2322ea	wait
 gsd-core/workflows/plan-phase.md	kept	980+9	4dacdc7f851a
 gsd-core/workflows/plan-phase.md	own	989+1	2	727a98e17736	2def94acb299	review
 gsd-core/workflows/plan-phase.md	kept	990+8	452c3d20e3a2
-gsd-core/workflows/plan-phase.md	own	998+1	1	b1dbe0541d8e	d75c7d98ec31	resync
+gsd-core/workflows/plan-phase.md	own	998+1	1	b1dbe0541d8e	d75c7d98ec31	relic
 gsd-core/workflows/plan-phase.md	kept	999+2	5f046190424d
-gsd-core/workflows/plan-phase.md	own	1001+4	4	71e4cb412616	b648d640737b	resync
+gsd-core/workflows/plan-phase.md	own	1001+4	4	71e4cb412616	b648d640737b	ported-name
 gsd-core/workflows/plan-phase.md	kept	1005+3	6fe04d575bc3
 gsd-core/workflows/plan-phase.md	own	1008+1	1	8ef552f335a5	9e2817cd4d06	prose
 gsd-core/workflows/plan-phase.md	kept	1009+3	c91c34d65e63
@@ -4426,25 +4402,25 @@ gsd-core/workflows/plan-phase.md	own	1050+6	2	55d145b92095	f0c9ea84b064	prose
 gsd-core/workflows/plan-phase.md	kept	1056+30	0e3a7a43e33a
 gsd-core/workflows/plan-phase.md	own	1086+3	3	e27f847e53ca	efbe6e8fd587	prose
 gsd-core/workflows/plan-phase.md	kept	1089+12	c5a8bc21d82e
-gsd-core/workflows/plan-phase.md	own	1101+1	0	bfa74ab95733	e3b0c44298fc	resync
+gsd-core/workflows/plan-phase.md	own	1101+1	0	bfa74ab95733	e3b0c44298fc	relic
 gsd-core/workflows/plan-phase.md	kept	1102+7	d7e7f7442a54
 gsd-core/workflows/plan-phase.md	own	1109+1	1	9161c5468f6b	f9657aeba7b7	review
 gsd-core/workflows/plan-phase.md	kept	1110+2	d324af965371
 gsd-core/workflows/plan-phase.md	own	1112+1	1	f1b901847390	f1b901847390	markdown
 gsd-core/workflows/plan-phase.md	kept	1113+2	9394338f94f6
-gsd-core/workflows/plan-phase.md	own	1115+5	5	c25b1afcf4ba	3677da63e94e	resync
+gsd-core/workflows/plan-phase.md	own	1115+5	5	c25b1afcf4ba	4b63b2583bad	wait
 gsd-core/workflows/plan-phase.md	kept	1120+3	9fae43e26948
-gsd-core/workflows/plan-phase.md	own	1123+2	2	7ff4d9a1e74f	0df85fb9aa3b	resync
-gsd-core/workflows/plan-phase.md	kept	1125+10	4c4b56ef2ffa
-gsd-core/workflows/plan-phase.md	own	1135+4	4	0d1f4cbd017a	9f1060876873	resync
+gsd-core/workflows/plan-phase.md	own	1123+1	1	95c9da6a054f	20a62539e78b	served
+gsd-core/workflows/plan-phase.md	kept	1124+11	34b85dd89547
+gsd-core/workflows/plan-phase.md	own	1135+4	4	0d1f4cbd017a	9f1060876873	ported-name
 gsd-core/workflows/plan-phase.md	kept	1139+41	c99c47868c4c
 gsd-core/workflows/plan-phase.md	own	1180+2	1	17368efa2f19	4ecbfa223868	prose
 gsd-core/workflows/plan-phase.md	kept	1182+17	4a224d851802
-gsd-core/workflows/plan-phase.md	own	1199+1	0	bfa74ab95733	e3b0c44298fc	resync
+gsd-core/workflows/plan-phase.md	own	1199+1	0	bfa74ab95733	e3b0c44298fc	relic
 gsd-core/workflows/plan-phase.md	kept	1200+7	cd583b8b082d
 gsd-core/workflows/plan-phase.md	own	1207+1	1	7453e7f88db6	f078c3017332	review
 gsd-core/workflows/plan-phase.md	kept	1208+5	9cf59b3c9471
-gsd-core/workflows/plan-phase.md	own	1213+5	5	9a26194ed5d4	f2c410ac5544	resync
+gsd-core/workflows/plan-phase.md	own	1213+5	5	9a26194ed5d4	3377ae2eb5aa	wait
 gsd-core/workflows/plan-phase.md	kept	1218+5	c012ff7be27d
 gsd-core/workflows/plan-phase.md	own	1223+1	1	ee7f838d61f1	fcf022f421bd	ported-name
 gsd-core/workflows/plan-phase.md	kept	1224+3	e0a398cb172e
@@ -4478,15 +4454,17 @@ gsd-core/workflows/plan-phase.md	own	1381+2	2	6173b706d3eb	81bcf271539f	served
 gsd-core/workflows/plan-phase.md	kept	1383+29	8cd7aed164b8
 gsd-core/workflows/plan-phase.md	own	1412+1	1	08626f6d12d3	fb669f76cbab	typed-edit
 gsd-core/workflows/plan-phase.md	kept	1413+5	4b1d0d85f504
-gsd-core/workflows/plan-phase.md	own	1418+26	17	e31d6a965e80	813044ab4146	resync
-gsd-core/workflows/plan-phase.md	kept	1444+1	ad332335cfaa
-gsd-core/workflows/plan-phase.md	own	1445+8	11	817e8c69e699	dcda32e6252c	resync
+gsd-core/workflows/plan-phase.md	own	1418+1	1	46c35b9cab3e	fddbea718d47	prose
+gsd-core/workflows/plan-phase.md	kept	1419+3	298fe60ff283
+gsd-core/workflows/plan-phase.md	own	1422+21	9	acf9995d8a86	1b448984c2f9	ported-name
+gsd-core/workflows/plan-phase.md	kept	1443+2	5f046190424d
+gsd-core/workflows/plan-phase.md	own	1445+8	11	817e8c69e699	dcda32e6252c	ported-name
 gsd-core/workflows/plan-phase.md	kept	1453+2	5f046190424d
-gsd-core/workflows/plan-phase.md	own	1455+4	4	fc35435aceda	704b92484032	resync
+gsd-core/workflows/plan-phase.md	own	1455+4	4	fc35435aceda	704b92484032	ported-name
 gsd-core/workflows/plan-phase.md	kept	1459+6	bf1344c0aa58
 gsd-core/workflows/plan-phase.md	own	1465+1	1	a4839c997b7f	7b0af07f7065	relic
 gsd-core/workflows/plan-phase.md	kept	1466+2	5f046190424d
-gsd-core/workflows/plan-phase.md	own	1468+7	4	324dfd62d43e	b6764f794954	resync
+gsd-core/workflows/plan-phase.md	own	1468+7	4	324dfd62d43e	b6764f794954	ported-name
 gsd-core/workflows/plan-phase.md	kept	1475+3	a7deed4927c9
 gsd-core/workflows/plan-phase.md	own	1478+1	1	ee38132e68b2	ed92257b5ded	jq
 gsd-core/workflows/plan-phase.md	kept	1479+12	624f12708747
@@ -4500,22 +4478,24 @@ gsd-core/workflows/plan-phase.md	own	1527+1	1	feb1a1178519	0e2023199b16	review
 gsd-core/workflows/plan-phase.md	kept	1528+17	0e417ff875ff
 gsd-core/workflows/plan-phase.md	own	1545+1	1	5501d8735797	2a9da5bba9bd	args
 gsd-core/workflows/plan-phase.md	kept	1546+4	0cb6ac40b83c
-gsd-core/workflows/plan-phase.md	own	1550+1	1	ee177221bc28	773194c15d1c	resync
+gsd-core/workflows/plan-phase.md	own	1550+1	1	ee177221bc28	773194c15d1c	prose
 gsd-core/workflows/plan-phase.md	kept	1551+13	52660f66ba78
 gsd-core/workflows/plan-phase.md	own	1564+1	1	be1ed7c93b5c	5f195ec38e55	ported-name
 gsd-core/workflows/plan-phase.md	kept	1565+15	05f1d39e9586
-gsd-core/workflows/plan-phase/detail/elaboration.md	kept	1+6	73b113de4936
-gsd-core/workflows/plan-phase/detail/elaboration.md	own	7+12	0	64a9fc6e0653	e3b0c44298fc	resync
-gsd-core/workflows/plan-phase/detail/elaboration.md	kept	19+2	4b163f564756
-gsd-core/workflows/plan-phase/detail/elaboration.md	own	21+1	1	ffeb71e4045c	11c68d530907	resync
+gsd-core/workflows/plan-phase/detail/elaboration.md	kept	1+8	352d2f1555af
+gsd-core/workflows/plan-phase/detail/elaboration.md	own	9+1	1	588a2045630e	33a424316cf3	prose
+gsd-core/workflows/plan-phase/detail/elaboration.md	kept	10+3	a2b3623a9981
+gsd-core/workflows/plan-phase/detail/elaboration.md	own	13+1	1	bd4147db7e80	7bc1dd36d121	served
+gsd-core/workflows/plan-phase/detail/elaboration.md	kept	14+7	a84a65192bcb
+gsd-core/workflows/plan-phase/detail/elaboration.md	own	21+1	1	ffeb71e4045c	11c68d530907	relic
 gsd-core/workflows/plan-phase/detail/elaboration.md	kept	22+11	6d09ec7780b2
-gsd-core/workflows/plan-phase/detail/elaboration.md	own	33+25	1	6c9b81a954f5	93a83213d07a	resync
+gsd-core/workflows/plan-phase/detail/elaboration.md	own	33+25	1	6c9b81a954f5	93a83213d07a	served
 gsd-core/workflows/plan-phase/detail/elaboration.md	kept	58+49	d5ff19679d96
 gsd-core/workflows/plan-phase/detail/elaboration.md	own	107+1	1	a1eaaef18592	7df5f3fa4170	prose
 gsd-core/workflows/plan-phase/detail/elaboration.md	kept	108+27	a93bf2e8d7fa
 gsd-core/workflows/plan-phase/detail/elaboration.md	own	135+1	15	6eaee776ee34	38c71272ab5d	prose
 gsd-core/workflows/plan-phase/detail/elaboration.md	kept	136+3	a6309ad666f3
-gsd-core/workflows/plan-phase/detail/elaboration.md	own	139+16	3	07823f755ba0	792c91c23c69	resync
+gsd-core/workflows/plan-phase/detail/elaboration.md	own	139+16	3	07823f755ba0	792c91c23c69	served
 gsd-core/workflows/plan-phase/detail/elaboration.md	kept	155+50	8ba09d897638
 gsd-core/workflows/plan-phase/detail/elaboration.md	own	205+3	3	54be0acd1391	665190d7872c	ported-name
 gsd-core/workflows/plan-phase/detail/elaboration.md	kept	208+14	d4ba6eb04c0f
@@ -4550,15 +4530,15 @@ gsd-core/workflows/plan-phase/steps/chunked-planning-mode.md	own	39+4	4	8f6cc14e
 gsd-core/workflows/plan-phase/steps/chunked-planning-mode.md	kept	43+7	dff846e0dd4e
 gsd-core/workflows/plan-phase/steps/chunked-planning-mode.md	own	50+2	2	9e7b96af7ab8	7ee47ad48112	served
 gsd-core/workflows/plan-phase/steps/chunked-planning-mode.md	kept	52+2	9394338f94f6
-gsd-core/workflows/plan-phase/steps/chunked-planning-mode.md	own	54+3	1	9045192731b1	6c1c29bf4e05	resync
+gsd-core/workflows/plan-phase/steps/chunked-planning-mode.md	own	54+3	1	9045192731b1	6c1c29bf4e05	relic
 gsd-core/workflows/plan-phase/steps/chunked-planning-mode.md	kept	57+6	9a857c4d981f
 gsd-core/workflows/plan-phase/steps/chunked-planning-mode.md	own	63+2	2	6a9a45af65f0	b3fe2ff8b62a	served
 gsd-core/workflows/plan-phase/steps/chunked-planning-mode.md	kept	65+6	563b0185b22c
-gsd-core/workflows/plan-phase/steps/chunked-planning-mode.md	own	71+2	1	d3107afdcf5b	4be7aab18018	resync
+gsd-core/workflows/plan-phase/steps/chunked-planning-mode.md	own	71+2	1	d3107afdcf5b	4be7aab18018	relic
 gsd-core/workflows/plan-phase/steps/chunked-planning-mode.md	kept	73+2	78dfb54042de
 gsd-core/workflows/plan-phase/steps/chunked-planning-mode.md	own	75+1	1	9ecf4885b5c0	e494c51819b8	review
 gsd-core/workflows/plan-phase/steps/chunked-planning-mode.md	kept	76+4	f0ead38b123e
-gsd-core/workflows/plan-phase/steps/chunked-planning-mode.md	own	80+3	3	6d88d53805fb	263075fe1c92	resync
+gsd-core/workflows/plan-phase/steps/chunked-planning-mode.md	own	80+3	3	6d88d53805fb	0396801c1529	wait
 gsd-core/workflows/plan-phase/steps/chunked-planning-mode.md	kept	83+2	76d8d71ad78b
 gsd-core/workflows/plan-phase/steps/chunked-planning-mode.md	own	85+1	1	f03608bddcb7	306f0464e37f	served
 gsd-core/workflows/plan-phase/steps/chunked-planning-mode.md	kept	86+13	8a056ffd723d
@@ -4570,17 +4550,17 @@ gsd-core/workflows/plan-phase/steps/chunked-planning-mode.md	own	128+6	3	dd28ef5
 gsd-core/workflows/plan-phase/steps/chunked-planning-mode.md	kept	134+15	33bf4586f25d
 gsd-core/workflows/plan-phase/steps/chunked-planning-mode.md	own	149+1	1	b4a9bb5e51f2	ffb48df336da	prose
 gsd-core/workflows/plan-phase/steps/chunked-planning-mode.md	kept	150+3	d0a9788e8597
-gsd-core/workflows/plan-phase/steps/chunked-planning-mode.md	own	153+2	1	247d3841a752	38f2eca1db02	resync
+gsd-core/workflows/plan-phase/steps/chunked-planning-mode.md	own	153+2	1	247d3841a752	38f2eca1db02	served
 gsd-core/workflows/plan-phase/steps/chunked-planning-mode.md	kept	155+5	bc7280703818
 gsd-core/workflows/plan-phase/steps/chunked-planning-mode.md	own	160+1	4	ba53416989a6	082bf9c672a4	review
 gsd-core/workflows/plan-phase/steps/chunked-planning-mode.md	kept	161+4	a1262e48ed57
-gsd-core/workflows/plan-phase/steps/chunked-planning-mode.md	own	165+2	1	215988683c50	6bf4ed5ecee7	resync
+gsd-core/workflows/plan-phase/steps/chunked-planning-mode.md	own	165+2	1	215988683c50	6bf4ed5ecee7	relic
 gsd-core/workflows/plan-phase/steps/chunked-planning-mode.md	kept	167+13	dbef63826850
-gsd-core/workflows/plan-phase/steps/chunked-planning-mode.md	own	180+2	5	6bca4c203cca	8fdfc1302b63	resync
+gsd-core/workflows/plan-phase/steps/chunked-planning-mode.md	own	180+2	5	6bca4c203cca	702bf905c13b	wait
 gsd-core/workflows/plan-phase/steps/chunked-planning-mode.md	kept	182+2	7854629a8cb0
 gsd-core/workflows/plan-phase/steps/chunked-planning-mode.md	own	184+2	2	80cb4071d2af	63082254a1a9	review
 gsd-core/workflows/plan-phase/steps/chunked-planning-mode.md	kept	186+3	c7ad42f5bd7a
-gsd-core/workflows/plan-phase/steps/chunked-planning-mode.md	own	189+8	8	9996011fda2d	b357af8ba9f0	resync
+gsd-core/workflows/plan-phase/steps/chunked-planning-mode.md	own	189+8	8	9996011fda2d	b357af8ba9f0	relic
 gsd-core/workflows/plan-phase/steps/chunked-planning-mode.md	kept	197+7	0112cf152b73
 gsd-core/workflows/plan-phase/steps/chunked-planning-mode.md	own	204+7	19	24d979542cc2	94472cf35abb	ported-name
 gsd-core/workflows/plan-phase/steps/chunked-planning-mode.md	kept	211+5	1a3f74c3857a
@@ -4597,6 +4577,29 @@ gsd-core/workflows/plan-phase/steps/closed-phase-gate.md	own	21+6	6	62bce56b3f77
 gsd-core/workflows/plan-phase/steps/closed-phase-gate.md	kept	27+3	38bf9d6c74d7
 gsd-core/workflows/plan-phase/steps/closed-phase-gate.md	own	30+8	8	b7153d6c842e	5037e14ffb85	served
 gsd-core/workflows/plan-phase/steps/closed-phase-gate.md	kept	38+10	c18017e3a721
+gsd-core/workflows/plan-phase/steps/plan-pre-dispatch.md	kept	1+2	27465c6917c4
+gsd-core/workflows/plan-phase/steps/plan-pre-dispatch.md	own	3+1	1	8a463f3b90a5	fe1786b1c299	prose
+gsd-core/workflows/plan-phase/steps/plan-pre-dispatch.md	kept	4+9	2c6e63bb9f9e
+gsd-core/workflows/plan-phase/steps/plan-pre-dispatch.md	own	13+1	1	34d157699b39	4876a67f2661	served
+gsd-core/workflows/plan-phase/steps/plan-pre-dispatch.md	kept	14+2	2b248570f7d3
+gsd-core/workflows/plan-phase/steps/plan-pre-dispatch.md	own	16+1	1	b04548c0c47d	a4a8c5d81fad	served
+gsd-core/workflows/plan-phase/steps/plan-pre-dispatch.md	kept	17+2	5f046190424d
+gsd-core/workflows/plan-phase/steps/plan-pre-dispatch.md	own	19+10	3	e8b33f2b6a44	5ada0f6779c4	ported-name
+gsd-core/workflows/plan-phase/steps/plan-pre-dispatch.md	kept	29+1	452ac928f057
+gsd-core/workflows/plan-phase/steps/plan-pre-dispatch.md	own	30+1	1	d3c3a5f54e7e	562aec4223d6	ported-name
+gsd-core/workflows/plan-phase/steps/plan-pre-dispatch.md	kept	31+1	c40162639f7c
+gsd-core/workflows/plan-phase/steps/plan-pre-dispatch.md	own	32+1	0	0e4003e0881f	e3b0c44298fc	relic
+gsd-core/workflows/plan-phase/steps/plan-pre-dispatch.md	kept	33+6	c99a4ca42632
+gsd-core/workflows/plan-phase/steps/plan-pre-dispatch.md	own	39+8	3	d601471d0323	a752c08cef17	ported-name
+gsd-core/workflows/plan-phase/steps/plan-pre-dispatch.md	kept	47+5	2842f53b36dc
+gsd-core/workflows/plan-phase/steps/plan-pre-dispatch.md	own	52+2	4	c1870b799ac2	9f6648fb15ee	prose
+gsd-core/workflows/plan-phase/steps/plan-pre-dispatch.md	kept	54+1	ad332335cfaa
+gsd-core/workflows/plan-phase/steps/plan-pre-dispatch.md	own	55+5	6	82134480e0b0	41b28245f631	ported-name
+gsd-core/workflows/plan-phase/steps/plan-pre-dispatch.md	kept	60+1	ad332335cfaa
+gsd-core/workflows/plan-phase/steps/plan-pre-dispatch.md	own	61+5	2	314ed09f2a64	fe66346e34fc	ported-name
+gsd-core/workflows/plan-phase/steps/plan-pre-dispatch.md	kept	66+15	3aed79c8b080
+gsd-core/workflows/plan-phase/steps/plan-pre-dispatch.md	own	81+19	4	8ff0d0e0435a	79d83e6eb07d	relic
+gsd-core/workflows/plan-phase/steps/plan-pre-dispatch.md	kept	100+3	edbdaf2ea40a
 gsd-core/workflows/plan-phase/steps/prd-express-gate.md	kept	1+6	e7a4ddfac114
 gsd-core/workflows/plan-phase/steps/prd-express-gate.md	own	7+1	1	101fb88deb30	337dca441c88	prose
 gsd-core/workflows/plan-phase/steps/prd-express-gate.md	kept	8+2	01ba4719c80b
@@ -4629,7 +4632,7 @@ gsd-core/workflows/plan-phase/steps/stall-detection-helpers.md	own	10+4	4	055d92
 gsd-core/workflows/plan-phase/steps/stall-detection-helpers.md	kept	14+3	529071a10011
 gsd-core/workflows/plan-phase/steps/stall-detection-helpers.md	own	17+2	2	88e658b0d838	1e15abde69c1	wait
 gsd-core/workflows/plan-phase/steps/stall-detection-helpers.md	kept	19+5	34f4bff254fc
-gsd-core/workflows/plan-phase/steps/stall-detection-helpers.md	own	24+88	31	6473cd673ef6	41f71c757163	resync
+gsd-core/workflows/plan-phase/steps/stall-detection-helpers.md	own	24+88	40	6473cd673ef6	e525a89cf896	wait
 gsd-core/workflows/plan-phase/steps/stall-detection-helpers.md	kept	112+5	cc97aed198a0
 gsd-core/workflows/plan-phase/steps/stall-detection-helpers.md	own	117+2	2	0437978f67ce	52fbb2951760	wait
 gsd-core/workflows/plan-phase/steps/stall-detection-helpers.md	kept	119+2	ed80ba6ed595
@@ -4645,7 +4648,7 @@ gsd-core/workflows/plan-phase/steps/stall-detection-helpers.md	own	136+4	2	e3ac1
 gsd-core/workflows/plan-phase/steps/stall-detection-helpers.md	kept	140+10	e2ca30e19e80
 gsd-core/workflows/plan-phase/steps/stall-detection-helpers.md	own	150+2	2	8e0a2dfc6ec2	f49f05f706c0	ported-name
 gsd-core/workflows/plan-phase/steps/stall-detection-helpers.md	kept	152+3	730b58bf6ff5
-gsd-core/workflows/plan-phase/steps/stall-detection-helpers.md	own	155+265	14	c42f5c597482	cc350164a3cf	resync
+gsd-core/workflows/plan-phase/steps/stall-detection-helpers.md	own	155+265	14	c42f5c597482	cc350164a3cf	ported-name
 gsd-core/workflows/plan-phase/steps/stall-detection-helpers.md	kept	420+2	47c06c561d5c
 gsd-core/workflows/plan-phase/steps/windows-troubleshooting.md	kept	1+6	92bb58a5cfb7
 gsd-core/workflows/plan-phase/steps/windows-troubleshooting.md	own	7+2	2	f770a11f7b7e	f131b6a21dc3	prose

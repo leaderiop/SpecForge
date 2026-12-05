@@ -255,7 +255,10 @@ fn the_threat_id_gate_names_threat_ids_not_init() {
 
 /// The workflows whose declared loop points are held. Each later re-port of a workflow with a `points:` header adds
 /// it, red first; the last of them asserts this is every such workflow.
-const RENDERS_ITS_POINTS: &[&str] = &["gsd-core/workflows/execute-phase.md"];
+const RENDERS_ITS_POINTS: &[&str] = &[
+    "gsd-core/workflows/execute-phase.md",
+    "gsd-core/workflows/plan-phase.md",
+];
 
 /// v1.22 #59 (upstream #6082): a loop point a workflow declares in its `gsd:loop-host` header is one its run
 /// dispatches. Every point of the `points:` line is asked of the capability extensions by the workflow or by a step

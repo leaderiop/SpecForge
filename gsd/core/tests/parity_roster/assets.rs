@@ -1,4 +1,4 @@
-//! The 87 workflow, reference, mode, step, detail and template items of the inventory manifest that `@gsd/core` does
+//! The 86 workflow, reference, mode, step, detail and template items of the inventory manifest that `@gsd/core` does
 //! not embed (D-r44-17): each has the extension that owns it, the typed command that replaced it, or a reason.
 
 /// Why an upstream prompt asset is not in `src/prompts/assets.rs`.
@@ -14,7 +14,7 @@ pub enum Why {
     Later(&'static str),
 }
 
-use Why::{Command, Later, NotApplicable, Owned};
+use Why::{Command, NotApplicable, Owned};
 
 const OPS: &str = "@gsd/ops";
 const AI: &str = "@gsd/ai";
@@ -178,13 +178,6 @@ pub const NOT_EMBEDDED: &[(&str, &str, Why)] = &[
         "execute-phase/steps/cross-runtime-executor-dispatch.md",
         NotApplicable(
             "dispatches a plan to a foreign executor runtime; there is no specforged harness (ADR 0394 D16)",
-        ),
-    ),
-    (
-        "workflow_steps",
-        "plan-phase/steps/plan-pre-dispatch.md",
-        Later(
-            "the planner's pre-dispatch validation step; the phase 22 re-port of plan-phase embeds it (UPG-05)",
         ),
     ),
     (

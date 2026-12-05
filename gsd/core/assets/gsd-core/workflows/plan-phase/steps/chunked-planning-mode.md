@@ -75,7 +75,7 @@ Agent(
 )
 ```
 
-**ORCHESTRATOR RULE — ALL RUNTIMES (when `PLANNER_STALL_DETECTION_ENABLED` is `true`):** repeat the outline watch cycle; after each, read `{outputFile}` with the Read tool: a line holding `## OUTLINE COMPLETE` -> `marker_received`; a quiet cycle once the cycles add up to `planner.stall_threshold_minutes` -> `stalled`.
+**ORCHESTRATOR RULE — ALL RUNTIMES (when `PLANNER_STALL_DETECTION_ENABLED` is `true`):** repeat the outline watch cycle until the outline planner's real return arrives: its final message, with a line starting `## OUTLINE COMPLETE` -> `marker_received`; a quiet cycle once the cycles add up to `planner.stall_threshold_minutes` -> `stalled`.
 
 - **`false`:** issue the same Agent() call but omit `run_in_background`; await its ordinary runtime-native completion and consume the real returned result. Skip the watch cycle entirely and treat a recognized `## OUTLINE COMPLETE` return exactly like `marker_received`; empty or unrecognized returns keep the existing Retry/Stop path.
 
@@ -172,11 +172,11 @@ path regardless of `CHUNKED_PARALLEL` — there is nothing to batch.
    message, before waiting on any of them.
 
 5. **ORCHESTRATOR RULE — ALL RUNTIMES, per batch (when `PLANNER_STALL_DETECTION_ENABLED` is `true`):** for every entry dispatched in this round,
-   repeat the watch cycle, one for the whole batch; after each, read each waiting entry's `{outputFile}` with the Read tool:
-   a line holding `## PLAN COMPLETE` -> `marker_received`; a line holding `## PLAN BLOCKED` -> `blocked` (a
-   return like the first: no further cycle for that entry); a quiet cycle once the cycles add up to
-   `planner.stall_threshold_minutes` -> `stalled`, for THAT entry. Serial dispatch waits on one entry at a time
-   (unchanged).
+   repeat the watch cycle, one for the whole batch, until each waiting entry's real return arrives: its
+   final message, with a line starting `## PLAN COMPLETE` -> `marker_received`, or `## PLAN BLOCKED` ->
+   `blocked` (a return like the first: no further cycle for that entry); a quiet cycle once the cycles add up
+   to `planner.stall_threshold_minutes` -> `stalled`, for THAT entry. Serial dispatch waits on one entry at a
+   time (unchanged).
    Concurrent dispatch waits on every entry issued in step 4 before proceeding — this is the
    "per-batch" join the config makes possible: nothing in step 6 runs until every plan dispatched
    this round has reached `marker_received`, `blocked` or `stalled`. A `blocked` or `stalled` entry falls

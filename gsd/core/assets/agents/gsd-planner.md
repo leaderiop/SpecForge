@@ -860,6 +860,10 @@ See @~/.claude/gsd-core/references/planner-chunked.md for `## OUTLINE COMPLETE` 
 
 ## Return Markers
 
+**Your return is your final message:** write no return file. Start it with the marker line, then the rest of what
+you return, word for word. Your orchestrator routes on a marker only at the start of a line of your final message,
+and reads the plans you recorded from the graph.
+
 Your orchestrator dispatches on exact marker strings in your final output. Emit exactly one of:
 
 ```markdown

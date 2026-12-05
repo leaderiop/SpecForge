@@ -257,6 +257,7 @@ pub static ASSETS: &[(&str, &str)] = &[
     asset!("gsd-core/workflows/plan-phase/steps/auto-advance-check.md"),
     asset!("gsd-core/workflows/plan-phase/steps/chunked-planning-mode.md"),
     asset!("gsd-core/workflows/plan-phase/steps/closed-phase-gate.md"),
+    asset!("gsd-core/workflows/plan-phase/steps/plan-pre-dispatch.md"),
     asset!("gsd-core/workflows/plan-phase/steps/prd-express-gate.md"),
     asset!("gsd-core/workflows/plan-phase/steps/prd-express-path.md"),
     asset!("gsd-core/workflows/plan-phase/steps/research-only-early-exit.md"),

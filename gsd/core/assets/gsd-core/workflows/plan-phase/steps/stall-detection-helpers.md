@@ -30,25 +30,34 @@ from the project root (GSD on SpecForge writes plans and their tasks as entities
 or the outline planner's outline, a temp file. It prints `changed` (exit 0: the spawn is
 **active**) or `deadline` (exit 124: the interval was **quiet**). Any other exit means the cycle could not watch (a refusal, a bad setting, no `specforge`): it prints `unwatched: exit <n>`, the refusal on stderr; stop and report it, never classify it `active` or `stalled`.
 
-**After each cycle, read `{outputFile}` with the Read tool (load-bearing, not
-optional):** `{outputFile}` is the REAL path the immediately preceding
-`run_in_background=true` Agent() call returned in its `async_launched` result,
-read exactly as `docs-update.md:471` reads one ("Read tool: file_path:
-`{outputFile from README agent result}`"). It lies in the host's temp
-directory, outside the project, so no `specforge` verb reads it. Then classify the spawn:
-- a line of `{outputFile}` holding one of the spawn's completion markers: `marker_received`, and the wait ends;
+**A spawn has returned only when its final message arrives (load-bearing, not optional):** the
+watch never reads a host output file for a marker. On Claude Code the file a background Agent() call
+names is the subagent transcript, which already holds the agent's prompt and its definition, and both
+quote every marker, so a match there proves nothing; other hosts give no such file. No return receipt is
+written either (`[no-return-receipts]`): the watch has two sources, and only these two.
+- **The return:** the spawned agent's real completion result, its final message, as the runtime delivers
+  it to the orchestrator between cycles. A marker counts only
+  at the start of a line of the agent's final message, so a marker quoted in a file never counts, nor one
+  quoted inside a line.
+- **The graph:** a planner's work is its `plan` entities. The cycle's `.spec` activity says it is
+  working, and `specforge query "$PHASE_ID" --kinds plan --pick '.nodes[kind=plan].id' --count` says what
+  it has recorded so far. A planner records plans before it returns, so a plan count never ends the wait:
+  it is the evidence 9a and 11a offer to accept when the return does not come.
+
+After each cycle, classify the spawn:
+- its final message has arrived: route it exactly as the `false` path routes a returned result
+  (`marker_received` on its marker, else an unrecognized return), and the wait ends;
 - else a quiet cycle once the cycles run so far add up to `planner.stall_threshold_minutes`: `stalled`, and the wait ends;
 - else (`active`, or quiet before the threshold: waiting) run the next cycle.
-Every cycle that did not end on a marker lasted one full interval, so the count of cycles times the
+Every cycle that did not end on a return lasted one full interval, so the count of cycles times the
 interval is the time since dispatch.
 
-**Plan-checker's signal is its marker, not activity:** a plan-checker that
-PASSES writes no `.spec` file — no activity, ever, on a clean run. Without
-`{outputFile}` read after each cycle, a healthy plan-checker that returns
-`## VERIFICATION PASSED` in two minutes would still be declared `stalled`
-once `planner.stall_threshold_minutes` elapses — reporting a succeeded agent
-as hung, which is worse than the original unbounded wait. The marker is the
-ONLY working completion signal for that spawn; activity is secondary there.
+**Plan-checker's signal is its return, not activity:** a plan-checker records nothing in the graph (it
+is read-only, and one that PASSES writes no `.spec` file), so it has no activity, ever, on a clean run.
+Its final message is its ONLY completion signal: a healthy plan-checker that returns
+`## VERIFICATION PASSED` in two minutes ends the wait at the next cycle, and one whose return never
+arrives is `stalled` at `planner.stall_threshold_minutes`, where 11a reads the plans from the graph and
+offers to retry the checker.
 
 **Single-cycle by design, not one long-lived loop:** a watch cycle waits for
 exactly one `planner.stall_detect_interval_minutes` and returns — it does NOT

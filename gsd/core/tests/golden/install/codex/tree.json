@@ -36,12 +36,12 @@
     "sha256": "ff0316f2af42b499a2620e7be24998d036dd56cac70b20a7ae0f87463939ff41"
   },
   ".codex/agents/gsd-plan-checker.toml": {
-    "bytes": 54159,
-    "sha256": "361acc3a69713f004cf78e837dfe547238ce47c894ce36d4e9aa6b2ac9eeae6b"
+    "bytes": 54480,
+    "sha256": "76ddf6aa38df8d1738ab2ad09eb213072899f470207d6b69c3a635aba9eba98c"
   },
   ".codex/agents/gsd-planner.toml": {
-    "bytes": 58463,
-    "sha256": "f3b851f76a83449f6cf9c848ad0bc31bda2526cc9344358f4a8dca889ef6bc32"
+    "bytes": 58742,
+    "sha256": "2e62e3775cd74731e800f6bb5e5ff4c6da3dc69c0268c4ba680da09389a142d2"
   },
   ".codex/agents/gsd-project-researcher.toml": {
     "bytes": 16719,

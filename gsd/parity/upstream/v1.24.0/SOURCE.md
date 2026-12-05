@@ -289,6 +289,7 @@ are the tests whose vectors `host/tests.rs` runs through the port.
 | `gsd-core/workflows/plan-phase/steps/auto-advance-check.md` | `54a7c8e641617da91877553e37a337120027e4b66675ef948d5d610b30f0a998` |
 | `gsd-core/workflows/plan-phase/steps/chunked-planning-mode.md` | `be8f66bf0a849efb3913622b199e2e7439cef9cc7903a0b2afcc66c81bf9016f` |
 | `gsd-core/workflows/plan-phase/steps/closed-phase-gate.md` | `3cbe49ebeb202bfa596977264cffb912930d0073fd684b8a66c329a4318c5009` |
+| `gsd-core/workflows/plan-phase/steps/plan-pre-dispatch.md` | `dd0f109e99fd17c8c6d09421ccc0119483069516cb8af9fa4b3d8e8b1f202fdc` |
 | `gsd-core/workflows/plan-phase/steps/prd-express-gate.md` | `110a18f8d4f5a9041e9732dee674a6f6c961e96f5151d74d23e8f0dcefb7d23f` |
 | `gsd-core/workflows/plan-phase/steps/prd-express-path.md` | `9b08c5995db64a3160a54c688e1f8eb1b594d648023ae8ef80741012e92afa92` |
 | `gsd-core/workflows/plan-phase/steps/research-only-early-exit.md` | `0a8e2fef954af151f6a49492d5e0bae9cd619bb41e9593c93eaa4383fa346873` |

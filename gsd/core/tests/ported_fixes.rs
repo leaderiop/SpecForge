@@ -423,7 +423,7 @@ fn execute_plan_names_the_compact_summary_template() {
 
 /// The prompts whose executor, planner or researcher spawn is held to read project skills by description; each later
 /// re-port of a spawning workflow adds its prompt.
-const SPAWNS_READ_SKILLS: &[&str] = &["execute-phase"];
+const SPAWNS_READ_SKILLS: &[&str] = &["execute-phase", "plan-phase"];
 
 /// v1.24 #17: a spawned agent reads each project skill's `SKILL.md` frontmatter, and the whole file only when its
 /// description fits; the spawn prompt never asks it to read every `SKILL.md` whole.
@@ -433,7 +433,11 @@ fn a_spawn_prompt_reads_skills_by_description() {
         for (host, text) in rendered(command) {
             let lines: Vec<&str> = text
                 .lines()
-                .filter(|l| l.contains("(Project skills"))
+                .filter(|l| {
+                    let lower = l.to_lowercase();
+                    lower.contains("project skills")
+                        && (lower.contains("skill.md") || lower.contains("frontmatter"))
+                })
                 .collect();
             assert!(
                 !lines.is_empty(),
@@ -490,4 +494,132 @@ fn into_verifier_contributions_reach_the_verifier() {
             "{step}: the verifier's prompt does not carry its contributions after its skills"
         );
     }
+}
+
+/// The step plan-phase reads to dispatch the `plan:pre` steps and gates its dedicated sections do not own.
+const PLAN_PRE_DISPATCH: &str = "gsd-core/workflows/plan-phase/steps/plan-pre-dispatch.md";
+
+/// The text of plan-phase's section `## <heading>` up to the next `## <number>.` heading.
+fn section<'a>(text: &'a str, heading: &str) -> &'a str {
+    let start = text
+        .find(&format!("\n## {heading}"))
+        .unwrap_or_else(|| panic!("no section {heading}"));
+    let rest = &text[start + 1..];
+    let end = rest[3..].find("\n## ").map_or(rest.len(), |at| at + 3);
+    &rest[..end]
+}
+
+/// v1.21 #42 (upstream #5982, #5983): plan-phase dispatches every active `plan:pre` command step, skill step and gate
+/// through `plan-pre-dispatch.md`, in manual and auto-chain mode alike, and the research-exists path goes on through
+/// the validation strategy (5.5), the security gate (5.55), the UI gate (5.6) and the codebase-drift check (5.65)
+/// instead of skipping to step 6.
+#[test]
+fn plan_phase_dispatches_every_plan_pre_contribution() {
+    let texts = workflow_steps::with_steps("gsd-core/workflows/plan-phase.md");
+    let (_, step) = texts
+        .iter()
+        .find(|(path, _)| path == PLAN_PRE_DISPATCH)
+        .unwrap_or_else(|| panic!("plan-phase does not name {PLAN_PRE_DISPATCH}"));
+    for (what, needle) in [
+        ("a skill step", "`ref.skill`"),
+        ("an agent step", "`ref.agent`"),
+        ("a command step", "`ref.command`"),
+        ("a named-query gate", "`check.query`"),
+        ("a predicate gate", "`check.predicate`"),
+        ("both modes", "manual and auto-chain mode alike"),
+        ("the blocking exit", "Do not spawn the planner"),
+    ] {
+        assert!(
+            step.contains(needle),
+            "{PLAN_PRE_DISPATCH}: dispatches no {what} ({needle})"
+        );
+    }
+    let to_step_six =
+        regex::Regex::new(r"(?i)\b(skip|continue|go on|proceed)\w*( silently)? to step 6\b")
+            .expect("a regex");
+    for (host, text) in rendered("plan-phase") {
+        let research = section(&text, "5. Handle Research");
+        let exists = research
+            .lines()
+            .find(|l| l.starts_with("**If `has_research` is true"))
+            .unwrap_or_else(|| panic!("plan-phase on {host}: no research-exists path"));
+        assert!(
+            exists.contains("continue to step 5.5"),
+            "plan-phase on {host}: the research-exists path skips the gates: {exists}"
+        );
+        for heading in ["5. Handle Research", "5.5. ", "5.55. ", "5.6. "] {
+            let skips: Vec<&str> = section(&text, heading)
+                .lines()
+                .filter(|l| {
+                    to_step_six.is_match(l)
+                        && !l.starts_with("**Branch 1")
+                        && !l.contains("do not proceed")
+                })
+                .collect();
+            assert!(
+                skips.is_empty(),
+                "plan-phase on {host}: §{heading} skips past the gates after it: {skips:?}"
+            );
+        }
+        assert!(
+            text.contains(&format!("read and execute `{PLAN_PRE_DISPATCH}`")),
+            "plan-phase on {host}: §5.6 does not run the generic dispatch"
+        );
+    }
+}
+
+/// What gsd-core v1.24.0 added to the planner wait and `@gsd/core` refuses (`[no-return-receipts]`, ACCEPTANCE.md):
+/// a return receipt file each spawn writes under the phase directory. Here the watch ends on the agent's own return or
+/// reads the graph, so no asset names the receipt directory, the receipt line or its helpers.
+const RETURN_RECEIPTS: [&str; 6] = [
+    ".gsd-returns",
+    "<return_receipt>",
+    "{receipt}",
+    "gsd_receipt_path",
+    "gsd_return_body",
+    "gsd_return_marker",
+];
+
+/// The lines of `text` that name a return receipt, as `{path}:{n}: {line}`.
+fn return_receipts(path: &str, text: &str) -> Vec<String> {
+    text.lines()
+        .enumerate()
+        .filter(|(_, l)| RETURN_RECEIPTS.iter().any(|p| l.contains(p)))
+        .map(|(n, l)| format!("{path}:{}: {}", n + 1, l.trim()))
+        .collect()
+}
+
+/// No embedded asset of `@gsd/core` or `@gsd/security` tells an agent to write a return receipt or the orchestrator
+/// to read one. The check first catches v1.24.0's own line planted in a copy of stall-detection-helpers.md.
+#[test]
+fn no_asset_writes_return_receipts() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let helpers = "gsd-core/workflows/plan-phase/steps/stall-detection-helpers.md";
+    let theirs = std::fs::read_to_string(
+        std::path::Path::new(gsd_kit::snapshot!("gsd-core/workflows/plan-phase/steps"))
+            .join("stall-detection-helpers.md"),
+    )
+    .expect("v1.24.0's stall-detection-helpers.md");
+    let planted = theirs
+        .lines()
+        .find(|l| l.contains(".gsd-returns/"))
+        .expect("v1.24.0 names the receipt directory");
+    let ours = std::fs::read_to_string(root.join("assets").join(helpers)).expect("ours");
+    let caught = return_receipts(helpers, &format!("{ours}\n{planted}\n"));
+    assert!(
+        caught.iter().any(|hit| hit.ends_with(planted.trim())),
+        "the check misses v1.24.0's line: {caught:?}"
+    );
+    let mut hits = Vec::new();
+    for dir in ["assets", "../security/assets"] {
+        let base = root.join(dir);
+        for path in files::under(&base) {
+            if path.extension().is_some_and(|e| e == "md") {
+                let rel = path.strip_prefix(&base).expect("under the base");
+                let text = std::fs::read_to_string(&path).expect("an asset");
+                hits.extend(return_receipts(&rel.to_string_lossy(), &text));
+            }
+        }
+    }
+    assert!(hits.is_empty(), "return receipts:\n{}", hits.join("\n"));
 }

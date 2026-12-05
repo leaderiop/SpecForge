@@ -14,7 +14,7 @@ its numbers.
 | Agents | 65 | 25 | 40 | 0 | 0 | `core/src/agents/roster.rs` |
 | Hooks | 29 | 16 | 0 | 11 | 2 | `core/src/hooks/roster.rs` |
 | Capabilities | 47 | 17 | 11 | 0 | 19 | `README.md` capability table |
-| Workflows and references | 306 | 239 | 55 | 11 | 1 | `core/tests/parity_roster/assets.rs` |
+| Workflows and references | 306 | 240 | 55 | 11 | 0 | `core/tests/parity_roster/assets.rs` |
 | CLI modules | 309 | 177 | 21 | 111 | 0 | `core/tests/parity_roster/modules.rs` |
 | Config keys | 228 | 173 | 37 | 18 | 0 | `core/spec/settings.md` |
 | Gate-cutover verdicts | 171 | 93 | 51 | 14 | 13 | `core/tests/parity_rules/cutover.rs` |
@@ -442,6 +442,13 @@ Not verified:
   into `<phase-dir>/TDD-DEVIATIONS.md` to release a phase its TDD review blocked (`commands/gsd/execute-phase.md`,
   #6451). No TDD finding blocks a phase here (W403 is a warning), so there is nothing to release; a blocking TDD gate
   would record a `deviation` entity, never a Markdown file. execute-phase's two flag spans stay collapsed.
+- `[no-return-receipts]` A spawned planner or plan checker writes no return receipt, and the stall watch reads none
+  (`tests/ported_fixes.rs`, `no_asset_writes_return_receipts`). gsd-core v1.24.0 (#5182) has each spawn write its
+  return to `<phase-dir>/.gsd-returns/` so the watch stops reading `{outputFile}`, the subagent transcript that already
+  quotes every marker in the agent's prompt. Here the watch takes a spawn as returned only from its final message, a
+  marker counting only at the start of one of its lines, and reads a planner's progress from its `plan` entities
+  (`tests/stall_watch.rs`, `the_stall_watch_waits_for_a_real_return`): a receipt would be a second, file-held copy of
+  the return. The plan checker records nothing in the graph, so its return is its only completion signal.
 
 ## Needs a change outside `gsd/`
 

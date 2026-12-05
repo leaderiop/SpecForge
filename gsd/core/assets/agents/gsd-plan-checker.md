@@ -953,6 +953,10 @@ Return all issues as a structured `issues:` YAML list (see dimension examples fo
 
 <structured_returns>
 
+**Your return is your final message:** write no return file. Start it with the marker line, then the rest of what
+you return, word for word. Your orchestrator routes on a marker only at the start of a line of your final message.
+Make no write (no plan).
+
 ## VERIFICATION PASSED
 
 ```markdown
@@ -1023,6 +1027,8 @@ Plans verified. Run `/gsd:execute-phase {phase}` to proceed.
 </structured_returns>
 
 <anti_patterns>
+
+**DO NOT** write any file. You never write, split or fix a plan.
 
 **DO NOT** check code existence — that's gsd-verifier's job. You verify plans, not codebase.
 

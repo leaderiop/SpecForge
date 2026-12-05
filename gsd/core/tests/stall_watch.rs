@@ -105,3 +105,52 @@ fn the_stall_watch_watches_the_spec_files() {
     );
     assert!(globbed.is_empty(), "{globbed:?}");
 }
+
+/// v1.24 #49 (upstream #5182): the watch takes a spawn as returned only from its real return or from the graph. A host
+/// output file (`{outputFile}`, Claude Code's subagent transcript) already holds the agent's prompt and definition,
+/// which quote every marker, so a marker read there proves nothing; no watch asset reads one. The marker counts only
+/// at the start of a line of the agent's final message, and the planner's plans are read from the graph.
+#[test]
+fn the_stall_watch_waits_for_a_real_return() {
+    let assets = every_asset();
+    let lines_of = |want: &str| {
+        &assets
+            .iter()
+            .find(|(path, _)| path == want)
+            .unwrap_or_else(|| panic!("no asset {want}"))
+            .1
+    };
+    let mut reads = Vec::new();
+    for asset in STALL_WATCH_ASSETS {
+        for (n, line) in lines_of(asset).iter().enumerate() {
+            if line.contains("{outputFile}") {
+                reads.push(format!("{asset}:{}: {}", n + 2, line.trim()));
+            }
+        }
+    }
+    assert!(
+        reads.is_empty(),
+        "the watch reads a host output file, where a quoted marker matches:\n{}",
+        reads.join("\n")
+    );
+    let helpers = lines_of(STALL_WATCH_ASSETS[0]).join("\n");
+    for (what, needle) in [
+        (
+            "where a marker counts",
+            "at the start of a line of the agent's final message",
+        ),
+        (
+            "that a marker quoted in a file does not",
+            "a marker quoted in a file never counts",
+        ),
+        (
+            "the planner's plans from the graph",
+            "specforge query \"$PHASE_ID\" --kinds plan",
+        ),
+    ] {
+        assert!(
+            helpers.contains(needle),
+            "the helpers do not say {what}: {needle}"
+        );
+    }
+}
