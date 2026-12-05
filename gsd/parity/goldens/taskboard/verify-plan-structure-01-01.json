@@ -31,5 +31,8 @@
     "autonomous",
     "requirements",
     "must_haves"
-  ]
+  ],
+  "baseline_notation_count": 0,
+  "baseline_findings": [],
+  "baseline_statuses": []
 }

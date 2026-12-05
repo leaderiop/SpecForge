@@ -32,5 +32,5 @@
       "onError": "skip"
     }
   ],
-  "rendered": "### Step 1: skill:secure-phase (security)\n- produces: SECURITY.md\n- consumes: SUMMARY.md\n- when: `workflow.security_enforcement`\n- onError: halt\n\n### Step 2: skill:ui-review (ui)\n- produces: UI-REVIEW.md\n- consumes: UI-SPEC.md\n- when: `workflow.ui_review`\n- onError: skip"
+  "rendered": "### Step 1: skill:gsd-secure-phase (security)\n- produces: SECURITY.md\n- consumes: SUMMARY.md\n- when: `workflow.security_enforcement`\n- onError: halt\n\n### Step 2: skill:gsd-ui-review (ui)\n- produces: UI-REVIEW.md\n- consumes: UI-SPEC.md\n- when: `workflow.ui_review`\n- onError: skip"
 }
