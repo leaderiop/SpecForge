@@ -4077,27 +4077,23 @@ gsd-core/workflows/new-workspace.md	kept	241+3	6db54a916eaa
 gsd-core/workflows/next.md	kept	1+17	8a0a98707ef5
 gsd-core/workflows/next.md	own	18+1	1	c71090e895dc	ea4bf2e52305	ported-name
 gsd-core/workflows/next.md	kept	19+1	25071746d64c
-gsd-core/workflows/next.md	own	20+1	1	7f48093cb162	c119048bac89	resync
+gsd-core/workflows/next.md	own	20+1	1	7f48093cb162	c119048bac89	ported-name
 gsd-core/workflows/next.md	kept	21+3	47b9ebfb27c6
-gsd-core/workflows/next.md	own	24+2	2	ba6010411c8d	e5042064d904	resync
+gsd-core/workflows/next.md	own	24+2	2	ba6010411c8d	e5042064d904	prose
 gsd-core/workflows/next.md	kept	26+7	dfe33087f6c6
 gsd-core/workflows/next.md	own	33+1	1	03b1c2490a16	b14a232db8bd	ported-name
-gsd-core/workflows/next.md	kept	34+13	fdefbd6319b2
-gsd-core/workflows/next.md	own	47+14	0	855173599919	e3b0c44298fc	resync
-gsd-core/workflows/next.md	kept	61+1	5b1dc673e555
-gsd-core/workflows/next.md	own	62+1	1	71bc050ae626	f19fbd825b82	resync
-gsd-core/workflows/next.md	kept	63+1	ad332335cfaa
-gsd-core/workflows/next.md	own	64+1	1	edddb800d94f	ce73d81e3525	ported-name
-gsd-core/workflows/next.md	kept	65+5	fd65975b4979
-gsd-core/workflows/next.md	own	70+1	1	20e004166ca9	72cb35a849d1	ported-name
-gsd-core/workflows/next.md	kept	71+19	743a979ecacd
+gsd-core/workflows/next.md	kept	34+14	e236c8418d59
+gsd-core/workflows/next.md	own	48+1	1	3fa108bc1355	a828161bac31	ported-name
+gsd-core/workflows/next.md	kept	49+1	ad332335cfaa
+gsd-core/workflows/next.md	own	50+10	3	f35b6339755e	6dc57a7b4853	ported-name
+gsd-core/workflows/next.md	kept	60+2	ac84614e5b70
+gsd-core/workflows/next.md	own	62+15	1	6e45306e1080	e08e790a95f5	ported-name
+gsd-core/workflows/next.md	kept	77+13	b1efba528f0a
 gsd-core/workflows/next.md	own	90+0	3	e3b0c44298fc	5c4226f3c7a7	review
-gsd-core/workflows/next.md	kept	90+12	7afb8b796484
-gsd-core/workflows/next.md	own	102+1	1	1dee66e81a27	a4218e459bb3	resync
-gsd-core/workflows/next.md	kept	103+9	12dfa2b8019d
-gsd-core/workflows/next.md	own	112+3	3	33718fbe2d1f	b5edd1f07f7f	resync
+gsd-core/workflows/next.md	kept	90+24	18a0049f385d
+gsd-core/workflows/next.md	own	114+1	1	bc24d20dcaf9	6049ce9c814f	ported-name
 gsd-core/workflows/next.md	kept	115+7	2aa348f5ba24
-gsd-core/workflows/next.md	own	122+2	2	11cb673f6d17	414a7cb14d70	resync
+gsd-core/workflows/next.md	own	122+2	2	11cb673f6d17	414a7cb14d70	ported-name
 gsd-core/workflows/next.md	kept	124+16	d30b24b5143e
 gsd-core/workflows/next.md	own	140+2	2	3a6ec2d4120c	026376109a0e	ported-name
 gsd-core/workflows/next.md	kept	142+4	235aa695abf1
@@ -4107,7 +4103,7 @@ gsd-core/workflows/next.md	own	173+1	1	f21dae1469c8	779a37c9a517	ported-name
 gsd-core/workflows/next.md	kept	174+31	41a094824f6d
 gsd-core/workflows/next.md	own	205+9	8	94d13432b340	eb3c4b5631a3	prose
 gsd-core/workflows/next.md	kept	214+3	7be0ef1ca419
-gsd-core/workflows/next.md	own	217+4	2	3282c56acf4c	c428f416f76a	resync
+gsd-core/workflows/next.md	own	217+4	2	3282c56acf4c	c428f416f76a	ported-name
 gsd-core/workflows/next.md	kept	221+11	9339c02a7ed1
 gsd-core/workflows/next.md	own	232+1	1	1af4d2301eb4	b655f52a8396	ported-name
 gsd-core/workflows/next.md	kept	233+2	82e752c47b11
@@ -4115,7 +4111,7 @@ gsd-core/workflows/next.md	own	235+1	1	5ae0338de7fa	64289af75e05	ported-name
 gsd-core/workflows/next.md	kept	236+5	ffb7f86f3000
 gsd-core/workflows/next.md	own	241+2	2	e76a5089d04a	6b7e47c7e8d2	ported-name
 gsd-core/workflows/next.md	kept	243+39	8ec1a7de8bac
-gsd-core/workflows/next.md	own	282+1	1	f452ba560cbe	158f43dae42e	resync
+gsd-core/workflows/next.md	own	282+1	1	f452ba560cbe	0d3a3254a6c0	prose
 gsd-core/workflows/next.md	kept	283+7	2f19e1011a1e
 gsd-core/workflows/next.md	own	290+4	3	f1a1f61e251c	84a9dcc52771	served
 gsd-core/workflows/next.md	kept	299+1	5e0a36aca31b
@@ -4126,11 +4122,7 @@ gsd-core/workflows/next.md	kept	320+6	ff3a70cd5f70
 gsd-core/workflows/next.md	own	326+1	1	71f1790f8dbb	4259bb27d533	prose
 gsd-core/workflows/next.md	kept	327+24	4b13b024ecfd
 gsd-core/workflows/next.md	own	351+1	1	3c94ef3e93e8	de01290ed2df	prose
-gsd-core/workflows/next.md	kept	352+2	97e4a665af9c
-gsd-core/workflows/next.md	own	354+1	1	e67ca6184412	d0641ec246af	resync
-gsd-core/workflows/next.md	kept	355+13	70c2e85e0815
-gsd-core/workflows/next.md	own	368+1	1	605f1388462b	f6205dbcf04c	resync
-gsd-core/workflows/next.md	kept	369+4	114f2b3e9f31
+gsd-core/workflows/next.md	kept	352+21	2aaf11f68048
 gsd-core/workflows/next.md	own	373+1	1	8690d3270641	057dce41f5b8	ported-name
 gsd-core/workflows/next.md	kept	374+6	11efb21bd2d5
 gsd-core/workflows/next.md	own	380+1	1	23aa7fc3de5b	a1d342ec7438	prose
