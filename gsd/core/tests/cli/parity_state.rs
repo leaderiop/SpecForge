@@ -8,6 +8,7 @@ use std::path::Path;
 use serde_json::{Value, json};
 
 use super::accounted::accounted;
+use super::parity_ledger::answer;
 use crate::harness::{Project, taskboard};
 
 fn parity(path: &str) -> String {
@@ -61,6 +62,34 @@ fn verified_taskboard() -> Project {
 fn taskboard_progress_matches_gsd_tools() {
     let p = verified_taskboard();
     let progress = golden("progress-json");
+    // Every field: `gsd progress-report` answers progress json, as the ledger test reads it.
+    let milestone_from_state = "gsd-tools reads the milestone from STATE.md, which names none; the twin answers its \
+                                milestone";
+    let compared = [
+        "phases",
+        "total_plans",
+        "total_summaries",
+        "percent",
+        "phase_scope",
+    ];
+    accounted(
+        "progress json",
+        &progress,
+        &compared,
+        &[
+            ("milestone_version", milestone_from_state),
+            ("milestone_name", milestone_from_state),
+        ],
+    );
+    let twin = answer(&p, "progress-report");
+    for field in compared {
+        assert_eq!(twin[field], progress[field], "progress json {field}");
+    }
+    assert_eq!(
+        (&progress["milestone_version"], &twin["milestone_version"]),
+        (&Value::Null, &json!("v1.0")),
+        "the stated divergence"
+    );
     let phases = progress["phases"].as_array().expect("phases");
     for phase in phases {
         let number = phase["number"].as_str().expect("a number");
