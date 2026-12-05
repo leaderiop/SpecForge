@@ -1,0 +1,66 @@
+{
+  "milestones": [],
+  "phases": [
+    {
+      "number": "1",
+      "name": "Core",
+      "goal": "Entries can be added and totalled",
+      "mode": null,
+      "depends_on": "Nothing (first phase)",
+      "plan_count": 2,
+      "summary_count": 2,
+      "has_context": false,
+      "has_research": false,
+      "disk_status": "complete",
+      "roadmap_complete": true,
+      "context_read_error": null,
+      "context_scope": "complete"
+    },
+    {
+      "number": "2",
+      "name": "Persistence",
+      "goal": "Entries are saved to disk and read back",
+      "mode": null,
+      "depends_on": "Phase 1",
+      "plan_count": 1,
+      "summary_count": 0,
+      "has_context": false,
+      "has_research": false,
+      "disk_status": "planned",
+      "roadmap_complete": false,
+      "context_read_error": null,
+      "context_scope": "complete"
+    },
+    {
+      "number": "3",
+      "name": "Listing",
+      "goal": "Entries are listed in the order they were added",
+      "mode": null,
+      "depends_on": "Phase 2",
+      "plan_count": 0,
+      "summary_count": 0,
+      "has_context": false,
+      "has_research": false,
+      "disk_status": "empty",
+      "roadmap_complete": false,
+      "context_read_error": null,
+      "context_scope": "complete"
+    }
+  ],
+  "phase_count": 3,
+  "completed_phases": 1,
+  "total_plans": 3,
+  "total_summaries": 2,
+  "progress_percent": 67,
+  "progress_scope": "complete",
+  "current_phase": "2",
+  "next_phase": "3",
+  "checkbox_conflict": [],
+  "roadmap_record": {
+    "1": true,
+    "2": false,
+    "3": false
+  },
+  "missing_phase_details": null,
+  "scope": "complete"
+}

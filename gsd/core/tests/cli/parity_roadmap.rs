@@ -18,7 +18,7 @@ fn parity(path: &str) -> String {
 }
 
 /// GSD's `2`, `02.1` as the twin writes them: the integer part on two digits.
-fn padded(number: &str) -> String {
+pub(super) fn padded(number: &str) -> String {
     match number.split_once('.') {
         Some((whole, part)) => format!("{whole:0>2}.{part}"),
         None => format!("{number:0>2}"),
@@ -26,7 +26,7 @@ fn padded(number: &str) -> String {
 }
 
 /// `Phase 2` -> `["02"]`; `Nothing (first phase)` -> `[]`.
-fn depends(text: &str) -> Vec<String> {
+pub(super) fn depends(text: &str) -> Vec<String> {
     text.strip_prefix("Phase ")
         .map(|rest| {
             rest.split(',')
