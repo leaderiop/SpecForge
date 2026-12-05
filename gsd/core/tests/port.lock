@@ -3206,7 +3206,7 @@ gsd-core/workflows/execute-phase/steps/completion-reconciliation.md	kept	38+23	2
 gsd-core/workflows/execute-phase/steps/executor-isolation-dispatch.md	own	1+475	2	3777d67a0fe4	7a157c5349a5	ported-name
 gsd-core/workflows/execute-phase/steps/executor-isolation-dispatch.md	kept	476+2	01ba4719c80b
 gsd-core/workflows/execute-phase/steps/executor-progress-policy.md	kept	1+38	c75c9bdfbca1
-gsd-core/workflows/execute-phase/steps/executor-progress-policy.md	own	39+33	5	71feaf4f8b6a	ac8c0b91b316	resync
+gsd-core/workflows/execute-phase/steps/executor-progress-policy.md	own	39+33	5	71feaf4f8b6a	ac8c0b91b316	ported-name
 gsd-core/workflows/execute-phase/steps/executor-progress-policy.md	kept	72+1	e3b0c44298fc
 gsd-core/workflows/execute-phase/steps/gap-closure-artifacts.md	kept	1+17	04412fdde17e
 gsd-core/workflows/execute-phase/steps/gap-closure-artifacts.md	own	18+2	2	d5e6fe317545	9def75047aec	ported-name
@@ -3221,15 +3221,17 @@ gsd-core/workflows/execute-phase/steps/partial-wave.md	kept	7+17	e6564a4adf44
 gsd-core/workflows/execute-phase/steps/partial-wave.md	own	24+2	2	0d3df26d630c	aef2cc345787	args
 gsd-core/workflows/execute-phase/steps/partial-wave.md	kept	26+7	695c7ceab762
 gsd-core/workflows/execute-phase/steps/per-plan-executor-routing.md	kept	1+4	1a0fb775e4d0
-gsd-core/workflows/execute-phase/steps/per-plan-executor-routing.md	own	5+2	2	2ae13738dc35	6617b8b781fa	resync
+gsd-core/workflows/execute-phase/steps/per-plan-executor-routing.md	own	5+2	2	2ae13738dc35	cdc2b262af54	prose
 gsd-core/workflows/execute-phase/steps/per-plan-executor-routing.md	kept	7+5	0fd990161461
-gsd-core/workflows/execute-phase/steps/per-plan-executor-routing.md	own	12+1	2	ef7bf71d35db	00bfba1bcada	resync
+gsd-core/workflows/execute-phase/steps/per-plan-executor-routing.md	own	12+1	2	ef7bf71d35db	00bfba1bcada	prose
 gsd-core/workflows/execute-phase/steps/per-plan-executor-routing.md	kept	13+5	14dd0890f9dd
-gsd-core/workflows/execute-phase/steps/per-plan-executor-routing.md	own	18+19	0	9944b12ae7bb	e3b0c44298fc	resync
+gsd-core/workflows/execute-phase/steps/per-plan-executor-routing.md	own	18+19	9	9944b12ae7bb	eb369b360baa	prose
 gsd-core/workflows/execute-phase/steps/per-plan-executor-routing.md	kept	37+4	962cc10b9782
-gsd-core/workflows/execute-phase/steps/per-plan-executor-routing.md	own	41+14	10	bffce4ba874a	f3b7f342cf32	resync
+gsd-core/workflows/execute-phase/steps/per-plan-executor-routing.md	own	41+14	10	bffce4ba874a	f3b7f342cf32	ported-name
 gsd-core/workflows/execute-phase/steps/per-plan-executor-routing.md	kept	55+2	3769d237cd42
-gsd-core/workflows/execute-phase/steps/per-plan-executor-routing.md	own	57+12	5	e7dc402722ae	b62c2d68c14f	resync
+gsd-core/workflows/execute-phase/steps/per-plan-executor-routing.md	own	57+6	6	dabdbcbb891f	e5047f7a464a	prose
+gsd-core/workflows/execute-phase/steps/per-plan-executor-routing.md	kept	63+5	d44e56666e75
+gsd-core/workflows/execute-phase/steps/per-plan-executor-routing.md	own	68+1	1	25a62b6ba790	1664a75742b6	ported-name
 gsd-core/workflows/execute-phase/steps/per-plan-executor-routing.md	kept	69+35	0168292d330a
 gsd-core/workflows/execute-phase/steps/per-plan-worktree-gate.md	own	1+176	2	863ad9181e38	7a157c5349a5	ported-name
 gsd-core/workflows/execute-phase/steps/per-plan-worktree-gate.md	kept	177+1	e3b0c44298fc
@@ -3292,7 +3294,7 @@ gsd-core/workflows/execute-phase/steps/protected-branch.md	kept	20+1	873ed5845eb
 gsd-core/workflows/execute-phase/steps/protected-branch.md	own	21+1	1	b3a2c2d8e662	baa04d6926fa	answer
 gsd-core/workflows/execute-phase/steps/protected-branch.md	kept	22+1	e3b0c44298fc
 gsd-core/workflows/execute-phase/steps/ready-wave-gate.md	kept	1+20	e44738d3a78b
-gsd-core/workflows/execute-phase/steps/ready-wave-gate.md	own	21+5	5	5607d793c486	732fc894670d	resync
+gsd-core/workflows/execute-phase/steps/ready-wave-gate.md	own	21+5	5	5607d793c486	732fc894670d	prose
 gsd-core/workflows/execute-phase/steps/ready-wave-gate.md	kept	26+13	d948c8fbee25
 gsd-core/workflows/execute-phase/steps/regression-gate-run.md	kept	1+13	7dd51c0543fe
 gsd-core/workflows/execute-phase/steps/regression-gate-run.md	own	14+1	1	c71090e895dc	ea4bf2e52305	ported-name

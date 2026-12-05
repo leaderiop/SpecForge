@@ -4,7 +4,7 @@
 Run for each plan, immediately before its `Agent()` dispatch in step 3. Sets
 `EXECUTOR_TYPE` so a plan can opt into a specialist executor instead of the
 default `gsd-executor`. `plan_id` (the current plan's id, a line of
-`PLAN_INDEX`, same scope step 2.5 uses) is in scope.
+`PLAN_INDEX`) and `PHASE_NUMBER` are in scope.
 
 ## Contract
 
@@ -17,6 +17,15 @@ default `gsd-executor`. `plan_id` (the current plan's id, a line of
   `gsd-executor`.
 - The resolved `EXECUTOR_TYPE` is used as `subagent_type` in BOTH worktree and
   sequential dispatch (sequential reuses the worktree-mode `Agent()` template).
+- `EXECUTOR_MODEL` follows the routed executor (#6213). Every plan routes to `gsd-executor` here and the
+  installed agent carries its own model, so nothing is resolved: the block prints `EXECUTOR_MODEL` empty with
+  `EXECUTOR_MODEL_SOURCE=init`, and the orchestrator keeps execute-phase's model rule unchanged and ignores the
+  empty `EXECUTOR_MODEL`.
+- A hint naming a GSD non-executor role (for example `gsd-verifier`) never routes: `EXECUTOR_TYPE` stays
+  `gsd-executor`.
+- Effort comes from the agent's own frontmatter; no `effort=` is passed.
+- A plan's `executor_runtime: <id>` is informational: no cross-runtime dispatch exists (ADR 0394 D16), so the
+  plan takes this block's host dispatch like any other.
 
 ## Resolution
 
@@ -33,8 +42,15 @@ if [ "${AGENT_HINT_ROUTING:-true}" != "false" ]; then
   fi
 fi
 
+# #6213: the model follows the routed executor. The installed agent carries it, so nothing is resolved:
+# EXECUTOR_MODEL_SOURCE=init keeps execute-phase's model rule.
+EXECUTOR_MODEL=""
+EXECUTOR_MODEL_SOURCE=init
+
 # every plan dispatches through Agent() (sequential mode): a resolved hint is always routed
 
+# The orchestrator reads these three lines and substitutes them into the Agent() template.
+printf 'EXECUTOR_TYPE=%s\nEXECUTOR_MODEL=%s\nEXECUTOR_MODEL_SOURCE=%s\n' "$EXECUTOR_TYPE" "$EXECUTOR_MODEL" "$EXECUTOR_MODEL_SOURCE"
 ```
 
 Resolving a plan's `agent_hint` (not part of @gsd/core) would consult the **active runtime's agent directory**
