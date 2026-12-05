@@ -1050,10 +1050,10 @@ commands/gsd/add-tests.md	kept	27+13	aae4b0b0ffef
 commands/gsd/add-tests.md	own	40+1	2	573b8a82ce6a	1a66e74a1812	relic
 commands/gsd/add-tests.md	kept	41+7	3d497b03a8c1
 commands/gsd/audit-milestone.md	kept	14+21	82d26c68cc73
-commands/gsd/audit-milestone.md	own	35+2	2	ac77c13d726a	79de561a0772	resync
+commands/gsd/audit-milestone.md	own	35+2	2	ac77c13d726a	79de561a0772	relic
 commands/gsd/audit-milestone.md	kept	37+7	4ce8c9f87024
 commands/gsd/audit-uat.md	kept	10+12	b69e07492976
-commands/gsd/audit-uat.md	own	22+3	2	61a2171eb121	9e169d3a15b0	resync
+commands/gsd/audit-uat.md	own	22+3	2	61a2171eb121	9e169d3a15b0	ported-name
 commands/gsd/audit-uat.md	kept	25+2	85e50eb5cc3e
 commands/gsd/autonomous.md	kept	16+6	76ce7f72a8b8
 commands/gsd/autonomous.md	own	22+1	1	b60d61486ad7	e7d9eb84a689	resync
@@ -1065,15 +1065,15 @@ commands/gsd/autonomous.md	kept	51+7	8aaae1aab614
 commands/gsd/complete-milestone.md	kept	13+6	76ce7f72a8b8
 commands/gsd/complete-milestone.md	own	19+4	4	5d93e8b3d451	ba3cc748ad45	typed-edit
 commands/gsd/complete-milestone.md	kept	23+11	197d1c78cf74
-commands/gsd/complete-milestone.md	own	34+4	4	32bf0a5be282	6f5a2cefb53a	resync
+commands/gsd/complete-milestone.md	own	34+4	4	32bf0a5be282	6f5a2cefb53a	ported-name
 commands/gsd/complete-milestone.md	kept	38+12	8e48b725b31e
-commands/gsd/complete-milestone.md	own	50+1	1	9997b9dd34d0	2a5e835fbf0b	resync
+commands/gsd/complete-milestone.md	own	50+1	1	9997b9dd34d0	2a5e835fbf0b	ported-name
 commands/gsd/complete-milestone.md	kept	51+44	e8fc5af63858
-commands/gsd/complete-milestone.md	own	95+19	5	3be32a7a9e3d	18f197c35ba0	resync
+commands/gsd/complete-milestone.md	own	95+19	5	3be32a7a9e3d	18f197c35ba0	ported-name
 commands/gsd/complete-milestone.md	kept	114+3	653ca80bab7d
 commands/gsd/complete-milestone.md	own	117+1	1	0285d34f695f	dd50c93631cf	prose
 commands/gsd/complete-milestone.md	kept	118+11	656faae3c9c2
-commands/gsd/complete-milestone.md	own	129+5	3	590cb8128cd3	07dbd6bd2e41	resync
+commands/gsd/complete-milestone.md	own	129+5	3	590cb8128cd3	07dbd6bd2e41	ported-name
 commands/gsd/complete-milestone.md	kept	134+10	aa9164f19159
 commands/gsd/complete-milestone.md	own	144+3	0	89f3f34cfdd3	e3b0c44298fc	relic
 commands/gsd/complete-milestone.md	kept	147+3	b7c18623e1a3
@@ -1113,7 +1113,7 @@ commands/gsd/manager.md	kept	42+10	a7cea316efcc
 commands/gsd/milestone-summary.md	kept	13+9	269af295d055
 commands/gsd/milestone-summary.md	own	22+1	1	25fc8a9a3605	fe09164bca9e	ported-name
 commands/gsd/milestone-summary.md	kept	23+8	e9d181a6636f
-commands/gsd/milestone-summary.md	own	31+7	7	fe3570260a6e	cf6cd5df179e	resync
+commands/gsd/milestone-summary.md	own	31+7	7	fe3570260a6e	cf6cd5df179e	ported-name
 commands/gsd/milestone-summary.md	kept	38+2	35174b801d82
 commands/gsd/milestone-summary.md	own	40+1	1	4156b853ebf0	770abef476b4	workflow
 commands/gsd/milestone-summary.md	kept	41+9	c50815713c0c
