@@ -61,9 +61,8 @@
     "",
     "Parse flags from `02 --codex`:"
   ],
-  "bytes": 57171,
+  "bytes": 57549,
   "end": [
-    "- [ ] At least one external CLI invoked successfully",
     "- [ ] The review round recorded with its concerns",
     "- [ ] Consensus summary synthesized from multiple reviewers",
     "- [ ] Temp files cleaned up",
@@ -83,6 +82,7 @@
     "- `--cursor` — Include Cursor agent review",
     "- `--agy` / `--antigravity` — Include Antigravity CLI review",
     "- `--all` — Include all available CLIs",
+    "- `--cycle-summary` — Not a reviewer. End the run with the machine-readable counters `CYCLE_SUMMARY: current_high=<N> current_actionable=<M>` followed by the `## Current HIGH Concerns` and `## Current Actionable Non-HIGH Concerns` sections (#4617). Callers that drive review and replanning themselves read the same counts the convergence loop uses. Absent when no review ran.",
     "",
     "**No flags** — if `review.default_reviewers` is set, review with only those configured",
     "reviewers that are detected; otherwise review with all available CLIs. Configured",
@@ -186,7 +186,7 @@
     "<name> <value>`.",
     ""
   ],
-  "lines": 1035,
+  "lines": 1036,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
@@ -195,9 +195,9 @@
       "upstream": "gsd-core",
       "version": "v1.24.0"
     },
-    "digest": "sha256:c2e7b4f80ce07eec3347f20a0564cf59c3d5ba68a33144093d4b031dfa7aaf26",
+    "digest": "sha256:a3f074162444f6b01c68b17c3aec28c96a5da8bef18b56d80d6d15a415b4de02",
     "prompt": "@gsd/core@VERSION:review",
     "subject": "v1.0/02"
   },
-  "sha256": "c2e7b4f80ce07eec3347f20a0564cf59c3d5ba68a33144093d4b031dfa7aaf26"
+  "sha256": "a3f074162444f6b01c68b17c3aec28c96a5da8bef18b56d80d6d15a415b4de02"
 }

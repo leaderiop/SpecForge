@@ -61,9 +61,8 @@
     "operator's explicit flag overrides this gate for that run. Standalone invocation carries no such",
     "flag and remains gated by the config below."
   ],
-  "bytes": 67594,
+  "bytes": 67992,
   "end": [
-    "- `## Self-Check: FAILED` (summary self-check)",
     "",
     "> **NOTE:** `## PLAN COMPLETE` is the gsd-executor's completion marker but execute-phase.md does not regex-match it. Instead, it detects executor completion via spot-checks (SUMMARY.md existence, git commit state). This is intentional behavior, not a mismatch.",
     "</file>",
@@ -88,6 +87,7 @@
     "- `--kimi-code` — Use Kimi Code CLI as reviewer (Moonshot AI)",
     "- `--all` — Use all available CLIs and running local model servers",
     "- `--max-cycles N` — Maximum replan→review cycles (default: 3)",
+    "- `--on-escalation ask|exit` — What happens when cycles run out without converging (default: `ask`, the interactive Proceed anyway / Manual review question). `exit` asks nothing: the run prints the final `CYCLE_SUMMARY` line and both concern sections, then ends with `CONVERGENCE_STATUS: open_conflicts|stalled|max_cycles` (a converged run ends with `converged`). For unattended callers (#4617).",
     "",
     "**Feature gate:** This command requires `workflow.plan_review_convergence=true`. Enable with:",
     "`gsd config-set workflow.plan_review_convergence true`. A dispatch carrying `--override-gate` —",
@@ -186,7 +186,7 @@
     "  \"features.thinking_partner\": false,",
     "  \"gates.confirm_milestone_scope\": true,"
   ],
-  "lines": 1118,
+  "lines": 1119,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
@@ -195,7 +195,7 @@
       "upstream": "gsd-core",
       "version": "v1.24.0"
     },
-    "digest": "sha256:1a2bcb23fc679593c08263ef840569f596599af83ae9559b096ed099204b67ec",
+    "digest": "sha256:9e77e155f95114772176e4c4763c263b9354f8d6bb77d65846118db69262d10e",
     "prompt": "@gsd/core@VERSION:plan_review_convergence",
     "steps": [
       {
@@ -211,5 +211,5 @@
     ],
     "subject": "v1.0/02"
   },
-  "sha256": "1a2bcb23fc679593c08263ef840569f596599af83ae9559b096ed099204b67ec"
+  "sha256": "9e77e155f95114772176e4c4763c263b9354f8d6bb77d65846118db69262d10e"
 }

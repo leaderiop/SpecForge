@@ -24,6 +24,7 @@ const REVIEW_ARGS: &[Arg] = &[
     Arg::flag("llama_cpp"),
     Arg::flag("kimi_code"),
     Arg::flag("all"),
+    Arg::flag("cycle_summary"),
 ];
 
 /// Where the reviews go: nowhere on disk.
@@ -48,7 +49,7 @@ static REVIEW: Spec = Spec {
     gates: &[],
     steps: &[],
     slash: Some(Slash {
-        hint: "<phase> [--claude] [--codex] [--opencode] [--qwen] [--cursor] [--agy] [--all]",
+        hint: "<phase> [--claude] [--codex] [--opencode] [--qwen] [--cursor] [--agy] [--all] [--cycle-summary]",
         tools: &["read", "write", "shell", "search"],
         effort: None,
     }),

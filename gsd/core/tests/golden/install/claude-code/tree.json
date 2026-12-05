@@ -184,8 +184,8 @@
     "sha256": "1ced9576c58699ae9fa6a6a0d860a46f5b26d363b966ab7eeb87ea6629c28d22"
   },
   ".claude/skills/gsd-plan-review-convergence/SKILL.md": {
-    "bytes": 4643,
-    "sha256": "1673d4afb7039552425d24d55edb27c18ad0ccd52d7a5169889ce357138f34f2"
+    "bytes": 4670,
+    "sha256": "e8381a60008ee0ccf56361ab06be70e7278f82a8d59d9e4e389999acca78a6b4"
   },
   ".claude/skills/gsd-pr-branch/SKILL.md": {
     "bytes": 4194,
@@ -212,8 +212,8 @@
     "sha256": "16c08a5e79e5050081575a295c26ced5e464e515b3376a825ccddb08b3ea4bef"
   },
   ".claude/skills/gsd-review/SKILL.md": {
-    "bytes": 4389,
-    "sha256": "db457313e40a177c9ef8924d4f774430b2b3ec6d7d72ef684dfcf866d89227a3"
+    "bytes": 4407,
+    "sha256": "a53dc22d9bb465440f2f8dc3878453be83c58dd81f9c0892dee278054e2c41b1"
   },
   ".claude/skills/gsd-settings/SKILL.md": {
     "bytes": 4325,

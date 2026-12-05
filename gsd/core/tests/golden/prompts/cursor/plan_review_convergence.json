@@ -61,9 +61,8 @@
     "operator's explicit flag overrides this gate for that run. Standalone invocation carries no such",
     "flag and remains gated by the config below."
   ],
-  "bytes": 68394,
+  "bytes": 68792,
   "end": [
-    "- `## Self-Check: FAILED` (summary self-check)",
     "",
     "> **NOTE:** `## PLAN COMPLETE` is the gsd-executor's completion marker but execute-phase.md does not regex-match it. Instead, it detects executor completion via spot-checks (SUMMARY.md existence, git commit state). This is intentional behavior, not a mismatch.",
     "</file>",
@@ -88,6 +87,7 @@
     "- `--kimi-code` — Use Kimi Code CLI as reviewer (Moonshot AI)",
     "- `--all` — Use all available CLIs and running local model servers",
     "- `--max-cycles N` — Maximum replan→review cycles (default: 3)",
+    "- `--on-escalation ask|exit` — What happens when cycles run out without converging (default: `ask`, the interactive Proceed anyway / Manual review question). `exit` asks nothing: the run prints the final `CYCLE_SUMMARY` line and both concern sections, then ends with `CONVERGENCE_STATUS: open_conflicts|stalled|max_cycles` (a converged run ends with `converged`). For unattended callers (#4617).",
     "",
     "**Feature gate:** This command requires `workflow.plan_review_convergence=true`. Enable with:",
     "`gsd config-set workflow.plan_review_convergence true`. A dispatch carrying `--override-gate` —",
@@ -186,7 +186,7 @@
     "<name> <value>`.",
     ""
   ],
-  "lines": 1137,
+  "lines": 1138,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
@@ -195,7 +195,7 @@
       "upstream": "gsd-core",
       "version": "v1.24.0"
     },
-    "digest": "sha256:ede608d2647372d4a541cc352becb2e06ef3191bf1cccf6cd22a7694c94a6439",
+    "digest": "sha256:5826f46c669395e350c003b79f096d585b4329e8e6d106d83efa34bc3d0793d3",
     "prompt": "@gsd/core@VERSION:plan_review_convergence",
     "steps": [
       {
@@ -211,5 +211,5 @@
     ],
     "subject": "v1.0/02"
   },
-  "sha256": "ede608d2647372d4a541cc352becb2e06ef3191bf1cccf6cd22a7694c94a6439"
+  "sha256": "5826f46c669395e350c003b79f096d585b4329e8e6d106d83efa34bc3d0793d3"
 }

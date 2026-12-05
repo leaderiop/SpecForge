@@ -11,17 +11,12 @@ const ADAPTED: &[(&str, &str)] = &[
     ("update", "[--sync | --reapply | --next | --rc]"),
     // v1.24.0's `[--role <text>]` (#6796) names a per-session pause, which comes later (adopt-v1.24 #7)
     ("pause-work", "[--report]"),
-    // v1.24.0 adds `[--on-escalation ask|exit]` (#6493), which the re-port of the convergence prompt brings in
-    (
-        "plan-review-convergence",
-        "<phase> [--claude] [--codex] [--coderabbit] [--opencode] [--qwen] [--cursor] [--antigravity] [--agy] [--ollama] [--lm-studio] [--llama-cpp] [--kimi-code] [--text] [--ws <name>] [--all] [--max-cycles N]",
-    ),
     ("extract-learnings", "<phase>"),
     ("milestone-summary", "[--milestone <version>]"),
     ("pr-branch", "[--target <branch>]"),
     (
         "review",
-        "<phase> [--claude] [--codex] [--opencode] [--qwen] [--cursor] [--agy] [--all]",
+        "<phase> [--claude] [--codex] [--opencode] [--qwen] [--cursor] [--agy] [--all] [--cycle-summary]",
     ),
     ("ultraplan-phase", "<phase>"),
     ("verify-work", "<phase> [--ws <name>]"),

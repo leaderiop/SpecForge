@@ -1174,9 +1174,7 @@ commands/gsd/plan-phase.md	own	51+1	1	f638bd89e285	a623f51b741d	prose
 commands/gsd/plan-phase.md	kept	52+8	a8c8551a42f9
 commands/gsd/plan-phase.md	own	60+1	1	86dfeddf3554	f83e017e59eb	prose
 commands/gsd/plan-phase.md	kept	61+11	196d76aab6b4
-commands/gsd/plan-review-convergence.md	kept	16+44	ff8bde52a6c4
-commands/gsd/plan-review-convergence.md	own	60+1	0	256e5aabe470	e3b0c44298fc	resync
-commands/gsd/plan-review-convergence.md	kept	61+11	d4d36b35b02e
+commands/gsd/plan-review-convergence.md	kept	16+56	6a94942c6e1a
 commands/gsd/pr-branch.md	kept	12+6	76ce7f72a8b8
 commands/gsd/pr-branch.md	own	18+1	1	191315a91d5d	c7faf56ed576	ported-name
 commands/gsd/pr-branch.md	kept	19+14	e29db262de9d
@@ -1217,9 +1215,9 @@ commands/gsd/resume-work.md	kept	12+6	3815f114bf4d
 commands/gsd/resume-work.md	own	18+3	2	04248e564112	5b26906b4dff	relic
 commands/gsd/resume-work.md	kept	21+13	621e6ab70f2c
 commands/gsd/review-backlog.md	kept	12+10	0468403c481f
-commands/gsd/review-backlog.md	own	22+7	5	5451c8963ca5	9f97f40baf6e	resync
+commands/gsd/review-backlog.md	own	22+7	5	5451c8963ca5	9f97f40baf6e	ported-name
 commands/gsd/review-backlog.md	kept	29+1	4511fa32b038
-commands/gsd/review-backlog.md	own	30+3	1	8e3968523f39	15bcef58f11c	resync
+commands/gsd/review-backlog.md	own	30+3	1	8e3968523f39	15bcef58f11c	ported-name
 commands/gsd/review-backlog.md	kept	33+9	fcee1f33fc52
 commands/gsd/review-backlog.md	own	42+1	1	d49af53215e8	2e5da3d54e00	workflow
 commands/gsd/review-backlog.md	kept	43+1	f2b7f76a88d5
@@ -1227,15 +1225,13 @@ commands/gsd/review-backlog.md	own	44+6	6	aaf4c16ba830	c105cdde4f6a	ported-name
 commands/gsd/review-backlog.md	kept	50+2	fad6dbda2e42
 commands/gsd/review-backlog.md	own	52+2	2	547c1cebde46	a7519370a4e4	workflow
 commands/gsd/review-backlog.md	kept	54+3	f7c5add3c0f4
-commands/gsd/review-backlog.md	own	57+3	1	6c41fb874af7	b9086c18ebed	resync
+commands/gsd/review-backlog.md	own	57+3	1	6c41fb874af7	b9086c18ebed	ported-name
 commands/gsd/review-backlog.md	kept	60+13	e1ec12135636
 commands/gsd/review.md	kept	13+7	234f8c1ad1ca
 commands/gsd/review.md	own	20+1	1	9c2b31a213df	64b9b8539843	workflow
 commands/gsd/review.md	kept	21+2	bbefd3e7ff16
 commands/gsd/review.md	own	23+1	1	482f23fd3c29	04200ce290ad	workflow
-commands/gsd/review.md	kept	24+17	95e5be5e0944
-commands/gsd/review.md	own	41+1	0	ede8e51f1391	e3b0c44298fc	resync
-commands/gsd/review.md	kept	42+12	34db14f6d172
+commands/gsd/review.md	kept	24+30	529d97a1a8d5
 commands/gsd/settings.md	kept	12+20	3fb1b6f902c4
 commands/gsd/ship.md	kept	14+17	2536332e97cf
 commands/gsd/spec-phase.md	kept	14+15	3b7a0ac42e85
