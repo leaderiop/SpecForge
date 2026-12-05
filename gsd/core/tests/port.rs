@@ -308,6 +308,32 @@ fn a_resync_marks_a_computed_span_whose_upstream_moved() {
     assert_eq!(groups(Bless::Review), ["ported-name", "served"]);
 }
 
+/// A review bless keeps the `resync` mark of a computed span its edit did not touch, so blessing one asset's re-port
+/// leaves every other asset's waiting spans waiting; a span whose own text changed takes its computed group.
+#[test]
+fn a_review_bless_keeps_the_resync_mark_of_an_untouched_span() {
+    use port_map::{Bless, Row, carry};
+    let row = |sha_own: &str, group: &str| Row {
+        asset: "gsd-core/workflows/x.md".to_string(),
+        kept: false,
+        up: 3,
+        n: 1,
+        m: 1,
+        sha_up: "aaaaaaaaaaaa".to_string(),
+        sha_own: sha_own.to_string(),
+        group: group.to_string(),
+    };
+    let old = [row("bbbbbbbbbbbb", "resync")];
+    let groups = |sha_own: &str| -> Vec<String> {
+        carry(&old, vec![row(sha_own, "ported-name")], Bless::Review)
+            .into_iter()
+            .map(|r| r.group)
+            .collect()
+    };
+    assert_eq!(groups("bbbbbbbbbbbb"), ["resync"]);
+    assert_eq!(groups("cccccccccccc"), ["ported-name"]);
+}
+
 #[test]
 fn the_lock_round_trips() {
     let lock = std::fs::read_to_string(port_map::lock_path()).expect("port.lock");

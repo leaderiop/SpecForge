@@ -549,12 +549,19 @@ pub fn bless() -> Option<Bless> {
 /// The groups of `new` (rows whose own groups are computed, or empty): a computed group stays, an empty one takes the
 /// group of the first unused `old` row with the same asset, upstream hash and words hash, or else what `mode` writes.
 /// Under [`Bless::Resync`] a computed span whose upstream text no old row of its asset holds is `resync` too: an
-/// upstream rewording of it waits for review like any other.
+/// upstream rewording of it waits for review like any other. Under either bless a computed span an old `resync` row
+/// holds unchanged (same asset, upstream hash and words hash) stays `resync`: a bless of one asset's re-port leaves
+/// every span it did not touch waiting.
 pub fn carry(old: &[Row], new: Vec<Row>, mode: Bless) -> Vec<Row> {
     let key = |r: &Row| (r.asset.clone(), r.sha_up.clone(), r.sha_own.clone());
     let held: std::collections::BTreeSet<(&str, &str)> = old
         .iter()
         .map(|o| (o.asset.as_str(), o.sha_up.as_str()))
+        .collect();
+    let waiting: std::collections::BTreeSet<(String, String, String)> = old
+        .iter()
+        .filter(|o| !o.kept && o.group == "resync")
+        .map(key)
         .collect();
     let mut groups: BTreeMap<(String, String, String), VecDeque<String>> = BTreeMap::new();
     for o in old
@@ -566,9 +573,10 @@ pub fn carry(old: &[Row], new: Vec<Row>, mode: Bless) -> Vec<Row> {
     new.into_iter()
         .map(|mut row| {
             if !row.kept
-                && mode == Bless::Resync
                 && !row.group.is_empty()
-                && !held.contains(&(row.asset.as_str(), row.sha_up.as_str()))
+                && (waiting.contains(&key(&row))
+                    || (mode == Bless::Resync
+                        && !held.contains(&(row.asset.as_str(), row.sha_up.as_str()))))
             {
                 row.group = "resync".to_string();
             } else if !row.kept && row.group.is_empty() {
