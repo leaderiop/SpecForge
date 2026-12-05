@@ -2359,7 +2359,7 @@ gsd-core/workflows/add-tests.md	kept	314+45	bcec7723c7e4
 gsd-core/workflows/analyze-dependencies.md	kept	1+3	941df86109c2
 gsd-core/workflows/analyze-dependencies.md	own	4+1	1	d8c7dd58ba10	4ae74d55f91e	served
 gsd-core/workflows/analyze-dependencies.md	kept	5+4	97aa45c13ae2
-gsd-core/workflows/analyze-dependencies.md	own	9+3	3	45c2d3c5e986	5e8acdc55e68	resync
+gsd-core/workflows/analyze-dependencies.md	own	9+3	3	45c2d3c5e986	5e8acdc55e68	prose
 gsd-core/workflows/analyze-dependencies.md	kept	12+62	2f313a8fe5f2
 gsd-core/workflows/analyze-dependencies.md	own	74+4	4	f43e0745d2fa	b3550fdf3048	prose
 gsd-core/workflows/analyze-dependencies.md	kept	78+7	22d5eb1444f3
@@ -3652,7 +3652,7 @@ gsd-core/workflows/ingest-docs.md	kept	371+10	9d0c131acc64
 gsd-core/workflows/ingest-docs.md	own	381+1	1	319d7003cca8	facd69cc7558	workflow
 gsd-core/workflows/ingest-docs.md	kept	382+7	6b390131f79c
 gsd-core/workflows/list-phase-assumptions.md	kept	1+28	e79a4ebbf414
-gsd-core/workflows/list-phase-assumptions.md	own	29+4	1	cf04bd159c6b	2e5e2322d2e9	resync
+gsd-core/workflows/list-phase-assumptions.md	own	29+4	1	cf04bd159c6b	2e5e2322d2e9	ported-name
 gsd-core/workflows/list-phase-assumptions.md	kept	33+136	8cc7b8a19eb9
 gsd-core/workflows/list-phase-assumptions.md	own	169+1	1	1d1907bf5fb4	cd166526492a	prose
 gsd-core/workflows/list-phase-assumptions.md	kept	170+15	bc56dbf4ebdd
@@ -3728,7 +3728,7 @@ gsd-core/workflows/milestone-summary.md	kept	244+2	47c06c561d5c
 gsd-core/workflows/mvp-phase.md	kept	1+1	67c8626203ca
 gsd-core/workflows/mvp-phase.md	own	2+1	1	46e45c0a7e4f	756ea51e1834	prose
 gsd-core/workflows/mvp-phase.md	kept	3+34	db6990dfe2f0
-gsd-core/workflows/mvp-phase.md	own	37+10	9	363199aee7a0	3da15832254b	resync
+gsd-core/workflows/mvp-phase.md	own	37+10	9	363199aee7a0	3da15832254b	ported-name
 gsd-core/workflows/mvp-phase.md	kept	47+58	1497f5c6ca0d
 gsd-core/workflows/mvp-phase.md	own	105+1	1	bd9ea5cec462	0312397ddc6c	jq
 gsd-core/workflows/mvp-phase.md	kept	106+2	5f046190424d
@@ -3738,7 +3738,7 @@ gsd-core/workflows/mvp-phase.md	own	117+1	1	ad481666d043	fbbbeeba77e2	prose
 gsd-core/workflows/mvp-phase.md	kept	118+50	6f0a80570bae
 gsd-core/workflows/mvp-phase.md	own	168+21	18	d8c78c5b3e5d	bb3b8df6b85b	typed-edit
 gsd-core/workflows/mvp-phase.md	kept	189+4	55c19401ddf3
-gsd-core/workflows/mvp-phase.md	own	193+2	2	d9b65e83454a	263d0ab91e08	resync
+gsd-core/workflows/mvp-phase.md	own	193+2	2	d9b65e83454a	263d0ab91e08	ported-name
 gsd-core/workflows/mvp-phase.md	kept	195+10	af5e71a44d5b
 gsd-core/workflows/mvp-phase.md	own	205+1	1	9f94a29f25d5	aa2a926f4423	prose
 gsd-core/workflows/mvp-phase.md	kept	206+24	705446c633a7
