@@ -8,6 +8,8 @@ use prompt_combos::prompts;
 mod files;
 #[path = "common/prompt_combos.rs"]
 mod prompt_combos;
+#[path = "common/workflow_steps.rs"]
+mod workflow_steps;
 
 const HOSTS: [&str; 3] = ["claude-code", "codex", "cursor"];
 
@@ -134,8 +136,15 @@ fn the_pr_branch_hint_takes_the_bare_branch() {
 
 /// What gsd-core v1.24.0 added to the phase run and `@gsd/core` refuses (`[no-tdd-deviations]`, ACCEPTANCE.md): the
 /// TDD deviations file, and the force-MVP-gate flag that takes a reason and writes it. A blocking TDD gate here would
-/// record a `deviation` entity; the older lines that name `--force-mvp-gate` as an escape hatch not yet built stay.
-const TDD_DEVIATIONS: [&str; 3] = ["TDD-DEVIATIONS", "--force-mvp-gate \"", "FORCE_MVP_GATE"];
+/// record a `deviation` entity. The forms v1.24.0 dropped for that flag (offering it bare to ship anyway, as an
+/// escape hatch not yet built) go too; `execute-mvp-tdd.md` still words its own, which its re-port removes.
+const TDD_DEVIATIONS: [&str; 5] = [
+    "TDD-DEVIATIONS",
+    "--force-mvp-gate \"",
+    "FORCE_MVP_GATE",
+    "--force-mvp-gate to ship anyway",
+    "not-yet-implemented escape hatch",
+];
 
 /// The lines of `text` that write the deviations file or take the force-MVP-gate flag, as `{path}:{n}: {line}`.
 fn tdd_deviations(path: &str, text: &str) -> Vec<String> {
@@ -408,6 +417,77 @@ fn execute_plan_names_the_compact_summary_template() {
         assert!(
             step.contains(&served),
             "execute-plan on {host}: create_summary does not read {COMPACT_SUMMARY}"
+        );
+    }
+}
+
+/// The prompts whose executor, planner or researcher spawn is held to read project skills by description; each later
+/// re-port of a spawning workflow adds its prompt.
+const SPAWNS_READ_SKILLS: &[&str] = &["execute-phase"];
+
+/// v1.24 #17: a spawned agent reads each project skill's `SKILL.md` frontmatter, and the whole file only when its
+/// description fits; the spawn prompt never asks it to read every `SKILL.md` whole.
+#[test]
+fn a_spawn_prompt_reads_skills_by_description() {
+    for command in SPAWNS_READ_SKILLS {
+        for (host, text) in rendered(command) {
+            let lines: Vec<&str> = text
+                .lines()
+                .filter(|l| l.contains("(Project skills"))
+                .collect();
+            assert!(
+                !lines.is_empty(),
+                "{command} on {host}: its spawn prompt names no project skills"
+            );
+            for line in lines {
+                let lower = line.to_lowercase();
+                assert!(
+                    !lower.contains("skill.md for each") && !lower.contains("read each skill.md"),
+                    "{command} on {host}: reads every SKILL.md whole: {line}"
+                );
+                assert!(
+                    lower.contains("frontmatter") && lower.contains("description fits"),
+                    "{command} on {host}: does not read a skill by its description: {line}"
+                );
+            }
+        }
+    }
+}
+
+/// The workflows whose verifier spawn is held to carry the `into: verifier` contributions; each later re-port of a
+/// workflow that spawns the verifier adds it.
+const HANDS_THE_VERIFIER_ITS_RULES: &[&str] = &["gsd-core/workflows/execute-phase.md"];
+
+/// v1.23 #62 (upstream #6349, #5984): an active `contribution` hook with `into: verifier` at `execute:post` reaches
+/// the verifier. The step that spawns `gsd-verifier` asks the capability extensions for the `execute:post` hooks,
+/// selects the verifier's contributions, and its prompt carries them after the verifier's skills.
+#[test]
+fn into_verifier_contributions_reach_the_verifier() {
+    const SPAWN: &str = "subagent_type=\"gsd-verifier\"";
+    for path in HANDS_THE_VERIFIER_ITS_RULES {
+        let texts = workflow_steps::with_steps(path);
+        let (step, text) = texts
+            .iter()
+            .find(|(_, text)| text.contains(SPAWN))
+            .unwrap_or_else(|| {
+                panic!("{path}: neither it nor a step it names spawns gsd-verifier")
+            });
+        assert!(
+            text.contains("specforge gsd \"$c-hooks\" execute:post "),
+            "{step}: does not ask the capability extensions for the execute:post hooks"
+        );
+        assert!(
+            text.contains("`into == \"verifier\"`"),
+            "{step}: does not select the `into: verifier` contributions"
+        );
+        let skills = text
+            .find("${VERIFIER_SKILLS}")
+            .unwrap_or_else(|| panic!("{step}: the verifier's prompt carries no skills"));
+        let prompt = &text[skills..];
+        let end = prompt.find(SPAWN).expect("the spawn follows its prompt");
+        assert!(
+            prompt[..end].contains("${VERIFIER_CONTRIBUTIONS}"),
+            "{step}: the verifier's prompt does not carry its contributions after its skills"
         );
     }
 }

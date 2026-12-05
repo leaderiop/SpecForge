@@ -21,7 +21,6 @@ const AI: &str = "@gsd/ai";
 const CODEBASE: &str = "@gsd/codebase";
 const UI: &str = "@gsd/ui";
 const UPDATES: &str = "specforge updates extensions through its lockfile (/gsd-update, D-r43-16)";
-const EXECUTE: &str = "a step v1.24.0 splits out of execute-phase; the phase 22 re-port of execute-phase embeds it (UPG-05)";
 const SUB_REPOS: &str = "per-repository releases over planning.sub_repos; a sub-repository is another SpecForge project (settings.md)";
 
 /// `(family, item, why)`, in the manifest's order within each family.
@@ -142,13 +141,6 @@ pub const NOT_EMBEDDED: &[(&str, &str, Why)] = &[
     ("references", "sketch-theme-system.md", Owned(OPS)),
     ("references", "sketch-tooling.md", Owned(OPS)),
     ("references", "sketch-variant-patterns.md", Owned(OPS)),
-    (
-        "references",
-        "tdd-gate-dispatch.md",
-        Later(
-            "the TDD gate dispatch reference of execute-phase; the phase 22 re-port of execute-phase embeds it (UPG-05)",
-        ),
-    ),
     ("references", "thinking-models-debug.md", Owned(OPS)),
     ("references", "ui-consideration-probe.md", Owned(UI)),
     ("references", "user-profiling.md", Owned(OPS)),
@@ -187,21 +179,6 @@ pub const NOT_EMBEDDED: &[(&str, &str, Why)] = &[
         NotApplicable(
             "dispatches a plan to a foreign executor runtime; there is no specforged harness (ADR 0394 D16)",
         ),
-    ),
-    (
-        "workflow_steps",
-        "execute-phase/steps/post-wave-requirements.md",
-        Later(EXECUTE),
-    ),
-    (
-        "workflow_steps",
-        "execute-phase/steps/pre-execute-gate-hooks.md",
-        Later(EXECUTE),
-    ),
-    (
-        "workflow_steps",
-        "execute-phase/steps/tdd-gate-split-dispatch.md",
-        Later(EXECUTE),
     ),
     (
         "workflow_steps",

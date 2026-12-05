@@ -1851,6 +1851,11 @@ gsd-core/references/specless-probe-fallback.md	kept	170+2	027bb8d44f12
 gsd-core/references/specless-probe-fallback.md	own	172+2	2	9b9281fe24be	5bbc60d071ec	prose
 gsd-core/references/specless-probe-fallback.md	kept	174+1	e3b0c44298fc
 gsd-core/references/spidr-splitting.md	kept	1+70	6c495fbfebdb
+gsd-core/references/tdd-gate-dispatch.md	kept	1+16	3b02764c02ca
+gsd-core/references/tdd-gate-dispatch.md	own	17+1	1	abf5595c390a	3393c66d4945	served
+gsd-core/references/tdd-gate-dispatch.md	kept	18+13	4449849eed2d
+gsd-core/references/tdd-gate-dispatch.md	own	31+2	2	aad27950ff3f	39053cdde322	prose
+gsd-core/references/tdd-gate-dispatch.md	kept	33+6	2e85cf8fda4b
 gsd-core/references/tdd.md	kept	1+52	09cb6f057093
 gsd-core/references/tdd.md	own	53+2	2	6029212e10a3	4d947eba7e35	ported-name
 gsd-core/references/tdd.md	kept	55+25	27065db4ce13
@@ -2968,10 +2973,10 @@ gsd-core/workflows/execute-phase.md	kept	1+17	a6b448f9caf2
 gsd-core/workflows/execute-phase.md	own	18+1	1	98fd755a54b7	5ddccb406252	ported-name
 gsd-core/workflows/execute-phase.md	kept	19+35	00cf77eca2a1
 gsd-core/workflows/execute-phase.md	own	54+1	1	77f354f25b62	9ef461dfdf9a	prose
-gsd-core/workflows/execute-phase.md	kept	55+22	9ad3aa1a14fb
-gsd-core/workflows/execute-phase.md	own	77+4	3	d34f243a34df	d8c6e9d4230a	resync
+gsd-core/workflows/execute-phase.md	kept	55+23	eba538ebdaff
+gsd-core/workflows/execute-phase.md	own	78+3	2	065cc606376e	b8177b1a66f5	args
 gsd-core/workflows/execute-phase.md	kept	81+10	53df92cd5b51
-gsd-core/workflows/execute-phase.md	own	91+14	12	7833d75c2cb4	2589a77adb22	resync
+gsd-core/workflows/execute-phase.md	own	91+14	12	7833d75c2cb4	2589a77adb22	ported-name
 gsd-core/workflows/execute-phase.md	kept	105+11	b04f37dfe305
 gsd-core/workflows/execute-phase.md	own	116+1	1	d2555079d60d	bceeb3a24ce4	served
 gsd-core/workflows/execute-phase.md	kept	117+7	1ef917a7a602
@@ -2995,7 +3000,7 @@ gsd-core/workflows/execute-phase.md	own	240+1	1	ad84143e7264	cb710a964fa1	ported
 gsd-core/workflows/execute-phase.md	kept	241+1	aefc12c85346
 gsd-core/workflows/execute-phase.md	own	242+3	3	43f0099ecc50	dd39fc7215af	jq
 gsd-core/workflows/execute-phase.md	kept	245+7	6fd623ad5ae5
-gsd-core/workflows/execute-phase.md	own	252+1	1	495ed023d2fd	cb07371c27c6	resync
+gsd-core/workflows/execute-phase.md	own	252+1	1	495ed023d2fd	cb07371c27c6	ported-name
 gsd-core/workflows/execute-phase.md	kept	253+2	132a07ede955
 gsd-core/workflows/execute-phase.md	own	255+1	1	d025a04a7c75	cbade65ae341	served
 gsd-core/workflows/execute-phase.md	kept	256+1	6e8902b0ee21
@@ -3003,7 +3008,7 @@ gsd-core/workflows/execute-phase.md	own	257+1	1	e18f227a3f30	6b5ea62af384	ported
 gsd-core/workflows/execute-phase.md	kept	258+12	e922ceaa44c9
 gsd-core/workflows/execute-phase.md	own	270+1	1	cb9fc7f6fe59	12fb58e3e979	prose
 gsd-core/workflows/execute-phase.md	kept	271+2	5f046190424d
-gsd-core/workflows/execute-phase.md	own	273+4	4	0fb1d0f0287c	eccd6122ae5d	resync
+gsd-core/workflows/execute-phase.md	own	273+4	4	0fb1d0f0287c	eccd6122ae5d	prose
 gsd-core/workflows/execute-phase.md	kept	277+9	09b08b944a2f
 gsd-core/workflows/execute-phase.md	own	286+3	3	08ddebd78dc0	6ab9a3a0ea51	prose
 gsd-core/workflows/execute-phase.md	kept	289+9	5f676bc109b3
@@ -3025,7 +3030,7 @@ gsd-core/workflows/execute-phase.md	own	325+1	1	43ee34713afb	dd1ded25eee1	served
 gsd-core/workflows/execute-phase.md	kept	326+1	db2ef7690362
 gsd-core/workflows/execute-phase.md	own	327+1	1	9a252123eb93	658f028fd69d	served
 gsd-core/workflows/execute-phase.md	kept	328+8	bb6d76ccc4b6
-gsd-core/workflows/execute-phase.md	own	336+3	5	bf56adaa1832	ee9b79c7bc89	resync
+gsd-core/workflows/execute-phase.md	own	336+3	5	bf56adaa1832	ee9b79c7bc89	prose
 gsd-core/workflows/execute-phase.md	kept	339+6	e16d70d75c1c
 gsd-core/workflows/execute-phase.md	own	345+1	1	dbc0bc0f956b	fe149d7fbe62	ported-name
 gsd-core/workflows/execute-phase.md	kept	346+4	f025b52d8720
@@ -3033,13 +3038,13 @@ gsd-core/workflows/execute-phase.md	own	350+1	1	abfba1f1c316	3d999dbd4718	ported
 gsd-core/workflows/execute-phase.md	kept	351+4	81220a5a5ab1
 gsd-core/workflows/execute-phase.md	own	355+3	3	ae81a1df8c10	0769d0724922	prose
 gsd-core/workflows/execute-phase.md	kept	358+5	39fcd5d2ecea
-gsd-core/workflows/execute-phase.md	own	363+26	30	de4c09cba37c	3d52d945e2c7	resync
+gsd-core/workflows/execute-phase.md	own	363+26	30	de4c09cba37c	b9b5b6cd862d	ported-name
 gsd-core/workflows/execute-phase.md	kept	389+3	182d1a1d2c8f
 gsd-core/workflows/execute-phase.md	own	392+2	2	6429a6cb75e9	8dc22ba7d88e	ported-name
 gsd-core/workflows/execute-phase.md	kept	394+7	2ca428441345
-gsd-core/workflows/execute-phase.md	own	401+10	11	b99eb7549dfc	e335a18d66af	resync
-gsd-core/workflows/execute-phase.md	kept	411+14	e9615a556bc4
-gsd-core/workflows/execute-phase.md	own	425+13	0	6bbe8872dd86	e3b0c44298fc	resync
+gsd-core/workflows/execute-phase.md	own	401+10	11	b99eb7549dfc	e335a18d66af	prose
+gsd-core/workflows/execute-phase.md	kept	411+15	1e9e8f24b29e
+gsd-core/workflows/execute-phase.md	own	426+12	1	10ccfc58bc0d	1c548d79818f	ported-name
 gsd-core/workflows/execute-phase.md	kept	438+3	1ab84dad2017
 gsd-core/workflows/execute-phase.md	own	441+3	3	fc5e9595aa92	20ba15e2c88f	ported-name
 gsd-core/workflows/execute-phase.md	kept	444+22	5fb8e6263f34
@@ -3065,13 +3070,13 @@ gsd-core/workflows/execute-phase.md	own	611+8	0	0e3d5035083e	e3b0c44298fc	served
 gsd-core/workflows/execute-phase.md	kept	619+3	e17780df341e
 gsd-core/workflows/execute-phase.md	own	622+1	1	bcbe33d240bb	67486ed8c934	ported-name
 gsd-core/workflows/execute-phase.md	kept	623+13	85039d3b7e4f
-gsd-core/workflows/execute-phase.md	own	636+7	5	a750c8339e67	7d2730635f5d	resync
+gsd-core/workflows/execute-phase.md	own	636+7	5	a750c8339e67	7d2730635f5d	relic
 gsd-core/workflows/execute-phase.md	kept	643+3	4637a83fdcc1
 gsd-core/workflows/execute-phase.md	own	646+1	1	4852edf9ae8d	2281ab709661	relic
 gsd-core/workflows/execute-phase.md	kept	647+3	66b4f33efede
 gsd-core/workflows/execute-phase.md	own	650+26	4	1542487d5790	400b9847ed6e	served
 gsd-core/workflows/execute-phase.md	kept	676+9	cbce060cc3f9
-gsd-core/workflows/execute-phase.md	own	685+4	1	cd7a65fd9344	e3b0c44298fc	resync
+gsd-core/workflows/execute-phase.md	own	685+4	1	cd7a65fd9344	e3b0c44298fc	relic
 gsd-core/workflows/execute-phase.md	kept	689+4	ae730600968b
 gsd-core/workflows/execute-phase.md	own	693+2	2	806812cad57e	7139b21a3d7b	prose
 gsd-core/workflows/execute-phase.md	kept	695+2	16f372c21fbe
@@ -3079,7 +3084,7 @@ gsd-core/workflows/execute-phase.md	own	697+24	11	635d2eed9b33	6f3051be6483	pros
 gsd-core/workflows/execute-phase.md	kept	721+7	4c5fa028b2b7
 gsd-core/workflows/execute-phase.md	own	728+2	0	a801f468e5cf	e3b0c44298fc	relic
 gsd-core/workflows/execute-phase.md	kept	730+3	343723fa2b38
-gsd-core/workflows/execute-phase.md	own	733+14	3	6b86d1d9ff12	9bd1d5429909	resync
+gsd-core/workflows/execute-phase.md	own	733+14	3	6b86d1d9ff12	b5decbed2b27	prose
 gsd-core/workflows/execute-phase.md	kept	747+14	f3dd365e597e
 gsd-core/workflows/execute-phase.md	own	761+2	2	eb6b4c48564a	6314919d7a83	prose
 gsd-core/workflows/execute-phase.md	kept	763+5	3f1d314eac4b
@@ -3091,7 +3096,7 @@ gsd-core/workflows/execute-phase.md	own	779+29	2	37fd423380a6	eda97d23e91d	prose
 gsd-core/workflows/execute-phase.md	kept	808+18	959a43ff4bdb
 gsd-core/workflows/execute-phase.md	own	826+1	1	e2055095485f	66bfef39754c	served
 gsd-core/workflows/execute-phase.md	kept	827+1	a0ba3f539dcf
-gsd-core/workflows/execute-phase.md	own	828+1	1	b778003d96f1	b8975e5279fe	resync
+gsd-core/workflows/execute-phase.md	own	828+1	1	b778003d96f1	b8975e5279fe	relic
 gsd-core/workflows/execute-phase.md	kept	829+9	ccec5dee7ad0
 gsd-core/workflows/execute-phase.md	own	838+1	1	06cda275b48a	628efef7e9b8	ported-name
 gsd-core/workflows/execute-phase.md	kept	839+3	59e256b16d04
@@ -3099,7 +3104,7 @@ gsd-core/workflows/execute-phase.md	own	842+3	3	378e1bf3d3a7	2509ee36743c	served
 gsd-core/workflows/execute-phase.md	kept	845+6	fbcc23231c94
 gsd-core/workflows/execute-phase.md	own	851+85	2	1619bec4929f	c4790de95cca	ported-name
 gsd-core/workflows/execute-phase.md	kept	936+14	fe31c54643f6
-gsd-core/workflows/execute-phase.md	own	950+31	2	19aa90788a82	ef6a34c6b455	resync
+gsd-core/workflows/execute-phase.md	own	950+31	2	19aa90788a82	77a3b99d8c7b	ported-name
 gsd-core/workflows/execute-phase.md	kept	981+6	74a1c6bdd795
 gsd-core/workflows/execute-phase.md	own	987+4	4	ef25f3b525d0	daa35cffd8c7	ported-name
 gsd-core/workflows/execute-phase.md	kept	991+15	ddabd1a29e11
@@ -3115,19 +3120,19 @@ gsd-core/workflows/execute-phase.md	own	1097+1	1	8478bc8281f5	5caf5581fc67	porte
 gsd-core/workflows/execute-phase.md	kept	1098+3	dd39202056a1
 gsd-core/workflows/execute-phase.md	own	1101+2	2	ec5bf52b44e0	bb8a19649886	prose
 gsd-core/workflows/execute-phase.md	kept	1103+21	df7c7045526e
-gsd-core/workflows/execute-phase.md	own	1124+1	1	e3f707ca0be8	4d3015b86e88	resync
+gsd-core/workflows/execute-phase.md	own	1124+1	1	e3f707ca0be8	4d3015b86e88	relic
 gsd-core/workflows/execute-phase.md	kept	1125+4	91be9090e780
-gsd-core/workflows/execute-phase.md	own	1129+1	0	ae5c974f3a38	e3b0c44298fc	resync
+gsd-core/workflows/execute-phase.md	own	1129+1	0	ae5c974f3a38	e3b0c44298fc	served
 gsd-core/workflows/execute-phase.md	kept	1130+3	d924580fc7c3
-gsd-core/workflows/execute-phase.md	own	1133+1	1	021b53f4948b	2ee0f2504e0a	resync
+gsd-core/workflows/execute-phase.md	own	1133+1	1	021b53f4948b	2ee0f2504e0a	served
 gsd-core/workflows/execute-phase.md	kept	1134+19	77c1660b8df4
 gsd-core/workflows/execute-phase.md	own	1153+2	2	477221141dc5	04abdfc27d57	prose
 gsd-core/workflows/execute-phase.md	kept	1155+2	3bfc0580c68d
 gsd-core/workflows/execute-phase.md	own	1157+1	1	e4c395aad153	d7bcd915bada	prose
 gsd-core/workflows/execute-phase.md	kept	1158+31	5a85e6193836
-gsd-core/workflows/execute-phase.md	own	1189+3	6	7e8038f961b5	3e1015df8046	resync
+gsd-core/workflows/execute-phase.md	own	1189+3	6	7e8038f961b5	3e1015df8046	prose
 gsd-core/workflows/execute-phase.md	kept	1192+2	5f046190424d
-gsd-core/workflows/execute-phase.md	own	1194+51	17	f0f568c5203b	f3b3e31e41c0	resync
+gsd-core/workflows/execute-phase.md	own	1194+51	17	f0f568c5203b	f3b3e31e41c0	prose
 gsd-core/workflows/execute-phase.md	kept	1245+1	ad332335cfaa
 gsd-core/workflows/execute-phase.md	own	1246+1	1	bbc420df950a	9c9b9af95563	ported-name
 gsd-core/workflows/execute-phase.md	kept	1247+9	8bd653791747
@@ -3143,7 +3148,7 @@ gsd-core/workflows/execute-phase.md	own	1289+7	7	08189d4a7b56	ef5be23af8ad	serve
 gsd-core/workflows/execute-phase.md	kept	1296+17	ef6e3e16a79c
 gsd-core/workflows/execute-phase.md	own	1313+10	6	752fd294db43	59a260396430	ported-name
 gsd-core/workflows/execute-phase.md	kept	1323+13	fd0400ec610a
-gsd-core/workflows/execute-phase.md	own	1336+1	1	af8cf5bb2139	f13d30499516	resync
+gsd-core/workflows/execute-phase.md	own	1336+1	1	af8cf5bb2139	f13d30499516	ported-name
 gsd-core/workflows/execute-phase.md	kept	1337+6	c5b3ad952e3c
 gsd-core/workflows/execute-phase.md	own	1343+2	2	1d809523aba0	be880201ad6d	prose
 gsd-core/workflows/execute-phase.md	kept	1345+5	cdab10033a00
@@ -3153,7 +3158,7 @@ gsd-core/workflows/execute-phase.md	own	1357+2	2	960884b83a8f	cf327b04acde	prose
 gsd-core/workflows/execute-phase.md	kept	1359+3	9a05a3ecc3d6
 gsd-core/workflows/execute-phase.md	own	1362+1	1	aaa9959adafe	c806cec407bb	ported-name
 gsd-core/workflows/execute-phase.md	kept	1363+8	a409a0a48d7b
-gsd-core/workflows/execute-phase.md	own	1371+25	2	7bd319565187	c9038348eafe	resync
+gsd-core/workflows/execute-phase.md	own	1371+25	2	7bd319565187	c9038348eafe	ported-name
 gsd-core/workflows/execute-phase.md	kept	1396+29	e896d559b83b
 gsd-core/workflows/execute-phase.md	own	1425+3	3	f88d6103ea2e	2b9ff912c1a6	ported-name
 gsd-core/workflows/execute-phase.md	kept	1428+2	28afded4fb21
@@ -3247,6 +3252,36 @@ gsd-core/workflows/execute-phase/steps/post-merge-gate.md	own	148+2	4	f1cbce3040
 gsd-core/workflows/execute-phase/steps/post-merge-gate.md	kept	150+7	bbf6b9fc92b7
 gsd-core/workflows/execute-phase/steps/post-merge-gate.md	own	157+1	1	17a094b26c7c	a534dbdfc5cc	served
 gsd-core/workflows/execute-phase/steps/post-merge-gate.md	kept	158+13	0e6639802013
+gsd-core/workflows/execute-phase/steps/post-wave-requirements.md	kept	1+2	a1860c283b9b
+gsd-core/workflows/execute-phase/steps/post-wave-requirements.md	own	3+11	12	5ef8e02f6cd7	40ee34aaf4f5	prose
+gsd-core/workflows/execute-phase/steps/post-wave-requirements.md	kept	14+2	5f046190424d
+gsd-core/workflows/execute-phase/steps/post-wave-requirements.md	own	16+3	2	afeb3079895f	5fb521492946	ported-name
+gsd-core/workflows/execute-phase/steps/post-wave-requirements.md	kept	19+1	4b2ce07436e4
+gsd-core/workflows/execute-phase/steps/post-wave-requirements.md	own	20+10	3	2651a982f32d	30bdc338c147	ported-name
+gsd-core/workflows/execute-phase/steps/post-wave-requirements.md	kept	30+1	28d8a3f04a2a
+gsd-core/workflows/execute-phase/steps/post-wave-requirements.md	own	31+3	0	1f50d29dae53	e3b0c44298fc	ported-name
+gsd-core/workflows/execute-phase/steps/post-wave-requirements.md	kept	34+3	3caf5dfe6cbf
+gsd-core/workflows/execute-phase/steps/post-wave-requirements.md	own	37+2	2	3080de27b01f	115c0fa96be9	prose
+gsd-core/workflows/execute-phase/steps/post-wave-requirements.md	kept	39+1	e3b0c44298fc
+gsd-core/workflows/execute-phase/steps/pre-execute-gate-hooks.md	kept	1+2	d4491158bc19
+gsd-core/workflows/execute-phase/steps/pre-execute-gate-hooks.md	own	3+1	1	88c4575be7b8	096064b23d7a	prose
+gsd-core/workflows/execute-phase/steps/pre-execute-gate-hooks.md	kept	4+2	5f046190424d
+gsd-core/workflows/execute-phase/steps/pre-execute-gate-hooks.md	own	6+5	4	b417ff83d79c	9e7580a1f744	ported-name
+gsd-core/workflows/execute-phase/steps/pre-execute-gate-hooks.md	kept	11+9	fdfb3f16aa9b
+gsd-core/workflows/execute-phase/steps/pre-execute-gate-hooks.md	own	20+1	1	e83949c41747	9af443422679	args
+gsd-core/workflows/execute-phase/steps/pre-execute-gate-hooks.md	kept	21+4	c29505beea66
+gsd-core/workflows/execute-phase/steps/pre-execute-gate-hooks.md	own	25+5	5	814beed3f1ef	9a1747ff3162	ported-name
+gsd-core/workflows/execute-phase/steps/pre-execute-gate-hooks.md	kept	30+2	5f046190424d
+gsd-core/workflows/execute-phase/steps/pre-execute-gate-hooks.md	own	32+2	2	057bdafc49cb	fe66346e34fc	ported-name
+gsd-core/workflows/execute-phase/steps/pre-execute-gate-hooks.md	kept	34+5	4b419b6df8e2
+gsd-core/workflows/execute-phase/steps/pre-execute-gate-hooks.md	own	39+1	1	30dd101ddada	ba9cf7d164c3	served
+gsd-core/workflows/execute-phase/steps/pre-execute-gate-hooks.md	kept	40+4	c94a91904da9
+gsd-core/workflows/execute-phase/steps/pre-execute-gate-hooks.md	own	44+1	1	af547a3122c1	4ffdec49e146	served
+gsd-core/workflows/execute-phase/steps/pre-execute-gate-hooks.md	kept	45+8	66beda719626
+gsd-core/workflows/execute-phase/steps/pre-execute-gate-hooks.md	own	53+1	1	b0fa288ec5af	923b0797703d	served
+gsd-core/workflows/execute-phase/steps/pre-execute-gate-hooks.md	kept	54+3	d1d4169f2f30
+gsd-core/workflows/execute-phase/steps/pre-execute-gate-hooks.md	own	57+1	1	40fb1ac2be55	e4514d3ad274	prose
+gsd-core/workflows/execute-phase/steps/pre-execute-gate-hooks.md	kept	58+1	e3b0c44298fc
 gsd-core/workflows/execute-phase/steps/protected-branch.md	kept	1+7	2a0f167758f6
 gsd-core/workflows/execute-phase/steps/protected-branch.md	own	8+3	3	d1d5501c5159	738ac358c01e	ported-name
 gsd-core/workflows/execute-phase/steps/protected-branch.md	kept	11+2	827cb2437d1e
@@ -3284,7 +3319,9 @@ gsd-core/workflows/execute-phase/steps/regression-gate.md	kept	37+3	73df608184e8
 gsd-core/workflows/execute-phase/steps/regression-gate.md	own	40+1	1	512d91406717	9849c904889b	prose
 gsd-core/workflows/execute-phase/steps/regression-gate.md	kept	41+31	37713e7b11fe
 gsd-core/workflows/execute-phase/steps/sequential-root-pin.md	kept	1+33	f869f8eba981
-gsd-core/workflows/execute-phase/steps/sequential-root-pin.md	own	34+8	2	0d717143b54b	cffd17fbe878	resync
+gsd-core/workflows/execute-phase/steps/sequential-root-pin.md	own	34+2	2	719a146531d2	cffd17fbe878	relic
+gsd-core/workflows/execute-phase/steps/sequential-root-pin.md	kept	36+3	fd8d49f4136d
+gsd-core/workflows/execute-phase/steps/sequential-root-pin.md	own	39+3	4	9a5d1d66d1e5	05a6c4ac6852	workflow
 gsd-core/workflows/execute-phase/steps/sequential-root-pin.md	kept	42+1	e3b0c44298fc
 gsd-core/workflows/execute-phase/steps/tdd-applicability-resolution.md	kept	1+9	6967ba213367
 gsd-core/workflows/execute-phase/steps/tdd-applicability-resolution.md	own	10+2	2	de149baa5268	3e5f0e4dc3b0	ported-name
@@ -3293,6 +3330,39 @@ gsd-core/workflows/execute-phase/steps/tdd-applicability-resolution.md	own	14+1	
 gsd-core/workflows/execute-phase/steps/tdd-applicability-resolution.md	kept	15+8	5f9e8b3ec8a7
 gsd-core/workflows/execute-phase/steps/tdd-applicability-resolution.md	own	23+1	1	cf181a7da6b5	157e49648052	served
 gsd-core/workflows/execute-phase/steps/tdd-applicability-resolution.md	kept	24+3	5226ee18b69b
+gsd-core/workflows/execute-phase/steps/tdd-gate-split-dispatch.md	kept	1+7	cef57f5a1c3e
+gsd-core/workflows/execute-phase/steps/tdd-gate-split-dispatch.md	own	8+3	3	9eaf892bf8f5	68e5a5530fae	relic
+gsd-core/workflows/execute-phase/steps/tdd-gate-split-dispatch.md	kept	11+3	f74e1f0e73bf
+gsd-core/workflows/execute-phase/steps/tdd-gate-split-dispatch.md	own	14+20	17	f73b5ee44b39	06bfb9198666	relic
+gsd-core/workflows/execute-phase/steps/tdd-gate-split-dispatch.md	kept	34+2	5f046190424d
+gsd-core/workflows/execute-phase/steps/tdd-gate-split-dispatch.md	own	36+1	1	c71090e895dc	ea4bf2e52305	ported-name
+gsd-core/workflows/execute-phase/steps/tdd-gate-split-dispatch.md	kept	37+1	2ab774bcf6d8
+gsd-core/workflows/execute-phase/steps/tdd-gate-split-dispatch.md	own	38+3	3	b6dfda357683	cc36b61d46fb	ported-name
+gsd-core/workflows/execute-phase/steps/tdd-gate-split-dispatch.md	kept	41+1	cad7222a0ffe
+gsd-core/workflows/execute-phase/steps/tdd-gate-split-dispatch.md	own	42+2	2	ac44dca1cea9	c26c081920ce	relic
+gsd-core/workflows/execute-phase/steps/tdd-gate-split-dispatch.md	kept	44+1	421185ca32f0
+gsd-core/workflows/execute-phase/steps/tdd-gate-split-dispatch.md	own	45+2	1	c10a65b6ebf4	e36b9a068d2c	prose
+gsd-core/workflows/execute-phase/steps/tdd-gate-split-dispatch.md	kept	47+1	2acb4c68eb8b
+gsd-core/workflows/execute-phase/steps/tdd-gate-split-dispatch.md	own	48+2	1	b2a7e0180fea	722520fc87d6	ported-name
+gsd-core/workflows/execute-phase/steps/tdd-gate-split-dispatch.md	kept	50+8	4dfcca092d8b
+gsd-core/workflows/execute-phase/steps/tdd-gate-split-dispatch.md	own	58+4	3	bd2639f9eb45	1ca742a3841a	ported-name
+gsd-core/workflows/execute-phase/steps/tdd-gate-split-dispatch.md	kept	62+4	7ed5274eea35
+gsd-core/workflows/execute-phase/steps/tdd-gate-split-dispatch.md	own	66+1	0	e4230437f598	e3b0c44298fc	relic
+gsd-core/workflows/execute-phase/steps/tdd-gate-split-dispatch.md	kept	67+2	b4a1aa8df51b
+gsd-core/workflows/execute-phase/steps/tdd-gate-split-dispatch.md	own	69+1	1	87b76101fa0c	5585e44022af	prose
+gsd-core/workflows/execute-phase/steps/tdd-gate-split-dispatch.md	kept	70+4	87bddbe8ad28
+gsd-core/workflows/execute-phase/steps/tdd-gate-split-dispatch.md	own	74+13	11	be9939988938	d559778ce5ff	relic
+gsd-core/workflows/execute-phase/steps/tdd-gate-split-dispatch.md	kept	87+3	15822a9d1596
+gsd-core/workflows/execute-phase/steps/tdd-gate-split-dispatch.md	own	90+2	2	5fc06f474ee6	7a8972ecb5af	git
+gsd-core/workflows/execute-phase/steps/tdd-gate-split-dispatch.md	kept	92+4	5a7ca8ef7768
+gsd-core/workflows/execute-phase/steps/tdd-gate-split-dispatch.md	own	96+2	2	3ee3c0f85a75	1837d24af77f	prose
+gsd-core/workflows/execute-phase/steps/tdd-gate-split-dispatch.md	kept	98+1	3e3e01f3c1e3
+gsd-core/workflows/execute-phase/steps/tdd-gate-split-dispatch.md	own	99+1	1	3be773d93e86	df148f2053bd	served
+gsd-core/workflows/execute-phase/steps/tdd-gate-split-dispatch.md	kept	100+2	627b8747acfd
+gsd-core/workflows/execute-phase/steps/tdd-gate-split-dispatch.md	own	102+2	2	57ba44ae984b	3eca34c0cd0a	prose
+gsd-core/workflows/execute-phase/steps/tdd-gate-split-dispatch.md	kept	104+2	74612d73d331
+gsd-core/workflows/execute-phase/steps/tdd-gate-split-dispatch.md	own	106+3	3	3391417bf867	c521252a983a	prose
+gsd-core/workflows/execute-phase/steps/tdd-gate-split-dispatch.md	kept	109+3	6df5ec03baa0
 gsd-core/workflows/execute-phase/steps/threat-id-gate.md	kept	1+8	eaf14f4d0d11
 gsd-core/workflows/execute-phase/steps/threat-id-gate.md	own	9+2	2	d30d387eb007	827de28b6e4e	prose
 gsd-core/workflows/execute-phase/steps/threat-id-gate.md	kept	11+15	a047b0cd063e
@@ -3303,8 +3373,10 @@ gsd-core/workflows/execute-phase/steps/verify-phase-goal.md	own	15+4	4	bc57da525
 gsd-core/workflows/execute-phase/steps/verify-phase-goal.md	kept	19+1	a35c14d04b59
 gsd-core/workflows/execute-phase/steps/verify-phase-goal.md	own	20+1	1	e78a3f4fdfa1	0ac9fcb6f3e5	served
 gsd-core/workflows/execute-phase/steps/verify-phase-goal.md	kept	21+3	5c1d676abd41
-gsd-core/workflows/execute-phase/steps/verify-phase-goal.md	own	24+17	7	3c8317cff87f	fdf17acdb3b2	resync
-gsd-core/workflows/execute-phase/steps/verify-phase-goal.md	kept	41+10	c0f4f8a1beab
+gsd-core/workflows/execute-phase/steps/verify-phase-goal.md	own	24+9	5	257f0650f26e	4b377599c3f8	ported-name
+gsd-core/workflows/execute-phase/steps/verify-phase-goal.md	kept	33+2	91c94fa40d98
+gsd-core/workflows/execute-phase/steps/verify-phase-goal.md	own	35+7	12	6d4e81aa2597	50b13eb77f45	ported-name
+gsd-core/workflows/execute-phase/steps/verify-phase-goal.md	kept	42+9	8f8be8589081
 gsd-core/workflows/execute-phase/steps/verify-phase-goal.md	own	51+2	2	712dfb3ba24b	a9afae528e3e	ported-name
 gsd-core/workflows/execute-phase/steps/verify-phase-goal.md	kept	53+6	3687953b43db
 gsd-core/workflows/execute-phase/steps/verify-phase-goal.md	own	59+1	1	010b4328bc8a	8af32e3059bf	workflow
@@ -3318,10 +3390,8 @@ gsd-core/workflows/execute-phase/steps/verify-phase-goal.md	kept	95+3	3395ece291
 gsd-core/workflows/execute-phase/steps/verify-phase-goal.md	own	98+1	1	269c5645458a	4d0537027b59	ported-name
 gsd-core/workflows/execute-phase/steps/verify-phase-goal.md	kept	99+2	5f046190424d
 gsd-core/workflows/execute-phase/steps/verify-phase-goal.md	own	101+1	1	190ae687ca60	1425baa720a3	ported-name
-gsd-core/workflows/execute-phase/steps/verify-phase-goal.md	kept	102+4	7eb7c9e0a178
-gsd-core/workflows/execute-phase/steps/verify-phase-goal.md	own	106+1	1	b6cd0d61678d	d6803eee2246	resync
-gsd-core/workflows/execute-phase/steps/verify-phase-goal.md	kept	107+5	a83207ca4f48
-gsd-core/workflows/execute-phase/steps/verify-phase-goal.md	own	112+6	6	57dee062ba0b	9091d65025e5	resync
+gsd-core/workflows/execute-phase/steps/verify-phase-goal.md	kept	102+10	d67cb4eda348
+gsd-core/workflows/execute-phase/steps/verify-phase-goal.md	own	112+6	6	57dee062ba0b	4eaa87b1fea4	relic
 gsd-core/workflows/execute-phase/steps/verify-phase-goal.md	kept	118+4	4dc93d65013b
 gsd-core/workflows/execute-phase/steps/verify-phase-goal.md	own	122+3	3	e6fedcce359a	e21ce6e841d6	relic
 gsd-core/workflows/execute-phase/steps/verify-phase-goal.md	kept	125+3	93be98720457
@@ -3334,9 +3404,7 @@ gsd-core/workflows/execute-phase/steps/verify-phase-goal.md	kept	144+1	c08f46f1a
 gsd-core/workflows/execute-phase/steps/verify-phase-goal.md	own	145+3	3	a8dcb9e1fb10	83b833381251	prose
 gsd-core/workflows/execute-phase/steps/verify-phase-goal.md	kept	148+2	d4a63a926dea
 gsd-core/workflows/execute-phase/steps/verify-phase-goal.md	own	150+8	3	327077a46ff9	671f36a8363d	prose
-gsd-core/workflows/execute-phase/steps/verify-phase-goal.md	kept	158+2	340ff0f23090
-gsd-core/workflows/execute-phase/steps/verify-phase-goal.md	own	160+3	1	ea0ac2fd8d2b	2637200bd229	resync
-gsd-core/workflows/execute-phase/steps/verify-phase-goal.md	kept	163+1	e031c7abfc90
+gsd-core/workflows/execute-phase/steps/verify-phase-goal.md	kept	158+6	05723d167016
 gsd-core/workflows/execute-phase/steps/verify-phase-goal.md	own	164+1	1	536080e7694f	e3b0c44298fc	relic
 gsd-core/workflows/execute-phase/steps/verify-phase-goal.md	kept	165+3	3c22f14891b9
 gsd-core/workflows/execute-phase/steps/verify-phase-goal.md	own	168+1	1	c8b634fd93f6	e165f851f7a0	relic

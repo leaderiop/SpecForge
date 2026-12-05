@@ -179,6 +179,7 @@ are the tests whose vectors `host/tests.rs` runs through the port.
 | `gsd-core/references/skeleton-template.md` | `f11e9cd2948bd33c26b709751ba0fe18ac0892b4f3e1fe209920c5ab1e22e42a` |
 | `gsd-core/references/specless-probe-fallback.md` | `7aefa777b068907f579f16edf08ffb3907be3249bd40b36d057f93e50aed32cc` |
 | `gsd-core/references/spidr-splitting.md` | `6c495fbfebdb42e75db9805bc97350b7e885ca8e822739c3a72a0075690c11e2` |
+| `gsd-core/references/tdd-gate-dispatch.md` | `f982265c192a204d068f1f37ceef3abde1bb82eb8fe00f235118f9120c76ac2d` |
 | `gsd-core/references/tdd.md` | `73b6ed3b8a3fa56811a54ee70997c8342c37ae893b81f4683e259cf84ed17a54` |
 | `gsd-core/references/thinking-models-execution.md` | `dcc650a8b5f3e0495085a2935d2a6420d8c70a6ad8586e1539058316540e2978` |
 | `gsd-core/references/thinking-models-planning.md` | `7cc8aeaa693497d751fe52a20a045382edcd07a23efd296887c378754a42925b` |
@@ -256,12 +257,15 @@ are the tests whose vectors `host/tests.rs` runs through the port.
 | `gsd-core/workflows/execute-phase/steps/per-plan-executor-routing.md` | `8b97f7a5713eced73f54385dde4ac6351c68950e2092a55fe7818bbd37949159` |
 | `gsd-core/workflows/execute-phase/steps/per-plan-worktree-gate.md` | `5621842d2e9faca738cc649a3bc54de1ce7c4116a6e3325c669aaa50f2879b2b` |
 | `gsd-core/workflows/execute-phase/steps/post-merge-gate.md` | `f182ae0f4138dceedff536512248726cb2a23be1ee89b8a19fa0418f0cfe6a3d` |
+| `gsd-core/workflows/execute-phase/steps/post-wave-requirements.md` | `7de9b73d8201938a194ea06eded240a0c355d310274972b08f903bc360630e0e` |
+| `gsd-core/workflows/execute-phase/steps/pre-execute-gate-hooks.md` | `c1ff1d213cd5ababf316d901294eb6cd5c2c050c637a0456d9b08a70e5c64ea6` |
 | `gsd-core/workflows/execute-phase/steps/protected-branch.md` | `19289f31d53b876c24a989aec2e1a20b0d01be566274dd535cf56b4ce7a6e862` |
 | `gsd-core/workflows/execute-phase/steps/ready-wave-gate.md` | `3a7b24b4e2fd5d342e4676f64b095615927d83324f47a27f375a50fa1727920b` |
 | `gsd-core/workflows/execute-phase/steps/regression-gate-run.md` | `68cbb6a6c8bc7054cc39be89c9b59ee0f695619a0a08ab39d6bf3e437d4eae78` |
 | `gsd-core/workflows/execute-phase/steps/regression-gate.md` | `c8c853f094a8b12cc19d4a2a61c99db3eccfd4981747fde8ddc59a6e445305a8` |
 | `gsd-core/workflows/execute-phase/steps/sequential-root-pin.md` | `d7bee53684edbfb6e73d204907123f15e00a56508683d79e6a5e6fd46c09388c` |
 | `gsd-core/workflows/execute-phase/steps/tdd-applicability-resolution.md` | `d7db442ecc1b15d13fe910b1655d35552b13cb912a573c1f52a513e1040bec83` |
+| `gsd-core/workflows/execute-phase/steps/tdd-gate-split-dispatch.md` | `88196362a5c92a80638f8895d2272980162bc781348ffd768aef60617bb1dd29` |
 | `gsd-core/workflows/execute-phase/steps/threat-id-gate.md` | `7fcba1e23e636eb668933d7f5e09ce6bcc7c15b2cb6749471cbc53a0f99921cf` |
 | `gsd-core/workflows/execute-phase/steps/verify-phase-goal.md` | `36bc02364638d74bebd37e2afc21fee09176e30a3075f563135adcff8874cce6` |
 | `gsd-core/workflows/execute-phase/steps/wave-post-gate-hooks.md` | `8ae1ce68ae95ae1fa5dbcb9aff48d89cb9d094e91768923191e7b4446491ba21` |

@@ -75,7 +75,7 @@ Parse `$ARGUMENTS` before loading any context:
 
 - First positional token → `PHASE_ARG`
 - Optional `--wave N` → `WAVE_FILTER`
-- Optional `--gaps-only` keeps its current meaning
+- Optional `--gaps-only` → `GAPS_ONLY=true`
 - No `--cross-ai` or `--no-cross-ai`: this command declares neither and the host refuses both;
   cross-AI execution follows the plans' `cross_ai: true` and `workflow.cross_ai_execution` alone
 
@@ -339,7 +339,7 @@ later conditions once one matches:
    - **`VERIFY_ROUTE == execute-phase`** — the owner routes here when the verify step never ran
      (`VERIFY_STATUS == missing`, #2868) and when covered source changed after the verifier ran
      (#4682); on both sides of `PHASE_MARKED`. Report `$VERIFY_STATUS` with:
-     `"All {plan_count} plans are summarized but no VERIFICATION.md exists — resuming at the phase gates (#2868)."`
+     `"All {plan_count} plans are summarized but the phase has no verification — resuming at the phase gates (#2868)."`
      (or, for a stale report, "…verification is stale — resuming at the phase gates to re-run the verifier (#4682).")
      SKIP `cross_ai_delegation`, `execute_waves` and `checkpoint_handling` — there is no wave work
      to do — and continue directly at `aggregate_results`, NOT `code_review_gate`. `aggregate_results`
@@ -378,6 +378,8 @@ Report:
 | 1 | 01-01, 01-02 | {from plan objectives, 3-8 words} |
 | 2 | 01-03 | ... |
 ```
+
+**execute:pre (#5848):** read and execute `execute-phase/steps/pre-execute-gate-hooks.md`; a gate block HALTS here. Nothing records the phase's start: its status is computed from its plans.
 </step>
 
 <step name="cross_ai_delegation">
@@ -625,7 +627,7 @@ increases monotonically across waves. `{status}` is `complete` (success),
        <required_reading>
        specforge context gsd/executor "{plan_id}"
        Run the line above first. Its pack is the plan with its tasks, truths, artifacts, key links, setup steps and checkpoints, the phase and its requirements, the plan's decisions, the phase's context and research, the summaries of the plans it depends on, the project, `CLAUDE.md` / `AGENTS.md` and the settings, at the executor route's budget.
-       - .claude/skills/ or .agents/skills/ (Project skills, if either exists — list skills, read SKILL.md for each, follow relevant rules during implementation)
+       - .claude/skills/ or .agents/skills/ (Project skills, if either exists — read SKILL.md frontmatter; full file only if description fits or is missing; follow its rules)
        </required_reading>
 
        ${AGENT_SKILLS}
@@ -717,7 +719,7 @@ increases monotonically across waves. `{status}` is `complete` (success),
    Read and execute `gsd-core/workflows/execute-phase/steps/post-merge-gate.md`.
 
 5.7. **Progress is computed:** a plan is complete when its summary is, so no post-wave tracking write exists (every
-   plan ran in sequential mode).
+   plan ran in sequential mode). Then read and execute `execute-phase/steps/post-wave-requirements.md` (shared requirement IDs, #6102).
 
 5.75. **Execute:wave:post capability dispatch:**
 

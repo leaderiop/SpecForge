@@ -267,7 +267,7 @@ fn prompt_assets_match_the_snapshot() {
             }
         }
     }
-    assert_eq!((items, not_embedded, NOT_EMBEDDED.len()), (306, 86, 86));
+    assert_eq!((items, not_embedded, NOT_EMBEDDED.len()), (306, 82, 82));
     let seen: BTreeSet<(&str, &str)> = NOT_EMBEDDED.iter().map(|(f, i, _)| (*f, *i)).collect();
     assert_eq!(seen.len(), NOT_EMBEDDED.len(), "a row twice");
     let commands: BTreeSet<&str> = ROSTER

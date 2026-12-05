@@ -20,6 +20,8 @@ mod pending;
 mod port_map;
 #[path = "common/specforge_only.rs"]
 mod specforge_only;
+#[path = "common/workflow_steps.rs"]
+mod workflow_steps;
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).to_path_buf()
@@ -197,7 +199,7 @@ fn every_hook_stub_asks_the_capability_extensions() {
             asked += 1;
         }
     }
-    assert_eq!(asked, 24);
+    assert_eq!(asked, 25);
     // upstream passes the flag at exactly these two sites (verify-phase-goal.md omits it on purpose)
     fingerprinted.sort();
     assert_eq!(
@@ -248,5 +250,36 @@ fn the_threat_id_gate_names_threat_ids_not_init() {
     for text in [execute, read("plan-phase.md")] {
         assert!(text.contains(r#""error":"threat-ids failed""#));
         assert!(text.contains("never read it as no duplicates"));
+    }
+}
+
+/// The workflows whose declared loop points are held. Each later re-port of a workflow with a `points:` header adds
+/// it, red first; the last of them asserts this is every such workflow.
+const RENDERS_ITS_POINTS: &[&str] = &["gsd-core/workflows/execute-phase.md"];
+
+/// v1.22 #59 (upstream #6082): a loop point a workflow declares in its `gsd:loop-host` header is one its run
+/// dispatches. Every point of the `points:` line is asked of the capability extensions by the workflow or by a step
+/// file it names; a declared point nothing asks for is a contribution that never runs.
+#[test]
+fn every_declared_loop_point_is_rendered() {
+    for path in RENDERS_ITS_POINTS {
+        let texts = workflow_steps::with_steps(path);
+        let points: Vec<String> = texts[0]
+            .1
+            .lines()
+            .find_map(|l| l.strip_prefix("points:"))
+            .unwrap_or_else(|| panic!("{path}: no `points:` header"))
+            .split(',')
+            .map(|p| p.trim().to_string())
+            .filter(|p| !p.is_empty())
+            .collect();
+        assert!(!points.is_empty(), "{path}: an empty `points:` header");
+        for point in points {
+            let ask = format!("specforge gsd \"$c-hooks\" {point} ");
+            assert!(
+                texts.iter().any(|(_, text)| text.contains(&ask)),
+                "{path}: declares `{point}`, which neither it nor a step it names asks the capability extensions for"
+            );
+        }
     }
 }

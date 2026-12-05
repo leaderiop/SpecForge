@@ -14,7 +14,7 @@ its numbers.
 | Agents | 65 | 25 | 40 | 0 | 0 | `core/src/agents/roster.rs` |
 | Hooks | 29 | 16 | 0 | 11 | 2 | `core/src/hooks/roster.rs` |
 | Capabilities | 47 | 17 | 11 | 0 | 19 | `README.md` capability table |
-| Workflows and references | 306 | 235 | 55 | 11 | 5 | `core/tests/parity_roster/assets.rs` |
+| Workflows and references | 306 | 239 | 55 | 11 | 1 | `core/tests/parity_roster/assets.rs` |
 | CLI modules | 309 | 177 | 21 | 111 | 0 | `core/tests/parity_roster/modules.rs` |
 | Config keys | 228 | 173 | 37 | 18 | 0 | `core/spec/settings.md` |
 | Gate-cutover verdicts | 171 | 93 | 51 | 14 | 13 | `core/tests/parity_rules/cutover.rs` |
