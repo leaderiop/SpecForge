@@ -125,6 +125,14 @@ pub(super) const MONITOR_SKIPPED: &[(&str, &str)] = &[
         SKIP_SUBAGENT,
     ),
     (
+        "#3709 context-monitor: PreCompact resets the warn sentinel > #6360 context-monitor: subagent inputs (agent_id) are silent and touch no session file > a subagent input at CRITICAL in a GSD project emits nothing",
+        SKIP_SUBAGENT,
+    ),
+    (
+        "#3709 context-monitor: PreCompact resets the warn sentinel > #6360 context-monitor: subagent inputs (agent_id) are silent and touch no session file > a subagent input leaves the parent's debounce sentinel byte-identical",
+        SKIP_SUBAGENT,
+    ),
+    (
         "#3709 round 3: DEBOUNCE_CALLS and STALE_SECONDS at their limits > round 4",
         SKIP_FS,
     ),

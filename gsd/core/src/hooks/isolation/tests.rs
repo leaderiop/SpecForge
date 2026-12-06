@@ -392,8 +392,7 @@ const SAFETY_SKIPPED: &[(&str, &str)] = block![
     "git-cmd.js #5821 global options before the subcommand > checkout -b yields the branch" => "runtime: git-cmd.js is validate-commit's shell parser; the kernel's commit fact replaces it (D-r44-14)",
     "git-cmd.js #5821 global options before the subcommand > an unknown global option still stops the walk" => "diverges: [git-globals-one-walk] an option no table holds is read both with and without a value, so a commit behind it is still found; upstream's walk stops there",
     "bug #3384: adjacent worktree data-loss guards > worktree cleanup CLI preserves caller cwd" => WORKTREE_LIBRARY,
-    "bug #3384: adjacent worktree data-loss guards > remove-workspace fails closed" => WORKTREE_LIBRARY,
-    "bug #3384: adjacent worktree data-loss guards > validate health warns" => WORKTREE_LIBRARY,
+    "bug #3384: adjacent worktree data-loss guards > validate health warns" => "runtime: the W020 rule of gsd-tools' `validate health` (`worktree-health.cjs`), which SpecForge does not have: `specforge git worktrees` answers the inventory or fails with git's error",
 ];
 
 #[test]

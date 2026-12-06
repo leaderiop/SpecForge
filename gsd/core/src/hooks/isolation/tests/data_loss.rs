@@ -1,8 +1,8 @@
 //! Ported from gsd-core v1.24.0 tests/worktree-safety.test.cjs, MIT, Copyright (c) 2026 Open GSD; see gsd/core/LICENSE-GSD
 //!
-//! The text cases of the block `bug #3384: adjacent worktree data-loss guards`. Upstream reads its own agent and
-//! reference texts; these cases read the ones `@gsd/core` ships. The other cases of the block test gsd-tools' worktree
-//! CLI and are skipped with the worktree library.
+//! The text cases of the block `bug #3384: adjacent worktree data-loss guards`. Upstream reads its own agent,
+//! reference and workflow texts; these cases read the ones `@gsd/core` ships. The other cases of the block test
+//! gsd-tools' worktree CLI and health rules and are skipped with their reasons.
 
 use regex::Regex;
 
@@ -20,6 +20,31 @@ fn asset(path: &str) -> String {
         .join("assets")
         .join(path);
     std::fs::read_to_string(&file).unwrap_or_else(|e| panic!("{path}: {e}"))
+}
+
+/// Why `remove-workspace.md` would not fail closed when a worktree removal fails, if it would not (upstream's
+/// `remove-workspace fails closed`): the failure flag is set once before the per-repo loop, the removal stays inside
+/// the loop and nothing swallows its failure, and the text refuses to delete the workspace.
+fn fails_closed(text: &str) -> Result<(), &'static str> {
+    let removal = r#"specforge git worktree remove "$WORKSPACE_PATH/$REPO_NAME""#;
+    let (Some(init), Some(each), Some(remove)) = (
+        text.find("REMOVE_FAILED=false"),
+        text.find("For each of them:"),
+        text.find(removal),
+    ) else {
+        return Err("the flag, the per-repo loop or the removal is missing");
+    };
+    let swallowed = Regex::new(r#"worktree remove "\$WORKSPACE_PATH/\$REPO_NAME".*\|\| true"#)
+        .expect("a regex");
+    if !(init < each && each < remove) {
+        Err("the flag is set once, before the per-repo loop, and the removal is inside it")
+    } else if swallowed.is_match(text) {
+        Err("a failed removal is swallowed")
+    } else if !text.contains(r#"Refusing to delete "$WORKSPACE_PATH""#) {
+        Err("nothing refuses to delete the workspace")
+    } else {
+        Ok(())
+    }
 }
 
 /// The text outside fenced code blocks (upstream's `stripFencedCode(…).text`).
@@ -160,4 +185,26 @@ pub(super) fn data_loss_ported(port: &mut impl FnMut(&str)) {
     port(
         "git-integration.md, required reading for the executor, offers no hard reset as recovery (#48, #5310)",
     );
+
+    let workspace = asset("gsd-core/workflows/remove-workspace.md");
+    assert_eq!(fails_closed(&workspace), Ok(()));
+    // the controls: a swallowed removal, and the flag reset inside the loop, are each caught
+    let swallowed = workspace.replacen(
+        r#"if ! specforge git worktree remove "$WORKSPACE_PATH/$REPO_NAME" 2>&1; then"#,
+        r#"specforge git worktree remove "$WORKSPACE_PATH/$REPO_NAME" 2>&1 || true; if false; then"#,
+        1,
+    );
+    assert_eq!(
+        fails_closed(&swallowed),
+        Err("a failed removal is swallowed")
+    );
+    let inside = workspace
+        .replacen("REMOVE_FAILED=false\n", "\n", 1)
+        .replacen(
+            "SOURCE_REPO_PATH=",
+            "REMOVE_FAILED=false\nSOURCE_REPO_PATH=",
+            1,
+        );
+    assert!(fails_closed(&inside).is_err());
+    port("remove-workspace fails closed when git worktree remove fails");
 }

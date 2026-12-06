@@ -11,7 +11,6 @@ use super::*;
 use crate::hooks::accounting;
 
 mod skipped;
-mod subagent;
 use skipped::{CONTRACT_SKIPPED, MONITOR_SKIPPED};
 
 const MONITOR_SUITE: &str = include_str!(gsd_kit::snapshot!(
@@ -512,7 +511,6 @@ fn threshold_cases() -> Vec<String> {
     port("the two in-range endpoints with no legal partner always revert");
     assert_eq!(resolve_thresholds(None, None), (35.0, 25.0));
     port("a non-object hooks argument of any shape yields the defaults");
-    subagent::subagent_ported(&mut port);
     ported
 }
 

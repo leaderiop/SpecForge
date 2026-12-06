@@ -338,11 +338,72 @@ const NAMED_PLAN: [(&str, &str); 3] = [
     ),
 ];
 
+/// The fields both inits answer that the twin answers the same.
+const COMPARED: [&str; 12] = [
+    "padded_phase",
+    "phase_dir",
+    "phase_found",
+    "phase_name",
+    "phase_number",
+    "phase_req_ids",
+    "phase_slug",
+    "plan_count",
+    "project_title",
+    "tdd_mode",
+    "threat_id_duplicate_count",
+    "threat_id_duplicates",
+];
+
+/// The fields of `init execute-phase` alone that the twin answers the same.
+const COMPARED_EXECUTE: [&str; 17] = [
+    "blocked_by",
+    "branch_name",
+    "branching_strategy",
+    "context_window",
+    "executor_model",
+    "halted_plans",
+    "incomplete_count",
+    "incomplete_plans",
+    "milestone_branch_template",
+    "parallelization",
+    "phase_branch_template",
+    "plans",
+    "runnable_count",
+    "runnable_plans",
+    "summaries",
+    "verifier_enabled",
+    "verifier_model",
+];
+
+/// The fields of `init plan-phase` alone that the twin answers the same.
+const COMPARED_PLAN: [&str; 18] = [
+    "auto_advance",
+    "checker_model",
+    "expected_phase_dir",
+    "granularity",
+    "has_context",
+    "has_plans",
+    "has_research",
+    "has_reviews",
+    "has_spec",
+    "mode",
+    "nyquist_validation_enabled",
+    "phase_status",
+    "plan_checker_enabled",
+    "planner_model",
+    "prior_verify_commands",
+    "research_enabled",
+    "researcher_model",
+    "text_mode",
+];
+
 /// Every field of `init execute-phase` (phases 1 and 2) and `init plan-phase` (phase 1): the threat IDs are
-/// `parity_scenario`'s, every other field the twin's answer or named with its reason.
+/// `parity_scenario`'s, every other field the twin's answer or named with its reason. The compared fields are listed,
+/// so a field gsd-tools adds or drops fails `accounted` either way, and every named field is one a golden answers.
 #[test]
 fn the_init_fields_are_the_twins() {
     let p = configured();
+    let mut answered: Vec<String> = Vec::new();
     for (name, number, plan) in [
         ("init-execute-phase-1", "01", false),
         ("init-execute-phase-2", "02", false),
@@ -357,14 +418,17 @@ fn the_init_fields_are_the_twins() {
             .filter(|(field, _)| theirs.get(*field).is_some())
             .copied()
             .collect();
-        let compared: Vec<&str> = theirs
-            .as_object()
-            .expect("an object")
-            .keys()
-            .map(String::as_str)
-            .filter(|k| !named.iter().any(|(field, _)| field == k))
+        let compared: Vec<&str> = COMPARED
+            .iter()
+            .chain(if plan {
+                COMPARED_PLAN.as_slice()
+            } else {
+                COMPARED_EXECUTE.as_slice()
+            })
+            .copied()
             .collect();
         accounted(name, &theirs, &compared, &named);
+        answered.extend(theirs.as_object().expect("an object").keys().cloned());
         for field in compared.iter().filter(|f| !threats.contains(f)) {
             assert!(
                 twin.contains_key(*field),
@@ -372,5 +436,11 @@ fn the_init_fields_are_the_twins() {
             );
             assert_eq!(&twin[*field], &theirs[*field], "{name} {field}");
         }
+    }
+    for (field, _) in NAMED.iter().chain(NAMED_PLAN.iter()) {
+        assert!(
+            answered.iter().any(|k| k == field),
+            "{field} is named, and no golden answers it"
+        );
     }
 }

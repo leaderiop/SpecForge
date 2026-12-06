@@ -61,30 +61,56 @@ fn the_new_project_and_milestone_hand_off_to_discuss_phase() {
     }
 }
 
+/// The lines of `text` (the file `path`) that name `git reset --hard`, each of which must say it has no exception.
+fn hard_reset_lines(path: &str, text: &str) -> usize {
+    let mut named = 0;
+    for (n, line) in text.lines().enumerate() {
+        if line.contains("git reset --hard") {
+            assert!(
+                line.contains("no exception"),
+                "{path}:{}: grants or offers a hard reset: {line}",
+                n + 1
+            );
+            named += 1;
+        }
+    }
+    named
+}
+
 /// v1.23 #28 (upstream #5416): `git reset --hard` destroys work, so the executor grants itself no exception to its ban
 /// and git-integration never offers it as the way back to a good task. Every line of either text that names it says it
-/// has no exception.
+/// has no exception, and the executor names it at least once: its ban is there to be read, so a text without it cannot
+/// pass by naming nothing.
 #[test]
 fn no_agent_or_reference_grants_a_hard_reset() {
-    for path in [
-        "agents/gsd-executor.md",
-        "gsd-core/references/git-integration.md",
-    ] {
-        // an agent body is embedded by the agent roster, not the prompt assets: read the file both come from
+    // an agent body is embedded by the agent roster, not the prompt assets: read the file both come from
+    let read = |path: &str| {
         let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("assets")
             .join(path);
-        let text = std::fs::read_to_string(&file).unwrap_or_else(|e| panic!("{path}: {e}"));
-        for (n, line) in text.lines().enumerate() {
-            if line.contains("git reset --hard") {
-                assert!(
-                    line.contains("no exception"),
-                    "{path}:{}: grants or offers a hard reset: {line}",
-                    n + 1
-                );
-            }
-        }
-    }
+        std::fs::read_to_string(&file).unwrap_or_else(|e| panic!("{path}: {e}"))
+    };
+    let executor = read("agents/gsd-executor.md");
+    let without_ban: String = executor
+        .lines()
+        .filter(|line| !line.contains("git reset --hard"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(
+        hard_reset_lines("agents/gsd-executor.md", &executor) > 0,
+        "the executor bans the hard reset"
+    );
+    let git_integration = "gsd-core/references/git-integration.md";
+    hard_reset_lines(git_integration, &read(git_integration));
+    // the controls: the executor without its ban names nothing, and a line that offers the reset fails
+    assert_eq!(hard_reset_lines("agents/gsd-executor.md", &without_ban), 0);
+    let offered = std::panic::catch_unwind(|| {
+        hard_reset_lines(
+            "planted",
+            "To recover, run `git reset --hard` to the last good task.",
+        )
+    });
+    assert!(offered.is_err(), "a line offering the hard reset");
 }
 
 /// The text of the prompt `command` on `host`, rendered with the typed arguments `given` (`(name, value)`) and no other.
