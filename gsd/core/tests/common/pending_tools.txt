@@ -5,8 +5,7 @@
 # take a row off when its line stops running the tool. Grouped by the building block that answers it.
 # Prose and routing probes are reworded per ADR 0343 (D7, D8), never listed: H and K stay at 0 rows.
 
-# A shape: answers shaped for the shell: --pick [0], --count, --match, --format lines. 1 row.
-gsd-core/references/verification-patterns.md	grep	npx prisma migrate status 2>/dev/null | grep -v "pending"
+# A shape: answers shaped for the shell: --pick [0], --count, --match, --format lines. 0 rows.
 
 # B state and time: commands own their state and time: stamps, run dirs, manifests, sentinels, timeouts. 0 rows.
 
@@ -30,11 +29,7 @@ prompt:ship	git	git push origin ${CURRENT_BRANCH} 2>&1 || echo "⚠ track_shippi
 
 # E network: the host HTTP service and a GitHub provider. 0 rows.
 
-# F toolchain: @javascript/* and @rust/* run the project's own toolchain. 4 rows.
-gsd-core/references/planner-antipatterns.md	vercel	vercel --yes
-gsd-core/references/verification-patterns.md	npx	npx prisma migrate status 2>/dev/null | grep -v "pending"
-gsd-core/references/verification-patterns.md	npx	npx prisma db execute --stdin <<< "SELECT COUNT(*) FROM $table_name"
-gsd-core/references/verify-command-path-resolvability.md	npm	npm --prefix <literal>
+# F toolchain: @javascript/* and @rust/* run the project's own toolchain. 0 rows.
 
 # G reviewer: model providers over HTTP. 0 rows.
 

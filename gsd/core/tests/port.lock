@@ -1526,7 +1526,9 @@ gsd-core/references/phase-argument-parsing.md	kept	51+11	9abe6b81268b
 gsd-core/references/phase-argument-parsing.md	own	62+1	1	49fff52d8cb3	795787c62ca4	ported-name
 gsd-core/references/phase-argument-parsing.md	kept	63+2	47c06c561d5c
 gsd-core/references/plan-checker-examples.md	kept	1+42	6e20d4d2c7fe
-gsd-core/references/planner-antipatterns.md	kept	1+69	3ce1e8347fd7
+gsd-core/references/planner-antipatterns.md	kept	1+22	bfc477faf910
+gsd-core/references/planner-antipatterns.md	own	23+1	7	0ca24e82ce00	2726da2ad3c3	prose
+gsd-core/references/planner-antipatterns.md	kept	24+46	ee7648b7e088
 gsd-core/references/planner-antipatterns.md	own	70+3	3	b71dd3d499e1	c7eb1a3ce307	ported-name
 gsd-core/references/planner-antipatterns.md	kept	73+9	352433818d43
 gsd-core/references/planner-antipatterns.md	own	82+3	3	c7f6b8a555c6	3e721a9d397d	ported-name
@@ -1983,8 +1985,10 @@ gsd-core/references/verification-patterns.md	own	204+2	2	561f3c26082f	343d8b0435
 gsd-core/references/verification-patterns.md	kept	206+2	130bb9213c8c
 gsd-core/references/verification-patterns.md	own	208+4	4	d033467e8361	5a1b861f9496	served
 gsd-core/references/verification-patterns.md	kept	212+25	1662f5509617
-gsd-core/references/verification-patterns.md	own	237+1	1	216c26cf7911	b9e0feeeab7c	served
-gsd-core/references/verification-patterns.md	kept	238+21	c90b4a116234
+gsd-core/references/verification-patterns.md	own	237+2	3	5b1fbd9e2e10	1404fa88cdd0	served
+gsd-core/references/verification-patterns.md	kept	239+7	a8ee1e97b9d6
+gsd-core/references/verification-patterns.md	own	246+2	2	4dfab3d769a0	d19f03c8d9c7	served
+gsd-core/references/verification-patterns.md	kept	248+11	789b3c379906
 gsd-core/references/verification-patterns.md	own	259+1	1	e17365346a4c	2e43d7832cf2	served
 gsd-core/references/verification-patterns.md	kept	260+5	288329b12761
 gsd-core/references/verification-patterns.md	own	265+1	1	932b5f5f1f78	9c655cff65be	served
@@ -2070,7 +2074,9 @@ gsd-core/references/verifier-wiring-patterns.md	own	96+2	2	3745178717b2	4f13f45c
 gsd-core/references/verifier-wiring-patterns.md	kept	98+4	127d4146f980
 gsd-core/references/verify-command-path-resolvability.md	kept	1+17	498d40c184a5
 gsd-core/references/verify-command-path-resolvability.md	own	18+1	1	11ba369ab99c	f139c756084c	ported-name
-gsd-core/references/verify-command-path-resolvability.md	kept	19+33	04ec26497f6b
+gsd-core/references/verify-command-path-resolvability.md	kept	19+3	d24d8ec8957f
+gsd-core/references/verify-command-path-resolvability.md	own	22+2	7	af290092554c	f240577df1a9	prose
+gsd-core/references/verify-command-path-resolvability.md	kept	24+28	00288263fca5
 gsd-core/references/verify-mvp-mode.md	kept	1+16	272bc635e0b9
 gsd-core/references/verify-mvp-mode.md	own	17+1	1	c4e7ee91058c	2d42cad74296	ported-name
 gsd-core/references/verify-mvp-mode.md	kept	18+52	773fda5cee39

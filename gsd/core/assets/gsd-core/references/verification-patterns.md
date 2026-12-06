@@ -236,7 +236,8 @@ model Order {
 ```bash
 # Migrations exist and are applied
 specforge files list prisma/migrations --depth 1 --no-ignore --pick .count 2>/dev/null  # Should be > 0
-npx prisma migrate status 2>/dev/null | grep -v "pending"
+# what prisma prints of each migration: one it names as not yet applied is a gap (exit 127: npx is not installed)
+specforge run --deadline 120s --pick .stdout -- npx prisma migrate status
 
 # Client is generated
 [ -d "node_modules/.prisma/client" ]
@@ -244,8 +245,8 @@ npx prisma migrate status 2>/dev/null | grep -v "pending"
 
 **Functional verification:**
 ```bash
-# Can query the table (automated)
-npx prisma db execute --stdin <<< "SELECT COUNT(*) FROM $table_name"
+# Can query the table (automated; exit 127: npx is not installed)
+specforge run --deadline 120s -- npx prisma db execute --stdin <<< "SELECT COUNT(*) FROM $table_name"
 ```
 
 </database_schema>

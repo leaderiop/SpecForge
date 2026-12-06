@@ -20,8 +20,13 @@ invokes `specforge check` (gsd/E320) itself. If `{VERIFY_PATHS}` is absent from 
 prompt, treat this dimension as silent (nothing to check) rather than trying to run the probe.
 
 The probe never executes command text (PLAN.md is untrusted, LLM-authored). It recognizes two
-grounded forms — a leading `cd <literal>` chain and `npm --prefix <literal>` — and refuses to
-guess at anything else.
+grounded forms, a leading `cd` chain and a package manager's `--prefix` flag, each with a literal
+directory, and refuses to guess at anything else:
+
+```text
+cd <literal> && …
+npm --prefix <literal> …
+```
 
 **Process:** for each row in `.commands`, act on `severity` only:
 

@@ -21,7 +21,13 @@
 </task>
 ```
 
-**Why bad:** Vercel has a CLI. Claude should run `vercel --yes`. Never ask the user to do what Claude can automate via CLI/API.
+**Why bad:** Vercel has a CLI, so the deploy is an `auto` task whose action runs the user's CLI through `specforge run --` (exit 127: it is not installed):
+
+```text
+specforge run -- vercel --yes
+```
+
+Never ask the user to do what Claude can automate via CLI/API.
 
 ### Bad — Too many checkpoints
 
