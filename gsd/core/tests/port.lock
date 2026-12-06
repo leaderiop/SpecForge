@@ -1345,9 +1345,7 @@ gsd-core/references/doc-conflict-engine.md	kept	1+2	880d68d0e1cd
 gsd-core/references/doc-conflict-engine.md	own	3+1	1	9d26f7e42049	2c95fde313f9	ported-name
 gsd-core/references/doc-conflict-engine.md	kept	4+89	95691169312d
 gsd-core/references/domain-probes.md	kept	1+126	62d23ed1992c
-gsd-core/references/edge-probe.md	kept	1+215	09cb96be354c
-gsd-core/references/edge-probe.md	own	216+1	1	998dd232e56e	2e927ed1cfe7	resync
-gsd-core/references/edge-probe.md	kept	217+243	7b184fff56d3
+gsd-core/references/edge-probe.md	kept	1+459	696ac314f669
 gsd-core/references/execute-mvp-tdd.md	kept	1+17	b1e018e1eb22
 gsd-core/references/execute-mvp-tdd.md	own	18+1	1	573dbe2de479	ffa39f926fbe	served
 gsd-core/references/execute-mvp-tdd.md	kept	19+2	4517b82d9d6f
@@ -1577,9 +1575,7 @@ gsd-core/references/planner-chunked.md	kept	52+1	ac9719b8f583
 gsd-core/references/planner-chunked.md	own	53+1	1	f367cef1f1f5	608de980f4e8	prose
 gsd-core/references/planner-chunked.md	kept	54+1	e3b0c44298fc
 gsd-core/references/planner-coupling.md	kept	1+43	27a8e4553981
-gsd-core/references/planner-failing-direction.md	kept	1+47	a55fd15adb16
-gsd-core/references/planner-failing-direction.md	own	48+6	0	097611a0000a	e3b0c44298fc	resync
-gsd-core/references/planner-failing-direction.md	kept	54+7	589f5c8bf3f1
+gsd-core/references/planner-failing-direction.md	kept	1+60	edeede3e6d7e
 gsd-core/references/planner-gap-closure.md	kept	1+4	4d6db3d63ff0
 gsd-core/references/planner-gap-closure.md	own	5+1	1	aa9139f1e5e2	e6b7a066aaec	prose
 gsd-core/references/planner-gap-closure.md	kept	6+3	2414f63d119f
@@ -1593,10 +1589,11 @@ gsd-core/references/planner-gap-closure.md	own	49+16	9	d8677aee106b	bcccf77b9db2
 gsd-core/references/planner-gap-closure.md	kept	65+1	e3b0c44298fc
 gsd-core/references/planner-guidance.md	kept	1+159	2e8bd94ac00f
 gsd-core/references/planner-guidance.md	own	160+0	5	e3b0c44298fc	4c82550826ef	review
-gsd-core/references/planner-guidance.md	kept	160+59	850ec17b60a2
-gsd-core/references/planner-guidance.md	own	219+11	0	450416817178	e3b0c44298fc	resync
-gsd-core/references/planner-guidance.md	kept	230+29	36e3add434ea
-gsd-core/references/planner-guidance.md	own	259+15	0	56912eda9e75	e3b0c44298fc	resync
+gsd-core/references/planner-guidance.md	kept	160+68	9a393bad219b
+gsd-core/references/planner-guidance.md	own	228+1	1	87c3b8b7efc9	52e3ccb78fe0	prose
+gsd-core/references/planner-guidance.md	kept	229+30	477fb6036b3f
+gsd-core/references/planner-guidance.md	own	259+14	19	affc65341841	bd9081fe96b2	prose
+gsd-core/references/planner-guidance.md	kept	273+1	e3b0c44298fc
 gsd-core/references/planner-interface-context.md	kept	1+11	dcb7dd27e40c
 gsd-core/references/planner-interface-context.md	own	12+1	1	b8c85a0f48c7	38b5a8a44cb9	served
 gsd-core/references/planner-interface-context.md	kept	13+4	1cb6161b764d
@@ -1612,8 +1609,8 @@ gsd-core/references/planner-load-graph-context.md	kept	37+12	d0151eb06f39
 gsd-core/references/planner-mvp-mode.md	kept	1+39	df18b52eae0e
 gsd-core/references/planner-mvp-mode.md	own	40+3	3	3fd825fad076	d9658dc18b51	prose
 gsd-core/references/planner-mvp-mode.md	kept	43+11	119c3c9a4472
-gsd-core/references/planner-preconditions.md	kept	1+130	9ba6a2977def
-gsd-core/references/planner-preconditions.md	own	131+7	4	700a934a7eba	6de4706d6218	resync
+gsd-core/references/planner-preconditions.md	kept	1+131	7a791824134d
+gsd-core/references/planner-preconditions.md	own	132+6	5	436660285da5	a1d5937ec6e2	prose
 gsd-core/references/planner-preconditions.md	kept	138+23	d47333bd2375
 gsd-core/references/planner-quick-batch.md	kept	1+72	517d562bdc4a
 gsd-core/references/planner-reversibility.md	kept	1+54	cbfb86a57f6e
@@ -1621,8 +1618,8 @@ gsd-core/references/planner-reversibility.md	own	55+3	3	7c783fde926a	d3dcee9a4e1
 gsd-core/references/planner-reversibility.md	kept	58+12	de6d79eb7902
 gsd-core/references/planner-reversibility.md	own	70+3	2	9867c477464d	4a2e1e3feacb	prose
 gsd-core/references/planner-reversibility.md	kept	73+41	e6d57e37584d
-gsd-core/references/planner-reversibility.md	own	114+2	0	ee5297495496	e3b0c44298fc	resync
-gsd-core/references/planner-reversibility.md	kept	116+34	d5968c1ba4e5
+gsd-core/references/planner-reversibility.md	own	114+1	1	26ce102638d4	f12e92ca172d	prose
+gsd-core/references/planner-reversibility.md	kept	115+35	123d81abb97a
 gsd-core/references/planner-reviews.md	kept	1+2	4b0649263659
 gsd-core/references/planner-reviews.md	own	3+1	1	bc1b8f99fa6f	526e6ece7743	prose
 gsd-core/references/planner-reviews.md	kept	4+3	8ad6bb6dc6b5
@@ -1641,23 +1638,31 @@ gsd-core/references/planner-reviews.md	kept	86+3	c1e6c1d702ee
 gsd-core/references/planner-reviews.md	own	89+1	1	e14fd94e8536	eb283eae03a6	prose
 gsd-core/references/planner-reviews.md	kept	90+1	e3b0c44298fc
 gsd-core/references/planner-revision.md	kept	1+9	ca66a1f149f0
-gsd-core/references/planner-revision.md	own	10+3	1	93790b95e237	2f3a21bbd7f5	resync
+gsd-core/references/planner-revision.md	own	10+3	1	93790b95e237	2f3a21bbd7f5	ported-name
 gsd-core/references/planner-revision.md	kept	13+66	95a6aebeb6c1
 gsd-core/references/planner-revision.md	own	79+1	1	f8ad67ae24a8	52d631388648	served
 gsd-core/references/planner-revision.md	kept	80+21	d7d072a41c58
-gsd-core/references/planner-revision.md	own	101+3	1	8d270482c69d	84934e6b278d	resync
+gsd-core/references/planner-revision.md	own	101+3	1	8d270482c69d	84934e6b278d	ported-name
 gsd-core/references/planner-revision.md	kept	104+18	30d16e4749b9
 gsd-core/references/planner-revision.md	own	122+2	2	fbade9a5fa12	01f4ba8f9e8b	ported-name
 gsd-core/references/planner-revision.md	kept	124+42	169d5565f0da
 gsd-core/references/planner-source-audit.md	kept	1+74	7de5bdb07232
-gsd-core/references/planner-verify-command-grounding.md	kept	1+3	606c0cb4bc12
-gsd-core/references/planner-verify-command-grounding.md	own	4+4	0	46149a151ba3	e3b0c44298fc	resync
-gsd-core/references/planner-verify-command-grounding.md	kept	8+16	01b1ccd6d645
+gsd-core/references/planner-verify-command-grounding.md	kept	1+15	1afe711bff88
+gsd-core/references/planner-verify-command-grounding.md	own	16+1	1	c4625b2b98d8	ff9657d119de	prose
+gsd-core/references/planner-verify-command-grounding.md	kept	17+1	a2ed95607bcb
+gsd-core/references/planner-verify-command-grounding.md	own	18+1	1	315a4acdc88a	8fcc80d11dd3	served
+gsd-core/references/planner-verify-command-grounding.md	kept	19+5	a7f7842043cf
 gsd-core/references/planner-verify-command-grounding.md	own	24+1	1	50d42e567771	59918b54c194	served
-gsd-core/references/planner-verify-command-grounding.md	kept	25+1	85e1ad3a47f7
-gsd-core/references/planner-verify-command-grounding.md	own	26+24	8	30f0cd006540	dad689dccb30	resync
-gsd-core/references/planner-verify-command-grounding.md	kept	50+4	615826b0dd41
-gsd-core/references/planner-verify-command-grounding.md	own	54+2	2	8c5ecdcfa548	8b6e9d4605e6	resync
+gsd-core/references/planner-verify-command-grounding.md	kept	25+5	078985de346e
+gsd-core/references/planner-verify-command-grounding.md	own	30+1	1	f1b901847390	b4a313791c1f	prose
+gsd-core/references/planner-verify-command-grounding.md	kept	31+4	6101cbee7049
+gsd-core/references/planner-verify-command-grounding.md	own	35+2	2	f678a51bb8f1	98127bbbda36	served
+gsd-core/references/planner-verify-command-grounding.md	kept	37+1	3ed9826e78ed
+gsd-core/references/planner-verify-command-grounding.md	own	38+6	6	8a0977491414	efbe3baedf3f	ported-name
+gsd-core/references/planner-verify-command-grounding.md	kept	44+5	3a9adcafe908
+gsd-core/references/planner-verify-command-grounding.md	own	49+1	1	973038f6a3ca	fddf537ae2f7	served
+gsd-core/references/planner-verify-command-grounding.md	kept	50+5	1167b30cebb3
+gsd-core/references/planner-verify-command-grounding.md	own	55+1	1	3eecb0461cb2	08cb63263ec5	prose
 gsd-core/references/planner-verify-command-grounding.md	kept	56+15	5240142c5b3b
 gsd-core/references/planner-verify-command-validation.md	kept	1+3	70ee5b2398ca
 gsd-core/references/planner-verify-command-validation.md	own	4+4	4	e77987f48917	d10b8ea81b7b	review
@@ -1752,12 +1757,10 @@ gsd-core/references/planning-config.md	kept	485+31	e901a3daa285
 gsd-core/references/planning-config.md	own	516+1	0	65e8cf206b89	e3b0c44298fc	review
 gsd-core/references/planning-config.md	kept	517+28	3c952dc17f2e
 gsd-core/references/prohibition-probe.md	kept	1+115	e7dc18555e53
-gsd-core/references/prohibition-probe.md	own	116+1	1	9cb750c4d495	af7cd5617633	prose
-gsd-core/references/prohibition-probe.md	kept	117+26	7f94038be21d
+gsd-core/references/prohibition-probe.md	own	116+2	2	1847527dac0e	8ebe69f7db89	prose
+gsd-core/references/prohibition-probe.md	kept	118+25	99be7f9681ab
 gsd-core/references/prohibition-probe.md	own	143+1	1	d5640b7c1354	e043c9c31d82	served
-gsd-core/references/prohibition-probe.md	kept	144+187	5f40ed8416d2
-gsd-core/references/prohibition-probe.md	own	331+1	1	449cce9c673a	3f9c1cb5e9fd	resync
-gsd-core/references/prohibition-probe.md	kept	332+2	0f9140e81fa1
+gsd-core/references/prohibition-probe.md	kept	144+190	add6fdc4ef18
 gsd-core/references/project-skills-discovery.md	kept	1+6	0967df8767ed
 gsd-core/references/project-skills-discovery.md	own	7+3	3	96e872cb9313	11d6fc8f3767	ported-name
 gsd-core/references/project-skills-discovery.md	kept	10+12	5888d840f1a0
