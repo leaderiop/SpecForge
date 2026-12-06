@@ -23,6 +23,10 @@ refused where an extension loads from a path, E028; it is kept whole) and
 one way). No protocol change comes with this decision. The sample in its table of readers retired:
 [ADR 0374](0374-the-root-spec-runs-on-gsd-core-and-its-tests-name-requirements.md) D7.
 
+D3 applied by [ADR 0396](0396-gsd-core-1-24-0-is-re-ported-and-vendored-once.md): the single re-vendor of phase 22
+measured `gsd_core.wasm` at 6,073,195 B, so its allowance is 6,100,000 B, and the builtins at 23,191,137 B, so
+`TOTAL_BUDGET` is 23,200,000 B (D5).
+
 ## Context
 
 ADR 0360 D9 left the root's way of loading `@gsd/core` open among three options, and gsd ADR 0001 D4 had decided the

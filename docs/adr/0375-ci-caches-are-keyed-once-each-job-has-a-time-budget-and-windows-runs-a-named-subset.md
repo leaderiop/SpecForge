@@ -8,6 +8,10 @@ in time). It changes no protocol, SDK or host rule. Amended by [ADR 0394](0394-t
 D3 amended by [ADR 0395](0395-the-gsd-suite-tests-its-source-and-tracks-gsd-core-v1-24-0.md): the `ci` job's timeout
 is 45 minutes, since the gsd shard builds `specforge` on the source wasm (Consequences).
 
+D3 amended by [ADR 0396](0396-gsd-core-1-24-0-is-re-ported-and-vendored-once.md): the `ci` job's timeout is 40 minutes
+again; the gsd shard runs in three parts (`native`, `cli 1/2`, `cli 2/2`) with budgets of 360 s, 1,320 s and 1,620 s,
+each by this D3's rule (D6).
+
 ## Context
 
 Four loose ends from the swap round meet in CI. Every figure below was measured on 2026-11-17 at `f7d90cf8c`.

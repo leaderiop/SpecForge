@@ -41,7 +41,10 @@ The counts are the table's, which the checks compute; this section says what sta
   `external-job`, which need the `specforged` harness, and `advisor-prefilter`, which waits for its round (only their
   settings keys exist).
 - Workflows and references: embedded or replaced by a typed command, owned, not applicable, or named open (a
-  `Later(...)` row, for a later round); each one not embedded names why in `assets.rs`.
+  `Later(...)` row, for a later round); each one not embedded names why in `assets.rs`. The re-port to 1.24.0 is done:
+  each span of `core/tests/port.lock` is byte-equal to the vendored v1.24.0 text or an own span with its group, none
+  is `resync`, `PENDING_RESYNC` (`core/tests/common/pending.rs`) is empty, and the builtins are vendored at 1.24.0
+  ([ADR 0396](../../docs/adr/0396-gsd-core-1-24-0-is-re-ported-and-vendored-once.md)).
 - CLI modules: ported or the host half of a `specforge` command, owned, or not applicable (the argv router, the
   capability loader, the runtimes SpecForge does not install for, `security.cjs`, the per-repository release tags, the
   argument-heredoc terminator).
@@ -74,6 +77,8 @@ The counts are the table's, which the checks compute; this section says what sta
 Plan 16. The same families for the security items of the vendored inventory; `security/tests/parity_roster.rs`
 (`the_acceptance_counts_match`) computes every number from its tables and `security/tests/parity_rules.rs` checks the
 codes and the divergence tags below. The first table above counts `@gsd/core` and counts these items as owned later.
+The re-port to 1.24.0 is done here too: the auditor and its compact form, `secure-phase`'s command and workflow and the
+`SECURITY.md` template are spans of core's `port.lock`, none of them `resync`.
 
 | Security family | Total | Built | Owned elsewhere | Not applicable | Named open | Where |
 |---|---|---|---|---|---|---|

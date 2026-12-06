@@ -1,6 +1,6 @@
 # GSD in SpecForge (`@gsd/*`)
 
-**Status: the kernel changes are built (protocol 1.15.0); `@gsd/core` 1.1.0 is built and tracks gsd-core 1.24.0: its model, checks, 15 agents, 53 commands, 44 prompts, 50 slash commands and 15 hooks, installed for Claude Code (verified) and Codex and Cursor (drafts), and every check of the parity suite but the upgrade procedure runs in the gate ([acceptance checklist](parity/ACCEPTANCE.md), which lists the named gaps: hooks are 16 of 29, the `specforged` harness is later, Codex and Cursor are unrun). `@gsd/security` 1.0.0 is built on it (the threat model, `/gsd-secure-phase`, the auditor and the ship gate; [security/](security/)). `@gsd/import` 1.0.0 is built and vendored: `specforge gsd import` reads a `.planning/` folder once into one edit plan ([import/](import/)). The other `@gsd/*` extensions are not built. Tracking moved to gsd-core 1.24.0; the port spans and upstream suites the move left waiting are the `resync` rows of `core/tests/port.lock` and `PENDING_RESYNC` (`core/tests/common/pending.rs`).** This folder holds the model, the contribution rosters and the parity
+**Status: the kernel changes are built (protocol 1.15.0); `@gsd/core` 1.1.0 is built and tracks gsd-core 1.24.0: its model, checks, 15 agents, 53 commands, 44 prompts, 50 slash commands and 15 hooks, installed for Claude Code (verified) and Codex and Cursor (drafts), and every check of the parity suite but the upgrade procedure runs in the gate ([acceptance checklist](parity/ACCEPTANCE.md), which lists the named gaps: hooks are 16 of 29, the `specforged` harness is later, Codex and Cursor are unrun). `@gsd/security` 1.0.0 is built on it (the threat model, `/gsd-secure-phase`, the auditor and the ship gate; [security/](security/)). `@gsd/import` 1.0.0 is built and vendored: `specforge gsd import` reads a `.planning/` folder once into one edit plan ([import/](import/)). The other `@gsd/*` extensions are not built. Tracking moved to gsd-core 1.24.0 and its re-port is done: `core/tests/port.lock` holds no `resync` row, `PENDING_RESYNC` (`core/tests/common/pending.rs`) is empty, and the builtins are vendored at 1.24.0 ([ADR 0396](../docs/adr/0396-gsd-core-1-24-0-is-re-ported-and-vendored-once.md)).** This folder holds the model, the contribution rosters and the parity
 plan for bringing the whole GSD framework ([open-gsd](https://github.com/open-gsd)) into SpecForge. It lives in this
 monorepo for now and moves to its own repository later; nothing in it may depend on a path outside `gsd/`.
 
@@ -189,7 +189,10 @@ SPECFORGE_BIN=<repo target>/gsd-source/specforge GSD_SECURITY_WASM=$W/gsd_securi
 The blob follows at `cargo run -p xtask --bin revendor` (about five minutes, on the pinned rustc of ADR 0373 D1), and
 the `builtins` check fails until then. `gsd/Cargo.lock` is one input of the blob, hashed whole, so a dependency change
 that only touches `gsd-security` still re-vendors `@gsd/core`. `@gsd/security` is not vendored: the suite reads the
-component the `gsd` step builds through `GSD_SECURITY_WASM`.
+component the `gsd` step builds through `GSD_SECURITY_WASM`. CI runs the step in three parts, one runner each
+([ADR 0396](../docs/adr/0396-gsd-core-1-24-0-is-re-ported-and-vendored-once.md) D6): `GATE_GSD_PART=native` runs clippy
+and every test binary but `cli`, with no wasm, and `GATE_GSD_PART=cli` builds the wasm and `specforge` and runs the
+`cli` binaries of the nextest partition `GATE_TEST_PARTITION` names (`1/2`, `2/2`); unset, the step runs whole.
 
 1. The kernel changes, in order: K1 identifiers, K2 scoped identifiers, K10 namespaced codes, K3 field types,
    K4 field flags, K5 edit plans, K6 settings, K7 judged rules, K8 contributed prompts, K9 contributed

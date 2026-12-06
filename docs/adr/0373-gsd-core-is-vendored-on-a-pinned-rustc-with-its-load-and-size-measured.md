@@ -19,6 +19,9 @@ rules end with `Family::Old` at phase 20 (D20).
 D5 amended by [ADR 0395](0395-the-gsd-suite-tests-its-source-and-tracks-gsd-core-v1-24-0.md): the gate's `gsd` step
 also builds `@gsd/core`'s and `@gsd/import`'s wasm, which the suite's test binary embeds (D1).
 
+D3 applied by [ADR 0396](0396-gsd-core-1-24-0-is-re-ported-and-vendored-once.md): `ALLOWANCES` and `TOTAL_BUDGET` are
+re-measured from the phase 22 re-vendor (`deb46837c`) by this rule: 6,100,000 B and 23,200,000 B (D5).
+
 ## Context
 
 **What ADR 0366 left to the vendoring change.** It decided that `@gsd/core` is a committed builtin with a size

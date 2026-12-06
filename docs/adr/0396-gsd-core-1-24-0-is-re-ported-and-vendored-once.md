@@ -1,0 +1,208 @@
+# gsd-core 1.24.0 is re-ported and vendored once, and the gsd suite runs in three parts
+
+**Status:** accepted (2026-12-06, round R7 (v1.8), Phase 22). **Amends**
+[ADR 0395](0395-the-gsd-suite-tests-its-source-and-tracks-gsd-core-v1-24-0.md) Consequences (the `ci` job's
+timeout is 40 minutes again: D6) and
+[ADR 0375](0375-ci-caches-are-keyed-once-each-job-has-a-time-budget-and-windows-runs-a-named-subset.md) D3 as ADR
+0395 amended it (`ci` back to 40 minutes, the gsd shard in three budgeted parts: D6). **Keeps**
+[ADR 0366](0366-gsd-core-is-vendored-as-a-builtin-with-a-size-allowance-of-its-own.md) D3 and
+[ADR 0373](0373-gsd-core-is-vendored-on-a-pinned-rustc-with-its-load-and-size-measured.md) D3 (the allowance and the
+total budget are the measured sizes rounded up to the next 100,000 B, at the vendoring commit: D5) and
+[ADR 0394](0394-the-starter-set-retires-and-every-project-that-loads-it-has-one-fate.md) D10, D17 and D22 (an
+extension may declare its starter, `gsd-behavior-verifier` is a roster row of `@gsd/ui`, and one re-vendor carries
+every guest edit: D4, D5, D7). No protocol or SDK change comes with this decision.
+
+## Context
+
+ADR 0395 moved `@gsd/core`, `@gsd/import` and `@gsd/security` to gsd-core v1.24.0 in one commit (`9454556df`) and left
+the rest to phase 22: 580 `resync` rows of `gsd/core/tests/port.lock` (585 of the backlog's spans in v1.19.0's
+numbering), three suites in `PENDING_RESYNC` with two `#[ignore]`s waiting for them, 21 text re-ports the adoption map
+names, the taskboard, vault, ledger and injection recordings, and the one re-vendor that turns `builtins` green. On
+the way the owner added four rules: every re-ported span calls only `specforge` (D-35, 2026-12-03), wasmtime moves to
+51.x (D-36, 2026-12-05), the migrated projects check as a gate row (D-37) and re-ports commit by family (D-38). The
+gsd shard's source build had pushed the `ci` job to 45 minutes (ADR 0395); phase 22 splits the shard instead.
+
+## D1. The re-port's end state: no span or suite waits
+
+- **The lock.** `gsd/core/tests/port.lock` holds no `resync` row (580 at the move). Each re-ported asset was re-blessed
+  with `GSD_BLESS=1` in its own or its family's commit, every own span holding a computed group or a reviewed one; a
+  span whose v1.24.0 change belongs to a capability `@gsd/core` lacks stays collapsed as `relic` (D7).
+  `port::no_span_waits_for_resync` runs with no `#[ignore]` and passes.
+- **The suites.** `PENDING_RESYNC` (`gsd/core/tests/common/pending.rs`) is the empty slice: the statusline,
+  context-monitor and worktree-safety suites are accounted on v1.24.0's cases (`12269b128`, `e42100d22`), and
+  `port_workflows::pending_resync_is_empty` runs with no `#[ignore]` (`65dccf6e3`). No test in the repository waits for
+  the re-port.
+- **The text re-ports.** The 21 entries of the adoption map phase 22 owned, the four bugs first (`git reset --hard`
+  twice, `--base origin/main`, `${WS:+--workstream "$WS"}`, "plan-phase starts execution"), each landed test first; the
+  backlog's hand section cites the commits of each (`gsd/parity/backlog/v1.24.0.md`, "Beyond the manifest": the
+  round's `21-backlog.py` sets each row's disposition from its landed files). No row is left to re-port.
+- **New answers in Rust**, where a span needed one to call only `specforge` (D-35): `specforge gsd review-lane-cap`
+  refuses a review lane whose prompt exceeds its context cap (`4a18e8707`), `specforge gsd version-at-least` compares a
+  program's version with a minimum (`f1cc525a4`), and a plan carries the computed field `summarized`, true exactly when
+  a summary names it (`9a1378158`).
+- **The recordings.** G5 to G11 re-recorded the taskboard, vault and ledger goldens and the three injection hook-case
+  recordings on v1.24.0 under node v24.21.0, outside the repository (`d71c833c4`, `e442f7d61`, `e64a84338`).
+- **The backlog closes from its scripts.** `gsd/parity/upgrade.sh <clone> v1.24.0 v1.19.0` (G12) re-writes the
+  manifest part: 478 changes, none unowned. Its port-span section keeps the first run's spans (their lines are
+  v1.19.0's) and now renders their last column from the lock at each run: the rows that hold the lines each span
+  became at v1.24.0, through a patience diff of the two tags' files (`gsd/core/tests/upgrade/spans.rs`, `e1bbebc1f`).
+  At the move the column was written once, as `phase 22: resync`, and a re-run copied it; G12 ran once before the
+  renderer and once after it, the second run giving 111 spans that hold upstream's text and 493 ported ones, none
+  waiting (`9558b7389`).
+
+## D2. Thirteen network-git lines stay, each owned and named
+
+Every other line of `gsd/core/tests/common/pending_tools.txt` was answered in phase 22 (68 rows at the start, 13 at
+the close; `port_tools::a_shell_block_calls_only_specforge` and `rendered_lines::a_rendered_prompt_calls_only_specforge`
+hold the list both ways). What stays reaches a remote, which the `Git` port does not: gix has no push, libgit2's https
+needs OpenSSL on Linux, and credentials would need the Http port's secret model (ADR 0339 D6). The building block that
+retires all thirteen is a network transport in that port, push and fetch with the Http port's secrets, which `specforge
+git push` and `specforge git fetch` would then serve; until it exists each line is the agent's own git, run as the
+workflow says. All thirteen are `@gsd/core`'s: the four assets are its embedded workflows and the three prompts render
+them.
+
+| Asset | Command | What it does | Owner | Retired by |
+|---|---|---|---|---|
+| `gsd-core/workflows/complete-milestone/steps/git-tag.md` | `git push origin v[X.Y]` | pushes the milestone tag | `@gsd/core` | the `Git` port's push |
+| `gsd-core/workflows/execute-phase.md` | `git fetch --quiet origin "$DEFAULT_BRANCH"` | refreshes the default branch before the base check (#2916) | `@gsd/core` | the `Git` port's fetch |
+| `gsd-core/workflows/quick.md` | `git fetch --quiet origin "$DEFAULT_BRANCH"` | the same, for a quick task | `@gsd/core` | the `Git` port's fetch |
+| `gsd-core/workflows/ship.md` | `git push origin ${CURRENT_BRANCH}` | pushes the branch to ship | `@gsd/core` | the `Git` port's push |
+| `gsd-core/workflows/ship.md` | `git push --set-upstream origin ${CURRENT_BRANCH}` | pushes a branch with no upstream yet | `@gsd/core` | the `Git` port's push |
+| `gsd-core/workflows/ship.md` | `git push origin ${CURRENT_BRANCH}`, after the ship note | pushes the ship note (`track_shipping`) | `@gsd/core` | the `Git` port's push |
+| `gsd-core/workflows/ship.md` | `git push origin ${CURRENT_BRANCH}`, after a recovery | pushes the recovered branch (`track_shipping`) | `@gsd/core` | the `Git` port's push |
+| `prompt:execute_phase` | `git fetch --quiet origin "$DEFAULT_BRANCH"` | execute-phase.md's fetch, rendered | `@gsd/core` | the `Git` port's fetch |
+| `prompt:quick` | `git fetch --quiet origin "$DEFAULT_BRANCH"` | quick.md's fetch, rendered | `@gsd/core` | the `Git` port's fetch |
+| `prompt:ship` | `git push origin ${CURRENT_BRANCH}` | ship.md's branch push, rendered | `@gsd/core` | the `Git` port's push |
+| `prompt:ship` | `git push --set-upstream origin ${CURRENT_BRANCH}` | ship.md's upstream push, rendered | `@gsd/core` | the `Git` port's push |
+| `prompt:ship` | `git push origin ${CURRENT_BRANCH}`, after the ship note | ship.md's ship-note push, rendered | `@gsd/core` | the `Git` port's push |
+| `prompt:ship` | `git push origin ${CURRENT_BRANCH}`, after a recovery | ship.md's recovery push, rendered | `@gsd/core` | the `Git` port's push |
+
+## D3. wasmtime 51.0.1 closes the advisories of 49.0.7
+
+`crates/runtime/component` links `wasmtime` and `wasmtime-wasi` 51.0.1 (the root `Cargo.lock`), with `wat` pinned
+`=1.263.0` so the fixtures' hand-written wat parses the same on every build (`bffc948f0`). Fourteen advisories against
+49.0.7 (published 2026-12-04) made `audit` red; 51.0.1 clears all fourteen and moves zstd to 0.14.5, so the fourteen
+zstd ignores of `.cargo/audit.toml` went too. The host runs with the component model and the cache, fuel and epoch on,
+no call hooks, no async component model, no host resources and no re-entry; only one advisory is observable through
+it, and that one has a test seen red on 49.0.7 and green on 51.0.1.
+
+| RUSTSEC | What | Observable through our host | Held by |
+|---|---|---|---|
+| 2026-0646 | component self-instantiation with resources panics the host | yes, any third-party component loaded and called | `a_component_exported_from_a_nested_instance_gets_concrete_resource_tables` (`crates/runtime/component/tests/nested_instance.rs`) |
+| 2026-0638 | LICM hoists unmetered work under fuel | in principle (fuel on), but it changes time per fuel unit, not a count | the root-lock audit |
+| 2026-0648 | zero-sized list elements charge no hostcall fuel | no: no import or export of ours has such a list | the root-lock audit |
+| 2026-0641 | stale exit FP in `resource.drop` with call hooks | no: needs `Store::call_hook` | the root-lock audit |
+| 2026-0636 | call-hook error in `table.grow` | no: needs `Store::call_hook` | the root-lock audit |
+| 2026-0633 | non-exported module of a component instantiated | no: we never instantiate an internal module | the root-lock audit |
+| 2026-0642 | stale stack limit on re-entry | no: no host function re-enters wasm | the root-lock audit |
+| 2026-0643 | host resource destructor swallows a trap | no: no `LinkerInstance::resource` destructor | the root-lock audit |
+| 2026-0635, 2026-0647 | async component model | no: component-model-async off | the root-lock audit |
+| 2026-0634, 2026-0637 | Cranelift overflow on huge functions | only past 2^24 spillslots | the root-lock audit |
+| 2026-0639 | missing Spectre guards on `memory.copy/fill` | only with explicit bounds checks (not our default) | the root-lock audit |
+| 2026-0640 | invalid roots from `OwnedRooted` downcasts | no: host GC API unused | the root-lock audit |
+
+The root-lock audit lists all fourteen ids on the 49.0.7 lock and none on 51.0.1. The fuel counts and every latency
+test stayed as they were; wasmtime 51 turns Cranelift LICM off when fuel is on (the 0638 fix), a few percent per call.
+`extensions/checks/Cargo.lock` moved from the yanked `pin-project-lite` 0.2.17 to 0.2.19 (`81ec32648`), so `audit` is
+green on every lock.
+
+## D4. `@gsd/core` declares the starter `init` writes (TEACH-01)
+
+`gsd/core/src/starter.spec` (642 B) is declared by `c.starter_template(include_str!("starter.spec"))`, the SDK's
+existing method (`ecd7a06fd`): the `spec` block and one `project` entity, `this-project`, whose five required fields
+hold placeholders, and a comment naming `specforge check` and `specforge gsd smart-entry`. It holds no `phase`, and
+`{project}` and `{version}` stand only inside strings. `specforge init --extensions @gsd/core` writes it, and the written
+project checks with no diagnostic under the default profile and `gsd-compat`: natively
+(`the_starter_holds_every_required_project_field`), through the source binary (`starter::` in the CLI suite) and on the
+vendored blob (`gsd_core_writes_its_declared_starter`, `crates/surfaces/cli/tests/init.rs`). Bare `init` keeps the
+structural starter. The guide's hello-spec walkthrough shows it from the vendored binary's own output (`2b9425da2`).
+
+## D5. One re-vendor carries every guest edit, and the sizes follow the rule
+
+The builtins were re-vendored once, on linux/amd64 with rustc 1.99.1, from a plain clone (docs/agents/revendor.md),
+in `deb46837c`. A first Docker run (on `40dd5da79`) was not landed: its blob failed
+`remedy_wording::no_declared_description_names_a_bare_flag` (`--version` in `version_at_least`'s argument); the
+description was reworded in its own commit (`415f6d3c2`) and the second run, from a fresh clone of that commit,
+landed. Only `gsd_core.wasm` and `gsd_import.wasm` changed bytes; the 24 other committed blobs came out
+byte-identical, each moving only its `inputs.json`.
+
+| Blob | Before | After |
+|---|---|---|
+| `gsd/core/wasm/gsd_core.wasm` | 5,759,902 B | 6,073,195 B |
+| `gsd/import/wasm/gsd_import.wasm` | 1,543,970 B | 1,545,025 B |
+| the 21 builtins `BUILTINS` lists | 22,876,789 B | 23,191,137 B |
+
+ADR 0366 D3's rule, applied as ADR 0373 D3 does: 6,073,195 B rounded up to the next 100,000 B is 6,100,000 B, the
+allowance `ALLOWANCES` names for `gsd_core.wasm` (`gate/src/blob_size.rs`, 26,805 B of headroom); 23,191,137 B gives
+`TOTAL_BUDGET` 23,200,000 B (`crates/runtime/component/tests/blob_size.rs`, 8,863 B of headroom). The same commit flips
+init's starter test (D4), adds E325 to `GSD_CORE_LANDS` (ADR 0392), and, by the owner's leave (2026-12-06), lets the
+SDK's golden test build the vendored handshake: `crates/runtime/extension-sdk/tests/golden.rs` is a test, not a blob
+input, and the SDK's `inputs.json` hashes are unchanged.
+
+SC4 (D-37) is a gate row: `cargo gate full --only specs` exits 0 with 0 errors on the gate's projects (the repository
+spec, `integrations/rust` and `examples/{todo-app,shop,roadmap,marketing}`), and each frozen parity fixture
+(`gsd/parity/fixtures/{taskboard,ledger,vault}`) gives no diagnostic the phase's start did not (their recorded upstream
+states: vault 8 E024, 6 gsd/E501 and 3 E002, ledger 2 gsd/E501). Both held on the vendored binary, and `seed.py
+preflight` (arm B) and `preflight --arm Bv1` gave every fixture its baseline.
+
+## D6. The gsd shard runs in three parts, and `ci` is back at 40 minutes
+
+The gate's `gsd` check runs a named part when `GATE_GSD_PART` is set (`f0f82a0a5`): `native` runs both clippy runs and
+every test binary but `cli`, with no wasm and no source `specforge`; `cli` builds the three wasm and the source
+`specforge` and runs the `cli` binaries of the nextest partition `GATE_TEST_PARTITION` names. Unset, the check runs
+whole, as `cargo gate full` does locally. CI's `ci` job has three gsd entries, each with its own cache key
+(`gsd-native`, `gsd-cli-1`, `gsd-cli-2`) and JUnit artifact (`junit-gsd-native`, `junit-gsd-cli-1`, `junit-gsd-cli-2`),
+which dogfood reads as the gsd set (`4b28ab1a2`); its timeout is 40 minutes (`1ac4e3a55`).
+
+Each budget follows ADR 0375 D3 from a cold local run of `cargo gate full --only gsd` on an empty `CARGO_TARGET_DIR`
+(macOS, 12 CPUs, at `4b28ab1a2`), scaled to CI as ADR 0395 did (1,605 s on CI for 695 s locally), times 1.25, rounded
+up to a whole minute, under the cap of 40 x 60 - 300 = 2,100 s:
+
+| Part | Cold local | x 1,605/695 | x 1.25 | Budget |
+|---|---|---|---|---|
+| native | 107 s | 247.1 s | 308.9 s | 360 s |
+| cli 1/2 | 456 s | 1,053.1 s | 1,316.3 s | 1,320 s |
+| cli 2/2 | 547 s | 1,263.2 s | 1,579.0 s | 1,620 s |
+
+The two cli halves list the same tests on every run (767 and 765, disjoint, the 1,532 cli tests together). The gate
+tests hold the three entries, the eight cache savers, the artifacts and `("ci", 40)`
+(`the_timeouts_are_the_decided_ones`). The check names change: `Check list (gsd)` becomes `Check list (gsd native)`,
+`Check list (gsd cli 1/2)` and `Check list (gsd cli 2/2)`. `main` has no branch protection today, so no required check
+breaks at the merge; protection added later names the three.
+
+## D7. The divergences phase 22 names
+
+Each is a bullet under "Known divergences (named, not fixed)" in `gsd/parity/ACCEPTANCE.md` with its test:
+
+- `[no-tdd-deviations]` A phase run records no TDD deviation and takes no `--force-mvp-gate` (`tests/ported_fixes.rs`,
+  `no_asset_writes_tdd_deviations`): no TDD finding blocks a phase here, so there is nothing to release.
+- `[no-return-receipts]` A spawned planner or plan checker writes no `.gsd-returns/` receipt; the stall watch takes a
+  spawn as returned only from its final message (`no_asset_writes_return_receipts`,
+  `the_stall_watch_waits_for_a_real_return`).
+- `[cap-counts-bytes]` A review lane's prompt estimate is a quarter of its UTF-8 bytes, never fewer than upstream's
+  UTF-16 units, so every prompt upstream refuses is refused
+  (`the_estimate_counts_bytes_never_fewer_than_upstreams_characters`).
+- `[verdict-sentences]` A gate verdict's English sentence is not compared where the facts it holds are
+  (`security/tests/cli/parity_scenario.rs`).
+- `[uat-acknowledged-marker]` A twin UAT session has no `audit_acknowledged` marker, so an open gap stays reported until
+  a gap-closure plan resolves it (`core/tests/cli/parity_verify.rs`).
+
+A span whose v1.24.0 change belongs to a capability `@gsd/core` does not have (worktree isolation, return receipts,
+the external-job harness) stays collapsed under the reviewed group `relic`, with the reason in its commit body.
+`gsd-behavior-verifier`, new in v1.24.0, stays a row of the Agents table of `gsd/core/contributions/README.md`, owned
+by `@gsd/ui` (ADR 0394 D17); no asset embeds it.
+
+## Consequences
+
+The next upgrade starts from a closed tracking of gsd-core v1.24.0:
+
+- `port.lock` has no `resync` row and `PENDING_RESYNC` is empty, so its move re-blesses with `GSD_BLESS=resync` from a
+  clean lock and puts the two `#[ignore]`s back only for its own re-port (parity README, steps 3 and 4).
+- Its backlog's port-span column says where each span stands at every `upgrade.sh` run, so the re-port's progress
+  is read from the file, not written into it.
+- `pending_tools.txt` holds the thirteen network-git rows of D2 and no other; a re-port adds no row.
+- The committed `gsd_core.wasm` has 26,805 B under its allowance and the builtins 8,863 B under `TOTAL_BUDGET`: the
+  next re-vendor that grows `@gsd/core` measures both again by the rule (D5), in its own commit.
+- The `ci` job runs the gsd shard in three parts within 40 minutes; a cold part past its budget is re-measured by ADR
+  0375 D3, or split further with `--partition`, never answered by a longer timeout.
+- `builtins` is green from the re-vendor commit on: a guest edit after it makes `builtins` red until the next one.
