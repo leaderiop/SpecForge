@@ -10,7 +10,8 @@
 //! is not vendored: the suite reads the component this step builds through `GSD_SECURITY_WASM`.
 //!
 //! The suite's nextest run writes its JUnit report to `target/nextest/<profile>/junit-gsd/junit.xml` under the
-//! repository root (`gsd/.config/nextest.toml`), which the `dogfood` check reads (ADR 0393 D2).
+//! repository root (`gsd/.config/nextest.toml`), which the `dogfood` check reads (ADR 0393 D2); a part of the check
+//! moves it to `junit-gsd-<part>/`, the directory CI uploads as that part's artifact (ADR 0396).
 
 use std::path::PathBuf;
 use std::process::Command;
@@ -44,7 +45,8 @@ pub const TRIGGER: &[&str] = &[
 /// ([`Ctx::specforge_from_source`], ADR 0395), then `cargo nextest run` (every test binary at once; `cargo test` runs
 /// them one after another) with `SPECFORGE_BIN` set to that binary and `GSD_SECURITY_WASM` to the third, under the
 /// run's nextest profile, after emptying its report directory: the run writes
-/// `target/nextest/<profile>/junit-gsd/junit.xml` (ADR 0393 D2). Cargo runs in `gsd/`: it reads `.cargo/config.toml`
+/// `target/nextest/<profile>/junit-gsd/junit.xml` (ADR 0393 D2), which a part then moves to its own directory
+/// ([`Steps::report`]), locally as on CI, so `dogfood` reads a part's report as one part of the set. Cargo runs in `gsd/`: it reads `.cargo/config.toml`
 /// (the SDK patch) from its working directory, not from `--manifest-path`.
 ///
 /// CI runs the check in parts, one runner each (ADR 0396, after its phase's D-26): `GATE_GSD_PART=native` runs both
@@ -85,9 +87,13 @@ pub fn run(ctx: &Ctx, _: &Selection) -> Result<(), String> {
         None
     };
     let profile = ctx.mode.nextest_profile();
-    crate::dogfood::clear_reports(
-        &crate::dogfood::report_dir(&ctx.repo.root, profile).join(crate::dogfood::GSD),
-    )?;
+    let reports = crate::dogfood::report_dir(&ctx.repo.root, profile);
+    let (written, report) = (
+        reports.join(crate::dogfood::GSD),
+        reports.join(&steps.report),
+    );
+    crate::dogfood::clear_reports(&written)?;
+    crate::dogfood::clear_reports(&report)?;
     let mut nextest = cargo(&[
         "nextest",
         "run",
@@ -106,7 +112,13 @@ pub fn run(ctx: &Ctx, _: &Selection) -> Result<(), String> {
             .env_remove("SPECFORGE_BIN")
             .env_remove("GSD_SECURITY_WASM"),
     };
-    ctx.sh(&mut nextest)
+    let ran = ctx.sh(&mut nextest);
+    // nextest's profile writes `junit-gsd/`; a part's report moves to its own directory, failed run or not.
+    if written != report && written.exists() {
+        std::fs::rename(&written, &report)
+            .map_err(|e| format!("moving {} to {}: {e}", written.display(), report.display()))?;
+    }
+    ran
 }
 
 /// The variable naming the part of the check a run runs.
@@ -121,6 +133,9 @@ pub(crate) struct Steps {
     pub cli: bool,
     /// nextest's arguments after the profile: the part's filterset, then the partition.
     pub nextest: Vec<String>,
+    /// The directory under the report dir the part's JUnit report ends in: [`crate::dogfood::GSD`] for the whole
+    /// check, a part's `junit-gsd-<part>` as CI names its artifact, so a local part is never read as the whole set.
+    pub report: String,
 }
 
 /// The steps of the part `part` (`GATE_GSD_PART`) under the partition `partition` (`GATE_TEST_PARTITION`): no part
@@ -154,7 +169,22 @@ pub(crate) fn steps(part: Option<&str>, partition: Option<&str>) -> Result<Steps
         .flat_map(|filter| ["-E".to_string(), filter.to_string()])
         .collect();
     nextest.extend(crate::steps::partition_args(partition));
-    Ok(Steps { lint, cli, nextest })
+    let gsd = crate::dogfood::GSD;
+    let report = match (part, partition.filter(|partition| !partition.is_empty())) {
+        ("", _) => gsd.to_string(),
+        // `k/n` runs the k-th share: CI's artifact `junit-gsd-cli-<k>`.
+        ("cli", Some(partition)) => format!(
+            "{gsd}-cli-{}",
+            partition.split_once('/').map_or(partition, |(k, _)| k)
+        ),
+        (part, _) => format!("{gsd}-{part}"),
+    };
+    Ok(Steps {
+        lint,
+        cli,
+        nextest,
+        report,
+    })
 }
 
 /// Build `@gsd/core`, `@gsd/import` and `@gsd/security` for `wasm32-wasip2` in release, in one cargo call: the first
@@ -273,6 +303,7 @@ mod tests {
             lint: true,
             cli: true,
             nextest: Vec::new(),
+            report: "junit-gsd".to_string(),
         };
         assert_eq!(steps(None, None), Ok(everything));
         assert_eq!(
@@ -290,6 +321,7 @@ mod tests {
             lint: true,
             cli: false,
             nextest: args(&["-E", "not binary(=cli)"]),
+            report: "junit-gsd-native".to_string(),
         };
         assert_eq!(steps(Some("native"), None), Ok(native));
     }
@@ -297,16 +329,23 @@ mod tests {
     /// `cli` builds the wasm and `specforge` and runs only the `cli` binaries, in the partition given.
     #[test]
     fn the_cli_gsd_part_builds_specforge_and_runs_the_cli_binaries_of_its_partition() {
-        let cli = |nextest: &[&str]| Steps {
+        let cli = |nextest: &[&str], report: &str| Steps {
             lint: false,
             cli: true,
             nextest: args(nextest),
+            report: report.to_string(),
         };
-        assert_eq!(steps(Some("cli"), None), Ok(cli(&["-E", "binary(=cli)"])));
+        assert_eq!(
+            steps(Some("cli"), None),
+            Ok(cli(&["-E", "binary(=cli)"], "junit-gsd-cli"))
+        );
         assert_eq!(steps(Some("cli"), Some("")), steps(Some("cli"), None));
         assert_eq!(
             steps(Some("cli"), Some("2/2")),
-            Ok(cli(&["-E", "binary(=cli)", "--partition", "count:2/2"]))
+            Ok(cli(
+                &["-E", "binary(=cli)", "--partition", "count:2/2"],
+                "junit-gsd-cli-2"
+            ))
         );
     }
 
@@ -328,6 +367,23 @@ mod tests {
             );
         }
         assert!(steps(Some("native"), Some("")).is_ok());
+    }
+
+    /// Each part writes its report where CI uploads it from, the artifacts `dogfood` requires once any part's is there
+    /// (`GSD_PARTS`); the whole check keeps `junit-gsd`, so a local part run is never read as the whole gsd set.
+    #[test]
+    fn each_gsd_part_writes_its_report_under_its_own_directory() {
+        let report = |part, partition| steps(part, partition).unwrap().report;
+        assert_eq!(report(None, None), crate::dogfood::GSD);
+        assert_eq!(
+            [
+                report(Some("native"), None),
+                report(Some("cli"), Some("1/2")),
+                report(Some("cli"), Some("2/2")),
+            ],
+            crate::dogfood::GSD_PARTS
+        );
+        assert_eq!(report(Some("cli"), None), "junit-gsd-cli");
     }
 
     /// A part the check does not know is an error naming the parts it knows, never a run of no test.

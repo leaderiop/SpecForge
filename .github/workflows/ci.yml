@@ -170,7 +170,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.report }}
-          path: target/nextest/ci/junit-gsd
+          path: target/nextest/ci/${{ matrix.report }}
           if-no-files-found: error
           retention-days: 1
       - name: Build-time budget

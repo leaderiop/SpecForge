@@ -10,7 +10,8 @@ threads-required = "num-test-threads"
 # The workspace's JUnit report, read by the gate's `dogfood` check (ADR 0393 D2): the store is the repository root's
 # `target/nextest` (relative to `gsd/`, the workspace root), so a plain `cargo nextest run` here stores under
 # `target/nextest/default` there, and the `gate` and `ci` profiles (which inherit `default` and its override) write
-# their report in `target/nextest/<profile>/junit-gsd/`.
+# their report in `target/nextest/<profile>/junit-gsd/`. A part of the gate's check (`GATE_GSD_PART`) then moves it
+# to `junit-gsd-<part>/`, the artifact CI uploads for that part (ADR 0396).
 [store]
 dir = "../target/nextest"
 
