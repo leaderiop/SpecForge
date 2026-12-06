@@ -1,5 +1,6 @@
 //! The text re-ports of the references: where the TDD reference keeps the RED record (v1.21-v1.22 row 86, upstream
-//! #6311) and how smart discuss decides reversible questions (v1.21-v1.22 row 11).
+//! #6311), how smart discuss decides reversible questions (v1.21-v1.22 row 11) and the advisor caveats of the model
+//! profiles (v1.23 row 39).
 
 use super::{files, rendered};
 
@@ -114,4 +115,35 @@ fn smart_discuss_decides_reversible_choices_and_records_them() {
             .contains("Pauses only for user decisions (hard-to-reverse and preference grey areas"),
         "commands/gsd/autonomous.md no longer says when it pauses"
     );
+}
+
+const MODEL_PROFILES: &str = "gsd-core/references/model-profiles.md";
+
+/// v1.23 #39 (upstream #6447): the advisor section of the model profiles reference matches its sources: the per-agent
+/// advisor tracker was closed as not planned, so it is no longer named as pending, and the caveats are stated (every
+/// call sends the full transcript, the advisor's read is uncached in Claude Code, its tokens are billed and reported
+/// apart, and how to turn a saved advisor off).
+#[test]
+fn model_profiles_states_the_advisor_caveats() {
+    let profiles = reference(MODEL_PROFILES);
+    for pending in ["is tracked upstream", "until it lands"] {
+        assert!(
+            !profiles.contains(pending),
+            "{MODEL_PROFILES} still names the closed advisor tracker as pending ({pending:?})"
+        );
+    }
+    for said in [
+        "closed as not planned",
+        "### Cost, accounting and the off switch",
+        "**Every advisor call sends the calling agent's full transcript**",
+        "**The advisor's own read is uncached by default.**",
+        "**Advisor tokens are billed at the advisor model's rates and reported separately.**",
+        "run `/advisor off`",
+        "`CLAUDE_CODE_DISABLE_ADVISOR_TOOL=1`",
+    ] {
+        assert!(
+            profiles.contains(said),
+            "{MODEL_PROFILES} does not say {said:?}"
+        );
+    }
 }

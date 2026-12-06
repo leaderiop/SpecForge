@@ -1479,21 +1479,17 @@ gsd-core/references/model-profile-resolution.md	own	8+7	6	c726f424cc22	bee3da652
 gsd-core/references/model-profile-resolution.md	kept	15+6	dfcfd4f88c50
 gsd-core/references/model-profile-resolution.md	own	21+1	1	8d7f4bcccca4	3ef0906edcf5	ported-name
 gsd-core/references/model-profile-resolution.md	kept	22+35	aa4a24aaa80c
-gsd-core/references/model-profile-resolution.md	own	57+12	6	a065001e224c	930fe9039c3d	resync
-gsd-core/references/model-profile-resolution.md	kept	69+9	a82dc9722e1e
-gsd-core/references/model-profile-resolution.md	own	78+2	4	00e747de464e	4d03198dd29e	resync
+gsd-core/references/model-profile-resolution.md	own	57+5	4	6ce2dff00a08	b458cf3f9131	prose
+gsd-core/references/model-profile-resolution.md	kept	62+2	48770e268a63
+gsd-core/references/model-profile-resolution.md	own	64+5	4	bcd959d5dcf7	311ca98dfa53	prose
+gsd-core/references/model-profile-resolution.md	kept	69+10	47160493df05
+gsd-core/references/model-profile-resolution.md	own	79+1	2	60dc3f3041fd	84e34b6a50dc	prose
 gsd-core/references/model-profile-resolution.md	kept	80+15	0c1b2e62c8d0
 gsd-core/references/model-profiles.md	kept	1+23	b314828cdacb
 gsd-core/references/model-profiles.md	own	24+1	1	5ff5a1733389	dd2177b1ebad	ported-name
 gsd-core/references/model-profiles.md	kept	25+107	7951fdaf3d04
-gsd-core/references/model-profiles.md	own	132+1	1	3d9d8b3ca9f3	a6c1f0679dea	resync
-gsd-core/references/model-profiles.md	kept	133+9	9e11167f3486
-gsd-core/references/model-profiles.md	own	142+12	3	56cbce678173	78bb693e4c64	resync
-gsd-core/references/model-profiles.md	kept	154+15	31cc1b0f7319
-gsd-core/references/model-profiles.md	own	169+1	1	0d376460f400	4b2f544d363c	resync
-gsd-core/references/model-profiles.md	kept	170+4	93141bc02395
-gsd-core/references/model-profiles.md	own	174+1	1	e3eb33c23ccf	dac275431402	resync
-gsd-core/references/model-profiles.md	kept	175+3	5ab758d67f2e
+gsd-core/references/model-profiles.md	own	132+1	1	3d9d8b3ca9f3	a6c1f0679dea	ported-name
+gsd-core/references/model-profiles.md	kept	133+45	0a6e4b7dcbf2
 gsd-core/references/model-profiles.md	own	178+1	1	2ba282133526	fdd98216eb6d	ported-name
 gsd-core/references/model-profiles.md	kept	179+46	37c18ee6568a
 gsd-core/references/model-profiles.md	own	225+1	1	5ab19d2a3029	5485b9fd1226	ported-name
@@ -1695,7 +1691,7 @@ gsd-core/references/planner-verify-command-validation.md	kept	118+3	32368a74b2fb
 gsd-core/references/planner-verify-command-validation.md	own	121+4	5	3d68b29b0f8c	620d88f8eb09	files
 gsd-core/references/planner-verify-command-validation.md	kept	125+4	8d4ae3fa6355
 gsd-core/references/planning-config.md	kept	1+2	07e6e89ba572
-gsd-core/references/planning-config.md	own	3+10	1	7adbc4767c06	6c0e151fcf16	resync
+gsd-core/references/planning-config.md	own	3+10	1	7adbc4767c06	6c0e151fcf16	ported-name
 gsd-core/references/planning-config.md	kept	13+3	4a13bac0acf7
 gsd-core/references/planning-config.md	own	16+5	0	fd2b963b57b2	e3b0c44298fc	review
 gsd-core/references/planning-config.md	kept	21+19	f0efb7b5a0d7
@@ -1703,13 +1699,13 @@ gsd-core/references/planning-config.md	own	40+3	0	161e6cc1ba66	e3b0c44298fc	port
 gsd-core/references/planning-config.md	kept	43+4	16ba2286bc64
 gsd-core/references/planning-config.md	own	47+1	0	d1061523ace8	e3b0c44298fc	served
 gsd-core/references/planning-config.md	kept	48+36	d38edcdcbc01
-gsd-core/references/planning-config.md	own	84+88	6	abc0ba4df93d	607f140d2a5a	resync
+gsd-core/references/planning-config.md	own	84+88	6	abc0ba4df93d	607f140d2a5a	ported-name
 gsd-core/references/planning-config.md	kept	172+38	5ce6afe5d22c
 gsd-core/references/planning-config.md	own	210+1	1	37aa4c6f5de6	f969b0a20454	answer
 gsd-core/references/planning-config.md	kept	211+1	ad332335cfaa
 gsd-core/references/planning-config.md	own	212+6	6	cadce5eb2386	6291848e8071	ported-name
 gsd-core/references/planning-config.md	kept	218+1	ad332335cfaa
-gsd-core/references/planning-config.md	own	219+3	3	5b1694996a94	a0f348657469	resync
+gsd-core/references/planning-config.md	own	219+3	3	5b1694996a94	a0f348657469	ported-name
 gsd-core/references/planning-config.md	kept	222+5	ed41f8ba7648
 gsd-core/references/planning-config.md	own	227+1	1	e18c594290a8	67d755e9bb46	answer
 gsd-core/references/planning-config.md	kept	228+1	e71c18807d34
@@ -1719,7 +1715,7 @@ gsd-core/references/planning-config.md	own	236+3	3	d57f19310190	640bc1cec556	ser
 gsd-core/references/planning-config.md	kept	239+37	cd57fb3f8176
 gsd-core/references/planning-config.md	own	276+2	0	ca9f9c29cdd5	e3b0c44298fc	ported-name
 gsd-core/references/planning-config.md	kept	278+4	e588390d1a50
-gsd-core/references/planning-config.md	own	282+1	1	3d1738d88544	36f524fdbcec	resync
+gsd-core/references/planning-config.md	own	282+1	1	3d1738d88544	ce4f33af3942	review
 gsd-core/references/planning-config.md	kept	283+14	e5a4b9aeafbd
 gsd-core/references/planning-config.md	own	297+1	0	8931a997b451	e3b0c44298fc	served
 gsd-core/references/planning-config.md	kept	298+6	5db2352c48f4
@@ -1739,7 +1735,7 @@ gsd-core/references/planning-config.md	own	388+1	1	a961bad968e1	3a42bb62e49d	wor
 gsd-core/references/planning-config.md	kept	389+16	532f2e8f17b8
 gsd-core/references/planning-config.md	own	405+1	1	dae67a42a852	008ca1996629	ported-name
 gsd-core/references/planning-config.md	kept	406+16	9ac9265ca452
-gsd-core/references/planning-config.md	own	422+1	1	d3592a033e37	f3d0559d03ca	resync
+gsd-core/references/planning-config.md	own	422+1	1	d3592a033e37	a0aadaca10e5	review
 gsd-core/references/planning-config.md	kept	423+1	3efd084465f0
 gsd-core/references/planning-config.md	own	424+1	0	8c1453f3b18f	e3b0c44298fc	served
 gsd-core/references/planning-config.md	kept	425+3	1fae436cd2d2
