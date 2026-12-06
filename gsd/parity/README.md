@@ -116,9 +116,12 @@ As the earlier moves did it, the latest to 1.24.0 (round R7, `backlog/v1.24.0.md
 6. **Close the backlog.** `upgrade.sh <dir> <tag> <old-tag>` (the optional third argument is the tag to diff from,
    needed once `tracks` names the new tag) re-writes `backlog/<tag>.md`; it must have no `unowned` row. A re-write
    keeps what the file holds from `## Beyond the manifest` to its end and, once `tracks` names the new tag, step 1's
-   port-span section in place of the new one, whose lock lines no longer match the diff (`write_the_backlog`,
-   `diff::kept`), so a re-run loses neither. Record against step 1's spans how the re-ports worked through each, and
-   append by hand what each upstream change meant and where it landed, and what stays open (`backlog/v1.24.0.md`, from "Beyond the manifest").
+   port spans in place of the new ones, whose lock lines no longer match the diff (`write_the_backlog`, `diff::kept`),
+   so a re-run loses neither. It renders their last column from the lock as it is at the run: the rows that hold the
+   lines each span became at the new tag, through a patience diff of the two tags' files (`spans::section`), read as
+   `holds` (all kept), `ported` (with each own row's group) or `waits` (a `resync` row is left); after the re-ports
+   no span waits. Append by hand what each upstream change meant and where it landed, and what stays open
+   (`backlog/v1.24.0.md`, from "Beyond the manifest").
 
 ### How the taskboard was made
 

@@ -26,6 +26,8 @@ mod diff;
 )]
 #[path = "parity_roster/modules.rs"]
 mod modules;
+#[path = "upgrade/spans.rs"]
+mod spans;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -297,32 +299,73 @@ fn a_rewritten_backlog_keeps_what_was_written_by_hand() {
         "# Parity backlog: old\n\n| old row |\n\n## Port spans the tag changes\n\n| old |\n\n{hand}"
     );
     assert_eq!(
-        diff::kept(Some(&old), fresh, false),
+        diff::kept(Some(&old), fresh, None),
         format!("{fresh}\n{hand}")
     );
-    assert_eq!(diff::kept(Some("# no hand section\n"), fresh, false), fresh);
-    assert_eq!(diff::kept(None, fresh, false), fresh);
+    assert_eq!(diff::kept(Some("# no hand section\n"), fresh, None), fresh);
+    assert_eq!(diff::kept(None, fresh, None), fresh);
 }
 
 /// After the move (`tracks` names the new tag) the lock holds the new tag's line numbers while the diff names the old
-/// tag's, so a re-write keeps the first run's port spans (parity README, step 6) as well as the hand section.
+/// tag's, so a re-write keeps the first run's port spans (parity README, step 6), renders each one's last column from
+/// the lock as it is now (`spans::section`), and keeps the hand section.
 #[test]
-fn a_backlog_rewritten_after_the_move_keeps_its_first_port_spans() {
-    let spans = "## Port spans the tag changes\n\n| `a.md` | 1+2 | own | g |\n\n";
-    let old = format!("# old\n\n| old row |\n\n{spans}## Beyond the manifest\n\nby hand\n");
+fn a_backlog_rewritten_after_the_move_keeps_its_first_port_spans_and_reads_where_each_stands() {
+    let first = "## Port spans the tag changes\n\nFirst run.\n\n\
+                 | Asset | Upstream lines | Span | Group | At v1.24.0 |\n|---|---|---|---|---|\n\
+                 | `a.md` | 1+2 | own | g | phase 22: `resync` |\n| `a.md` | 7+1 | kept |  | holds: kept |\n\n";
+    let old = format!("# old\n\n| old row |\n\n{first}## Beyond the manifest\n\nby hand\n");
     let fresh =
         "# new\n\n| new row |\n\n## Port spans the tag changes\n\n| `a.md` | 9+2 | own | g |\n";
+    let spans = spans::first_spans(&old);
     assert_eq!(
-        diff::kept(Some(&old), fresh, true),
-        format!("# new\n\n| new row |\n\n{spans}## Beyond the manifest\n\nby hand\n")
+        spans,
+        [
+            spans::Span {
+                asset: "a.md".into(),
+                up: 1,
+                n: 2,
+                kept: false,
+                group: "g".into()
+            },
+            spans::Span {
+                asset: "a.md".into(),
+                up: 7,
+                n: 1,
+                kept: true,
+                group: String::new()
+            },
+        ]
     );
-    // before the move the fresh spans stand
+    let standings: Vec<(spans::Span, String)> = spans
+        .into_iter()
+        .zip([
+            "ported: `answer`",
+            "holds: kept, upstream's text at v1.24.0",
+        ])
+        .map(|(s, at)| (s, at.to_string()))
+        .collect();
+    let section = spans::section("v1.24.0", "v1.19.0", &standings);
+    let text = diff::kept(Some(&old), fresh, Some(&section));
     assert_eq!(
-        diff::kept(Some(&old), fresh, false),
+        text,
+        format!("# new\n\n| new row |\n\n{section}\n## Beyond the manifest\n\nby hand\n")
+    );
+    // the first run's spans, each with its column as the lock reads now
+    for row in [
+        "| `a.md` | 1+2 | own | g | ported: `answer` |\n",
+        "| `a.md` | 7+1 | kept |  | holds: kept, upstream's text at v1.24.0 |\n",
+    ] {
+        assert!(text.contains(row), "{row} in {text}");
+    }
+    assert!(!text.contains("resync"), "{text}");
+    // before the move (no section given) the fresh spans stand
+    assert_eq!(
+        diff::kept(Some(&old), fresh, None),
         format!("{fresh}\n## Beyond the manifest\n\nby hand\n")
     );
-    // an old file with no spans section leaves the fresh one
-    assert_eq!(diff::kept(Some("# old\n"), fresh, true), fresh);
+    // a file with no spans section has no first spans
+    assert!(spans::first_spans("# old\n").is_empty());
 }
 
 #[test]
@@ -564,23 +607,48 @@ fn write_the_backlog() {
         .iter()
         .map(|r| port_map::upstream_path(&r.asset))
         .collect();
-    let mut spans = Vec::new();
+    let mut touched = Vec::new();
     for path in paths {
         let Ok(old) = std::fs::read_to_string(dir.join("from/files").join(path)) else {
             continue;
         };
         let new = std::fs::read_to_string(dir.join("to/files").join(path)).unwrap_or_default();
-        spans.extend(port_map::port_changed::changed(&lock, path, &old, &new));
+        touched.extend(port_map::port_changed::changed(&lock, path, &old, &new));
     }
     let out = core_dir().join("../parity/backlog");
     std::fs::create_dir_all(&out).expect("the backlog dir");
     let path = out.join(format!("{tag}.md"));
-    // a re-write keeps the hand section and, once `tracks` moved, the first run's port spans (README, step 6)
+    // a re-write keeps the hand section and, once `tracks` moved, the first run's port spans (README, step 6), each
+    // read where it stands in the lock now
     let existing = std::fs::read_to_string(&path).ok();
-    let fresh = diff::render(&tag, &from, &rows, &spans);
+    let fresh = diff::render(&tag, &from, &rows, &touched);
+    let first = match &existing {
+        Some(old) if after_the_move(&tag) => spans::first_spans(old),
+        _ => Vec::new(),
+    };
+    let section = (!first.is_empty()).then(|| {
+        let file = |side: &str, span: &spans::Span| {
+            let at = dir.join(side).join(port_map::upstream_path(&span.asset));
+            std::fs::read_to_string(at).unwrap_or_default()
+        };
+        let standings: Vec<(spans::Span, String)> = first
+            .into_iter()
+            .map(|span| {
+                let held = spans::holding(
+                    &lock,
+                    &span,
+                    &file("from/files", &span),
+                    &file("to/files", &span),
+                );
+                let at = spans::standing(&tag, &held);
+                (span, at)
+            })
+            .collect();
+        spans::section(&tag, &from, &standings)
+    });
     std::fs::write(
         &path,
-        diff::kept(existing.as_deref(), &fresh, after_the_move(&tag)),
+        diff::kept(existing.as_deref(), &fresh, section.as_deref()),
     )
     .expect("the backlog");
     let kinds: BTreeSet<&str> = rows.iter().map(|r| r.change).collect();

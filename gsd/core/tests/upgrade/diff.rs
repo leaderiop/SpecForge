@@ -184,22 +184,22 @@ pub fn backlog(
     rows
 }
 
-const SPANS: &str = "## Port spans the tag changes";
+pub const SPANS: &str = "## Port spans the tag changes";
 const HAND: &str = "## Beyond the manifest";
 
 /// A backlog re-written over `existing`: `fresh`, then the existing file's text from its line `## Beyond the manifest`
-/// to its end (written by hand), byte for byte. `after_the_move` (`tracks` names the new tag), the existing file's port
-/// spans replace the fresh ones: the lock then holds the new tag's line numbers while the diff names the old tag's,
-/// so the first run's spans are the true ones (parity README, step 6).
-pub fn kept(existing: Option<&str>, fresh: &str, after_the_move: bool) -> String {
-    let Some(old) = existing else {
-        return fresh.to_string();
-    };
+/// to its end (written by hand), byte for byte. `spans` (after the move: the first run's spans, each read where it
+/// stands in the lock, `spans::section`) replaces the fresh port-span section: the lock then holds the new tag's line
+/// numbers while the diff names the old tag's, so the first run's spans are the true ones (parity README, step 6).
+pub fn kept(existing: Option<&str>, fresh: &str, spans: Option<&str>) -> String {
     let mut out = fresh.to_string();
-    if after_the_move && let (Some(at), Some(was)) = (line_at(&out, SPANS), line_at(old, SPANS)) {
+    if let (Some(section), Some(at)) = (spans, line_at(&out, SPANS)) {
         let end = section_end(&out, at);
-        out.replace_range(at..end, &old[was..section_end(old, was)]);
+        out.replace_range(at..end, section);
     }
+    let Some(old) = existing else {
+        return out;
+    };
     if let Some(hand) = line_at(old, HAND) {
         out = format!("{}\n\n{}", out.trim_end_matches('\n'), &old[hand..]);
     }
