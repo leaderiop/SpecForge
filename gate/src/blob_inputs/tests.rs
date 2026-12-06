@@ -138,12 +138,6 @@ fn a_change_to_the_workspace_library_feeds_the_javascript_builtins_that_link_it(
     );
 }
 
-/// The coverage crate fed only the retired extensions' blobs (ADR 0394); it is an inert stub now.
-#[test]
-fn a_change_to_coverage_feeds_no_blob() {
-    assert!(fed(&["crates/leaf/coverage/src/lib.rs"]).is_empty());
-}
-
 #[test]
 fn protocol_types_and_the_root_manifest_feed_every_builtin() {
     assert_eq!(

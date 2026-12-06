@@ -543,15 +543,6 @@ fn quick_runs_the_builtins_check_when_a_recorded_input_changes() {
         selection("builtins", Mode::Quick, &["crates/surfaces/lsp/src/lib.rs"]),
         Selection::Skip
     );
-    // The coverage crate fed only the retired extensions' blobs (ADR 0394): no blob records it now.
-    assert_eq!(
-        selection(
-            "builtins",
-            Mode::Quick,
-            &["crates/leaf/coverage/src/lib.rs"]
-        ),
-        Selection::Skip
-    );
 }
 
 #[test]

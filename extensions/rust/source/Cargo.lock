@@ -472,7 +472,6 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
- "specforge-coverage",
  "specforge-diagnostics",
  "specforge-package",
  "specforge-protocol-types",
@@ -480,14 +479,6 @@ dependencies = [
  "strsim",
  "walkdir",
  "winapi-util",
-]
-
-[[package]]
-name = "specforge-coverage"
-version = "0.3.0"
-dependencies = [
- "serde",
- "specforge-protocol-types",
 ]
 
 [[package]]

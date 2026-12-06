@@ -35,7 +35,7 @@ fn edge(
 
 #[test]
 fn a_crates_layer_is_its_folder_under_crates() {
-    assert_eq!(place("crates/leaf/coverage"), Place::Layer(0));
+    assert_eq!(place("crates/leaf/diagnostics"), Place::Layer(0));
     assert_eq!(place("crates/kernel/tree-sitter"), Place::Layer(1));
     assert_eq!(place("crates/surfaces/cli"), Place::Layer(7));
     for outside in ["gate", "xtask", "integrations/rust/specforge-test", ""] {

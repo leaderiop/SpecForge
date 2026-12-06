@@ -114,7 +114,6 @@ Crates with no SpecForge dependency but the guest wire: the wire itself, the dia
 | Crate | Package | Owns |
 |---|---|---|
 | [`checks-kit`](leaf/checks-kit/) | `specforge-checks-kit` | The bare algorithms, parsers and pinned tables of generic value checks, for @specforge/checks and the domain packs that build on it |
-| [`coverage`](leaf/coverage/) | `specforge-coverage` | An inert stub: the coverage rule left with the retired starter set (ADR 0394); the crate stays only because two guest lockfiles still record it, and phase 22 deletes it |
 | [`cycles`](leaf/cycles/) | `specforge-cycles` | Which nodes of a directed graph lie on a cycle, and one closed walk through each: the host's W061, W113 and cycle rules read it |
 | [`diagnostics`](leaf/diagnostics/) | `specforge-diagnostics` | The catalog of SpecForge diagnostic codes: titles, owners, levels and explanations |
 | [`package`](leaf/package/) | `specforge-package` | The host's reading of what an extension package is called, which version is asked for, the SHA-256 that pins its bytes and what its declared peers require (ADR 0036, 0041, 0050, 0243) |

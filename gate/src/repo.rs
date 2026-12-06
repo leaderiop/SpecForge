@@ -27,7 +27,7 @@ const ROOT_KINDS: &[&str] = &[
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Member {
     pub name: String,
-    /// Repo-relative, `/`-separated, no trailing slash (`crates/leaf/coverage`).
+    /// Repo-relative, `/`-separated, no trailing slash (`crates/leaf/diagnostics`).
     pub dir: String,
     /// Its path dependencies inside the root, in `cargo metadata`'s order: one per manifest entry, so a crate named
     /// under both `[dependencies]` and `[dev-dependencies]` is here twice.
@@ -349,7 +349,6 @@ pub(crate) fn this_repo() -> Repo {
     Repo {
         target_dir: root.join("target"),
         members: vec![
-            member("specforge-coverage", "crates/leaf/coverage"),
             member("specforge-diagnostics", "crates/leaf/diagnostics"),
             member("specforge-extension-sdk", "crates/runtime/extension-sdk"),
             member("specforge-formatter", "crates/pipeline/formatter"),
