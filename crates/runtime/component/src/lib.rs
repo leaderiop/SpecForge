@@ -321,6 +321,9 @@ impl ComponentRuntime {
     fn construct(cache_dir: Option<PathBuf>) -> Self {
         let mut config = Config::new();
         config.wasm_component_model(true);
+        // No guest of ours uses the async component model, which wasmtime 51 turns on by default and calls "very
+        // incomplete": a third-party component must not reach it (RUSTSEC-2026-0635, -0647).
+        config.concurrency_support(false);
         config.consume_fuel(true);
         // Epoch interruption enforces each plugin's `max_execution_ms`
         // wall-clock budget (audit C7-10): stores get a deadline in ticks
