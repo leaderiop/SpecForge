@@ -349,17 +349,18 @@ fn the_backlog_states_each_injection_recording() {
     );
 }
 
-/// The counts the move commit 9454556df left, which the backlog and ADR 0395 state as history: its port-span rows
-/// waiting as `resync`, the `resync` rows of `tests/port.lock` they map onto, the suites `PENDING_RESYNC` held and the
-/// ignored tests that waited for their re-port. A re-port changes the live counts, never these; the live state is held
-/// by `port::no_span_waits_for_resync` and `port_workflows::pending_resync_is_empty`.
+/// The counts the move commit 9454556df left, which ADR 0395 states as history: its backlog's port-span rows waiting
+/// as `resync`, the `resync` rows of `tests/port.lock` they map onto, the suites `PENDING_RESYNC` held and the ignored
+/// tests that waited for their re-port. A re-port changes the live counts, never these; the live state is held by
+/// `port::no_span_waits_for_resync` and `port_workflows::pending_resync_is_empty`, and the backlog's port-span column,
+/// which `upgrade.sh` renders from the lock at each run, says where each span stands now.
 const MOVE_BACKLOG_RESYNC: usize = 585;
 const MOVE_LOCK_RESYNC: usize = 580;
 const MOVE_PENDING_RESYNC: usize = 3;
 const MOVE_IGNORES: usize = 2;
 
 /// The counts the tracked release's backlog and ADR 0395 D1, D3 and D5 give for the move: the backlog's change rows,
-/// the spans whose text still holds, its adoption rows, each re-recorded recording's calls and digest, the oracle's
+/// the spans whose text still holds and those ported, its adoption rows, each re-recorded recording's calls and digest, the oracle's
 /// words, the manifests that name the tracked release and the opt-level the test profile gives dependencies, each from
 /// what it counts; and the move's `resync`, `PENDING_RESYNC` and ignore counts, from the constants above. The stdin
 /// deadline of `specforge hook` both docs give is held beside its constant
@@ -388,6 +389,9 @@ fn the_backlog_and_the_adr_count_the_move() {
     let changes = rows(0, spans_at).count() - 1; // the header row
     let holds = rows(spans_at, hand)
         .filter(|l| l.ends_with("| holds: kept, upstream's text at v1.24.0 |"))
+        .count();
+    let ported = rows(spans_at, hand)
+        .filter(|l| l.contains(" | ported: "))
         .count();
     let adoption = rows(hand, lines.len())
         .filter(|l| l.starts_with("| 1.2"))
@@ -423,10 +427,7 @@ fn the_backlog_and_the_adr_count_the_move() {
             backlog_path.as_str(),
             vec![
                 format!("{changes} change(s). A row owned"),
-                format!(
-                    "`resync` ({MOVE_BACKLOG_RESYNC} of these rows, which map onto {MOVE_LOCK_RESYNC} `resync` rows of \
-                     `port.lock`)"
-                ),
+                format!("\"ported\" ({ported}) names what holds it now"),
                 format!("\"holds\" ({holds}) is a kept span"),
                 format!("{adoption} in all"),
             ],
