@@ -129,29 +129,13 @@ If your prompt contains a `<worktree_branch_check>` embed instruction rather tha
 
 A prior Bash call may have `cd`'d out of the worktree into the main repo. When
 that happens `[ -f .git ]` is false (main repo's `.git` is a directory), silently
-skipping all worktree guards. The sentinel captures the spawn-time toplevel and
+skipping all worktree guards. Upstream's sentinel captures the spawn-time toplevel and
 detects drift before every commit.
 
-```bash
-if [ -f .git ]; then  # we are in a worktree
-  WT_GIT_DIR=$(specforge git repo --pick .git_dir 2>/dev/null)
-  case "$(specforge git repo --pick .linked 2>/dev/null)" in
-    true)
-      SENTINEL="$WT_GIT_DIR/gsd-spawn-toplevel"
-      [ ! -f "$SENTINEL" ] && specforge git repo --pick .top > "$SENTINEL" 2>/dev/null
-      EXPECTED_TL=$(cat "$SENTINEL" 2>/dev/null)
-      ACTUAL_TL=$(specforge git repo --pick .top 2>/dev/null)
-      if [ -n "$EXPECTED_TL" ] && [ "$ACTUAL_TL" != "$EXPECTED_TL" ]; then
-        echo "FATAL: cwd drifted from spawn-time worktree root (#3097)" >&2
-        echo "  Spawn-time: $EXPECTED_TL" >&2
-        echo "  Current:    $ACTUAL_TL" >&2
-        echo "RECOVERY: cd \"$EXPECTED_TL\" before staging, then re-run this commit." >&2
-        exit 1
-      fi
-      ;;
-  esac
-fi
-```
+`@gsd/core` dispatches no agent into a worktree of its own (worktree isolation is not part of it), so it
+records no spawn-time toplevel and there is no sentinel to read. An agent its host runs in a worktree
+checks its root against the orchestrator's with step 0p's `<project_root_pin>` before every commit,
+and checks each absolute path with step 0b below.
 
 ---
 

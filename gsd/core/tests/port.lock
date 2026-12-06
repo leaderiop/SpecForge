@@ -1237,9 +1237,7 @@ gsd-core/references/agent-skills-bootstrap.md	kept	30+3	5d75adf9330b
 gsd-core/references/agent-skills-bootstrap.md	own	33+1	1	c73f3c2ebe29	52d06f2ff9d0	ported-name
 gsd-core/references/agent-skills-bootstrap.md	kept	34+2	05fa00241d41
 gsd-core/references/agent-skills-bootstrap.md	own	36+4	4	04f831937a32	1f46cde48f60	ported-name
-gsd-core/references/agent-skills-bootstrap.md	kept	40+36	3e8119bec23c
-gsd-core/references/agent-skills-bootstrap.md	own	76+1	1	b094d966c849	a042257a4398	resync
-gsd-core/references/agent-skills-bootstrap.md	kept	77+4	0667e17f74be
+gsd-core/references/agent-skills-bootstrap.md	kept	40+41	e65021a3c678
 gsd-core/references/autonomous-smart-discuss.md	kept	1+2	7fb9f4645fc1
 gsd-core/references/autonomous-smart-discuss.md	own	3+1	1	b2349861595b	6646f72a4943	prose
 gsd-core/references/autonomous-smart-discuss.md	kept	4+4	e00a88fe285c
@@ -1523,7 +1521,7 @@ gsd-core/references/phase-argument-parsing.md	own	12+1	1	bf49090eb942	b634af85d3
 gsd-core/references/phase-argument-parsing.md	kept	13+4	148c43a1487b
 gsd-core/references/phase-argument-parsing.md	own	17+10	8	b61a12edeff2	e49aa6cafec8	ported-name
 gsd-core/references/phase-argument-parsing.md	kept	27+23	1181e000ea2f
-gsd-core/references/phase-argument-parsing.md	own	50+1	1	31c86d0ff983	ed177de60aa8	resync
+gsd-core/references/phase-argument-parsing.md	own	50+1	1	31c86d0ff983	ed177de60aa8	ported-name
 gsd-core/references/phase-argument-parsing.md	kept	51+11	9abe6b81268b
 gsd-core/references/phase-argument-parsing.md	own	62+1	1	49fff52d8cb3	795787c62ca4	ported-name
 gsd-core/references/phase-argument-parsing.md	kept	63+2	47c06c561d5c
@@ -2091,18 +2089,16 @@ gsd-core/references/workstream-flag.md	own	49+1	1	07f593999c1d	1097d0e8ff34	port
 gsd-core/references/workstream-flag.md	kept	50+12	86501bf8c746
 gsd-core/references/workstream-flag.md	own	62+1	1	9c014999d7bf	42580e139dc2	ported-name
 gsd-core/references/workstream-flag.md	kept	63+17	5cf357f473a8
-gsd-core/references/workstream-flag.md	own	80+14	12	d9af2fea81cf	c9767aee9b8e	resync
+gsd-core/references/workstream-flag.md	own	80+14	12	d9af2fea81cf	c9767aee9b8e	ported-name
 gsd-core/references/workstream-flag.md	kept	94+14	477ada7bedd2
 gsd-core/references/workstream-flag.md	own	108+1	1	7f77dbd52f8d	430eda0da1cc	ported-name
 gsd-core/references/workstream-flag.md	kept	109+12	113868d2dfd8
 gsd-core/references/workstream-flag.md	own	121+1	1	70a704df3ef5	688b9329eddb	ported-name
-gsd-core/references/workstream-flag.md	kept	122+2	9748a8cea560
-gsd-core/references/workstream-flag.md	own	124+0	1	e3b0c44298fc	3f9b167378e8	resync
-gsd-core/references/workstream-flag.md	kept	124+7	70f44c9228d3
-gsd-core/references/workstream-flag.md	own	131+2	0	d403eaa94451	e3b0c44298fc	resync
-gsd-core/references/workstream-flag.md	kept	133+5	dda46db3810a
-gsd-core/references/workstream-flag.md	own	138+2	0	ca3f46424244	e3b0c44298fc	resync
-gsd-core/references/workstream-flag.md	kept	140+6	fdd19c8dc335
+gsd-core/references/workstream-flag.md	kept	122+9	f56df4daa5cd
+gsd-core/references/workstream-flag.md	own	131+1	0	26ae01fa1f28	e3b0c44298fc	relic
+gsd-core/references/workstream-flag.md	kept	132+6	3f17400038b5
+gsd-core/references/workstream-flag.md	own	138+1	0	f55b12ba654d	e3b0c44298fc	relic
+gsd-core/references/workstream-flag.md	kept	139+7	dccdc7ffd9ea
 gsd-core/references/workstream-flag.md	own	146+3	3	ef6e5268a027	651773c7b8be	ported-name
 gsd-core/references/workstream-flag.md	kept	149+2	d684cd1b8e6e
 gsd-core/references/workstream-flag.md	own	151+4	4	773351b97fb0	184fd3952745	ported-name
@@ -2134,18 +2130,16 @@ gsd-core/references/worktree-path-safety.md	kept	104+1	61566a6627e3
 gsd-core/references/worktree-path-safety.md	own	105+1	1	3a129591c877	ecdab7d8663b	git
 gsd-core/references/worktree-path-safety.md	kept	106+1	ca6e87c4259a
 gsd-core/references/worktree-path-safety.md	own	107+1	1	4667e43aa47a	a2e4ef9e1843	served
-gsd-core/references/worktree-path-safety.md	kept	108+28	0ed1f70b9b49
-gsd-core/references/worktree-path-safety.md	own	136+3	3	0166b3e3486c	ff1c4d9ffd1c	served
-gsd-core/references/worktree-path-safety.md	kept	139+1	cffdb7628664
-gsd-core/references/worktree-path-safety.md	own	140+1	1	de0eddb0be1b	4d763e2c45ce	served
-gsd-core/references/worktree-path-safety.md	kept	141+1	ca2b4db60876
-gsd-core/references/worktree-path-safety.md	own	142+1	1	7b7292da03b6	9cd0a2f2fd38	served
-gsd-core/references/worktree-path-safety.md	kept	143+24	d437cb6a3159
+gsd-core/references/worktree-path-safety.md	kept	108+23	5c6b051b4a5b
+gsd-core/references/worktree-path-safety.md	own	131+1	1	811523d77740	c464ba1b4487	relic
+gsd-core/references/worktree-path-safety.md	kept	132+2	52a36aa3637e
+gsd-core/references/worktree-path-safety.md	own	134+20	4	c41c4015c67d	fd2ffe0e6985	relic
+gsd-core/references/worktree-path-safety.md	kept	154+13	421067568dfc
 gsd-core/references/worktree-path-safety.md	own	167+1	1	a04893094d3d	132c12f0fbf8	served
 gsd-core/references/worktree-path-safety.md	kept	168+1	b38780a76836
 gsd-core/references/worktree-path-safety.md	own	169+1	1	7387be959b74	b293ea514819	answer
 gsd-core/references/worktree-path-safety.md	kept	170+23	cf0b09ae3a36
-gsd-core/references/worktree-path-safety.md	own	193+211	8	6ee141176f87	9ef9a8a46389	resync
+gsd-core/references/worktree-path-safety.md	own	193+211	8	6ee141176f87	9ef9a8a46389	served
 gsd-core/references/worktree-path-safety.md	kept	404+9	1affa4b8abc0
 gsd-core/references/worktree-path-safety.md	own	413+4	4	e367b4b4064f	cecf2a364cec	answer
 gsd-core/references/worktree-path-safety.md	kept	417+3	ec9118087a15
@@ -2263,7 +2257,7 @@ gsd-core/templates/summary.compact.md	kept	204+2	e35c4eb5a5ae
 gsd-core/templates/summary.compact.md	own	206+6	2	911a14c3dc5f	ebfbd65ab406	prose
 gsd-core/templates/summary.compact.md	kept	212+2	b6e6d30cd912
 gsd-core/templates/summary.md	kept	1+2	c299fcf871ec
-gsd-core/templates/summary.md	own	3+124	1	53958329bc57	b14d6162e00c	resync
+gsd-core/templates/summary.md	own	3+124	1	53958329bc57	b14d6162e00c	ported-name
 gsd-core/templates/summary.md	kept	127+3	316deeb28892
 gsd-core/templates/summary.md	own	130+28	86	08569363b410	55708791314d	prose
 gsd-core/templates/summary.md	kept	158+1	d228b21e8c1b

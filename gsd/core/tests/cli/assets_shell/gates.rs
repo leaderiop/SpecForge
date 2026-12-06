@@ -82,32 +82,29 @@ fn the_absolute_path_guard_reads_the_answer() {
     }
 }
 
-/// Step 0a keeps its sentinel in a linked worktree: `.linked` says it is one, whatever the directory is called.
+/// Step 0a records no sentinel: `@gsd/core` dispatches no agent into a worktree of its own, so the step runs no block
+/// and sends a worktree agent to step 0p's root pin and step 0b.
 #[test]
-fn the_sentinel_fence_reads_linked_from_the_answer() {
-    let sh = branch_shell();
+fn the_sentinel_step_runs_nothing() {
     let p = on_branch("main");
-    let linked = tempfile::tempdir().expect("a directory");
-    let at = linked.path().join("wt");
-    p.git(
-        &[
-            "worktree",
-            "add",
-            "-q",
-            "-b",
-            "agent-1",
-            &at.display().to_string(),
-        ],
-        "2026-01-01T00:00:00Z",
-    );
-    let fence = fence_after(
-        &served(&p, PATH_SAFETY),
-        "detects drift before every commit",
-    );
-    let (_, err, code) = sh.run_in(&at, &fence);
-    assert_eq!(code, 0, "{err}");
-    let dir = p.root().join(".git/worktrees/wt/gsd-spawn-toplevel");
-    assert!(dir.exists(), "the sentinel: {err}");
+    let text = served(&p, PATH_SAFETY);
+    let from = text.find("## cwd-drift sentinel").expect("step 0a");
+    let to = from
+        + text[from..]
+            .find("## Absolute-path guard")
+            .expect("step 0b");
+    let step = &text[from..to];
+    assert!(!step.contains("```"), "step 0a runs a block:\n{step}");
+    for said in [
+        "there is no sentinel to read",
+        "`<project_root_pin>`",
+        "step 0b",
+    ] {
+        assert!(
+            step.contains(said),
+            "step 0a does not say {said:?}:\n{step}"
+        );
+    }
 }
 
 const PATH_SAFETY: &str = "gsd-core/references/worktree-path-safety.md";
