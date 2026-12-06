@@ -193,7 +193,11 @@ const HAND: &str = "## Beyond the manifest";
 /// numbers while the diff names the old tag's, so the first run's spans are the true ones (parity README, step 6).
 pub fn kept(existing: Option<&str>, fresh: &str, spans: Option<&str>) -> String {
     let mut out = fresh.to_string();
-    if let (Some(section), Some(at)) = (spans, line_at(&out, SPANS)) {
+    if let Some(section) = spans {
+        // a fresh backlog without the heading compared a tag with itself: the first run's spans would vanish
+        let at = line_at(&out, SPANS).unwrap_or_else(|| {
+            panic!("the fresh backlog has no `{SPANS}` heading for the first run's spans")
+        });
         let end = section_end(&out, at);
         out.replace_range(at..end, section);
     }

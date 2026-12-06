@@ -366,6 +366,18 @@ fn a_backlog_rewritten_after_the_move_keeps_its_first_port_spans_and_reads_where
     );
     // a file with no spans section has no first spans
     assert!(spans::first_spans("# old\n").is_empty());
+    // a fresh backlog with no spans heading (a tag against itself) never drops the first run's spans silently
+    let nothing = "# new\n\nNothing changed in the families the parity suite compares.\n";
+    let dropped = std::panic::catch_unwind(|| diff::kept(Some(&old), nothing, Some(&section)))
+        .expect_err("a section with nowhere to go");
+    let said = dropped
+        .downcast_ref::<String>()
+        .cloned()
+        .unwrap_or_default();
+    assert!(
+        said.contains("no `## Port spans the tag changes` heading"),
+        "{said}"
+    );
 }
 
 #[test]
@@ -572,6 +584,21 @@ fn upgrade_sh_parses() {
         usage.contains("usage: upgrade.sh <gsd-core-dir> <tag> [<from-tag>]"),
         "{usage}"
     );
+    // a tag against itself: after the move the from-tag defaults to the tag, so it must be named
+    let tracked = tracked();
+    for args in [vec![tracked.as_str()], vec!["v9.9.9", "v9.9.9"]] {
+        let run = Command::new("bash")
+            .arg(&script)
+            .arg("/nonexistent")
+            .args(&args)
+            .output()
+            .expect("bash");
+        let said = String::from_utf8_lossy(&run.stderr);
+        assert!(
+            !run.status.success() && said.contains("itself: name the tag it compares against"),
+            "{args:?}: {said}"
+        );
+    }
 }
 
 /// Writes `gsd/parity/backlog/<tag>.md`. Run by `upgrade.sh`, which extracts the documents of the tag into
@@ -627,24 +654,24 @@ fn write_the_backlog() {
         _ => Vec::new(),
     };
     let section = (!first.is_empty()).then(|| {
+        // the spans are in the first run's from-tag's line numbers, as its section says: only that tag reads them
+        let first_from = existing
+            .as_deref()
+            .and_then(spans::first_from)
+            .expect("the first run's section names its from-tag");
+        assert_eq!(
+            from, first_from,
+            "the first run's spans are in {first_from}'s line numbers: run upgrade.sh <dir> {tag} {first_from}"
+        );
         let file = |side: &str, span: &spans::Span| {
-            let at = dir.join(side).join(port_map::upstream_path(&span.asset));
-            std::fs::read_to_string(at).unwrap_or_default()
+            let at = dir
+                .join(side)
+                .join("files")
+                .join(port_map::upstream_path(&span.asset));
+            std::fs::read_to_string(at).ok()
         };
-        let standings: Vec<(spans::Span, String)> = first
-            .into_iter()
-            .map(|span| {
-                let held = spans::holding(
-                    &lock,
-                    &span,
-                    &file("from/files", &span),
-                    &file("to/files", &span),
-                );
-                let at = spans::standing(&tag, &held);
-                (span, at)
-            })
-            .collect();
-        spans::section(&tag, &from, &standings)
+        let standings = spans::standings(&tag, &first_from, &lock, first, file);
+        spans::section(&tag, &first_from, &standings)
     });
     std::fs::write(
         &path,

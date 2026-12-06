@@ -365,6 +365,47 @@ const MOVE_IGNORES: usize = 2;
 /// what it counts; and the move's `resync`, `PENDING_RESYNC` and ignore counts, from the constants above. The stdin
 /// deadline of `specforge hook` both docs give is held beside its constant
 /// (`crates/surfaces/cli/src/hosts_tests/hook.rs`).
+/// The spans of the backlog's table rows (its header first) that hold upstream's text, are ported, and were dropped
+/// upstream; every span is one of them: a `waits:` or `no row:` cell, or any other, is a span the move left unsettled.
+fn standings(rows: &[&str]) -> [usize; 3] {
+    let tag = format!("v{}", gsd_kit::tracked_version!());
+    let counts = [
+        format!("| holds: kept, upstream's text at {tag} |"),
+        "| ported: ".to_string(),
+        format!("| deleted: upstream dropped it at {tag} |"),
+    ]
+    .map(|cell| {
+        rows.iter()
+            .skip(1)
+            .filter(|l| l.contains(cell.as_str()))
+            .count()
+    });
+    assert_eq!(
+        counts.iter().sum::<usize>(),
+        rows.len().saturating_sub(1),
+        "every first-run span holds, is ported or was dropped upstream"
+    );
+    counts
+}
+
+/// A span the move left waiting, or that no row holds, fails the count; the settled ones are counted.
+#[test]
+fn a_backlog_span_left_unsettled_fails_the_count() {
+    let tag = format!("v{}", gsd_kit::tracked_version!());
+    let header = "| Asset | Upstream lines | Span | Group | At |";
+    let holds = format!("| `a.md` | 1+2 | kept |  | holds: kept, upstream's text at {tag} |");
+    let deleted = format!("| `a.md` | 5+1 | own | g | deleted: upstream dropped it at {tag} |");
+    let ported = "| `a.md` | 7+1 | own | g | ported: `answer` |";
+    assert_eq!(standings(&[header, &holds, ported, &deleted]), [1, 1, 1]);
+    for unsettled in [
+        "| `a.md` | 9+1 | own | g | waits: `resync` |",
+        "| `a.md` | 9+1 | own | g | no row: the asset holds none of its lines |",
+    ] {
+        let failed = std::panic::catch_unwind(|| standings(&[header, &holds, unsettled]));
+        assert!(failed.is_err(), "{unsettled}");
+    }
+}
+
 #[test]
 fn the_backlog_and_the_adr_count_the_move() {
     let backlog_path = format!("../parity/backlog/v{}.md", gsd_kit::tracked_version!());
@@ -387,12 +428,7 @@ fn the_backlog_and_the_adr_count_the_move() {
             .copied()
     };
     let changes = rows(0, spans_at).count() - 1; // the header row
-    let holds = rows(spans_at, hand)
-        .filter(|l| l.ends_with("| holds: kept, upstream's text at v1.24.0 |"))
-        .count();
-    let ported = rows(spans_at, hand)
-        .filter(|l| l.contains(" | ported: "))
-        .count();
+    let [holds, ported, deleted] = standings(&rows(spans_at, hand).collect::<Vec<_>>());
     let adoption = rows(hand, lines.len())
         .filter(|l| l.starts_with("| 1.2"))
         .count();
@@ -430,7 +466,12 @@ fn the_backlog_and_the_adr_count_the_move() {
                 format!("\"ported\" ({ported}) names what holds it now"),
                 format!("\"holds\" ({holds}) is a kept span"),
                 format!("{adoption} in all"),
-            ],
+            ]
+            .into_iter()
+            .chain(
+                (deleted > 0).then(|| format!("\"deleted\" ({deleted}) is text upstream dropped")),
+            )
+            .collect(),
         ),
         (
             adr.as_str(),
