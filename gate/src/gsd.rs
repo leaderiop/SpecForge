@@ -41,42 +41,101 @@ pub const TRIGGER: &[&str] = &[
 /// run's nextest profile, after emptying its report directory: the run writes
 /// `target/nextest/<profile>/junit-gsd/junit.xml` (ADR 0393 D2). Cargo runs in `gsd/`: it reads `.cargo/config.toml`
 /// (the SDK patch) from its working directory, not from `--manifest-path`.
+///
+/// CI runs the check in parts, one runner each (ADR 0396, after its phase's D-26): `GATE_GSD_PART=native` runs both
+/// clippy runs and every test binary but the `cli` ones, with no wasm, no `specforge` and neither variable;
+/// `GATE_GSD_PART=cli` builds the wasm and `specforge` and runs only the `cli` binaries, the only ones that read them,
+/// in the nextest partition `GATE_TEST_PARTITION` names. Unset or empty, the check runs whole ([`steps`]).
 pub fn run(ctx: &Ctx, _: &Selection) -> Result<(), String> {
+    let steps = steps(
+        std::env::var(PART).ok().as_deref(),
+        crate::steps::test_partition().as_deref(),
+    )?;
     let cargo = |args: &[&str]| cargo(ctx, args);
-    ctx.sh(&mut cargo(&[
-        "clippy",
-        "--locked",
-        "--all-targets",
-        "--",
-        "-D",
-        "warnings",
-    ]))?;
-    ctx.sh(&mut cargo(&[
-        "clippy",
-        "--locked",
-        "--target",
-        "wasm32-wasip2",
-        "--lib",
-        "--",
-        "-D",
-        "warnings",
-    ]))?;
-    let [core, import, security] = build_gsd_wasm(ctx)?;
-    let specforge = ctx.specforge_from_source(&core, &import)?;
+    if steps.lint {
+        ctx.sh(&mut cargo(&[
+            "clippy",
+            "--locked",
+            "--all-targets",
+            "--",
+            "-D",
+            "warnings",
+        ]))?;
+        ctx.sh(&mut cargo(&[
+            "clippy",
+            "--locked",
+            "--target",
+            "wasm32-wasip2",
+            "--lib",
+            "--",
+            "-D",
+            "warnings",
+        ]))?;
+    }
+    let built = if steps.cli {
+        let [core, import, security] = build_gsd_wasm(ctx)?;
+        Some((ctx.specforge_from_source(&core, &import)?, security))
+    } else {
+        None
+    };
     let profile = ctx.mode.nextest_profile();
     crate::dogfood::clear_reports(
         &crate::dogfood::report_dir(&ctx.repo.root, profile).join(crate::dogfood::GSD),
     )?;
-    ctx.sh(cargo(&[
+    let mut nextest = cargo(&[
         "nextest",
         "run",
         "--locked",
         "--no-fail-fast",
         "--profile",
         profile,
-    ])
-    .env("SPECFORGE_BIN", specforge)
-    .env("GSD_SECURITY_WASM", security))
+    ]);
+    nextest.args(&steps.nextest);
+    match built {
+        Some((specforge, security)) => nextest
+            .env("SPECFORGE_BIN", specforge)
+            .env("GSD_SECURITY_WASM", security),
+        // A value from the caller's shell would hand a native test a binary this run did not build.
+        None => nextest
+            .env_remove("SPECFORGE_BIN")
+            .env_remove("GSD_SECURITY_WASM"),
+    };
+    ctx.sh(&mut nextest)
+}
+
+/// The variable naming the part of the check a run runs.
+pub(crate) const PART: &str = "GATE_GSD_PART";
+
+/// What one run of the check does: its part's steps and nextest arguments.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Steps {
+    /// Both clippy runs, native and wasm32.
+    pub lint: bool,
+    /// The three wasm, `specforge` built on the first two, and `SPECFORGE_BIN` and `GSD_SECURITY_WASM` for the tests.
+    pub cli: bool,
+    /// nextest's arguments after the profile: the part's filterset, then the partition.
+    pub nextest: Vec<String>,
+}
+
+/// The steps of the part `part` (`GATE_GSD_PART`) under the partition `partition` (`GATE_TEST_PARTITION`): no part
+/// or an empty one is the whole check, `native` and `cli` are its halves, any other part is an error naming them.
+pub(crate) fn steps(part: Option<&str>, partition: Option<&str>) -> Result<Steps, String> {
+    let (lint, cli, filter) = match part.unwrap_or_default() {
+        "" => (true, true, None),
+        "native" => (true, false, Some("not binary(=cli)")),
+        "cli" => (false, true, Some("binary(=cli)")),
+        other => {
+            return Err(format!(
+                "{PART} `{other}` names no part of the gsd check: `native` or `cli` (unset runs both)"
+            ));
+        }
+    };
+    let mut nextest: Vec<String> = filter
+        .into_iter()
+        .flat_map(|filter| ["-E".to_string(), filter.to_string()])
+        .collect();
+    nextest.extend(crate::steps::partition_args(partition));
+    Ok(Steps { lint, cli, nextest })
 }
 
 /// Build `@gsd/core`, `@gsd/import` and `@gsd/security` for `wasm32-wasip2` in release, in one cargo call: the first
@@ -130,6 +189,7 @@ fn cargo(ctx: &Ctx, args: &[&str]) -> Command {
 
 #[cfg(test)]
 mod tests {
+    use super::{Steps, steps};
     use crate::change_set::ChangeSet;
     use crate::checks::{CHECKS, Selection};
     use crate::repo::this_repo;
@@ -175,6 +235,66 @@ mod tests {
             selection(&["extensions/checks/src/lib.rs"]),
             Selection::Skip,
             "a builtin's sources are the builtins check's"
+        );
+    }
+
+    fn args(args: &[&str]) -> Vec<String> {
+        args.iter().map(|arg| arg.to_string()).collect()
+    }
+
+    /// No part, or an empty one as CI exports for a matrix entry that names none, runs every step and every test.
+    #[test]
+    fn no_gsd_part_runs_every_step() {
+        let everything = Steps {
+            lint: true,
+            cli: true,
+            nextest: Vec::new(),
+        };
+        assert_eq!(steps(None, None), Ok(everything));
+        assert_eq!(
+            steps(Some(""), Some("")),
+            steps(None, None),
+            "empty is none"
+        );
+    }
+
+    /// `native` lints and runs every test binary but the `cli` ones, which alone read the source-built `specforge`
+    /// and `@gsd/security`: no wasm, no `specforge`, no variable for them.
+    #[test]
+    fn the_native_gsd_part_lints_and_runs_all_but_the_cli_binaries() {
+        let native = Steps {
+            lint: true,
+            cli: false,
+            nextest: args(&["-E", "not binary(=cli)"]),
+        };
+        assert_eq!(steps(Some("native"), None), Ok(native));
+    }
+
+    /// `cli` builds the wasm and `specforge` and runs only the `cli` binaries, in the partition given.
+    #[test]
+    fn the_cli_gsd_part_builds_specforge_and_runs_the_cli_binaries_of_its_partition() {
+        let cli = |nextest: &[&str]| Steps {
+            lint: false,
+            cli: true,
+            nextest: args(nextest),
+        };
+        assert_eq!(steps(Some("cli"), None), Ok(cli(&["-E", "binary(=cli)"])));
+        assert_eq!(steps(Some("cli"), Some("")), steps(Some("cli"), None));
+        assert_eq!(
+            steps(Some("cli"), Some("2/2")),
+            Ok(cli(&["-E", "binary(=cli)", "--partition", "count:2/2"]))
+        );
+    }
+
+    /// A part the check does not know is an error naming the parts it knows, never a run of no test.
+    #[test]
+    fn an_unknown_gsd_part_is_an_error_naming_the_parts() {
+        let refused = steps(Some("wasm"), None).unwrap_err();
+        assert!(
+            refused.contains("GATE_GSD_PART `wasm`")
+                && refused.contains("`native`")
+                && refused.contains("`cli`"),
+            "{refused}"
         );
     }
 }

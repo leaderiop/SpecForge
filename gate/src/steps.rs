@@ -251,16 +251,30 @@ pub fn tests(ctx: &Ctx, selection: &Selection) -> Result<(), String> {
             cmd.arg("--workspace");
         }
     }
-    // CI spreads the tests over several runners: `GATE_TEST_PARTITION=2/4` runs nextest's second quarter.
-    if let Ok(part) = std::env::var("GATE_TEST_PARTITION") {
-        cmd.args(["--partition", &format!("count:{part}")]);
-    }
+    cmd.args(partition_args(test_partition().as_deref()));
     if let Selection::Only(packages) = selection {
         // Only the changed crates and their dependents run; the workspace is built whole (same features).
         let filter: Vec<String> = packages.iter().map(|p| format!("rdeps(={p})")).collect();
         cmd.args(["-E", &filter.join(" | ")]);
     }
     ctx.sh(&mut cmd)
+}
+
+/// `GATE_TEST_PARTITION`, the one read of it that `tests` and `gsd` share: CI spreads a check's tests over several
+/// runners with it, `2/4` running nextest's second quarter.
+pub(crate) fn test_partition() -> Option<String> {
+    std::env::var("GATE_TEST_PARTITION").ok()
+}
+
+/// nextest's arguments for the partition `k/n` (`--partition count:k/n`); none for no partition or an empty one: CI
+/// exports the variable from every entry of a job's matrix, and an entry that names no partition exports it empty.
+pub(crate) fn partition_args(partition: Option<&str>) -> Vec<String> {
+    match partition {
+        Some(part) if !part.is_empty() => {
+            vec!["--partition".to_string(), format!("count:{part}")]
+        }
+        _ => Vec::new(),
+    }
 }
 
 /// The exports of this repository, its examples and five fixtures against their published schemas
@@ -517,4 +531,18 @@ pub(crate) fn outside_workspace(repo: &Repo) -> Vec<String> {
         .iter()
         .flat_map(|pattern| crate::repo::expand(&repo.root, pattern))
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::partition_args;
+
+    /// A partition `k/n` is nextest's count partition; an empty one, as CI exports for a matrix entry that names none,
+    /// is no partition, never `--partition count:`.
+    #[test]
+    fn an_empty_test_partition_adds_no_partition() {
+        assert_eq!(partition_args(Some("2/4")), ["--partition", "count:2/4"]);
+        assert_eq!(partition_args(None), Vec::<String>::new());
+        assert_eq!(partition_args(Some("")), Vec::<String>::new());
+    }
 }
