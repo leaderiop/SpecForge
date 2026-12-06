@@ -1287,15 +1287,17 @@ gsd-core/references/autonomous-ui-design-contract.md	kept	20+19	d7cb0c26d849
 gsd-core/references/autonomous-ui-design-contract.md	own	39+4	4	01a701a68c73	fa8fc03d3085	served
 gsd-core/references/autonomous-ui-design-contract.md	kept	43+1	e3b0c44298fc
 gsd-core/references/checkpoints.md	kept	1+32	5214b8ee2ad3
-gsd-core/references/checkpoints.md	own	33+1	1	f77586ab1864	4fcaa5371c4e	resync
+gsd-core/references/checkpoints.md	own	33+1	1	f77586ab1864	bd4d0b46221b	prose
 gsd-core/references/checkpoints.md	kept	34+3	c8eefaf645e1
 gsd-core/references/checkpoints.md	own	37+1	1	13491a068139	5bcd79cd4949	ported-name
 gsd-core/references/checkpoints.md	kept	38+89	4734db9b2208
 gsd-core/references/checkpoints.md	own	127+1	1	dfb131f399d8	3e5add88f6e3	served
 gsd-core/references/checkpoints.md	kept	128+4	b24ea004120c
 gsd-core/references/checkpoints.md	own	132+1	1	e7d99760b553	f9153486753a	ported-name
-gsd-core/references/checkpoints.md	kept	133+363	57093ecae10a
-gsd-core/references/checkpoints.md	own	496+5	5	fb0ddbb19765	dd3855e77cf5	ported-name
+gsd-core/references/checkpoints.md	kept	133+357	5c44d80232f8
+gsd-core/references/checkpoints.md	own	490+3	3	71e7ce66b6eb	46765ab0ada7	prose
+gsd-core/references/checkpoints.md	kept	493+2	af3c7e2ec58f
+gsd-core/references/checkpoints.md	own	495+6	7	58d64e2ff594	156b37c39140	ported-name
 gsd-core/references/checkpoints.md	kept	501+31	a5d4c51a8579
 gsd-core/references/checkpoints.md	own	532+1	1	a637aea9d1bf	e38d7ee89ece	wait
 gsd-core/references/checkpoints.md	kept	533+280	3429efc9dc50
@@ -1375,9 +1377,9 @@ gsd-core/references/execute-phase-quota-recovery.md	kept	19+3	d1b6b2d6d5fe
 gsd-core/references/execute-phase-quota-recovery.md	own	22+1	1	39e737b2d384	0b1f9baeafcd	served
 gsd-core/references/execute-phase-quota-recovery.md	kept	23+34	022491f62163
 gsd-core/references/execute-phase-requirement-revert.md	kept	1+3	838d60b669f7
-gsd-core/references/execute-phase-requirement-revert.md	own	4+2	0	02a568776a98	e3b0c44298fc	resync
+gsd-core/references/execute-phase-requirement-revert.md	own	4+2	0	02a568776a98	e3b0c44298fc	ported-name
 gsd-core/references/execute-phase-requirement-revert.md	kept	6+1	2883d6c1874b
-gsd-core/references/execute-phase-requirement-revert.md	own	7+2	2	8173ba1b7086	d1e6129ab0f9	resync
+gsd-core/references/execute-phase-requirement-revert.md	own	7+2	2	8173ba1b7086	d1e6129ab0f9	ported-name
 gsd-core/references/execute-phase-requirement-revert.md	kept	9+3	3caf5dfe6cbf
 gsd-core/references/execute-phase-response-language.md	kept	1+4	2f71cb28a8ac
 gsd-core/references/execute-phase-response-language.md	own	5+1	1	97bd3ee70dd4	541478f82bc6	prose
@@ -1510,11 +1512,7 @@ gsd-core/references/mvp-concepts.md	kept	27+2	43c4b9d9d529
 gsd-core/references/mvp-concepts.md	own	29+1	1	dc1a4d84eddb	32f027e7870b	prose
 gsd-core/references/mvp-concepts.md	kept	30+4	ffe5f8f414b0
 gsd-core/references/mvp-concepts.md	own	34+1	1	8b35571462e7	cac12c7af9fe	served
-gsd-core/references/mvp-concepts.md	kept	35+9	0254d6df37e1
-gsd-core/references/mvp-concepts.md	own	44+2	2	cbd6ad32dad8	93472a13c5dc	resync
-gsd-core/references/mvp-concepts.md	kept	46+1	6c0c5fac1b0e
-gsd-core/references/mvp-concepts.md	own	47+3	3	57f13bd22a66	0f34e04bbe2f	resync
-gsd-core/references/mvp-concepts.md	kept	50+1	e3b0c44298fc
+gsd-core/references/mvp-concepts.md	kept	35+16	8abcfbf5ba53
 gsd-core/references/nyquist-compliance.md	kept	1+20	b7117ff7a0ce
 gsd-core/references/nyquist-compliance.md	own	21+5	7	937fab22bd2b	ddbdeb09b80e	review
 gsd-core/references/nyquist-compliance.md	kept	26+50	900b4251c847
