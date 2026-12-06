@@ -19,7 +19,7 @@ use specforge_wasm::runtime::{ExtensionSettings, LoadError, WasmCallResult, Wasm
 use specforge_wasm::sandbox::Limits;
 use specforge_wasm::{PortCall, PortSession, Provenance};
 use wasmtime::component::{Component, Linker, Resource};
-use wasmtime::{Config, Engine, Store};
+use wasmtime::{Config, Engine, Store, WasmFeatures};
 use wasmtime_wasi::p2::DynPollable;
 use wasmtime_wasi::{WasiCtx, WasiCtxView, WasiView};
 
@@ -291,6 +291,24 @@ pub struct ComponentRuntime {
     _ticker: EpochTicker,
 }
 
+/// The WebAssembly proposals no vendored builtin uses that wasmtime 51 turns on by default (Wasm 3.0's and wide
+/// arithmetic), and stack switching, whose cargo feature it builds. The builtins are built for Wasm 2.0 (bulk memory,
+/// reference types, sign extension, saturating conversions, multi-value, SIMD), which stays on. Each proposal is code a
+/// third-party component could reach that no builtin exercises, so a component using one is refused at load
+/// (`tests/wasm_proposals.rs`), as one using the async component model is. The runtime setting holds whatever cargo
+/// features a dependency turns on.
+const UNUSED_PROPOSALS: WasmFeatures = WasmFeatures::THREADS
+    .union(WasmFeatures::GC)
+    .union(WasmFeatures::EXCEPTIONS)
+    .union(WasmFeatures::FUNCTION_REFERENCES)
+    .union(WasmFeatures::TAIL_CALL)
+    .union(WasmFeatures::MULTI_MEMORY)
+    .union(WasmFeatures::MEMORY64)
+    .union(WasmFeatures::RELAXED_SIMD)
+    .union(WasmFeatures::EXTENDED_CONST)
+    .union(WasmFeatures::WIDE_ARITHMETIC)
+    .union(WasmFeatures::STACK_SWITCHING);
+
 impl ComponentRuntime {
     /// Runtime without a compilation cache (unit tests, one-shot tooling).
     pub fn new() -> Self {
@@ -324,6 +342,7 @@ impl ComponentRuntime {
         // No guest of ours uses the async component model, which wasmtime 51 turns on by default and calls "very
         // incomplete": a third-party component must not reach it (RUSTSEC-2026-0635, -0647).
         config.concurrency_support(false);
+        config.wasm_features(UNUSED_PROPOSALS, false);
         config.consume_fuel(true);
         // Epoch interruption enforces each plugin's `max_execution_ms`
         // wall-clock budget (audit C7-10): stores get a deadline in ticks
@@ -497,7 +516,8 @@ impl WasmRuntime for ComponentRuntime {
     /// atomically replacing any existing plugin (hot reload / H1).
     fn load(&self, name: &str, bytes: &[u8], provenance: Provenance) -> Result<(), LoadError> {
         let component = Component::from_binary(&self.engine, bytes)
-            .map_err(|e| LoadError::Unloadable(format!("failed to compile component: {e}")))?;
+            // the cause chain: wasmtime names the refused feature only in a cause
+            .map_err(|e| LoadError::Unloadable(format!("failed to compile component: {e:#}")))?;
         // Read before instantiating: the linker would refuse an unknown port as a missing implementation.
         imports::admit(
             component

@@ -33,6 +33,8 @@ mod runtime;
 mod sandbox_limits;
 #[path = "sandbox_probe.rs"]
 mod sandbox_probe;
+#[path = "wasm_proposals.rs"]
+mod wasm_proposals;
 // Shared by sandbox_limits and sandbox_probe.
 #[allow(
     clippy::unwrap_used,

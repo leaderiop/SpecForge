@@ -32,10 +32,11 @@ fn load(bytes: &[u8]) -> Result<(), LoadError> {
 fn an_async_component_model_builtin_is_refused_at_load() {
     for canon in ["waitable-set.new", "context.get i32 0"] {
         match load(&bridge_with(canon, "(result i32)")) {
-            // wasmtime's validator names the async feature only in the error's cause, which the message leaves out.
-            Err(LoadError::Unloadable(why)) => {
-                assert!(why.contains("failed to compile"), "{canon}: {why}")
-            }
+            // the load error carries wasmtime's cause, which names the refused feature
+            Err(LoadError::Unloadable(why)) => assert!(
+                why.contains("requires the component model async feature"),
+                "{canon}: {why}"
+            ),
             other => panic!("`{canon}` loaded: {other:?}"),
         }
     }
