@@ -135,8 +135,9 @@ Next steps:
 ```
 
 `init` writes `specforge.json`, which lists `@specforge/checks` and `@gsd/core` (`@gsd/core` needs
-`@specforge/checks`, so `init` adds it), a starter `spec/hello.spec` holding the `spec "hello_spec"` block,
-and a `.gitattributes` line for the harness ledger GSD's commands keep. Without `--extensions`, `init` enables
+`@specforge/checks`, so `init` adds it), the starter `spec/hello.spec` that `@gsd/core` declares (the
+`spec "hello_spec"` block and the project's one `project` block, `this-project`, whose values are placeholders for
+your own words), and a `.gitattributes` line for the harness ledger GSD's commands keep. Without `--extensions`, `init` enables
 what it detects: in a Rust crate it writes `@code/core`, `@rust/cargo`, `@rust/source` and `@rust/test`, and in a
 directory with nothing to detect it enables nothing.
 
@@ -161,7 +162,7 @@ the baseline and the info goes away (`specforge explain I204`).
 specforge export --format context
 ```
 ```
-{"schema_version":"1.0.0","nodes":[{"id":"hello_spec","kind":"spec","title":"hello_spec","fields":{"version":"0.1.0"}}],"edges":[]}
+{"schema_version":"1.0.0","nodes":[{"id":"hello_spec","kind":"spec","title":"hello_spec","fields":{"version":"0.1.0"}},{"id":"this-project","kind":"project","title":"hello_spec","fields":{"constraints":[{"kind":"other","what":"A limit the work must respect","why":"Why the limit holds"}],"context":"Who it is for, and why it is built now","core_value":"The one thing that must work when everything else is cut","name":"hello_spec","what":"What this project is, in one sentence","windows_fixed":0,"windows_open":0,"windows_total":0,"windows_waived":0},"computed":["windows_fixed","windows_open","windows_total","windows_waived"]}],"edges":[]}
 ```
 
 `specforge init` scaffolds, `specforge check` validates, `specforge export` emits the graph. Three commands, and
@@ -511,16 +512,18 @@ kind you need ([Extending SpecForge](extending-specforge.md)).
 > you're tempted to cram, split instead — see the [God-entity anti-pattern](spec-best-practices.md#the-god-entity).
 
 Each subsection below follows the same shape: **use when → minimal example → key fields →
-links to.** The examples continue the `hello-spec` project of Act II, and they check together.
+links to.** The examples continue the `hello-spec` project of Act II, and they check together (with a
+`docs/task-model.md` in place, the path the `context` example cites).
 
 ## `@gsd/core`
 
 ### project
 
-**Use when:** stating once what the project is. A repository holds one (`gsd/E108` refuses a second).
+**Use when:** stating once what the project is. A repository holds one (`gsd/E108` refuses a second), and `init`
+already wrote it in `spec/hello.spec`: fill in its values instead of adding another.
 
 ```spec
-project tasks "Tasks" {
+project this-project "Tasks" {
   name          "Tasks"
   what          "A task list for one person, kept on their own machine"
   core_value    "A user never loses a task"
