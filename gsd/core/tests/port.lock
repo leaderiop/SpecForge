@@ -188,7 +188,7 @@ agents/gsd-executor.md	own	308+3	3	765b1da8d4fb	3f44cf8d5e91	ported-name
 agents/gsd-executor.md	kept	311+79	3f2148b824c6
 agents/gsd-executor.md	own	390+1	0	57bbe75c4a9f	e3b0c44298fc	served
 agents/gsd-executor.md	kept	391+21	1ef64ac84261
-agents/gsd-executor.md	own	412+2	2	c8bb60611b89	3c49cb22581b	ported-name
+agents/gsd-executor.md	own	412+2	2	c8bb60611b89	e1c3aa8fdc80	ported-name
 agents/gsd-executor.md	kept	414+12	4252c69781fd
 agents/gsd-executor.md	own	426+1	9	02e50e45e5ba	f1ffd14f4335	typed-edit
 agents/gsd-executor.md	kept	427+1	c67c1e69145f
@@ -1350,20 +1350,20 @@ gsd-core/references/domain-probes.md	kept	1+126	62d23ed1992c
 gsd-core/references/edge-probe.md	kept	1+215	09cb96be354c
 gsd-core/references/edge-probe.md	own	216+1	1	998dd232e56e	2e927ed1cfe7	resync
 gsd-core/references/edge-probe.md	kept	217+243	7b184fff56d3
-gsd-core/references/execute-mvp-tdd.md	kept	1+18	ce3a6397cee1
-gsd-core/references/execute-mvp-tdd.md	own	19+3	3	ae5a8d08fe2b	1de59b7d28ae	resync
+gsd-core/references/execute-mvp-tdd.md	kept	1+17	b1e018e1eb22
+gsd-core/references/execute-mvp-tdd.md	own	18+1	1	573dbe2de479	ffa39f926fbe	served
+gsd-core/references/execute-mvp-tdd.md	kept	19+2	4517b82d9d6f
+gsd-core/references/execute-mvp-tdd.md	own	21+1	1	85b87e35a6f5	e3c5063866ae	ported-name
 gsd-core/references/execute-mvp-tdd.md	kept	22+17	422215fed030
 gsd-core/references/execute-mvp-tdd.md	own	39+1	1	a6788eef33b6	f1b901847390	markdown
-gsd-core/references/execute-mvp-tdd.md	kept	40+2	7653983795d4
-gsd-core/references/execute-mvp-tdd.md	own	42+1	1	bc3f684a6f99	28b206819325	resync
-gsd-core/references/execute-mvp-tdd.md	kept	43+8	d682677ee064
+gsd-core/references/execute-mvp-tdd.md	kept	40+11	481a3552463e
 gsd-core/references/execute-mvp-tdd.md	own	51+1	1	a6788eef33b6	f1b901847390	markdown
 gsd-core/references/execute-mvp-tdd.md	kept	52+2	ca89e48fdb0f
 gsd-core/references/execute-mvp-tdd.md	own	54+1	23	fe87717d6288	b9b95876f898	typed-edit
 gsd-core/references/execute-mvp-tdd.md	kept	55+7	b6a7b99adb72
 gsd-core/references/execute-mvp-tdd.md	own	62+0	2	e3b0c44298fc	e994318fb45a	prose
 gsd-core/references/execute-mvp-tdd.md	kept	62+1	226b6da6e901
-gsd-core/references/execute-mvp-tdd.md	own	63+3	3	dc91e84156b7	68d513ceef4f	resync
+gsd-core/references/execute-mvp-tdd.md	own	63+3	3	dc91e84156b7	2f01946f6944	relic
 gsd-core/references/execute-mvp-tdd.md	kept	66+12	0f6cad9714c0
 gsd-core/references/execute-phase-between-wave-reset.md	kept	1+1	1786c8875819
 gsd-core/references/execute-phase-between-wave-reset.md	own	2+1	1	272b44544b25	6a8d5bd9a6d4	ported-name
@@ -1860,36 +1860,36 @@ gsd-core/references/tdd.md	kept	1+52	09cb6f057093
 gsd-core/references/tdd.md	own	53+2	2	6029212e10a3	4d947eba7e35	ported-name
 gsd-core/references/tdd.md	kept	55+25	27065db4ce13
 gsd-core/references/tdd.md	own	80+5	3	73d7c20699e3	5f8cf0afd0bd	prose
-gsd-core/references/tdd.md	kept	85+14	30f75cfe98be
-gsd-core/references/tdd.md	own	99+1	0	a97c52c0db81	e3b0c44298fc	resync
-gsd-core/references/tdd.md	kept	100+5	68e8294ccfda
-gsd-core/references/tdd.md	own	105+2	2	05fb45b14d64	8096a0b7fb6d	ported-name
+gsd-core/references/tdd.md	kept	85+13	d7acd33dba75
+gsd-core/references/tdd.md	own	98+4	4	1bcfebee9ff4	36965f4f9c67	ported-name
+gsd-core/references/tdd.md	kept	102+3	928ec9d1a842
+gsd-core/references/tdd.md	own	105+2	2	05fb45b14d64	aec2a2bf3c76	ported-name
 gsd-core/references/tdd.md	kept	107+1	39644e97f06b
 gsd-core/references/tdd.md	own	108+1	1	3e7440e3971d	288fd943a598	thread
 gsd-core/references/tdd.md	kept	109+5	304ac43a0662
-gsd-core/references/tdd.md	own	114+1	1	3fe77f514073	9e381fa57f3d	resync
+gsd-core/references/tdd.md	own	114+1	1	3fe77f514073	63e1102796f7	thread
 gsd-core/references/tdd.md	kept	115+4	ba03cc4d6e38
 gsd-core/references/tdd.md	own	119+1	1	5d382370329d	78948b4c90cf	thread
 gsd-core/references/tdd.md	kept	120+62	36b4d388f8f0
-gsd-core/references/tdd.md	own	182+1	1	7f5de350c618	cf0f6cafd106	served
+gsd-core/references/tdd.md	own	182+1	6	7f5de350c618	0126a16bd9e3	prose
 gsd-core/references/tdd.md	kept	183+2	8e2267723a3e
-gsd-core/references/tdd.md	own	185+1	1	ae5defcd818c	e3b0c44298fc	served
+gsd-core/references/tdd.md	own	185+1	0	ae5defcd818c	e3b0c44298fc	served
 gsd-core/references/tdd.md	kept	186+86	0543e9199bdf
 gsd-core/references/tdd.md	own	272+1	1	89d3b6e9f761	d97d60424c0c	thread
-gsd-core/references/tdd.md	kept	273+18	8a841f52e314
-gsd-core/references/tdd.md	own	291+1	1	4962ad36c3b8	eeba38f58e89	resync
-gsd-core/references/tdd.md	kept	292+6	ec078760efab
-gsd-core/references/tdd.md	own	298+1	1	3b0720e39d41	97df50866baf	resync
+gsd-core/references/tdd.md	kept	273+17	6c031e61632f
+gsd-core/references/tdd.md	own	290+1	1	2cff8326edcc	53f689af9e63	review
+gsd-core/references/tdd.md	kept	291+7	6fd6ace8479b
+gsd-core/references/tdd.md	own	298+1	1	3b0720e39d41	64890060927e	prose
 gsd-core/references/tdd.md	kept	299+14	8fd6cd302a90
-gsd-core/references/tdd.md	own	313+1	1	f6fc5369d80c	4ef8bf3c4455	resync
+gsd-core/references/tdd.md	own	313+1	1	f6fc5369d80c	9f1ef37f60da	served
 gsd-core/references/tdd.md	kept	314+1	366a55846121
-gsd-core/references/tdd.md	own	315+1	1	808f3d6106d4	cd8df070a7cc	resync
+gsd-core/references/tdd.md	own	315+1	1	808f3d6106d4	431023d127eb	served
 gsd-core/references/tdd.md	kept	316+1	9459b6afbaa8
-gsd-core/references/tdd.md	own	317+4	6	50248040e7f3	a5f04312f082	resync
+gsd-core/references/tdd.md	own	317+4	6	50248040e7f3	de8289b2c836	git
 gsd-core/references/tdd.md	kept	321+9	e086f8349d55
 gsd-core/references/tdd.md	own	330+0	2	e3b0c44298fc	10d4e3820cac	review
 gsd-core/references/tdd.md	kept	330+16	8805adef02de
-gsd-core/references/tdd.md	own	346+1	1	bb4268228c06	eeea9f89cc1a	resync
+gsd-core/references/tdd.md	own	346+1	1	bb4268228c06	1bc1ef6efa2f	served
 gsd-core/references/tdd.md	kept	347+22	34138d48bd65
 gsd-core/references/thinking-models-execution.md	kept	1+38	b212695d3467
 gsd-core/references/thinking-models-execution.md	own	39+1	1	cefc026c8c2b	9c3e9bcd6fed	prose

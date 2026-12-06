@@ -11,6 +11,8 @@ mod prompt_combos;
 #[path = "common/workflow_steps.rs"]
 mod workflow_steps;
 
+#[path = "ported_fixes/references.rs"]
+mod references;
 #[path = "ported_fixes/review.rs"]
 mod review;
 #[path = "ported_fixes/settings.rs"]
@@ -143,15 +145,9 @@ fn the_pr_branch_hint_takes_the_bare_branch() {
 
 /// What gsd-core v1.24.0 added to the phase run and `@gsd/core` refuses (`[no-tdd-deviations]`, ACCEPTANCE.md): the
 /// TDD deviations file, and the force-MVP-gate flag that takes a reason and writes it. A blocking TDD gate here would
-/// record a `deviation` entity. The forms v1.24.0 dropped for that flag (offering it bare to ship anyway, as an
-/// escape hatch not yet built) go too; `execute-mvp-tdd.md` still words its own, which its re-port removes.
-const TDD_DEVIATIONS: [&str; 5] = [
-    "TDD-DEVIATIONS",
-    "--force-mvp-gate \"",
-    "FORCE_MVP_GATE",
-    "--force-mvp-gate to ship anyway",
-    "not-yet-implemented escape hatch",
-];
+/// record a `deviation` entity. The flag is refused in every form: with a reason, bare to ship anyway, or as an escape
+/// hatch not yet built (the forms v1.24.0 dropped).
+const TDD_DEVIATIONS: [&str; 3] = ["TDD-DEVIATIONS", "force-mvp-gate", "FORCE_MVP_GATE"];
 
 /// The lines of `text` that write the deviations file or take the force-MVP-gate flag, as `{path}:{n}: {line}`.
 fn tdd_deviations(path: &str, text: &str) -> Vec<String> {

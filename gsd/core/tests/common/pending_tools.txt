@@ -31,7 +31,7 @@ prompt:ship	git	git push origin ${CURRENT_BRANCH} 2>&1 || echo "⚠ track_shippi
 
 # E network: the host HTTP service and a GitHub provider. 0 rows.
 
-# F toolchain: @javascript/* and @rust/* run the project's own toolchain. 17 rows.
+# F toolchain: @javascript/* and @rust/* run the project's own toolchain. 15 rows.
 gsd-core/references/checkpoints.md	npm	npm run dev &
 gsd-core/references/ios-scaffold.md	brew	brew install xcodegen
 gsd-core/references/ios-scaffold.md	xcodebuild	xcodebuild -project MyApp.xcodeproj -scheme MyApp -destination 'platform=iOS Simulator,name=iPhone 16' build
@@ -40,8 +40,6 @@ gsd-core/references/planner-antipatterns.md	vercel	vercel --yes
 gsd-core/references/planner-verify-command-grounding.md	npm	npm --prefix
 gsd-core/references/planner-verify-command-grounding.md	npm	npm --prefix <dir> run <script>
 gsd-core/references/prohibition-probe.md	eslint	eslint --format json
-gsd-core/references/tdd.md	go	go test ./...  # Go
-gsd-core/references/tdd.md	pytest	pytest    # Python
 gsd-core/references/verification-patterns.md	npx	npx prisma migrate status 2>/dev/null | grep -v "pending"
 gsd-core/references/verification-patterns.md	npx	npx prisma db execute --stdin <<< "SELECT COUNT(*) FROM $table_name"
 gsd-core/references/verify-command-path-resolvability.md	npm	npm --prefix <literal>

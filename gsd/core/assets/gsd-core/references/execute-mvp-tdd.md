@@ -16,10 +16,10 @@ If any of these is false, the gate is inactive — execution proceeds normally.
 For each task gated by TDD, the executor MUST verify (before running the implementation step):
 
 1. **A failing-test commit exists.** Search git log on the current branch for a commit matching `test({phase}-{plan})` whose subject mentions the same plan as the current task. The commit must touch a test file (`*.test.*`, `*.spec.*`, `tests/**`).
-2. **The test was actually red — INTENTIONALLY (#3770).** Read `gsd-core/references/tdd.md`, "Red-Green-Refactor Cycle", RED step 4, and follow its complete evidence contract before GREEN. That section owns format selection (TAP, including Node/Vitest; JUnit XML, including Surefire/Failsafe; swift-testing console; or Python `unittest` text), reporter reruns, report freshness, the classifier invocation, and semantic inspection. Require `RED_EVIDENCE_OK` for the actual run and verify the planned target assertion failed for the intended reason. An `INVALID_RED` verdict, unsupported format, or failed semantic assessment trips this gate; self-attestation cannot substitute for machine validation. A `RED:` prefix or `(RED)` tag in the commit message is not evidence.
-3. **No implementation commit yet.** No `feat({phase}-{plan})` commit may exist for the same plan ID before the failing-test commit.
+2. **The test was actually red — INTENTIONALLY (#3770).** Read `gsd-core/references/tdd.md`, "Red-Green-Refactor Cycle", RED step 4, and follow its complete evidence contract before GREEN. That section owns format selection (TAP, including Node/Vitest; JUnit XML, including Surefire/Failsafe; swift-testing console; or Python `unittest` text), reporter reruns, report freshness, the record's classification, and semantic inspection. Require that the record of the actual run holds no `INVALID_RED` reason and verify the planned target assertion failed for the intended reason. An `INVALID_RED` reason, unsupported format, or failed semantic assessment trips this gate; your own word that the test failed cannot substitute for the record. A `RED:` prefix or `(RED)` tag in the commit message is not evidence.
+3. **No implementation commit yet.** No `feat({phase}-{plan})` or `fix({phase}-{plan})` commit may exist for the same plan ID before the failing-test commit.
 
-If any check fails, the gate trips. A non-zero exit from `specforge check` on the red-evidence record (`69` `UNAVAILABLE`: the record could not be read, #5170) is a command failure that has NOT authorized GREEN — the gate trips. For check 2, an `INVALID_RED` classifier verdict or a failed semantic assessment trips the gate (halt reason `invalid_red`) — the executor MUST halt and block the implementation step.
+If any check fails, the gate trips. A record that could not be read (`unreadable_record`, #5170) has NOT authorized GREEN — the gate trips. For check 2, an `INVALID_RED` reason or a failed semantic assessment trips the gate (halt reason `invalid_red`) — the executor MUST halt and block the implementation step.
 
 ## What "behavior-adding task" means
 
@@ -40,7 +40,7 @@ The executor MUST:
 ```
 ### TDD GATE TRIPPED — Plan {plan_id}, Task {task_id}
 
-   Reason: {missing_red_commit | red_commit_not_failing | feat_before_test | invalid_red}
+   Reason: {missing_red_commit | red_commit_not_failing | impl_before_test | invalid_red}
 
    Behavior expected to be tested:
    - {first behavior bullet}
@@ -85,9 +85,9 @@ Under TDD mode, escalate this to **blocking**:
   The phase's status is computed, so the refusal is an open phase blocker:
   `specforge gsd raise-blocker "<N> TDD plan(s) violate the RED→GREEN gate sequence" --phase "$PHASE_ID"`.
 - The user is shown the same review table, but the verdict line reads:
-  > "Phase blocked: {N} TDD plan(s) violate the RED→GREEN gate sequence under TDD. Resolve and re-run /gsd:execute-phase, or override with `/gsd:execute-phase {phase} --force-mvp-gate` to ship anyway."
+  > "Phase blocked: {N} TDD plan(s) violate the RED→GREEN gate sequence under TDD. Resolve and re-run /gsd:execute-phase."
 
-The `--force-mvp-gate` flag is documented but not introduced by this plan — it is the escape hatch the spec mentions; if the user later builds it, the workflow already references the contract.
+No flag releases this block: `@gsd/core` records no TDD deviation acceptance (`[no-tdd-deviations]`), so the plans' RED→GREEN gate sequence is fixed and the phase re-run.
 
 ## What this gate does NOT do
 

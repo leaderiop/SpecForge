@@ -406,7 +406,7 @@ The reference is the single source; do not improvise a variant.
 ## Plan-Level TDD Gate Enforcement (type: tdd plans, #4269: stated ONCE)
 
 When the plan frontmatter has `type: tdd`, the mandatory RED/GREEN/REFACTOR gate sequence,
-its format-based RED evidence rules (#3770 INVALID_RED: `specforge check`
+its format-based RED evidence rules (#3770 INVALID_RED: the record classified by its rules
 plus semantic inspection), and the summary's TDD gate deviation are
 specified in the canonical `gsd-core/references/tdd.md` "Gate Enforcement Rules" section
 (embedded when TDD applies). The reference is the single source; do not improvise a variant.

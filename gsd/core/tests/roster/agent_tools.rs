@@ -82,7 +82,7 @@ fn every_specforge_command_an_agent_runs_is_a_tool_its_role_grants() {
     // open question's `new open_question` line, and the plan checker's gate step reads its baselines from `check`.
     // Each nyquist auditor body runs a JavaScript runner's collector twice (`collect`) and reads a test's status
     // (`query`).
-    assert_eq!(checked, 231, "commands checked");
+    assert_eq!(checked, 230, "commands checked");
     assert_eq!(
         cli_only.into_iter().collect::<Vec<_>>(),
         ["files", "git", "http", "run", "settings"],

@@ -16,8 +16,8 @@
     "sha256": "52dae2b68e9457027f1d38c30b557ec8cb9d2e716a2244a77648e23ea2a0100f"
   },
   ".cursor/agents/gsd-executor.md": {
-    "bytes": 47749,
-    "sha256": "745e840ee344fbcb2624650d960d24f66ab63c30a5b881b27d9e3f85b1a14010"
+    "bytes": 47766,
+    "sha256": "93bb83551ca6604070a68faa42bbd33b0818d1757d46bc27006c07999632bb81"
   },
   ".cursor/agents/gsd-integration-checker.md": {
     "bytes": 20677,

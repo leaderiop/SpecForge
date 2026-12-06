@@ -13,7 +13,7 @@
     "schema": 11,
     "search": 3,
     "trace": 7,
-    "validate": 50,
+    "validate": 49,
     "verdict_inputs": 5
   },
   "unprompted": {
@@ -60,7 +60,8 @@
       "trace"
     ],
     "gsd-executor": [
-      "find_implementation"
+      "find_implementation",
+      "validate"
     ],
     "gsd-integration-checker": [
       "context",
