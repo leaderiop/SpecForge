@@ -172,5 +172,9 @@ you first. `specforge extensions` and `specforge doctor` list every declared rea
 before you add an extension you do not trust (ADR 0293). The host embeds wasmtime 51.x
 directly through the component model, with no intermediate plugin layer, so
 runtime security fixes can be taken as soon as wasmtime ships them. CI runs
-`cargo audit` against every committed `Cargo.lock` with no ignore list and
-fails on vulnerabilities, unsound crates, and yanked versions.
+`cargo audit` against every committed `Cargo.lock` and fails on vulnerabilities,
+unsound crates, and yanked versions. It ignores only what `.cargo/audit.toml`
+lists: the heapless advisories RUSTSEC-2026-0574 to 0582, which reach the build
+only through faster-hex's no-alloc build (gix) and name structures it does not
+use, and chrono's unmaintained notice RUSTSEC-2026-0543, which has no fixed
+version. The file says when each entry goes.
