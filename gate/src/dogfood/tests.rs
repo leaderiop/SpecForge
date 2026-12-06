@@ -213,6 +213,43 @@ fn dogfood_refuses_without_each_report_set() {
     }
 }
 
+/// CI runs the gsd check in parts, each uploading its report as `junit-gsd-<part>`: every directory named `junit-gsd`
+/// or `junit-gsd-*` holds the gsd set and none of them a root report, while `junit-gsdx` is not the gsd set.
+#[test]
+fn dogfood_reads_the_gsd_part_artifacts_as_the_gsd_set() {
+    let parts = [
+        "junit-guests/a/junit.xml",
+        "junit-gsd-native/junit.xml",
+        "junit-gsd-cli-1/junit.xml",
+        "junit-gsd-cli-2/junit.xml",
+    ];
+    let dir = tempfile::tempdir().unwrap();
+    for file in parts {
+        write(dir.path(), file);
+    }
+    let refused = report_sets(dir.path(), &reports(dir.path())).unwrap_err();
+    assert!(
+        refused.starts_with("no root tests JUnit report under "),
+        "{refused}"
+    );
+    write(dir.path(), "junit-tests-1/junit.xml");
+    report_sets(dir.path(), &reports(dir.path())).unwrap();
+
+    let dir = tempfile::tempdir().unwrap();
+    for file in [
+        "junit-tests-1/junit.xml",
+        "junit-guests/a/junit.xml",
+        "junit-gsdx/junit.xml",
+    ] {
+        write(dir.path(), file);
+    }
+    let refused = report_sets(dir.path(), &reports(dir.path())).unwrap_err();
+    assert!(
+        refused.starts_with("no gsd JUnit report under "),
+        "{refused}"
+    );
+}
+
 #[test]
 fn a_failed_requirement_verdict_still_logs_the_x2_error() {
     let lines = ["2 of 3 proved".to_string(), "R-01 has no test".to_string()];

@@ -2,13 +2,13 @@
 //!
 //! nextest writes a JUnit report under its `gate` and `ci` profiles (`<repository root>/target/nextest/<profile>/`):
 //! the root run's (CI downloads each test partition's into its own directory there), every guest's under
-//! `junit-guests/<guest>/` and the `@gsd` workspace's under `junit-gsd/` (ADR 0393 D2, D3). The check refuses to
-//! judge when any of the three sets is missing; every `junit*.xml` found is merged into the one report `@rust/test`
-//! reads ([`crate::junit::merge`]). In a copy of the tracked tree ([`crate::checked_tree`]: no fact store, and no
-//! untracked copy of the sources, of this machine is in it), the root project is collected by `rust-cargo`,
-//! `rust-source` and `rust-test` over that report; then each requirement's computed `proof` is read from `specforge
-//! export --format graph --kinds requirement` and judged by [`crate::judge::requirement_verdict`], from the export
-//! alone.
+//! `junit-guests/<guest>/` and the `@gsd` workspace's under `junit-gsd/` (ADR 0393 D2, D3; on CI each part's under
+//! `junit-gsd-<part>/`, ADR 0396). The check refuses to judge when any of the three sets is missing; every
+//! `junit*.xml` found is merged into the one report `@rust/test` reads ([`crate::junit::merge`]). In a copy of the
+//! tracked tree ([`crate::checked_tree`]: no fact store, and no untracked copy of the sources, of this machine is in
+//! it), the root project is collected by `rust-cargo`, `rust-source` and `rust-test` over that report; then each
+//! requirement's computed `proof` is read from `specforge export --format graph --kinds requirement` and judged by
+//! [`crate::judge::requirement_verdict`], from the export alone.
 //!
 //! It also logs X2 (ADR 0388) of SpecForge and each parity fixture, [`crate::x2`] over `specforge export --format
 //! graph --kinds item,test`, and X2 is a floor (ADR 0393 D8): every project is logged first, then the check fails any
@@ -413,8 +413,25 @@ pub(crate) const REPORTERS: [&str; 3] = ["tests", "guests", "gsd"];
 /// The guests' reports, one directory per guest under the report dir; the name of their CI artifact (ADR 0393 D2).
 pub(crate) const GUESTS: &str = "junit-guests";
 
-/// The `@gsd` workspace's report directory under the report dir; the name of its CI artifact (ADR 0393 D2).
+/// The `@gsd` workspace's report directory under the report dir (ADR 0393 D2). CI runs the check in parts (ADR 0396),
+/// each uploading this directory as the artifact `junit-gsd-<part>`: `junit-gsd-native`, `junit-gsd-cli-1` and
+/// `junit-gsd-cli-2`, which download beside each other, so every directory named `junit-gsd` or `junit-gsd-*` holds
+/// gsd reports ([`is_gsd`]).
 pub(crate) const GSD: &str = "junit-gsd";
+
+/// Whether `path`, a report under `dir`, is the `@gsd` workspace's: its first directory under `dir` is [`GSD`] or one
+/// of the part artifacts named `junit-gsd-*`.
+fn is_gsd(dir: &Path, path: &Path) -> bool {
+    path.strip_prefix(dir)
+        .ok()
+        .and_then(|relative| relative.components().next())
+        .and_then(|first| first.as_os_str().to_str())
+        .is_some_and(|first| {
+            first
+                .strip_prefix(GSD)
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with('-'))
+        })
+}
 
 /// Empty a report directory before the run that writes it, so a report from an earlier run is never read as current:
 /// Ok when it is not there.
@@ -453,16 +470,17 @@ pub(crate) fn reports(dir: &Path) -> Vec<PathBuf> {
 }
 
 /// Ok when `found` (the reports under `dir`) holds a report of each set: the root tests' (any not under the guests'
-/// or the gsd directory), the guests' and the `@gsd` workspace's. A lost set would read as "all tests" (ADR 0393 D3).
+/// or a gsd directory), the guests' and the `@gsd` workspace's ([`is_gsd`]). A lost set would read as "all tests"
+/// (ADR 0393 D3).
 fn report_sets(dir: &Path, found: &[PathBuf]) -> Result<(), String> {
-    let (guests, gsd) = (dir.join(GUESTS), dir.join(GSD));
+    let guests = dir.join(GUESTS);
     let root = found
         .iter()
-        .any(|path| !path.starts_with(&guests) && !path.starts_with(&gsd));
+        .any(|path| !path.starts_with(&guests) && !is_gsd(dir, path));
     for (set, present) in [
         ("root tests", root),
         ("guests", found.iter().any(|path| path.starts_with(&guests))),
-        ("gsd", found.iter().any(|path| path.starts_with(&gsd))),
+        ("gsd", found.iter().any(|path| is_gsd(dir, path))),
     ] {
         if !present {
             return Err(format!(
