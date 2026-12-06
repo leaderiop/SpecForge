@@ -10,7 +10,6 @@
 )]
 
 pub const PENDING_RESYNC: &[&str] = &[
-    "tests/gsd-statusline.test.cjs",
     "tests/perf-317-context-monitor-fs.test.cjs",
     "tests/worktree-safety.test.cjs",
 ];

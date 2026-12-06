@@ -183,6 +183,7 @@ const SKIPPED: &[(&str, &str)] = &[
         "context meter boundary: acw at/near totalCtx does not pin used at 100% (#1194) > acw = totalCtx",
         ENV,
     ),
+    ("CLAUDE_CODE_AUTO_COMPACT_WINDOW k/M suffix (#6131) > ", ENV),
     (
         "todo-resolution: resolves in_progress task from the newest matching todos file (#305) > ",
         FS,
