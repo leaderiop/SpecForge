@@ -326,7 +326,7 @@ pub const KEYS: &[Key] = &[
     i("workflow.cross_ai_timeout", 1, None, Some(300), "Timeout in seconds for cross-AI execution commands."),
     e("workflow.discuss_mode", &["discuss", "assumptions"], Some("discuss"), "How discuss-phase gathers context: discuss asks, assumptions reads the code first."),
     e("workflow.human_verify_mode", &["mid-flight", "end-of-phase"], Some("end-of-phase"), "When human verification happens: end-of-phase or mid-flight."),
-    i("workflow.inline_plan_threshold", 0, None, Some(2), "Most tasks a phase may have before the planner writes a separate PLAN.md."),
+    i("workflow.inline_plan_threshold", 0, Some(10), Some(2), "Plans with this many tasks or fewer execute inline instead of spawning a subagent; 0 always spawns one."),
     i("workflow.max_discuss_passes", 1, None, Some(3), "Maximum number of question rounds in discuss-phase before the workflow stops asking."),
     b("workflow.mvp_mode", Some(false), "Plan every phase as an MVP slice by default."),
     b("workflow.node_repair", Some(true), "Autonomous task repair on verification failure."),

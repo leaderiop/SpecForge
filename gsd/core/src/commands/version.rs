@@ -35,7 +35,15 @@ fn triple(s: &[u8], at: usize) -> Option<usize> {
 /// The first `x.y.z` of `text`, leftmost as a regex finds it.
 pub fn first_version(text: &str) -> Option<&str> {
     let s = text.as_bytes();
-    (0..s.len()).find_map(|at| triple(s, at).map(|end| &text[at..end]))
+    let mut at = 0;
+    while at < s.len() {
+        if let Some(end) = triple(s, at) {
+            return Some(&text[at..end]);
+        }
+        // every later start in the digit run that failed here fails on the same suffix: start past it
+        at = digits(s, at).unwrap_or(at + 1);
+    }
+    None
 }
 
 /// Two decimal integers of any length, by value.
@@ -97,6 +105,17 @@ mod tests {
 
     fn check(text: &str, min: &str) -> Value {
         at_least(text, min).unwrap()
+    }
+
+    /// A long digit run with no version in it is crossed once: 200,000 digits take well under a second, where a search
+    /// that restarted at every digit took quadratic time.
+    #[test]
+    fn a_long_digit_run_is_read_in_linear_time() {
+        let text = format!("{}.1 then 1.2.3", "9".repeat(200_000));
+        let started = std::time::Instant::now();
+        assert_eq!(first_version(&text), Some("1.2.3"));
+        let took = started.elapsed();
+        assert!(took < std::time::Duration::from_secs(1), "{took:?}");
     }
 
     #[test]

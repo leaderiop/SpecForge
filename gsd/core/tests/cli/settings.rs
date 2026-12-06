@@ -341,3 +341,25 @@ fn the_stall_interval_is_at_most_a_day() {
     let set = p.run(&["settings", "set", "@gsd/core", key, "1440"]);
     assert_eq!(set.code, 0, "{}", set.all());
 }
+
+/// The inline-execution threshold is `0`-`10` tasks, as gsd-core's settings table bounds it: eleven refuses when it is
+/// set, and the help says what the number counts.
+#[test]
+fn the_inline_plan_threshold_is_at_most_ten() {
+    let p = project("empty");
+    p.settings(serde_json::json!({}));
+    let key = "workflow.inline_plan_threshold";
+    let set = p.run(&["settings", "set", "@gsd/core", key, "11"]);
+    assert_eq!(set.code, 1, "{}", set.all());
+    assert!(set.all().contains("E086"), "{}", set.all());
+    let set = p.run(&["settings", "set", "@gsd/core", key, "10"]);
+    assert_eq!(set.code, 0, "{}", set.all());
+    let listed = p.run(&["settings", "--extension", "@gsd/core", "--format", "json"]);
+    assert!(
+        listed
+            .all()
+            .contains("execute inline instead of spawning a subagent"),
+        "{}",
+        listed.all()
+    );
+}
