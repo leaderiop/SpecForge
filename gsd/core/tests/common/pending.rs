@@ -9,7 +9,7 @@
     reason = "each test crate that includes this module uses some of it"
 )]
 
-pub const PENDING_RESYNC: &[&str] = &["tests/worktree-safety.test.cjs"];
+pub const PENDING_RESYNC: &[&str] = &[];
 
 pub fn is_pending(path: &str) -> bool {
     PENDING_RESYNC.contains(&path)

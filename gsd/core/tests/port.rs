@@ -70,7 +70,6 @@ fn the_port_lock_maps_every_asset() {
 
 /// No span waits for its re-port. Ignored only between a snapshot move and its last re-port, never on main.
 #[test]
-#[ignore = "spans wait in port.lock for the re-port of gsd-core v1.24.0"]
 fn no_span_waits_for_resync() {
     let waiting: Vec<String> = port_map::lock_rows()
         .into_iter()

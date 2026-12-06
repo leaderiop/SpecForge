@@ -78,7 +78,6 @@ fn every_pending_path_is_vendored() {
 /// The re-port of the tracked release is done when nothing waits. Ignored only between a snapshot move and its last
 /// re-port, never on main.
 #[test]
-#[ignore = "suites wait in PENDING_RESYNC for the re-port of gsd-core v1.24.0"]
 fn pending_resync_is_empty() {
     assert_eq!(pending::PENDING_RESYNC, &[] as &[&str]);
 }
