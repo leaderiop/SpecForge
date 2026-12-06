@@ -59,11 +59,11 @@ Convention discovery: existing tests → framework defaults → fallback.
 | Framework | File Pattern | Runner | Assert Style |
 |-----------|-------------|--------|--------------|
 | pytest | `test_{name}.py` | `specforge run -- pytest {file} -v` | `assert result == expected` |
-| jest | `{name}.test.ts` | `specforge collect --runner javascript-jest --yes` | `expect(result).toBe(expected)` |
-| vitest | `{name}.test.ts` | `specforge collect --runner javascript-vitest --yes` | `expect(result).toBe(expected)` |
+| jest | `{name}.test.ts` | `specforge collect --runner javascript-jest --filter "{test name}" --yes` | `expect(result).toBe(expected)` |
+| vitest | `{name}.test.ts` | `specforge collect --runner javascript-vitest --filter "{test name}" --yes` | `expect(result).toBe(expected)` |
 | go test | `{name}_test.go` | `specforge run -- go test -v -run {Name}` | `if got != want { t.Errorf(...) }` |
 
-A collector's run is the `@javascript/*` pack's: each test it ran is a `test` fact, its `status` read with `specforge query "$TEST_ID" --depth 0 --pick '.nodes[0].fields.status'`. A runner `specforge run` starts exits 127 when it is not installed.
+A collector's run is the `@javascript/*` pack's, narrowed by `--filter` to the gap's own tests (the runner's `-t` pattern on test names: a collector run cannot name one file, so give the names of the tests in the gap's file): each test it ran is a `test` fact, its `status` read with `specforge query "$TEST_ID" --depth 0 --pick '.nodes[0].fields.status'`. A runner `specforge run` starts exits 127 when it is not installed.
 
 Per gap: write test file. One focused test per requirement behavior. Arrange/Act/Assert. Behavioral test names (`test_user_can_reset_password`), not structural (`test_reset_function`).
 </step>

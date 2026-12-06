@@ -420,7 +420,7 @@ Anti-pattern scanning (Step 7) checks for code smells. Behavioral spot-checks go
 # API endpoint returns non-empty data
 specforge http get "http://localhost:$PORT/api/$ENDPOINT" --max-bytes 2000 --pick .body 2>/dev/null   # read the answer: it passes when it is non-empty data (an array, an object or a string with content)
 
-# CLI command produces expected output: its stdout or stderr names $EXPECTED_SUBCOMMAND (exit 127: node is not installed)
+# CLI command produces expected output: its stdout or stderr names $EXPECTED_SUBCOMMAND (its `.exit` reads 127 when node is not installed)
 specforge run --deadline 10 --format json -- node "$CLI_PATH" --help
 
 # Build produces output files

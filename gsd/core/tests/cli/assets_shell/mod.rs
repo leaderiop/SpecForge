@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 use crate::harness::Project;
 
 mod answers;
+mod audits;
 mod batch;
 mod commits;
 mod counts;

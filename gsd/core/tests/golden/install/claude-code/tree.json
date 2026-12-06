@@ -24,8 +24,8 @@
     "sha256": "3190a0156be11aa60a4e6627f33f96004439f1a9b8a4039c51a158cf6b8b9f53"
   },
   ".claude/agents/gsd-nyquist-auditor.md": {
-    "bytes": 10724,
-    "sha256": "0f7781d8214ee43124f883d7732b103e4917db7d1c028e87586fb2d8cdd0ce1e"
+    "bytes": 10947,
+    "sha256": "395146feedb697da39a1bcdf8c165be88f3ca1642e42a86520199e73be4904a5"
   },
   ".claude/agents/gsd-pattern-mapper.md": {
     "bytes": 15490,
@@ -56,8 +56,8 @@
     "sha256": "ef37c011bf39d17024f297aa4e7a12a1f78d5a46129a7a28be15f69d12e2f43b"
   },
   ".claude/agents/gsd-verifier.md": {
-    "bytes": 59181,
-    "sha256": "f09f9f5604681f9b26a106ae394056541ccc9a557635813b0bf68c787a489159"
+    "bytes": 59198,
+    "sha256": "d678fc341eadf8032184057976916b5375f33f17ac63a7c303605eb875380a65"
   },
   ".claude/settings.json": {
     "bytes": 3736,

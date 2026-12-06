@@ -24,8 +24,8 @@
     "sha256": "4e93ff986bb43b0c83bf13860908dab95abad3f0528c32e5d77d61b00fd13402"
   },
   ".codex/agents/gsd-nyquist-auditor.toml": {
-    "bytes": 10288,
-    "sha256": "6bacf7621ab2897d5e682249e7b28d2933d81e9c65f922e320fc4ebb577157e1"
+    "bytes": 10511,
+    "sha256": "89f439f28c97f095ffc90633f3cc34feaf6b46da4e81e074d79cec7bfe9428f1"
   },
   ".codex/agents/gsd-pattern-mapper.toml": {
     "bytes": 15073,
@@ -56,8 +56,8 @@
     "sha256": "dd2f505a7c447bcd8a7c5095ecb7dfd3522992882f1af2accbdca729c1cb341f"
   },
   ".codex/agents/gsd-verifier.toml": {
-    "bytes": 58602,
-    "sha256": "5c82a94419344f54ab3517c014b303daced6aa526a2d22e64b4d1be8ad752000"
+    "bytes": 58619,
+    "sha256": "9e8f3f04dc94f31a310a6ddaf67cc72eedba68dc6f12f4806963e3586e0d28d5"
   },
   ".codex/config.toml": {
     "bytes": 124,

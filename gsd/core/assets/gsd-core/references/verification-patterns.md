@@ -236,8 +236,9 @@ model Order {
 ```bash
 # Migrations exist and are applied
 specforge files list prisma/migrations --depth 1 --no-ignore --pick .count 2>/dev/null  # Should be > 0
-# what prisma prints of each migration: one it names as not yet applied is a gap (exit 127: npx is not installed)
-specforge run --deadline 120s --pick .stdout -- npx prisma migrate status
+# one JSON answer: read its `.exit` and `.stdout`. Only `.exit` 0 passes: 127 = npx is not installed, 124 = the
+# 120 s deadline cut it off, any other = a migration is not yet applied or prisma failed (`.stdout` names which)
+MIG=$(specforge run --deadline 120s --format json -- npx prisma migrate status)
 
 # Client is generated
 [ -d "node_modules/.prisma/client" ]

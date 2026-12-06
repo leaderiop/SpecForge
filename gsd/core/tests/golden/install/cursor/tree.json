@@ -24,8 +24,8 @@
     "sha256": "6289be319715f0494cb6cb40c86d8c48d671f3e298f0fa0cd8de7c90bf71cae1"
   },
   ".cursor/agents/gsd-nyquist-auditor.md": {
-    "bytes": 10234,
-    "sha256": "21c9c80c95626c02bdc05d9f7ef717b190a46eacfed287dbe6d0ff90287647b7"
+    "bytes": 10457,
+    "sha256": "005e1a5952e00119fa8eef6d24af9dd1a2f27546d985caf23e580d5fa7bf5d5d"
   },
   ".cursor/agents/gsd-pattern-mapper.md": {
     "bytes": 15019,
@@ -56,8 +56,8 @@
     "sha256": "a59324e6c960ea00582bbfe90020384e8a00c1d75f1fac7b81c6fd76729a577c"
   },
   ".cursor/agents/gsd-verifier.md": {
-    "bytes": 58548,
-    "sha256": "cd96bf7787a3272ec4386f690179891d4ab37b5a9b47cad161e487078f4ac3a1"
+    "bytes": 58565,
+    "sha256": "4efbe2cf16c76eb9f13f0da117727ab9b9dd7788a11cff3437ef798f9380d3a6"
   },
   ".cursor/hooks.json": {
     "bytes": 2050,

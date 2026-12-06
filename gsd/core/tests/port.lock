@@ -331,7 +331,7 @@ agents/gsd-nyquist-auditor.compact.md	own	20+3	3	bb4a30595992	2e3038f795c0	agent
 agents/gsd-nyquist-auditor.compact.md	kept	23+21	ef7e298bb090
 agents/gsd-nyquist-auditor.compact.md	own	44+0	1	e3b0c44298fc	6aa51f05a66e	agent
 agents/gsd-nyquist-auditor.compact.md	kept	44+28	114f5e2975ca
-agents/gsd-nyquist-auditor.compact.md	own	72+4	6	38a0317c68af	df333722d7db	prose
+agents/gsd-nyquist-auditor.compact.md	own	72+4	6	38a0317c68af	c21f4828171b	prose
 agents/gsd-nyquist-auditor.compact.md	kept	76+106	a099f5a39d8b
 agents/gsd-nyquist-auditor.md	kept	14+6	48c49f801301
 agents/gsd-nyquist-auditor.md	own	20+3	3	bb4a30595992	2e3038f795c0	agent
@@ -340,7 +340,7 @@ agents/gsd-nyquist-auditor.md	own	44+1	1	6466e6279d60	1679e2fbdf7f	agent
 agents/gsd-nyquist-auditor.md	kept	45+4	b012dde3dee7
 agents/gsd-nyquist-auditor.md	own	49+1	1	5cac75822e0c	9383fec28d78	agent
 agents/gsd-nyquist-auditor.md	kept	50+36	9710fb1f30cc
-agents/gsd-nyquist-auditor.md	own	86+4	6	38a0317c68af	df333722d7db	prose
+agents/gsd-nyquist-auditor.md	own	86+4	6	38a0317c68af	c21f4828171b	prose
 agents/gsd-nyquist-auditor.md	kept	90+112	3757607153b6
 agents/gsd-pattern-mapper.compact.md	kept	13+2	b7ba42e17cc2
 agents/gsd-pattern-mapper.compact.md	own	15+1	1	7508cdef9de4	f829b30af2c4	agent
@@ -966,7 +966,7 @@ agents/gsd-verifier.md	own	423+1	1	6bbff7613e32	f96b98215065	agent
 agents/gsd-verifier.md	kept	424+9	c4f63e9c291c
 agents/gsd-verifier.md	own	433+1	1	9ca220215448	45e36b06cc9a	agent
 agents/gsd-verifier.md	kept	434+7	4d734c231a52
-agents/gsd-verifier.md	own	441+4	4	2f022023989a	c0f71c933248	served
+agents/gsd-verifier.md	own	441+4	4	2f022023989a	5866e7573895	served
 agents/gsd-verifier.md	kept	445+2	2a49502c4bf4
 agents/gsd-verifier.md	own	447+10	10	2459e7197d71	d8bfc519028e	served
 agents/gsd-verifier.md	kept	457+32	e6f5d45a8603
@@ -2041,7 +2041,7 @@ gsd-core/references/verification-patterns.md	own	204+2	2	561f3c26082f	343d8b0435
 gsd-core/references/verification-patterns.md	kept	206+2	130bb9213c8c
 gsd-core/references/verification-patterns.md	own	208+4	4	d033467e8361	5a1b861f9496	served
 gsd-core/references/verification-patterns.md	kept	212+25	1662f5509617
-gsd-core/references/verification-patterns.md	own	237+2	3	5b1fbd9e2e10	1404fa88cdd0	served
+gsd-core/references/verification-patterns.md	own	237+2	4	5b1fbd9e2e10	6c2d5a2cd2b6	served
 gsd-core/references/verification-patterns.md	kept	239+7	a8ee1e97b9d6
 gsd-core/references/verification-patterns.md	own	246+2	2	4dfab3d769a0	d19f03c8d9c7	served
 gsd-core/references/verification-patterns.md	kept	248+11	789b3c379906
@@ -2479,19 +2479,23 @@ gsd-core/workflows/audit-milestone.md	own	383+5	5	bbb029605a62	5d6871072e45	pros
 gsd-core/workflows/audit-milestone.md	kept	388+1	ae56822c6b01
 gsd-core/workflows/audit-milestone.md	own	389+5	5	3cd01375c104	7aca0987a67e	prose
 gsd-core/workflows/audit-milestone.md	kept	394+3	f4b843e04eba
-gsd-core/workflows/audit-uat.md	kept	1+12	7bdd6d21255e
-gsd-core/workflows/audit-uat.md	own	13+2	6	f00801985261	917c160ab475	ported-name
-gsd-core/workflows/audit-uat.md	kept	15+4	c53d3482a19c
-gsd-core/workflows/audit-uat.md	own	19+1	1	d4650014c539	1ede5cad71be	prose
+gsd-core/workflows/audit-uat.md	kept	1+9	c01c7ab7f131
+gsd-core/workflows/audit-uat.md	own	10+1	1	3459030e611b	042c3e2a8e26	review
+gsd-core/workflows/audit-uat.md	kept	11+2	5f046190424d
+gsd-core/workflows/audit-uat.md	own	13+7	19	4d01583514c2	1cf2290f223b	ported-name
 gsd-core/workflows/audit-uat.md	kept	20+3	75caeb03590a
-gsd-core/workflows/audit-uat.md	own	23+2	2	1953c465f84f	40cfffb54f62	prose
-gsd-core/workflows/audit-uat.md	kept	25+4	d06afe8ced23
-gsd-core/workflows/audit-uat.md	own	29+1	1	a91170a13f09	ffce95ffb5f6	prose
-gsd-core/workflows/audit-uat.md	kept	30+4	3941237faa32
-gsd-core/workflows/audit-uat.md	own	34+1	1	22b585c13c0c	5a5918480a2a	served
-gsd-core/workflows/audit-uat.md	kept	35+28	d2a812f67416
-gsd-core/workflows/audit-uat.md	own	63+0	1	e3b0c44298fc	e3b0c44298fc	markdown
-gsd-core/workflows/audit-uat.md	kept	63+54	027531de093b
+gsd-core/workflows/audit-uat.md	own	23+3	2	4219b099d77c	2c414a203312	review
+gsd-core/workflows/audit-uat.md	kept	26+3	c54be0d43374
+gsd-core/workflows/audit-uat.md	own	29+1	1	a91170a13f09	a0b71edf7a63	review
+gsd-core/workflows/audit-uat.md	kept	30+3	229382e308b5
+gsd-core/workflows/audit-uat.md	own	33+2	2	924b788dd95f	53affeee275b	served
+gsd-core/workflows/audit-uat.md	kept	35+3	ea8180ae44cf
+gsd-core/workflows/audit-uat.md	own	38+2	0	81260280a35f	e3b0c44298fc	served
+gsd-core/workflows/audit-uat.md	kept	40+23	e2e01a277cf4
+gsd-core/workflows/audit-uat.md	own	63+12	0	9d7ded3a2771	e3b0c44298fc	served
+gsd-core/workflows/audit-uat.md	kept	75+6	b9a5e7f44655
+gsd-core/workflows/audit-uat.md	own	81+1	1	9bf0e8d8ded5	54095109004f	review
+gsd-core/workflows/audit-uat.md	kept	82+35	52bfa8e2bf24
 gsd-core/workflows/audit-uat.md	own	117+0	2	e3b0c44298fc	8be4a31dc2e6	review
 gsd-core/workflows/audit-uat.md	kept	117+23	ded1dc35e0f3
 gsd-core/workflows/autonomous.md	kept	1+4	fcf6ea8860ae
