@@ -61,7 +61,7 @@
     "Resolve active step hooks from `VERIFY_POST_HOOKS_JSON` where `kind == \"step\"` and `ref.skill == \"secure-phase\"`.",
     ""
   ],
-  "bytes": 20612,
+  "bytes": 20807,
   "end": [
     "",
     "This prompt judges two rules. The auditor returns its findings and records nothing; after the audit is recorded, you record each verdict:",
@@ -195,7 +195,7 @@
       "upstream": "gsd-core",
       "version": "v1.24.0"
     },
-    "digest": "sha256:0e2697ce44c4e3eb7096227b4fc52406f8134bdc576a615cf80000b4c5931a2a",
+    "digest": "sha256:397fa18a685d050e9939beee6121a18699b56d7fe3a871656f22909b16c20a29",
     "judged": [
       {
         "outcomes": [
@@ -249,5 +249,5 @@
     ],
     "subject": "v1.0/01"
   },
-  "sha256": "0e2697ce44c4e3eb7096227b4fc52406f8134bdc576a615cf80000b4c5931a2a"
+  "sha256": "397fa18a685d050e9939beee6121a18699b56d7fe3a871656f22909b16c20a29"
 }

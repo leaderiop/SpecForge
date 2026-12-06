@@ -182,7 +182,7 @@ specforge git commit --add spec -m "docs(phase-${PHASE}): add/update security th
 GSD > PHASE {N} THREAT-SECURE
 threats_open: 0 — no blocking threats remain (threats_open: 0).
 ▶ /gsd:validate-phase {N}    validate test coverage
-▶ /gsd:verify-work {N}       run UAT
+▶ /gsd:verify-work {N}       run UAT; once UAT and verification pass the phase reads complete (its status is computed; the roadmap and the state follow); if its verification is stale, re-run /gsd:execute-phase {N} then verify again
 ```
 
 Display `/clear` reminder.

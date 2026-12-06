@@ -3,9 +3,7 @@
 ../security/assets/agents/gsd-security-auditor.compact.md	own	14+1	1	b6a3b6755d98	b7d5b4075a5f	agent
 ../security/assets/agents/gsd-security-auditor.compact.md	kept	15+3	c1a7baceb06f
 ../security/assets/agents/gsd-security-auditor.compact.md	own	18+1	1	36e021bb0aa4	6ea5ff6953e3	agent
-../security/assets/agents/gsd-security-auditor.compact.md	kept	19+26	17e999e377aa
-../security/assets/agents/gsd-security-auditor.compact.md	own	45+4	3	10c95ed5d63a	1aaead770cc7	resync
-../security/assets/agents/gsd-security-auditor.compact.md	kept	49+26	48e7db83ebe4
+../security/assets/agents/gsd-security-auditor.compact.md	kept	19+56	719f5d2cb2cc
 ../security/assets/agents/gsd-security-auditor.compact.md	own	75+1	1	b6d3604eeff8	ca42601b7293	served
 ../security/assets/agents/gsd-security-auditor.compact.md	kept	76+4	436439f62776
 ../security/assets/agents/gsd-security-auditor.compact.md	own	80+1	1	68dd4ba0140e	9880b1a180f8	agent
@@ -18,11 +16,7 @@
 ../security/assets/agents/gsd-security-auditor.md	own	16+1	1	fd7c8aaad28f	df736b478340	agent
 ../security/assets/agents/gsd-security-auditor.md	kept	17+3	117f1054a953
 ../security/assets/agents/gsd-security-auditor.md	own	20+1	1	8bc5eb52a2c4	5b1ef1783804	agent
-../security/assets/agents/gsd-security-auditor.md	kept	21+30	f9cdc60cacee
-../security/assets/agents/gsd-security-auditor.md	own	51+2	1	e4e6c3263059	feb53eb1a6f2	resync
-../security/assets/agents/gsd-security-auditor.md	kept	53+2	38274b0c44c2
-../security/assets/agents/gsd-security-auditor.md	own	55+0	7	e3b0c44298fc	bead0661c397	resync
-../security/assets/agents/gsd-security-auditor.md	kept	55+27	7551e85c95b5
+../security/assets/agents/gsd-security-auditor.md	kept	21+61	e3822c644b10
 ../security/assets/agents/gsd-security-auditor.md	own	82+1	1	0eaaf652ea7c	1b4313241065	agent
 ../security/assets/agents/gsd-security-auditor.md	kept	83+4	5c39c988bddd
 ../security/assets/agents/gsd-security-auditor.md	own	87+1	1	f158ac4462f2	6e295419834d	agent
@@ -51,7 +45,7 @@
 ../security/assets/gsd-core/workflows/secure-phase.md	kept	1+1	67c8626203ca
 ../security/assets/gsd-core/workflows/secure-phase.md	own	2+1	1	e5f66e8dc663	89fe739831e0	prose
 ../security/assets/gsd-core/workflows/secure-phase.md	kept	3+16	123c8c8b60ee
-../security/assets/gsd-core/workflows/secure-phase.md	own	19+11	7	0d73b1f5a4cc	c495fb7bf1ab	resync
+../security/assets/gsd-core/workflows/secure-phase.md	own	19+11	7	0d73b1f5a4cc	c495fb7bf1ab	ported-name
 ../security/assets/gsd-core/workflows/secure-phase.md	kept	30+4	b28fac2a3468
 ../security/assets/gsd-core/workflows/secure-phase.md	own	34+2	5	489d0a2af442	ca650637d055	prose
 ../security/assets/gsd-core/workflows/secure-phase.md	kept	36+1	ad332335cfaa
@@ -91,7 +85,7 @@
 ../security/assets/gsd-core/workflows/secure-phase.md	kept	166+7	9556ec3ecbfc
 ../security/assets/gsd-core/workflows/secure-phase.md	own	173+2	2	1205d94fbfd6	be9d0b90e499	ported-name
 ../security/assets/gsd-core/workflows/secure-phase.md	kept	175+9	8f59f3883815
-../security/assets/gsd-core/workflows/secure-phase.md	own	184+1	1	e0c435cbbbd3	5cb2494e4003	resync
+../security/assets/gsd-core/workflows/secure-phase.md	own	184+1	1	e0c435cbbbd3	cc8b29446ef7	prose
 ../security/assets/gsd-core/workflows/secure-phase.md	kept	185+9	9f978680407f
 ../security/assets/gsd-core/workflows/secure-phase.md	own	194+2	2	922ae2f2c0b6	3b6702a90166	prose
 ../security/assets/gsd-core/workflows/secure-phase.md	kept	196+6	84bfdf52f4a2
