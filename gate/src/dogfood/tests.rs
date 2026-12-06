@@ -252,6 +252,25 @@ fn dogfood_reads_the_gsd_part_artifacts_as_the_gsd_set() {
     );
 }
 
+/// Once any gsd part's report is there, each part CI uploads must be, or a lost part would read as the whole gsd set
+/// (ADR 0393 D3): the error names the missing part. The local `junit-gsd` alone is the whole set.
+#[test]
+fn dogfood_refuses_a_gsd_part_set_missing_a_part() {
+    for missing in GSD_PARTS {
+        let dir = tempfile::tempdir().unwrap();
+        write(dir.path(), "junit-tests-1/junit.xml");
+        write(dir.path(), "junit-guests/a/junit.xml");
+        for part in GSD_PARTS.iter().filter(|part| **part != missing) {
+            write(dir.path(), &format!("{part}/junit.xml"));
+        }
+        let refused = report_sets(dir.path(), &reports(dir.path())).unwrap_err();
+        assert!(
+            refused.starts_with(&format!("no gsd part {missing} JUnit report under ")),
+            "{refused}"
+        );
+    }
+}
+
 #[test]
 fn a_failed_requirement_verdict_still_logs_the_x2_error() {
     let lines = ["2 of 3 proved".to_string(), "R-01 has no test".to_string()];

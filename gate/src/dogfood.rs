@@ -419,6 +419,10 @@ pub(crate) const GUESTS: &str = "junit-guests";
 /// gsd reports ([`is_gsd`]).
 pub(crate) const GSD: &str = "junit-gsd";
 
+/// The artifacts of the gsd shard's parts on CI, one per part; `ci_workflow`'s `the_gsd_shard_runs_in_three_parts`
+/// holds the workflow's uploads to them.
+pub(crate) const GSD_PARTS: [&str; 3] = ["junit-gsd-native", "junit-gsd-cli-1", "junit-gsd-cli-2"];
+
 /// Whether `path`, a report under `dir`, is the `@gsd` workspace's: its first directory under `dir` is [`GSD`] or one
 /// of the part artifacts named `junit-gsd-*`.
 fn is_gsd(dir: &Path, path: &Path) -> bool {
@@ -470,8 +474,8 @@ pub(crate) fn reports(dir: &Path) -> Vec<PathBuf> {
 }
 
 /// Ok when `found` (the reports under `dir`) holds a report of each set: the root tests' (any not under the guests'
-/// or a gsd directory), the guests' and the `@gsd` workspace's ([`is_gsd`]). A lost set would read as "all tests"
-/// (ADR 0393 D3).
+/// or a gsd directory), the guests' and the `@gsd` workspace's ([`is_gsd`]), and once any part artifact of the gsd
+/// shard is there, a report of each of [`GSD_PARTS`]. A lost set or part would read as "all tests" (ADR 0393 D3).
 fn report_sets(dir: &Path, found: &[PathBuf]) -> Result<(), String> {
     let guests = dir.join(GUESTS);
     let root = found
@@ -487,6 +491,20 @@ fn report_sets(dir: &Path, found: &[PathBuf]) -> Result<(), String> {
                 "no {set} JUnit report under {}: run cargo gate full --only tests,guests,gsd,dogfood",
                 dir.display()
             ));
+        }
+    }
+    let whole = dir.join(GSD);
+    if found
+        .iter()
+        .any(|path| is_gsd(dir, path) && !path.starts_with(&whole))
+    {
+        for part in GSD_PARTS {
+            if !found.iter().any(|path| path.starts_with(dir.join(part))) {
+                return Err(format!(
+                    "no gsd part {part} JUnit report under {}: CI uploads one per part of the gsd shard (ADR 0396)",
+                    dir.display()
+                ));
+            }
         }
     }
     Ok(())

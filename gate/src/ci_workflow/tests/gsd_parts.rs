@@ -38,12 +38,14 @@ fn the_gsd_shard_runs_in_three_parts() {
             ]
             .map(|value| value.map(str::to_string))
         };
+    // The artifacts dogfood requires, each part's once any is there.
+    let [native, cli_1, cli_2] = crate::dogfood::GSD_PARTS;
     assert_eq!(
         parts,
         [
-            part("native", None, "gsd-native", false, "junit-gsd-native"),
-            part("cli", Some("1/2"), "gsd-cli", false, "junit-gsd-cli-1"),
-            part("cli", Some("2/2"), "gsd-cli", true, "junit-gsd-cli-2"),
+            part("native", None, "gsd-native", false, native),
+            part("cli", Some("1/2"), "gsd-cli", false, cli_1),
+            part("cli", Some("2/2"), "gsd-cli", true, cli_2),
         ]
     );
     for (name, value) in [
