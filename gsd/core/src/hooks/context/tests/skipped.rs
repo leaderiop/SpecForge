@@ -4,6 +4,7 @@
 pub(super) const SKIP_FS: &str = "fs: a bridge, sentinel or watermark file's permissions, symlinks and sizes; the state is the kernel's";
 pub(super) const SKIP_EVENT: &str = "runtime: the event name and envelope a host wants are the host adapter's; this hook is post_tool only";
 pub(super) const SKIP_U53: &str = "diverges: [stopped-at] the stopped-at record is not written by a hook (U53); /gsd-pause-work records it";
+pub(super) const SKIP_SUBAGENT: &str = "runtime: the host adapter marks a subagent's input (`agent_id` a non-empty string) and the kernel tells its hook no session and drops its session patch (D-22); tests/cli/hooks_context.rs runs these inputs through the installed hooks";
 
 pub(super) const MONITOR_SKIPPED: &[(&str, &str)] = &[
     (
@@ -106,6 +107,22 @@ pub(super) const MONITOR_SKIPPED: &[(&str, &str)] = &[
     (
         "#3709 context-monitor: PreCompact resets the warn sentinel > round 8",
         SKIP_FS,
+    ),
+    (
+        "#3709 context-monitor: PreCompact resets the warn sentinel > #6360 context-monitor: subagent inputs (agent_id) are silent and touch no session file > contextMonitorPassesSessionToRecordSession",
+        SKIP_U53,
+    ),
+    (
+        "#3709 context-monitor: PreCompact resets the warn sentinel > #6360 context-monitor: subagent inputs (agent_id) are silent and touch no session file > a subagent PreCompact",
+        SKIP_SUBAGENT,
+    ),
+    (
+        "#3709 context-monitor: PreCompact resets the warn sentinel > #6360 context-monitor: subagent inputs (agent_id) are silent and touch no session file > a subagent input on ",
+        SKIP_EVENT,
+    ),
+    (
+        "#3709 context-monitor: PreCompact resets the warn sentinel > #6360 context-monitor: subagent inputs (agent_id) are silent and touch no session file > agent_id ",
+        SKIP_SUBAGENT,
     ),
     (
         "#3709 round 3: DEBOUNCE_CALLS and STALE_SECONDS at their limits > round 4",
