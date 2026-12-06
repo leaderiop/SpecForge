@@ -128,6 +128,22 @@ fn value_of<'a>(line: &'a str, key: &str) -> Option<Cow<'a, str>> {
     Some(unquote(uncommented(rest).trim()))
 }
 
+/// The value of `key` in a matrix entry (its first line, or a line at its keys' indent); `None` when it names none.
+fn entry_value<'a>(entry: &[&'a str], key: &str) -> Option<Cow<'a, str>> {
+    let at = indent(entry[0]) + 2;
+    std::iter::once(entry_line(entry[0]))
+        .chain(entry[1..].iter().filter(|line| indent(line) == at).copied())
+        .find_map(|line| value_of(line, key))
+}
+
+/// The matrix key of a `save-if` that saves on main but not for an entry whose key is `true`:
+/// `${{ github.ref == 'refs/heads/main' && !matrix.<key> }}`, so two entries can share a key one of them saves.
+fn restore_only_flag(save_if: &str) -> Option<&str> {
+    save_if
+        .strip_prefix("${{ github.ref == 'refs/heads/main' && !matrix.")?
+        .strip_suffix(" }}")
+}
+
 /// A matrix entry's first line without its indent and its `- `.
 fn entry_line(line: &str) -> &str {
     let line = line.trim_start();
@@ -285,10 +301,7 @@ impl<'a> Job<'a> {
             .iter()
             .map(|entry| {
                 let first = entry_line(entry[0]);
-                let at = indent(entry[0]) + 2;
-                std::iter::once(first)
-                    .chain(entry[1..].iter().filter(|line| indent(line) == at).copied())
-                    .find_map(|line| value_of(line, key))
+                entry_value(entry, key)
                     .map(|value| (first, value))
                     .ok_or_else(|| format!("has a matrix entry `{first}` with no {key}"))
             })
@@ -518,7 +531,8 @@ pub struct CacheKey {
 /// Every key the workflow's rust-cache steps name, and what is wrong with how a step names its key: a step that does
 /// not read its `prefix-key` from the workflow's `CACHE_PREFIX`, names a `key` (which rust-cache joins with the job's
 /// id), or names no `shared-key`. A `shared-key` of `${{ matrix.<name> }}` is one key per matrix entry; a literal one
-/// is one key for the job, whatever its matrix, since rust-cache adds the runner's OS to the key itself.
+/// is one key for the job, whatever its matrix, since rust-cache adds the runner's OS to the key itself. A `save-if`
+/// read by [`restore_only_flag`] saves the key of each entry whose flag is not `true`; the others only restore.
 pub fn cache_keys(file: &str, workflow: &str) -> (Vec<CacheKey>, Vec<String>) {
     let prefix = format!("${{{{ env.{PREFIX} }}}}");
     let mut keys = Vec::new();
@@ -541,13 +555,21 @@ pub fn cache_keys(file: &str, workflow: &str) -> (Vec<CacheKey>, Vec<String>) {
                 say("names no `shared-key`".to_string());
                 continue;
             };
-            let saves = step.with("save-if").as_deref() != Some("false");
+            let save_if = step.with("save-if");
+            let saves = save_if.as_deref() != Some("false");
+            let flag = save_if.as_deref().and_then(restore_only_flag);
             let matrix = shared
                 .strip_prefix("${{ matrix.")
                 .and_then(|rest| rest.strip_suffix(" }}"));
             match matrix {
                 None if shared.contains("${{") => {
                     say(format!("has a shared-key `{shared}` the gate cannot read"));
+                }
+                None if flag.is_some() => {
+                    say(format!(
+                        "saves the literal shared-key `{shared}` by `matrix.{}`: one key has one saver",
+                        flag.unwrap_or_default()
+                    ));
                 }
                 None => keys.push(CacheKey {
                     key: shared.to_string(),
@@ -556,11 +578,19 @@ pub fn cache_keys(file: &str, workflow: &str) -> (Vec<CacheKey>, Vec<String>) {
                 }),
                 Some(name) => match job.matrix_values(name) {
                     Err(missing) => say(missing),
-                    Ok(values) => keys.extend(values.into_iter().map(|(entry, key)| CacheKey {
-                        key: key.to_string(),
-                        at: format!("job `{}` (matrix entry `{entry}`)", job.id),
-                        saves,
-                    })),
+                    Ok(values) => {
+                        let entries = job.matrix_entries();
+                        keys.extend(values.into_iter().zip(&entries).map(
+                            |((entry, key), lines)| {
+                                let restores = flag.and_then(|flag| entry_value(lines, flag));
+                                CacheKey {
+                                    key: key.to_string(),
+                                    at: format!("job `{}` (matrix entry `{entry}`)", job.id),
+                                    saves: saves && restores.as_deref() != Some("true"),
+                                }
+                            },
+                        ));
+                    }
                 },
             }
         }

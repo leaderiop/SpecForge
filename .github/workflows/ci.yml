@@ -42,17 +42,23 @@ jobs:
             cache: lint
           # The @gsd workspace in three parts, each on a runner of its own beside lint and specs (ADR 0396): the
           # check reads the part from GATE_GSD_PART and the partition of the cli binaries from GATE_TEST_PARTITION.
-          # Each part saves its own key and uploads its own report, which dogfood reads as the gsd set. A budget is
-          # the part's cold local `cargo gate full --only gsd` scaled to CI as ADR 0395 did (1,605 s on CI for 695 s
-          # local), times 1.25, rounded up to a minute (ADR 0375 D3). Each shared-key names what it holds, the
+          # Each part uploads its own report, which dogfood reads as the gsd set. native saves its own key; the two
+          # cli halves build the same tree, so they share `gsd-cli`, which cli 1/2 saves and cli 2/2 only restores
+          # (`cache-restore-only`): one saver per key (ADR 0375 D1). Each shared-key names what it holds, the
           # workspace crates too: rust-cache never saves over a key it restored whole, so a key once saved without
           # them would never gain them.
-          # native: both clippy runs and every test binary but the cli ones; no wasm, no specforge. Cold 107 s local,
-          # 247 s on CI.
+          # The budgets are local estimates until the first CI run of the three parts, which re-reads them (ADR 0375
+          # D3 takes the slowest cold wall time seen on CI). The job's fixed overhead O (the clock, checkout of the
+          # whole history, the toolchain and its wasm32 target, the cache restore, install-action, apt-get zsh) does
+          # not shrink with the check: est. O = 180 s. The old single entry took 1,605 s on CI for 695 s local (ADR
+          # 0395), so the check alone runs (1,605 - 180) / 695 = 2.05 times slower on CI. A budget is
+          # (O + cold local x 2.05) x 1.25, rounded up to a minute.
+          # native: both clippy runs and every test binary but the cli ones; no wasm, no specforge. Cold 107 s local:
+          # (180 + 219) x 1.25 = 499 s -> 540.
           - shard: gsd
             part: native
             checks: gsd
-            budget: 360
+            budget: 540
             cache: gsd-native
             report: junit-gsd-native
             workspaces: |
@@ -60,24 +66,26 @@ jobs:
               gsd -> target/gsd
           # cli: the three wasm, specforge on the source wasm of @gsd/core and @gsd/import (ADR 0395) and one half of
           # the cli binaries by nextest's count partition. `target/gsd-source` (the suite's specforge) is a profile
-          # directory of `. -> target`, so these paths already cache it. Cold 456 s local, 1,053 s on CI.
+          # directory of `. -> target`, so these paths already cache it. Cold 456 s local:
+          # (180 + 935) x 1.25 = 1,394 s -> 1,440.
           - shard: gsd
             part: cli
             partition: 1/2
             checks: gsd
-            budget: 1320
-            cache: gsd-cli-1
+            budget: 1440
+            cache: gsd-cli
             report: junit-gsd-cli-1
             workspaces: |
               . -> target
               gsd -> target/gsd
-          # The other half. Cold 547 s local, 1,263 s on CI.
+          # The other half, on the key cli 1/2 saves. Cold 547 s local: (180 + 1,122) x 1.25 = 1,627 s -> 1,680.
           - shard: gsd
             part: cli
             partition: 2/2
             checks: gsd
-            budget: 1620
-            cache: gsd-cli-2
+            budget: 1680
+            cache: gsd-cli
+            cache-restore-only: true
             report: junit-gsd-cli-2
             workspaces: |
               . -> target
@@ -117,8 +125,9 @@ jobs:
           # The gsd shard rebuilt every crate of the workspace (the `specforge` it drives) on each run: rust-cache
           # leaves workspace crates out by default. Kept, only what a change reaches rebuilds.
           cache-workspace-crates: ${{ matrix.shard == 'gsd' }}
-          # PRs read main's cache and write none, so they never evict it.
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          # PRs read main's cache and write none, so they never evict it; an entry flagged `cache-restore-only`
+          # reads the key another entry saves.
+          save-if: ${{ github.ref == 'refs/heads/main' && !matrix.cache-restore-only }}
 
       # Prebuilt binaries: `cargo install` of these took 2–6 min on a cold cache. Versions match gate/src/run.rs.
       - name: Install nextest, cargo-audit and tree-sitter

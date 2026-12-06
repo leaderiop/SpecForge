@@ -462,7 +462,7 @@ fn only_ci_and_perf_save_a_cache() {
                 );
                 let save_if = step.with("save-if");
                 let save_if = save_if.as_deref();
-                if save_if == Some(main) {
+                if save_if == Some(main) || save_if.and_then(restore_only_flag).is_some() {
                     ci_savers += 1;
                 } else {
                     assert_eq!(
@@ -513,8 +513,9 @@ fn matrix(entries: &[(&str, Option<&str>)]) -> String {
 }
 
 /// The `ci.yml` cache keys: one prefix in the workflow's env, read by every rust-cache step; every step keyed by a
-/// `shared-key` alone; eight savers (the gsd shard's three parts each one, ADR 0396), each its own key, saved only on
-/// main; `dogfood` restores the specs shard's key and saves nothing (ADR 0375 D1).
+/// `shared-key` alone; seven savers, each its own key, saved only on main; the gsd shard's native part saves its own
+/// key and its two cli halves share one, which the first saves and the second restores (ADR 0396); `dogfood` restores
+/// the specs shard's key and saves nothing (ADR 0375 D1).
 #[test]
 fn every_cache_step_is_keyed_once_under_the_workflow_prefix() {
     let workflow = read(CI);
@@ -532,8 +533,7 @@ fn every_cache_step_is_keyed_once_under_the_workflow_prefix() {
         [
             "lint",
             "gsd-native",
-            "gsd-cli-1",
-            "gsd-cli-2",
+            "gsd-cli",
             "specs",
             "build",
             "effect-plane",
@@ -545,7 +545,13 @@ fn every_cache_step_is_keyed_once_under_the_workflow_prefix() {
         .filter(|key| !key.saves)
         .map(|key| (key.at.as_str(), key.key.as_str()))
         .collect();
-    assert_eq!(restored, [("job `dogfood`", "specs")]);
+    assert_eq!(
+        restored,
+        [
+            ("job `ci` (matrix entry `shard: gsd`)", "gsd-cli"),
+            ("job `dogfood`", "specs")
+        ]
+    );
 }
 
 /// A workflow keyed once under its prefix has no finding: a literal key over a matrix of runners is one key (rust-cache
