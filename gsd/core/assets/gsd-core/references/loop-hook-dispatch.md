@@ -30,11 +30,28 @@ when no capability has registered an active hook at this point — treat that as
 Inject `fragment.inline` verbatim into the context for the role named in `into`
 (e.g. `orchestrator`, `planner`). Do not paraphrase — the text is the product.
 
+**Where `into: code-reviewer`, `into: verifier` and `into: reviewer` are delivered (#4790, #5984).** `into` is
+validated per step, not per point, so a contribution is admitted at every point its step publishes but is
+delivered only where a landing site reads it:
+
+| `into` | Delivered at | Landing site | Not delivered at |
+|---|---|---|---|
+| `code-reviewer` | the review step's loop point, `execute:post` | `@gsd/ops`'s `code-review.md`, appended to the `gsd-code-reviewer` prompt | `execute:pre`, `execute:wave:pre`, `execute:wave:post` |
+| `verifier` | `execute:post` | `execute-phase/steps/verify-phase-goal.md` `verifier_dispatch`, appended to the `gsd-verifier` prompt after `${VERIFIER_SKILLS}` inside `<capability_verifier_rules>`; quick's and quick-batch's verifier spawns likewise | `execute:pre`, `execute:wave:pre`, `execute:wave:post` |
+| `reviewer` | `review:pre` | `review.md` `build_prompt`, appended once to the shared prompt file every external reviewer lane reads, inside `<capability_reviewer_rules>` (#3997) | (the point is wired for contributions only) |
+
+A `verifier` contribution declared at a point not listed as delivered is listed in `activeHooks` but is never
+inlined into a prompt; declare it at `execute:post`. Delivery is advisory: a failure to read the point's hooks or
+parse the envelope leaves the prompt without the fragments and never blocks verification, and a literal closing
+tag inside a fragment is escaped so it cannot end the block early. The verify step (`verify:pre` /
+`verify:post`) stays orchestrator-only.
+
 ### `step`
 
 Dispatch the referenced unit. Exactly one of `ref.skill`, `ref.agent`, or `ref.command` is set.
 
-- `ref.skill` present → dispatch via the Skill tool with skill id `gsd-<ref.skill>`.
+- `ref.skill` present → keep `activeHooks[].ref.skill` bare and dispatch it as
+  `Skill(skill="gsd-" + ref.skill)`. Never apply another prefix to it.
 - `ref.agent` present → dispatch via the Agent tool with `subagent_type` = `ref.agent`.
   Before dispatching an agent, print the canonical liveness banner so users know silence
   is expected and do not kill a healthy agent:

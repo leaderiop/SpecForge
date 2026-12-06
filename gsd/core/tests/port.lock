@@ -1213,11 +1213,11 @@ commands/gsd/workspace.md	kept	12+9	810758ce128c
 commands/gsd/workspace.md	own	21+1	1	823a8312c0f7	f66f9cdc4d92	ported-name
 commands/gsd/workspace.md	kept	22+37	d1f1ab98c64f
 gsd-core/references/agent-contracts.md	kept	1+12	547eae3bb3e7
-gsd-core/references/agent-contracts.md	own	13+2	1	ca49798a6c11	0158e42676fc	resync
-gsd-core/references/agent-contracts.md	kept	15+5	200e84c0ab1c
+gsd-core/references/agent-contracts.md	own	13+1	0	eeb8648314d7	e3b0c44298fc	served
+gsd-core/references/agent-contracts.md	kept	14+6	7996362ad973
 gsd-core/references/agent-contracts.md	own	20+2	0	3731fc4d88e7	e3b0c44298fc	served
 gsd-core/references/agent-contracts.md	kept	22+1	3e7128065a79
-gsd-core/references/agent-contracts.md	own	23+6	1	796b99ce2706	c60996f92c79	resync
+gsd-core/references/agent-contracts.md	own	23+6	1	796b99ce2706	c60996f92c79	ported-name
 gsd-core/references/agent-contracts.md	kept	29+3	26f218566cc3
 gsd-core/references/agent-contracts.md	own	32+3	0	35fcd3b62574	e3b0c44298fc	ported-name
 gsd-core/references/agent-contracts.md	kept	35+1	98c7b829e468
@@ -1319,27 +1319,27 @@ gsd-core/references/continuation-format.md	kept	1+254	ce73e57d053a
 gsd-core/references/dispatch-isolation-gate.md	kept	1+16	5de1e2b7f732
 gsd-core/references/dispatch-isolation-gate.md	own	17+1	1	f0f6116dda99	0f055073a550	ported-name
 gsd-core/references/dispatch-isolation-gate.md	kept	18+11	a2e2eecba211
-gsd-core/references/dispatch-isolation-gate.md	own	29+5	1	7bdabc314189	e561f2684995	resync
+gsd-core/references/dispatch-isolation-gate.md	own	29+5	1	7bdabc314189	e561f2684995	ported-name
 gsd-core/references/dispatch-isolation-gate.md	kept	34+1	563229bed32b
-gsd-core/references/dispatch-isolation-gate.md	own	35+3	0	d06d80b46532	e3b0c44298fc	resync
+gsd-core/references/dispatch-isolation-gate.md	own	35+3	0	d06d80b46532	e3b0c44298fc	served
 gsd-core/references/dispatch-isolation-gate.md	kept	38+12	767775e12863
-gsd-core/references/dispatch-isolation-gate.md	own	50+10	0	88e6e9e9350a	e3b0c44298fc	resync
+gsd-core/references/dispatch-isolation-gate.md	own	50+10	0	88e6e9e9350a	e3b0c44298fc	relic
 gsd-core/references/dispatch-isolation-gate.md	kept	60+6	077fcde099b1
 gsd-core/references/dispatch-isolation-gate.md	own	66+1	1	7631e3a30747	6e750630b3aa	ported-name
 gsd-core/references/dispatch-isolation-gate.md	kept	67+4	652f2bf7b8f8
-gsd-core/references/dispatch-isolation-gate.md	own	71+22	5	7f242c462478	8eaa8e630809	resync
+gsd-core/references/dispatch-isolation-gate.md	own	71+22	5	7f242c462478	8eaa8e630809	ported-name
 gsd-core/references/dispatch-isolation-gate.md	kept	93+14	2ca1e8008304
-gsd-core/references/dispatch-isolation-gate.md	own	107+3	0	65553fdcb6cd	e3b0c44298fc	resync
+gsd-core/references/dispatch-isolation-gate.md	own	107+3	0	65553fdcb6cd	e3b0c44298fc	served
 gsd-core/references/dispatch-isolation-gate.md	kept	110+4	7489810ed6dc
-gsd-core/references/dispatch-isolation-gate.md	own	114+2	2	100ba161e463	1dfcaeb42f7c	resync
+gsd-core/references/dispatch-isolation-gate.md	own	114+2	2	100ba161e463	1dfcaeb42f7c	ported-name
 gsd-core/references/dispatch-isolation-gate.md	kept	116+19	a081524cf313
 gsd-core/references/dispatch-isolation-gate.md	own	135+1	1	62a338bed8b8	e61c99e99d57	ported-name
 gsd-core/references/dispatch-isolation-gate.md	kept	136+12	462b2fc9cee5
-gsd-core/references/dispatch-isolation-gate.md	own	148+4	2	b9dc5bf59d01	4eaf4c1ee944	resync
+gsd-core/references/dispatch-isolation-gate.md	own	148+4	2	b9dc5bf59d01	4eaf4c1ee944	relic
 gsd-core/references/dispatch-isolation-gate.md	kept	152+5	d86e25702a0a
-gsd-core/references/dispatch-isolation-gate.md	own	157+1	1	0b7f5b9b3b3e	e5edeaa0e08a	resync
+gsd-core/references/dispatch-isolation-gate.md	own	157+1	1	0b7f5b9b3b3e	e5edeaa0e08a	ported-name
 gsd-core/references/dispatch-isolation-gate.md	kept	158+4	2a3a26dadb63
-gsd-core/references/dispatch-isolation-gate.md	own	162+45	10	b2628d280e25	5b2d8db7d7ae	resync
+gsd-core/references/dispatch-isolation-gate.md	own	162+45	10	b2628d280e25	5b2d8db7d7ae	ported-name
 gsd-core/references/dispatch-isolation-gate.md	kept	207+7	e1fe2de371d2
 gsd-core/references/doc-conflict-engine.md	kept	1+2	880d68d0e1cd
 gsd-core/references/doc-conflict-engine.md	own	3+1	1	9d26f7e42049	2c95fde313f9	ported-name
@@ -1447,15 +1447,17 @@ gsd-core/references/loop-hook-dispatch.md	own	3+1	1	69339ccaa1b6	19b64529f018	po
 gsd-core/references/loop-hook-dispatch.md	kept	4+18	58bdd679f9dc
 gsd-core/references/loop-hook-dispatch.md	own	22+1	1	9013b9dbe5a8	ae4b4b610ced	jq
 gsd-core/references/loop-hook-dispatch.md	kept	23+9	83f97a53eb5e
-gsd-core/references/loop-hook-dispatch.md	own	32+17	0	a209467db650	e3b0c44298fc	resync
-gsd-core/references/loop-hook-dispatch.md	kept	49+4	67f9a57af155
-gsd-core/references/loop-hook-dispatch.md	own	53+5	1	7207410c0b51	350127116d77	resync
+gsd-core/references/loop-hook-dispatch.md	own	32+3	3	f867082d37cd	22a9872e37b6	prose
+gsd-core/references/loop-hook-dispatch.md	kept	35+3	e2433a68d5aa
+gsd-core/references/loop-hook-dispatch.md	own	38+10	9	12f0f70adb40	8542a0aaabf3	prose
+gsd-core/references/loop-hook-dispatch.md	kept	48+6	d33574984987
+gsd-core/references/loop-hook-dispatch.md	own	54+4	1	f1c499dbafa0	a245335bc012	served
 gsd-core/references/loop-hook-dispatch.md	kept	58+18	8303358fac49
 gsd-core/references/loop-hook-dispatch.md	own	76+1	1	483871a411fa	29e8827df316	ported-name
 gsd-core/references/loop-hook-dispatch.md	kept	77+6	b28cdeb89889
 gsd-core/references/loop-hook-dispatch.md	own	83+1	1	423847798f14	4bf014674140	ported-name
 gsd-core/references/loop-hook-dispatch.md	kept	84+19	dc735c5ad3a9
-gsd-core/references/loop-hook-dispatch.md	own	103+2	0	f025923c3f8a	e3b0c44298fc	resync
+gsd-core/references/loop-hook-dispatch.md	own	103+2	0	f025923c3f8a	e3b0c44298fc	served
 gsd-core/references/loop-hook-dispatch.md	kept	105+13	d523e748604a
 gsd-core/references/loop-hook-dispatch.md	own	118+1	1	cf4ed03df61a	7e7a55bb1c74	ported-name
 gsd-core/references/loop-hook-dispatch.md	kept	119+9	9bc2bc30dff2
@@ -1792,10 +1794,8 @@ gsd-core/references/response-language-directive.md	kept	4+7	9b70f1438919
 gsd-core/references/reviewer-instances.md	kept	1+5	6d30132bd7e6
 gsd-core/references/reviewer-instances.md	own	6+1	1	b9ea26f62ae9	c6de1227e7bb	workflow
 gsd-core/references/reviewer-instances.md	kept	7+69	410f79b0c49e
-gsd-core/references/reviewer-instances.md	own	76+8	8	9aa36d6b4f7c	8758697635c3	resync
-gsd-core/references/reviewer-instances.md	kept	84+31	67b594654872
-gsd-core/references/reviewer-instances.md	own	115+1	1	106aaa490d03	600c1413c884	resync
-gsd-core/references/reviewer-instances.md	kept	116+25	e55e91fd337d
+gsd-core/references/reviewer-instances.md	own	76+8	8	9aa36d6b4f7c	8758697635c3	ported-name
+gsd-core/references/reviewer-instances.md	kept	84+57	7c93dffc4078
 gsd-core/references/revision-loop.md	kept	1+116	ba4ba2a47314
 gsd-core/references/revision-loop.md	own	117+25	24	f59bf8acb623	807b172970b9	typed-edit
 gsd-core/references/revision-loop.md	kept	142+5	0ae9798cc5d6
