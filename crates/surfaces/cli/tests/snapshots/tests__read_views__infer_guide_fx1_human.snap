@@ -55,7 +55,7 @@ source (@gsd/core): A source a research cites (GSD ## Sources)
 package_audit (@gsd/core): A package a research audited for legitimacy (GSD package-legitimacy table)
   fields: legitimacy, package*, registry*, research*
 plan (@gsd/core): A plan: the work of one phase in tasks, with its must-haves (GSD NN-MM-PLAN.md)
-  fields: agent_hint, autonomous, context_pack, context_refs, coupling_justified, depends_on, estimate, estimate_error, estimate_slices, files_deleted, files_modified*, files_touched, gap_closure, objective*, output, phase, purpose, quick, requirements, slug, status, strict_wave, success_criteria, type*, verification, wave, wave0
+  fields: agent_hint, autonomous, context_pack, context_refs, coupling_justified, depends_on, estimate, estimate_error, estimate_slices, executor_runtime, files_deleted, files_modified*, files_touched, gap_closure, objective*, output, phase, purpose, quick, requirements, slug, status, strict_wave, success_criteria, summarized, type*, verification, wave, wave0
 task (@gsd/core): A task of a plan (GSD <task>)
   fields: acceptance, action*, done*, files, plan*, precondition, read_first, reversibility, status, type*, verify, verify_human, verify_paths, verify_text
 checkpoint (@gsd/core): A checkpoint of a plan: a point where a human verifies, decides or acts (GSD <task type="checkpoint:*">)
@@ -71,7 +71,7 @@ prohibition (@gsd/core): Something the plan must not do (GSD must_haves.prohibit
 disposition (@gsd/core): A review finding and what the plan did about it (GSD Review Dispositions Ledger)
   fields: concern, feedback*, outcome*, plan*, reason, round*
 review (@gsd/core): A cross-AI review round of a phase's plans (GSD NN-REVIEWS.md)
-  fields: consensus, coverage, divergent, lanes, open, phase*, plans*, reviewed_at, reviewers, strengths, unchecked
+  fields: consensus, coverage, divergent, lanes, open, phase*, plans*, refused, reviewed_at, reviewers, strengths, unchecked
 review_concern (@gsd/core): A concern a review round raised about a plan (GSD NN-REVIEWS.md concerns)
   fields: actionable, drift, evidence, plan, review*, reviewers, severity*, status, text*
 revision_conflict (@gsd/core): A conflict a plan revision reported (GSD REVISION_CONFLICT lines)

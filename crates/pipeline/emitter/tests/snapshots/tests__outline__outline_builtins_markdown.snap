@@ -42,7 +42,7 @@ expression: "drawn(&manifests, opts)"
 **Validation rules**: gsd/E107, gsd/E107, gsd/E107, gsd/E105, gsd/E402, gsd/E201, gsd/E201, gsd/E307, gsd/E307, gsd/E307, gsd/E307, gsd/E307, gsd/E307, gsd/E307, gsd/E319, gsd/W311, gsd/W313, gsd/W315, gsd/W316, gsd/E501, gsd/W525, gsd/E518, gsd/E202, gsd/W203, gsd/W205 (25 total)
   Severity breakdown: 18 errors, 7 warnings
 
-**Surfaces**: 51 CLI commands, 0 MCP tools, 0 MCP resources
+**Surfaces**: 53 CLI commands, 0 MCP tools, 0 MCP resources
 
 #### project (project)
 
@@ -391,6 +391,7 @@ expression: "drawn(&manifests, opts)"
 | requirements | reference_list | no | @gsd/core | PlanRequirements | requirement |
 | wave0 | bool | no | @gsd/core | — | — |
 | agent_hint | string | no | @gsd/core | — | — |
+| executor_runtime | string | no | @gsd/core | — | — |
 | estimate | block | no | @gsd/core | — | — |
 | objective | string | yes | @gsd/core | — | — |
 | purpose | string | no | @gsd/core | — | — |
@@ -404,6 +405,7 @@ expression: "drawn(&manifests, opts)"
 | autonomous | bool | no | @gsd/core | — | — |
 | status | enum | no | @gsd/core | — | — |
 | quick | bool | no | @gsd/core | — | — |
+| summarized | bool | no | @gsd/core | — | — |
 | files_touched | string_list | no | @gsd/core | — | — |
 | estimate_slices | integer | no | @gsd/core | — | — |
 | estimate_error | block | no | @gsd/core | — | — |
@@ -507,6 +509,7 @@ expression: "drawn(&manifests, opts)"
 | reviewers | block_list | no | @gsd/core | — | — |
 | lanes | block_list | no | @gsd/core | — | — |
 | coverage | block_list | no | @gsd/core | — | — |
+| refused | block_list | no | @gsd/core | — | — |
 | consensus | string | no | @gsd/core | — | — |
 | strengths | string_list | no | @gsd/core | — | — |
 | divergent | string_list | no | @gsd/core | — | — |

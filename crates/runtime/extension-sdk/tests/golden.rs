@@ -1,5 +1,5 @@
 //! Golden: the SDK's builders must declare what the `@gsd/core` builtin
-//! declares: its handshake, one of its kinds (`methodology`) and its first
+//! declares: its handshake (its starter included), one of its kinds (`methodology`) and its first
 //! validation rule (E107). (The typed round trip of every committed blob's declaration
 //! is `crates/runtime/component/tests/declarations.rs`.) This is the pin behind "typed descriptors
 //! shared wire-exact with the host" (wayfinder map #1, ticket #2).
@@ -24,7 +24,7 @@ fn gsd_core_builder() -> ContributionsBuilder {
         "GSD in SpecForge: project, roadmap, plans, execution, verification and their checks"
             .to_string(),
     );
-    meta.keywords = vec!["tracks:gsd-core@1.19.0".to_string()];
+    meta.keywords = vec!["tracks:gsd-core@1.24.0".to_string()];
     meta.peer_dependencies = [("@code/core", true), ("@specforge/checks", false)]
         .map(|(name, optional)| PeerDependency {
             name: name.to_string(),
@@ -34,6 +34,7 @@ fn gsd_core_builder() -> ContributionsBuilder {
         .to_vec();
 
     let mut b = ContributionsBuilder::new(meta);
+    b.starter_template(include_str!("../../../../gsd/core/src/starter.spec"));
     b.kind("methodology", |k| {
         k.description("A recorded methodology (GSD METHODOLOGY.md)")
             .field("name", |f| {

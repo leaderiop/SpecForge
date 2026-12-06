@@ -854,6 +854,11 @@ fn scaffold_new_project_contract_in_init() {
 
 /// The starter file `init --name demo` writes with `extensions` enabled, once `check` passed on the project.
 fn starter_written_for(extensions: &[&str]) -> String {
+    initialised_with(extensions).1
+}
+
+/// The project `init --name demo` made with `extensions` enabled, once `check` passed on it, and its starter file.
+fn initialised_with(extensions: &[&str]) -> (TestProject, String) {
     let dir = scratch();
     let mut cmd = Cli::on(&dir).bare_command(&[]);
     cmd.args(["init", "--name", "demo"]);
@@ -866,7 +871,8 @@ fn starter_written_for(extensions: &[&str]) -> String {
         .current_dir(dir.root())
         .assert()
         .code(0);
-    fs::read_to_string(dir.root().join("spec").join("hello.spec")).unwrap()
+    let starter = fs::read_to_string(dir.root().join("spec").join("hello.spec")).unwrap();
+    (dir, starter)
 }
 
 /// The starter template the builtin `extension` declares in its handshake,
@@ -905,11 +911,37 @@ fn extensions_without_a_template_get_the_structural_starter() {
          \n\
          spec \"demo\" {\n  version \"0.1.0\"\n}\n"
     );
-    // @gsd/core comes with the peer it requires, @specforge/checks.
-    for extension in ["@specforge/checks", "@gsd/core", "@code/core"] {
+    for extension in ["@specforge/checks", "@code/core"] {
         assert_eq!(declared_starter(extension), None, "{extension}");
         assert_eq!(starter_written_for(&[extension]), structural, "{extension}");
     }
+}
+
+/// `@gsd/core` declares its own starter (ADR 0394 D10): init writes it for the project, and the project checks with
+/// no diagnostic of any severity, under the default profile and with `gsd-compat` named, once the scaffold is
+/// committed (before a first commit the kernel notes I204 whatever the project holds).
+#[specforge_test(requirement = "FEATURE-106")]
+fn gsd_core_writes_its_declared_starter() {
+    let declared = declared_starter("@gsd/core").expect("@gsd/core declares a starter");
+    assert!(
+        declared.contains("spec \"demo\" {\n  version \"0.1.0\"\n}"),
+        "{declared}"
+    );
+    let projects = declared
+        .lines()
+        .filter(|l| l.starts_with("project "))
+        .count();
+    assert_eq!(projects, 1, "{declared}");
+    let (dir, written) = initialised_with(&["@gsd/core"]);
+    assert_eq!(written, declared);
+    specforge_git::testing::Repo::init(dir.root()).commit_all("the scaffold");
+    assert_eq!(
+        Cli::on(&dir).document(&["check"]).json,
+        serde_json::json!([])
+    );
+    dir.config_edit(|config| config["settings"]["@gsd/core"]["profile"] = "gsd-compat".into());
+    let check = Cli::on(&dir).document(&["check"]).json;
+    assert_eq!(check, serde_json::json!([]), "under gsd-compat");
 }
 
 #[specforge_test(requirement = "FEATURE-106")]
@@ -1123,59 +1155,4 @@ fn one_character_name_is_rejected() {
         .assert()
         .success();
     Cli::on(&dir).command(&["check"]).assert().success();
-}
-
-use crate::support::written::{changed_since, files_written};
-
-#[specforge_test(requirement = "FEATURE-106")]
-fn init_lists_every_file_it_wrote() {
-    let dir = scratch();
-    let output = Cli::on(&dir)
-        .bare_command(&["init", "--name", "listed"])
-        .output()
-        .unwrap();
-    assert!(output.status.success(), "{output:?}");
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    let listed: Vec<&str> = stdout
-        .lines()
-        .skip(1)
-        .take_while(|line| line.starts_with("  "))
-        .map(str::trim)
-        .collect();
-    let written = changed_since(dir.root(), &Default::default());
-    assert_eq!(written[0], ".gitignore");
-    assert_eq!(listed, written, "{stdout}");
-
-    // JSON, with a local extension: its module and the lock too.
-    let dir = scratch();
-    let blob = scratch();
-    let wasm = blob.root().join("greet.wasm");
-    fs::write(&wasm, crate::support::registry::greet_wasm()).unwrap();
-    let output = Cli::on(&dir)
-        .bare_command(&[
-            "init",
-            "--name",
-            "listed",
-            "--format",
-            "json",
-            "--extensions",
-        ])
-        .arg(&wasm)
-        .current_dir(dir.root())
-        .output()
-        .unwrap();
-    assert!(output.status.success(), "{output:?}");
-    let json: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-    let written = changed_since(dir.root(), &Default::default());
-    assert_eq!(
-        written,
-        [
-            ".gitignore",
-            ".specforge/extensions/@sdk/greet/extension.wasm",
-            "spec/hello.spec",
-            "specforge.json",
-            "specforge.lock",
-        ]
-    );
-    assert_eq!(files_written(&json), written);
 }

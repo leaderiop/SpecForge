@@ -9125,7 +9125,7 @@ expression: gsd
           "type": "string"
         },
         "review": {
-          "description": "required; the round as JSON: plans, reviewers [{name, model, source}], lanes [{reviewer, summary, strengths, suggestions, risk}], coverage [{reviewer, total, missing}], consensus, strengths, divergent, unchecked [{symbol, why}], concerns [{plan, reviewers, severity, text, actionable, drift, evidence}]",
+          "description": "required; the round as JSON: plans, reviewers [{name, model, source}], lanes [{reviewer, summary, strengths, suggestions, risk}], coverage [{reviewer, total, missing}], refused [{reviewer, reason, estimated_tokens, cap, cap_source}] (the lanes refused for their prompt cap: review_lane_cap's refusal), consensus, strengths, divergent, unchecked [{symbol, why}], concerns [{plan, reviewers, severity, text, actionable, drift, evidence}]",
           "type": "string"
         },
         "round": {
@@ -10217,6 +10217,44 @@ expression: gsd
       ],
       "type": "object"
     },
+    "source": "@gsd/core"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "category": "core",
+    "description": "Whether a cross-AI review lane may run on the review prompt: the lane's cap from review.max_prompt_tokens_per_reviewer.<lane>, review.max_prompt_tokens or 65% of its context window, against the prompt's estimated tokens (a quarter of its bytes); a prompt over the cap is refused, never trimmed. Answers lane, estimated_tokens, cap, cap_source, cap_key, context_window_tokens, refused, the stub a refused lane's review file holds, and the refusal row record_review takes",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "lane": {
+          "description": "the reviewer lane's slug",
+          "enum": [
+            "claude",
+            "codex",
+            "coderabbit",
+            "opencode",
+            "qwen",
+            "cursor",
+            "antigravity",
+            "ollama",
+            "lm_studio",
+            "llama_cpp",
+            "kimi-code"
+          ],
+          "type": "string"
+        },
+        "prompt_bytes": {
+          "description": "the review prompt's size in bytes, `specforge files stat <prompt> --pick '.entries[0].size'`",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "name": "specforge.gsd.review_lane_cap",
     "source": "@gsd/core"
   },
   {
@@ -12094,6 +12132,30 @@ expression: gsd
       "type": "object"
     },
     "name": "specforge.gsd.surface",
+    "source": "@gsd/core"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "category": "core",
+    "description": "Whether a program's version text names at least a minimum version: the first x.y.z of the text, compared part by part as numbers; answers found (null when the text names none), minimum and at_least",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "min": {
+          "description": "the minimum version, x.y.z",
+          "type": "string"
+        },
+        "version": {
+          "description": "the text a program printed for its version, such as Claude Code's version line",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "specforge.gsd.version_at_least",
     "source": "@gsd/core"
   }
 ]

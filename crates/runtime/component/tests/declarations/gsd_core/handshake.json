@@ -15,9 +15,10 @@
     }
   ],
   "sandbox_policy": null,
+  "starter_template": "// The project this repository builds, in GSD's terms (@gsd/core): what it is,\n// what must work, its context and its limits. Replace each value with your own\n// words, then run `specforge check`; `specforge gsd smart-entry` names the next\n// steps.\n\nspec \"{project}\" {\n  version \"{version}\"\n}\n\nproject this-project \"{project}\" {\n  name        \"{project}\"\n  what        \"What this project is, in one sentence\"\n  core_value  \"The one thing that must work when everything else is cut\"\n  context     \"Who it is for, and why it is built now\"\n  constraints [\n    { kind other what \"A limit the work must respect\" why \"Why the limit holds\" }\n  ]\n}\n",
   "ext_short": "gsd",
   "description": "GSD in SpecForge: project, roadmap, plans, execution, verification and their checks",
   "keywords": [
-    "tracks:gsd-core@1.19.0"
+    "tracks:gsd-core@1.24.0"
   ]
 }

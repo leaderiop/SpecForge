@@ -41,13 +41,6 @@
       "name": "claude_orchestration.execution_backend"
     },
     {
-      "default": "0.3.149",
-      "description": "Oldest Agent SDK version the Workflow backend may run on.",
-      "field_type": "string",
-      "kind": "setting",
-      "name": "claude_orchestration.min_agent_sdk_version"
-    },
-    {
       "description": "Execution context preset injected into every agent prompt: dev, research or review (GSD refuses other values).",
       "enum_values": [
         "dev",
@@ -302,6 +295,13 @@
       "name": "hooks.context_warnings"
     },
     {
+      "default": [],
+      "description": "Paths the secret-read guard would let agents read; it exempts nothing until a kernel ADR gives the host a read of the HEAD tree (the guard does not read it).",
+      "field_type": "string_list",
+      "kind": "setting",
+      "name": "hooks.secret_read_exempt"
+    },
+    {
       "default": false,
       "description": "Warn when files are edited outside a GSD workflow.",
       "field_type": "bool",
@@ -542,6 +542,76 @@
       "field_type": "string",
       "kind": "setting",
       "name": "response_language"
+    },
+    {
+      "description": "Context window in tokens the Antigravity reviewer lane's default prompt cap is derived from (65%); 0 disables the derived cap.",
+      "field_type": "integer",
+      "kind": "setting",
+      "minimum": -1,
+      "name": "review.context_window_tokens.antigravity"
+    },
+    {
+      "description": "Context window in tokens the Claude reviewer lane's default prompt cap is derived from (65%); 0 disables the derived cap.",
+      "field_type": "integer",
+      "kind": "setting",
+      "minimum": -1,
+      "name": "review.context_window_tokens.claude"
+    },
+    {
+      "description": "Context window in tokens the Codex reviewer lane's default prompt cap is derived from (65%); 0 disables the derived cap.",
+      "field_type": "integer",
+      "kind": "setting",
+      "minimum": -1,
+      "name": "review.context_window_tokens.codex"
+    },
+    {
+      "description": "Context window in tokens the Cursor reviewer lane's default prompt cap is derived from (65%); 0 disables the derived cap.",
+      "field_type": "integer",
+      "kind": "setting",
+      "minimum": -1,
+      "name": "review.context_window_tokens.cursor"
+    },
+    {
+      "description": "Context window in tokens the Kimi Code reviewer lane's default prompt cap is derived from (65%); 0 disables the derived cap.",
+      "field_type": "integer",
+      "kind": "setting",
+      "minimum": -1,
+      "name": "review.context_window_tokens.kimi-code"
+    },
+    {
+      "description": "Context window in tokens the llama.cpp reviewer lane's default prompt cap is derived from (65%); 0 disables the derived cap.",
+      "field_type": "integer",
+      "kind": "setting",
+      "minimum": -1,
+      "name": "review.context_window_tokens.llama_cpp"
+    },
+    {
+      "description": "Context window in tokens the LM Studio reviewer lane's default prompt cap is derived from (65%); 0 disables the derived cap.",
+      "field_type": "integer",
+      "kind": "setting",
+      "minimum": -1,
+      "name": "review.context_window_tokens.lm_studio"
+    },
+    {
+      "description": "Context window in tokens the Ollama reviewer lane's default prompt cap is derived from (65%); 0 disables the derived cap.",
+      "field_type": "integer",
+      "kind": "setting",
+      "minimum": -1,
+      "name": "review.context_window_tokens.ollama"
+    },
+    {
+      "description": "Context window in tokens the OpenCode reviewer lane's default prompt cap is derived from (65%); 0 disables the derived cap.",
+      "field_type": "integer",
+      "kind": "setting",
+      "minimum": -1,
+      "name": "review.context_window_tokens.opencode"
+    },
+    {
+      "description": "Context window in tokens the Qwen Code reviewer lane's default prompt cap is derived from (65%); 0 disables the derived cap.",
+      "field_type": "integer",
+      "kind": "setting",
+      "minimum": -1,
+      "name": "review.context_window_tokens.qwen"
     },
     {
       "description": "Reviewers /gsd-review uses when none are named.",
@@ -796,6 +866,12 @@
       "name": "runtime"
     },
     {
+      "description": "Override auto-detection of Serply search availability.",
+      "field_type": "bool",
+      "kind": "setting",
+      "name": "serply_search"
+    },
+    {
       "default": [],
       "description": "Extra sections the ship step adds to the pull request body.",
       "field_type": "string_list",
@@ -857,6 +933,13 @@
       "field_type": "bool",
       "kind": "setting",
       "name": "tavily_search"
+    },
+    {
+      "default": false,
+      "description": "Run the advisor pre-filter at verify:post and ship:pre.",
+      "field_type": "bool",
+      "kind": "setting",
+      "name": "workflow.advisor_prefilter"
     },
     {
       "default": true,
@@ -1858,6 +1941,12 @@
       "env": "JINA_API_KEY",
       "kind": "secret",
       "name": "jina_key"
+    },
+    {
+      "description": "API key of the search source; read from the environment, never from specforge.json.",
+      "env": "SERPLY_API_KEY",
+      "kind": "secret",
+      "name": "serply_search_key"
     },
     {
       "description": "GitHub token the ship and pr-branch workflows send to api.github.com; read from the environment, never from specforge.json.",

@@ -3757,6 +3757,16 @@
         },
         {
           "default_value": null,
+          "description": "`executor_runtime:`; informational, read by no rule",
+          "edge": null,
+          "field_type": "string",
+          "inverse_of": null,
+          "name": "executor_runtime",
+          "required": false,
+          "target_kind": null
+        },
+        {
+          "default_value": null,
           "description": "`estimate:`",
           "edge": null,
           "field_type": "block",
@@ -3925,6 +3935,17 @@
           "field_type": "bool",
           "inverse_of": null,
           "name": "quick",
+          "required": false,
+          "target_kind": null,
+          "writer": "computed"
+        },
+        {
+          "default_value": null,
+          "description": "true exactly when a summary names this plan",
+          "edge": null,
+          "field_type": "bool",
+          "inverse_of": null,
+          "name": "summarized",
           "required": false,
           "target_kind": null,
           "writer": "computed"
@@ -5146,6 +5167,77 @@
             }
           ],
           "name": "coverage",
+          "required": false,
+          "target_kind": null
+        },
+        {
+          "default_value": null,
+          "description": "`refused_reviewers:`: each lane refused because its prompt exceeds its context cap, never trimmed: its estimated tokens, the cap and where the cap came from",
+          "edge": null,
+          "field_type": "block_list",
+          "immutable": true,
+          "inverse_of": null,
+          "members": [
+            {
+              "default_value": null,
+              "description": null,
+              "edge": null,
+              "field_type": "string",
+              "inverse_of": null,
+              "name": "reviewer",
+              "required": true,
+              "target_kind": null
+            },
+            {
+              "default_value": null,
+              "description": null,
+              "edge": null,
+              "enum_values": [
+                "prompt_exceeds_context"
+              ],
+              "field_type": "enum",
+              "inverse_of": null,
+              "name": "reason",
+              "required": true,
+              "target_kind": null
+            },
+            {
+              "default_value": null,
+              "description": null,
+              "edge": null,
+              "field_type": "integer",
+              "inverse_of": null,
+              "name": "estimated_tokens",
+              "required": true,
+              "target_kind": null
+            },
+            {
+              "default_value": null,
+              "description": null,
+              "edge": null,
+              "field_type": "integer",
+              "inverse_of": null,
+              "name": "cap",
+              "required": true,
+              "target_kind": null
+            },
+            {
+              "default_value": null,
+              "description": null,
+              "edge": null,
+              "enum_values": [
+                "lane",
+                "global",
+                "context-window"
+              ],
+              "field_type": "enum",
+              "inverse_of": null,
+              "name": "cap_source",
+              "required": true,
+              "target_kind": null
+            }
+          ],
+          "name": "refused",
           "required": false,
           "target_kind": null
         },

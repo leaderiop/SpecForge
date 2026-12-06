@@ -58,6 +58,7 @@ mod init;
 mod init_detected;
 mod init_enclosing;
 mod init_starter;
+mod init_written;
 mod inspect_views;
 mod installed_extensions;
 mod isolation;

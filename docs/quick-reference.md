@@ -529,7 +529,7 @@ Writes: `research` → research (`PitfallResearch`)
 > @gsd/core — A plan: the work of one phase in tasks, with its must-haves (GSD NN-MM-PLAN.md)
 
 Required: `files_modified`, `objective`, `type` (enum: execute, tdd)
-Optional: `agent_hint`, `autonomous`, `context_pack`, `context_refs`, `coupling_justified`, `depends_on`, `estimate`, `estimate_error`, `estimate_slices`, `files_deleted`, `files_touched`, `gap_closure`, `output`, `phase`, `purpose`, `quick`, `requirements`, `slug`, `status` (enum: draft, checked, ready, executing, complete, halted, blocked), `strict_wave`, `success_criteria`, `verification`, `wave`, `wave0`
+Optional: `agent_hint`, `autonomous`, `context_pack`, `context_refs`, `coupling_justified`, `depends_on`, `estimate`, `estimate_error`, `estimate_slices`, `executor_runtime`, `files_deleted`, `files_touched`, `gap_closure`, `output`, `phase`, `purpose`, `quick`, `requirements`, `slug`, `status` (enum: draft, checked, ready, executing, complete, halted, blocked), `strict_wave`, `success_criteria`, `summarized`, `verification`, `wave`, `wave0`
 Writes: `depends_on` → plan (`PlanDependsOn`), `phase` → phase (`PlanPhase`), `requirements` → requirement (`PlanRequirements`)
 Written on the other side (derived, never a field here): artifact `plan` (`ArtifactPlan`), blocker `plan` (`BlockerPlan`), checkpoint `plan` (`CheckpointPlan`), commit `plan` (`CommitPlan`, read here as `commits`), context `plan` (`ContextPlan`), decision `plan` (`DecisionPlan`), disposition `plan` (`DispositionPlan`), key_link `plan` (`KeyLinkPlan`), pause `plan` (`PausePlan`), plan_start `plan` (`PlanStartPlan`), prohibition `plan` (`ProhibitionPlan`), quick_batch `items` (`QuickBatchItems`), research `plan` (`ResearchPlan`), review `plans` (`ReviewPlans`), review_concern `plan` (`ReviewConcernPlan`), revision_conflict `plan` (`RevisionConflictPlan`), summary `plan` (`SummaryPlan`), task `plan` (`TaskPlan`), truth `plan` (`TruthPlan`), uat_gap `resolved_by` (`UatGapResolvedBy`), user_setup `plan` (`UserSetupPlan`), verify_gap `closed_by` (`VerifyGapClosedBy`)
 
@@ -597,7 +597,7 @@ Written on the other side (derived, never a field here): lesson `retrospective` 
 > @gsd/core — A cross-AI review round of a phase's plans (GSD NN-REVIEWS.md)
 
 Required: `phase`, `plans`
-Optional: `consensus`, `coverage`, `divergent`, `lanes`, `open`, `reviewed_at`, `reviewers`, `strengths`, `unchecked`
+Optional: `consensus`, `coverage`, `divergent`, `lanes`, `open`, `refused`, `reviewed_at`, `reviewers`, `strengths`, `unchecked`
 Writes: `phase` → phase (`ReviewPhase`), `plans` → plan (`ReviewPlans`)
 Written on the other side (derived, never a field here): review_concern `review` (`ReviewConcernReview`)
 
