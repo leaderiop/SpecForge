@@ -23,7 +23,9 @@ use crate::run::Ctx;
 /// every crate and every other builtin's committed blob: the tests run through the `specforge` binary, which is built
 /// from all the crates and embeds those blobs, and the SDK is one of the crates. Another builtin's sources are the
 /// `builtins` check's: a source change without a re-vendor fails there, so only its blob triggers. The GSD A/B
-/// protocol's files too: the suite seeds its tasks with `seed.py` and runs both scripts' self-tests.
+/// protocol's files too: the suite seeds its tasks with `seed.py` and runs both scripts' self-tests. And the code that
+/// splits the check into parts: this file, the partition's reading in `steps.rs` and the CI matrix that sets both, so
+/// a change to the split runs it before main does.
 pub const TRIGGER: &[&str] = &[
     "gsd/**",
     "evaluation/gsd-ab/**",
@@ -32,6 +34,9 @@ pub const TRIGGER: &[&str] = &[
     "Cargo.lock",
     ".cargo/config.toml",
     "extensions/**/*.wasm",
+    "gate/src/gsd.rs",
+    "gate/src/steps.rs",
+    ".github/workflows/ci.yml",
 ];
 
 /// Stops at the first failing step: clippy for native and wasm, the release build of the wasm of `@gsd/core`,
@@ -45,7 +50,8 @@ pub const TRIGGER: &[&str] = &[
 /// CI runs the check in parts, one runner each (ADR 0396, after its phase's D-26): `GATE_GSD_PART=native` runs both
 /// clippy runs and every test binary but the `cli` ones, with no wasm, no `specforge` and neither variable;
 /// `GATE_GSD_PART=cli` builds the wasm and `specforge` and runs only the `cli` binaries, the only ones that read them,
-/// in the nextest partition `GATE_TEST_PARTITION` names. Unset or empty, the check runs whole ([`steps`]).
+/// in the nextest partition `GATE_TEST_PARTITION` names. Unset or empty, the check runs whole ([`steps`]). A partition
+/// on the whole check or `native` is an error: it would run a share of the suite and pass on the rest unrun.
 pub fn run(ctx: &Ctx, _: &Selection) -> Result<(), String> {
     let steps = steps(
         std::env::var(PART).ok().as_deref(),
@@ -118,9 +124,22 @@ pub(crate) struct Steps {
 }
 
 /// The steps of the part `part` (`GATE_GSD_PART`) under the partition `partition` (`GATE_TEST_PARTITION`): no part
-/// or an empty one is the whole check, `native` and `cli` are its halves, any other part is an error naming them.
+/// or an empty one is the whole check, `native` and `cli` are its halves, any other part is an error naming them. Only
+/// `cli` takes a partition; with another part a non-empty one is an error naming that part.
 pub(crate) fn steps(part: Option<&str>, partition: Option<&str>) -> Result<Steps, String> {
-    let (lint, cli, filter) = match part.unwrap_or_default() {
+    let part = part.unwrap_or_default();
+    if let Some(partition) = partition.filter(|partition| !partition.is_empty())
+        && part != "cli"
+    {
+        let named = match part {
+            "" => "the whole check".to_string(),
+            part => format!("`{part}`"),
+        };
+        return Err(format!(
+            "GATE_TEST_PARTITION `{partition}` partitions the cli binaries alone, but {PART} runs {named}: set {PART}=`cli`, or unset the partition"
+        ));
+    }
+    let (lint, cli, filter) = match part {
         "" => (true, true, None),
         "native" => (true, false, Some("not binary(=cli)")),
         "cli" => (false, true, Some("binary(=cli)")),
@@ -226,10 +245,15 @@ mod tests {
             "extensions/code/core/wasm/x.wasm",
             "evaluation/gsd-ab/tasks.json",
             "evaluation/gsd-ab/seed.py",
+            "gate/src/gsd.rs",
+            "gate/src/steps.rs",
+            ".github/workflows/ci.yml",
         ] {
             assert_eq!(selection(&[path]), Selection::Everything, "{path}");
         }
         assert_eq!(selection(&["docs/guide.md"]), Selection::Skip);
+        assert_eq!(selection(&["gate/src/x2.rs"]), Selection::Skip);
+        assert_eq!(selection(&[".github/workflows/perf.yml"]), Selection::Skip);
         assert_eq!(selection(&["evaluation/tasks.json"]), Selection::Skip);
         assert_eq!(
             selection(&["extensions/checks/src/lib.rs"]),
@@ -284,6 +308,26 @@ mod tests {
             steps(Some("cli"), Some("2/2")),
             Ok(cli(&["-E", "binary(=cli)", "--partition", "count:2/2"]))
         );
+    }
+
+    /// A partition is the cli binaries': on the whole check or `native` it would run a share of the suite and pass on
+    /// the rest unrun, so it is an error naming the part; an empty one, as CI exports, is none.
+    #[test]
+    fn a_partition_outside_the_cli_gsd_part_is_an_error_naming_the_part() {
+        for (part, named) in [
+            (None, "the whole check"),
+            (Some(""), "the whole check"),
+            (Some("native"), "`native`"),
+        ] {
+            let refused = steps(part, Some("1/4")).unwrap_err();
+            assert!(
+                refused.contains("GATE_TEST_PARTITION `1/4`")
+                    && refused.contains(named)
+                    && refused.contains("`cli`"),
+                "{part:?}: {refused}"
+            );
+        }
+        assert!(steps(Some("native"), Some("")).is_ok());
     }
 
     /// A part the check does not know is an error naming the parts it knows, never a run of no test.
