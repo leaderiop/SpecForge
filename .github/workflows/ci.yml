@@ -28,10 +28,10 @@ jobs:
     # `cargo gate ci`'s lint, specs and gsd shards; the `build` job below holds build, the `tests` jobs the tests.
     # `dogfood` judges every partition's nextest report.
     # The lint shard fails when `cargo gate list` holds a check no shard names.
-    name: Check list (${{ matrix.shard }})
+    # A gsd part's name carries its part and partition, so the three runs differ.
+    name: Check list (${{ matrix.shard }}${{ matrix.part && format(' {0}', matrix.part) || '' }}${{ matrix.partition && format(' {0}', matrix.partition) || '' }})
     runs-on: ubuntu-latest
-    # 45, not ADR 0375's 40: the gsd shard's budget below needs it (ADR 0395).
-    timeout-minutes: 45
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
@@ -40,16 +40,45 @@ jobs:
             checks: rustfmt,clippy,doctests,audit
             budget: 1440
             cache: lint
-          # The @gsd workspace on a runner of its own: its builds and black-box tests run beside lint and specs.
+          # The @gsd workspace in three parts, each on a runner of its own beside lint and specs (ADR 0396): the
+          # check reads the part from GATE_GSD_PART and the partition of the cli binaries from GATE_TEST_PARTITION.
+          # Each part saves its own key and uploads its own report, which dogfood reads as the gsd set. A budget is
+          # the part's cold local `cargo gate full --only gsd` scaled to CI as ADR 0395 did (1,605 s on CI for 695 s
+          # local), times 1.25, rounded up to a minute (ADR 0375 D3). Each shared-key names what it holds, the
+          # workspace crates too: rust-cache never saves over a key it restored whole, so a key once saved without
+          # them would never gain them.
+          # native: both clippy runs and every test binary but the cli ones; no wasm, no specforge. Cold 107 s local,
+          # 247 s on CI.
           - shard: gsd
+            part: native
             checks: gsd
-            # It builds specforge on the source wasm of @gsd/core and @gsd/import (ADR 0395): its 1,605 s cold run
-            # scaled by the local cold ratio after/before that switch (820 s / 695 s) is 1,894 s, times 1.25 is 2,400.
-            budget: 2400
-            # Its shared-key names what it holds, the workspace crates too: rust-cache never saves over a key it
-            # restored whole, so a key once saved without them would never gain them. `target/gsd-source` (the suite's
-            # specforge) is a profile directory of `. -> target`, so these paths already cache it (ADR 0395).
-            cache: gsd-crates
+            budget: 360
+            cache: gsd-native
+            report: junit-gsd-native
+            workspaces: |
+              . -> target
+              gsd -> target/gsd
+          # cli: the three wasm, specforge on the source wasm of @gsd/core and @gsd/import (ADR 0395) and one half of
+          # the cli binaries by nextest's count partition. `target/gsd-source` (the suite's specforge) is a profile
+          # directory of `. -> target`, so these paths already cache it. Cold 456 s local, 1,053 s on CI.
+          - shard: gsd
+            part: cli
+            partition: 1/2
+            checks: gsd
+            budget: 1320
+            cache: gsd-cli-1
+            report: junit-gsd-cli-1
+            workspaces: |
+              . -> target
+              gsd -> target/gsd
+          # The other half. Cold 547 s local, 1,263 s on CI.
+          - shard: gsd
+            part: cli
+            partition: 2/2
+            checks: gsd
+            budget: 1620
+            cache: gsd-cli-2
+            report: junit-gsd-cli-2
             workspaces: |
               . -> target
               gsd -> target/gsd
@@ -59,6 +88,9 @@ jobs:
             cache: specs
     env:
       BUDGET_SECONDS: ${{ matrix.budget }}
+      # Empty for an entry that names none, which the gate reads as none.
+      GATE_GSD_PART: ${{ matrix.part }}
+      GATE_TEST_PARTITION: ${{ matrix.partition }}
     steps:
       - name: Start the build-time budget clock
         shell: bash
@@ -124,11 +156,11 @@ jobs:
           path: target/nextest/ci/junit-guests
           if-no-files-found: error
           retention-days: 1
-      - name: Keep the gsd JUnit report for dogfood
+      - name: Keep the gsd part's JUnit report for dogfood
         if: github.event_name == 'push' && matrix.shard == 'gsd'
         uses: actions/upload-artifact@v4
         with:
-          name: junit-gsd
+          name: ${{ matrix.report }}
           path: target/nextest/ci/junit-gsd
           if-no-files-found: error
           retention-days: 1
@@ -394,9 +426,9 @@ jobs:
           echo "$line"
 
   dogfood:
-    # Each tests partition's nextest JUnit report, the guests' (junit-guests) and the gsd one (junit-gsd) land in their
-    # own directories under target/nextest/ci (no merge-multiple: every partition writes junit.xml); dogfood merges
-    # them and judges the requirements' proof.
+    # Each tests partition's nextest JUnit report, the guests' (junit-guests) and each gsd part's (junit-gsd-<part>)
+    # land in their own directories under target/nextest/ci (no merge-multiple: every partition writes junit.xml);
+    # dogfood merges them and judges the requirements' proof.
     name: Check list (dogfood)
     needs: [ci, tests]
     if: github.event_name == 'push'

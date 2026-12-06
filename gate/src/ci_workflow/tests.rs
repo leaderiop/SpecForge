@@ -6,6 +6,7 @@ mod parse;
 mod prune;
 
 mod features;
+mod gsd_parts;
 
 const CI: &str = ".github/workflows/ci.yml";
 const BOOTSTRAP: &str = ".github/workflows/bootstrap.yml";
@@ -335,12 +336,12 @@ fn every_job_has_a_budget_under_its_timeout() {
     );
 }
 
-/// The timeouts are the decided ones: a job fits its budget by getting faster, never by a longer timeout. One change
-/// of work raised one: `ci` holds the gsd shard, which builds `specforge` on the source wasm since ADR 0395.
+/// The timeouts are the decided ones: a job fits its budget by getting faster, never by a longer timeout. `ci` went
+/// to 45 minutes once (ADR 0395) and is back at 40 since the gsd shard runs in three parts (ADR 0396).
 #[test]
 fn the_timeouts_are_the_decided_ones() {
     let decided = [
-        ("ci", 45),
+        ("ci", 40),
         ("build", 40),
         ("tests", 30),
         ("effect-plane", 30),
@@ -512,8 +513,8 @@ fn matrix(entries: &[(&str, Option<&str>)]) -> String {
 }
 
 /// The `ci.yml` cache keys: one prefix in the workflow's env, read by every rust-cache step; every step keyed by a
-/// `shared-key` alone; six savers, each its own key, saved only on main; `dogfood` restores the specs shard's key and
-/// saves nothing (ADR 0375 D1).
+/// `shared-key` alone; eight savers (the gsd shard's three parts each one, ADR 0396), each its own key, saved only on
+/// main; `dogfood` restores the specs shard's key and saves nothing (ADR 0375 D1).
 #[test]
 fn every_cache_step_is_keyed_once_under_the_workflow_prefix() {
     let workflow = read(CI);
@@ -530,7 +531,9 @@ fn every_cache_step_is_keyed_once_under_the_workflow_prefix() {
         savers,
         [
             "lint",
-            "gsd-crates",
+            "gsd-native",
+            "gsd-cli-1",
+            "gsd-cli-2",
             "specs",
             "build",
             "effect-plane",

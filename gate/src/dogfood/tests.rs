@@ -134,11 +134,13 @@ fn ci_uploads_the_guests_reports_or_fails() {
     );
 }
 
-/// The gsd shard keeps the `@gsd` workspace's report under the artifact named as its directory (ADR 0393 D2).
+/// Each part of the gsd shard keeps the `@gsd` workspace's report under its own artifact, `junit-gsd-<part>` (ADR
+/// 0396), which `report_sets` reads as the gsd set; `ci_workflow`'s `the_gsd_shard_runs_in_three_parts` holds the
+/// names.
 #[test]
 fn ci_uploads_the_gsd_report_or_fails() {
     assert_uploads_or_fails(
-        GSD,
+        "${{ matrix.report }}",
         Path::new(GSD),
         "github.event_name == 'push' && matrix.shard == 'gsd'",
     );
