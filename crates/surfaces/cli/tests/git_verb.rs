@@ -202,7 +202,8 @@ fn rev_names_each_revision_or_that_it_names_nothing() {
 
 /// A revision written `<remote>/<branch>` names `<branch>` on the longest configured remote that fits, whether or not
 /// the ref exists: what `gh pr create --base` takes (upstream #5972). A local name, a remote that is only a prefix of a
-/// word, and an empty or option-like rest name none.
+/// word, an empty or option-like rest, the remote's `HEAD` and a rest no branch can be named (a revision expression:
+/// `~`, `^`, `:`, `@{`, `..`) name none.
 #[test]
 fn rev_names_the_branch_a_remote_revision_is_on() {
     let (project, repo, _) = committed();
@@ -224,6 +225,12 @@ fn rev_names_the_branch_a_remote_revision_is_on() {
         ("originx/main", ""),
         ("origin/", ""),
         ("origin/-x", ""),
+        ("origin/HEAD", ""),
+        ("origin/main~1", ""),
+        ("origin/main^", ""),
+        ("origin/main:a.txt", ""),
+        ("origin/main@{1}", ""),
+        ("origin/main..x", ""),
     ] {
         assert_eq!(picked(rev), branch, "{rev}");
     }

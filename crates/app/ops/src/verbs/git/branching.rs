@@ -16,13 +16,20 @@ use crate::{OpError, OpErrorKind};
 
 /// The branch `rev` names on a remote when it is written `<remote>/<branch>`: the longest remote name of `remotes` that
 /// fits, then the rest, which `gh pr create --base` takes (upstream #5972). None when no remote fits, or when the rest is
-/// empty or starts with `-`, as an option would.
+/// empty, starts with `-` as an option would, is the remote's `HEAD`, or holds what no branch name holds and a revision
+/// expression does (`~`, `^`, `:`, `?`, `*`, `[`, `\`, `@{`, `..`, a space or a control character).
 pub(super) fn remote_branch(rev: &str, remotes: &[GitRemote]) -> Option<String> {
     let rest = remotes
         .iter()
         .filter_map(|remote| rev.strip_prefix(remote.name.as_str())?.strip_prefix('/'))
         .min_by_key(|rest| rest.len())?;
-    (!rest.is_empty() && !rest.starts_with('-')).then(|| rest.to_string())
+    let expression = rest.contains("..")
+        || rest.contains("@{")
+        || rest
+            .chars()
+            .any(|ch| ch.is_whitespace() || ch.is_control() || "~^:?*[\\".contains(ch));
+    (!rest.is_empty() && !rest.starts_with('-') && rest != "HEAD" && !expression)
+        .then(|| rest.to_string())
 }
 
 /// A branch or tag the verb wrote or deleted, and the commit it names.
