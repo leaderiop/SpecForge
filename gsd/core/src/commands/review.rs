@@ -8,7 +8,7 @@ use std::collections::BTreeSet;
 use serde_json::{Map, Value, json};
 use specforge_extension_sdk::prelude::*;
 
-use super::review_cap::REFUSED_REASON;
+use super::review_cap::{CAP_SOURCES, REFUSED_REASONS};
 use super::support::{answer, fields, next_id, node, now, plain, required, run, target, title};
 
 /// The keys of a round's JSON; `--round` takes only the last two.
@@ -27,7 +27,6 @@ const ROUND_KEYS: &[&str] = &[
 const MORE_KEYS: &[&str] = &["unchecked", "concerns"];
 const RISKS: &[&str] = &["low", "medium", "high"];
 const SEVERITIES: &[&str] = &["high", "medium", "low"];
-const CAP_SOURCES: &[&str] = &["lane", "global", "context-window"];
 
 /// The JSON of `key` in `object` read as one shape, every refusal naming where it stands (`concerns[1].text`).
 struct Reader<'a> {
@@ -274,7 +273,7 @@ fn refused(doc: &Reader<'_>, names: &BTreeSet<&str>) -> Result<Vec<Value>, Strin
             ));
         }
         let reason = row
-            .word("reason", &[REFUSED_REASON])?
+            .word("reason", REFUSED_REASONS)?
             .ok_or_else(|| format!("{}: required", row.path("reason")))?;
         let count = |key: &str| {
             row.count(key)?
@@ -283,11 +282,19 @@ fn refused(doc: &Reader<'_>, names: &BTreeSet<&str>) -> Result<Vec<Value>, Strin
         let source = row
             .word("cap_source", CAP_SOURCES)?
             .ok_or_else(|| format!("{}: required", row.path("cap_source")))?;
+        let (estimated, cap) = (count("estimated_tokens")?, count("cap")?);
+        // a prompt exactly at its cap runs (`review_lane_cap`): only one over it is refused
+        if estimated <= cap {
+            return Err(format!(
+                "{}: {estimated} is not over the cap {cap}: a lane is refused only when its prompt exceeds it",
+                row.path("estimated_tokens")
+            ));
+        }
         rows.push(json!({
             "reviewer": reviewer,
             "reason": reason,
-            "estimated_tokens": count("estimated_tokens")?,
-            "cap": count("cap")?,
+            "estimated_tokens": estimated,
+            "cap": cap,
             "cap_source": source,
         }));
     }

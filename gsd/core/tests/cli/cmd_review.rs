@@ -171,6 +171,17 @@ fn a_refused_lane_is_no_reviewer_of_the_round() {
         "invalid_input",
         &["refused[0].reason", "budget_too_small"],
     );
+    // a lane at its cap runs (`review_lane_cap`): a refusal whose estimate is not over its cap contradicts itself
+    let mut review = round();
+    let mut at_cap = row.clone();
+    at_cap["reviewer"] = serde_json::json!("qwen");
+    at_cap["estimated_tokens"] = serde_json::json!(650);
+    review["refused"] = serde_json::json!([at_cap]);
+    refused(
+        &record(&p, &review, &[]),
+        "invalid_input",
+        &["refused[0].estimated_tokens", "not over"],
+    );
     unchanged(&p, &before);
 }
 

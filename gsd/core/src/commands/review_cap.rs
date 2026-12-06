@@ -10,9 +10,11 @@
 //! the lane's declared window: claude 200000, codex 272000, qwen 131072, kimi-code 262144; the other lanes declare
 //! none and stay uncapped). CodeRabbit is fed no prompt, so nothing caps it. A prompt exactly at the cap runs.
 //!
-//! The estimate is upstream's chars/4, rounded up. The prompt lives in the review's temp directory, outside the
-//! project, so a command cannot declare a read of it: the workflow passes its size, `specforge files stat`'s
-//! `size`, the whole file's bytes (`files read` stops at 1 MiB). Upstream divides the prompt's UTF-16 length; a
+//! The estimate is upstream's chars/4, rounded up. The prompt lives in the review's temp directory, which
+//! `specforge files temp --dir` makes under `<project>/.specforge/tmp/` (the user's home for a loose root): the
+//! host's own state, which no declared read reaches (`in_host_state`, `crates/kernel/effects/src/contained.rs`), so a
+//! command cannot read it. The workflow passes its size instead, `specforge files stat`'s `size`, the whole file's
+//! bytes (`files read` stops at 1 MiB). Upstream divides the prompt's UTF-16 length; a
 //! UTF-8 byte count equals it on ASCII text and is never smaller, so this estimate refuses every prompt upstream's
 //! does (`[cap-counts-bytes]`, ACCEPTANCE.md).
 
@@ -45,6 +47,16 @@ const NO_PROMPT: &str = "coderabbit";
 /// The reason a refused lane records (upstream's `LANE_UNAVAILABLE.PROMPT_EXCEEDS_CONTEXT`).
 pub const REFUSED_REASON: &str = "prompt_exceeds_context";
 
+/// Every reason a refused lane may record: the words `record_review` and the `review` kind take.
+pub const REFUSED_REASONS: &[&str] = &[REFUSED_REASON];
+
+/// Where a refused lane's cap may have come from: a refusal has a cap, so never [`Source::None`]'s word.
+pub const CAP_SOURCES: &[&str] = &[
+    Source::Lane.word(),
+    Source::Global.word(),
+    Source::ContextWindow.word(),
+];
+
 /// Where a lane's cap came from (upstream's `PromptCapSource`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Source {
@@ -55,7 +67,7 @@ pub enum Source {
 }
 
 impl Source {
-    fn word(self) -> &'static str {
+    const fn word(self) -> &'static str {
         match self {
             Source::Lane => "lane",
             Source::Global => "global",

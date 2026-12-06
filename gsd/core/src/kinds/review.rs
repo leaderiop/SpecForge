@@ -5,6 +5,7 @@
 use gsd_kit::dsl::*;
 
 use super::execute::RESOLVED;
+use crate::commands::review_cap::{CAP_SOURCES, REFUSED_REASONS};
 
 const REVIEWER: &[Field] = &[str("name").r(), str("model").r(), str("source").r()];
 const RISK: &[&str] = &["low", "medium", "high"];
@@ -16,8 +17,6 @@ const LANE: &[Field] = &[
     en("risk", RISK),
 ];
 const COVERAGE: &[Field] = &[str("reviewer").r(), int("total"), strs("missing")];
-const REFUSED_REASONS: &[&str] = &["prompt_exceeds_context"];
-const CAP_SOURCES: &[&str] = &["lane", "global", "context-window"];
 const REFUSED: &[Field] = &[
     str("reviewer").r(),
     en("reason", REFUSED_REASONS).r(),

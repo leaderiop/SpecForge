@@ -19,7 +19,7 @@ mod refactor;
 mod reference;
 pub(crate) mod reports;
 mod review;
-mod review_cap;
+pub(crate) mod review_cap;
 pub mod smart_entry;
 mod state;
 pub(crate) mod support;
