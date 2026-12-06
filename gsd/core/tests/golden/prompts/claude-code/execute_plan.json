@@ -61,7 +61,7 @@
     "```",
     ""
   ],
-  "bytes": 42944,
+  "bytes": 42932,
   "end": [
     "SUMMARY_COUNT=$(specforge gsd progress-report --phase \"$PHASE_ID\" --pick '.phases[0].summaries')",
     "```",
@@ -195,7 +195,7 @@
       "upstream": "gsd-core",
       "version": "v1.24.0"
     },
-    "digest": "sha256:cea8c49e00e84bfada5d1c4c44af2255db703ce88378cc7c89582fee5b4b3cd7",
+    "digest": "sha256:6159ae9d0da8ef126c74ca8e9e7aa9d83badb285f8c9c1704db073bd352ec60b",
     "prompt": "@gsd/core@VERSION:execute_plan",
     "steps": [
       {
@@ -258,5 +258,5 @@
     ],
     "subject": "v1.0/02/02-01"
   },
-  "sha256": "cea8c49e00e84bfada5d1c4c44af2255db703ce88378cc7c89582fee5b4b3cd7"
+  "sha256": "6159ae9d0da8ef126c74ca8e9e7aa9d83badb285f8c9c1704db073bd352ec60b"
 }

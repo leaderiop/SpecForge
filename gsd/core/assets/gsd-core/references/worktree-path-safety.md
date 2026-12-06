@@ -158,7 +158,7 @@ fi
 ```
 
 **Prefer relative paths** for all Edit/Write operations. When an absolute path is
-unavoidable, always derive it from `git rev-parse --show-toplevel` run inside the
+unavoidable, always derive it from `specforge git repo --pick .top` run inside the
 worktree — never from `pwd` captured in the orchestrator context.
 
 ---

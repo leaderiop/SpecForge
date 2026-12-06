@@ -61,7 +61,7 @@ if [ -n "$(specforge export --kinds project --pick '.nodes[].id' 2>/dev/null)" ]
 
 **If `response_language` is set:** All user-facing output of this workflow — narration between tool calls, status updates, progress notes, findings, questions, prompts, and explanations — MUST be presented in `{response_language}`. Technical terms, code, file paths, and subagent prompts stay in English — only user-facing output is translated.
 
-Work out `project_exists` (`PROJECT_EXISTS` above), `has_git`, `git_worktree_root` and `in_nested_subdir` (from `git rev-parse`).
+Work out `project_exists` (`PROJECT_EXISTS` above), `has_git`, `git_worktree_root` and `in_nested_subdir` (from `specforge git repo`).
 
 **Absolute paths (#2376):** a spawned subagent's own cwd may differ from the orchestrator's, so the staging directory is absolute: `INTEL_DIR` (made in the classify step, a scratch directory in the project's temp root, outside its specs) is `{intel_dir}` below, and `{conflicts_path}` is `$INTEL_DIR/conflicts.md`. The intel files are staging only; nothing in them is part of the spec.
 

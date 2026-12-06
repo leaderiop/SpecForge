@@ -51,7 +51,7 @@ A plan's setup steps are shown with `specforge query "$PLAN_ID" --depth 1 --kind
 | `npm install stripe` | Create Stripe account |
 | Write webhook handler code | Get API keys from dashboard |
 | Create `.env.local` file structure | Copy actual secret values |
-| Run `stripe listen` | Authenticate Stripe CLI (browser OAuth) |
+| Run `specforge run -- stripe listen` | Authenticate Stripe CLI (browser OAuth) |
 | Configure package.json | Access external service dashboards |
 | Write any code | Retrieve secrets from third-party systems |
 

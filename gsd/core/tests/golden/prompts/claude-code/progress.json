@@ -19,7 +19,7 @@
     "<flags>",
     "- **--next**: Detect current project state and automatically invoke the next logical GSD workflow step. Scans all prior phases for incomplete work before routing. `--next --force` bypasses safety gates.",
     "- **--next --auto**: Like `--next`, but after the determined step completes, automatically re-invokes `/gsd-progress --next --auto` to continue chaining steps until completion or a blocking decision. Enables hands-free plan→execute→verify→complete progression.",
-    "- **--next --converge**: When the next action is planning (Route 3), route it through the plan-review **convergence** loop instead of the standard planner. Requires `workflow.plan_review_convergence=true` (enable with `gsd config-set workflow.plan_review_convergence true`). `--cross-ai` is an alias. Reviewer flags (`--codex`, `--claude`, `--opencode`, `--ollama`, `--lm-studio`, `--llama-cpp`, `--all`) and `--max-cycles N` are forwarded to the convergence loop.",
+    "- **--next --converge**: When the next action is planning (Route 3), route it through the plan-review **convergence** loop instead of the standard planner. Requires `workflow.plan_review_convergence=true` (enable with `specforge settings set workflow.plan_review_convergence true`). `--cross-ai` is an alias. Reviewer flags (`--codex`, `--claude`, `--opencode`, `--ollama`, `--lm-studio`, `--llama-cpp`, `--all`) and `--max-cycles N` are forwarded to the convergence loop.",
     "- **--do \"...\"**: Smart dispatcher — match freeform intent to the best GSD command using routing rules, confirm the match, then hand off.",
     "- **--forensic**: Run 6-check integrity audit after the standard progress report.",
     "- **(no flag)**: Standard progress check + intelligent routing (Routes A through F).",
@@ -61,7 +61,7 @@
     "DISCUSS_MODE=\"discuss\"   # workflow.discuss_mode (the settings)",
     "```"
   ],
-  "bytes": 70420,
+  "bytes": 70428,
   "end": [
     "| 3     | ○      | 0/2   | 0%       |",
     "```",
@@ -195,7 +195,7 @@
       "upstream": "gsd-core",
       "version": "v1.24.0"
     },
-    "digest": "sha256:963141f6ebd40baafbc0b6e00915a2ad4eed4a40e53008ae7e16053de77f3353",
+    "digest": "sha256:965b9124084671f23420fc868f201983df17553d1c8fd93d6904bb6e3ac9c551",
     "prompt": "@gsd/core@VERSION:progress",
     "steps": [
       {
@@ -207,5 +207,5 @@
       }
     ]
   },
-  "sha256": "963141f6ebd40baafbc0b6e00915a2ad4eed4a40e53008ae7e16053de77f3353"
+  "sha256": "965b9124084671f23420fc868f201983df17553d1c8fd93d6904bb6e3ac9c551"
 }

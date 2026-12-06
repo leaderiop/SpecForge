@@ -109,7 +109,7 @@ Grep("router\.(get|post|put|delete)", type: "ts")
 **Tracked-source gate (#3645):** every analog path you name must be git-TRACKED
 source, never a gitignored install/runtime mirror (e.g. `<root>/.gsd/capabilities/
 <id>/...` synced from a plugin's tracked tree). Before naming an analog whose
-file exists on disk, verify `git ls-files -- <path>` prints it (non-empty =
+file exists on disk, verify `specforge git show HEAD:<path> --pick .size` answers (an answer =
 tracked); if the closest analog is a gitignored mirror, substitute its tracked
 origin (e.g. `plugins/*/.gsd/capabilities/<id>/...`, or root
 `capabilities/<id>/...`). The map must never name mirror paths — the

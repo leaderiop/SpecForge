@@ -27,7 +27,7 @@ All iOS app scaffolding MUST use XcodeGen to generate the `.xcodeproj`.
 
 ### Step 1 — Install XcodeGen (if not present)
 
-Installing a tool is the user's step, so run this yourself (GSD installs nothing):
+Installing a tool is the user's step (GSD installs nothing): display this for them to run:
 
 ```text
 brew install xcodegen
@@ -117,7 +117,7 @@ Do NOT silently use an API that requires a higher iOS version than the declared 
 
 ## Verification
 
-After running `xcodegen generate`, verify the project builds:
+After `specforge run -- xcodegen generate`, verify the project builds:
 
 ```bash
 specforge run -- xcodebuild -project MyApp.xcodeproj -scheme MyApp -destination 'platform=iOS Simulator,name=iPhone 16' build

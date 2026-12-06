@@ -468,16 +468,16 @@ QUICK_PLAN_DECL="^plan ${quick_id} "
 # exactly that commit's spec delta, the way upstream restores its plan file from the
 # shared object store (#4996). The anchored pattern matches the declaration only,
 # not another entity's "plan ${quick_id}" reference.
-if ! grep -q "$QUICK_PLAN_DECL" spec/quick.spec 2>/dev/null; then
-  git restore --source="${QUICK_PLAN_COMMIT}" --worktree -- spec 2>/dev/null &&
+if ! specforge files search -q "$QUICK_PLAN_DECL" spec/quick.spec 2>/dev/null; then
+  specforge git restore --source="${QUICK_PLAN_COMMIT}" --worktree -- spec 2>/dev/null &&
     echo "restored spec/ from ${QUICK_PLAN_COMMIT}: this worktree predates the plan commit"
 fi
 # Still absent: the plan commit holds no plan either, so there is nothing to execute.
-if ! grep -q "$QUICK_PLAN_DECL" spec/quick.spec 2>/dev/null; then
+if ! specforge files search -q "$QUICK_PLAN_DECL" spec/quick.spec 2>/dev/null; then
   echo "FATAL: spec/quick.spec declares no plan ${quick_id}, in this worktree or at ${QUICK_PLAN_COMMIT}; refusing to continue." >&2
   exit 42
 fi
-echo "plan ${quick_id}: $(git rev-parse --show-toplevel)/spec/quick.spec"
+echo "plan ${quick_id}: $(specforge git repo --pick .top)/spec/quick.spec"
 # From here on, read the plan at that worktree-rooted path (or specforge query), never
 # through a path into the main checkout (CC #36182 path-resolution drift).
 ${DISCUSS_MODE ? `# --discuss: the locked decisions are entities under spec/ (no context file),
@@ -502,14 +502,14 @@ ${AGENT_SKILLS_EXECUTOR}
 SUBMODULE_PATHS for this project: ${SUBMODULE_PATHS}
 
 If SUBMODULE_PATHS is non-empty, you MUST run this fail-loud guard immediately
-before EVERY git commit you create during this quick task (after \`git add\`,
-before \`git commit\`). Quick mode does not have a pre-declared files_modified
+before EVERY git commit you create during this quick task (after \`specforge git add\`,
+before \`specforge git commit\`). Quick mode does not have a pre-declared files_modified
 list, so the guard runs at commit time:
 
 \`\`\`bash
 SUBMODULE_PATHS=\"${SUBMODULE_PATHS}\"
 if [ -n \"\$SUBMODULE_PATHS\" ]; then
-  STAGED=\$(git diff --cached --name-only)
+  STAGED=\$(specforge git diff --staged --pick '.files[].path')
   for sm_raw in \$SUBMODULE_PATHS; do
     sm=\"\${sm_raw#./}\"
     sm=\"\${sm%/}\"
@@ -535,7 +535,7 @@ final message and stop — the user must rerun with worktrees disabled.
 <constraints>
 - Execute all tasks in the plan
 - Commit each task atomically (code changes only)
-- Run the <submodule_commit_guard> bash block before every \`git commit\` if SUBMODULE_PATHS is non-empty
+- Run the <submodule_commit_guard> bash block before every \`specforge git commit\` if SUBMODULE_PATHS is non-empty
 - Write the quick plan's summary with the summary template's typed edits (`~/.claude/gsd-core/templates/summary.md`), `status complete`, which closes the plan with `specforge gsd complete-plan`: the milestone-close audit reads the closed plan as done
 - Do NOT commit `spec` — the orchestrator commits the quick plan, its summary and the spec changes in Step 8
 - If a Write/Edit is denied by gsd-worktree-path-guard, stop and report the denial in your final message — do not work around it by copying or moving the file with Bash (cp, mv, redirects)

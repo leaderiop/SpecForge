@@ -61,7 +61,7 @@
     "",
     "```"
   ],
-  "bytes": 71663,
+  "bytes": 71671,
   "end": [
     "",
     "> **NOTE:** `## PLAN COMPLETE` is the gsd-executor's completion marker but execute-phase.md does not regex-match it. Instead, it detects executor completion via spot-checks (SUMMARY.md existence, git commit state). This is intentional behavior, not a mismatch.",
@@ -90,7 +90,7 @@
     "- `--on-escalation ask|exit` — What happens when cycles run out without converging (default: `ask`, the interactive Proceed anyway / Manual review question). `exit` asks nothing: the run prints the final `CYCLE_SUMMARY` line and both concern sections, then ends with `CONVERGENCE_STATUS: open_conflicts|stalled|max_cycles` (a converged run ends with `converged`). For unattended callers (#4617).",
     "",
     "**Feature gate:** This command requires `workflow.plan_review_convergence=true`. Enable with:",
-    "`gsd config-set workflow.plan_review_convergence true`. A dispatch carrying `--override-gate` —",
+    "`specforge settings set workflow.plan_review_convergence true`. A dispatch carrying `--override-gate` —",
     "how `/gsd-autonomous --converge` invokes this workflow (#4600) — bypasses the gate for that run.",
     "</context>",
     "",
@@ -195,7 +195,7 @@
       "upstream": "gsd-core",
       "version": "v1.24.0"
     },
-    "digest": "sha256:c056a3d582dae126e8d318ce89694a2ddc543b428c3f1f26ea9fbddc5f4a6d18",
+    "digest": "sha256:293b2cf288f74b2fdbae51e95e8fda9f8ff5c6d55773e6f05aa2d6b7459a5563",
     "prompt": "@gsd/core@VERSION:plan_review_convergence",
     "steps": [
       {
@@ -211,5 +211,5 @@
     ],
     "subject": "v1.0/02"
   },
-  "sha256": "c056a3d582dae126e8d318ce89694a2ddc543b428c3f1f26ea9fbddc5f4a6d18"
+  "sha256": "293b2cf288f74b2fdbae51e95e8fda9f8ff5c6d55773e6f05aa2d6b7459a5563"
 }

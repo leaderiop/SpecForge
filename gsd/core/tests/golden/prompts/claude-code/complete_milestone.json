@@ -61,7 +61,7 @@
     "   chain. Or proceed anyway to accept the gaps as tech debt.",
     ""
   ],
-  "bytes": 13212,
+  "bytes": 13219,
   "end": [
     "4. **Close the milestone:** `specforge gsd close-milestone v{{version}}` records its completion against the latest audit and creates its retrospective; the roadmap is computed from the phases.",
     "",
@@ -73,7 +73,7 @@
     "",
     "   - Stage: spec",
     "   - Commit: `chore: archive v{{version}} milestone`",
-    "   - Tag: `git tag -a v{{version}} -m \"[milestone summary]\"`",
+    "   - Tag: `specforge git tag v{{version}} -m \"[milestone summary]\"`",
     "   - Ask about pushing tag",
     "",
     "8. **Offer next steps:**",
@@ -195,7 +195,7 @@
       "upstream": "gsd-core",
       "version": "v1.24.0"
     },
-    "digest": "sha256:bcbb08eba3f03bf9f35ba4a3a1075aed5d4094c284f2d01d5aadfe17fd1965e9",
+    "digest": "sha256:9342e3e015779d702f9200a09fabfbeedd0857d097a7fbae0af212839ad2f607",
     "prompt": "@gsd/core@VERSION:complete_milestone",
     "steps": [
       {
@@ -239,5 +239,5 @@
     ],
     "subject": "v1.0"
   },
-  "sha256": "bcbb08eba3f03bf9f35ba4a3a1075aed5d4094c284f2d01d5aadfe17fd1965e9"
+  "sha256": "9342e3e015779d702f9200a09fabfbeedd0857d097a7fbae0af212839ad2f607"
 }

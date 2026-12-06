@@ -20,6 +20,8 @@ mod host_options;
 mod ledger;
 #[path = "common/port_map.rs"]
 mod port_map;
+#[path = "port_tools/scan.rs"]
+mod scan;
 #[path = "common/specforge_only.rs"]
 mod specforge_only;
 #[path = "port_tools/state_files.rs"]

@@ -485,7 +485,7 @@ Store the response as REVERT_REASON. Continue to execute_revert.
 
 **Dirty-tree guard (run first, before any revert):**
 
-Run `git status --porcelain`. If the output is non-empty, display the dirty files and abort:
+Run `specforge git status --pick '.entries[].path'`. If the output is non-empty, display the dirty files and abort:
 ```
 Working tree has uncommitted changes. Commit or stash them before running /gsd:undo.
 ```

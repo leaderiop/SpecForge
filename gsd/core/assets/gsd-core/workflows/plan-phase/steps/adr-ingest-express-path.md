@@ -10,7 +10,7 @@
 3. Status gate: reject `superseded`/`rejected`/`deprecated`; warn on `proposed`; missing status defaults to `accepted`.
 4. Empty-decisions fallback: if all parsed ADRs have zero `decisions[]`, emit `ADR ingest produced no locked decisions; fall back to discuss-phase for this phase.` and exit with `/gsd:discuss-phase {N}` guidance.
 5. Record the phase's context as `templates/context.md`'s typed-edit fence does, from the ADR records: its boundary, locked decisions, canonical refs, specifics and deferred ideas, `consequences_positive[]` as success criteria and `consequences_negative[]` as the risk summary in its specifics, which also name `ADR Ingest Express Path ({INGEST_PATH})` as the source.
-6. Commit with `git commit -m "docs(${padded_phase}): generate context from ADR ingest"`, then `specforge collect --runner gsd-git --yes` and set `context_content`; continue to step 5.
+6. Commit with `specforge git commit --add spec -m "docs(${padded_phase}): generate context from ADR ingest"`, then `specforge collect --runner gsd-git --yes` and set `context_content`; continue to step 5.
 
 **Effect:** Step 4 is skipped: there is no context left to load, as the ADRs have just supplied it.
 

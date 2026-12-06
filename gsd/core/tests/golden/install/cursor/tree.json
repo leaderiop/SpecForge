@@ -16,8 +16,8 @@
     "sha256": "52dae2b68e9457027f1d38c30b557ec8cb9d2e716a2244a77648e23ea2a0100f"
   },
   ".cursor/agents/gsd-executor.md": {
-    "bytes": 47766,
-    "sha256": "93bb83551ca6604070a68faa42bbd33b0818d1757d46bc27006c07999632bb81"
+    "bytes": 47936,
+    "sha256": "058d66245a21c01cb15b8f791af2190333f0a3220d6cff534b999cc47e4c94aa"
   },
   ".cursor/agents/gsd-integration-checker.md": {
     "bytes": 20677,
@@ -28,8 +28,8 @@
     "sha256": "21c9c80c95626c02bdc05d9f7ef717b190a46eacfed287dbe6d0ff90287647b7"
   },
   ".cursor/agents/gsd-pattern-mapper.md": {
-    "bytes": 15000,
-    "sha256": "5521d7f5dc5e5f1b85dd2d27f9d0647e9b12fd9649a94ee9c1cdc4ce3eb9e302"
+    "bytes": 15019,
+    "sha256": "0f0bed8abcfec1f00041fcc223dc002d27617207c4bed1d935f074e9f5179eda"
   },
   ".cursor/agents/gsd-phase-researcher.md": {
     "bytes": 51286,
@@ -40,8 +40,8 @@
     "sha256": "1a2a06be56dec6315595338c2537a47f136c89ebf5daea53bc51b3be688eff1c"
   },
   ".cursor/agents/gsd-planner.md": {
-    "bytes": 58688,
-    "sha256": "cda44543bde784dbeade1b385596fba88871b2356b00a90afdbb6c45f6972a6c"
+    "bytes": 58722,
+    "sha256": "e436e55182372ebd84811848565cba3f75e8d8a1dbc1e4733c739d4da59e79ed"
   },
   ".cursor/agents/gsd-project-researcher.md": {
     "bytes": 16665,

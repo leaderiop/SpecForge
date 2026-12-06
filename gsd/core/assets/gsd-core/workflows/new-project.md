@@ -102,9 +102,9 @@ All subsequent references to the project instruction file use `$INSTRUCTION_FILE
 
 **Git init (#3491 — never nest `.git` inside an existing worktree):**
 
-- If `has_git` true and `in_nested_subdir` true: skip `git init`; warn `⚠ Initializing inside existing worktree (${git_worktree_root}); planning files will track to outer repo.`
-- If `has_git` true and `in_nested_subdir` false: skip `git init` (already at worktree root).
-- If `has_git` false: `git init`.
+- If `has_git` true and `in_nested_subdir` true: skip `specforge git init`; warn `⚠ Initializing inside existing worktree (${git_worktree_root}); planning files will track to outer repo.`
+- If `has_git` true and `in_nested_subdir` false: skip `specforge git init` (already at worktree root).
+- If `has_git` false: `specforge git init`.
 
 ## 2. Brownfield Offer
 

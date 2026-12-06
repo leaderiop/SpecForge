@@ -16,8 +16,8 @@
     "sha256": "989603fad5d09f7dbcd6d01a78de7d7f74c311d90c61e4195233d6268d765db2"
   },
   ".codex/agents/gsd-executor.toml": {
-    "bytes": 47820,
-    "sha256": "dbd6c0dc3dd7d55f3b5a15178810b890e52f5cd517c78820d25cccf999c1499e"
+    "bytes": 47990,
+    "sha256": "4b8549155cea03ce1dc0d89b49b57e823c6d9db4852a657396826981f0e0d4e6"
   },
   ".codex/agents/gsd-integration-checker.toml": {
     "bytes": 20731,
@@ -28,8 +28,8 @@
     "sha256": "6bacf7621ab2897d5e682249e7b28d2933d81e9c65f922e320fc4ebb577157e1"
   },
   ".codex/agents/gsd-pattern-mapper.toml": {
-    "bytes": 15054,
-    "sha256": "7cd3b5bb12b23cc126f42591aea206468f4032d7fa9fe66ffdf49c148d1bc4cc"
+    "bytes": 15073,
+    "sha256": "c986a27ba034f16ebadf323890e92e206f790e94265235f2792871b1322e7cb5"
   },
   ".codex/agents/gsd-phase-researcher.toml": {
     "bytes": 51340,
@@ -40,8 +40,8 @@
     "sha256": "76ddf6aa38df8d1738ab2ad09eb213072899f470207d6b69c3a635aba9eba98c"
   },
   ".codex/agents/gsd-planner.toml": {
-    "bytes": 58742,
-    "sha256": "2e62e3775cd74731e800f6bb5e5ff4c6da3dc69c0268c4ba680da09389a142d2"
+    "bytes": 58776,
+    "sha256": "85ed11409de799c716b441ea8a64e4efd6f975e522649037e4f355a76502e121"
   },
   ".codex/agents/gsd-project-researcher.toml": {
     "bytes": 16719,

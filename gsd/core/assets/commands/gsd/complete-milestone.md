@@ -91,7 +91,7 @@ Output: Milestone closed (its stats computed), project evolved, git tagged.
 
    - Stage: spec
    - Commit: `chore: archive v{{version}} milestone`
-   - Tag: `git tag -a v{{version}} -m "[milestone summary]"`
+   - Tag: `specforge git tag v{{version}} -m "[milestone summary]"`
    - Ask about pushing tag
 
 8. **Offer next steps:**

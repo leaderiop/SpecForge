@@ -49,7 +49,7 @@ the work is already committed, and a second executor would redo it on top of its
 Log: `"✓ {Plan ID} completed (verified via spot-check — completion signal not received)"`.
 
 **If SUMMARY.md does NOT exist after a reasonable wait:** the agent may still be
-running or may have failed silently. Check `git log --oneline -5` for recent
+running or may have failed silently. Check `specforge git log --max 5` for recent
 activity. If commits are still appearing, wait longer. If no activity, report the
 plan as failed and route to the failure handler in step 6.
 

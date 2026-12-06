@@ -68,7 +68,7 @@ The gate spans two layers, and both must honor it. `gsd-executor` refuses to aut
 
 <task type="auto">
   <name>Start dev server for verification</name>
-  <action>Run `npm run dev` in background, wait for "ready" message, capture port</action>
+  <action>Run `specforge run -- npm run dev` in background, wait for "ready" message, capture port</action>
   <verify>fetch http://localhost:3000 returns 200</verify>
   <done>Dev server running at http://localhost:3000</done>
 </task>
@@ -91,7 +91,7 @@ The gate spans two layers, and both must honor it. `gsd-executor` refuses to aut
 <task type="auto">
   <name>Build macOS app with Xcode</name>
   <files>App.xcodeproj, Sources/</files>
-  <action>Run `xcodebuild -project App.xcodeproj -scheme App build`. Check for compilation errors in output.</action>
+  <action>Run `specforge run -- xcodebuild -project App.xcodeproj -scheme App build`. Check for compilation errors in output.</action>
   <verify>Build output contains "BUILD SUCCEEDED", no errors</verify>
   <done>App builds successfully</done>
 </task>
@@ -284,7 +284,7 @@ HUMAN_VERIFY_MODE="{{setting:workflow.human_verify_mode|end-of-phase}}"   # work
 <task type="auto">
   <name>Deploy to Vercel</name>
   <files>.vercel/, vercel.json</files>
-  <action>Run `vercel --yes` to deploy</action>
+  <action>Run `specforge run -- vercel --yes` to deploy</action>
   <verify>vercel ls shows deployment, fetch returns 200</verify>
 </task>
 
@@ -305,7 +305,7 @@ HUMAN_VERIFY_MODE="{{setting:workflow.human_verify_mode|end-of-phase}}"   # work
 
 <task type="auto">
   <name>Retry Vercel deployment</name>
-  <action>Run `vercel --yes` (now authenticated)</action>
+  <action>Run `specforge run -- vercel --yes` (now authenticated)</action>
   <verify>vercel ls shows deployment, fetch returns 200</verify>
 </task>
 ```
@@ -467,14 +467,14 @@ I'll verify: vercel whoami returns your account
     Get it from: https://platform.openai.com/api-keys
     Paste the key (starts with sk-)
   </instructions>
-  <verification>I'll add it via `npx convex env set` and verify</verification>
+  <verification>I'll add it via `specforge run -- npx convex env set` and verify</verification>
   <resume-signal>Paste your API key</resume-signal>
 </task>
 
 <task type="auto">
   <name>Configure OpenAI key in Convex</name>
-  <action>Run `npx convex env set OPENAI_API_KEY {user-provided-key}`</action>
-  <verify>`npx convex env get OPENAI_API_KEY` returns the key (masked)</verify>
+  <action>Run `specforge run -- npx convex env set OPENAI_API_KEY {user-provided-key}`</action>
+  <verify>`specforge run -- npx convex env get OPENAI_API_KEY` returns the key (masked)</verify>
 </task>
 ```
 
@@ -488,10 +488,10 @@ I'll verify: vercel whoami returns your account
 | Express | `npm start` | "listening on port" | http://localhost:3000 |
 | Django | `python manage.py runserver` | "Starting development server" | http://localhost:8000 |
 
-**Server lifecycle:** the dev server is the project's own program, so run these yourself (GSD runs only the
-readiness wait): start the framework's command from the table above in the background and keep its PID.
-```text
-npm run dev &
+**Server lifecycle:** the dev server is the project's own program, so it runs through `specforge run --`: start the
+framework's command from the table above in the background and keep its PID.
+```bash
+specforge run -- npm run dev &
 DEV_SERVER_PID=$!
 ```
 ```bash
@@ -524,7 +524,7 @@ specforge wait --for 30s --url http://localhost:3000
 |---------|----------|
 | Server won't start | Check error, fix issue, retry (don't proceed to checkpoint) |
 | Port in use | Kill stale process or use alternate port |
-| Missing dependency | Run `npm install`, retry |
+| Missing dependency | The user installs it (`checkpoint:human-action`: GSD installs nothing), retry |
 | Build error | Fix the error first (bug, not checkpoint issue) |
 | Auth error | Create auth gate checkpoint |
 | Network timeout | Retry with backoff, then checkpoint if persistent |
@@ -649,7 +649,7 @@ specforge wait --for 30s --url http://localhost:3000
 
 <task type="auto">
   <name>Start dev server for auth testing</name>
-  <action>Run `npm run dev` in background, wait for ready signal</action>
+  <action>Run `specforge run -- npm run dev` in background, wait for ready signal</action>
   <verify>fetch http://localhost:3000 returns 200</verify>
   <done>Dev server running at http://localhost:3000</done>
 </task>
@@ -692,7 +692,7 @@ specforge wait --for 30s --url http://localhost:3000
 ```xml
 <task type="auto">
   <name>Start dev server</name>
-  <action>Run `npm run dev` in background</action>
+  <action>Run `specforge run -- npm run dev` in background</action>
   <verify>fetch http://localhost:3000 returns 200</verify>
 </task>
 
@@ -718,7 +718,7 @@ specforge wait --for 30s --url http://localhost:3000
 <!-- GOOD: Claude deploys, user verifies -->
 <task type="auto">
   <name>Deploy to Vercel</name>
-  <action>Run `vercel --yes`. Capture URL.</action>
+  <action>Run `specforge run -- vercel --yes`. Capture URL.</action>
   <verify>vercel ls shows deployment, fetch returns 200</verify>
 </task>
 

@@ -94,7 +94,7 @@ user who wants a preferred set has `review.default_reviewers`. Both stay lenient
 If `section_manifest` is `null` or `"reviewer-instances-note-1"` is in its `included` list: read and execute `gsd-core/workflows/review/steps/reviewer-instances-note-1.md`. Otherwise skip — do not read the file.
 <!-- /gsd:section -->
 
-If no CLIs are available:
+If no CLIs are available, display:
 ```
 No external AI CLIs found. Install at least one:
 - codex: https://github.com/openai/codex

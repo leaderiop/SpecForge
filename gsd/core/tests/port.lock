@@ -171,7 +171,9 @@ agents/gsd-executor.md	kept	124+6	6f1cd221ec52
 agents/gsd-executor.md	own	130+4	4	270269f22421	58229bb88836	served
 agents/gsd-executor.md	kept	134+25	682a24f8cd73
 agents/gsd-executor.md	own	159+1	1	f65b2865ec6a	4088ea0b75ad	review
-agents/gsd-executor.md	kept	160+104	6984f586389a
+agents/gsd-executor.md	kept	160+53	303d1f7fdfa8
+agents/gsd-executor.md	own	213+1	1	4faa83fbb99c	c0d166c08d87	prose
+agents/gsd-executor.md	kept	214+50	9d71d3df41a7
 agents/gsd-executor.md	own	264+1	5	6378f092b76e	dd510c61d4c3	agent
 agents/gsd-executor.md	kept	265+5	b096bbe8df8d
 agents/gsd-executor.md	own	270+1	1	1a8cf58ac29b	ed1eba1506f2	agent
@@ -180,8 +182,8 @@ agents/gsd-executor.md	own	274+0	3	e3b0c44298fc	7af64a663945	agent
 agents/gsd-executor.md	kept	274+34	f565d815d7b2
 agents/gsd-executor.md	own	308+3	3	765b1da8d4fb	3f44cf8d5e91	ported-name
 agents/gsd-executor.md	kept	311+79	3f2148b824c6
-agents/gsd-executor.md	own	390+1	0	57bbe75c4a9f	e3b0c44298fc	served
-agents/gsd-executor.md	kept	391+21	1ef64ac84261
+agents/gsd-executor.md	own	390+2	1	e721c463f651	5d4c299c22a9	served
+agents/gsd-executor.md	kept	392+20	25609de5c90c
 agents/gsd-executor.md	own	412+2	2	c8bb60611b89	e1c3aa8fdc80	ported-name
 agents/gsd-executor.md	kept	414+12	4252c69781fd
 agents/gsd-executor.md	own	426+1	9	02e50e45e5ba	f1ffd14f4335	typed-edit
@@ -193,7 +195,9 @@ agents/gsd-executor.md	kept	436+6	f16e2fa1d950
 agents/gsd-executor.md	own	442+23	0	e331dccc41a4	e3b0c44298fc	served
 agents/gsd-executor.md	kept	465+6	d41227d15b73
 agents/gsd-executor.md	own	471+1	1	a04893094d3d	132c12f0fbf8	served
-agents/gsd-executor.md	kept	472+14	2eb866f047a1
+agents/gsd-executor.md	kept	472+8	1c08830d021d
+agents/gsd-executor.md	own	480+1	1	d3dd3a1a02aa	7e397802988c	served
+agents/gsd-executor.md	kept	481+5	422ebc5d0286
 agents/gsd-executor.md	own	486+3	6	c7280d075672	1e8f83d01c3d	served
 agents/gsd-executor.md	kept	489+3	062a756bf38c
 agents/gsd-executor.md	own	492+10	3	446bbc7800bf	04224fea310f	ported-name
@@ -201,7 +205,9 @@ agents/gsd-executor.md	kept	502+1	84257dea8835
 agents/gsd-executor.md	own	503+1	1	b560b4424cea	a9a6a9bd0334	review
 agents/gsd-executor.md	kept	504+10	df71a36d3a69
 agents/gsd-executor.md	own	514+1	1	fb6918b4c623	0316ebfb5708	served
-agents/gsd-executor.md	kept	515+11	8fcb22a426aa
+agents/gsd-executor.md	kept	515+7	c5f0bdc8d792
+agents/gsd-executor.md	own	522+1	1	3085ded5070b	e52da5a631e3	served
+agents/gsd-executor.md	kept	523+3	5273fdc4bd58
 agents/gsd-executor.md	own	526+2	2	9ae1e31d2492	581a7a2245aa	served
 agents/gsd-executor.md	kept	528+17	7d0bed13fc91
 agents/gsd-executor.md	own	545+8	4	e3338a179947	71813ababc2c	ported-name
@@ -210,15 +216,25 @@ agents/gsd-executor.md	own	554+10	7	0167aef9ed33	6e1040e5d65f	relic
 agents/gsd-executor.md	kept	564+1	ad332335cfaa
 agents/gsd-executor.md	own	565+1	1	765d60237c65	9b52da7b606a	served
 agents/gsd-executor.md	kept	566+3	3c1505c0f61e
-agents/gsd-executor.md	own	569+6	6	00cb2082d05d	3e8a6eb4a6cb	review
+agents/gsd-executor.md	own	569+6	6	00cb2082d05d	86a37bdeef29	git
 agents/gsd-executor.md	kept	575+3	ef06832c93d1
 agents/gsd-executor.md	own	578+1	1	45112a019f85	e1c5aa32277a	served
 agents/gsd-executor.md	kept	579+6	eaaadde66552
 agents/gsd-executor.md	own	585+1	1	8bd370483f0d	dacfb0553a0b	served
-agents/gsd-executor.md	kept	586+51	c59da7e9a547
+agents/gsd-executor.md	kept	586+7	82755d127b60
+agents/gsd-executor.md	own	593+1	1	145ada4bb837	34a1e9152ec4	prose
+agents/gsd-executor.md	kept	594+23	7426609f9624
+agents/gsd-executor.md	own	617+1	1	019315da9cb8	75c034f164ce	prose
+agents/gsd-executor.md	kept	618+9	59d452f42239
+agents/gsd-executor.md	own	627+2	2	980e34ce97b2	302d77dcb991	served
+agents/gsd-executor.md	kept	629+2	86ece5f2cfa3
+agents/gsd-executor.md	own	631+2	2	ba7642921268	3efa639b5095	served
+agents/gsd-executor.md	kept	633+4	6fab6d3cfa92
 agents/gsd-executor.md	own	637+1	1	5946f1f8cdaa	a1a04676112f	served
-agents/gsd-executor.md	kept	638+7	3c63fec2c01a
-agents/gsd-executor.md	own	645+0	26	e3b0c44298fc	ede3e6c3d560	agent
+agents/gsd-executor.md	kept	638+3	284c5d9bb49e
+agents/gsd-executor.md	own	641+1	1	ef9b5089a571	46919587c5e9	served
+agents/gsd-executor.md	kept	642+3	956a682e7b53
+agents/gsd-executor.md	own	645+0	26	e3b0c44298fc	34c195b5579f	git
 agents/gsd-executor.md	kept	645+1	20a977861215
 agents/gsd-executor.md	own	646+16	3	20ab78bfb6e9	d08683f0d60b	typed-edit
 agents/gsd-executor.md	kept	662+3	c3031fd49e12
@@ -339,7 +355,7 @@ agents/gsd-pattern-mapper.compact.md	own	47+1	1	9dac02975c35	66bdfa294b94	agent
 agents/gsd-pattern-mapper.compact.md	kept	48+24	9b4914bd13d4
 agents/gsd-pattern-mapper.compact.md	own	72+4	10	2f420e3fd99b	cc4fa2aa3da6	agent
 agents/gsd-pattern-mapper.compact.md	kept	76+26	dcd4007a4504
-agents/gsd-pattern-mapper.compact.md	own	102+1	1	398fd42cf199	25ad507af672	agent
+agents/gsd-pattern-mapper.compact.md	own	102+1	1	398fd42cf199	79ff5d461ce6	git
 agents/gsd-pattern-mapper.compact.md	kept	103+22	d7ebb9a6956b
 agents/gsd-pattern-mapper.compact.md	own	125+3	3	0efa0f2a57f8	46506409894a	agent
 agents/gsd-pattern-mapper.compact.md	kept	128+9	8428afc9fae5
@@ -367,7 +383,9 @@ agents/gsd-pattern-mapper.md	kept	43+7	ca6d7e1d98c1
 agents/gsd-pattern-mapper.md	own	50+1	1	219cc4b67df7	68ce4a0d93b7	agent
 agents/gsd-pattern-mapper.md	kept	51+24	5fe0386c1d74
 agents/gsd-pattern-mapper.md	own	75+3	9	05d03ab16364	a052c9535a27	agent
-agents/gsd-pattern-mapper.md	kept	78+42	be7d007f71a7
+agents/gsd-pattern-mapper.md	kept	78+39	31abc61726bd
+agents/gsd-pattern-mapper.md	own	117+1	1	4b7af8ea66c0	ae9772ce337d	git
+agents/gsd-pattern-mapper.md	kept	118+2	7e470bdd1d1b
 agents/gsd-pattern-mapper.md	own	120+1	1	6bb9d077c04a	ed342e686674	agent
 agents/gsd-pattern-mapper.md	kept	121+34	565c84fa5ca6
 agents/gsd-pattern-mapper.md	own	155+5	5	c4216d86c36a	2b30474dced6	served
@@ -549,10 +567,12 @@ agents/gsd-planner.md	own	38+1	1	92f770d3a109	380639057f18	agent
 agents/gsd-planner.md	kept	39+29	2f533c91e314
 agents/gsd-planner.md	own	68+1	1	05608c3e258f	307894c5e55d	thread
 agents/gsd-planner.md	kept	69+119	9af7a501aee2
-agents/gsd-planner.md	own	188+1	1	7d020638f73a	7621ab2f684f	agent
+agents/gsd-planner.md	own	188+1	1	7d020638f73a	b31f224d0b13	prose
 agents/gsd-planner.md	kept	189+3	04b89ce160d9
 agents/gsd-planner.md	own	192+3	5	0df166c71eff	8f8bd250c152	prose
-agents/gsd-planner.md	kept	195+81	88b7f0253f2b
+agents/gsd-planner.md	kept	195+47	63803c7558de
+agents/gsd-planner.md	own	242+1	1	e74715ba4ef8	d191ddbe0803	prose
+agents/gsd-planner.md	kept	243+33	d6365578b871
 agents/gsd-planner.md	own	276+1	1	7c6eee157d11	77d8d6ac8238	agent
 agents/gsd-planner.md	kept	277+29	ac1c144b972b
 agents/gsd-planner.md	own	306+89	61	9828b3ecfc08	f2699b00f9dd	ported-name
@@ -1026,7 +1046,9 @@ commands/gsd/complete-milestone.md	kept	51+44	e8fc5af63858
 commands/gsd/complete-milestone.md	own	95+19	5	3be32a7a9e3d	18f197c35ba0	ported-name
 commands/gsd/complete-milestone.md	kept	114+3	653ca80bab7d
 commands/gsd/complete-milestone.md	own	117+1	1	0285d34f695f	dd50c93631cf	prose
-commands/gsd/complete-milestone.md	kept	118+11	656faae3c9c2
+commands/gsd/complete-milestone.md	kept	118+1	cfe038eee6ee
+commands/gsd/complete-milestone.md	own	119+1	1	12ff23fac324	614424eec8d1	served
+commands/gsd/complete-milestone.md	kept	120+9	3c01450843ca
 commands/gsd/complete-milestone.md	own	129+5	3	590cb8128cd3	07dbd6bd2e41	ported-name
 commands/gsd/complete-milestone.md	kept	134+10	aa9164f19159
 commands/gsd/complete-milestone.md	own	144+3	0	89f3f34cfdd3	e3b0c44298fc	relic
@@ -1128,11 +1150,15 @@ commands/gsd/plan-phase.md	own	51+1	1	f638bd89e285	a623f51b741d	prose
 commands/gsd/plan-phase.md	kept	52+8	a8c8551a42f9
 commands/gsd/plan-phase.md	own	60+1	1	86dfeddf3554	f83e017e59eb	prose
 commands/gsd/plan-phase.md	kept	61+11	196d76aab6b4
-commands/gsd/plan-review-convergence.md	kept	16+56	6a94942c6e1a
+commands/gsd/plan-review-convergence.md	kept	16+47	52b2dacb2aed
+commands/gsd/plan-review-convergence.md	own	63+1	1	d53763a05cb9	648dd7e416e0	served
+commands/gsd/plan-review-convergence.md	kept	64+8	00cdb1ea06b7
 commands/gsd/pr-branch.md	kept	12+6	76ce7f72a8b8
 commands/gsd/pr-branch.md	own	18+1	1	191315a91d5d	c7faf56ed576	ported-name
 commands/gsd/pr-branch.md	kept	19+14	e29db262de9d
-commands/gsd/progress.md	kept	15+41	83067231088e
+commands/gsd/progress.md	kept	15+18	744329e6b1c3
+commands/gsd/progress.md	own	33+1	1	56ebe6bb5719	3b350f8b0278	served
+commands/gsd/progress.md	kept	34+22	d8c8d7376ff7
 commands/gsd/quick-batch.md	kept	15+8	a241f64d3eba
 commands/gsd/quick-batch.md	own	23+2	3	dd554bfdf6c7	cbfacc77c5bb	typed-edit
 commands/gsd/quick-batch.md	kept	25+40	25571b23ce7b
@@ -1282,17 +1308,39 @@ gsd-core/references/checkpoints.md	kept	1+32	5214b8ee2ad3
 gsd-core/references/checkpoints.md	own	33+1	1	f77586ab1864	bd4d0b46221b	prose
 gsd-core/references/checkpoints.md	kept	34+3	c8eefaf645e1
 gsd-core/references/checkpoints.md	own	37+1	1	13491a068139	5bcd79cd4949	ported-name
-gsd-core/references/checkpoints.md	kept	38+89	4734db9b2208
+gsd-core/references/checkpoints.md	kept	38+32	a6e644371441
+gsd-core/references/checkpoints.md	own	70+1	1	5dfc59c9687f	85c583ba118d	served
+gsd-core/references/checkpoints.md	kept	71+22	79bda87926ed
+gsd-core/references/checkpoints.md	own	93+1	1	7e53093a5688	f2865286de37	served
+gsd-core/references/checkpoints.md	kept	94+33	8b299e2e30ee
 gsd-core/references/checkpoints.md	own	127+1	1	dfb131f399d8	3e5add88f6e3	served
 gsd-core/references/checkpoints.md	kept	128+4	b24ea004120c
 gsd-core/references/checkpoints.md	own	132+1	1	e7d99760b553	f9153486753a	ported-name
-gsd-core/references/checkpoints.md	kept	133+357	5c44d80232f8
-gsd-core/references/checkpoints.md	own	490+3	3	71e7ce66b6eb	46765ab0ada7	prose
-gsd-core/references/checkpoints.md	kept	493+2	af3c7e2ec58f
+gsd-core/references/checkpoints.md	kept	133+153	e819277ffc89
+gsd-core/references/checkpoints.md	own	286+1	1	d128238c7a5c	c7d99649ff00	served
+gsd-core/references/checkpoints.md	kept	287+20	b475dfb7eed2
+gsd-core/references/checkpoints.md	own	307+1	1	fae707d97ea9	78579c16b028	served
+gsd-core/references/checkpoints.md	kept	308+161	4165bfe53171
+gsd-core/references/checkpoints.md	own	469+1	1	d2a7d961eda9	70a5a1e21a66	prose
+gsd-core/references/checkpoints.md	kept	470+5	4f0ba3ea3350
+gsd-core/references/checkpoints.md	own	475+2	2	dbb5190b579d	e51e109789a1	served
+gsd-core/references/checkpoints.md	kept	477+13	86192d2ac49e
+gsd-core/references/checkpoints.md	own	490+1	2	c1f9c2d2456e	ae7ff9230d05	prose
+gsd-core/references/checkpoints.md	kept	491+1	ad332335cfaa
+gsd-core/references/checkpoints.md	own	492+2	1	e78555a54791	a0f8a3fa0aea	served
+gsd-core/references/checkpoints.md	kept	494+1	6a0230321da3
 gsd-core/references/checkpoints.md	own	495+6	7	58d64e2ff594	156b37c39140	ported-name
-gsd-core/references/checkpoints.md	kept	501+31	a5d4c51a8579
+gsd-core/references/checkpoints.md	kept	501+24	9d28b8a4b6c2
+gsd-core/references/checkpoints.md	own	525+1	1	c40025aa7723	d4b8b13a2998	prose
+gsd-core/references/checkpoints.md	kept	526+6	a768c46cbd71
 gsd-core/references/checkpoints.md	own	532+1	1	a637aea9d1bf	e38d7ee89ece	wait
-gsd-core/references/checkpoints.md	kept	533+280	3429efc9dc50
+gsd-core/references/checkpoints.md	kept	533+117	1dc17b92b8b2
+gsd-core/references/checkpoints.md	own	650+1	1	7896f5818284	0816ce39bd31	served
+gsd-core/references/checkpoints.md	kept	651+42	ae14d3165dab
+gsd-core/references/checkpoints.md	own	693+1	1	6f53028e807d	a8d2527a58d6	served
+gsd-core/references/checkpoints.md	kept	694+25	817373154c30
+gsd-core/references/checkpoints.md	own	719+1	1	188ddf2237c0	832d6956759f	served
+gsd-core/references/checkpoints.md	kept	720+93	df85c3e8e232
 gsd-core/references/checkpoints.md	own	813+0	2	e3b0c44298fc	10d4e3820cac	review
 gsd-core/references/checkpoints.md	kept	813+35	b35f664b5ece
 gsd-core/references/compact-content-gate.md	kept	1+10	3daed2e5e59e
@@ -1389,7 +1437,9 @@ gsd-core/references/failing-direction.md	kept	38+42	c078a4d0cefd
 gsd-core/references/few-shot-examples/plan-checker.md	kept	1+74	aac7d938bb4e
 gsd-core/references/few-shot-examples/verifier.md	kept	1+30	84eeb939441c
 gsd-core/references/few-shot-examples/verifier.md	own	31+1	1	29db3db79c99	872c06faafc1	served
-gsd-core/references/few-shot-examples/verifier.md	kept	32+12	5911378f2973
+gsd-core/references/few-shot-examples/verifier.md	kept	32+1	b3f1c19008b2
+gsd-core/references/few-shot-examples/verifier.md	own	33+1	1	8cf7a1e91757	8af0a8737727	served
+gsd-core/references/few-shot-examples/verifier.md	kept	34+10	21f290abe9d7
 gsd-core/references/few-shot-examples/verifier.md	own	44+1	1	f63335e9cec8	8a6e985ace11	served
 gsd-core/references/few-shot-examples/verifier.md	kept	45+1	b18e1ea1aeb7
 gsd-core/references/few-shot-examples/verifier.md	own	46+1	1	29992bf39f87	2fecc5a2e156	served
@@ -1404,7 +1454,9 @@ gsd-core/references/gate-prompts.md	kept	5+100	548fc04a7d8f
 gsd-core/references/gates.md	kept	1+71	bd79c7f90c8c
 gsd-core/references/git-integration.md	kept	1+16	1e682a91871c
 gsd-core/references/git-integration.md	own	17+2	2	5fac6798129d	5a786e141649	prose
-gsd-core/references/git-integration.md	kept	19+35	5aef5837e31b
+gsd-core/references/git-integration.md	kept	19+13	da346cc2e8b5
+gsd-core/references/git-integration.md	own	32+1	1	6ecb3203a353	f71cb4487fb1	served
+gsd-core/references/git-integration.md	kept	33+21	fad4bd8b8025
 gsd-core/references/git-integration.md	own	54+1	1	67d3ab31731c	cb33d8e7ba2d	ported-name
 gsd-core/references/git-integration.md	kept	55+7	658964aaa675
 gsd-core/references/git-integration.md	own	62+1	1	e21d4aa7199b	7ceb3cb52156	thread
@@ -1436,10 +1488,12 @@ gsd-core/references/gsd-run-resolver.md	own	7+1	1	c71090e895dc	ea4bf2e52305	port
 gsd-core/references/gsd-run-resolver.md	kept	8+2	47c06c561d5c
 gsd-core/references/honest-verifier.md	kept	1+106	601aab061a9d
 gsd-core/references/ios-scaffold.md	kept	1+28	55229a32e993
-gsd-core/references/ios-scaffold.md	own	29+1	3	ad332335cfaa	5b646355439b	prose
+gsd-core/references/ios-scaffold.md	own	29+1	3	ad332335cfaa	1e0aa566f1c8	prose
 gsd-core/references/ios-scaffold.md	kept	30+38	03a44a73b316
 gsd-core/references/ios-scaffold.md	own	68+1	1	bdda8fc01623	49b2b5b0acbb	served
-gsd-core/references/ios-scaffold.md	kept	69+51	4f1b51212301
+gsd-core/references/ios-scaffold.md	kept	69+48	db2e763397be
+gsd-core/references/ios-scaffold.md	own	117+1	1	7c2ba10fd885	319717bf597a	served
+gsd-core/references/ios-scaffold.md	kept	118+2	5f046190424d
 gsd-core/references/ios-scaffold.md	own	120+4	4	0690ab8d8faa	c9ebd6e68d33	served
 gsd-core/references/ios-scaffold.md	kept	124+1	e3b0c44298fc
 gsd-core/references/loop-hook-dispatch.md	kept	1+2	665e356ab893
@@ -1549,10 +1603,10 @@ gsd-core/references/planner-antipatterns.md	own	167+1	1	fee8ce70e01f	5abcf87fa71
 gsd-core/references/planner-antipatterns.md	kept	168+1	4e9f9132e1f6
 gsd-core/references/planner-antipatterns.md	own	169+1	1	461a8b376c20	3e35448d5886	served
 gsd-core/references/planner-antipatterns.md	kept	170+16	6226ee3e82c8
-gsd-core/references/planner-antipatterns.md	own	186+1	1	a7460e020cad	90e9b805845a	served
+gsd-core/references/planner-antipatterns.md	own	186+1	1	a7460e020cad	289507df8825	served
 gsd-core/references/planner-antipatterns.md	kept	187+4	d70c45f5cb15
-gsd-core/references/planner-antipatterns.md	own	191+5	5	346022e19b81	c05bb55a5a94	served
-gsd-core/references/planner-antipatterns.md	kept	196+5	3f06caa1f8ed
+gsd-core/references/planner-antipatterns.md	own	191+7	7	9eb53528b7bd	ae38b7bc1604	prose
+gsd-core/references/planner-antipatterns.md	kept	198+3	a338ef159a89
 gsd-core/references/planner-antipatterns.md	own	201+4	4	ebfa24ddc185	0aeffb6d7c5c	served
 gsd-core/references/planner-antipatterns.md	kept	205+3	67945516a7dc
 gsd-core/references/planner-antipatterns.md	own	208+1	1	85840e203d15	b4c17196b1e3	files
@@ -1701,9 +1755,13 @@ gsd-core/references/planning-config.md	kept	13+3	4a13bac0acf7
 gsd-core/references/planning-config.md	own	16+5	0	fd2b963b57b2	e3b0c44298fc	review
 gsd-core/references/planning-config.md	kept	21+19	f0efb7b5a0d7
 gsd-core/references/planning-config.md	own	40+3	0	161e6cc1ba66	e3b0c44298fc	ported-name
-gsd-core/references/planning-config.md	kept	43+4	16ba2286bc64
+gsd-core/references/planning-config.md	kept	43+1	3bdf7a0d3e48
+gsd-core/references/planning-config.md	own	44+1	1	41be6afe9fbb	bccae76aae39	prose
+gsd-core/references/planning-config.md	kept	45+2	cd7e50b06b74
 gsd-core/references/planning-config.md	own	47+1	0	d1061523ace8	e3b0c44298fc	served
-gsd-core/references/planning-config.md	kept	48+36	d38edcdcbc01
+gsd-core/references/planning-config.md	kept	48+7	6804ed47359b
+gsd-core/references/planning-config.md	own	55+2	2	2a554963b3cb	db15db8e9629	served
+gsd-core/references/planning-config.md	kept	57+27	610572f1d5bb
 gsd-core/references/planning-config.md	own	84+88	6	abc0ba4df93d	607f140d2a5a	ported-name
 gsd-core/references/planning-config.md	kept	172+38	5ce6afe5d22c
 gsd-core/references/planning-config.md	own	210+1	1	37aa4c6f5de6	f969b0a20454	answer
@@ -1856,7 +1914,7 @@ gsd-core/references/tdd.md	own	53+2	2	6029212e10a3	4d947eba7e35	ported-name
 gsd-core/references/tdd.md	kept	55+25	27065db4ce13
 gsd-core/references/tdd.md	own	80+5	3	73d7c20699e3	5f8cf0afd0bd	prose
 gsd-core/references/tdd.md	kept	85+13	d7acd33dba75
-gsd-core/references/tdd.md	own	98+4	4	1bcfebee9ff4	36965f4f9c67	ported-name
+gsd-core/references/tdd.md	own	98+4	4	1bcfebee9ff4	f8c52c77178d	ported-name
 gsd-core/references/tdd.md	kept	102+3	928ec9d1a842
 gsd-core/references/tdd.md	own	105+2	2	05fb45b14d64	aec2a2bf3c76	ported-name
 gsd-core/references/tdd.md	kept	107+1	39644e97f06b
@@ -1866,9 +1924,7 @@ gsd-core/references/tdd.md	own	114+1	1	3fe77f514073	63e1102796f7	thread
 gsd-core/references/tdd.md	kept	115+4	ba03cc4d6e38
 gsd-core/references/tdd.md	own	119+1	1	5d382370329d	78948b4c90cf	thread
 gsd-core/references/tdd.md	kept	120+62	36b4d388f8f0
-gsd-core/references/tdd.md	own	182+1	6	7f5de350c618	0126a16bd9e3	prose
-gsd-core/references/tdd.md	kept	183+2	8e2267723a3e
-gsd-core/references/tdd.md	own	185+1	0	ae5defcd818c	e3b0c44298fc	served
+gsd-core/references/tdd.md	own	182+4	8	ba08d65e4b46	cca2414357e7	prose
 gsd-core/references/tdd.md	kept	186+86	0543e9199bdf
 gsd-core/references/tdd.md	own	272+1	1	89d3b6e9f761	d97d60424c0c	thread
 gsd-core/references/tdd.md	kept	273+17	6c031e61632f
@@ -2075,11 +2131,13 @@ gsd-core/references/verifier-wiring-patterns.md	kept	98+4	127d4146f980
 gsd-core/references/verify-command-path-resolvability.md	kept	1+17	498d40c184a5
 gsd-core/references/verify-command-path-resolvability.md	own	18+1	1	11ba369ab99c	f139c756084c	ported-name
 gsd-core/references/verify-command-path-resolvability.md	kept	19+3	d24d8ec8957f
-gsd-core/references/verify-command-path-resolvability.md	own	22+2	7	af290092554c	f240577df1a9	prose
+gsd-core/references/verify-command-path-resolvability.md	own	22+2	7	af290092554c	51a0db25536a	prose
 gsd-core/references/verify-command-path-resolvability.md	kept	24+28	00288263fca5
 gsd-core/references/verify-mvp-mode.md	kept	1+16	272bc635e0b9
 gsd-core/references/verify-mvp-mode.md	own	17+1	1	c4e7ee91058c	2d42cad74296	ported-name
-gsd-core/references/verify-mvp-mode.md	kept	18+52	773fda5cee39
+gsd-core/references/verify-mvp-mode.md	kept	18+12	6c286f59c569
+gsd-core/references/verify-mvp-mode.md	own	30+1	1	397c3d7962a5	e0762083d355	served
+gsd-core/references/verify-mvp-mode.md	kept	31+39	4a25a93b53f0
 gsd-core/references/verify-mvp-mode.md	own	70+1	1	060d66ced10d	37a4e92d111a	served
 gsd-core/references/verify-mvp-mode.md	kept	71+14	eb8a982e9877
 gsd-core/references/verify-mvp-mode.md	own	85+1	1	3bc1758c751e	64eef9739540	prose
@@ -2111,7 +2169,9 @@ gsd-core/references/workstream-flag.md	own	151+4	4	773351b97fb0	184fd3952745	por
 gsd-core/references/workstream-flag.md	kept	155+2	ea0d49b5c402
 gsd-core/references/workstream-flag.md	own	157+4	4	22af03e7513f	71f9909db46b	ported-name
 gsd-core/references/workstream-flag.md	kept	161+2	47c06c561d5c
-gsd-core/references/worktree-branch-check.md	kept	1+26	db4bbb9ade0e
+gsd-core/references/worktree-branch-check.md	kept	1+6	8e3f04fd0756
+gsd-core/references/worktree-branch-check.md	own	7+1	1	209764a273b5	75f60d6666ea	served
+gsd-core/references/worktree-branch-check.md	kept	8+19	4c9442e53696
 gsd-core/references/worktree-branch-check.md	own	27+3	3	b30267ce342d	1319cf6ca675	served
 gsd-core/references/worktree-branch-check.md	kept	30+3	5360765d72f0
 gsd-core/references/worktree-branch-check.md	own	33+1	1	15089d9102a3	f05a158c9096	served
@@ -2144,7 +2204,9 @@ gsd-core/references/worktree-path-safety.md	kept	154+13	421067568dfc
 gsd-core/references/worktree-path-safety.md	own	167+1	1	a04893094d3d	132c12f0fbf8	served
 gsd-core/references/worktree-path-safety.md	kept	168+1	b38780a76836
 gsd-core/references/worktree-path-safety.md	own	169+1	1	7387be959b74	b293ea514819	answer
-gsd-core/references/worktree-path-safety.md	kept	170+23	cf0b09ae3a36
+gsd-core/references/worktree-path-safety.md	kept	170+6	d1de09e46509
+gsd-core/references/worktree-path-safety.md	own	176+1	1	5649d8c3b5f1	f927f76d1c47	served
+gsd-core/references/worktree-path-safety.md	kept	177+16	0f4867ae02ea
 gsd-core/references/worktree-path-safety.md	own	193+211	8	6ee141176f87	9ef9a8a46389	served
 gsd-core/references/worktree-path-safety.md	kept	404+9	1affa4b8abc0
 gsd-core/references/worktree-path-safety.md	own	413+4	4	e367b4b4064f	cecf2a364cec	answer
@@ -2291,7 +2353,9 @@ gsd-core/templates/user-setup.compact.md	kept	48+1	ad332335cfaa
 gsd-core/templates/user-setup.compact.md	own	49+46	22	61e2404992f0	90e92b251844	prose
 gsd-core/templates/user-setup.compact.md	kept	95+5	49babd7c0dc2
 gsd-core/templates/user-setup.compact.md	own	100+3	3	4b77f27a653d	79d450e34cc0	prose
-gsd-core/templates/user-setup.compact.md	kept	103+9	544c6b10ba64
+gsd-core/templates/user-setup.compact.md	kept	103+4	f962808154fe
+gsd-core/templates/user-setup.compact.md	own	107+1	1	c44e9e647f68	27cbc19efb28	served
+gsd-core/templates/user-setup.compact.md	kept	108+4	c8cb233eb7f0
 gsd-core/templates/user-setup.compact.md	own	112+1	1	fcd3198675b0	2c110855bb26	prose
 gsd-core/templates/user-setup.compact.md	kept	113+4	07e57e1ec96a
 gsd-core/templates/user-setup.compact.md	own	117+76	0	c80de553f90e	e3b0c44298fc	served
@@ -2306,7 +2370,9 @@ gsd-core/templates/user-setup.md	kept	48+1	ad332335cfaa
 gsd-core/templates/user-setup.md	own	49+46	22	61e2404992f0	90e92b251844	prose
 gsd-core/templates/user-setup.md	kept	95+5	49babd7c0dc2
 gsd-core/templates/user-setup.md	own	100+3	3	4b77f27a653d	79d450e34cc0	prose
-gsd-core/templates/user-setup.md	kept	103+9	544c6b10ba64
+gsd-core/templates/user-setup.md	kept	103+4	f962808154fe
+gsd-core/templates/user-setup.md	own	107+1	1	c44e9e647f68	27cbc19efb28	served
+gsd-core/templates/user-setup.md	kept	108+4	c8cb233eb7f0
 gsd-core/templates/user-setup.md	own	112+1	1	fcd3198675b0	2c110855bb26	prose
 gsd-core/templates/user-setup.md	kept	113+4	07e57e1ec96a
 gsd-core/templates/user-setup.md	own	117+179	0	0ce0918d86b8	e3b0c44298fc	served
@@ -3197,7 +3263,9 @@ gsd-core/workflows/execute-phase/steps/completion-reconciliation.md	kept	28+6	31
 gsd-core/workflows/execute-phase/steps/completion-reconciliation.md	own	34+1	1	443000fda853	72d554e4b8af	ported-name
 gsd-core/workflows/execute-phase/steps/completion-reconciliation.md	kept	35+1	c7bbe50ea406
 gsd-core/workflows/execute-phase/steps/completion-reconciliation.md	own	36+2	2	5ceca5458fe1	3e396ff36a77	served
-gsd-core/workflows/execute-phase/steps/completion-reconciliation.md	kept	38+23	2219883a6f78
+gsd-core/workflows/execute-phase/steps/completion-reconciliation.md	kept	38+13	1e387d71e020
+gsd-core/workflows/execute-phase/steps/completion-reconciliation.md	own	51+1	1	e5c16b9c91e5	25f8802c4bb1	served
+gsd-core/workflows/execute-phase/steps/completion-reconciliation.md	kept	52+9	dd01f0381fad
 gsd-core/workflows/execute-phase/steps/executor-isolation-dispatch.md	own	1+475	2	3777d67a0fe4	7a157c5349a5	ported-name
 gsd-core/workflows/execute-phase/steps/executor-isolation-dispatch.md	kept	476+2	01ba4719c80b
 gsd-core/workflows/execute-phase/steps/executor-progress-policy.md	kept	1+38	c75c9bdfbca1
@@ -3222,7 +3290,7 @@ gsd-core/workflows/execute-phase/steps/per-plan-executor-routing.md	own	12+1	2	e
 gsd-core/workflows/execute-phase/steps/per-plan-executor-routing.md	kept	13+5	14dd0890f9dd
 gsd-core/workflows/execute-phase/steps/per-plan-executor-routing.md	own	18+19	9	9944b12ae7bb	eb369b360baa	prose
 gsd-core/workflows/execute-phase/steps/per-plan-executor-routing.md	kept	37+4	962cc10b9782
-gsd-core/workflows/execute-phase/steps/per-plan-executor-routing.md	own	41+14	10	bffce4ba874a	f3b7f342cf32	ported-name
+gsd-core/workflows/execute-phase/steps/per-plan-executor-routing.md	own	41+14	10	bffce4ba874a	0484899b40a4	ported-name
 gsd-core/workflows/execute-phase/steps/per-plan-executor-routing.md	kept	55+2	3769d237cd42
 gsd-core/workflows/execute-phase/steps/per-plan-executor-routing.md	own	57+6	6	dabdbcbb891f	e5047f7a464a	prose
 gsd-core/workflows/execute-phase/steps/per-plan-executor-routing.md	kept	63+5	d44e56666e75
@@ -3454,7 +3522,7 @@ gsd-core/workflows/execute-plan.md	own	129+1	1	fae12417868b	40c24e67cf89	prose
 gsd-core/workflows/execute-plan.md	kept	130+11	ef9b379ddc86
 gsd-core/workflows/execute-plan.md	own	141+1	1	62a338bed8b8	e61c99e99d57	ported-name
 gsd-core/workflows/execute-plan.md	kept	142+6	a73f2e6feaf3
-gsd-core/workflows/execute-plan.md	own	148+3	3	3e505568db08	9b2661914cff	ported-name
+gsd-core/workflows/execute-plan.md	own	148+3	3	3e505568db08	be94808d45cd	ported-name
 gsd-core/workflows/execute-plan.md	kept	151+7	b09d0e9e3065
 gsd-core/workflows/execute-plan.md	own	158+1	1	87000bcaeedd	4daef05be715	served
 gsd-core/workflows/execute-plan.md	kept	159+7	575cbb7c0132
@@ -3468,7 +3536,7 @@ gsd-core/workflows/execute-plan.md	own	222+1	1	acb43f5d3de9	b6681a7b1ee3	ported-
 gsd-core/workflows/execute-plan.md	kept	223+13	7519154b5f3d
 gsd-core/workflows/execute-plan.md	own	236+1	1	9f4176fa4ef3	5494aeac5ba6	ported-name
 gsd-core/workflows/execute-plan.md	kept	237+33	909bd7328437
-gsd-core/workflows/execute-plan.md	own	270+3	10	5c0a27eb4777	a388f9093b3b	prose
+gsd-core/workflows/execute-plan.md	own	270+3	10	5c0a27eb4777	51eca5cd83bd	prose
 gsd-core/workflows/execute-plan.md	kept	273+20	c3b1455e747c
 gsd-core/workflows/execute-plan.md	own	293+1	1	bbab1f41e5c9	bba9e92aaaf3	review
 gsd-core/workflows/execute-plan.md	kept	294+49	1c8756d44de2
@@ -3590,7 +3658,7 @@ gsd-core/workflows/ingest-docs.md	own	50+1	1	18d6afef9586	b96776c47062	workflow
 gsd-core/workflows/ingest-docs.md	kept	51+2	5f046190424d
 gsd-core/workflows/ingest-docs.md	own	53+7	6	30245518da17	944f3b19fd9b	ported-name
 gsd-core/workflows/ingest-docs.md	kept	60+4	b28fac2a3468
-gsd-core/workflows/ingest-docs.md	own	64+3	3	9588ed81c2f7	deccc12fc9db	ported-name
+gsd-core/workflows/ingest-docs.md	own	64+3	3	9588ed81c2f7	720f1e68e97d	ported-name
 gsd-core/workflows/ingest-docs.md	kept	67+2	e7de31328420
 gsd-core/workflows/ingest-docs.md	own	69+4	4	85c3b0675583	3be651a665e2	ported-name
 gsd-core/workflows/ingest-docs.md	kept	73+8	f8f4665825e8
@@ -3865,7 +3933,9 @@ gsd-core/workflows/new-project.md	kept	95+1	ad332335cfaa
 gsd-core/workflows/new-project.md	own	96+1	1	92c6c9fc1cfd	9007a43bbdd9	ported-name
 gsd-core/workflows/new-project.md	kept	97+4	a1d09164f4dd
 gsd-core/workflows/new-project.md	own	101+1	1	33dda80335f7	ce9a4624bbf1	ported-name
-gsd-core/workflows/new-project.md	kept	102+11	8e8be1306e4b
+gsd-core/workflows/new-project.md	kept	102+5	2c1bfa78c383
+gsd-core/workflows/new-project.md	own	107+3	3	9af9c7c631a1	8ef85cf1abdc	served
+gsd-core/workflows/new-project.md	kept	110+3	7c2f1e25ea27
 gsd-core/workflows/new-project.md	own	113+1	1	5729aaeefd99	20bfdc45056f	served
 gsd-core/workflows/new-project.md	kept	114+13	21913ee04a95
 gsd-core/workflows/new-project.md	own	127+1	1	c019317497dc	fd47dd8369ad	ported-name
@@ -4131,7 +4201,7 @@ gsd-core/workflows/onboard.md	own	4+1	1	de2aff5214b3	e14bd3dec997	workflow
 gsd-core/workflows/onboard.md	kept	5+9	c601cb13ee59
 gsd-core/workflows/onboard.md	own	14+1	1	d276e7b2b22a	c8339c82ac63	ported-name
 gsd-core/workflows/onboard.md	kept	15+2	5f046190424d
-gsd-core/workflows/onboard.md	own	17+17	17	07cd24604dbe	5464dc3a2e3f	ported-name
+gsd-core/workflows/onboard.md	own	17+17	17	07cd24604dbe	1db6e07c55fe	ported-name
 gsd-core/workflows/onboard.md	kept	34+6	15271ca75462
 gsd-core/workflows/onboard.md	own	40+1	1	dadac1f3d2b1	866b685c70d2	workflow
 gsd-core/workflows/onboard.md	kept	41+9	38670e6ceea6
@@ -4343,8 +4413,8 @@ gsd-core/workflows/plan-phase.md	own	781+9	0	51439913ae03	e3b0c44298fc	served
 gsd-core/workflows/plan-phase.md	kept	790+20	54db3d3ebdb3
 gsd-core/workflows/plan-phase.md	own	810+7	7	abe010cb94c1	a3601c7aae82	prose
 gsd-core/workflows/plan-phase.md	kept	817+5	d55cf5794d8c
-gsd-core/workflows/plan-phase.md	own	822+6	4	333eb490da12	f4595755f76d	review
-gsd-core/workflows/plan-phase.md	kept	828+43	bde9b7ee4de8
+gsd-core/workflows/plan-phase.md	own	822+7	5	9e63b20d90f7	5288ef3e5157	git
+gsd-core/workflows/plan-phase.md	kept	829+42	4e3df48e3f07
 gsd-core/workflows/plan-phase.md	own	871+1	1	44daffd15032	fc2aa894b301	prose
 gsd-core/workflows/plan-phase.md	kept	872+10	a96f02f25052
 gsd-core/workflows/plan-phase.md	own	882+3	4	98e8b859ad95	b9c08f93fd31	prose
@@ -4485,7 +4555,7 @@ gsd-core/workflows/plan-phase/detail/elaboration.md	kept	223+27	86698fcd74f0
 gsd-core/workflows/plan-phase/detail/elaboration.md	own	250+1	1	e495a98dee61	3a3fa9c1c4f1	ported-name
 gsd-core/workflows/plan-phase/detail/elaboration.md	kept	251+9	9728cdc6cbdc
 gsd-core/workflows/plan-phase/steps/adr-ingest-express-path.md	kept	1+10	9d1710b67e61
-gsd-core/workflows/plan-phase/steps/adr-ingest-express-path.md	own	11+4	4	f8830f9b7566	d68db02a30f7	ported-name
+gsd-core/workflows/plan-phase/steps/adr-ingest-express-path.md	own	11+4	4	f8830f9b7566	a020d6c3ab15	ported-name
 gsd-core/workflows/plan-phase/steps/adr-ingest-express-path.md	kept	15+2	01ba4719c80b
 gsd-core/workflows/plan-phase/steps/auto-advance-check.md	kept	1+9	1637e49da509
 gsd-core/workflows/plan-phase/steps/auto-advance-check.md	own	10+10	4	a62663ec27a2	0bb068ee6ad9	ported-name
@@ -5206,17 +5276,21 @@ gsd-core/workflows/quick.md	own	425+4	4	fbeb3273e301	c5abf82ddb1a	served
 gsd-core/workflows/quick.md	kept	429+16	7c7b458d6433
 gsd-core/workflows/quick.md	own	445+1	1	3e5f3fcb4e71	db53ff4e0bc7	served
 gsd-core/workflows/quick.md	kept	446+3	aff56909ddb7
-gsd-core/workflows/quick.md	own	449+7	11	a4d4ca6ee761	35e027d4164f	prose
+gsd-core/workflows/quick.md	own	449+7	11	a4d4ca6ee761	bed6e38a922d	served
 gsd-core/workflows/quick.md	kept	456+1	b4bdc8481097
-gsd-core/workflows/quick.md	own	457+7	4	548820fe8d18	41509f5e25cc	workflow
+gsd-core/workflows/quick.md	own	457+7	4	548820fe8d18	3b4db17396ee	served
 gsd-core/workflows/quick.md	kept	464+1	b4bdc8481097
-gsd-core/workflows/quick.md	own	465+8	7	253f80b0e914	65a339c3b5e3	prose
+gsd-core/workflows/quick.md	own	465+8	7	253f80b0e914	e21e9cb5a763	git
 gsd-core/workflows/quick.md	kept	473+8	87f82240ba67
 gsd-core/workflows/quick.md	own	481+5	1	fcbbc214671d	7ddb51cd29c4	prose
-gsd-core/workflows/quick.md	kept	486+36	660a87c0e536
+gsd-core/workflows/quick.md	kept	486+9	940c9237b589
+gsd-core/workflows/quick.md	own	495+2	2	f78f528f6921	736d2360bf4b	served
+gsd-core/workflows/quick.md	kept	497+5	079869b572df
+gsd-core/workflows/quick.md	own	502+1	1	35a59d982269	9d340b39127a	served
+gsd-core/workflows/quick.md	kept	503+19	997ec447c095
 gsd-core/workflows/quick.md	own	522+1	1	4ae20df8069e	94243d4d2fbd	prose
-gsd-core/workflows/quick.md	kept	523+6	5d09b7b2b6eb
-gsd-core/workflows/quick.md	own	529+2	2	870c57021656	13bb18a5506e	prose
+gsd-core/workflows/quick.md	kept	523+5	bc875feb2f5a
+gsd-core/workflows/quick.md	own	528+3	3	0c492274abf2	ca7536922bb1	git
 gsd-core/workflows/quick.md	kept	531+1	a725d9421b63
 gsd-core/workflows/quick.md	own	532+1	0	c409ed96ea50	e3b0c44298fc	served
 gsd-core/workflows/quick.md	kept	533+11	92e45e33de10
@@ -5343,7 +5417,9 @@ gsd-core/workflows/remove-workspace.md	kept	20+4	b28fac2a3468
 gsd-core/workflows/remove-workspace.md	own	24+1	1	3094fbdda6f4	6aa1532e34a9	workflow
 gsd-core/workflows/remove-workspace.md	kept	25+12	a435c3b6c703
 gsd-core/workflows/remove-workspace.md	own	37+1	1	3ff00151ff4a	975a8ef0bf8d	workflow
-gsd-core/workflows/remove-workspace.md	kept	38+29	de390dcbef88
+gsd-core/workflows/remove-workspace.md	kept	38+3	0fc6bbd864d1
+gsd-core/workflows/remove-workspace.md	own	41+1	1	cf063afb3c7d	731206cbe057	prose
+gsd-core/workflows/remove-workspace.md	kept	42+25	105df6f36070
 gsd-core/workflows/remove-workspace.md	own	67+1	1	5d20744e5ac4	c69da1b11ec8	git
 gsd-core/workflows/remove-workspace.md	kept	68+7	36153a6394ed
 gsd-core/workflows/remove-workspace.md	own	75+1	1	c7ae34190266	6e531027d657	git
@@ -5417,7 +5493,9 @@ gsd-core/workflows/review.md	kept	69+27	4171551b0dda
 gsd-core/workflows/review.md	own	96+2	2	fbac8e73fe09	87be66494233	jq
 gsd-core/workflows/review.md	kept	98+6	739537ec0c7c
 gsd-core/workflows/review.md	own	104+1	1	7e64e450ce63	0a795f2b0636	served
-gsd-core/workflows/review.md	kept	105+54	01124f0c79c4
+gsd-core/workflows/review.md	kept	105+9	2a37223db138
+gsd-core/workflows/review.md	own	114+1	1	fc0ffd7f9f08	6d350e1e0b82	prose
+gsd-core/workflows/review.md	kept	115+44	6485ffbba8c0
 gsd-core/workflows/review.md	own	159+4	3	f1a1f61e251c	928a4d693eb5	served
 gsd-core/workflows/review.md	kept	168+2	d0966c7d28d5
 gsd-core/workflows/review.md	own	170+1	1	db432a1e0825	27aeeb864eb9	served
@@ -6146,7 +6224,9 @@ gsd-core/workflows/undo.md	kept	444+7	16c3dc028c73
 gsd-core/workflows/undo.md	own	451+2	2	daf251280e92	330a46a0bdf7	workflow
 gsd-core/workflows/undo.md	kept	453+13	c60e5b0fff11
 gsd-core/workflows/undo.md	own	466+2	2	53232e165f33	f10b84d92fb4	workflow
-gsd-core/workflows/undo.md	kept	468+71	f0a52dbf82b7
+gsd-core/workflows/undo.md	kept	468+59	b14831cece22
+gsd-core/workflows/undo.md	own	527+1	1	1a7dcbe382ea	333672cdeae2	served
+gsd-core/workflows/undo.md	kept	528+11	513dc60ad157
 gsd-core/workflows/undo.md	own	539+1	1	52b85e126f9b	e73a2d5cdf2c	served
 gsd-core/workflows/undo.md	kept	540+7	d5825a48da3e
 gsd-core/workflows/undo.md	own	547+1	1	6c800249755b	6edc928777cb	served

@@ -61,7 +61,7 @@
     "collapsing plan roles into the orchestrator context.",
     ""
   ],
-  "bytes": 118585,
+  "bytes": 118606,
   "end": [
     "- `--gaps` — Gap closure mode (reads VERIFICATION.md, skips research)",
     "- `--skip-verify` — Skip verification loop",
@@ -195,7 +195,7 @@
       "upstream": "gsd-core",
       "version": "v1.24.0"
     },
-    "digest": "sha256:42a8725248060e2f7e8bdc9c14d4a808906ef546f09d95c41924055169694cfb",
+    "digest": "sha256:f0d3636d88cf2d74c52d628fdb3e51be3f610647c1ad04b0d119287657db4085",
     "prompt": "@gsd/core@VERSION:plan_phase",
     "steps": [
       {
@@ -247,5 +247,5 @@
     ],
     "subject": "v1.0/02"
   },
-  "sha256": "42a8725248060e2f7e8bdc9c14d4a808906ef546f09d95c41924055169694cfb"
+  "sha256": "f0d3636d88cf2d74c52d628fdb3e51be3f610647c1ad04b0d119287657db4085"
 }

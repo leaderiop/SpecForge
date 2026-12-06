@@ -12,7 +12,7 @@
 # C rule: a rule that lives in the shell moves into Rust: a grep -q of a value against a pattern. 0 rows.
 
 # D git: git, embedded. 13 rows.
-# Stays: push, fetch, ls-remote, remote show (13 rows) reach a remote: no network git transport yet (ADR 0339 D6).
+# Stays: push and fetch (13 rows) reach a remote: no network git transport yet (ADR 0339 D6).
 gsd-core/workflows/complete-milestone/steps/git-tag.md	git	git push origin v[X.Y]
 gsd-core/workflows/execute-phase.md	git	if ! git fetch --quiet origin "$DEFAULT_BRANCH"; then  # #2916
 gsd-core/workflows/quick.md	git	if ! git fetch --quiet origin "$DEFAULT_BRANCH"; then

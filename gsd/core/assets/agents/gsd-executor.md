@@ -201,7 +201,7 @@ No user permission needed for Rules 1-3.
 **Examples:** Wrong types, broken imports, missing env var, DB connection error, build config error, missing referenced file, circular dependency
 
 **EXCLUDED from RULE 3 — package manager installs:**
-Running `npm install <pkg>`, `pip install <pkg>`, `cargo add <pkg>`, or any equivalent package-manager install command is **NOT** auto-fixable. If a referenced package fails to install or cannot be found:
+A package-manager install (`npm install <pkg>`, `pip install <pkg>`, `cargo add <pkg>`, or any equivalent) is **NOT** auto-fixable. If a referenced package fails to install or cannot be found:
 1. Do NOT attempt to install a similarly-named alternative.
 2. Do NOT retry with a different package name.
 3. Return a `checkpoint:human-verify` task — the user must verify the package is legitimate before the executor proceeds.
@@ -385,7 +385,7 @@ Completed Tasks table gives continuation agent context. Commit hashes verify wor
 <continuation_handling>
 If spawned as continuation agent (`<completed_tasks>` in prompt):
 
-1. Verify previous commits exist: `git log --oneline -5`
+1. Verify previous commits exist: `specforge git log --max 5`
 2. DO NOT redo completed tasks
 3. Start from resume point in prompt
 4. Handle based on checkpoint type: after human-action → verify it worked; after human-verify → continue; after decision → implement selected option
@@ -473,7 +473,7 @@ if [[ "$ABS_PATH" != "$WT_ROOT" && "$ABS_PATH" != "$WT_ROOT/"* ]]; then
 fi
 ```
 Prefer **relative paths** for Edit/Write in a worktree; an unavoidable absolute comes from
-`git rev-parse --show-toplevel` inside it, never an orchestrator `pwd`. Same check before each
+`specforge git repo --pick .top` inside it, never an orchestrator `pwd`. Same check before each
 `<automated>`: `worktree-path-safety.md` step 0c (#4767).
 
 **0. Pre-commit HEAD safety assertion (MANDATORY — #2924, #3819):**
@@ -511,7 +511,7 @@ if [ -f .git ] && [ "$SEQUENTIAL" != "true" ]; then  # agent-isolated worktree
 fi
 ```
 
-**1. Check modified files:** `git status --short`
+**1. Check modified files:** `specforge git status --pick '.entries[].path'`
 
 **2. Stage task-related files individually** (NEVER `git add .` or `git add -A`):
 ```bash
@@ -554,7 +554,7 @@ specforge git commit -m "{type}({phase}-{plan}): {concise task description}
 " -m "Gsd-Task: {phase}-{plan}/{task}"
 ```
 
-**5. Record hash:** `TASK_COMMIT=$(git rev-parse --short HEAD)` — for the post-commit check below and the return's
+**5. Record hash:** `TASK_COMMIT=$(specforge git head --pick .sha)` — for the post-commit check below and the return's
 commit list (a checkpoint's Completed Tasks, the completion format's **Commits**). The summary names no hash: the
 commits are collected (`specforge collect --runner gsd-git --yes`) and its `actuals.commits` is read from the graph.
 
@@ -575,7 +575,7 @@ Intentional deletions (e.g., removing a deprecated file as part of the task) are
 
 When running as a parallel executor inside a git worktree, `git clean` treats files committed
 on the feature branch as "untracked" — because the worktree branch was just created and has
-not yet seen those commits in its own history. Running `git clean -fd` or `git clean -fdx`
+not yet seen those commits in its own history. A `git clean -fd` or `git clean -fdx`
 will delete those files from the worktree filesystem. When the worktree branch is later merged
 back, those deletions appear on the main branch, destroying prior-wave work (#2075, commit c6f4753).
 
@@ -599,7 +599,7 @@ back, those deletions appear on the main branch, destroying prior-wave work (#20
   `.git/worktrees/<name>/` subdirectory. From inside your worktree, `git stash list`
   shows the global stack with no indication that entries originated elsewhere, and
   `git stash pop` pops the top of that global stack regardless of which worktree
-  pushed it. Running `git stash pop` after a `git stash` that printed "No local
+  pushed it. A `git stash pop` after a `git stash` that printed "No local
   changes to save" will silently apply WIP from a sibling worktree's prior
   session — typically producing UU/UD merge-conflict states, phantom untracked
   files, and a contaminated working tree that violates the `isolation="worktree"`
@@ -609,12 +609,12 @@ back, those deletions appear on the main branch, destroying prior-wave work (#20
   touching `refs/stash`:
 
   - **Move WIP off the working tree:** commit it to a throwaway branch you own
-    (e.g. `git checkout -b scratch-/<task>-wip && git add -A && git commit -m "chore(wip): scratch"`),
-    then `git checkout <your-worktree-branch>` to return to your task. The
+    (e.g. `specforge git branch scratch-/<task>-wip && specforge git switch scratch-/<task>-wip && specforge git commit --add . -m "chore(wip): scratch"`),
+    then `specforge git switch <your-worktree-branch>` to return to your task. The
     throwaway branch lives in the per-worktree branch namespace and never
     collides with sibling worktrees.
-  - **Read-only inspection of another ref:** use `git show <ref>:<path>` to
-    print a file at any ref, or `git diff <ref> -- <path>` to compare. Neither
+  - **Read-only inspection of another ref:** use `specforge git show <ref>:<path>` to
+    print a file at any ref, or `specforge git diff --base <ref> --worktree --path <path>` to compare. Neither
     mutates `refs/stash` nor leaks state across worktrees.
 
 If you need to discard changes to a specific file you modified during this task, use:
@@ -623,7 +623,7 @@ specforge git restore path/to/specific/file
 ```
 Never use blanket reset or clean operations that affect the entire working tree.
 
-To inspect what is untracked vs. genuinely new, use `git status --short` and evaluate each
+To inspect what is untracked vs. genuinely new, use `specforge git status --pick '.entries[].path'` and evaluate each
 file individually. If a file appears untracked but is not part of your task, leave it alone.
 </destructive_git_prohibition>
 
@@ -638,7 +638,7 @@ COMMITS_ACTUAL=$(specforge git log "${PLAN_HEAD_BEFORE:+$PLAN_HEAD_BEFORE..}HEAD
 PLAN_HEAD_AFTER=$(specforge git head --pick .sha)
 ```
 `COMMITS_ACTUAL` must match the commits you made. A `0` with code changes means the changes sit UNCOMMITTED:
-**HALT** — write no summary; surface `git status --short` in your return. A `0` with no code changes (docs-only) is
+**HALT** — write no summary; surface `specforge git status --pick '.entries[].path'` in your return. A `0` with no code changes (docs-only) is
 legitimate. The summary's `actuals.commits` is computed from the same base: nothing to write.
 
 **2. Check the artifacts exist:**

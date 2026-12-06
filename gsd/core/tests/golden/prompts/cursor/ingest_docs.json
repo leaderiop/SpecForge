@@ -61,7 +61,7 @@
     "  test -f \"{MANIFEST_PATH}\" || echo \"MANIFEST_NOT_FOUND\"",
     "fi"
   ],
-  "bytes": 45174,
+  "bytes": 45179,
   "end": [
     "1. **Its own check list per bucket** — which conditions are BLOCKER vs WARNING vs INFO. These are domain-specific (plan ingestion checks are not doc ingestion checks).",
     "2. **The loaded context** — what it reads (ROADMAP.md, PROJECT.md, REQUIREMENTS.md, CONTEXT.md, intel files) before running checks.",
@@ -195,7 +195,7 @@
       "upstream": "gsd-core",
       "version": "v1.24.0"
     },
-    "digest": "sha256:ecd5637e6b3a72e58db8a3f683af38b2eb71a311ad86098f9386dd928f83cfba",
+    "digest": "sha256:e2136fbbc051251e7440d9bdca7a18d3fa60e84ba4134ab0cc8c4705cdbd2cd9",
     "prompt": "@gsd/core@VERSION:ingest_docs",
     "steps": [
       {
@@ -215,5 +215,5 @@
       }
     ]
   },
-  "sha256": "ecd5637e6b3a72e58db8a3f683af38b2eb71a311ad86098f9386dd928f83cfba"
+  "sha256": "e2136fbbc051251e7440d9bdca7a18d3fa60e84ba4134ab0cc8c4705cdbd2cd9"
 }

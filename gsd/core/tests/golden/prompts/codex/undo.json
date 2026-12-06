@@ -61,7 +61,7 @@
     "",
     "Examples:"
   ],
-  "bytes": 56414,
+  "bytes": 56437,
   "end": [
     "- question: \"How thorough should planning be?\"",
     "- header: \"Depth\"",
@@ -195,8 +195,8 @@
       "upstream": "gsd-core",
       "version": "v1.24.0"
     },
-    "digest": "sha256:8c0fbb39ccc35ea94f2c2b5e958544b5bbcff6c54ef338579d0c1e50414e62eb",
+    "digest": "sha256:6d805225970b8bc707de38d137b1374ecd754b49916231579ee49fc035155fb2",
     "prompt": "@gsd/core@VERSION:undo"
   },
-  "sha256": "8c0fbb39ccc35ea94f2c2b5e958544b5bbcff6c54ef338579d0c1e50414e62eb"
+  "sha256": "6d805225970b8bc707de38d137b1374ecd754b49916231579ee49fc035155fb2"
 }

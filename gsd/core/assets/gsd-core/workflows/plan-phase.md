@@ -802,8 +802,8 @@ A concern a disposition already addressed or deferred is no longer open and requ
 **Tracked-source paths (#3645):** Every path a plan names — its `files_modified`, its artifacts' paths, its
 actions' paths, and paths taken from `{PATTERNS_PATH}` or an earlier phase's plans — is git-tracked source, never a
 gitignored install or runtime mirror such as `<root>/.gsd/capabilities/<id>/...`, which a capability sync overwrites
-along with the executor's edits. Verify existing-file paths with `git ls-files -- <path>`
-(non-empty = tracked); resolve a gitignored hit to its tracked origin
+along with the executor's edits. Verify existing-file paths with `specforge git show HEAD:<path> --pick .size`
+(an answer = tracked); resolve a gitignored hit to its tracked origin
 (`plugins/*/.gsd/capabilities/<id>/...`, root `capabilities/<id>/...`). A
 not-yet-existing path is a new file — keep the intended path. Re-verify
 inherited paths: fix a mirror path, never inherit. Submodule files: check

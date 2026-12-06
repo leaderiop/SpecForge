@@ -31,7 +31,7 @@ default `gsd-executor`. `plan_id` (the current plan's id, a line of
 
 ```bash
 # the commands below are specforge commands: there is no launcher to define
-# Default-on; opt out with: gsd config-set workflow.agent_hint_routing false
+# Default-on; opt out with: specforge settings set workflow.agent_hint_routing false
 AGENT_HINT_ROUTING="{{setting:workflow.agent_hint_routing|true}}"   # workflow.agent_hint_routing (the settings)
 
 EXECUTOR_TYPE="gsd-executor"

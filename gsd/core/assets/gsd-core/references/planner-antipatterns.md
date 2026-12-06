@@ -190,18 +190,18 @@ One marker per pattern. The marker exempts only the exact pattern it names. Pref
 
 ## CLI Output Format Anchor Mismatch (#1478)
 
-`pnpm ls vite | specforge files search -q '^vite@7\.' -` looks correct but silently fails. `pnpm ls` uses tree characters as line prefixes:
+`specforge run -- pnpm ls vite | specforge files search -q '^vite@7\.' -` looks correct but silently fails. `pnpm ls` uses tree characters as line prefixes:
 ```
 my-project@1.0.0
 └── vite@7.3.5
 ```
 Lines begin with `└──`, not `vite`. The `^` anchor matches line start, which is a tree character — the search finds nothing.
 
-**Bad:** `pnpm ls vite | specforge files search -q '^vite@7\.' -`
-**Good:** `pnpm ls vite | specforge files search -q 'vite@7\.' -`
-**Good (strict):** `pnpm ls vite | specforge files search -q '(└|├)── vite@7\.' -`
+**Bad:** `specforge run -- pnpm ls vite | specforge files search -q '^vite@7\.' -`
+**Good:** `specforge run -- pnpm ls vite | specforge files search -q 'vite@7\.' -`
+**Good (strict):** `specforge run -- pnpm ls vite | specforge files search -q '(└|├)── vite@7\.' -`
 
-Same trap: `npm ls`, `yarn list`, `docker ps` column output, `kubectl get` table output.
+The same trap lies in the column output of `npm ls`, `yarn list` and `docker ps`, and the table output of `kubectl get`.
 
 ## Fabricated Numeric Baselines (#1478)
 

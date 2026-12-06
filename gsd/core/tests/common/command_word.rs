@@ -278,6 +278,40 @@ pub fn commands_in_prose(text: &str) -> Vec<String> {
     out
 }
 
+/// The programs of `tools` that `text`, a line no shell runs, runs: each a word in command position (as
+/// [`command_words`] reads it, quotes not masked, as prose is read) with an argument after it, so `git stash` runs a
+/// program while "commit it to `git`" names one. With `alone`, `text` is a line of code, and a word that is all of it
+/// (a comment aside) runs too: `pytest    # Python`.
+pub fn tool_runs(text: &str, tools: &[&str], alone: bool) -> Vec<String> {
+    let raw: Vec<char> = text.chars().collect();
+    command_words(&raw)
+        .into_iter()
+        .filter(|(name, end)| {
+            let rest: String = raw[*end..].iter().collect();
+            let next = rest.split_whitespace().next();
+            let whole = alone
+                && raw[..*end - name.chars().count()]
+                    .iter()
+                    .all(|c| c.is_whitespace())
+                && next.is_none_or(|word| word.starts_with('#'));
+            // `'specforge gsd …'` names specforge's own command
+            let before: String = raw[..*end - name.chars().count()].iter().collect();
+            let after_specforge = before
+                .trim_end()
+                .rsplit(|c: char| c.is_whitespace() || "'\"`(".contains(c))
+                .next()
+                == Some("specforge");
+            tools.contains(&name.as_str())
+                && !after_specforge
+                && (whole
+                    || raw.get(*end).is_some_and(|c| c.is_whitespace())
+                        && next
+                            .is_some_and(|word| !word.starts_with(['`', '#', ')', '|', ';', '&'])))
+        })
+        .map(|(name, _)| name)
+        .collect()
+}
+
 /// Whether a run of prose, `text`, runs `tool` ([`commands_in_prose`]).
 pub fn runs_in_prose(text: &str, tool: &str) -> bool {
     commands_in_prose(text).iter().any(|c| c == tool)

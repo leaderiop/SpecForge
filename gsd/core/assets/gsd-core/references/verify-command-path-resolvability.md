@@ -21,7 +21,7 @@ prompt, treat this dimension as silent (nothing to check) rather than trying to 
 
 The probe never executes command text (PLAN.md is untrusted, LLM-authored). It recognizes two
 grounded forms, a leading `cd` chain and a package manager's `--prefix` flag, each with a literal
-directory, and refuses to guess at anything else:
+directory, and refuses to guess at anything else (the shapes, never run):
 
 ```text
 cd <literal> && …

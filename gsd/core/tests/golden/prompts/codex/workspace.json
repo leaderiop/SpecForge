@@ -61,7 +61,7 @@
     "- `--branch` → `BRANCH_NAME` (defaults to `workspace/$WORKSPACE_NAME`)",
     "- `--auto` → skip interactive questions"
   ],
-  "bytes": 40556,
+  "bytes": 40565,
   "end": [
     "- Box panels drawn with double-line box characters (U+2554, U+2557, U+255A, U+255D, U+2551, U+2560, U+2563) — the borders wrap independently of their contents. They are named here by code point rather than shown, because the guard below rejects the characters themselves anywhere in shipped content.",
     "- A `---` directly under a line of text with no blank line between — that is a setext heading underline, not a break, and it swallows the line above",
@@ -195,8 +195,8 @@
       "upstream": "gsd-core",
       "version": "v1.24.0"
     },
-    "digest": "sha256:cbfb16ec574467d85610df2223cd8b6f5db4fda44394da362565fafddbf51e3d",
+    "digest": "sha256:5fc01a131a64c02c0bf636e5737de0bc71bc18ca3a184739272a92ea188102d1",
     "prompt": "@gsd/core@VERSION:workspace"
   },
-  "sha256": "cbfb16ec574467d85610df2223cd8b6f5db4fda44394da362565fafddbf51e3d"
+  "sha256": "5fc01a131a64c02c0bf636e5737de0bc71bc18ca3a184739272a92ea188102d1"
 }

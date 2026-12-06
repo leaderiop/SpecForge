@@ -61,7 +61,7 @@
     "```bash",
     ""
   ],
-  "bytes": 77790,
+  "bytes": 77820,
   "end": [
     "TIER=\"{v1, v2 or out_of_scope}\"",
     "IFS= read -rd '' REASON <<'TEXT' || true; REASON=${REASON%$'\\n'}",
@@ -195,7 +195,7 @@
       "upstream": "gsd-core",
       "version": "v1.24.0"
     },
-    "digest": "sha256:f2e1969cba35cca9582ddc176f2135420080cf97b329b13ea3494737a6ff575a",
+    "digest": "sha256:7c60a9670d6c7841a5546adead55adc904ec5c0a5379ac4af39b995bf62c914f",
     "prompt": "@gsd/core@VERSION:new_project",
     "steps": [
       {
@@ -227,5 +227,5 @@
       }
     ]
   },
-  "sha256": "f2e1969cba35cca9582ddc176f2135420080cf97b329b13ea3494737a6ff575a"
+  "sha256": "7c60a9670d6c7841a5546adead55adc904ec5c0a5379ac4af39b995bf62c914f"
 }
