@@ -79,6 +79,10 @@ specforge check
 specforge settings --extension @gsd/core
 ```
 
+`specforge init --extensions @gsd/core` enables it at once and writes its starter as `spec/hello.spec`
+([src/starter.spec](src/starter.spec)): the `spec` block and one `project` whose required fields hold a value to
+replace. It checks with no error or warning.
+
 A path entry for it is refused: a file entry whose component declares a builtin's name reports E028
 ([ADR 0214](../../docs/adr/0214-a-builtins-name-is-refused-where-extensions-load.md)).
 
