@@ -1,7 +1,7 @@
 //! The text re-ports of the references: where the TDD reference keeps the RED record (v1.21-v1.22 row 86, upstream
-//! #6311).
+//! #6311) and how smart discuss decides reversible questions (v1.21-v1.22 row 11).
 
-use super::files;
+use super::{files, rendered};
 
 const TDD: &str = "gsd-core/references/tdd.md";
 
@@ -67,5 +67,51 @@ fn tdd_records_red_evidence_in_an_ignored_place() {
         hits.is_empty(),
         "names a red-evidence check @gsd/core does not run:\n{}",
         hits.join("\n")
+    );
+}
+
+const SMART_DISCUSS: &str = "gsd-core/references/autonomous-smart-discuss.md";
+
+/// v1.21-v1.22 #11 (upstream smart discuss): autonomous's smart discuss classifies each grey-area question. A
+/// cheap-to-undo technical one is decided without a prompt, recorded as a `decision` rated `reversible` and listed to
+/// the user; a hard-to-reverse one is asked with a recommendation; a product question is asked neutrally. No choice
+/// is written into a CONTEXT.md or DISCUSSION-LOG.md file: each is an entity. The command's promise that autonomous
+/// pauses only for hard-to-reverse and preference grey areas holds against the reference.
+#[test]
+fn smart_discuss_decides_reversible_choices_and_records_them() {
+    for (host, text) in rendered("autonomous") {
+        assert!(
+            text.contains(SMART_DISCUSS),
+            "autonomous on {host}: its smart discuss step names no {SMART_DISCUSS}"
+        );
+    }
+    let smart = reference(SMART_DISCUSS);
+    for said in [
+        "## Sub-step 3.5: Classify Each Question",
+        "| Decide autonomously: take the candidate answer. Show it in the one informational \"Decided autonomously\" block, with no prompt. |",
+        "### Decided autonomously block",
+        "with `--reversibility reversible` and its `--rationale` the one-clause reason undoing it is cheap",
+        "--kinds decision --pick '.nodes[fields.reversibility=reversible].id'",
+        "({auto_count} decided autonomously)",
+        "### Hard-to-reverse questions",
+        "### Preference questions",
+        "Neutral means: no `Recommended` label in any option label or description, no pre-selection",
+    ] {
+        assert!(
+            smart.contains(said),
+            "{SMART_DISCUSS} does not say {said:?}"
+        );
+    }
+    for file in ["-CONTEXT.md", "DISCUSSION-LOG.md"] {
+        assert!(
+            !smart.contains(file),
+            "{SMART_DISCUSS} writes a {file} file, not entities"
+        );
+    }
+    let command = reference("commands/gsd/autonomous.md");
+    assert!(
+        command
+            .contains("Pauses only for user decisions (hard-to-reverse and preference grey areas"),
+        "commands/gsd/autonomous.md no longer says when it pauses"
     );
 }

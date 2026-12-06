@@ -1241,44 +1241,42 @@ gsd-core/references/agent-skills-bootstrap.md	kept	40+36	3e8119bec23c
 gsd-core/references/agent-skills-bootstrap.md	own	76+1	1	b094d966c849	a042257a4398	resync
 gsd-core/references/agent-skills-bootstrap.md	kept	77+4	0667e17f74be
 gsd-core/references/autonomous-smart-discuss.md	kept	1+2	7fb9f4645fc1
-gsd-core/references/autonomous-smart-discuss.md	own	3+1	1	b2349861595b	77909475d9a1	resync
+gsd-core/references/autonomous-smart-discuss.md	own	3+1	1	b2349861595b	6646f72a4943	prose
 gsd-core/references/autonomous-smart-discuss.md	kept	4+4	e00a88fe285c
-gsd-core/references/autonomous-smart-discuss.md	own	8+5	5	db2df5396913	12af34101e70	resync
+gsd-core/references/autonomous-smart-discuss.md	own	8+5	5	db2df5396913	12af34101e70	ported-name
 gsd-core/references/autonomous-smart-discuss.md	kept	13+10	cb4f2a7f8860
-gsd-core/references/autonomous-smart-discuss.md	own	23+7	3	6f876442bf9f	e09b3421bb1b	resync
+gsd-core/references/autonomous-smart-discuss.md	own	23+7	3	6f876442bf9f	e09b3421bb1b	ported-name
 gsd-core/references/autonomous-smart-discuss.md	kept	30+10	875ba79ad681
-gsd-core/references/autonomous-smart-discuss.md	own	40+3	1	6a02c0fd3540	6d5c67a8c173	resync
+gsd-core/references/autonomous-smart-discuss.md	own	40+3	1	6a02c0fd3540	6d5c67a8c173	ported-name
 gsd-core/references/autonomous-smart-discuss.md	kept	43+33	5f4248ad4ba5
 gsd-core/references/autonomous-smart-discuss.md	own	76+1	1	a420e5ebb43e	3545aed00a3b	ported-name
 gsd-core/references/autonomous-smart-discuss.md	kept	77+9	6ffb58e5e892
 gsd-core/references/autonomous-smart-discuss.md	own	86+2	2	ce982d8c38ca	1cba670caa75	served
 gsd-core/references/autonomous-smart-discuss.md	kept	88+16	cedb1ce57a3e
-gsd-core/references/autonomous-smart-discuss.md	own	104+1	1	7d478c74110e	8b524ce5964a	resync
+gsd-core/references/autonomous-smart-discuss.md	own	104+1	1	7d478c74110e	8b524ce5964a	ported-name
 gsd-core/references/autonomous-smart-discuss.md	kept	105+11	c9a0230f7047
 gsd-core/references/autonomous-smart-discuss.md	own	116+1	1	52035c5a21a7	3a3902846b18	prose
-gsd-core/references/autonomous-smart-discuss.md	kept	117+24	8be726d3383a
-gsd-core/references/autonomous-smart-discuss.md	own	141+1	1	1250382810eb	30d728aef624	resync
-gsd-core/references/autonomous-smart-discuss.md	kept	142+3	cd4b1fe9b94c
-gsd-core/references/autonomous-smart-discuss.md	own	145+26	0	6f1d9add4f25	e3b0c44298fc	resync
-gsd-core/references/autonomous-smart-discuss.md	kept	171+4	e41bdca3fa93
-gsd-core/references/autonomous-smart-discuss.md	own	175+21	3	0f38cf4633d0	b3e03623bf50	resync
-gsd-core/references/autonomous-smart-discuss.md	kept	196+8	4631650e8063
-gsd-core/references/autonomous-smart-discuss.md	own	204+0	2	e3b0c44298fc	316f647634e9	resync
-gsd-core/references/autonomous-smart-discuss.md	kept	204+5	d711d041cdc2
-gsd-core/references/autonomous-smart-discuss.md	own	209+3	3	23c50b8f44f3	8eb1e01074d0	resync
-gsd-core/references/autonomous-smart-discuss.md	kept	212+8	0e67cdecddab
-gsd-core/references/autonomous-smart-discuss.md	own	220+1	1	bb0a37df2793	c3f63a5aa8cd	resync
-gsd-core/references/autonomous-smart-discuss.md	kept	221+8	bd1b6207aa51
-gsd-core/references/autonomous-smart-discuss.md	own	229+11	0	7c2604bbc116	e3b0c44298fc	resync
-gsd-core/references/autonomous-smart-discuss.md	kept	240+9	b5c5ccd4efaf
+gsd-core/references/autonomous-smart-discuss.md	kept	117+39	cb43832174b9
+gsd-core/references/autonomous-smart-discuss.md	own	156+1	1	c90180b11f9e	fa9b752df4bd	prose
+gsd-core/references/autonomous-smart-discuss.md	kept	157+2	f09646a36fb9
+gsd-core/references/autonomous-smart-discuss.md	own	159+1	1	2494709c24d1	d3b7d5539d63	prose
+gsd-core/references/autonomous-smart-discuss.md	kept	160+5	7a10247cb45f
+gsd-core/references/autonomous-smart-discuss.md	own	165+3	3	5c3bae42737e	ecef81ea0c18	prose
+gsd-core/references/autonomous-smart-discuss.md	kept	168+14	66ac1cf8f5d2
+gsd-core/references/autonomous-smart-discuss.md	own	182+1	1	2202d42050bb	a1a6714f253c	prose
+gsd-core/references/autonomous-smart-discuss.md	kept	183+37	2d2a472d439c
+gsd-core/references/autonomous-smart-discuss.md	own	220+1	1	bb0a37df2793	01e04c88999a	prose
+gsd-core/references/autonomous-smart-discuss.md	kept	221+28	e0a61aa719de
 gsd-core/references/autonomous-smart-discuss.md	own	249+1	1	86297315a8f2	57408c8d1cc8	prose
 gsd-core/references/autonomous-smart-discuss.md	kept	250+2	3d0b188170e8
-gsd-core/references/autonomous-smart-discuss.md	own	252+87	16	e53b4b49e1e7	6b296579c825	resync
+gsd-core/references/autonomous-smart-discuss.md	own	252+87	32	e53b4b49e1e7	6472ca60296a	typed-edit
 gsd-core/references/autonomous-smart-discuss.md	kept	339+1	ad332335cfaa
-gsd-core/references/autonomous-smart-discuss.md	own	340+18	1	81b6c6acab99	4d83543da0e5	resync
+gsd-core/references/autonomous-smart-discuss.md	own	340+16	5	e2534d563458	fe6ffa9b07ab	ported-name
+gsd-core/references/autonomous-smart-discuss.md	kept	356+1	ad332335cfaa
+gsd-core/references/autonomous-smart-discuss.md	own	357+1	1	9710671d1354	de6df84f81ca	ported-name
 gsd-core/references/autonomous-smart-discuss.md	kept	358+5	eaa13bdcf20d
-gsd-core/references/autonomous-smart-discuss.md	own	363+2	2	d790654c3046	694a8ab02b21	resync
-gsd-core/references/autonomous-smart-discuss.md	kept	365+2	47c06c561d5c
+gsd-core/references/autonomous-smart-discuss.md	own	363+1	1	687d80c01577	5b7bca7f8be7	prose
+gsd-core/references/autonomous-smart-discuss.md	kept	364+3	8626eeb1cb58
 gsd-core/references/autonomous-ui-design-contract.md	kept	1+2	7075d62ea662
 gsd-core/references/autonomous-ui-design-contract.md	own	3+1	1	7e2d06d113ae	d0d2848431fb	served
 gsd-core/references/autonomous-ui-design-contract.md	kept	4+6	71d12f3aad6c
