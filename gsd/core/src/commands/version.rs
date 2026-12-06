@@ -82,7 +82,7 @@ pub fn declare(c: &mut ContributionsBuilder) {
     c.command("version_at_least", |cmd| {
         cmd.description("Whether a program's version text names at least a minimum version: the first x.y.z of the text, compared part by part as numbers; answers found (null when the text names none), minimum and at_least")
             .arg("version", |a| {
-                a.description("the text a program printed for its version, such as `claude --version`'s");
+                a.description("the text a program printed for its version, such as Claude Code's version line");
             })
             .arg("min", |a| {
                 a.description("the minimum version, x.y.z");
