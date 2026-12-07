@@ -83,8 +83,14 @@ them.
 `=1.263.0` so the fixtures' hand-written wat parses the same on every build (`bffc948f0`). Fourteen advisories against
 49.0.7 (published 2026-12-04) made `audit` red; 51.0.1 clears all fourteen and moves zstd to 0.14.5, so the fourteen
 zstd ignores of `.cargo/audit.toml` went too. The host runs with the component model and the cache, fuel and epoch on,
-no call hooks, no async component model, no host resources and no re-entry; only one advisory is observable through
-it, and that one has a test seen red on 49.0.7 and green on 51.0.1.
+no call hooks, no host resources and no re-entry. The async component model, which wasmtime turns on by default, was on
+until `2d3d3d0cf` set `concurrency_support(false)`: a third-party component could reach it, so the two advisories
+against it were observable until 51.0.1 fixed them, and the feature is now refused at load
+(`crates/runtime/component/tests/async_component_model.rs`). From `dbb2f0dec` the eleven WebAssembly proposals no
+builtin uses (threads, gc, exceptions, function references, tail calls, multi-memory, memory64, relaxed SIMD, extended
+constants, wide arithmetic, stack switching) are off too (`UNUSED_PROPOSALS`), each refused at load
+(`tests/wasm_proposals.rs`); every builtin still loads. Of the rest, one advisory is observable, and it has a test
+seen red on 49.0.7 and green on 51.0.1.
 
 | RUSTSEC | What | Observable through our host | Held by |
 |---|---|---|---|
@@ -96,7 +102,7 @@ it, and that one has a test seen red on 49.0.7 and green on 51.0.1.
 | 2026-0633 | non-exported module of a component instantiated | no: we never instantiate an internal module | the root-lock audit |
 | 2026-0642 | stale stack limit on re-entry | no: no host function re-enters wasm | the root-lock audit |
 | 2026-0643 | host resource destructor swallows a trap | no: no `LinkerInstance::resource` destructor | the root-lock audit |
-| 2026-0635, 2026-0647 | async component model | no: component-model-async off | the root-lock audit |
+| 2026-0635, 2026-0647 | async component model | yes until `2d3d3d0cf`: wasmtime's default turned it on, so a third-party component reached it; 51.0.1 fixes both, and the feature is off since (`concurrency_support(false)`) | the root-lock audit; `async_component_model.rs` refuses a component that uses it |
 | 2026-0634, 2026-0637 | Cranelift overflow on huge functions | only past 2^24 spillslots | the root-lock audit |
 | 2026-0639 | missing Spectre guards on `memory.copy/fill` | only with explicit bounds checks (not our default) | the root-lock audit |
 | 2026-0640 | invalid roots from `OwnedRooted` downcasts | no: host GC API unused | the root-lock audit |
@@ -117,33 +123,44 @@ project checks with no diagnostic under the default profile and `gsd-compat`: na
 vendored blob (`gsd_core_writes_its_declared_starter`, `crates/surfaces/cli/tests/init.rs`). Bare `init` keeps the
 structural starter. The guide's hello-spec walkthrough shows it from the vendored binary's own output (`2b9425da2`).
 
-## D5. One re-vendor carries every guest edit, and the sizes follow the rule
+## D5. One re-vendor carries the re-port's guest edits, a second the review's, and the sizes follow the rule
 
-The builtins were re-vendored once, on linux/amd64 with rustc 1.99.1, from a plain clone (docs/agents/revendor.md),
-in `deb46837c`. A first Docker run (on `40dd5da79`) was not landed: its blob failed
+The builtins were re-vendored on linux/amd64 with rustc 1.99.1, from a plain clone (docs/agents/revendor.md), in
+`deb46837c`. A first Docker run (on `40dd5da79`) was not landed: its blob failed
 `remedy_wording::no_declared_description_names_a_bare_flag` (`--version` in `version_at_least`'s argument); the
 description was reworded in its own commit (`415f6d3c2`) and the second run, from a fresh clone of that commit,
 landed. Only `gsd_core.wasm` and `gsd_import.wasm` changed bytes; the 24 other committed blobs came out
-byte-identical, each moving only its `inputs.json`.
+byte-identical, and 23 of them moved only their `inputs.json` (`fixtures/test-component` moved nothing).
 
-| Blob | Before | After |
-|---|---|---|
-| `gsd/core/wasm/gsd_core.wasm` | 5,759,902 B | 6,073,195 B |
-| `gsd/import/wasm/gsd_import.wasm` | 1,543,970 B | 1,545,025 B |
-| the 21 builtins `BUILTINS` lists | 22,876,789 B | 23,191,137 B |
+The phase's code review then fixed guest defects, and by the owner's decision (2026-12-06, "Fix all, re-vendor
+again") those edits landed through a second re-vendor, the reserve run ADR 0394 D22 kept for a guest defect the
+review finds, `94d4048e8`: one warm Docker run (1,329 s, exit 0, the first
+attempt) from a fresh clone of `feccacb7f`. Again only `gsd_core.wasm` and `gsd_import.wasm` changed, with their
+`inputs.json`; the other 24 blobs came out byte-identical. The `builtins` check stayed red from the first guest fix to
+that commit, and is green from it on.
 
-ADR 0366 D3's rule, applied as ADR 0373 D3 does: 6,073,195 B rounded up to the next 100,000 B is 6,100,000 B, the
-allowance `ALLOWANCES` names for `gsd_core.wasm` (`gate/src/blob_size.rs`, 26,805 B of headroom); 23,191,137 B gives
-`TOTAL_BUDGET` 23,200,000 B (`crates/runtime/component/tests/blob_size.rs`, 8,863 B of headroom). The same commit flips
-init's starter test (D4), adds E325 to `GSD_CORE_LANDS` (ADR 0392), and, by the owner's leave (2026-12-06), lets the
-SDK's golden test build the vendored handshake: `crates/runtime/extension-sdk/tests/golden.rs` is a test, not a blob
-input, and the SDK's `inputs.json` hashes are unchanged.
+| Blob | Before (phase 21) | `deb46837c` | `94d4048e8` |
+|---|---|---|---|
+| `gsd/core/wasm/gsd_core.wasm` | 5,759,902 B | 6,073,195 B | 6,083,257 B |
+| `gsd/import/wasm/gsd_import.wasm` | 1,543,970 B | 1,545,025 B | 1,545,530 B |
+| the 19 extension blobs | | | 15,572,917 B |
+| the 21 builtins `BUILTINS` lists | 22,876,789 B | 23,191,137 B | 23,201,704 B |
+
+ADR 0366 D3's rule, applied as ADR 0373 D3 does, at each re-vendor commit: 6,083,257 B rounded up to the next
+100,000 B is still 6,100,000 B, the allowance `ALLOWANCES` names for `gsd_core.wasm` (`gate/src/blob_size.rs`,
+16,743 B of headroom); 23,201,704 B moved `TOTAL_BUDGET` from 23,200,000 B (set at `deb46837c`) to 23,300,000 B
+(`crates/runtime/component/tests/blob_size.rs`, 98,296 B of headroom), in `94d4048e8`, after the size test failed
+first on the old budget. The first re-vendor commit also flips init's starter test (D4), adds E325 to `GSD_CORE_LANDS`
+(ADR 0392), and, by the owner's leave (2026-12-06), lets the SDK's golden test build the vendored handshake:
+`crates/runtime/extension-sdk/tests/golden.rs` is a test, not a blob input, and the SDK's `inputs.json` hashes are
+unchanged.
 
 SC4 (D-37) is a gate row: `cargo gate full --only specs` exits 0 with 0 errors on the gate's projects (the repository
 spec, `integrations/rust` and `examples/{todo-app,shop,roadmap,marketing}`), and each frozen parity fixture
 (`gsd/parity/fixtures/{taskboard,ledger,vault}`) gives no diagnostic the phase's start did not (their recorded upstream
 states: vault 8 E024, 6 gsd/E501 and 3 E002, ledger 2 gsd/E501). Both held on the vendored binary, and `seed.py
-preflight` (arm B) and `preflight --arm Bv1` gave every fixture its baseline.
+preflight` (arm B) and `preflight --arm Bv1` gave every fixture its baseline. On the second re-vendor's binary the
+fixture rehearsal (`--bin`) and arm B's preflight ran again: both exit 0, with no new fixture diagnostic.
 
 ## D6. The gsd shard runs in three parts, and `ci` is back at 40 minutes
 
@@ -214,8 +231,9 @@ The next upgrade starts from a closed tracking of gsd-core v1.24.0:
 - Its backlog's port-span column says where each span stands at every `upgrade.sh` run, so the re-port's progress
   is read from the file, not written into it.
 - `pending_tools.txt` holds the thirteen network-git rows of D2 and no other; a re-port adds no row.
-- The committed `gsd_core.wasm` has 26,805 B under its allowance and the builtins 8,863 B under `TOTAL_BUDGET`: the
+- The committed `gsd_core.wasm` has 16,743 B under its allowance and the builtins 98,296 B under `TOTAL_BUDGET`: the
   next re-vendor that grows `@gsd/core` measures both again by the rule (D5), in its own commit.
 - The `ci` job runs the gsd shard in three parts within 40 minutes; a cold part past its budget is re-measured by ADR
   0375 D3, or split further with `--partition`, never answered by a longer timeout.
-- `builtins` is green from the re-vendor commit on: a guest edit after it makes `builtins` red until the next one.
+- `builtins` is green from the second re-vendor commit (`94d4048e8`) on: a guest edit after it makes `builtins` red
+  until the next one.
