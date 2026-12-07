@@ -346,8 +346,9 @@ fn workflow_scope_lists_tools_and_kinds() {
     assert!(kinds.contains(&Value::from("behavior")));
 }
 
-/// The test extension declaring `widget`, a kind an agent writes, and `ledger`, which only a person writes (ADR 0289).
-fn widget_and_ledger() -> TestExtension {
+/// The test extension declaring `widget`, a kind an agent writes, `ledger`, which only a person writes (ADR 0289), and
+/// `journal`, a record of the work no agent infers from a codebase (ADR 0397 D8).
+fn widget_ledger_and_journal() -> TestExtension {
     TestExtension::named("@specforge/test").declaring(|c| {
         c.kind("widget", |k| {
             k.description("A test widget entity");
@@ -356,16 +357,20 @@ fn widget_and_ledger() -> TestExtension {
             k.description("A test ledger entity a person writes")
                 .human();
         });
+        c.kind("journal", |k| {
+            k.description("A test journal entity: a record of the work, which no agent infers")
+                .never_inferred();
+        });
     })
 }
 
 #[specforge_test(requirement = "FEATURE-054")]
-fn the_workflow_names_the_kinds_an_agent_writes() {
-    for (mut state, agent_kinds, installed_kinds) in [
+fn the_workflow_names_the_kinds_an_agent_infers() {
+    for (mut state, inferred_kinds, installed_kinds) in [
         (
-            TestProject::new().serve(&[widget_and_ledger()]),
+            TestProject::new().serve(&[widget_ledger_and_journal()]),
             vec!["widget"],
-            vec!["widget", "ledger"],
+            vec!["widget", "ledger", "journal"],
         ),
         (TestProject::new().serve(&[]), vec![], vec![]),
     ] {
@@ -388,10 +393,12 @@ fn the_workflow_names_the_kinds_an_agent_writes() {
         assert_eq!(installed, installed_kinds, "{payload}");
         // The names between backticks: every odd piece of the line split at them.
         let named: Vec<&str> = line.split('`').skip(1).step_by(2).collect();
-        assert_eq!(named, agent_kinds, "{line}\n{payload}");
-        if agent_kinds.is_empty() {
+        assert_eq!(named, inferred_kinds, "{line}\n{payload}");
+        if inferred_kinds.is_empty() {
             assert!(
-                line.contains("no installed kind takes an agent's entities; add an extension"),
+                line.contains(
+                    "no installed kind is one an agent infers from the codebase; add an extension"
+                ),
                 "{line}"
             );
         }

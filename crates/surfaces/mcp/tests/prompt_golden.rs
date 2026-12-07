@@ -410,6 +410,29 @@ fn prompt_golden_infer() {
     ]);
 }
 
+/// ADR 0397 D8: in the golden project, step 2 of the infer workflow names the kinds an agent infers from the codebase,
+/// `requirement` among them, and none of `@gsd/core`'s workflow records, which declare `never_inferred`.
+#[test]
+fn the_infer_workflow_leaves_out_the_workflow_records() {
+    let dir = project();
+    let mut server = server(&dir);
+    let reply = get(&mut server, "infer", json!({"scope": "workflow"}));
+    let instruction = reply["result"]["messages"][0]["content"]["text"]
+        .as_str()
+        .unwrap_or_else(|| panic!("{reply}"));
+    let line = instruction
+        .lines()
+        .find(|line| line.starts_with("2. Identify entities"))
+        .unwrap_or_else(|| panic!("{instruction}"));
+    // The names between backticks: every odd piece of the line split at them.
+    let named: Vec<&str> = line.split('`').skip(1).step_by(2).collect();
+    assert_eq!(named.len(), 34, "{line}");
+    assert!(named.contains(&"requirement"), "{line}");
+    for record in ["commit", "pause", "handoff", "uat_session", "plan_start"] {
+        assert!(!named.contains(&record), "{record}: {line}");
+    }
+}
+
 #[test]
 fn prompt_golden_protocol_errors() {
     let dir = project();

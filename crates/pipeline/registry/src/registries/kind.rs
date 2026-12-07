@@ -32,6 +32,13 @@ impl KindRegistryEntry {
         self.declared.writer.as_deref() == Some(FieldWriter::Human.as_str())
     }
 
+    /// Whether an agent identifies its entities by inference from a codebase: the kind does not declare
+    /// `never_inferred` (a record of the work, ADR 0397 D8) and is not human-only (an agent's create is refused,
+    /// ADR 0289).
+    pub fn is_inferred(&self) -> bool {
+        !self.declared.never_inferred && !self.is_human_only()
+    }
+
     /// Whether a collector writes its entities, its facts (`writer: collector`, ADR 0327): never a spec file.
     pub fn is_collected(&self) -> bool {
         self.declared.writer.as_deref() == Some(FieldWriter::Collector.as_str())

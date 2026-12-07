@@ -339,25 +339,23 @@ fn get_workflow(project: &ProjectView) -> Prompted<Payload> {
         search,
         _schema,
     ] = tool_names;
-    // Step 2 names the kinds an agent may create: an agent's create of a person's kind is refused (ADR 0289).
+    // Step 2 names the kinds an agent infers from the codebase (ADR 0397 D8): a record of the work (`never_inferred`)
+    // and a person's kind (ADR 0289) are left out.
     let registered = project.registries().kinds();
-    let agent_kinds: Vec<String> = installed_kinds
+    let inferred_kinds: Vec<String> = installed_kinds
         .iter()
-        .filter(|kind| {
-            !registered
-                .get(kind)
-                .is_some_and(|entry| entry.is_human_only())
-        })
+        .filter(|kind| registered.get(kind).is_none_or(|entry| entry.is_inferred()))
         .map(|kind| format!("`{kind}`"))
         .collect();
-    let identify = if agent_kinds.is_empty() {
-        "Identify entities: no installed kind takes an agent's entities; add an extension that declares one to \
-         specforge.json, then ask for this workflow again"
+    let identify = if inferred_kinds.is_empty() {
+        "Identify entities: no installed kind is one an agent infers from the codebase; add an extension that \
+         declares one to specforge.json, then ask for this workflow again"
             .to_string()
     } else {
         format!(
-            "Identify entities of the installed kinds an agent writes ({}) using their entity kind guides",
-            agent_kinds.join(", ")
+            "Identify entities of the installed kinds an agent infers from the codebase ({}) using their entity kind \
+             guides",
+            inferred_kinds.join(", ")
         )
     };
     let result = Payload::Workflow(Workflow {
