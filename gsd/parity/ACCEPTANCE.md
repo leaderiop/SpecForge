@@ -109,8 +109,8 @@ Three run in the gate: `parity_roster` (what exists; a Ported module's file name
 not a gate step: `gsd/parity/upgrade.sh <gsd-core-dir> <tag> [<from-tag>]` writes
 `gsd/parity/backlog/<tag>.md`, one per tracked tag, each against the tag before it. `backlog/v1.24.0.md` holds the
 changes of 1.24.0, none unowned; the port spans they touch, each with where it stands in `core/tests/port.lock` at the
-last run (`upgrade.sh` reads the column from the lock: every span holds upstream's text or is ported, and none waits as
-`resync`); and one row per upstream change of the release notes from 1.20.0 to 1.24.0, with the commit it landed in or
+last run (`upgrade.sh` reads the column from the lock: every span holds upstream's text, is ported or was dropped
+upstream, and none waits as `resync`); and one row per upstream change of the release notes from 1.20.0 to 1.24.0, with the commit it landed in or
 why not, none left to re-port. The backlog before it holds the changes of its tag and what became of each.
 
 ## Verified and not verified

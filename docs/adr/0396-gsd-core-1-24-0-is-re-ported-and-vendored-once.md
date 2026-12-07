@@ -7,13 +7,16 @@ timeout is 40 minutes again, and its `gsd-crates` cache bullet is superseded: D6
 saver `gsd-crates` becomes `gsd-native` and `gsd-cli`: D6) and D3 as ADR 0395 amended it (`ci` back to 40 minutes,
 the gsd shard in three parts whose budgets are local estimates until the first CI run: D6) and
 [ADR 0393](0393-x2-is-a-floor-every-real-test-reaches-and-only-tests-count.md) D2 (each gsd part writes and uploads
-its JUnit report under its own directory, and dogfood needs all three: D6). **Keeps**
+its JUnit report under its own directory, and dogfood needs all three: D6) and
+[ADR 0343](0343-a-gsd-block-calls-only-specforge.md) D9 (a person's fence is the one the step displays, not one "run
+these yourself" introduces: D1). **Keeps**
 [ADR 0366](0366-gsd-core-is-vendored-as-a-builtin-with-a-size-allowance-of-its-own.md) D3 and
 [ADR 0373](0373-gsd-core-is-vendored-on-a-pinned-rustc-with-its-load-and-size-measured.md) D3 (the allowance and the
 total budget are the measured sizes rounded up to the next 100,000 B, at the vendoring commit: D5) and
-[ADR 0394](0394-the-starter-set-retires-and-every-project-that-loads-it-has-one-fate.md) D10, D17 and D22 (an
-extension may declare its starter, `gsd-behavior-verifier` is a roster row of `@gsd/ui`, and one re-vendor carries
-every guest edit: D4, D5, D7). No protocol or SDK change comes with this decision.
+[ADR 0394](0394-the-starter-set-retires-and-every-project-that-loads-it-has-one-fate.md) D10, D13, D17 and D22 (an
+extension may declare its starter, the upgrade tracks gsd-core v1.24.0 as ADR 0395 amended D13,
+`gsd-behavior-verifier` is a roster row of `@gsd/ui`, and one re-vendor carries every guest edit, with the reserve
+second for a guest defect the review finds: D4, D1, D7, D5). No protocol or SDK change comes with this decision.
 
 ## Context
 
@@ -32,9 +35,9 @@ gsd shard's source build had pushed the `ci` job to 45 minutes (ADR 0395); phase
   span whose v1.24.0 change belongs to a capability `@gsd/core` lacks stays collapsed as `relic` (D7).
   `port::no_span_waits_for_resync` runs with no `#[ignore]` and passes.
 - **The suites.** `PENDING_RESYNC` (`gsd/core/tests/common/pending.rs`) is the empty slice: the statusline,
-  context-monitor and worktree-safety suites are accounted on v1.24.0's cases (`12269b128`, `e42100d22`), and
-  `port_workflows::pending_resync_is_empty` runs with no `#[ignore]` (`65dccf6e3`). No test in the repository waits for
-  the re-port.
+  context-monitor and worktree-safety suites are accounted on v1.24.0's cases (`12269b128`, `e42100d22`, `65dccf6e3`),
+  and `port_workflows::pending_resync_is_empty` runs with no `#[ignore]` (`65dccf6e3`). No test in the repository
+  waits for the re-port.
 - **The text re-ports.** The 21 entries of the adoption map phase 22 owned, the four bugs first (`git reset --hard`
   twice, `--base origin/main`, `${WS:+--workstream "$WS"}`, "plan-phase starts execution"), each landed test first; the
   backlog's hand section cites the commits of each (`gsd/parity/backlog/v1.24.0.md`, "Beyond the manifest": the
@@ -49,9 +52,29 @@ gsd shard's source build had pushed the `ci` job to 45 minutes (ADR 0395); phase
   manifest part: 478 changes, none unowned. Its port-span section keeps the first run's spans (their lines are
   v1.19.0's) and now renders their last column from the lock at each run: the rows that hold the lines each span
   became at v1.24.0, through a patience diff of the two tags' files (`gsd/core/tests/upgrade/spans.rs`, `e1bbebc1f`).
-  At the move the column was written once, as `phase 22: resync`, and a re-run copied it; G12 ran once before the
-  renderer and once after it, the second run giving 111 spans that hold upstream's text and 493 ported ones, none
-  waiting (`9558b7389`).
+  At the move the column was written once, as `phase 22: resync`, and a re-run copied it. G12 ran three times: before
+  the renderer, after it (111 spans holding upstream's text and 493 ported, `9558b7389`), and after the review taught
+  the renderer to follow a run of lines upstream moved and to name text upstream dropped (`542e389df`). The third run
+  (`57deb724f`) stands every span: 103 hold upstream's text, 495 are ported and 6 read `deleted: upstream dropped it at
+  v1.24.0`; none waits and none has no row, and the count test fails a span that does
+  (`doc_counts::a_backlog_span_left_unsettled_fails_the_count`). `upgrade.sh` refuses a from-tag equal to the tag it
+  compares and a spans section with no heading to replace, and a from-tag file that is missing stops the run naming
+  the tag and the asset.
+- **The review's fixes.** The phase's code review found defects that were fixed before the second re-vendor (D5),
+  each test first. The specforge-only scan (D-35) reads every place a step can tell the agent to run a program: `text`
+  and untagged fences, indented code, shell blocks escaped inside a dispatched prompt, a prose run after a cue ("run
+  `<cmd>`") and a shell comment's run; a fence stays the person's only when the line above it says
+  display/show/print/present, "not run" or "never run", or heads an anti-example (`8e1f27bbc`, amending ADR 0343 D9).
+  `record-review` refuses a refused lane whose estimate is not over its cap (`662d1f2b3`);
+  `workflow.inline_plan_threshold` is bounded 0 to 10 (`94863197a`); `specforge git rev` names no remote branch for a
+  revision expression or `HEAD` (`90ff01941`). Executor routing resolves a plan's `agent_hint` against
+  `workflow.agent_hint_routing` and the runtime's installed agent files, falling back to `gsd-executor`; the TDD gate
+  split reads `model_overrides.<agent>.tdd-red` and `.tdd-green-refactor`, so `@gsd/core` has 13 setting families and
+  lists 236 settings; `--gaps-only` selects the gap-closure plans (`0649267e1`). `/gsd-audit-uat` audits the current
+  milestone (`2f4c27239`); every capability gate runs its own verb, `specforge gsd <verb> <phase>` (`0c24239d2`); the
+  `decision` kind gains `autonomous`, the mark smart discuss sets on what it decided alone (`2f20230a8`); a RED record is
+  the agent's `target.json` and the test runner's own answer, `red-run.json` (`55896d87c`). D7 names the divergences
+  among them.
 
 ## D2. Thirteen network-git lines stay, each owned and named
 
@@ -121,9 +144,12 @@ green on every lock.
 existing method (`ecd7a06fd`): the `spec` block and one `project` entity, `this-project`, whose five required fields
 hold placeholders, and a comment naming `specforge check` and `specforge gsd smart-entry`. It holds no `phase`, and
 `{project}` and `{version}` stand only inside strings. `specforge init --extensions @gsd/core` writes it, and the written
-project checks with no diagnostic under the default profile and `gsd-compat`: natively
-(`the_starter_holds_every_required_project_field`), through the source binary (`starter::` in the CLI suite) and on the
-vendored blob (`gsd_core_writes_its_declared_starter`, `crates/surfaces/cli/tests/init.rs`). Bare `init` keeps the
+project checks with no diagnostic under the default profile and `gsd-compat` once the scaffold is committed (before a
+first commit the kernel notes `I204` whatever a project holds). Three tests hold it: natively,
+`the_starter_holds_every_required_project_field` (`gsd/core/tests/starter.rs`) checks the template's declarations and
+that it fills each required `project` field, and runs no check; through the source binary, `starter::` in the CLI
+suite writes the project, commits it and checks it under both profiles; on the vendored blob,
+`gsd_core_writes_its_declared_starter` (`crates/surfaces/cli/tests/init.rs`) does the same. Bare `init` keeps the
 structural starter. The guide's hello-spec walkthrough shows it from the vendored binary's own output (`2b9425da2`).
 
 ## D5. One re-vendor carries the re-port's guest edits, a second the review's, and the sizes follow the rule
