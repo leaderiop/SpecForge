@@ -507,10 +507,10 @@ D22 amended by [ADR 0395](0395-the-gsd-suite-tests-its-source-and-tracks-gsd-cor
 is the gsd-core v1.24.0 changes (D3), and the `@gsd/core` suite proves each phase 21 guest edit on its own commit
 through a source build while `builtins` waits for the re-vendor (D1).
 
-D10, D13, D17 and D22 carried out by [ADR 0396](0396-gsd-core-1-24-0-is-re-ported-and-vendored-once.md):
+D10, D13, D17 and D22 carried out by [ADR 0396](0396-gsd-core-1-24-0-is-re-ported-and-re-vendored.md):
 `@gsd/core` declares its starter (D10: D4); the builtins track gsd-core v1.24.0 (D13: D1); `gsd-behavior-verifier`
-stays a roster row (D17: D7); one re-vendor (`deb46837c`) carried every guest edit of the re-port and the reserve
-second (`94d4048e8`) the review's guest fixes (D22: D5).
+stays a roster row (D17: D7); one re-vendor (`deb46837c`) carried every guest edit of the re-port and two reserve
+runs (`94d4048e8`, `416222747`) the review's guest fixes (D22: D5).
 
 ## Rejected
 

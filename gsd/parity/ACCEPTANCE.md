@@ -44,7 +44,7 @@ The counts are the table's, which the checks compute; this section says what sta
   `Later(...)` row, for a later round); each one not embedded names why in `assets.rs`. The re-port to 1.24.0 is done:
   each span of `core/tests/port.lock` is byte-equal to the vendored v1.24.0 text or an own span with its group, none
   is `resync`, `PENDING_RESYNC` (`core/tests/common/pending.rs`) is empty, and the builtins are vendored at 1.24.0
-  ([ADR 0396](../../docs/adr/0396-gsd-core-1-24-0-is-re-ported-and-vendored-once.md)).
+  ([ADR 0396](../../docs/adr/0396-gsd-core-1-24-0-is-re-ported-and-re-vendored.md)).
 - CLI modules: ported or the host half of a `specforge` command, owned, or not applicable (the argv router, the
   capability loader, the runtimes SpecForge does not install for, `security.cjs`, the per-repository release tags, the
   argument-heredoc terminator).

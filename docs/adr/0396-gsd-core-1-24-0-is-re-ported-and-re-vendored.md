@@ -1,4 +1,4 @@
-# gsd-core 1.24.0 is re-ported and vendored once, and the gsd suite runs in three parts
+# gsd-core 1.24.0 is re-ported and re-vendored, and the gsd suite runs in three parts
 
 **Status:** accepted (2026-12-06, round R7 (v1.8), Phase 22). **Amends**
 [ADR 0395](0395-the-gsd-suite-tests-its-source-and-tracks-gsd-core-v1-24-0.md) Consequences (the `ci` job's
@@ -15,8 +15,8 @@ these yourself" introduces: D1). **Keeps**
 total budget are the measured sizes rounded up to the next 100,000 B, at the vendoring commit: D5) and
 [ADR 0394](0394-the-starter-set-retires-and-every-project-that-loads-it-has-one-fate.md) D10, D13, D17 and D22 (an
 extension may declare its starter, the upgrade tracks gsd-core v1.24.0 as ADR 0395 amended D13,
-`gsd-behavior-verifier` is a roster row of `@gsd/ui`, and one re-vendor carries every guest edit, with the reserve
-second for a guest defect the review finds: D4, D1, D7, D5). No protocol or SDK change comes with this decision.
+`gsd-behavior-verifier` is a roster row of `@gsd/ui`, and one re-vendor carries every guest edit, with a reserve
+run for a guest defect the review finds, here two: D4, D1, D7, D5). No protocol or SDK change comes with this decision.
 
 ## Context
 
@@ -60,10 +60,10 @@ gsd shard's source build had pushed the `ci` job to 45 minutes (ADR 0395); phase
   (`doc_counts::a_backlog_span_left_unsettled_fails_the_count`). `upgrade.sh` refuses a from-tag equal to the tag it
   compares and a spans section with no heading to replace, and a from-tag file that is missing stops the run naming
   the tag and the asset.
-- **The review's fixes.** The phase's code review found defects that were fixed before the second re-vendor (D5),
-  each test first. The specforge-only scan (D-35) reads every place a step can tell the agent to run a program: `text`
-  and untagged fences, indented code, shell blocks escaped inside a dispatched prompt, a prose run after a cue ("run
-  `<cmd>`") and a shell comment's run; a fence stays the person's only when the line above it says
+- **The review's fixes.** The phase's code review found defects that were fixed before the second and third re-vendors
+  (D5), each test first. The specforge-only scan (D-35) reads every place a step can tell the agent to run a program:
+  `text` and untagged fences, indented code, shell blocks escaped inside a dispatched prompt, a prose run after a cue
+  ("run `<cmd>`") and a shell comment's run; a fence stays the person's only when the line above it says
   display/show/print/present, "not run" or "never run", or heads an anti-example (`8e1f27bbc`, amending ADR 0343 D9).
   `record-review` refuses a refused lane whose estimate is not over its cap (`662d1f2b3`);
   `workflow.inline_plan_threshold` is bounded 0 to 10 (`94863197a`); `specforge git rev` names no remote branch for a
@@ -72,9 +72,10 @@ gsd shard's source build had pushed the `ci` job to 45 minutes (ADR 0395); phase
   split reads `model_overrides.<agent>.tdd-red` and `.tdd-green-refactor`, so `@gsd/core` has 13 setting families and
   lists 236 settings; `--gaps-only` selects the gap-closure plans (`0649267e1`). `/gsd-audit-uat` audits the current
   milestone (`2f4c27239`); every capability gate runs its own verb, `specforge gsd <verb> <phase>` (`0c24239d2`); the
-  `decision` kind gains `autonomous`, the mark smart discuss sets on what it decided alone (`2f20230a8`); a RED record is
-  the agent's `target.json` and the test runner's own answer, `red-run.json` (`55896d87c`). D7 names the divergences
-  among them.
+  `decision` kind gains `autonomous`, the mark smart discuss sets on what it decided alone (`2f20230a8`); a RED record
+  is the agent's `target.json` and the test runner's own answer, `red-run.json` (`55896d87c`). The stall watch says
+  the plan checker records its W311, W313, W315 and W316 verdicts, and still waits for its final message, since none
+  marks its end (`cd9b8d0fd`). D7 names the divergences among them.
 
 ## D2. Thirteen network-git lines stay, each owned and named
 
@@ -152,7 +153,7 @@ suite writes the project, commits it and checks it under both profiles; on the v
 `gsd_core_writes_its_declared_starter` (`crates/surfaces/cli/tests/init.rs`) does the same. Bare `init` keeps the
 structural starter. The guide's hello-spec walkthrough shows it from the vendored binary's own output (`2b9425da2`).
 
-## D5. One re-vendor carries the re-port's guest edits, a second the review's, and the sizes follow the rule
+## D5. One re-vendor carries the re-port's guest edits, two more the review's, and the sizes follow the rule
 
 The builtins were re-vendored on linux/amd64 with rustc 1.99.1, from a plain clone (docs/agents/revendor.md), in
 `deb46837c`. A first Docker run (on `40dd5da79`) was not landed: its blob failed
@@ -166,30 +167,40 @@ again") those edits landed through a second re-vendor, the reserve run ADR 0394 
 review finds, `94d4048e8`: one warm Docker run (1,329 s, exit 0, the first
 attempt) from a fresh clone of `feccacb7f`. Again only `gsd_core.wasm` and `gsd_import.wasm` changed, with their
 `inputs.json`; the other 24 blobs came out byte-identical. The `builtins` check stayed red from the first guest fix to
-that commit, and is green from it on.
+that commit.
 
-| Blob | Before (phase 21) | `deb46837c` | `94d4048e8` |
-|---|---|---|---|
-| `gsd/core/wasm/gsd_core.wasm` | 5,759,902 B | 6,073,195 B | 6,083,257 B |
-| `gsd/import/wasm/gsd_import.wasm` | 1,543,970 B | 1,545,025 B | 1,545,530 B |
-| the 19 extension blobs | | | 15,572,917 B |
-| the 21 builtins `BUILTINS` lists | 22,876,789 B | 23,191,137 B | 23,201,704 B |
+The review's fixes left one guest sentence false: the stall watch said the plan checker records nothing in the graph,
+though it records its W311, W313, W315 and W316 verdicts. By the owner's decision (2026-12-07, "Fix + third
+re-vendor") its fix (`cd9b8d0fd`) landed through a third re-vendor, `416222747`: one warm Docker run (2,048 s, exit 0,
+the first attempt) from a fresh clone of `cd9b8d0fd`. Only `gsd_core.wasm` changed, with its `inputs.json`; the other
+25 blobs came out byte-identical. The `builtins` check was red from `cd9b8d0fd` to that commit, and is green from it
+on.
+
+| Blob | Before (phase 21) | `deb46837c` | `94d4048e8` | `416222747` |
+|---|---|---|---|---|
+| `gsd/core/wasm/gsd_core.wasm` | 5,759,902 B | 6,073,195 B | 6,083,257 B | 6,083,449 B |
+| `gsd/import/wasm/gsd_import.wasm` | 1,543,970 B | 1,545,025 B | 1,545,530 B | 1,545,530 B |
+| the 19 extension blobs | | | 15,572,917 B | 15,572,917 B |
+| the 21 builtins `BUILTINS` lists | 22,876,789 B | 23,191,137 B | 23,201,704 B | 23,201,896 B |
 
 ADR 0366 D3's rule, applied as ADR 0373 D3 does, at each re-vendor commit: 6,083,257 B rounded up to the next
 100,000 B is still 6,100,000 B, the allowance `ALLOWANCES` names for `gsd_core.wasm` (`gate/src/blob_size.rs`,
 16,743 B of headroom); 23,201,704 B moved `TOTAL_BUDGET` from 23,200,000 B (set at `deb46837c`) to 23,300,000 B
 (`crates/runtime/component/tests/blob_size.rs`, 98,296 B of headroom), in `94d4048e8`, after the size test failed
-first on the old budget. The first re-vendor commit also flips init's starter test (D4), adds E325 to `GSD_CORE_LANDS`
-(ADR 0392), and, by the owner's leave (2026-12-06), lets the SDK's golden test build the vendored handshake:
-`crates/runtime/extension-sdk/tests/golden.rs` is a test, not a blob input, and the SDK's `inputs.json` hashes are
-unchanged.
+first on the old budget. At `416222747`, 6,083,449 B and 23,201,896 B round up to the same two values, so neither
+constant moved (16,551 B and 98,104 B of headroom); the measured sizes in their comments and in
+`spec/governance/constraints.spec` moved in that commit. The first re-vendor commit also flips init's starter test
+(D4), adds E325 to `GSD_CORE_LANDS` (ADR 0392), and, by the owner's leave (2026-12-06), lets the SDK's golden test
+build the vendored handshake: `crates/runtime/extension-sdk/tests/golden.rs` is a test, not a blob input, and the
+SDK's `inputs.json` hashes are unchanged.
 
 SC4 (D-37) is a gate row: `cargo gate full --only specs` exits 0 with 0 errors on the gate's projects (the repository
 spec, `integrations/rust` and `examples/{todo-app,shop,roadmap,marketing}`), and each frozen parity fixture
 (`gsd/parity/fixtures/{taskboard,ledger,vault}`) gives no diagnostic the phase's start did not (their recorded upstream
 states: vault 8 E024, 6 gsd/E501 and 3 E002, ledger 2 gsd/E501). Both held on the vendored binary, and `seed.py
 preflight` (arm B) and `preflight --arm Bv1` gave every fixture its baseline. On the second re-vendor's binary the
-fixture rehearsal (`--bin`) and arm B's preflight ran again: both exit 0, with no new fixture diagnostic.
+fixture rehearsal (`--bin`) and arm B's preflight ran again, and once more on the third's: each exit 0, with no new
+fixture diagnostic.
 
 ## D6. The gsd shard runs in three parts, and `ci` is back at 40 minutes
 
@@ -283,9 +294,9 @@ The next upgrade starts from a closed tracking of gsd-core v1.24.0:
 - Its backlog's port-span column says where each span stands at every `upgrade.sh` run, so the re-port's progress
   is read from the file, not written into it.
 - `pending_tools.txt` holds the thirteen network-git rows of D2 and no other; a re-port adds no row.
-- The committed `gsd_core.wasm` has 16,743 B under its allowance and the builtins 98,296 B under `TOTAL_BUDGET`: the
+- The committed `gsd_core.wasm` has 16,551 B under its allowance and the builtins 98,104 B under `TOTAL_BUDGET`: the
   next re-vendor that grows `@gsd/core` measures both again by the rule (D5), in its own commit.
 - The `ci` job runs the gsd shard in three parts within 40 minutes; a cold part past its budget is re-measured by ADR
   0375 D3, or split further with `--partition`, never answered by a longer timeout.
-- `builtins` is green from the second re-vendor commit (`94d4048e8`) on: a guest edit after it makes `builtins` red
+- `builtins` is green from the third re-vendor commit (`416222747`) on: a guest edit after it makes `builtins` red
   until the next one.

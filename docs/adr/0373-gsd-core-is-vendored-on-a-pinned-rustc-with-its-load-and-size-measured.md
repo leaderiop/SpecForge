@@ -19,9 +19,9 @@ rules end with `Family::Old` at phase 20 (D20).
 D5 amended by [ADR 0395](0395-the-gsd-suite-tests-its-source-and-tracks-gsd-core-v1-24-0.md): the gate's `gsd` step
 also builds `@gsd/core`'s and `@gsd/import`'s wasm, which the suite's test binary embeds (D1).
 
-D3 applied by [ADR 0396](0396-gsd-core-1-24-0-is-re-ported-and-vendored-once.md): `ALLOWANCES` and `TOTAL_BUDGET` are
-re-measured by this rule at each of phase 22's two re-vendor commits: 6,100,000 B and 23,200,000 B at `deb46837c`,
-then 6,100,000 B and 23,300,000 B at `94d4048e8` (D5).
+D3 applied by [ADR 0396](0396-gsd-core-1-24-0-is-re-ported-and-re-vendored.md): `ALLOWANCES` and `TOTAL_BUDGET` are
+re-measured by this rule at each of phase 22's three re-vendor commits: 6,100,000 B and 23,200,000 B at `deb46837c`,
+then 6,100,000 B and 23,300,000 B at `94d4048e8`, unchanged at `416222747` (D5).
 
 ## Context
 

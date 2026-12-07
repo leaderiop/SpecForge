@@ -13,7 +13,7 @@ tracks gsd-core v1.24.0, and the re-vendor list carries its changes: D3). **Keep
 committed blob, under its allowance), [ADR 0214](0214-a-builtins-name-is-refused-where-extensions-load.md) (E028 stays
 whole) and ADR 0375 D3's rule for a budget.
 
-Consequences amended by [ADR 0396](0396-gsd-core-1-24-0-is-re-ported-and-vendored-once.md): the `ci` job's timeout is
+Consequences amended by [ADR 0396](0396-gsd-core-1-24-0-is-re-ported-and-re-vendored.md): the `ci` job's timeout is
 40 minutes again, because the gsd shard runs in three parts, each within its own budget (D6); the bullet on the new
 `gsd-crates` cache entry is superseded, since the parts save `gsd-native` and `gsd-cli` in its place, and `gsd-cli`
 holds the source binary's tree (D6); the re-port this ADR left to phase 22 is done (D1).

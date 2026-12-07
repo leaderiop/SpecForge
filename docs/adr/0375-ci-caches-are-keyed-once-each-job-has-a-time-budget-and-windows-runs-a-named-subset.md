@@ -8,11 +8,11 @@ in time). It changes no protocol, SDK or host rule. Amended by [ADR 0394](0394-t
 D3 amended by [ADR 0395](0395-the-gsd-suite-tests-its-source-and-tracks-gsd-core-v1-24-0.md): the `ci` job's timeout
 is 45 minutes, since the gsd shard builds `specforge` on the source wasm (Consequences).
 
-D1 amended by [ADR 0396](0396-gsd-core-1-24-0-is-re-ported-and-vendored-once.md): the gsd shard saves two keys in
+D1 amended by [ADR 0396](0396-gsd-core-1-24-0-is-re-ported-and-re-vendored.md): the gsd shard saves two keys in
 place of `gsd-crates`: `gsd-native`, and `gsd-cli`, which cli 1/2 saves and cli 2/2 only restores, so the savers are
 `lint`, `gsd-native`, `gsd-cli`, `specs`, `build`, `effect-plane` and `windows-subset` (D6).
 
-D3 amended by [ADR 0396](0396-gsd-core-1-24-0-is-re-ported-and-vendored-once.md): the `ci` job's timeout is 40 minutes
+D3 amended by [ADR 0396](0396-gsd-core-1-24-0-is-re-ported-and-re-vendored.md): the `ci` job's timeout is 40 minutes
 again; the gsd shard runs in three parts (`native`, `cli 1/2`, `cli 2/2`) with budgets of 540 s, 1,440 s and 1,680 s,
 estimated from one cold local run each, scaled to CI. They are not this D3's reading yet: the first CI run of the
 three parts owes it, and replaces each estimate by its cold wall time times 1.25 (D6).
