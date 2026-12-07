@@ -10,6 +10,11 @@ one test run per guest manifest) and
 [ADR 0373](0373-gsd-core-is-vendored-on-a-pinned-rustc-with-its-load-and-size-measured.md) D3 (a blob that grows
 re-measures the size budget in the same commit).
 
+D2 amended by [ADR 0396](0396-gsd-core-1-24-0-is-re-ported-and-vendored-once.md): the `gsd` check run whole still
+writes `junit-gsd`, but each of its three parts (`GATE_GSD_PART`) moves its report to a directory of its own,
+`junit-gsd-native`, `junit-gsd-cli-1` or `junit-gsd-cli-2`, locally as on CI, where each part uploads it as the
+artifact of the same name; once one part's report is there, dogfood requires all three (D6).
+
 ## Context
 
 - ADR 0388 defined X2 (the share of items carrying a `test_id` whose id a standard test report saw) and printed it,

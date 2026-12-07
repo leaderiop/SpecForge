@@ -192,7 +192,9 @@ that only touches `gsd-security` still re-vendors `@gsd/core`. `@gsd/security` i
 component the `gsd` step builds through `GSD_SECURITY_WASM`. CI runs the step in three parts, one runner each
 ([ADR 0396](../docs/adr/0396-gsd-core-1-24-0-is-re-ported-and-vendored-once.md) D6): `GATE_GSD_PART=native` runs clippy
 and every test binary but `cli`, with no wasm, and `GATE_GSD_PART=cli` builds the wasm and `specforge` and runs the
-`cli` binaries of the nextest partition `GATE_TEST_PARTITION` names (`1/2`, `2/2`); unset, the step runs whole.
+`cli` binaries of the nextest partition `GATE_TEST_PARTITION` names (`1/2`, `2/2`); unset, the step runs whole. A
+partition outside the `cli` part is an error, and each part writes its JUnit report under its own directory
+(`junit-gsd-native`, `junit-gsd-cli-1`, `junit-gsd-cli-2`; the whole step keeps `junit-gsd`).
 
 1. The kernel changes, in order: K1 identifiers, K2 scoped identifiers, K10 namespaced codes, K3 field types,
    K4 field flags, K5 edit plans, K6 settings, K7 judged rules, K8 contributed prompts, K9 contributed

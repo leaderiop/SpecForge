@@ -2,9 +2,12 @@
 
 **Status:** accepted (2026-12-06, round R7 (v1.8), Phase 22). **Amends**
 [ADR 0395](0395-the-gsd-suite-tests-its-source-and-tracks-gsd-core-v1-24-0.md) Consequences (the `ci` job's
-timeout is 40 minutes again: D6) and
-[ADR 0375](0375-ci-caches-are-keyed-once-each-job-has-a-time-budget-and-windows-runs-a-named-subset.md) D3 as ADR
-0395 amended it (`ci` back to 40 minutes, the gsd shard in three budgeted parts: D6). **Keeps**
+timeout is 40 minutes again, and its `gsd-crates` cache bullet is superseded: D6),
+[ADR 0375](0375-ci-caches-are-keyed-once-each-job-has-a-time-budget-and-windows-runs-a-named-subset.md) D1 (the gsd
+saver `gsd-crates` becomes `gsd-native` and `gsd-cli`: D6) and D3 as ADR 0395 amended it (`ci` back to 40 minutes,
+the gsd shard in three parts whose budgets are local estimates until the first CI run: D6) and
+[ADR 0393](0393-x2-is-a-floor-every-real-test-reaches-and-only-tests-count.md) D2 (each gsd part writes and uploads
+its JUnit report under its own directory, and dogfood needs all three: D6). **Keeps**
 [ADR 0366](0366-gsd-core-is-vendored-as-a-builtin-with-a-size-allowance-of-its-own.md) D3 and
 [ADR 0373](0373-gsd-core-is-vendored-on-a-pinned-rustc-with-its-load-and-size-measured.md) D3 (the allowance and the
 total budget are the measured sizes rounded up to the next 100,000 B, at the vendoring commit: D5) and
@@ -167,23 +170,46 @@ fixture rehearsal (`--bin`) and arm B's preflight ran again: both exit 0, with n
 The gate's `gsd` check runs a named part when `GATE_GSD_PART` is set (`f0f82a0a5`): `native` runs both clippy runs and
 every test binary but `cli`, with no wasm and no source `specforge`; `cli` builds the three wasm and the source
 `specforge` and runs the `cli` binaries of the nextest partition `GATE_TEST_PARTITION` names. Unset, the check runs
-whole, as `cargo gate full` does locally. CI's `ci` job has three gsd entries, each with its own cache key
-(`gsd-native`, `gsd-cli-1`, `gsd-cli-2`) and JUnit artifact (`junit-gsd-native`, `junit-gsd-cli-1`, `junit-gsd-cli-2`),
-which dogfood reads as the gsd set (`4b28ab1a2`); its timeout is 40 minutes (`1ac4e3a55`).
+whole, as `cargo gate full` does locally. A partition outside the `cli` part is an error that names the part it got
+(the whole check or `native`), and the check's trigger covers `gate/src/gsd.rs`, `gate/src/steps.rs` and
+`.github/workflows/ci.yml` (`c5bde9dfd`). Each part writes its JUnit report under a directory of its own, locally as on
+CI: `junit-gsd-native`, `junit-gsd-cli-1`, `junit-gsd-cli-2`, the whole check keeping `junit-gsd` (`abbde1a6c`).
 
-Each budget follows ADR 0375 D3 from a cold local run of `cargo gate full --only gsd` on an empty `CARGO_TARGET_DIR`
-(macOS, 12 CPUs, at `4b28ab1a2`), scaled to CI as ADR 0395 did (1,605 s on CI for 695 s locally), times 1.25, rounded
-up to a whole minute, under the cap of 40 x 60 - 300 = 2,100 s:
+CI's `ci` job has three gsd entries, each uploading its report as the artifact of the same name, which dogfood reads as
+the gsd set (`4b28ab1a2`): once one gsd part's report is there, dogfood requires all three and names a missing one
+(`b4b5485ac`). The parts save two cache keys: `gsd-native`, and `gsd-cli`, which the two cli halves build alike, so cli
+1/2 saves it and cli 2/2 only restores it (`cache-restore-only`), one saver per key as ADR 0375 D1 requires
+(`ca5c6d792`). The job's timeout is 40 minutes (`1ac4e3a55`).
 
-| Part | Cold local | x 1,605/695 | x 1.25 | Budget |
+The budgets are estimates from local runs, not ADR 0375 D3's reading, which takes a job's slowest cold wall time seen
+on CI: no part has run on CI yet. Each is one cold local run of `cargo gate full --only gsd` on an empty
+`CARGO_TARGET_DIR` (macOS, 12 CPUs, at `4b28ab1a2`), scaled to CI. A runner's fixed overhead O (the clock, the
+checkout of the whole history, the toolchain and its wasm32 target, the cache restore, install-action, the zsh
+package) does not shrink with the check, and each of the three runners pays it: O = 180 s, itself an estimate, since
+no CI step timing could be read without the network. The old single entry took 1,605 s on CI for 695 s locally (ADR
+0395), so the check alone runs (1,605 - 180) / 695 = 2.05 times slower on CI. A budget is (O + cold local x 2.05) x
+1.25, rounded up to a whole minute, under the cap of 40 x 60 - 300 = 2,100 s (`ca5c6d792`):
+
+| Part | Cold local | O + x 2.05 | x 1.25 | Budget |
 |---|---|---|---|---|
-| native | 107 s | 247.1 s | 308.9 s | 360 s |
-| cli 1/2 | 456 s | 1,053.1 s | 1,316.3 s | 1,320 s |
-| cli 2/2 | 547 s | 1,263.2 s | 1,579.0 s | 1,620 s |
+| native | 107 s | 399.4 s | 499.2 s | 540 s |
+| cli 1/2 | 456 s | 1,115.0 s | 1,393.7 s | 1,440 s |
+| cli 2/2 | 547 s | 1,301.5 s | 1,626.9 s | 1,680 s |
+
+The first CI run of the three parts owes ADR 0375 D3's reading: its cold wall time of each part, times 1.25, rounded
+up to a minute, replaces that part's estimate in `ci.yml` and in this table, and that run is recorded here. Until then
+a slow runner can fail a budget step with no code change, which is a budget to re-read, not a timeout to raise.
+
+The caches are weighed, not measured. ADR 0375 put main's steady state at about 7.63 GB of its 10 GB reading of the
+cap with one gsd key, before ADR 0395 added the source binary's tree to it; the split saves two (`gsd-native` and
+`gsd-cli`), so the steady state stays under the cap only while the added key and that growth hold less than about
+2.37 GB together. Neither key's size is known: no main run has saved them, and a local target directory is not what
+rust-cache keeps. The first main run after the merge records both keys' sizes and the repository's total here; a total
+over the cap is answered there, by one key the gsd parts share.
 
 The two cli halves list the same tests on every run (767 and 765, disjoint, the 1,532 cli tests together). The gate
-tests hold the three entries, the eight cache savers, the artifacts and `("ci", 40)`
-(`the_timeouts_are_the_decided_ones`). The check names change: `Check list (gsd)` becomes `Check list (gsd native)`,
+tests hold the three entries, the seven cache savers (`lint`, `gsd-native`, `gsd-cli`, `specs`, `build`,
+`effect-plane`, `windows-subset`), the artifacts and `("ci", 40)` (`the_timeouts_are_the_decided_ones`). The check names change: `Check list (gsd)` becomes `Check list (gsd native)`,
 `Check list (gsd cli 1/2)` and `Check list (gsd cli 2/2)`. `main` has no branch protection today, so no required check
 breaks at the merge; protection added later names the three.
 
