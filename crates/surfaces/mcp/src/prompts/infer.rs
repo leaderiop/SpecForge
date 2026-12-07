@@ -339,14 +339,26 @@ fn get_workflow(project: &ProjectView) -> Prompted<Payload> {
         search,
         _schema,
     ] = tool_names;
-    let kinds = if installed_kinds.is_empty() {
-        "none".to_string()
+    // Step 2 names the kinds an agent may create: an agent's create of a person's kind is refused (ADR 0289).
+    let registered = project.registries().kinds();
+    let agent_kinds: Vec<String> = installed_kinds
+        .iter()
+        .filter(|kind| {
+            !registered
+                .get(kind)
+                .is_some_and(|entry| entry.is_human_only())
+        })
+        .map(|kind| format!("`{kind}`"))
+        .collect();
+    let identify = if agent_kinds.is_empty() {
+        "Identify entities: no installed kind takes an agent's entities; add an extension that declares one to \
+         specforge.json, then ask for this workflow again"
+            .to_string()
     } else {
-        installed_kinds
-            .iter()
-            .map(|kind| format!("`{kind}`"))
-            .collect::<Vec<_>>()
-            .join(", ")
+        format!(
+            "Identify entities of the installed kinds an agent writes ({}) using their entity kind guides",
+            agent_kinds.join(", ")
+        )
     };
     let result = Payload::Workflow(Workflow {
         tools: tool_names.to_vec(),
@@ -366,7 +378,7 @@ Call `{infer_progress}` to see unanalyzed files and current project.
 
 ### Step 3: For Each Source File
 1. Read the source file
-2. Identify entities of the installed kinds ({kinds}) using their entity kind guides
+2. {identify}
 3. Create the discovered entities with `{edit}` (one `create` edit per entity; never write `.spec` text by hand)
 4. Call `{validate}` to check for errors — fix any before proceeding
 5. Call `{infer_session}` with `action: \"mark_analyzed\"`, `source_file`, and `entities_produced`
