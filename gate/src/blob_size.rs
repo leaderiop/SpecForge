@@ -50,7 +50,8 @@ pub const CAP: u64 = cap!();
 /// settling its door, and 5,727,088 B once a phase was named by its title alone, a numbered title was `gsd/W109`
 /// and a pass entity carried its title, and 5,728,449 B once every line a person reads named a phase by its title,
 /// and 6,073,195 B once gsd-core 1.24.0 was re-ported into its assets and it declared the starter `init` writes,
-/// which took the allowance to 6,100,000 B.
+/// which took the allowance to 6,100,000 B, and 6,083,257 B once the review of that re-port fixed what its steps run
+/// and read, marked a decision smart discuss took alone and let each TDD gate of an executor name its own model.
 pub const ALLOWANCES: &[(&str, u64)] = &[("gsd/core/wasm/gsd_core.wasm", 6_100_000)];
 
 /// The most bytes the committed blob at `path` may hold: its allowance, else [`CAP`].

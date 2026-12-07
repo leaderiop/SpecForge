@@ -337,7 +337,7 @@ Writes: `phase` → phase (`ContextPhase`), `plan` → plan (`ContextPlan`)
 > @gsd/core — A decision, named D-01 within its phase or the project (GSD CONTEXT.md, PROJECT.md Key Decisions)
 
 Required: `origin` (enum: context, project, summary, checkpoint), `text`
-Optional: `area`, `outcome` (enum: good, revisit, pending), `phase`, `plan`, `rationale`, `reversibility` (enum: reversible, costly, one_way), `settled`
+Optional: `area`, `autonomous`, `outcome` (enum: good, revisit, pending), `phase`, `plan`, `rationale`, `reversibility` (enum: reversible, costly, one_way), `settled`
 Writes: `phase` → phase (`DecisionPhase`), `plan` → plan (`DecisionPlan`)
 Written on the other side (derived, never a field here): handoff `decisions_made` (`HandoffDecisionsMade`), open_question `resolved_by` (`OpenQuestionResolvedBy`), project `key_decisions` (`ProjectKeyDecisions`), research `user_constraints` (`ResearchUserConstraints`), summary `key_decisions` (`SummaryKeyDecisions`)
 

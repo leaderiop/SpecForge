@@ -21,7 +21,7 @@ methodology (@gsd/core): A recorded methodology (GSD METHODOLOGY.md)
 context (@gsd/core): A phase's or a quick plan's context: its boundary, canonical references and discretion (GSD NN-CONTEXT.md, <quick_id>-CONTEXT.md)
   fields: boundary*, canonical_refs, discretion, gathered, integration_points, patterns, phase, plan, reusable_assets, specifics, status
 decision (@gsd/core): A decision, named D-01 within its phase or the project (GSD CONTEXT.md, PROJECT.md Key Decisions)
-  fields: area, origin*, outcome, phase, plan, rationale, reversibility, settled, text*
+  fields: area, autonomous, origin*, outcome, phase, plan, rationale, reversibility, settled, text*
 deferred_idea (@gsd/core): An idea deferred out of a phase (GSD CONTEXT.md <deferred>)
   fields: origin*, phase*, status, text*, why
 phase_spec (@gsd/core): A phase's spec: what it delivers, falsifiably (GSD NN-SPEC.md)

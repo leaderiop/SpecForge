@@ -4372,6 +4372,22 @@ expression: "digest(&load(&runtime, &all))"
       "source_extension": "@gsd/core",
       "target_kind": null
     },
+    "decision.autonomous": {
+      "derived_from": null,
+      "description": "taken by smart discuss without asking (its mark alone)",
+      "edge": null,
+      "exempts_obligations": false,
+      "field_name": "autonomous",
+      "field_type": "Bool",
+      "headline": false,
+      "inverse_of": null,
+      "kind_name": "decision",
+      "normative": false,
+      "proof_role": null,
+      "required": false,
+      "source_extension": "@gsd/core",
+      "target_kind": null
+    },
     "decision.origin": {
       "derived_from": null,
       "description": "where it was recorded",
@@ -12388,6 +12404,7 @@ expression: "digest(&load(&runtime, &all))"
       "coverage.lines_found": "integer",
       "coverage.lines_hit": "integer",
       "decision.area": "string",
+      "decision.autonomous": "bool",
       "decision.origin": "enum (context, project, summary, checkpoint)",
       "decision.outcome": "enum (good, revisit, pending)",
       "decision.phase": "reference",

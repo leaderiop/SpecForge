@@ -1064,9 +1064,10 @@
     },
     {
       "default": 2,
-      "description": "Most tasks a phase may have before the planner writes a separate PLAN.md.",
+      "description": "Plans with this many tasks or fewer execute inline instead of spawning a subagent; 0 always spawns one.",
       "field_type": "integer",
       "kind": "setting",
+      "maximum": 10,
       "minimum": 0,
       "name": "workflow.inline_plan_threshold"
     },
@@ -1552,6 +1553,19 @@
       ],
       "kind": "setting",
       "name": "model_overrides.*"
+    },
+    {
+      "description": "Model ID for one TDD gate of one executor: `<agent>.tdd-red` runs RED, `<agent>.tdd-green-refactor` GREEN and REFACTOR.",
+      "field_type": "string",
+      "keys": [
+        [],
+        [
+          "tdd-red",
+          "tdd-green-refactor"
+        ]
+      ],
+      "kind": "setting",
+      "name": "model_overrides.*.*"
     },
     {
       "description": "Model tier of one phase type.",

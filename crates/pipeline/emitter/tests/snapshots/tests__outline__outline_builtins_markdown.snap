@@ -194,6 +194,7 @@ expression: "drawn(&manifests, opts)"
 | rationale | string | no | @gsd/core | — | — |
 | outcome | enum | no | @gsd/core | — | — |
 | reversibility | enum | no | @gsd/core | — | — |
+| autonomous | bool | no | @gsd/core | — | — |
 | settled | bool | no | @gsd/core | — | — |
 | origin | enum | yes | @gsd/core | — | — |
 

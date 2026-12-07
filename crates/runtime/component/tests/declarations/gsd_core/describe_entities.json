@@ -1761,6 +1761,16 @@
         },
         {
           "default_value": null,
+          "description": "taken by smart discuss without asking (its mark alone)",
+          "edge": null,
+          "field_type": "bool",
+          "inverse_of": null,
+          "name": "autonomous",
+          "required": false,
+          "target_kind": null
+        },
+        {
+          "default_value": null,
           "description": "locked: a plan contradicting it is refused (judged)",
           "edge": null,
           "field_type": "bool",

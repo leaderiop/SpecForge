@@ -1,6 +1,6 @@
 {
   "artifact": "gsd_import.wasm",
-  "artifact_sha256": "4762424541f58b52d175cc463fbddc31b5e4e1fcbdce092efbbf4a1d1655d3e4",
+  "artifact_sha256": "87daaad7bf017fe2b905a76c328223d744b50e34fb7bd378d33f3dbf921f56f3",
   "built_with": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
   "inputs": {
     "Cargo.toml#workspace-inherited": "9e0489b27be2c7fd7820cd1d3b2e145c1a7793b4d2dca8320df80d1c29c0e984",
@@ -98,7 +98,7 @@
     "gsd/import/src/records.rs": "674fb6b496de9495ace5e8a6fc22729e43a50170f11d97f26dacd40ac3b47b31",
     "gsd/import/src/report.rs": "845f31f7f337a6a4bb6bc6aed79fcca2409077076beb6443c515c48b1f8eb8f0",
     "gsd/import/src/sections.rs": "4164d5de999cfe2272b08882ed9fa182983a6c5943c298631944b3ec1409a6db",
-    "gsd/import/src/settings.rs": "922d0ebc56d0aa315b4e6e29ddc54d1c58dd80963777fbe9be61bc2f777a1939",
+    "gsd/import/src/settings.rs": "868e97b58ced70016485bd99ee6fa15e848d6017d2e991c940dc36d6c314a4a2",
     "gsd/import/src/table.rs": "4efc636ff8e6443c622258a891adb64699f7add6662d468c46c732a8c027d1b2",
     "gsd/import/src/table/sections.rs": "6f3815bc65b78cfb8b5047022af716d923ac42cb66d04815c9cda82d3e33ecde",
     "gsd/import/src/xmltags.rs": "5f1e4ec6ccc3f9bf1e48a02e5e9022d5ff31b46595e2937fd2ffd311700d26f3",
@@ -110,7 +110,7 @@
     "gsd/kit/src/judged.rs": "5dede3d81904cd2e03c759c263743f146000da1b982160a071d4cb42c3be0a82",
     "gsd/kit/src/judged/record.rs": "13ad01c1c91949dc241fb349e95af9f1124a0feacb175a7a572f1cad446593e0",
     "gsd/kit/src/lib.rs": "0702a27a5926c8e535404b76acb5df5220d592516cb6f1527c165bcf18815a43",
-    "gsd/kit/src/markdown.rs": "a1544e5bd0041256ea527ef07b10f87949b697d8d293e892250854ddb2e8d5f1",
+    "gsd/kit/src/markdown.rs": "67302d600de05a7cf6b5c25f75e0e0c2923007f2aecfbd243fb6b9c36857991f",
     "gsd/kit/src/prompt/args.rs": "a0eff63b22fae5fc16ecb4b0defb3c07783eae3048740b439bda5d3949a83b18",
     "gsd/kit/src/prompt/compose.rs": "929f8737d33d410d27f480b65e909712040278ec9aeccce52d5e034d6ff88bdb",
     "gsd/kit/src/prompt/host.rs": "a2914d16455994de40ee77998d9ccfb4b9b984545a29586e537c02864bf4cd83",
