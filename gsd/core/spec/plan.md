@@ -141,8 +141,8 @@ GSD: `NN-REVIEWS.md`, the cross-AI review `/gsd-review` writes and `/gsd-plan-re
 `review` with one `review_concern` per concern, written in one call by `specforge gsd record-review <phase> --review
 '<json>'`, in the phase's file. Neither is a plan-check input: a new round stales no plan check; the replan it causes
 does. The frontmatter maps to fields (`reviewers`, `models` and `model_sources` are the `reviewers` rows,
-`plans_reviewed` is `plans`, `plan_coverage` is `coverage`, `refused_reviewers` is `refused`, `reviewed` is
-`reviewed_at`); `### Agreed Concerns` are the concerns two or more reviewers raised, derived, not stored. A reviewer
+`plans_reviewed` is `plans`, `plan_coverage` is `coverage`, `refused_reviewers` is `refused`, and `reviewed_at`
+keeps its name); `### Agreed Concerns` are the concerns two or more reviewers raised, derived, not stored. A reviewer
 lane is never trimmed: one whose prompt exceeds its context cap does not run (`specforge gsd review-lane-cap`) and is
 a `refused` row, never a reviewer. Convergence records one round per cycle, so the latest round is the highest
 `RV<n>`.
@@ -162,7 +162,7 @@ Name `RV1`, scoped by its phase.
 | consensus | str | I | `## Consensus Summary` |
 | strengths | strs | I | `### Agreed Strengths` |
 | divergent | strs | I | `### Divergent Views` |
-| reviewed_at | ts | H | `reviewed:`: when `record-review` wrote the round |
+| reviewed_at | ts | H | `reviewed_at:`: when `record-review` wrote the round |
 | unchecked | {symbol str R, why str R}* | + | the symbols a convergence cycle could not check (`record-review --round`) |
 | open | {high int, actionable int} | C | its open concerns that are not drift (a drift finding counts in neither): `high` ones not marked `actionable` false (a single-reviewer, unconfirmed HIGH), and `actionable` ones that are not high |
 

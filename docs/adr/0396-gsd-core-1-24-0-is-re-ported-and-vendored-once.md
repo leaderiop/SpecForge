@@ -175,13 +175,26 @@ breaks at the merge; protection added later names the three.
 Each is a bullet under "Known divergences (named, not fixed)" in `gsd/parity/ACCEPTANCE.md` with its test:
 
 - `[no-tdd-deviations]` A phase run records no TDD deviation and takes no `--force-mvp-gate` (`tests/ported_fixes.rs`,
-  `no_asset_writes_tdd_deviations`): no TDD finding blocks a phase here, so there is nothing to release.
+  `no_asset_writes_tdd_deviations`): under `--tdd` a TDD plan missing its RED or GREEN commit blocks the phase as an
+  open phase `blocker`, as upstream's review blocks it, and no flag or file releases it: the plans' gate sequence is
+  fixed and the phase re-run.
 - `[no-return-receipts]` A spawned planner or plan checker writes no `.gsd-returns/` receipt; the stall watch takes a
   spawn as returned only from its final message (`no_asset_writes_return_receipts`,
-  `the_stall_watch_waits_for_a_real_return`).
+  `the_stall_watch_waits_for_a_real_return`). The checker's W311, W313, W315 and W316 verdicts land per plan while it
+  works, so none marks its end.
 - `[cap-counts-bytes]` A review lane's prompt estimate is a quarter of its UTF-8 bytes, never fewer than upstream's
   UTF-16 units, so every prompt upstream refuses is refused
-  (`the_estimate_counts_bytes_never_fewer_than_upstreams_characters`).
+  (`the_estimate_counts_bytes_never_fewer_than_upstreams_characters`): the prompt is under `<project>/.specforge/tmp/`,
+  the host's own state, which no declared read reaches (`in_host_state`).
+- `[tdd-gate-keys]` The TDD gate models are `model_overrides.<agent>.tdd-red` and `.tdd-green-refactor`, upstream's
+  `<agent>:tdd-red` keys with the gate as a segment of its own (a key segment holds no `:`); `specforge gsd import`
+  maps them (`a_tdd_plan_with_two_gate_models_splits`).
+- `[audit-uat-milestone]` `/gsd-audit-uat` audits the current milestone's typed entities, so it has no parse-gap
+  branch (`audit_uat_audits_the_current_milestone_with_and_without_open_items`).
+- `[nyquist-by-test-name]` The Nyquist auditor's jest and vitest rows filter by test name: a collector run names no
+  single file (`the_nyquist_auditor_runs_only_the_gaps_tests`).
+- `[gate-own-verb]` A capability gate runs `specforge gsd <verb> <phase>` (`<capId>-gate` for a predicate gate):
+  `@gsd/core` has no generic predicate evaluator (`a_gate_step_reads_the_gates_own_verdict`).
 - `[verdict-sentences]` A gate verdict's English sentence is not compared where the facts it holds are
   (`security/tests/cli/parity_scenario.rs`).
 - `[uat-acknowledged-marker]` A twin UAT session has no `audit_acknowledged` marker, so an open gap stays reported until

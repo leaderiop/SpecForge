@@ -443,23 +443,53 @@ Not verified:
   the probe golden stays upstream's recording, compared with this one form changed.
 - `[no-tdd-deviations]` A phase run records no TDD deviation and takes no `--force-mvp-gate "<reason>"` (D-05): no
   embedded asset tells an agent to write a TDD deviations file or to pass the flag (`tests/ported_fixes.rs`,
-  `no_asset_writes_tdd_deviations`). gsd-core v1.24.0's flag writes one attributed acceptance per violating TDD plan
-  into `<phase-dir>/TDD-DEVIATIONS.md` to release a phase its TDD review blocked (`commands/gsd/execute-phase.md`,
-  #6451). No TDD finding blocks a phase here (W403 is a warning), so there is nothing to release; a blocking TDD gate
-  would record a `deviation` entity, never a Markdown file. execute-phase's two flag spans stay collapsed.
+  `no_asset_writes_tdd_deviations`). A TDD finding does block a phase, as upstream's does: under `--tdd`
+  (`TDD_MODE=true`) a TDD plan missing its RED or GREEN commit escalates the end-of-phase TDD review to blocking, and
+  the workflow refuses to mark the phase complete and records the refusal as an open phase `blocker` (`specforge gsd
+  raise-blocker ... --phase`; `references/execute-mvp-tdd.md`, `execute-phase/steps/verify-phase-goal.md`'s
+  `code_review_gate`). gsd-core v1.24.0's flag releases such a phase with one attributed acceptance per violating TDD
+  plan in `<phase-dir>/TDD-DEVIATIONS.md` (`commands/gsd/execute-phase.md`, #6451); here no flag and no file releases
+  it: the plans' RED→GREEN gate sequence is fixed and the phase re-run. Outside `--tdd` the review stays advisory.
+  execute-phase's two flag spans stay collapsed.
 - `[no-return-receipts]` A spawned planner or plan checker writes no return receipt, and the stall watch reads none
   (`tests/ported_fixes.rs`, `no_asset_writes_return_receipts`). gsd-core v1.24.0 (#5182) has each spawn write its
   return to `<phase-dir>/.gsd-returns/` so the watch stops reading `{outputFile}`, the subagent transcript that already
   quotes every marker in the agent's prompt. Here the watch takes a spawn as returned only from its final message, a
   marker counting only at the start of one of its lines, and reads a planner's progress from its `plan` entities
   (`tests/stall_watch.rs`, `the_stall_watch_waits_for_a_real_return`): a receipt would be a second, file-held copy of
-  the return. The plan checker records nothing in the graph, so its return is its only completion signal.
+  the return. The plan checker does write to the graph: it records its verdicts on `gsd/W311`, `W313`, `W315` and
+  `W316` through `specforge gsd record-verdict`, from which a plan's `status` is derived. The watch still ends on its
+  final message, because a verdict lands per plan while the checker works and none says it has finished, and step 11
+  routes on the issues that message lists.
 - `[cap-counts-bytes]` A review lane's prompt estimate is a quarter of the prompt's UTF-8 bytes, rounded up
   (`core/src/commands/review_cap.rs`, `the_estimate_counts_bytes_never_fewer_than_upstreams_characters`). gsd-core
   v1.24.0 (#4559, `estimateTokens`) divides the prompt's UTF-16 length. The prompt is in the review's temp directory,
-  outside the project, so `review_lane_cap` cannot declare a read of it and takes its size, `specforge files stat`'s
-  `size` (no verb counts characters, and `files read` stops at 1 MiB). Bytes equal UTF-16 units on ASCII text and are
-  never fewer, so every prompt upstream refuses is refused; a prompt with non-ASCII text can be refused a little sooner.
+  which `specforge files temp --dir` makes under `<project>/.specforge/tmp/` (the user's home for a loose root): the
+  host's own state, which no declared read reaches (`in_host_state`, `crates/kernel/effects/src/contained.rs`). So
+  `review_lane_cap` cannot read it and takes its size, `specforge files stat`'s `size` (no verb counts characters, and
+  `files read` stops at 1 MiB). Bytes equal UTF-16 units on ASCII text and are never fewer, so every prompt upstream
+  refuses is refused; a prompt with non-ASCII text can be refused a little sooner.
+- `[tdd-gate-keys]` A `type: tdd` plan runs RED on `model_overrides.<agent>.tdd-red` and GREEN and REFACTOR on
+  `model_overrides.<agent>.tdd-green-refactor` (the family `model_overrides.*.*`), where gsd-core v1.24.0 reads
+  `<agent>:tdd-red` and `<agent>:tdd-green-refactor`: a setting's key segment holds no `:`, so the gate is a segment of
+  its own. The behaviour is upstream's, and `specforge gsd import` maps upstream's keys
+  (`tests/cli/assets_shell/dispatch.rs`, `a_tdd_plan_with_two_gate_models_splits`; `import/src/settings/tests.rs`,
+  `settings_lines_map_gsds_loose_shapes`).
+- `[audit-uat-milestone]` `/gsd-audit-uat` audits the current milestone's `uat_session` and `verification` entities
+  (`specforge gsd progress-report --pick .milestone_version`; none stops it), where gsd-core v1.24.0's `audit-uat`
+  scans every phase's UAT and verification files, archived milestones' too. It has no parse-gap branch: the items are
+  typed entities, so no test block is left unparsed (`tests/cli/assets_shell/audits.rs`,
+  `audit_uat_audits_the_current_milestone_with_and_without_open_items`).
+- `[nyquist-by-test-name]` The Nyquist auditor's jest and vitest rows run the gap's tests by name
+  (`specforge collect --runner javascript-<x> --filter "{test name}"`, the runner's `-t`), where upstream runs the
+  test file: a collector run names no single file (`tests/cli/assets_shell/audits.rs`,
+  `the_nyquist_auditor_runs_only_the_gaps_tests`).
+- `[gate-own-verb]` A capability gate's verdict is the answer of the gate's own verb, `specforge gsd <verb> <phase>
+  --format json` (the gate's normalized query, or `<capId>-gate` for a predicate gate), where gsd-core v1.24.0
+  evaluates a predicate gate's JSON itself (`gsd-tools check predicate`): `@gsd/core` has no generic predicate
+  evaluator, so a capability declares the verb,
+  and a verb it does not declare exits non-zero and is routed by the gate's `onError`
+  (`tests/cli/assets_shell/gate_verbs.rs`, `a_gate_step_reads_the_gates_own_verdict`).
 
 ## Needs a change outside `gsd/`
 
