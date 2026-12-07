@@ -50,21 +50,27 @@ The closed set. Use a check only for the body language or the claim it names.
 
 | Id | Body language or claim | Sanctioned check | Needs |
 |---|---|---|---|
-| `bash-n` | Shell (bash syntax; sh's when the command runs under sh) | bash's no-execute parse of the body file | bash |
+| `bash-n` | Shell (bash syntax; sh's when the command runs under sh) | bash's no-execute parse of the body, on stdin | bash |
 | `node-check` | JavaScript | node's syntax check of the body file, saved as `.cjs` (`.mjs` when it uses `import` or `export`) | node |
-| `python-ast` | Python | Python's `ast.parse` of the body file, run isolated | python3 |
+| `python-ast` | Python | Python's `ast.parse` of the body, on stdin, run isolated | python3 |
 | `tsql-parseonly` | T-SQL | `SET PARSEONLY ON;`, then the body, then `SET PARSEONLY OFF;`, each as its own batch (`GO`), in a session already open for this phase | a reachable SQL Server session |
 | `cargo-target` | Rust target shape | the `package` fact of the package the command names lists its targets (`<kind>:<name>:<path>`); nothing runs | `@rust/cargo` loaded and its facts collected |
 | `npm-script` | a package script | `gsd/W324` on the written plan names a script its `package.json` lacks, or a `package.json` it cannot read | `@gsd/core` |
 
-The three parse forms run through the runner, with the body in a `specforge files temp` file (written with your
-Write tool, never spliced into the command):
+The three parse forms run through the runner, which passes its stdin to the program. `bash-n` and `python-ast` read
+the body on stdin, from a quoted heredoc (its text stays inert: no `$(…)`, backtick or quote in it runs; use a
+delimiter no line of the body equals). `node-check` reads a file: the body in a `specforge files temp` file, written
+with your Write tool, never spliced into the command:
 
 ```bash
-BODY_FILE=$(specforge files temp --prefix gsd-verify-body- --suffix .sh --pick .path) || exit 1   # .cjs, .mjs or .py for the other forms
-specforge run --deadline 10 -- bash -n "$BODY_FILE"                                               # bash-n
-specforge run --deadline 10 -- node --check "$BODY_FILE"                                           # node-check
-specforge run --deadline 10 -- python3 -I -c 'import ast,sys; ast.parse(open(sys.argv[1]).read())' "$BODY_FILE"   # python-ast
+specforge run --deadline 10 -- bash -n <<'GSD_BODY'   # bash-n
+{the body, verbatim}
+GSD_BODY
+specforge run --deadline 10 -- python3 -I -c 'import ast,sys; ast.parse(sys.stdin.read())' <<'GSD_BODY'   # python-ast
+{the body, verbatim}
+GSD_BODY
+BODY_FILE=$(specforge files temp --prefix gsd-verify-body- --suffix .cjs --pick .path) || exit 1   # .mjs when it uses import or export
+specforge run --deadline 10 -- node --check "$BODY_FILE"   # node-check
 ```
 
 ```bash
@@ -92,11 +98,12 @@ terraform validate            needs an initialized directory with plugins and mo
 
 ## Running a form safely
 
-- **The body is data.** Write it into the body file, never into the argv of the validator or into a shell string: a
-  body containing `$(…)`, backticks, or quotes must stay inert.
+- **The body is data.** Feed it on stdin through a quoted heredoc, or (`node-check`) write it into the body file;
+  never into the argv of the validator or into a shell string: a body containing `$(…)`, backticks, or quotes must
+  stay inert.
 - **Validate each layer.** A shell layer wrapping a SQL layer is two bodies. `bash-n` passing validates the shell
   layer only. Run the inner layer's form on the inner text, or mark it unvalidatable.
-- **The only write is the body file**, under `.specforge/tmp`; nothing else is written under the project tree.
+- **The only write is `node-check`'s body file**, under `.specforge/tmp`; nothing else is written under the project tree.
 - **An empty or whitespace-only body is not a validation result.** An empty file parses everywhere, so exit 0
   alone proves nothing. An empty body is also a missing `automated` (`gsd/E303`, `gsd/E314`).
 - **A failing validator blocks the plan.** Correct the command and run the form again. Never weaken or delete
@@ -144,9 +151,9 @@ For each runnable `<automated>` command in the plan, find its notation line.
 
 Rules:
 
-- **Re-run only forms that write nothing beyond their body file**: `bash-n`, `node-check` and `python-ast` from the
-  sanctioned table, through the runner with the body in a `specforge files temp` file, and `cargo-target`, which is a
-  read. Never re-run a form from the Never list, `tsql-parseonly` (it needs a session the checker does not own), or a
+- **Re-run only forms that write nothing**: `bash-n` and `python-ast` from the sanctioned table, through the runner
+  with the body on stdin, and `cargo-target`, which is a read. The checker makes no write, so it does not re-run
+  `node-check`, whose body needs a file: report it as not re-run (no write). Never re-run a form from the Never list, `tsql-parseonly` (it needs a session the checker does not own), or a
   body that builds, installs or writes. If a form's runtime is absent on the checking host (exit 127), do not mark it
   failed: report it as not re-run.
 - **Report, never prescribe.** State which command lacks a record or fails its form. Do not write the

@@ -94,6 +94,7 @@ one row per authored field, no row for another field, every upstream line holdin
 | decision | rationale | gsd-core/templates/project.md:71 | Decision \| Rationale \| Outcome |
 | decision | outcome | gsd-core/templates/project.md:73 | [✓ Good / ⚠️ Revisit / — Pending] |
 | decision | reversibility | gsd-core/references/planner-reversibility.md:57 | discuss-phase already recorded a rating and rationale |
+| decision | autonomous | gsd-core/references/autonomous-smart-discuss.md:285 | ### Decided autonomously |
 | decision | settled | rule:gsd/W311 |  |
 | decision | origin | rule:gsd/E310 |  |
 | deferred_idea | text | gsd-core/templates/context.md:90 | ## Deferred Ideas |

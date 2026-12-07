@@ -61,7 +61,7 @@
     "the review text there (the response's message content; opencode's event text; agy's last",
     "reply). A lane is undetected only when its binary is missing or its server does not answer,"
   ],
-  "bytes": 63354,
+  "bytes": 63507,
   "end": [
     "- [ ] Temp files cleaned up",
     "- [ ] User knows how to use feedback (/gsd-plan-phase --reviews)",
@@ -195,9 +195,9 @@
       "upstream": "gsd-core",
       "version": "v1.24.0"
     },
-    "digest": "sha256:a367ba48e979599c11577183b46cd0096a2f37de812d32f616ef2871f9435e0d",
+    "digest": "sha256:6a6a7f20902ff693ee054cb0bec82fcd08ebc060b4451360bfcf9da42aae5c25",
     "prompt": "@gsd/core@VERSION:review",
     "subject": "v1.0/02"
   },
-  "sha256": "a367ba48e979599c11577183b46cd0096a2f37de812d32f616ef2871f9435e0d"
+  "sha256": "6a6a7f20902ff693ee054cb0bec82fcd08ebc060b4451360bfcf9da42aae5c25"
 }

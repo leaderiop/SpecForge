@@ -22,6 +22,7 @@ mod milestone_edits;
 mod new_milestone;
 mod new_project;
 mod pick;
+mod plan_checks;
 mod plan_edits;
 mod planner_edit;
 mod probe;

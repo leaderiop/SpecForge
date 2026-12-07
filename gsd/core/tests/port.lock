@@ -493,7 +493,9 @@ agents/gsd-plan-checker.md	kept	88+37	a2d8632c201d
 agents/gsd-plan-checker.md	own	125+7	15	ad0393d61eb9	a40e20b87d7a	agent
 agents/gsd-plan-checker.md	kept	132+167	68463a9ba68d
 agents/gsd-plan-checker.md	own	299+11	11	022452bea592	6ae2ba7cc4ff	agent
-agents/gsd-plan-checker.md	kept	310+315	7edad8ca605d
+agents/gsd-plan-checker.md	kept	310+219	e2224192a620
+agents/gsd-plan-checker.md	own	529+0	2	e3b0c44298fc	79af042e8513	prose
+agents/gsd-plan-checker.md	kept	529+96	de26fd79f0a1
 agents/gsd-plan-checker.md	own	625+1	1	8cea98703df4	4bb1f7b9e0d0	agent
 agents/gsd-plan-checker.md	kept	626+12	2c49b8c1f6e0
 agents/gsd-plan-checker.md	own	638+3	4	16f83e34c6c1	04816599ef54	agent
@@ -570,7 +572,9 @@ agents/gsd-planner.md	kept	69+119	9af7a501aee2
 agents/gsd-planner.md	own	188+1	1	7d020638f73a	b31f224d0b13	prose
 agents/gsd-planner.md	kept	189+3	04b89ce160d9
 agents/gsd-planner.md	own	192+3	5	0df166c71eff	8f8bd250c152	prose
-agents/gsd-planner.md	kept	195+47	63803c7558de
+agents/gsd-planner.md	kept	195+15	87d432e0d9a2
+agents/gsd-planner.md	own	210+1	1	d08157cba939	b09a48fca594	prose
+agents/gsd-planner.md	kept	211+31	c2e0437b5b86
 agents/gsd-planner.md	own	242+1	1	e74715ba4ef8	d191ddbe0803	prose
 agents/gsd-planner.md	kept	243+33	d6365578b871
 agents/gsd-planner.md	own	276+1	1	7c6eee157d11	77d8d6ac8238	agent
@@ -1287,11 +1291,11 @@ gsd-core/references/autonomous-smart-discuss.md	own	220+1	1	bb0a37df2793	01e04c8
 gsd-core/references/autonomous-smart-discuss.md	kept	221+28	e0a61aa719de
 gsd-core/references/autonomous-smart-discuss.md	own	249+1	1	86297315a8f2	57408c8d1cc8	prose
 gsd-core/references/autonomous-smart-discuss.md	kept	250+2	3d0b188170e8
-gsd-core/references/autonomous-smart-discuss.md	own	252+87	32	e53b4b49e1e7	6472ca60296a	typed-edit
+gsd-core/references/autonomous-smart-discuss.md	own	252+87	32	e53b4b49e1e7	bdd0f03496d0	typed-edit
 gsd-core/references/autonomous-smart-discuss.md	kept	339+1	ad332335cfaa
-gsd-core/references/autonomous-smart-discuss.md	own	340+16	5	e2534d563458	fe6ffa9b07ab	ported-name
+gsd-core/references/autonomous-smart-discuss.md	own	340+16	5	e2534d563458	be992e424ce7	ported-name
 gsd-core/references/autonomous-smart-discuss.md	kept	356+1	ad332335cfaa
-gsd-core/references/autonomous-smart-discuss.md	own	357+1	1	9710671d1354	de6df84f81ca	ported-name
+gsd-core/references/autonomous-smart-discuss.md	own	357+1	1	9710671d1354	89b1c8c30c96	ported-name
 gsd-core/references/autonomous-smart-discuss.md	kept	358+5	eaa13bdcf20d
 gsd-core/references/autonomous-smart-discuss.md	own	363+1	1	687d80c01577	5b7bca7f8be7	prose
 gsd-core/references/autonomous-smart-discuss.md	kept	364+3	8626eeb1cb58
@@ -1672,7 +1676,7 @@ gsd-core/references/planner-reversibility.md	own	55+3	3	7c783fde926a	d3dcee9a4e1
 gsd-core/references/planner-reversibility.md	kept	58+12	de6d79eb7902
 gsd-core/references/planner-reversibility.md	own	70+3	2	9867c477464d	4a2e1e3feacb	prose
 gsd-core/references/planner-reversibility.md	kept	73+41	e6d57e37584d
-gsd-core/references/planner-reversibility.md	own	114+1	1	26ce102638d4	f12e92ca172d	prose
+gsd-core/references/planner-reversibility.md	own	114+1	1	26ce102638d4	a90c10bf7b5b	prose
 gsd-core/references/planner-reversibility.md	kept	115+35	123d81abb97a
 gsd-core/references/planner-reviews.md	kept	1+2	4b0649263659
 gsd-core/references/planner-reviews.md	own	3+1	1	bc1b8f99fa6f	526e6ece7743	prose
@@ -1725,13 +1729,13 @@ gsd-core/references/planner-verify-command-validation.md	own	18+5	7	10fcb3351347
 gsd-core/references/planner-verify-command-validation.md	kept	23+3	3b5c92913fde
 gsd-core/references/planner-verify-command-validation.md	own	26+15	23	c0ea9fd7998c	2d197915e9f5	prose
 gsd-core/references/planner-verify-command-validation.md	kept	41+1	4da1ec6f4778
-gsd-core/references/planner-verify-command-validation.md	own	42+3	3	fa1034cb7981	c5a45dbc8a40	prose
+gsd-core/references/planner-verify-command-validation.md	own	42+3	3	fa1034cb7981	b6db9bfbfb28	prose
 gsd-core/references/planner-verify-command-validation.md	kept	45+1	05fe657d7898
-gsd-core/references/planner-verify-command-validation.md	own	46+9	24	4aa4d19d7a30	893cd23002c3	prose
+gsd-core/references/planner-verify-command-validation.md	own	46+9	30	4aa4d19d7a30	67591ac78831	prose
 gsd-core/references/planner-verify-command-validation.md	kept	55+5	6fc11d540e64
 gsd-core/references/planner-verify-command-validation.md	own	60+6	6	15c343d9d324	e57dd112612e	prose
 gsd-core/references/planner-verify-command-validation.md	kept	66+3	9983547c5fbc
-gsd-core/references/planner-verify-command-validation.md	own	69+6	5	0676aeaa44b6	fb600e11bc99	files
+gsd-core/references/planner-verify-command-validation.md	own	69+6	6	0676aeaa44b6	5461226f1e07	prose
 gsd-core/references/planner-verify-command-validation.md	kept	75+1	1a2a5921beef
 gsd-core/references/planner-verify-command-validation.md	own	76+1	1	2277f5cfa193	6a60f12e113f	review
 gsd-core/references/planner-verify-command-validation.md	kept	77+7	f4150d4b0bd7
@@ -1747,7 +1751,7 @@ gsd-core/references/planner-verify-command-validation.md	own	115+1	1	60a4c17f181
 gsd-core/references/planner-verify-command-validation.md	kept	116+1	3b2812d8ed0b
 gsd-core/references/planner-verify-command-validation.md	own	117+1	1	c7a18ea847d9	bbe7c64d2d73	review
 gsd-core/references/planner-verify-command-validation.md	kept	118+3	32368a74b2fb
-gsd-core/references/planner-verify-command-validation.md	own	121+4	5	3d68b29b0f8c	620d88f8eb09	files
+gsd-core/references/planner-verify-command-validation.md	own	121+4	5	3d68b29b0f8c	92a1b2c8dc4f	prose
 gsd-core/references/planner-verify-command-validation.md	kept	125+4	8d4ae3fa6355
 gsd-core/references/planning-config.md	kept	1+2	07e6e89ba572
 gsd-core/references/planning-config.md	own	3+10	1	7adbc4767c06	6c0e151fcf16	ported-name
@@ -4777,7 +4781,7 @@ gsd-core/workflows/plan-review-convergence.md	own	324+16	20	3c1d797ea201	1baf6f4
 gsd-core/workflows/plan-review-convergence.md	kept	340+2	5f046190424d
 gsd-core/workflows/plan-review-convergence.md	own	342+17	4	8112f3a73b28	8adc4282aa91	served
 gsd-core/workflows/plan-review-convergence.md	kept	359+2	370f386594e8
-gsd-core/workflows/plan-review-convergence.md	own	361+1	5	e3b0c44298fc	34e5d168984d	prose
+gsd-core/workflows/plan-review-convergence.md	own	361+1	5	e3b0c44298fc	bed6e9492959	review
 gsd-core/workflows/plan-review-convergence.md	kept	362+1	6487772bef38
 gsd-core/workflows/plan-review-convergence.md	own	363+71	9	f733a6b2a78e	7016ab376591	prose
 gsd-core/workflows/plan-review-convergence.md	kept	434+6	88bd1450399e
@@ -5622,7 +5626,7 @@ gsd-core/workflows/review.md	own	950+2	3	fff8503b4430	46b2a38b0508	answer
 gsd-core/workflows/review.md	kept	952+3	7ef57b901d27
 gsd-core/workflows/review.md	own	955+1	1	225e68698ad1	e3b0c44298fc	answer
 gsd-core/workflows/review.md	kept	957+3	d3634a2b1aa5
-gsd-core/workflows/review.md	own	960+3	18	1ea5a7620480	59cd04479ed0	jq
+gsd-core/workflows/review.md	own	960+3	18	1ea5a7620480	830cec11ddd0	review
 gsd-core/workflows/review.md	kept	963+2	18bf9ac5f04b
 gsd-core/workflows/review.md	own	965+2	1	aa5a878c980f	4d9082e2094a	answer
 gsd-core/workflows/review.md	kept	967+2	4107c3561410

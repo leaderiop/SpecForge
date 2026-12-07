@@ -529,6 +529,8 @@ failure. Consume the `{FAILING_DIRECTIONS}` probe, never re-derive it:
 ### Check 8g - Validate-Only Record (#4586)
 
 Each runnable `<automated>` command needs a `[VALIDATED: …]` or `[UNVALIDATABLE: …]` line in its `<verify>`.
+Re-run a `bash-n` or `python-ast` claim with the body on stdin, as the reference shows: you write no file. A
+`node-check` claim needs a body file, so report it as not re-run (no write).
 Severities, the read-only re-runs and the exemptions: @~/.claude/gsd-core/references/planner-verify-command-validation.md
 
 ## Dimension 9: Cross-Plan Data Contracts

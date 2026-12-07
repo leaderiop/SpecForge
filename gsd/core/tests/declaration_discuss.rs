@@ -37,6 +37,7 @@ fn context_decision_and_deferred_idea_declare_the_fields_of_the_model() {
             "rationale",
             "outcome",
             "reversibility",
+            "autonomous",
             "settled",
             "origin"
         ]
@@ -322,10 +323,10 @@ fn the_discuss_kinds_declare_every_field_of_discuss_md() {
     // + 1: the discussion's `checkpoint` (a block's members are not counted). + 1: the deferred idea's `status`, open
     // until an executor's out-of-scope discovery is resolved. + 1: its `origin`, discussion or execution, so only a
     // discussion idea is part of the phase's context. - 1: the decision's `superseded_by`, which gsd-core does not
-    // write (ADR 0370).
+    // write (ADR 0370). + 1: the decision's `autonomous`, smart discuss's `### Decided autonomously` section.
     assert_eq!(
         total,
-        95 - 1 + 1 + 3 + 2 + 7 + 11 + 1 + 1 + 1 - 1,
+        95 - 1 + 1 + 3 + 2 + 7 + 11 + 1 + 1 + 1 - 1 + 1,
         "the kinds' fields"
     );
 }

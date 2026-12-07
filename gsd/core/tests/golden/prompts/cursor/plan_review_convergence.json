@@ -61,7 +61,7 @@
     "",
     "```"
   ],
-  "bytes": 71671,
+  "bytes": 71824,
   "end": [
     "",
     "> **NOTE:** `## PLAN COMPLETE` is the gsd-executor's completion marker but execute-phase.md does not regex-match it. Instead, it detects executor completion via spot-checks (SUMMARY.md existence, git commit state). This is intentional behavior, not a mismatch.",
@@ -195,7 +195,7 @@
       "upstream": "gsd-core",
       "version": "v1.24.0"
     },
-    "digest": "sha256:293b2cf288f74b2fdbae51e95e8fda9f8ff5c6d55773e6f05aa2d6b7459a5563",
+    "digest": "sha256:6c568bb0196dddeb6eb680449c044046417bccaacc8b38ee7e4a0d153baca339",
     "prompt": "@gsd/core@VERSION:plan_review_convergence",
     "steps": [
       {
@@ -211,5 +211,5 @@
     ],
     "subject": "v1.0/02"
   },
-  "sha256": "293b2cf288f74b2fdbae51e95e8fda9f8ff5c6d55773e6f05aa2d6b7459a5563"
+  "sha256": "6c568bb0196dddeb6eb680449c044046417bccaacc8b38ee7e4a0d153baca339"
 }

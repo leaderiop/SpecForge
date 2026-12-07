@@ -384,8 +384,8 @@ fi
 HIGH_COUNT=$(specforge query "$REVIEW_ID" --depth 0 --pick '.nodes[0].fields.open.high') || exit 1
 ACTIONABLE_COUNT=$(specforge query "$REVIEW_ID" --depth 0 --pick '.nodes[0].fields.open.actionable') || exit 1
 OPEN_CONFLICTS=$(specforge query "$PHASE_ID" --depth 1 --kinds revision_conflict --pick '.nodes[fields.status=open].id' --count) || exit 1
-HIGH_COUNT=${HIGH_COUNT:-0}   # a round with no open concern of a kind prints nothing for it
-ACTIONABLE_COUNT=${ACTIONABLE_COUNT:-0}
+# the derive writes both counts on every review, 0 included: an empty answer is a count that could not be read
+[ -n "$HIGH_COUNT" ] && [ -n "$ACTIONABLE_COUNT" ] || { echo "open.high or open.actionable of $REVIEW_ID unreadable: is it a review whose counts were derived?" >&2; exit 1; }
 UNRESOLVED_COUNT=$((HIGH_COUNT + ACTIONABLE_COUNT))
 OPEN_LINES=""
 while IFS=$'\x1f' read -r severity title; do

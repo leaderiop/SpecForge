@@ -55,6 +55,7 @@ pub const DECISION: Kind = Kind::new(
         str("rationale").doc("Key Decisions Rationale"),
         en("outcome", OUTCOME).doc("Good, Revisit or Pending"),
         en("reversibility", REVERSIBILITY).doc("planner reversibility rating"),
+        bool("autonomous").doc("taken by smart discuss without asking (its mark alone)"),
         bool("settled").doc("locked: a plan contradicting it is refused (judged)"),
         en("origin", ORIGIN).r().i().doc("where it was recorded"),
     ],
