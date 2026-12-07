@@ -280,6 +280,7 @@ fn settings_lines_map_gsds_loose_shapes() {
         json!({
             "resolve_model_ids": "omit",
             "agent_tools": {"*": ["Read"], "gsd-planner": ["Bash"]},
+            "model_overrides": {"gsd-executor:tdd-red": "opus", "gsd-executor:tdd-green-refactor": "haiku"},
             "model_profile_overrides": {
                 "claude": {"opus": "claude-opus-4", "haiku": {"model": "h", "reasoning_effort": "low"}}
             },
@@ -291,6 +292,8 @@ fn settings_lines_map_gsds_loose_shapes() {
         [
             "specforge settings set @gsd/core agent_tools.all 'Read'",
             "specforge settings set @gsd/core agent_tools.gsd-planner 'Bash'",
+            "specforge settings set @gsd/core model_overrides.gsd-executor.tdd-green-refactor 'haiku'",
+            "specforge settings set @gsd/core model_overrides.gsd-executor.tdd-red 'opus'",
             "specforge settings set @gsd/core model_profile_overrides.claude.haiku --value-json '{\"model\":\"h\",\"reasoning_effort\":\"low\"}'",
             "specforge settings set @gsd/core model_profile_overrides.claude.opus --value-json '{\"model\":\"claude-opus-4\"}'",
             "specforge settings set @gsd/core resolve_model_ids omit",

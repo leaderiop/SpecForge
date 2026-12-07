@@ -12,13 +12,13 @@ sequential mode): **Part 1** decides, **Part 2** dispatches.
 
 ## Contract
 
-- The two gate models are the settings `model_overrides.<executor-type>:tdd-red` and
-  `model_overrides.<executor-type>:tdd-green-refactor`. A gate whose setting is unset or blank uses the
-  routed executor's own model (`model_overrides.<executor-type>`). An entry of `inherit` is a real value:
-  that gate runs on the session's model (`model=` omitted). With neither entry set the two models are
-  equal and nothing splits.
-- `@gsd/core` declares neither gate key today (a `specforge settings set` of one is refused with E086):
-  both gates read the executor's own model, so every plan keeps its single dispatch until the keys exist.
+- The two gate models are the settings `model_overrides.<executor-type>.tdd-red` and
+  `model_overrides.<executor-type>.tdd-green-refactor` (upstream's `<executor-type>:tdd-red` keys: a setting's
+  key segment takes no `:`, and the import of a GSD config writes them in this form). A gate whose setting is unset or
+  blank uses the routed executor's own model (`model_overrides.<executor-type>`, which `model_profile` presets
+  for `gsd-executor` from the profile; a routed executor with no entry uses its own model). An entry of
+  `inherit` is a real value: that gate runs on the session's model (`model=` omitted). With neither entry set
+  the two models are equal and nothing splits.
 - A plan splits only when ALL of these hold: `TDD_MODE` is `true`; the plan's `type` is `tdd`; the plan
   declares no `executor_runtime`; every model read succeeded; and the two gate models differ (`inherit`
   and empty count as the same model).
@@ -52,8 +52,8 @@ if [ "$TDD_MODE" = "true" ] && [ "$TDD_PLAN_TYPE" = "tdd" ]; then
       [ "$(tdd_norm_model "$1")" = "$(tdd_norm_model "$2")" ]
     }
     if TDD_BASE=$(tdd_gate_model "${EXECUTOR_TYPE:-gsd-executor}") \
-      && TDD_RED_KEY_MODEL=$(tdd_gate_model "${EXECUTOR_TYPE:-gsd-executor}:tdd-red") \
-      && TDD_GREEN_KEY_MODEL=$(tdd_gate_model "${EXECUTOR_TYPE:-gsd-executor}:tdd-green-refactor"); then
+      && TDD_RED_KEY_MODEL=$(tdd_gate_model "${EXECUTOR_TYPE:-gsd-executor}.tdd-red") \
+      && TDD_GREEN_KEY_MODEL=$(tdd_gate_model "${EXECUTOR_TYPE:-gsd-executor}.tdd-green-refactor"); then
       TDD_RED_MODEL="${TDD_RED_KEY_MODEL:-$TDD_BASE}"
       TDD_GREEN_MODEL="${TDD_GREEN_KEY_MODEL:-$TDD_BASE}"
       if ! tdd_same_model "$TDD_RED_MODEL" "$TDD_GREEN_MODEL"; then

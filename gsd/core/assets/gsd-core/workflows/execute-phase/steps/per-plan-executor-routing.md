@@ -9,20 +9,20 @@ default `gsd-executor`. `plan_id` (the current plan's id, a line of
 ## Contract
 
 - Default: `EXECUTOR_TYPE="gsd-executor"` — byte-identical to pre-#1689 dispatch.
-- A plan opts into a specialist by declaring `agent_hint: <name>` in its PLAN.md
-  frontmatter. The field reaches the orchestrator as the plan's `agent_hint` field
-  (parsed by `phase-plan-index`; `null` when unset).
+- A plan opts into a specialist by its `agent_hint` field (the plan entity's
+  `agent_hint`; absent when unset).
 - When routing is enabled AND the hint is non-empty AND the named agent resolves
   on the active runtime, `EXECUTOR_TYPE` becomes the hint. Otherwise it stays
   `gsd-executor`.
 - The resolved `EXECUTOR_TYPE` is used as `subagent_type` in BOTH worktree and
   sequential dispatch (sequential reuses the worktree-mode `Agent()` template).
-- `EXECUTOR_MODEL` follows the routed executor (#6213). Every plan routes to `gsd-executor` here and the
-  installed agent carries its own model, so nothing is resolved: the block prints `EXECUTOR_MODEL` empty with
+- `EXECUTOR_MODEL` follows the routed executor (#6213). An installed agent carries its own model, the routed
+  one as `gsd-executor`, so nothing is resolved: the block prints `EXECUTOR_MODEL` empty with
   `EXECUTOR_MODEL_SOURCE=init`, and the orchestrator keeps execute-phase's model rule unchanged and ignores the
   empty `EXECUTOR_MODEL`.
-- A hint naming a GSD non-executor role (for example `gsd-verifier`) never routes: `EXECUTOR_TYPE` stays
-  `gsd-executor`.
+- A hint naming a GSD non-executor role (for example `gsd-verifier`, any agent of `@gsd/core`'s roster but
+  `gsd-executor`) is refused with a warning: `EXECUTOR_TYPE` stays `gsd-executor`. So is a hint that is no agent
+  name (it holds a `/`, a space, or starts with `.`).
 - Effort comes from the agent's own frontmatter; no `effort=` is passed.
 - A plan's `executor_runtime: <id>` is informational: no cross-runtime dispatch exists (ADR 0394 D16), so the
   plan takes this block's host dispatch like any other.
@@ -34,12 +34,30 @@ default `gsd-executor`. `plan_id` (the current plan's id, a line of
 # Default-on; opt out with: specforge settings set workflow.agent_hint_routing false
 AGENT_HINT_ROUTING="{{setting:workflow.agent_hint_routing|true}}"   # workflow.agent_hint_routing (the settings)
 
+RUNTIME="{{setting:runtime|@host}}"   # runtime (the settings): whose agent directory holds the installed agents
+
 EXECUTOR_TYPE="gsd-executor"
 if [ "${AGENT_HINT_ROUTING:-true}" != "false" ]; then
-  PLAN_HINT=$(specforge query "$plan_id" --depth 0 --pick '.nodes[0].fields.agent_hint' 2>/dev/null)
-  if [ -n "$PLAN_HINT" ]; then
-    EXECUTOR_TYPE="gsd-executor"   # resolve-agent is not part of @gsd/core: the agent hint names a core agent or falls back to this
-  fi
+  PLAN_HINT=$(specforge query "$plan_id" --depth 0 --pick '.nodes[0].fields.agent_hint') || PLAN_HINT=""
+  case "$PLAN_HINT" in
+    ""|gsd-executor) ;;
+    gsd-advisor-researcher|gsd-assumptions-analyzer|gsd-doc-classifier|gsd-doc-synthesizer|gsd-integration-checker|gsd-nyquist-auditor|gsd-pattern-mapper|gsd-phase-researcher|gsd-plan-checker|gsd-planner|gsd-project-researcher|gsd-research-synthesizer|gsd-roadmapper|gsd-verifier)
+      echo "warning: plan $plan_id's agent_hint '$PLAN_HINT' names a GSD role, not an executor: gsd-executor runs it" >&2 ;;
+    .*|*[!A-Za-z0-9._-]*)
+      echo "warning: plan $plan_id's agent_hint '$PLAN_HINT' is no agent name: gsd-executor runs it" >&2 ;;
+    *)
+      case "$RUNTIME" in
+        codex) AGENT_FILE=".codex/agents/$PLAN_HINT.toml" ;;
+        cursor) AGENT_FILE=".cursor/agents/$PLAN_HINT.md" ;;
+        *) AGENT_FILE=".claude/agents/$PLAN_HINT.md" ;;
+      esac
+      # installed on this runtime: its agent file in the project's agent directory or the user's
+      if [ -f "$AGENT_FILE" ] || [ -f "$HOME/$AGENT_FILE" ]; then
+        EXECUTOR_TYPE="$PLAN_HINT"
+      else
+        echo "note: plan $plan_id's agent_hint '$PLAN_HINT' is not installed on $RUNTIME ($AGENT_FILE): gsd-executor runs it" >&2
+      fi ;;
+  esac
 fi
 
 # #6213: the model follows the routed executor. The installed agent carries it, so nothing is resolved:
@@ -53,11 +71,11 @@ EXECUTOR_MODEL_SOURCE=init
 printf 'EXECUTOR_TYPE=%s\nEXECUTOR_MODEL=%s\nEXECUTOR_MODEL_SOURCE=%s\n' "$EXECUTOR_TYPE" "$EXECUTOR_MODEL" "$EXECUTOR_MODEL_SOURCE"
 ```
 
-Resolving a plan's `agent_hint` (not part of @gsd/core) would consult the **active runtime's agent directory**
-(both project-local and user-global, across runtime filename variants — `.md`,
-`.agent.md`, `.toml`, the kimi `subagents/<name>.{yaml,md}` pair) and fails
-closed to `gsd-executor` when the named agent does not resolve or on any error,
-so a missing or misspelled hint never blocks dispatch.
+The resolution reads the **active runtime's agent directory** (project-local and
+user-global, in the file form `specforge install` writes for the runtime: `.md` for
+Claude Code and Cursor, `.toml` for Codex) and fails closed to `gsd-executor` when
+the named agent does not resolve or on any error, so a missing or misspelled hint
+never blocks dispatch.
 
 ## Scope
 

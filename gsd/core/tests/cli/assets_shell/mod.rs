@@ -14,6 +14,7 @@ mod batch;
 mod commits;
 mod counts;
 mod discuss;
+mod dispatch;
 mod execute_edits;
 mod gates;
 mod milestone_edits;

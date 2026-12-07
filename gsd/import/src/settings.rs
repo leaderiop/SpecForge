@@ -235,9 +235,15 @@ impl Lines {
             } else {
                 name
             };
-            let key = match prefix {
-                "" => name.to_string(),
-                _ => format!("{prefix}.{name}"),
+            // `model_overrides.<agent>:tdd-red`: a key segment holds no `:`, so the gate is a segment of its own.
+            let gate = (prefix == "model_overrides")
+                .then(|| name.split_once(':'))
+                .flatten()
+                .filter(|(_, gate)| ["tdd-red", "tdd-green-refactor"].contains(gate));
+            let key = match (prefix, gate) {
+                (_, Some((agent, gate))) => format!("{prefix}.{agent}.{gate}"),
+                ("", None) => name.to_string(),
+                (_, None) => format!("{prefix}.{name}"),
             };
             // Whatever sits under a search flag is its API key: kept whole at the flag, never a printable child.
             let key = SECRETS

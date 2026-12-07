@@ -3099,7 +3099,7 @@ gsd-core/workflows/execute-phase.md	own	336+3	5	bf56adaa1832	ee9b79c7bc89	prose
 gsd-core/workflows/execute-phase.md	kept	339+6	e16d70d75c1c
 gsd-core/workflows/execute-phase.md	own	345+1	1	dbc0bc0f956b	fe149d7fbe62	ported-name
 gsd-core/workflows/execute-phase.md	kept	346+4	f025b52d8720
-gsd-core/workflows/execute-phase.md	own	350+1	1	abfba1f1c316	3d999dbd4718	ported-name
+gsd-core/workflows/execute-phase.md	own	350+1	15	abfba1f1c316	11a12c895d72	ported-name
 gsd-core/workflows/execute-phase.md	kept	351+4	81220a5a5ab1
 gsd-core/workflows/execute-phase.md	own	355+3	3	ae81a1df8c10	0769d0724922	prose
 gsd-core/workflows/execute-phase.md	kept	358+5	39fcd5d2ecea
@@ -3289,17 +3289,17 @@ gsd-core/workflows/execute-phase/steps/partial-wave.md	own	24+2	2	0d3df26d630c	a
 gsd-core/workflows/execute-phase/steps/partial-wave.md	kept	26+7	695c7ceab762
 gsd-core/workflows/execute-phase/steps/per-plan-executor-routing.md	kept	1+4	1a0fb775e4d0
 gsd-core/workflows/execute-phase/steps/per-plan-executor-routing.md	own	5+2	2	2ae13738dc35	cdc2b262af54	prose
-gsd-core/workflows/execute-phase/steps/per-plan-executor-routing.md	kept	7+5	0fd990161461
-gsd-core/workflows/execute-phase/steps/per-plan-executor-routing.md	own	12+1	2	ef7bf71d35db	00bfba1bcada	prose
+gsd-core/workflows/execute-phase/steps/per-plan-executor-routing.md	kept	7+4	5c159a3ec667
+gsd-core/workflows/execute-phase/steps/per-plan-executor-routing.md	own	11+2	2	1f4751ab9be5	4dc49839f613	prose
 gsd-core/workflows/execute-phase/steps/per-plan-executor-routing.md	kept	13+5	14dd0890f9dd
-gsd-core/workflows/execute-phase/steps/per-plan-executor-routing.md	own	18+19	9	9944b12ae7bb	eb369b360baa	prose
+gsd-core/workflows/execute-phase/steps/per-plan-executor-routing.md	own	18+19	10	9944b12ae7bb	dd5ddf83967d	agent
 gsd-core/workflows/execute-phase/steps/per-plan-executor-routing.md	kept	37+4	962cc10b9782
-gsd-core/workflows/execute-phase/steps/per-plan-executor-routing.md	own	41+14	10	bffce4ba874a	0484899b40a4	ported-name
+gsd-core/workflows/execute-phase/steps/per-plan-executor-routing.md	own	41+14	28	bffce4ba874a	c82812dda5f5	ported-name
 gsd-core/workflows/execute-phase/steps/per-plan-executor-routing.md	kept	55+2	3769d237cd42
 gsd-core/workflows/execute-phase/steps/per-plan-executor-routing.md	own	57+6	6	dabdbcbb891f	e5047f7a464a	prose
 gsd-core/workflows/execute-phase/steps/per-plan-executor-routing.md	kept	63+5	d44e56666e75
-gsd-core/workflows/execute-phase/steps/per-plan-executor-routing.md	own	68+1	1	25a62b6ba790	1664a75742b6	ported-name
-gsd-core/workflows/execute-phase/steps/per-plan-executor-routing.md	kept	69+35	0168292d330a
+gsd-core/workflows/execute-phase/steps/per-plan-executor-routing.md	own	68+5	5	696ef12d1bbc	d2b0d28b2eac	ported-name
+gsd-core/workflows/execute-phase/steps/per-plan-executor-routing.md	kept	73+31	d4e67f10f792
 gsd-core/workflows/execute-phase/steps/per-plan-worktree-gate.md	own	1+176	2	863ad9181e38	7a157c5349a5	ported-name
 gsd-core/workflows/execute-phase/steps/per-plan-worktree-gate.md	kept	177+1	e3b0c44298fc
 gsd-core/workflows/execute-phase/steps/post-merge-gate.md	kept	1+10	442d6e5f54a2
@@ -3404,7 +3404,7 @@ gsd-core/workflows/execute-phase/steps/tdd-applicability-resolution.md	kept	24+3
 gsd-core/workflows/execute-phase/steps/tdd-gate-split-dispatch.md	kept	1+7	cef57f5a1c3e
 gsd-core/workflows/execute-phase/steps/tdd-gate-split-dispatch.md	own	8+3	3	9eaf892bf8f5	68e5a5530fae	relic
 gsd-core/workflows/execute-phase/steps/tdd-gate-split-dispatch.md	kept	11+3	f74e1f0e73bf
-gsd-core/workflows/execute-phase/steps/tdd-gate-split-dispatch.md	own	14+20	17	f73b5ee44b39	06bfb9198666	relic
+gsd-core/workflows/execute-phase/steps/tdd-gate-split-dispatch.md	own	14+20	17	f73b5ee44b39	7191036a4434	prose
 gsd-core/workflows/execute-phase/steps/tdd-gate-split-dispatch.md	kept	34+2	5f046190424d
 gsd-core/workflows/execute-phase/steps/tdd-gate-split-dispatch.md	own	36+1	1	c71090e895dc	ea4bf2e52305	ported-name
 gsd-core/workflows/execute-phase/steps/tdd-gate-split-dispatch.md	kept	37+1	2ab774bcf6d8
@@ -3416,7 +3416,7 @@ gsd-core/workflows/execute-phase/steps/tdd-gate-split-dispatch.md	own	45+2	1	c10
 gsd-core/workflows/execute-phase/steps/tdd-gate-split-dispatch.md	kept	47+1	2acb4c68eb8b
 gsd-core/workflows/execute-phase/steps/tdd-gate-split-dispatch.md	own	48+2	1	b2a7e0180fea	722520fc87d6	ported-name
 gsd-core/workflows/execute-phase/steps/tdd-gate-split-dispatch.md	kept	50+8	4dfcca092d8b
-gsd-core/workflows/execute-phase/steps/tdd-gate-split-dispatch.md	own	58+4	3	bd2639f9eb45	1ca742a3841a	ported-name
+gsd-core/workflows/execute-phase/steps/tdd-gate-split-dispatch.md	own	58+4	3	bd2639f9eb45	dba63c4770b8	ported-name
 gsd-core/workflows/execute-phase/steps/tdd-gate-split-dispatch.md	kept	62+4	7ed5274eea35
 gsd-core/workflows/execute-phase/steps/tdd-gate-split-dispatch.md	own	66+1	0	e4230437f598	e3b0c44298fc	relic
 gsd-core/workflows/execute-phase/steps/tdd-gate-split-dispatch.md	kept	67+2	b4a1aa8df51b

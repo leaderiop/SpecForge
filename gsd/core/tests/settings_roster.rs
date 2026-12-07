@@ -231,8 +231,8 @@ fn every_core_key_of_the_manifest_is_declared_with_its_default() {
     }
     assert_eq!(
         (statics.len(), families.len()),
-        (core.len() - CONTAINERS.len() + DOCS_ONLY.len(), 12),
-        "the core keys but the containers, the keys only the docs list, and 12 families"
+        (core.len() - CONTAINERS.len() + DOCS_ONLY.len(), 13),
+        "the core keys but the containers, the keys only the docs list, and 13 families"
     );
 
     // Defaults: a capability's own (an empty string or -1 is its "unset"), then the defaults manifest's.

@@ -298,7 +298,21 @@ PLAN_INDEX=$(specforge query "$PHASE_ID" --kinds plan --pick '.nodes[kind=plan]'
 
 Parse JSON for: `phase`, `plans[]`, `waves`, `incomplete`, `runnable`, `ready_plans`, `has_checkpoints` — full per-plan fields and the #4628 readiness rules: read and follow `execute-phase/steps/ready-wave-gate.md`.
 
-**Filtering:** Skip plans where `has_summary: true`. Additionally skip any plan whose `blocked_by` array is non-empty (#2830) — it depends, directly or transitively, on a plan that halted at a designed stop rather than completing — and report it by name: "Skipping {plan.id}: blocked by halted {blocked_by.join(', ')}". Never silently drop a blocked plan from the report; it must appear by name with its reason, not merely vanish from the executable list. This rule is additive to the `has_summary` skip, not a replacement for it. Additionally skip any incomplete plan with `ready: false` (#4628 — see `execute-phase/steps/ready-wave-gate.md`; never dispatch a not-ready plan). If `--gaps-only`: also skip plans whose `gap_closure` is not `true` — but first confirm every plan object carries a `gap_closure` key. If any lacks it, the index cannot answer the filter (an older index): STOP and report "--gaps-only cannot read gap_closure from phase-plan-index — refusing to report an empty selection" rather than filtering. A key the index never emitted must not surface as "No matching incomplete plans" (#4924). If `WAVE_FILTER` is set: also skip plans whose `wave` does not equal `WAVE_FILTER`.
+**Filtering:** Skip plans where `has_summary: true`. Additionally skip any plan whose `blocked_by` array is non-empty (#2830) — it depends, directly or transitively, on a plan that halted at a designed stop rather than completing — and report it by name: "Skipping {plan.id}: blocked by halted {blocked_by.join(', ')}". Never silently drop a blocked plan from the report; it must appear by name with its reason, not merely vanish from the executable list. This rule is additive to the `has_summary` skip, not a replacement for it. Additionally skip any incomplete plan with `ready: false` (#4628 — see `execute-phase/steps/ready-wave-gate.md`; never dispatch a not-ready plan). If `--gaps-only`: also skip every plan the gap selection below does not list. A plan closes a gap when its `gap_closure` is set; an ordinary plan has none, which is no unread value, so the selection never refuses a phase for its ordinary plans. It refuses only a phase with no gap-closure plan, so that an empty selection never surfaces as "No matching incomplete plans" (#4924). If `WAVE_FILTER` is set: also skip plans whose `wave` does not equal `WAVE_FILTER`.
+
+**Gap selection (`--gaps-only`):**
+
+```bash
+if [ "$GAPS_ONLY" = true ]; then
+  GAP_ROWS=$(specforge query "$PHASE_ID" --kinds plan --pick '.nodes[kind=plan]' --fields id,fields.gap_closure) || exit 1
+  GAP_PLANS=""
+  while IFS=$'\x1f' read -r GAP_PLAN GAP_CLOSES; do
+    if [ -n "$GAP_CLOSES" ] && [ "$GAP_CLOSES" != "[]" ]; then GAP_PLANS="$GAP_PLANS$GAP_PLAN"$'\n'; fi
+  done <<<"$GAP_ROWS"
+  [ -n "$GAP_PLANS" ] || { echo "--gaps-only: phase $PHASE_ID has no gap-closure plan (plan-phase --gaps writes them)" >&2; exit 1; }
+  printf '%s' "$GAP_PLANS"   # the plans --gaps-only runs, one id per line
+fi
+```
 
 **Wave safety check:** If `WAVE_FILTER` is set and there are still incomplete plans in any lower wave that match the current execution mode, STOP and tell the user to finish earlier waves first. Do not let Wave 2+ execute while prerequisite earlier-wave plans remain incomplete.
 

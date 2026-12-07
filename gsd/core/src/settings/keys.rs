@@ -437,6 +437,7 @@ pub const FAMILIES: &[Family] = &[
     family("features.*", Ty::Bool, &[&[]], "A feature toggle."),
     family("granularities.*", Ty::Enum(&["coarse", "standard", "fine"]), &[PHASE_TYPES], "Granularity of one phase type."),
     family("model_overrides.*", Ty::Str, &[&[]], "Model ID for one agent."),
+    family("model_overrides.*.*", Ty::Str, &[&[], &["tdd-red", "tdd-green-refactor"]], "Model ID for one TDD gate of one executor: `<agent>.tdd-red` runs RED, `<agent>.tdd-green-refactor` GREEN and REFACTOR."),
     family("models.*", Ty::Enum(&["opus", "sonnet", "haiku", "inherit"]), &[PHASE_TYPES], "Model tier of one phase type."),
     family("review.reviewer_instances.*.*", Ty::Str, &[&[], &["cli", "model", "agent"]], "A named reviewer instance: its adapter, model or agent."),
     model_block("model_policy.runtime_tiers.*.*", "Model entry for one runtime and tier; beats model_profile_overrides."),
