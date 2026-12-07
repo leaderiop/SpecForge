@@ -513,9 +513,10 @@ stays a roster row (D17: D7); one re-vendor (`deb46837c`) carried every guest ed
 runs (`94d4048e8`, `416222747`) the review's guest fixes, and a fourth (`5a01c00e8`) the serde_json raise (D22: D5).
 
 D11 carried out by [ADR 0397](0397-x3-is-a-gate-row-and-a-planted-copy-proves-it-can-fail.md): the gate row `x3`
-(`gate/src/x3.rs`) counts X3 at every commit, excluding by path the check's own two files (`gate/src/x3.rs`,
-`gate/src/x3/tests.rs`) and reading `**/CHANGELOG*` as a changelog in any directory, the root's included, and a copy
-of the tree with one planted old name must fail the same count before the tree is counted (D1, D3, D5).
+(`gate/src/x3.rs`) counts X3 at every commit, the hook over the staged blobs, excluding by path the check's literal
+tests (`gate/src/x3/tests.rs`) and reading `**/CHANGELOG*` as any path segment starting with `CHANGELOG`, the root's
+included; after the real count, the same count over the tree plus one planted file served in memory must read
+exactly one pair more (D1, D3, D5).
 
 ## Rejected
 

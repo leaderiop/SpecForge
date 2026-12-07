@@ -1,9 +1,12 @@
-# X3 is a gate row, and a copy of the tree with one planted old name proves it can fail
+# X3 is a gate row, and the tree with one planted old name proves it can fail
 
 **Status:** accepted (2026-12-07, round R7 (v1.8), Phase 23). **Carries out**
 [ADR 0394](0394-the-starter-set-retires-and-every-project-that-loads-it-has-one-fate.md) D11. **Mirrors**
 [ADR 0393](0393-x2-is-a-floor-every-real-test-reaches-and-only-tests-count.md) D8 (the X2 negative control). No
-protocol or SDK change comes with this decision, and no blob input moves.
+protocol or SDK change comes with this decision, and no blob input moves. **Amended** 2026-12-07 after the phase
+review, by the owner's decisions on its ten findings: the row counts the real tree before its control, the control
+plants in memory instead of on a copy, the hook reads the staged blobs, a symlink is its link text, the CHANGELOG
+entry follows D11's pathspec into directories, and the exclusion of the check's own source is dropped (D1, D3, D5).
 
 ## Context
 
@@ -19,13 +22,24 @@ it proves the count can fail.
 
 `x3` is an entry of `CHECKS` (`gate/src/checks.rs`) right after `root-layout`, the other row that reads the whole
 tracked tree: `Reach::Hook`, `Trigger::Always`, `compiles: false`, no `after`. Its run function is `steps::x3`
-(`gate/src/steps.rs`), which reads `tracked_paths` (`git ls-files -z`) and the working tree, as `doc-links` does, and
-writes `<target>/gate/x3.log`. Every place that lists the rows names it: the pinned list snapshot
+(`gate/src/steps.rs`), which hands `x3::judge` the tracked list and a read closure, and writes
+`<target>/gate/x3.log`. Every place that lists the rows names it: the pinned list snapshot
 (`gate/src/checks/snapshots/gate__checks__tests__the_list_is_pinned.snap`), the `specs` shard's `checks:` line of
 `.github/workflows/ci.yml` and its `sharded` guard, which fails on a row no shard runs. `cargo gate full` has 24 rows
 (25 entries; `builtins-verify` stays bootstrap-only).
 
-The reason: a count the gate reads at every commit cannot regress unnoticed, and it costs no build.
+What the row reads depends on its reach. At hook reach it judges what the commit holds: `steps::staged_blobs` lists
+the index with `git ls-files -s -z` (the index git names, a hook's `GIT_INDEX_FILE` included) and reads every stage-0
+blob with one `git cat-file --batch`; a gitlink holds no blob of this repository and is left out. An unstaged hit in a
+file the commit does not touch no longer blocks the commit, and a staged hit edited away in the working tree no longer
+passes it. `quick`, `full` and `ci` read the checkout (`git ls-files -z` and `steps::checkout_bytes`), as `doc-links`
+does. Either way a tracked symlink is its link text, never followed, as `git grep` reads it: in the index its blob is
+the link text already, and in the checkout `checkout_bytes` returns `read_link`'s bytes for a link, a regular file's
+contents, and nothing for anything else. A link out of the tree is never opened, and a link to `/dev/zero` or a FIFO
+cannot hang the hook.
+
+The reason: a count the gate reads at every commit cannot regress unnoticed, and it costs no build; a hook that judges
+the working tree would judge a commit nobody is making.
 
 ## D2. The matcher is Rust over the tracked list and judges each occurrence on its own
 
@@ -44,53 +58,78 @@ Each rule has a literal test in `gate/src/x3/tests.rs`: `each_form_of_a_retired_
 `two_extensions_are_two_pairs_and_both_forms_of_one_are_one`, `a_nul_in_the_first_8000_bytes_skips_the_file` and
 `the_retired_list_is_the_seven_of_adr_0394`.
 
-The reason: a plain copy of the tree is enough for the control (D5), and every rule is pinned by a test of the gate's
-own code.
+The reason: the control needs only a read closure over the same count (D5), and every rule is pinned by a test of
+the gate's own code.
 
 ## D3. The exclusions are one named list, each entry with its reason
 
-`x3::EXCLUDED` holds eight entries in the gate's `Pattern` syntax, each with its reason: `docs/adr/**`,
-`docs/research/**`, `spec/research/**`, `fixtures/old-spec/**`, `**/CHANGELOG*` and `evaluation/gsd-ab/**` (D11's six),
-plus the check's own two files by path, `gate/src/x3.rs` and `gate/src/x3/tests.rs`, which D11 asked phase 23 to name.
-D11's "negative-control fixture" names nothing: the control plants at run time (D5), so no tracked fixture exists.
+`x3::EXCLUDED` holds seven entries in the gate's `Pattern` syntax, each with its reason: `docs/adr/**`,
+`docs/research/**`, `spec/research/**`, `fixtures/old-spec/**`, `**/CHANGELOG*/**` and `evaluation/gsd-ab/**` (D11's
+six), plus the check's literal tests by path, `gate/src/x3/tests.rs`, which name the seven. D11's "negative-control
+fixture" names nothing: the control plants in memory (D5), so no tracked fixture exists.
 
-`**/CHANGELOG*` is read as the prose of D11 says, "CHANGELOG files": a changelog in any directory, the root's included.
-D11's pathspec `:(exclude)**/CHANGELOG*` would miss a root `CHANGELOG.md`; 0 are tracked today, so the readings agree
-on the tree.
+The check's own source, `gate/src/x3.rs`, is not excluded. It keeps the forms (`NAME_FORM`, `PATH_FORM`) apart from
+the names (`RETIRED`) and joins them only at run time, so it spells no old name; its exclusion removed 0 files and
+would only have hidden a later real hit there. D11's intent, that the check's own spelling does not count, holds by
+construction, and the row proves it at every run.
 
-The log prints each entry with the number of files holding a hit it removes (at 02a527746: `docs/adr/**` 46,
+`**/CHANGELOG*/**` excludes a path any segment of which starts with `CHANGELOG`: a changelog file in any directory, the
+root's included, and every file under a `CHANGELOG*` directory such as `a/CHANGELOG.d/x.md`. That is D11's pathspec
+`:(exclude)**/CHANGELOG*`, whose `*` has no glob magic and so spans `/`, plus its prose, "CHANGELOG files", for the root
+`CHANGELOG.md` the pathspec would miss. 0 such files are tracked today.
+
+The log prints each entry with the number of files holding a hit it removes (at 810d1ae8a: `docs/adr/**` 46,
 `spec/research/**` 31, `fixtures/old-spec/**` 84, `gate/src/x3/tests.rs` 1, the others 0), so nothing hides behind an
 entry. `the_exclusion_list_is_pinned` pins the list, and `each_exclusion_removes_its_paths_and_no_near_path` proves
-each entry removes its paths and no near one (`docs/adrx/`, `fixtures/old-spec.md`). A new entry is a reviewed edit of
-that list and of this ADR, never a fix.
+each entry removes its paths (`a/CHANGELOG.d/x.md` included) and no near one: `docs/adrx/`, `docs/researchx/`,
+`spec/researchx/`, `fixtures/old-spec.md`, `xCHANGELOG.md`, `a/xCHANGELOG.md`, `evaluation/gsd-abx/`,
+`gate/src/x3/tests.rsx`, `gate/src/x3/other.rs` and `gate/src/x3.rs` all still count. A new entry is a reviewed edit
+of that list and of this ADR, never a fix.
 
 ## D4. The output names each file, line and extension
 
-`x3::lines` writes the log: first `X3 = n (f files; name form p pairs, path form adds q)`, the census's line, then
-one `file:line extension` line per hit, then the exclusion lines. At X3 > 0, `x3::verdict` fails naming the first 10
-pairs (`x3::PAIRS_NAMED`) as `file (extension)` and "and k more (the log lists all)", as `x2::floor` does.
-`the_log_names_the_count_each_hit_and_what_each_exclusion_removes` and `the_verdict_names_ten_pairs_and_how_many_more`
-pin both shapes.
+`x3::judge` counts the real tree first, and `x3::lines` opens the log: `X3 = n (f files; name form p pairs, path form
+adds q)`, the census's line, then one `file:line extension` line per hit, then the exclusion lines; the control's lines
+follow (D5). At X3 > 0, `x3::verdict` fails naming the first 10 pairs (`x3::PAIRS_NAMED`) as `file (extension)` and
+"and k more (the log lists all)", as `x2::floor` does, and that error comes first, before any control failure, so a
+real regression reads as one. `the_log_names_the_count_each_hit_and_what_each_exclusion_removes`,
+`the_verdict_names_ten_pairs_and_how_many_more` and
+`a_real_hit_is_reported_first_and_the_control_still_passes_each_plant` pin the shapes.
 
-## D5. A copy of the tree with one planted old name must fail the same count
+## D5. The tree with one planted old name must read exactly one pair more
 
-Before counting the tree, `steps::x3_control` copies the tracked files with `checked_tree::copy_tracked` into
-`<target>/gate/x3-control` and appends a line to the copy's `README.md` (`x3::CONTROL_FILE`, tracked and outside every
-exclusion). `x3::plants` builds three plants at run time from `x3::RETIRED`, so no tracked file holds them: the name
-form alone, the path form alone, and both forms on one line. Each runs on a fresh copy of the file and must read X3 = 1
-with an error naming `README.md (software)` (`x3::control_verdict`); the log then gets `negative control passed: <form>`,
-and a failure is the row's error. One plant alone would pass a matcher that ignores a form.
+After the real count, `x3::control` runs the same `x3::count` over the same tracked list plus one path,
+`x3::CONTROL_FILE` (`x3-negative-control.md`, outside every exclusion), whose bytes the read closure serves from
+memory: one plant's line. Every tracked path reads as in the real count. `x3::plants` builds three plants at run time
+from `x3::RETIRED`, so no tracked file holds them: the name form alone, the path form alone, and both forms on one
+line. For each, the planted count must hold exactly the real count's pairs plus (`x3-negative-control.md`,
+`software`) (`x3::control_verdict`); the log then gets `negative control passed: <form>`, and a failure, naming the
+pairs missing from or added to that set, joins the row's error. One plant alone would pass a matcher that ignores a
+form (`a_count_that_misses_a_form_fails_that_plant`). Because the control compares against the real pairs, it holds
+on a tree with real hits too, so a regression is reported as itself while the control still runs.
 
-The control runs at every run of the row, the pre-commit hook's included, before the real count. Unlike X2's (ADR 0393
-D8) it needs no built binary, so it carries no `#[ignore]`. Measured at 02a527746: the copy is 6,429 files and about
-85 MB, and a warm `cargo gate full --only x3` takes 5 to 6 s (7.4 s wall); the first per-line matcher took 20 s.
+Nothing is written. The planted file exists only in the closure, so there is no shared copy under `<target>/gate` to
+race between two gate runs, no 85 MB written per commit, and no state of a tracked file (deleted, read-only, binary)
+can break the control. A tracked `x3-negative-control.md` is the one case the control refuses, with an error naming
+it, since the plant would hide that file's bytes (`a_tracked_control_file_is_a_clear_error`).
+
+The control runs at every run of the row, the pre-commit hook's included. Unlike X2's (ADR 0393 D8) it needs no built
+binary, so it carries no `#[ignore]`. The run function's tests drive `steps::x3` on a temporary repository:
+`the_row_reports_a_real_hit_by_file_and_line_and_writes_nothing_but_its_log` (the target dir is never made),
+`at_hook_reach_the_row_reads_the_staged_bytes_and_elsewhere_the_checkout` (a staged-against-working difference both
+ways) and `a_symlink_is_read_as_its_link_text_and_never_followed` (a link naming `extensions/software` counts by its
+text; links to `/dev/zero` and out of the tree are not read). Measured warm on this machine, two runs each: before
+these amendments, at ce66bf748, `cargo gate full --only x3` took 5.3 and 5.9 s wall and `cargo gate hook --only x3`
+6.5 and 5.7 s; after, at 810d1ae8a, 4.3 and 4.1 s, and 3.8 and 3.9 s.
 
 ## D6. The near misses outside both forms
 
 Two examples of `CommittedBlob::key` named a retired blob without either form: `CONTEXT.md` and
 `crates/runtime/component/src/committed.rs` now name `specforge_checks`, a builtin that ships (c4afa00d2). The infer
-workflow's step 2 listed retired kinds in fixed text; it now lists the kinds the served project installs, rendered from
-the payload's `installed_kinds` (`crates/surfaces/mcp/src/prompts/infer.rs`, 9b9fecb4c), so it cannot go stale again.
+workflow's step 2 listed retired kinds in fixed text; it now lists the kinds the served project installs that an agent
+may create, rendered from the payload's `installed_kinds` less each kind only a person writes (ADR 0289), and with none
+it says to add an extension (`crates/surfaces/mcp/src/prompts/infer.rs`, 9b9fecb4c, 1890727c2), so it cannot go stale
+again.
 The bare runner id `cargo-test` in test data stays: a runner id names no extension, and those tests cover the report
 merge ADR 0394 D8 retires in a later round. D11 keeps its two forms; no third form is added.
 
@@ -108,7 +147,8 @@ tests.
 
 ## Consequences
 
-- Every commit copies the tracked tree once (about 85 MB) in the hook; the row's time is 5 to 6 s warm.
+- The hook reads every staged blob once into memory and counts the tree four times there (the real count and three
+  plants); nothing is written, and the row's time is about 4 s warm.
 - X3 cannot regress unnoticed: a commit naming one of the seven in either form, outside the list, fails its hook.
 - A new exclusion amends `x3::EXCLUDED`, its pinned test and this ADR in one commit.
 
@@ -117,4 +157,12 @@ tests.
 - **A `git grep` shell-out in the row:** a second matcher outside the gate's tested code, and the control copy would
   need a repository of its own, since `copy_tracked` copies no repository metadata.
 - **A tracked control fixture:** it would itself be an old name in the tree, and need an exclusion of its own.
+- **A copy of the tree on disk for the control** (this ADR's first reading, from dogfood's pattern): 85 MB written per
+  commit into one shared, unlocked directory, which two concurrent gate runs could race, and a control that a deleted,
+  read-only or binary README.md broke; it ran before the real count and demanded X3 = 1, so a real hit read as a
+  broken control.
+- **Reading the working tree in the hook:** an unstaged hit would block an unrelated commit and a staged hit edited
+  away would pass; the hook would judge a tree nobody commits.
+- **Following symlinks:** a link to a device would hang the hook, and a link out of the tree would count bytes git
+  does not track.
 - **The control only at `full`:** the hook would trust a count nothing proved could fail.
