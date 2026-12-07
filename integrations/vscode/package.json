@@ -4,7 +4,7 @@
   "description": "Write .spec files to build typed entity graphs that give AI agents structured context. Full language support: highlighting, diagnostics, completion, graph visualization, and AI integration.",
   "version": "0.1.0",
   "publisher": "specforge",
-  "license": "MIT",
+  "license": "MIT OR Apache-2.0",
   "repository": {
     "type": "git",
     "url": "https://github.com/leaderiop/SpecForge"
