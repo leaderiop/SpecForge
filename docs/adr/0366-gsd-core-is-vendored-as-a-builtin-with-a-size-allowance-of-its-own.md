@@ -23,10 +23,11 @@ refused where an extension loads from a path, E028; it is kept whole) and
 one way). No protocol change comes with this decision. The sample in its table of readers retired:
 [ADR 0374](0374-the-root-spec-runs-on-gsd-core-and-its-tests-name-requirements.md) D7.
 
-D3 applied by [ADR 0396](0396-gsd-core-1-24-0-is-re-ported-and-re-vendored.md) at each of phase 22's three re-vendor
+D3 applied by [ADR 0396](0396-gsd-core-1-24-0-is-re-ported-and-re-vendored.md) at each of phase 22's four re-vendor
 commits: `deb46837c` measured `gsd_core.wasm` at 6,073,195 B and the builtins at 23,191,137 B, so 6,100,000 B and
 23,200,000 B; `94d4048e8` measured 6,083,257 B, so the allowance stays 6,100,000 B, and 23,201,704 B, so
-`TOTAL_BUDGET` is 23,300,000 B; `416222747` measured 6,083,449 B and 23,201,896 B, so neither moved (D5).
+`TOTAL_BUDGET` is 23,300,000 B; `416222747` measured 6,083,449 B and 23,201,896 B, and `5a01c00e8` 6,087,362 B and
+23,275,983 B, so neither moved (D5).
 
 ## Context
 
