@@ -154,3 +154,32 @@ fn the_stall_watch_waits_for_a_real_return() {
         );
     }
 }
+
+/// The plan checker records its verdicts (W311, W313, W315, W316 on each plan it judges) in the plans' `.spec` files,
+/// so the watch sees it active; a verdict lands per plan and none says it has finished, so its final message stays
+/// its only completion signal. No asset may give the false reason that it records nothing in the graph.
+#[test]
+fn the_plan_checker_is_watched_for_its_return_though_it_records_verdicts() {
+    let mut false_claims = Vec::new();
+    for (path, lines) in every_asset() {
+        for (n, line) in lines.iter().enumerate() {
+            if line.contains("records nothing in the graph") {
+                false_claims.push(format!("{path}:{}: {}", n + 2, line.trim()));
+            }
+        }
+    }
+    assert!(
+        false_claims.is_empty(),
+        "the plan checker records its verdicts in the graph:\n{}",
+        false_claims.join("\n")
+    );
+    let helpers = assets_under("assets")
+        .into_iter()
+        .find(|(path, _)| path == STALL_WATCH_ASSETS[0])
+        .expect("the helpers")
+        .1
+        .join(" ");
+    for needle in ["specforge gsd record-verdict", "none says it has finished"] {
+        assert!(helpers.contains(needle), "the helpers do not say: {needle}");
+    }
+}

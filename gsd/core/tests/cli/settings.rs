@@ -65,7 +65,7 @@ fn specforge_settings_lists_gsd_core_defaults() {
     assert_eq!(
         all.len(),
         236,
-        "209 keys (the 10 surface clusters among them), 12 families and the 15 model_overrides the profile presets (listed in place of the family)"
+        "209 keys (the 10 surface clusters among them), 12 of the 13 families and the 15 model_overrides the profile presets (listed in place of the 13th, `model_overrides.*`)"
     );
     assert!(all.contains_key("models.*") && all.contains_key("review.reviewer_instances.*.*"));
 }

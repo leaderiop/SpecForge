@@ -52,8 +52,10 @@ After each cycle, classify the spawn:
 Every cycle that did not end on a return lasted one full interval, so the count of cycles times the
 interval is the time since dispatch.
 
-**Plan-checker's signal is its return, not activity:** a plan-checker records nothing in the graph (it
-is read-only, and one that PASSES writes no `.spec` file), so it has no activity, ever, on a clean run.
+**Plan-checker's signal is its return, not activity:** a plan-checker records its verdicts in the graph
+(`gsd/W311`, `W313`, `W315` and `W316` on each plan it judges, through `specforge gsd record-verdict`,
+which writes the plan's `.spec` file), so the watch sees it active while it works. But a verdict lands
+per plan and none says it has finished, so its activity is never a completion signal.
 Its final message is its ONLY completion signal: a healthy plan-checker that returns
 `## VERIFICATION PASSED` in two minutes ends the wait at the next cycle, and one whose return never
 arrives is `stalled` at `planner.stall_threshold_minutes`, where 11a reads the plans from the graph and
