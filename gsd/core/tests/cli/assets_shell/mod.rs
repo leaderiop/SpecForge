@@ -34,6 +34,7 @@ mod search;
 mod shapes;
 mod spec;
 mod stall;
+mod tdd_record;
 mod typed;
 mod verify_edits;
 

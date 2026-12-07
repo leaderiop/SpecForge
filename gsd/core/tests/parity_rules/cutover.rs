@@ -389,19 +389,19 @@ pub const GATE_CUTOVER: [(&str, Class); 171] = [
     (
         "tdd-red-evidence-empty-object",
         Class::NotReproduced(
-            "the red-evidence record is a JSON file of a test run's exit code and test count; SpecForge judges W403 from commits and a junit report and keeps no such record file",
+            "the red-evidence record is the runner's `specforge run --format json` answer, written for review under the state directory and classified by the executor by tdd.md's format rules; no pass reads it (W403 is judged from commits and a junit report), so no classifier verb answers RED_EVIDENCE_OK",
         ),
     ),
     (
         "tdd-red-evidence-invalid-exit-zero",
         Class::NotReproduced(
-            "the red-evidence record is a JSON file of a test run's exit code and test count; SpecForge judges W403 from commits and a junit report and keeps no such record file",
+            "the red-evidence record is the runner's `specforge run --format json` answer, written for review under the state directory and classified by the executor by tdd.md's format rules; no pass reads it (W403 is judged from commits and a junit report), so no classifier verb answers RED_EVIDENCE_OK",
         ),
     ),
     (
         "tdd-red-evidence-invalid-zero-tests",
         Class::NotReproduced(
-            "the red-evidence record is a JSON file of a test run's exit code and test count; SpecForge judges W403 from commits and a junit report and keeps no such record file",
+            "the red-evidence record is the runner's `specforge run --format json` answer, written for review under the state directory and classified by the executor by tdd.md's format rules; no pass reads it (W403 is judged from commits and a junit report), so no classifier verb answers RED_EVIDENCE_OK",
         ),
     ),
     (
@@ -411,7 +411,7 @@ pub const GATE_CUTOVER: [(&str, Class); 171] = [
     (
         "tdd-red-evidence-ok",
         Class::NotReproduced(
-            "the red-evidence record is a JSON file of a test run's exit code and test count; SpecForge judges W403 from commits and a junit report and keeps no such record file",
+            "the red-evidence record is the runner's `specforge run --format json` answer, written for review under the state directory and classified by the executor by tdd.md's format rules; no pass reads it (W403 is judged from commits and a junit report), so no classifier verb answers RED_EVIDENCE_OK",
         ),
     ),
     (
