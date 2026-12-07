@@ -510,7 +510,9 @@ through a source build while `builtins` waits for the re-vendor (D1).
 D10, D13, D17 and D22 carried out by [ADR 0396](0396-gsd-core-1-24-0-is-re-ported-and-re-vendored.md):
 `@gsd/core` declares its starter (D10: D4); the builtins track gsd-core v1.24.0 (D13: D1); `gsd-behavior-verifier`
 stays a roster row (D17: D7); one re-vendor (`deb46837c`) carried every guest edit of the re-port and two reserve
-runs (`94d4048e8`, `416222747`) the review's guest fixes, and a fourth (`5a01c00e8`) the serde_json raise (D22: D5).
+runs (`94d4048e8`, `416222747`) the review's guest fixes, a fourth (`5a01c00e8`) the serde_json raise, and a fifth
+(`ab00740b9`) the kind attribute `never_inferred` ([ADR 0397](0397-x3-is-a-gate-row-and-a-planted-copy-proves-it-can-fail.md)
+D8) (D22: D5).
 
 D11 carried out by [ADR 0397](0397-x3-is-a-gate-row-and-a-planted-copy-proves-it-can-fail.md): the gate row `x3`
 (`gate/src/x3.rs`) counts X3 at every commit, the hook over the staged blobs, excluding by path the check's literal

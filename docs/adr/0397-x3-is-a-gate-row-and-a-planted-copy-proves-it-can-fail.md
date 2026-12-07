@@ -3,10 +3,13 @@
 **Status:** accepted (2026-12-07, round R7 (v1.8), Phase 23). **Carries out**
 [ADR 0394](0394-the-starter-set-retires-and-every-project-that-loads-it-has-one-fate.md) D11. **Mirrors**
 [ADR 0393](0393-x2-is-a-floor-every-real-test-reaches-and-only-tests-count.md) D8 (the X2 negative control). No
-protocol or SDK change comes with this decision, and no blob input moves. **Amended** 2026-12-07 after the phase
+protocol or SDK change comes with D1 to D7, and no blob input moves for them. **Amended** 2026-12-07 after the phase
 review, by the owner's decisions on its ten findings: the row counts the real tree before its control, the control
 plants in memory instead of on a copy, the hook reads the staged blobs, a symlink is its link text, the CHANGELOG
 entry follows D11's pathspec into directories, and the exclusion of the check's own source is dropped (D1, D3, D5).
+**Amended** 2026-12-07 by the owner's decision on review IN-03: D8 adds the kind attribute `never_inferred` to protocol
+2.3.0 and the SDK, carried by the milestone's fifth re-vendor
+([ADR 0396](0396-gsd-core-1-24-0-is-re-ported-and-re-vendored.md) D5, ab00740b9).
 
 ## Context
 
@@ -129,7 +132,7 @@ Two examples of `CommittedBlob::key` named a retired blob without either form: `
 workflow's step 2 listed retired kinds in fixed text; it now lists the kinds the served project installs that an agent
 may create, rendered from the payload's `installed_kinds` less each kind only a person writes (ADR 0289), and with none
 it says to add an extension (`crates/surfaces/mcp/src/prompts/infer.rs`, 9b9fecb4c, 1890727c2), so it cannot go stale
-again.
+again. Since D8 it lists only the kinds an agent infers from the codebase (97ab67c36).
 The bare runner id `cargo-test` in test data stays: a runner id names no extension, and those tests cover the report
 merge ADR 0394 D8 retires in a later round. D11 keeps its two forms; no third form is added.
 
@@ -145,12 +148,83 @@ the converted and hand-authored rows and the self-spec, plus the VS Code sample,
 `examples::the_vscode_sample_checks_clean`. The re-based CLI fixtures hold errors by design and are judged by their own
 tests.
 
+## D8. A kind says whether an agent infers its entities, and @gsd/core marks its workflow records
+
+Amended by the owner's decision on review IN-03 (2026-12-07, "Add the attribute now"). Step 2 of the infer workflow
+(D6) still listed every kind an agent may write, so in a project that loads `@gsd/core` it sent an agent to identify
+commits, pauses, handoffs and UAT sessions in source code; a writer could not tell them apart (1890727c2), since a
+record an agent writes through a command is not human-only. The declaration now says so:
+
+- **The protocol.** `EntityKindDescriptor::never_inferred` (`crates/leaf/protocol-types/src/lib.rs`): an agent never
+  identifies entities of the kind by inference from a codebase. It is `false` and left off the wire unless set, an item
+  of protocol 2.3.0 (`version.rs`) with no bump, as an addition to the current minor is; a pre-2.3 or unmarked kind
+  reads `false`.
+- **The SDK.** `KindBuilder::never_inferred()` sets it. `KindBuilder` moved whole to its own module
+  (`crates/runtime/extension-sdk/src/builders/kind.rs`), since `builders.rs` stood at the 800-line cap of the
+  `file-size` row; its API did not change. gsd kit's `Kind::never_inferred()` passes it through `declare`.
+- **The criterion.** A kind is a workflow record when each entity records an act of the work (an event, a session, a
+  run, a round) or what that act met or found. Its subject is the work's history, so no source file holds it and an
+  agent never identifies one by inference from a codebase. A kind that states something about the project, its product
+  or its intended work stays inferable.
+- **The 27 records** `@gsd/core` marks (`gsd/core/src/kinds/`), pinned by `the_workflow_records_are_never_inferred`
+  (`gsd/core/tests/declaration.rs`):
+
+| Kind | File | Why it is a record |
+|------|------|--------------------|
+| `plan_start` | execute.rs | when `start_plan` opened a plan: an event, recorded once |
+| `summary` | execute.rs | what a plan's execution did when it ended |
+| `deliverable` | execute.rs | a summary's coverage item: part of that run's record |
+| `deviation` | execute.rs | an issue met while executing, an append-only log row |
+| `pause` | execute.rs | the record `/gsd-pause-work` writes for a handoff |
+| `handoff` | execute.rs | what the next session needs (`.continue-here.md`): a session note |
+| `blocker` | execute.rs | a blocker met while working (STATE.md Blockers): the work's state, not the code's |
+| `quick_batch` | execute.rs | a batch of quick tasks run together: a run |
+| `commit` | commit.rs | a git commit recorded from the repository's history by the collector |
+| `review` | review.rs | a cross-AI review round of a phase's plans |
+| `review_concern` | review.rs | a concern a review round raised (append-only) |
+| `revision_conflict` | review.rs | a conflict a plan revision reported |
+| `disposition` | plan.rs | a review finding and what the plan did about it (an append-only ledger row) |
+| `interview` | spec.rs | one round of a phase spec's interview (append-only) |
+| `discussion` | discuss.rs | a phase's discussion log: the options weighed in a session |
+| `verification` | verify.rs | what a phase's verifier run found |
+| `verify_gap` | verify.rs | a truth that verifier run found failed or partial |
+| `override` | verify.rs | a person's acceptance of a verifier result (also human-only) |
+| `human_item` | verify.rs | a check the verifier run listed for a person |
+| `uat_session` | uat.rs | a user acceptance session |
+| `uat_test` | uat.rs | one check in that session, with the person's result |
+| `uat_gap` | uat.rs | what a UAT test found wrong |
+| `milestone_audit` | audit.rs | what an audit of a milestone found |
+| `retrospective` | learning.rs | a look back at a finished milestone |
+| `lesson` | learning.rs | a lesson learned from the work |
+| `refactor_proposal` | windows.rs | the refactor trigger's proposal; its scores are harness values only that command writes |
+| `package_audit` | research.rs | the outcome of a researcher's legitimacy audit; its verdict is never written by hand |
+
+- **The 34 left inferable**, statements about the project, its product or its intended work: `project`, `requirement`,
+  `milestone`, `phase`, `workstream`, `methodology`, `context`, `decision`, `deferred_idea`, `phase_spec`, `locked_req`,
+  `edge`, `spec_prohibition`, `research`, `finding`, `stack_choice`, `pattern`, `pitfall`, `dont_hand_roll`,
+  `open_question`, `source`, `plan`, `task`, `checkpoint`, `truth`, `artifact`, `key_link`, `prohibition`, `user_setup`,
+  `validation`, `validation_row`, `wave0_item`, `manual_check`, `broken_window`.
+- **The host's rule.** `KindRegistryEntry::is_inferred` (`crates/pipeline/registry/src/registries/kind.rs`): the kind
+  declares no `never_inferred` and is not human-only (ADR 0289: an agent's create is refused). Step 2 keeps a kind
+  only when it holds, and a keyword the registry does not know stays listed (`crates/surfaces/mcp/src/prompts/infer.rs`,
+  97ab67c36). Its texts: "Identify entities of the installed kinds an agent infers from the codebase (...) using their entity
+  kind guides", and with none, "Identify entities: no installed kind is one an agent infers from the codebase; add an
+  extension that declares one to specforge.json, then ask for this workflow again". In the golden project
+  (`@specforge/checks` and `@gsd/core`) step 2 names these 34 kinds, where it named 60
+  (`the_infer_workflow_leaves_out_the_workflow_records`, `the_workflow_names_the_kinds_an_agent_infers`).
+- **The blobs.** The attribute and the 27 marks reached the committed blobs through the milestone's fifth re-vendor,
+  ab00740b9 ([ADR 0396](0396-gsd-core-1-24-0-is-re-ported-and-re-vendored.md) D5), in the commit that changed them.
+- **What stays.** The payload's `installed_kinds`, the infer overview, file, kind and plan scopes, `specforge
+  infer-guide`, LSP completion and `specforge schema` still name every installed kind; only step 2 reads the attribute.
+
 ## Consequences
 
 - The hook reads every staged blob once into memory and counts the tree four times there (the real count and three
   plants); nothing is written, and the row's time is about 4 s warm.
 - X3 cannot regress unnoticed: a commit naming one of the seven in either form, outside the list, fails its hook.
 - A new exclusion amends `x3::EXCLUDED`, its pinned test and this ADR in one commit.
+- A guest that adds a record kind declares it `never_inferred`, and step 2 cannot list it; a pre-2.3 or unmarked kind
+  reads `false` and stays listed (D8).
 
 ## Rejected
 
@@ -166,3 +240,9 @@ tests.
 - **Following symlinks:** a link to a device would hang the hook, and a link out of the tree would count bytes git
   does not track.
 - **The control only at `full`:** the hook would trust a count nothing proved could fail.
+- **A host list of gsd kind names for step 2:** it names an extension's kinds in the host, and goes stale when a guest
+  changes (D8).
+- **The writer alone** (1890727c2): a record an agent writes through a command is not human-only, so the writer cannot
+  tell it apart from a kind an agent infers (D8).
+- **A kind category enum:** one bool answers the one question the host asks; an enum would carry values no reader
+  reads (D8).

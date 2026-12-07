@@ -16,8 +16,9 @@ total budget are the measured sizes rounded up to the next 100,000 B, at the ven
 [ADR 0394](0394-the-starter-set-retires-and-every-project-that-loads-it-has-one-fate.md) D10, D13, D17 and D22 (an
 extension may declare its starter, the upgrade tracks gsd-core v1.24.0 as ADR 0395 amended D13,
 `gsd-behavior-verifier` is a roster row of `@gsd/ui`, and one re-vendor carries every guest edit, with a reserve
-run for a guest defect the review finds, here two, and a fourth for a dependency's advisories: D4, D1, D7, D5). No
-protocol or SDK change comes with this decision.
+run for a guest defect the review finds, here two, and a fourth for a dependency's advisories: D4, D1, D7, D5), and
+a fifth, in phase 23, for the kind attribute [ADR 0397](0397-x3-is-a-gate-row-and-a-planted-copy-proves-it-can-fail.md)
+D8 adds. No protocol or SDK change comes with this decision.
 
 ## Context
 
@@ -165,7 +166,7 @@ suite writes the project, commits it and checks it under both profiles; on the v
 `gsd_core_writes_its_declared_starter` (`crates/surfaces/cli/tests/init.rs`) does the same. Bare `init` keeps the
 structural starter. The guide's hello-spec walkthrough shows it from the vendored binary's own output (`2b9425da2`).
 
-## D5. Four re-vendors carry the re-port, the review's fixes and the serde_json raise, and the sizes follow the rule
+## D5. Five re-vendors carry the re-port, the review's fixes, the serde_json raise and the kind attribute, and the sizes follow the rule
 
 The builtins were re-vendored on linux/amd64 with rustc 1.99.1, from a plain clone (docs/agents/revendor.md), in
 `deb46837c`. A first Docker run (on `40dd5da79`) was not landed: its blob failed
@@ -192,14 +193,23 @@ The serde_json raise (D3) changed the locks of 25 committed blobs, so by the own
 Docker run (1,526 s, exit 0, the first attempt) from a fresh clone of `99ddf3df1` with the 38 raised locks. The 25
 blobs that link serde_json changed bytes, each with its `inputs.json`; `fixtures/test-component`, which does not, moved
 only its `inputs.json`. No declaration snapshot, no vocabulary and no lock changed in the run. The `builtins`
-check is green from that commit on.
+check was green from that commit to phase 23's.
 
-| Blob | Before (phase 21) | `deb46837c` | `94d4048e8` | `416222747` | `5a01c00e8` |
-|---|---|---|---|---|---|
-| `gsd/core/wasm/gsd_core.wasm` | 5,759,902 B | 6,073,195 B | 6,083,257 B | 6,083,449 B | 6,087,362 B |
-| `gsd/import/wasm/gsd_import.wasm` | 1,543,970 B | 1,545,025 B | 1,545,530 B | 1,545,530 B | 1,549,350 B |
-| the 19 extension blobs | | | 15,572,917 B | 15,572,917 B | 15,639,271 B |
-| the 21 builtins `BUILTINS` lists | 22,876,789 B | 23,191,137 B | 23,201,704 B | 23,201,896 B | 23,275,983 B |
+In phase 23 the owner closed review IN-03 by a kind attribute (2026-12-07, "Add the attribute now"): a kind declares
+`never_inferred` (ADR 0397 D8), a protocol and SDK addition that is an input of every SDK blob, so it landed with its
+blobs in one commit, a fifth re-vendor, `ab00740b9`: one warm Docker run (1,236 s, exit 0, the first attempt) from a fresh
+clone of `5d5afd75a` with the change staged. The 25 blobs that link the SDK changed bytes, each with its `inputs.json`;
+`fixtures/test-component`, which does not, moved nothing. One declaration snapshot moved,
+`crates/runtime/component/tests/declarations/gsd_core/describe_entities.json`, by 27 added `"never_inferred": true`
+lines; no vocabulary and no lock changed. The fixture rehearsal (`--bin`) and arm B's preflight ran on its binary, each
+exit 0 with no new fixture diagnostic. The `builtins` check is green from that commit on.
+
+| Blob | Before (phase 21) | `deb46837c` | `94d4048e8` | `416222747` | `5a01c00e8` | `ab00740b9` |
+|---|---|---|---|---|---|---|
+| `gsd/core/wasm/gsd_core.wasm` | 5,759,902 B | 6,073,195 B | 6,083,257 B | 6,083,449 B | 6,087,362 B | 6,087,733 B |
+| `gsd/import/wasm/gsd_import.wasm` | 1,543,970 B | 1,545,025 B | 1,545,530 B | 1,545,530 B | 1,549,350 B | 1,549,701 B |
+| the 19 extension blobs | | | 15,572,917 B | 15,572,917 B | 15,639,271 B | 15,648,469 B |
+| the 21 builtins `BUILTINS` lists | 22,876,789 B | 23,191,137 B | 23,201,704 B | 23,201,896 B | 23,275,983 B | 23,285,903 B |
 
 ADR 0366 D3's rule, applied as ADR 0373 D3 does, at each re-vendor commit: 6,083,257 B rounded up to the next
 100,000 B is still 6,100,000 B, the allowance `ALLOWANCES` names for `gsd_core.wasm` (`gate/src/blob_size.rs`,
@@ -209,7 +219,8 @@ first on the old budget. At `416222747`, 6,083,449 B and 23,201,896 B round up t
 constant moved (16,551 B and 98,104 B of headroom); the measured sizes in their comments and in
 `spec/governance/constraints.spec` moved in that commit. At `5a01c00e8`, 6,087,362 B and 23,275,983 B round up to
 the same two values again (12,638 B and 24,017 B of headroom), and the comments and `constraints.spec` moved with
-them. The first re-vendor commit also flips init's starter test (D4), adds E325 to `GSD_CORE_LANDS` (ADR 0392),
+them. At `ab00740b9`, 6,087,733 B and 23,285,903 B still round up to 6,100,000 B and 23,300,000 B (12,267 B and 14,097 B
+of headroom), and the comments and `constraints.spec` moved with them. The first re-vendor commit also flips init's starter test (D4), adds E325 to `GSD_CORE_LANDS` (ADR 0392),
 and, by the owner's leave (2026-12-06), lets the SDK's golden test build the vendored handshake:
 `crates/runtime/extension-sdk/tests/golden.rs` is a test, not a blob input, and the SDK's `inputs.json` hashes are
 unchanged.
@@ -219,8 +230,8 @@ spec, `integrations/rust` and `examples/{todo-app,shop,roadmap,marketing}`), and
 (`gsd/parity/fixtures/{taskboard,ledger,vault}`) gives no diagnostic the phase's start did not (their recorded upstream
 states: vault 8 E024, 6 gsd/E501 and 3 E002, ledger 2 gsd/E501). Both held on the vendored binary, and `seed.py
 preflight` (arm B) and `preflight --arm Bv1` gave every fixture its baseline. On the second re-vendor's binary the
-fixture rehearsal (`--bin`) and arm B's preflight ran again, and once more on the third's and the fourth's: each exit
-0, with no new fixture diagnostic.
+fixture rehearsal (`--bin`) and arm B's preflight ran again, and once more on the third's, the fourth's and the
+fifth's: each exit 0, with no new fixture diagnostic.
 
 ## D6. The gsd shard runs in three parts, and `ci` is back at 40 minutes
 
@@ -314,9 +325,9 @@ The next upgrade starts from a closed tracking of gsd-core v1.24.0:
 - Its backlog's port-span column says where each span stands at every `upgrade.sh` run, so the re-port's progress
   is read from the file, not written into it.
 - `pending_tools.txt` holds the thirteen network-git rows of D2 and no other; a re-port adds no row.
-- The committed `gsd_core.wasm` has 12,638 B under its allowance and the builtins 24,017 B under `TOTAL_BUDGET`: the
+- The committed `gsd_core.wasm` has 12,267 B under its allowance and the builtins 14,097 B under `TOTAL_BUDGET`: the
   next re-vendor that grows `@gsd/core` measures both again by the rule (D5), in its own commit.
 - The `ci` job runs the gsd shard in three parts within 40 minutes; a cold part past its budget is re-measured by ADR
   0375 D3, or split further with `--partition`, never answered by a longer timeout.
-- `builtins` is green from the fourth re-vendor commit (`5a01c00e8`) on: a guest edit after it makes `builtins` red
+- `builtins` is green from the fifth re-vendor commit (`ab00740b9`) on: a guest edit after it makes `builtins` red
   until the next one.
