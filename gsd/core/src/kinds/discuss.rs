@@ -124,4 +124,4 @@ pub const DISCUSSION: Kind = Kind::new(
         ),
     ],
 )
-.scoped_by("phase");
+.scoped_by("phase").never_inferred();

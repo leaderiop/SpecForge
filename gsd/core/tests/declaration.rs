@@ -263,6 +263,51 @@ fn the_kinds_golden() {
     );
 }
 
+/// ADR 0397 D8: a kind is a workflow record, never inferred from a codebase, when each entity records an act of the
+/// work (an event, a session, a run, a round) or what that act met or found; these 27 are, and no other kind.
+#[test]
+fn the_workflow_records_are_never_inferred() {
+    let mut records: Vec<String> = MockHost::new(build())
+        .declaration()
+        .entities
+        .into_iter()
+        .filter(|kind| kind.never_inferred)
+        .map(|kind| kind.name)
+        .collect();
+    records.sort();
+    let mut expected = [
+        "plan_start",
+        "summary",
+        "deliverable",
+        "deviation",
+        "pause",
+        "handoff",
+        "blocker",
+        "quick_batch",
+        "commit",
+        "review",
+        "review_concern",
+        "revision_conflict",
+        "disposition",
+        "interview",
+        "discussion",
+        "verification",
+        "verify_gap",
+        "override",
+        "human_item",
+        "uat_session",
+        "uat_test",
+        "uat_gap",
+        "milestone_audit",
+        "retrospective",
+        "lesson",
+        "refactor_proposal",
+        "package_audit",
+    ];
+    expected.sort_unstable();
+    assert_eq!(records, expected);
+}
+
 /// ADR 0331 D8, ADR 0371 D7: `gsd/requirement-thread` once qualified by the short name, as `specforge trace` follows
 /// it from a requirement; ADR 0390 D10: `gsd/milestone-release`, a milestone's release evidence and its phases.
 #[test]

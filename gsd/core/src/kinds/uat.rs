@@ -53,7 +53,7 @@ pub const UAT_SESSION: Kind = Kind::new(
             .doc("`## Summary`; `follow_ups` counts the deferred follow-ups"),
     ],
 )
-.scoped_by("phase");
+.scoped_by("phase").never_inferred();
 
 /// `### N. [Test Name]`, named `U1` and scoped by its session.
 pub const UAT_TEST: Kind = Kind::new(
@@ -74,7 +74,7 @@ pub const UAT_TEST: Kind = Kind::new(
         en("blocked_by", BLOCKED_BY).doc("when blocked"),
     ],
 )
-.scoped_by("session");
+.scoped_by("session").never_inferred();
 
 /// `## Gaps`, named `G1` and scoped by its test.
 pub const UAT_GAP: Kind = Kind::new(
@@ -97,4 +97,5 @@ pub const UAT_GAP: Kind = Kind::new(
             .doc("that plan's summary's completion"),
     ],
 )
-.scoped_by("test");
+.scoped_by("test")
+.never_inferred();

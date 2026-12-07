@@ -149,4 +149,5 @@ pub const PACKAGE_AUDIT: Kind = Kind::new(
             .doc("the phase researcher's verdict (gsd/W205)"),
     ],
 )
-.scoped_by("research");
+.scoped_by("research")
+.never_inferred();

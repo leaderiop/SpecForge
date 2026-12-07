@@ -63,7 +63,7 @@ pub const REVIEW: Kind = Kind::new(
         ),
     ],
 )
-.scoped_by("phase");
+.scoped_by("phase").never_inferred();
 
 const SEVERITY: &[&str] = &["high", "medium", "low"];
 const CONCERN_STATUS: &[&str] = &["open", "addressed", "deferred"];
@@ -92,7 +92,7 @@ pub const REVIEW_CONCERN: Kind = Kind::new(
     ],
 )
 .append_only()
-.scoped_by("review");
+.scoped_by("review").never_inferred();
 
 const CONFLICT_STATUS: &[&str] = &["open", "resolved"];
 
@@ -128,4 +128,5 @@ pub const REVISION_CONFLICT: Kind = Kind::new(
             .doc("resolved once `resolved` is set, open while only `raised` is, else none"),
     ],
 )
-.scoped_by("phase");
+.scoped_by("phase")
+.never_inferred();

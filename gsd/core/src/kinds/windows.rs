@@ -94,4 +94,5 @@ pub const REFACTOR_PROPOSAL: Kind = Kind::new(
     ],
 )
 .scoped_by("phase")
-.complete_when("status", &["accepted", "declined"]);
+.complete_when("status", &["accepted", "declined"])
+.never_inferred();

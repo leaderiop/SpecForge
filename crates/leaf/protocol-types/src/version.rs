@@ -92,6 +92,10 @@
 /// - a command may declare `imports` ([`CommandDescriptor::imports`](crate::CommandDescriptor::imports), ADR 0392):
 ///   it imports what was recorded outside the spec, so the host writes a third-party extension's error its plan adds
 ///   and refuses a first-party one (E016 included); it must `writes`, else W021.
+/// - a kind may declare `never_inferred`
+///   ([`EntityKindDescriptor::never_inferred`](crate::EntityKindDescriptor::never_inferred), ADR 0397 D8): an agent
+///   never identifies its entities by inference from a codebase, and the infer workflow's step 2 leaves it out; false
+///   and left off the wire unless set.
 ///
 /// A 2.2.0 guest still loads; a 2.3.0 guest is refused by a 2.2 host (E088, newer).
 ///

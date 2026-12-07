@@ -53,7 +53,8 @@ pub const CAP: u64 = cap!();
 /// which took the allowance to 6,100,000 B, and 6,083,257 B once the review of that re-port fixed what its steps run
 /// and read, marked a decision smart discuss took alone and let each TDD gate of an executor name its own model, and
 /// 6,083,449 B once the stall watch gave the plan checker's true reason to wait for its return, and 6,087,362 B once
-/// serde_json 1.0.157 closed RUSTSEC-2026-0649 and RUSTSEC-2026-0650 in every lock.
+/// serde_json 1.0.157 closed RUSTSEC-2026-0649 and RUSTSEC-2026-0650 in every lock, and 6,087,733 B once a kind could
+/// declare that no agent infers its entities and the 27 workflow-record kinds did (protocol 2.3.0, ADR 0397 D8).
 pub const ALLOWANCES: &[(&str, u64)] = &[("gsd/core/wasm/gsd_core.wasm", 6_100_000)];
 
 /// The most bytes the committed blob at `path` may hold: its allowance, else [`CAP`].

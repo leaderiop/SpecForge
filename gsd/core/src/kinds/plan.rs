@@ -186,7 +186,8 @@ pub const DISPOSITION: Kind = Kind::new(
     ],
 )
 .append_only()
-.scoped_by("plan");
+.scoped_by("plan")
+.never_inferred();
 
 const ENV_VAR: &[Field] = &[str("name").r(), str("source")];
 const DASHBOARD: &[Field] = &[str("task"), str("location"), str("details")];

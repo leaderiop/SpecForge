@@ -234,6 +234,9 @@ pub struct Kind {
     pub append_only: bool,
     /// `U`: only a person writes the kind's entities (ADR 0289).
     pub human: bool,
+    /// No agent identifies the kind's entities by inference from a codebase: each is a record of the work (ADR 0397
+    /// D8).
+    pub never_inferred: bool,
     /// The reference field that scopes the kind's names (K2).
     pub scoped_by: Option<&'static str>,
     /// The enum field, and its values, while which the kind's entities are complete, else pending (ADR 0329 D4).
@@ -249,6 +252,7 @@ impl Kind {
             singleton: false,
             append_only: false,
             human: false,
+            never_inferred: false,
             scoped_by: None,
             complete_when: None,
             fields,
@@ -264,6 +268,10 @@ impl Kind {
     }
     pub const fn human(mut self) -> Self {
         self.human = true;
+        self
+    }
+    pub const fn never_inferred(mut self) -> Self {
+        self.never_inferred = true;
         self
     }
     pub const fn scoped_by(mut self, field: &'static str) -> Self {
@@ -466,6 +474,9 @@ pub fn declare(c: &mut ContributionsBuilder, kinds: &[&Kind]) {
             }
             if kind.human {
                 k.human();
+            }
+            if kind.never_inferred {
+                k.never_inferred();
             }
             if let Some(scope) = kind.scoped_by {
                 k.scoped_by(scope);

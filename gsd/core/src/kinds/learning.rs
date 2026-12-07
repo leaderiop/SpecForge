@@ -22,7 +22,8 @@ pub const RETROSPECTIVE: Kind = Kind::new(
         int("sessions").c(),
     ],
 )
-.scoped_by("milestone");
+.scoped_by("milestone")
+.never_inferred();
 
 const LESSON_KINDS: &[&str] = &["decision", "lesson", "pattern", "surprise"];
 const GRADUATION: &[&str] = &["promoted", "deferred", "dismissed"];
@@ -53,7 +54,7 @@ pub const LESSON: Kind = Kind::new(
             .doc("open unless graduated; a deferral is open again once its phase is complete"),
     ],
 )
-.scoped_by("retrospective");
+.scoped_by("retrospective").never_inferred();
 
 /// `METHODOLOGY.md`.
 pub const METHODOLOGY: Kind = Kind::new(

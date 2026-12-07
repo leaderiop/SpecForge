@@ -397,6 +397,11 @@ pub struct EntityKindDescriptor {
     /// value.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub append_only: bool,
+    /// An agent never identifies entities of this kind by inference from a codebase: each records the work as it is
+    /// done (a commit, a session, a review round), and no source file holds it. The MCP infer workflow's step 2
+    /// leaves the kind out (protocol 2.3.0, ADR 0397 D8).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub never_inferred: bool,
     /// Who writes its entities other than their author: `human` (protocol 1.9.0, ADR 0289: an agent-facing write is
     /// refused) or `collector` (protocol 1.15.0, ADR 0327: its entities are facts a collector writes, never typed).
     #[serde(default, skip_serializing_if = "Option::is_none")]

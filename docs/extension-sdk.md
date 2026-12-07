@@ -308,6 +308,7 @@ Every contribution is a builder call. The SDK adds the matching Wasm exports and
 - `open_fields(bool)` -- unknown fields are accepted
 - `has_body_parser()` -- declares that the kind's body carries syntax of its own; the core grammar reads every body and reports its parse errors whatever the flag says
 - `contract_target()`, `declares_types()`, `scoped_by(field)`, `verify_kinds(&[..])`, `inference_guide(..)`
+- `never_inferred()` -- an agent never identifies the kind's entities by inference from a codebase, each a record of the work as it is done; the MCP infer workflow's step 2 leaves the kind out (protocol 2.3.0, ADR 0397 D8)
 - `collected(&["js"])` -- a kind a collector writes (ADR 0327): `writer: "collector"` and the `schemes` its ids start with (`js:pkg/a.test.js#adds`); its entities are a collector's `facts`, never written in a `.spec` file
 - LSP and DOT metadata, requested by the host only where it needs them: `semantic_token(..)`, `lsp_icon(..)`, `dot_shape(..)`, `dot_color(..)`, `dot_fillcolor(..)`
 - `field(name, |f| ..)` -- a field of the kind

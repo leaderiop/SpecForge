@@ -199,6 +199,7 @@ fn entity_kind_descriptor_full_round_trip() {
         declares_types: false,
         lifecycle_field: None,
         append_only: false,
+        never_inferred: true,
         scoped_by: None,
         semantic_token: Some("function".to_string()),
         lsp_icon: Some("Method".to_string()),
@@ -232,6 +233,9 @@ fn entity_kind_descriptor_minimal_defaults() {
     assert!(entity.verify_kinds.is_empty());
     assert!(entity.keyword.is_none());
     assert!(entity.incremental.is_none());
+    assert!(!entity.never_inferred);
+    let default = serde_json::to_value(EntityKindDescriptor::default()).unwrap();
+    assert!(default.get("never_inferred").is_none(), "{default}");
 }
 
 // ── Step 5: FieldDescriptor ──

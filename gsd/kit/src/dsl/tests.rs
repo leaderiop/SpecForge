@@ -386,3 +386,26 @@ fn a_computed_union_declares_its_kinds_and_one_edge() {
     assert!(items[0]["target_kind"].is_null(), "{edges}");
     assert_eq!(computed(&[&GLOSSED]), ["glossed.used_in"]);
 }
+
+const RECORDED: Kind = Kind::new("recorded", "a record of the work", &[str("by")]).never_inferred();
+const STATED: Kind = Kind::new("stated", "a statement about the project", &[str("by")]);
+
+/// A kind declared `never_inferred` reads it in the MockHost declaration; another kind has no such key (ADR 0397 D8).
+#[test]
+fn a_never_inferred_kind_declares_it_and_another_kind_does_not() {
+    let mut c = ContributionsBuilder::new(ExtensionMeta::new("@gsd/test", "0.0.0"));
+    declare(&mut c, &[&RECORDED, &STATED]);
+    let entities: serde_json::Value = serde_json::from_str(
+        &MockHost::new(c)
+            .describe_json("entities")
+            .expect("entities"),
+    )
+    .expect("JSON");
+    assert_eq!(entities["items"][0]["name"], "recorded", "{entities}");
+    assert_eq!(entities["items"][0]["never_inferred"], true, "{entities}");
+    assert_eq!(entities["items"][1]["name"], "stated", "{entities}");
+    assert!(
+        entities["items"][1].get("never_inferred").is_none(),
+        "{entities}"
+    );
+}
