@@ -1,6 +1,6 @@
 {
   "artifact": "gsd_core.wasm",
-  "artifact_sha256": "bd89165d6da7a41678d37370585553d21ff34ed1d15bfc1381531ba696eba697",
+  "artifact_sha256": "a5464a32d0e12c81716c6893786a9c35f07607806f62bcc727d37c6f2e32b366",
   "built_with": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
   "inputs": {
     "Cargo.toml#workspace-inherited": "9e0489b27be2c7fd7820cd1d3b2e145c1a7793b4d2dca8320df80d1c29c0e984",
@@ -67,7 +67,7 @@
     "crates/runtime/extension-sdk/src/vocabulary.rs": "93f85b5300e870259d78823b33cc19639aac0c30d966e934d9125e693fc94281",
     "crates/runtime/extension-sdk/wit/host.wit": "fc297976ff03eab250e76d7c4a01f5bc89124406fc7c8bc08802eb2417895472",
     "gsd/.cargo/config.toml": "746bbb5a5d288839f912d2560de084edb16df1e63508fd815e1ff81f3a894ef6",
-    "gsd/Cargo.lock": "17cd94254b2c7dc2e6dc04245e6bc391ab87a3db043aaff232371e49973b1f03",
+    "gsd/Cargo.lock": "5e930ec5c771471b976beea6f37654748959c1246d9a7b0f7d5a004e491e046b",
     "gsd/core/Cargo.toml": "d5bd20c3736b615d9ee884f430dcbb4c750a1ce1afaf7cb8a4c7e1df13fe96d9",
     "gsd/core/assets/agents/gsd-advisor-researcher.compact.md": "c5e8a2b01010acecfde4240b34be3c16cb9ae1dd5ba769b364d85ce112b7f42b",
     "gsd/core/assets/agents/gsd-advisor-researcher.md": "ce57215fe3be0340818c4f872ab1e383ad863381fb1305396fc014dd675fe5be",

@@ -1,6 +1,6 @@
 {
   "artifact": "specforge_ext_javascript_playwright.wasm",
-  "artifact_sha256": "a0b5a549d9605c12b39b3afc8b889ad6eb00f9b029102a288bfc3478b45f5ef5",
+  "artifact_sha256": "c02c0d9409b2a030b0fda0cd3697df603ee2fc4d2ed4b3ee1d4048c4a696bc91",
   "built_with": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
   "inputs": {
     "Cargo.toml#workspace-inherited": "9e0489b27be2c7fd7820cd1d3b2e145c1a7793b4d2dca8320df80d1c29c0e984",
@@ -84,7 +84,7 @@
     "extensions/code/junit/Cargo.toml": "0cf8fd46f5d31313c6edd4c030fd0d8e49140c4382558cf362bb101b761cb8b2",
     "extensions/code/junit/src/lib.rs": "f8f71c0b6823ef7d12722d4f962ba94b012f3c9ecd05ca4506bd9f8b19105cb2",
     "extensions/code/junit/src/xml.rs": "fa399f0b4782f298aaf8a2407f25c6112a9c40dbcf98951def06f8e06976dc20",
-    "extensions/javascript/playwright/Cargo.lock": "841a3f7c50bfa47d7fdc34a7ecdb6969517d1959460c4fa2dc5836afa2e9d351",
+    "extensions/javascript/playwright/Cargo.lock": "10e164aef149ba93306f77eb071d00dd294b8d2f510885604634b2b50bff2981",
     "extensions/javascript/playwright/Cargo.toml": "9443fe8bf9a31adae83a99b001c0fc2172578dcb3618db9e2b6c9bcf44af0a14",
     "extensions/javascript/playwright/src/lib.rs": "cae1bb204730191b12db187e3c1ab217a25c1c5e68780ca49fc9797dbf74ea1a",
     "extensions/javascript/workspace/Cargo.toml": "6fe0f3ed1ffd7dc74f67755828ca813c06b3ef5f65e71046b20ce965be21c305",

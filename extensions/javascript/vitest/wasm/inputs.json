@@ -1,6 +1,6 @@
 {
   "artifact": "specforge_ext_javascript_vitest.wasm",
-  "artifact_sha256": "6066a45e2595d8ccb98dff0fac211f43fe5e0a0b6fea7137e58d538e4bb19a52",
+  "artifact_sha256": "7eb8e374793f750751a3db3ae260122a44eec307f86b42e3647870ec61272405",
   "built_with": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
   "inputs": {
     "Cargo.toml#workspace-inherited": "9e0489b27be2c7fd7820cd1d3b2e145c1a7793b4d2dca8320df80d1c29c0e984",
@@ -84,7 +84,7 @@
     "extensions/code/junit/Cargo.toml": "0cf8fd46f5d31313c6edd4c030fd0d8e49140c4382558cf362bb101b761cb8b2",
     "extensions/code/junit/src/lib.rs": "f8f71c0b6823ef7d12722d4f962ba94b012f3c9ecd05ca4506bd9f8b19105cb2",
     "extensions/code/junit/src/xml.rs": "fa399f0b4782f298aaf8a2407f25c6112a9c40dbcf98951def06f8e06976dc20",
-    "extensions/javascript/vitest/Cargo.lock": "1eda52927ed04497f40ad82735cd0a04761d1c9b839b5397347e988dce4c3c9f",
+    "extensions/javascript/vitest/Cargo.lock": "2beedd862a728e505333cd69856ac1375ef878a745570bb4a10eb1a8f3d77398",
     "extensions/javascript/vitest/Cargo.toml": "553d44ddd367a8809803e8a7711f9115a5d3e05567274e16c8bcda8f7bb34a35",
     "extensions/javascript/vitest/src/lib.rs": "d11dbff4ee932b239efbe2371525801947c36e433cba191b195acad3d145f82e",
     "extensions/javascript/workspace/Cargo.toml": "6fe0f3ed1ffd7dc74f67755828ca813c06b3ef5f65e71046b20ce965be21c305",

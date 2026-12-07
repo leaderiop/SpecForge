@@ -1,6 +1,6 @@
 {
   "artifact": "marketing.wasm",
-  "artifact_sha256": "513e0c30b9d605d128b7e570314906e6d4be07ccd77a246e116e3ddf0b337739",
+  "artifact_sha256": "e0a504a2713d8ce78a82c6e979d89b2bfd545d10882368ab0be6b99cf26a606c",
   "built_with": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
   "inputs": {
     "Cargo.toml#workspace-inherited": "9e0489b27be2c7fd7820cd1d3b2e145c1a7793b4d2dca8320df80d1c29c0e984",
@@ -66,7 +66,7 @@
     "crates/runtime/extension-sdk/src/surface/call.rs": "47937f382d26ac3de60d0ab6a9b39babb78edb564d70ec78de10a4676e9a1282",
     "crates/runtime/extension-sdk/src/vocabulary.rs": "93f85b5300e870259d78823b33cc19639aac0c30d966e934d9125e693fc94281",
     "crates/runtime/extension-sdk/wit/host.wit": "fc297976ff03eab250e76d7c4a01f5bc89124406fc7c8bc08802eb2417895472",
-    "examples/marketing/extension/Cargo.lock": "6829191ba61baa9971e7487229f8016efdbfded578cfb1207aa8c846846de66a",
+    "examples/marketing/extension/Cargo.lock": "b5cc0cc95cd71d67cfc709c805ad0f6872814d946f7fc89a6910985c46d8ed58",
     "examples/marketing/extension/Cargo.toml": "ad7161098f820d6b20ee9da628092d710ad03bed7f9ce0fb88e4ad4cb5673e24",
     "examples/marketing/extension/src/lib.rs": "80218785b67f626628d872cc5cbcdf15a8e87d32db32d7f3725f336a172329a3"
   }

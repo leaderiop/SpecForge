@@ -1,6 +1,6 @@
 {
   "artifact": "docref.wasm",
-  "artifact_sha256": "4ef2efd48b7966ee20ec730f0403346ef475a48122fea069724aa8d95ba608f2",
+  "artifact_sha256": "972d2fc02a63ffd7dce177796961ee88a27ec674d4cee34823184dbc73ddd205",
   "built_with": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
   "inputs": {
     "Cargo.toml#workspace-inherited": "9e0489b27be2c7fd7820cd1d3b2e145c1a7793b4d2dca8320df80d1c29c0e984",
@@ -66,7 +66,7 @@
     "crates/runtime/extension-sdk/src/surface/call.rs": "47937f382d26ac3de60d0ab6a9b39babb78edb564d70ec78de10a4676e9a1282",
     "crates/runtime/extension-sdk/src/vocabulary.rs": "93f85b5300e870259d78823b33cc19639aac0c30d966e934d9125e693fc94281",
     "crates/runtime/extension-sdk/wit/host.wit": "fc297976ff03eab250e76d7c4a01f5bc89124406fc7c8bc08802eb2417895472",
-    "fixtures/docref-extension/Cargo.lock": "cfce527bec8b8018f3546159d4f5db90d94ac0b9ee9acd2664ad24086dd31193",
+    "fixtures/docref-extension/Cargo.lock": "7e48a13155be6a5ac1e2e8f128230b1f3bd05890743b925f29744a69c88af258",
     "fixtures/docref-extension/Cargo.toml": "5009b2a6d79ad250076be9a8e26ef7745a8f2a211fb2e69ba67eaa38c28ea26f",
     "fixtures/docref-extension/src/contributions.rs": "b04dfe9a1ad3cd2d3e365b0fd83fef8940a068083f833de06ee94eda3b3bcf15",
     "fixtures/docref-extension/src/lib.rs": "51338adb221e7a0769a4d298d1cb31f3158d7f662630f9c708ef0066d7881ba2"
