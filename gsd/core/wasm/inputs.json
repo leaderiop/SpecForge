@@ -1,6 +1,6 @@
 {
   "artifact": "gsd_core.wasm",
-  "artifact_sha256": "10116678663c303fcfbc72a06ae471f4b378d5cc158364434620944a353814df",
+  "artifact_sha256": "bd89165d6da7a41678d37370585553d21ff34ed1d15bfc1381531ba696eba697",
   "built_with": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
   "inputs": {
     "Cargo.toml#workspace-inherited": "9e0489b27be2c7fd7820cd1d3b2e145c1a7793b4d2dca8320df80d1c29c0e984",
@@ -343,7 +343,7 @@
     "gsd/core/assets/gsd-core/workflows/plan-phase/steps/research-only-early-exit.md": "ef9d96250401276d0192bb55058ed202201c95e0ecb0bfffe4996adcfe81c91d",
     "gsd/core/assets/gsd-core/workflows/plan-phase/steps/research-only-modifiers.md": "95a7da58e88f86044265929f91734ffc7626cb38b29071c5a78f8c480f0396b7",
     "gsd/core/assets/gsd-core/workflows/plan-phase/steps/reviews-prerequisite.md": "d4f53dc807af2df44d4151d19b776fe72316eb6fcccfdee1ed19a27c3fe1090d",
-    "gsd/core/assets/gsd-core/workflows/plan-phase/steps/stall-detection-helpers.md": "7f43111e7f4313348374817eaf343d2b1606d731468e2f00b62371214ff20a98",
+    "gsd/core/assets/gsd-core/workflows/plan-phase/steps/stall-detection-helpers.md": "8c075fb25d7c212272358cfe9af65a5a051e5b4791d4dad42f71697eb869e9eb",
     "gsd/core/assets/gsd-core/workflows/plan-phase/steps/windows-troubleshooting.md": "6101d8a604c7d89ae1e32d68f010fa66eccef0dcf7165f9dda45f822735bc319",
     "gsd/core/assets/gsd-core/workflows/plan-review-convergence.md": "46d52e519a7a937a9beb5cf6b3f1dc69987fc428bb2365632a86c488fa6e85b1",
     "gsd/core/assets/gsd-core/workflows/pr-branch.md": "973014b559f71c650aafc405ab75481f1aaf9590fafe861890abb6f2b1dbeb0a",
