@@ -1462,13 +1462,15 @@ every other registered hook at this point).
 
 ```bash
 # named-query gate:
-GATE_RESULT=$(specforge check --format json) && CHECK_EXIT=0 || CHECK_EXIT=$?   # hooks come from the loop capability, not part of @gsd/core
+GATE_VERB='{the validated, dot-normalized check.query}'   # the gate's own verb, declared by its capability extension; unquoted below: a validated multi-word query word-splits
+GATE_RESULT=$(specforge gsd $GATE_VERB "$PHASE_ID" --format json) && CHECK_EXIT=0 || CHECK_EXIT=$?
 ```
-OR, for a generic `predicate` gate (ADR-2008 / #2008), inline the predicate as compact JSON (note the `--phase-dir`/`--phase-number`/`--phase-req-ids` flags feed `${PHASE_DIR}`/`${PHASE_NUMBER}`/`${PHASE_REQ_IDS}` interpolation):
+OR, for a generic `predicate` gate (ADR-2008 / #2008), its capability's gate verb, which evaluates the predicate for the phase:
 ```bash
-GATE_RESULT=$(specforge check --format json) && CHECK_EXIT=0 || CHECK_EXIT=$?   # a predicate gate is evaluated the same way
+GATE_VERB='{hook.capId}-gate'   # the capability's own gate verb evaluates the predicate it declares (`security-gate` for `security`); the capId is validated as a query is
+GATE_RESULT=$(specforge gsd $GATE_VERB "$PHASE_ID" --format json) && CHECK_EXIT=0 || CHECK_EXIT=$?
 ```
-(Read the hook's `check` object in-context to pick the branch; a gate with neither is a malformed registry entry — skip with a warning.)
+(Read the hook's `check` object in-context to pick the branch; a gate with neither is a malformed registry entry — skip with a warning.) The gate's answer is its verb's JSON, `{block, message, …}`. A verb no loaded extension declares exits non-zero (an unknown `gsd` command is refused), and so does a gate that could not look (`69`): a check-command failure, routed by `onError`, never a verdict. `specforge check` is never a gate's verdict: it answers the project's diagnostics, with no `block`, and exits 1 on any unrelated spec error.
 
 **Step 1 — did the CHECK COMMAND itself succeed?**
 If the check command failed (non-zero `CHECK_EXIT`, empty output, or unparseable JSON):

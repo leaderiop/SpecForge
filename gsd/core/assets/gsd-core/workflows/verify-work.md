@@ -89,18 +89,17 @@ Record the union of `produces` artefact names declared by the active step entrie
 ⚠ **Validate `check` before shell use** (third-party manifest input; wherever `${hook.check.query}` appears, write the dot-normalized query, each `.` as `-`, and validate and pass that same value) — `loop-hook-dispatch.md` § `gate`.
 
 Resolve active gate hooks from `VERIFY_PRE_HOOKS_JSON` where `kind == "gate"`.
-For each active gate hook, run its declared check (a `check.query` gate runs
-`specforge check --format json`; a `predicate` gate
-runs `specforge check --format json`):
+For each active gate hook, run its own verb (a `check.query` gate runs its dot-normalized query; a `predicate`
+gate runs its capability's `{capId}-gate`). The gate's answer is its verb's JSON, `{block, message, …}`. A verb no loaded extension declares exits non-zero (an unknown `gsd` command is refused), and so does a gate that could not look (`69`): a check-command failure, routed by `onError`, never a verdict. `specforge check` is never a gate's verdict: it answers the project's diagnostics, with no `block`, and exits 1 on any unrelated spec error.:
 
 ```bash
-GATE_RESULT=$(specforge check --format json) && CHECK_EXIT=0 || CHECK_EXIT=$?
-GATE_BLOCK=false   # specforge check answers a list of diagnostics, with no block field: read GATE_RESULT and route below
+GATE_VERB='{the validated, dot-normalized check.query; for a predicate gate, {hook.capId}-gate}'   # the gate's own verb, declared by its capability extension; unquoted below: a validated multi-word query word-splits
+GATE_RESULT=$(specforge gsd $GATE_VERB "$PHASE_ID" --format json) && CHECK_EXIT=0 || CHECK_EXIT=$?
 ```
 
 **Two-step gate contract (same as execute:wave:post / execute:post):**
 
-- **Step 1 — command failure:** if the `specforge check` invocation itself
+- **Step 1 — command failure:** if the gate verb's invocation itself
   fails (non-zero `CHECK_EXIT`, empty output, or unparseable JSON — `69` `UNAVAILABLE` included), route by the gate's `onError`. An `onError:
   halt` gate HALTs; an `onError: skip` gate logs a warning and continues.
 - **Step 2 — block evaluation:** parse `GATE_RESULT.block`. For a **blocking

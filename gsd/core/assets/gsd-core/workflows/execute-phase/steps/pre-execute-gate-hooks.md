@@ -17,21 +17,25 @@ Read the `activeHooks` of every line of `EXECUTE_PRE_HOOKS_JSON` in-context (do 
 
 ⚠ **Validate `check` before shell use** (third-party manifest input; wherever `${hook.check.query}` appears, write the dot-normalized query, each `.` as `-`, and validate and pass that same value) — `gsd-core/references/loop-hook-dispatch.md` § `gate`.
 
-**For each active entry where `kind == "gate"`** (process in array order), run the gate check — a `predicate` gate is evaluated the same way:
+**For each active entry where `kind == "gate"`** (process in array order), run the gate's own verb:
 
 When `check.query` is set (a named-query gate):
 
 ```bash
 # the commands below are specforge commands: there is no launcher to define
-GATE_RESULT=$(specforge check --format json) && CHECK_EXIT=0 || CHECK_EXIT=$?
+GATE_VERB='{the validated, dot-normalized check.query}'   # the gate's own verb, declared by its capability extension; unquoted below: a validated multi-word query word-splits
+GATE_RESULT=$(specforge gsd $GATE_VERB "$PHASE_ID" --format json) && CHECK_EXIT=0 || CHECK_EXIT=$?
 ```
 
 When `check.predicate` is set (a predicate gate), the phase is `PHASE_ID`:
 
 ```bash
 # the commands below are specforge commands: there is no launcher to define
-GATE_RESULT=$(specforge check --format json) && CHECK_EXIT=0 || CHECK_EXIT=$?   # a predicate gate is evaluated the same way
+GATE_VERB='{hook.capId}-gate'   # the capability's own gate verb evaluates the predicate it declares (`security-gate` for `security`); the capId is validated as a query is
+GATE_RESULT=$(specforge gsd $GATE_VERB "$PHASE_ID" --format json) && CHECK_EXIT=0 || CHECK_EXIT=$?
 ```
+
+The gate's answer is its verb's JSON, `{block, message, …}`. A verb no loaded extension declares exits non-zero (an unknown `gsd` command is refused), and so does a gate that could not look (`69`): a check-command failure, routed by `onError`, never a verdict. `specforge check` is never a gate's verdict: it answers the project's diagnostics, with no `block`, and exits 1 on any unrelated spec error.
 
 **Step 1 — did the CHECK COMMAND itself succeed?**
 

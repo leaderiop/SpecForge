@@ -16,6 +16,7 @@ mod counts;
 mod discuss;
 mod dispatch;
 mod execute_edits;
+mod gate_verbs;
 mod gates;
 mod milestone_edits;
 mod new_milestone;

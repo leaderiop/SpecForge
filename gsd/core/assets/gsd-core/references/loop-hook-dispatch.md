@@ -133,7 +133,7 @@ Evaluate `check` (one of `query`, `predicate`, or `agentVerdict`). Then honor `b
 - `blocking: false` → advisory only; surface the message but continue regardless of outcome.
 
 Honor `onError` if the check itself errors: `skip` means treat as non-blocking and continue;
-`halt` means surface the error and stop. "Errors" means a non-zero exit from `specforge check ...`,
+`halt` means surface the error and stop. "Errors" means a non-zero exit from the gate's verb (`specforge gsd <verb> <phase>`),
 and that includes `69` (`UNAVAILABLE`, #5170): a gate verb exits `69` when it **could not look** at
 its evidence, still printing the gate's usual JSON (its own fields name what could not be read, such
 as `status: "unresolvable"`, `readError`, or `unreadable`). That JSON is not a verdict — do not act

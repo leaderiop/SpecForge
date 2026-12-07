@@ -61,7 +61,7 @@
     "CONFIG=$(specforge settings)",
     "```"
   ],
-  "bytes": 46704,
+  "bytes": 47385,
   "end": [
     "Branch: {branch} → ${BASE_BRANCH}",
     "Commits: {count}",
@@ -186,7 +186,7 @@
     "  \"features.thinking_partner\": false,",
     "  \"gates.confirm_milestone_scope\": true,"
   ],
-  "lines": 821,
+  "lines": 823,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
@@ -195,7 +195,7 @@
       "upstream": "gsd-core",
       "version": "v1.24.0"
     },
-    "digest": "sha256:79de29d3cd9bcf05daab1dc45e6328ca9ab3bdc15af77a9bca63b45dadcaa992",
+    "digest": "sha256:15959891cdc3227bcdeb72b43cbb3858e6bff7adc3fd0813cf26542a99fa19e2",
     "prompt": "@gsd/core@VERSION:ship",
     "steps": [
       {
@@ -215,5 +215,5 @@
     ],
     "subject": "v1.0/01"
   },
-  "sha256": "79de29d3cd9bcf05daab1dc45e6328ca9ab3bdc15af77a9bca63b45dadcaa992"
+  "sha256": "15959891cdc3227bcdeb72b43cbb3858e6bff7adc3fd0813cf26542a99fa19e2"
 }

@@ -61,7 +61,7 @@
     "# the commands below are specforge commands: there is no launcher to define",
     ""
   ],
-  "bytes": 64131,
+  "bytes": 64633,
   "end": [
     "</section_rules>",
     "",
@@ -186,7 +186,7 @@
     "<name> <value>`.",
     ""
   ],
-  "lines": 1174,
+  "lines": 1173,
   "payload": {
     "attribution": {
       "copyright": "Copyright (c) 2026 Open GSD",
@@ -195,7 +195,7 @@
       "upstream": "gsd-core",
       "version": "v1.24.0"
     },
-    "digest": "sha256:b4b6f747c51c3f31b1c78ec0919d3273776679dd33284f06f519a807e08b8cf0",
+    "digest": "sha256:ab689eb07f85cb91a1946f5960f5e38a85617d41d046ba00591bcea25f8b9fef",
     "prompt": "@gsd/core@VERSION:verify_work",
     "steps": [
       {
@@ -218,5 +218,5 @@
     ],
     "subject": "v1.0/02"
   },
-  "sha256": "b4b6f747c51c3f31b1c78ec0919d3273776679dd33284f06f519a807e08b8cf0"
+  "sha256": "ab689eb07f85cb91a1946f5960f5e38a85617d41d046ba00591bcea25f8b9fef"
 }
