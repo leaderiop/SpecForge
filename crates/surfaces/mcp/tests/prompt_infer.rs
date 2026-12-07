@@ -346,6 +346,39 @@ fn workflow_scope_lists_tools_and_kinds() {
     assert!(kinds.contains(&Value::from("behavior")));
 }
 
+#[specforge_test(requirement = "FEATURE-054")]
+fn the_workflow_names_the_kinds_the_project_installs() {
+    for (mut state, widget) in [
+        (make_state_with_kind("widget", Some("g")), true),
+        (TestProject::new().serve(&[]), false),
+    ] {
+        let resp = infer(&mut state, json!({"scope": "workflow"}));
+        let instruction = resp["result"]["messages"][0]["content"]["text"]
+            .as_str()
+            .unwrap_or_else(|| panic!("{resp}"));
+        let line = instruction
+            .lines()
+            .find(|line| line.starts_with("2. Identify entities"))
+            .unwrap_or_else(|| panic!("{instruction}"));
+        let payload = prompt_payload(&resp)["installed_kinds"].clone();
+        let installed: Vec<&str> = payload
+            .as_array()
+            .unwrap_or_else(|| panic!("{resp}"))
+            .iter()
+            .map(|kind| kind.as_str().unwrap())
+            .collect();
+        // The names between backticks: every odd piece of the line split at them.
+        let named: Vec<&str> = line.split('`').skip(1).step_by(2).collect();
+        assert_eq!(named, installed, "{line}\n{payload}");
+        if widget {
+            assert!(named.contains(&"widget"), "{line}");
+        }
+        if installed.is_empty() {
+            assert!(line.contains("(none)"), "{line}");
+        }
+    }
+}
+
 #[specforge_test(requirement = "FEATURE-053")]
 fn plan_scope_caps_file_lists_at_50() {
     let mut state = plan_state_with_sources(60);

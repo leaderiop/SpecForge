@@ -339,6 +339,15 @@ fn get_workflow(project: &ProjectView) -> Prompted<Payload> {
         search,
         _schema,
     ] = tool_names;
+    let kinds = if installed_kinds.is_empty() {
+        "none".to_string()
+    } else {
+        installed_kinds
+            .iter()
+            .map(|kind| format!("`{kind}`"))
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
     let result = Payload::Workflow(Workflow {
         tools: tool_names.to_vec(),
         installed_kinds,
@@ -357,7 +366,7 @@ Call `{infer_progress}` to see unanalyzed files and current project.
 
 ### Step 3: For Each Source File
 1. Read the source file
-2. Identify entities (behaviors, types, events, etc.) using entity kind guides
+2. Identify entities of the installed kinds ({kinds}) using their entity kind guides
 3. Create the discovered entities with `{edit}` (one `create` edit per entity; never write `.spec` text by hand)
 4. Call `{validate}` to check for errors — fix any before proceeding
 5. Call `{infer_session}` with `action: \"mark_analyzed\"`, `source_file`, and `entities_produced`
