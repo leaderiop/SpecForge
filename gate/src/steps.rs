@@ -167,46 +167,114 @@ pub fn root_layout(ctx: &Ctx, _: &Selection) -> Result<(), String> {
     ))
 }
 
-/// X3 (ADR 0394 D11): first the negative control ([`x3_control`]), then the count over the working tree's tracked
-/// files; the log gets [`x3::lines`], the error is [`x3::verdict`]'s.
+/// X3 (ADR 0394 D11, ADR 0397): [`x3::judge`] over the tracked files, its lines to the log. At hook reach each file
+/// is its staged blob, what the commit holds ([`staged_blobs`]); else the checkout's bytes ([`checkout_bytes`]).
+/// Either way a symlink is its link text, never followed, as `git grep` reads it.
 pub fn x3(ctx: &Ctx, _: &Selection) -> Result<(), String> {
-    let tracked = tracked_paths(ctx)?;
-    x3_control(ctx, &tracked)?;
-    let root = &ctx.repo.root;
-    let count = x3::count(&tracked, |path| std::fs::read(root.join(path)).ok());
-    for line in x3::lines(&count) {
-        ctx.log(&line);
+    let (log, result) = if ctx.mode == Mode::Hook {
+        let staged = staged_blobs(ctx)?;
+        let tracked: Vec<String> = staged.keys().cloned().collect();
+        x3::judge(&tracked, |path| staged.get(path).cloned())
+    } else {
+        let root = &ctx.repo.root;
+        x3::judge(&tracked_paths(ctx)?, |path| {
+            checkout_bytes(&root.join(path))
+        })
+    };
+    for line in &log {
+        ctx.log(line);
     }
-    x3::verdict(&count)
+    result
 }
 
-/// The count's negative control: a copy of the tracked tree in `<target>/gate/x3-control` whose [`x3::CONTROL_FILE`]
-/// gets each of [`x3::plants`] in turn, appended to its own bytes, must read X3 = 1 with an error naming the planted
-/// pair. Each plant logs `negative control passed: <form>`; a failure is the check's error. Nothing is written under
-/// the repository's root.
-fn x3_control(ctx: &Ctx, tracked: &[String]) -> Result<(), String> {
-    if !tracked.iter().any(|path| path == x3::CONTROL_FILE) {
-        return Err(format!(
-            "negative control: {} is not tracked, so no copy of the tree can hold a planted name",
-            x3::CONTROL_FILE
-        ));
+/// A checkout file's bytes as `git grep` reads a tracked file: a symlink's link text (never followed, so a link out of
+/// the tree or to a device is never opened), a regular file's contents, nothing for anything else (a gitlink's
+/// directory, a path gone from the checkout).
+pub(crate) fn checkout_bytes(path: &Path) -> Option<Vec<u8>> {
+    let meta = std::fs::symlink_metadata(path).ok()?;
+    if meta.file_type().is_symlink() {
+        return std::fs::read_link(path)
+            .ok()
+            .map(|target| target.into_os_string().into_encoded_bytes());
     }
-    let copy = ctx.repo.target_dir.join("gate/x3-control");
-    crate::checked_tree::copy_tracked(&ctx.repo.root, tracked, &copy)?;
-    let file = copy.join(x3::CONTROL_FILE);
-    let mut own = std::fs::read(&file).map_err(|e| format!("{}: {e}", file.display()))?;
-    if !own.ends_with(b"\n") {
-        own.push(b'\n');
+    if meta.is_file() {
+        std::fs::read(path).ok()
+    } else {
+        None
     }
-    for (form, plant) in x3::plants() {
-        let mut planted = own.clone();
-        planted.extend_from_slice(plant.as_bytes());
-        planted.push(b'\n');
-        std::fs::write(&file, planted).map_err(|e| format!("{}: {e}", file.display()))?;
-        let count = x3::count(tracked, |path| std::fs::read(copy.join(path)).ok());
-        ctx.log(&x3::control_verdict(form, &count)?);
+}
+
+/// Every stage-0 index entry's blob by path: `git ls-files -s -z` for each entry's mode and id, then one
+/// `git cat-file --batch` for their bytes. A gitlink (mode 160000) holds no blob of this repository and is left out; a
+/// symlink's blob is its link text already. The index is the one git names (`GIT_INDEX_FILE` in a hook included).
+fn staged_blobs(ctx: &Ctx) -> Result<BTreeMap<String, Vec<u8>>, String> {
+    let (ok, listed) = ctx.capture(ctx.cmd("git").args(["ls-files", "-s", "-z"]))?;
+    if !ok {
+        return Err("`git ls-files -s` failed".into());
     }
-    Ok(())
+    let mut entries: Vec<(String, String)> = Vec::new();
+    for entry in listed.split('\0').filter(|entry| !entry.is_empty()) {
+        // `<mode> <id> <stage>\t<path>`
+        let parsed = entry.split_once('\t').and_then(|(meta, path)| {
+            let mut meta = meta.split(' ');
+            Some((meta.next()?, meta.next()?, meta.next()?, path))
+        });
+        let Some((mode, id, stage, path)) = parsed else {
+            return Err(format!("`git ls-files -s`: unreadable entry {entry:?}"));
+        };
+        if mode != "160000" && stage == "0" {
+            entries.push((path.to_string(), id.to_string()));
+        }
+    }
+    ctx.log(&format!("$ git cat-file --batch ({} blobs)", entries.len()));
+    let mut child = ctx
+        .cmd("git")
+        .args(["cat-file", "--batch"])
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .map_err(|e| format!("`git cat-file --batch`: {e}"))?;
+    let ids: String = entries.iter().map(|(_, id)| format!("{id}\n")).collect();
+    let Some(mut stdin) = child.stdin.take() else {
+        return Err("`git cat-file --batch`: no stdin".into());
+    };
+    // A thread feeds the ids while this one drains the blobs, so neither pipe fills and blocks the other.
+    let feeder = std::thread::spawn(move || std::io::Write::write_all(&mut stdin, ids.as_bytes()));
+    let output = child
+        .wait_with_output()
+        .map_err(|e| format!("`git cat-file --batch`: {e}"))?;
+    let fed = feeder.join();
+    if !output.status.success() || !matches!(fed, Ok(Ok(()))) {
+        return Err(format!("`git cat-file --batch` {}", output.status));
+    }
+    // Each reply: `<id> <type> <size>\n<bytes>\n`, or `<id> missing\n`, in the order asked.
+    let mut out = &output.stdout[..];
+    let mut blobs = BTreeMap::new();
+    for (path, id) in entries {
+        let unreadable = || format!("`git cat-file --batch`: unreadable reply for {path} ({id})");
+        let end = out
+            .iter()
+            .position(|b| *b == b'\n')
+            .ok_or_else(unreadable)?;
+        let header = String::from_utf8_lossy(&out[..end]).into_owned();
+        out = &out[end + 1..];
+        let mut fields = header.split(' ').skip(1);
+        let kind = fields.next().ok_or_else(unreadable)?;
+        if kind == "missing" {
+            continue;
+        }
+        let size: usize = fields
+            .next()
+            .and_then(|size| size.parse().ok())
+            .ok_or_else(unreadable)?;
+        let (bytes, rest) = out.split_at_checked(size).ok_or_else(unreadable)?;
+        if kind == "blob" {
+            blobs.insert(path.clone(), bytes.to_vec());
+        }
+        out = rest.strip_prefix(b"\n").ok_or_else(unreadable)?;
+    }
+    Ok(blobs)
 }
 
 /// `git ls-files -z`: every tracked path, repo-relative.

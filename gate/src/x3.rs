@@ -43,16 +43,13 @@ pub(crate) const EXCLUDED: &[(&str, &str)] = &[
         "the frozen pre-swap spec, text only (ADR 0394 D3, D11)",
     ),
     (
-        "**/CHANGELOG*",
-        "a changelog in any directory, the root's included: the prose of ADR 0394 D11",
+        "**/CHANGELOG*/**",
+        "a path any segment of which starts with CHANGELOG, a root changelog included: ADR 0394 D11's \
+         `**/CHANGELOG*`, whose `*` spans `/`, and its prose (ADR 0397 D3)",
     ),
     (
         "evaluation/gsd-ab/**",
         "the A/B protocol stays at gsd-core 1.19.0 (ADR 0394 D11)",
-    ),
-    (
-        "gate/src/x3.rs",
-        "this check's source, which spells each form (ADR 0394 D11)",
     ),
     (
         "gate/src/x3/tests.rs",
@@ -60,8 +57,9 @@ pub(crate) const EXCLUDED: &[(&str, &str)] = &[
     ),
 ];
 
-/// The tracked text file, outside every exclusion, the negative control plants an old name in.
-pub(crate) const CONTROL_FILE: &str = "README.md";
+/// The path the negative control adds to the tracked list, outside every exclusion: its bytes are a plant's line,
+/// served by the control's read closure alone, so no file of the tree can break the control and nothing is written.
+pub(crate) const CONTROL_FILE: &str = "x3-negative-control.md";
 
 /// Which form a hit names its extension by.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -258,9 +256,9 @@ pub(crate) fn verdict(count: &Count) -> Result<(), String> {
     })
 }
 
-/// The negative control's plants (ADR 0394 D11, as ADR 0393 D8's for X2): a label and the line appended to the copy's
-/// [`CONTROL_FILE`], built here from the constants so no tracked file holds an old name for it. Each name is followed
-/// by a delimiter or the line's end: the name form alone, the path form alone, then both forms on one line (one pair).
+/// The negative control's plants (ADR 0394 D11, as ADR 0393 D8's for X2): a label and the line [`CONTROL_FILE`] holds,
+/// built here from the constants so no tracked file holds an old name for it. Each name is followed by a delimiter or
+/// the line's end: the name form alone, the path form alone, then both forms on one line (one pair).
 pub(crate) fn plants() -> Vec<(&'static str, String)> {
     let name = RETIRED[0];
     vec![
@@ -273,25 +271,99 @@ pub(crate) fn plants() -> Vec<(&'static str, String)> {
     ]
 }
 
-/// `negative control passed: <form>` when the count of a copy holding one plant is exactly the pair ([`CONTROL_FILE`],
-/// the first of [`RETIRED`]) and [`verdict`] fails naming it; else an error naming the form, the copy's X3 and the
-/// verdict's text.
-pub(crate) fn control_verdict(form: &str, count: &Count) -> Result<String, String> {
-    let planted = (CONTROL_FILE, RETIRED[0]);
-    let verdict = verdict(count);
-    let named = format!("{} ({})", planted.0, planted.1);
-    if count.pairs() == [planted] && verdict.as_ref().is_err_and(|err| err.contains(&named)) {
+/// `negative control passed: <form>` when `planted`, the count of the tree with one plant, reads exactly `real`'s pairs
+/// plus ([`CONTROL_FILE`], the first of [`RETIRED`]); else an error naming the form, both counts and the pairs missing
+/// from or added to that set.
+pub(crate) fn control_verdict(form: &str, planted: &Count, real: &Count) -> Result<String, String> {
+    let want: BTreeSet<(&str, &str)> = real
+        .pairs()
+        .into_iter()
+        .chain([(CONTROL_FILE, RETIRED[0])])
+        .collect();
+    let have: BTreeSet<(&str, &str)> = planted.pairs().into_iter().collect();
+    if have == want {
         return Ok(format!("negative control passed: {form}"));
     }
-    let mut err = format!(
-        "negative control failed: {form}: the copy holds X3 = {}, not 1",
-        count.pairs().len()
-    );
-    if let Err(text) = verdict {
-        err.push_str(": ");
-        err.push_str(&text);
+    let named = |pairs: Vec<&(&str, &str)>| {
+        pairs
+            .iter()
+            .take(PAIRS_NAMED)
+            .map(|(file, extension)| format!("{file} ({extension})"))
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    Err(format!(
+        "negative control failed: {form}: the planted tree reads X3 = {}, not the real {} plus {CONTROL_FILE} ({}); \
+         missing: [{}]; added: [{}]",
+        have.len(),
+        real.pairs().len(),
+        RETIRED[0],
+        named(want.difference(&have).collect()),
+        named(have.difference(&want).collect()),
+    ))
+}
+
+/// The negative control (ADR 0397 D5): for each of [`plants`], the same [`count`] over `tracked` plus [`CONTROL_FILE`],
+/// whose bytes are the plant's line while every tracked path's are `read`'s, judged by [`control_verdict`] against
+/// `real`. Nothing is written: the planted file exists only in the read closure. A tracked [`CONTROL_FILE`] is an
+/// error, since the plant would then hide that file's own bytes.
+pub(crate) fn control(
+    tracked: &[String],
+    read: impl Fn(&str) -> Option<Vec<u8>>,
+    real: &Count,
+) -> Vec<Result<String, String>> {
+    if tracked.iter().any(|path| path == CONTROL_FILE) {
+        return vec![Err(format!(
+            "negative control: {CONTROL_FILE} is tracked, so the planted file would hide its bytes; rename it or \
+             change x3::CONTROL_FILE"
+        ))];
     }
-    Err(err)
+    let listed: Vec<String> = tracked
+        .iter()
+        .cloned()
+        .chain([CONTROL_FILE.to_string()])
+        .collect();
+    plants()
+        .into_iter()
+        .map(|(form, plant)| {
+            let bytes = format!("{plant}\n").into_bytes();
+            let planted = count(&listed, |path| {
+                if path == CONTROL_FILE {
+                    Some(bytes.clone())
+                } else {
+                    read(path)
+                }
+            });
+            control_verdict(form, &planted, real)
+        })
+        .collect()
+}
+
+/// The row's run over `tracked`, each read by `read` (ADR 0397 D4, D5): the real count first, whose [`lines`] open the
+/// log, then [`control`]'s line per plant. The error is [`verdict`]'s for a real hit, then each control failure,
+/// joined by `; `.
+pub(crate) fn judge(
+    tracked: &[String],
+    read: impl Fn(&str) -> Option<Vec<u8>>,
+) -> (Vec<String>, Result<(), String>) {
+    let real = count(tracked, &read);
+    let mut log = lines(&real);
+    let mut failures: Vec<String> = verdict(&real).err().into_iter().collect();
+    for outcome in control(tracked, &read, &real) {
+        match outcome {
+            Ok(line) => log.push(line),
+            Err(failure) => {
+                log.push(failure.clone());
+                failures.push(failure);
+            }
+        }
+    }
+    let result = if failures.is_empty() {
+        Ok(())
+    } else {
+        Err(failures.join("; "))
+    };
+    (log, result)
 }
 
 #[cfg(test)]

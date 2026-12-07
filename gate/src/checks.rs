@@ -235,7 +235,7 @@ pub static CHECKS: &[Check] = &[
     },
     Check {
         name: "x3",
-        proves: "no tracked text file outside `x3::EXCLUDED` names one of the seven retired extensions as `@specforge/<name>` or `extensions/<name>` (X3 = 0, ADR 0394 D11), and a copy of the tree holding one planted name fails the same count (its negative control, as ADR 0393 D8's for X2)",
+        proves: "no tracked text file outside `x3::EXCLUDED` names one of the seven retired extensions as `@specforge/<name>` or `extensions/<name>` (X3 = 0, ADR 0394 D11), and the same count over the tree plus one planted file, served in memory, reads exactly one pair more (its negative control, as ADR 0393 D8's for X2); the hook reads the staged blobs",
         reach: Reach::Hook,
         trigger: Trigger::Always,
         compiles: false,

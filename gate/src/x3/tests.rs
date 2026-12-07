@@ -55,29 +55,112 @@ fn the_verdict_passes_at_zero_and_names_each_pair_otherwise() {
 }
 
 #[test]
-fn the_control_passes_only_on_the_one_planted_pair() {
-    let planted = count_of(&[("README.md", b"@specforge/software\n")]);
+fn the_control_passes_only_on_the_real_pairs_plus_the_planted_one() {
+    let real = count_of(&[("a.md", b"@specforge/formal\n")]);
+    let planted = count_of(&[
+        ("a.md", b"@specforge/formal\n"),
+        (CONTROL_FILE, b"@specforge/software\n"),
+    ]);
     assert_eq!(
-        control_verdict("name form", &planted),
+        control_verdict("name form", &planted, &real),
         Ok("negative control passed: name form".into())
     );
     for (case, files) in [
-        ("no pair", vec![("README.md", &b"nothing\n"[..])]),
+        ("no plant", vec![("a.md", &b"@specforge/formal\n"[..])]),
         (
-            "two pairs",
-            vec![("README.md", &b"@specforge/software @specforge/formal\n"[..])],
+            "a real pair lost",
+            vec![(CONTROL_FILE, &b"@specforge/software\n"[..])],
         ),
         (
-            "another file",
-            vec![("NOTES.md", &b"@specforge/software\n"[..])],
+            "a pair more",
+            vec![
+                ("a.md", &b"@specforge/formal\n"[..]),
+                (
+                    CONTROL_FILE,
+                    &b"@specforge/software @specforge/product\n"[..],
+                ),
+            ],
         ),
     ] {
-        let err = control_verdict("name form", &count_of(&files)).unwrap_err();
+        let err = control_verdict("name form", &count_of(&files), &real).unwrap_err();
         assert!(
-            err.starts_with("negative control failed: name form: the copy holds X3 = "),
+            err.starts_with("negative control failed: name form: the planted tree reads X3 = "),
             "{case}: {err}"
         );
     }
+}
+
+/// `read` over a literal tree of (path, bytes).
+fn reader<'a>(files: &'a [(&'a str, &'a [u8])]) -> impl Fn(&str) -> Option<Vec<u8>> + 'a {
+    move |path| {
+        files
+            .iter()
+            .find(|(p, _)| *p == path)
+            .map(|(_, bytes)| bytes.to_vec())
+    }
+}
+
+fn paths(files: &[(&str, &[u8])]) -> Vec<String> {
+    files.iter().map(|(path, _)| path.to_string()).collect()
+}
+
+#[test]
+fn a_real_hit_is_reported_first_and_the_control_still_passes_each_plant() {
+    let files: &[(&str, &[u8])] = &[
+        ("README.md", b"# the project\n"),
+        ("notes.md", b"one\nsee extensions/formal/\n"),
+    ];
+    let (log, result) = judge(&paths(files), reader(files));
+    assert_eq!(result, Err("X3 = 1: notes.md (formal)".into()));
+    assert_eq!(
+        log[0],
+        "X3 = 1 (1 files; name form 0 pairs, path form adds 1)"
+    );
+    assert_eq!(log[1], "notes.md:2 formal");
+    let passed: Vec<&str> = log
+        .iter()
+        .filter_map(|line| line.strip_prefix("negative control passed: "))
+        .collect();
+    assert_eq!(passed, ["name form", "path form", "both forms on one line"]);
+}
+
+#[test]
+fn a_clean_tree_passes_with_one_control_line_per_plant() {
+    let files: &[(&str, &[u8])] = &[("README.md", b"# the project")];
+    let (log, result) = judge(&paths(files), reader(files));
+    assert_eq!(result, Ok(()));
+    assert_eq!(
+        log[0],
+        "X3 = 0 (0 files; name form 0 pairs, path form adds 0)"
+    );
+    assert_eq!(
+        log.iter()
+            .filter(|line| line.starts_with("negative control passed: "))
+            .count(),
+        3
+    );
+}
+
+#[test]
+fn a_count_that_misses_a_form_fails_that_plant() {
+    // The control's verdict for each plant, against a count that drops every path-form hit.
+    let real = count_of(&[]);
+    for (form, plant) in plants() {
+        let bytes = format!("{plant}\n");
+        let mut planted = count_of(&[(CONTROL_FILE, bytes.as_bytes())]);
+        planted.hits.retain(|hit| hit.form == Form::Name);
+        let verdict = control_verdict(form, &planted, &real);
+        assert_eq!(verdict.is_ok(), form != "path form", "{form}: {verdict:?}");
+    }
+}
+
+#[test]
+fn a_tracked_control_file_is_a_clear_error() {
+    let files: &[(&str, &[u8])] = &[(CONTROL_FILE, b"nothing\n")];
+    let outcome = control(&paths(files), reader(files), &count_of(files));
+    assert_eq!(outcome.len(), 1);
+    let err = outcome[0].as_ref().unwrap_err();
+    assert!(err.contains(&format!("{CONTROL_FILE} is tracked")), "{err}");
 }
 
 /// The (extension, form) of each hit of `bytes` in `a.md`.
@@ -177,19 +260,26 @@ fn each_exclusion_removes_its_paths_and_no_near_path() {
         ("docs/research/a.md", "docs/research/**"),
         ("spec/research/a.spec", "spec/research/**"),
         ("fixtures/old-spec/a/b.spec", "fixtures/old-spec/**"),
-        ("CHANGELOG.md", "**/CHANGELOG*"),
-        ("a/b/CHANGELOG.txt", "**/CHANGELOG*"),
+        ("CHANGELOG.md", "**/CHANGELOG*/**"),
+        ("a/b/CHANGELOG.txt", "**/CHANGELOG*/**"),
+        ("a/CHANGELOG.d/x.md", "**/CHANGELOG*/**"),
         ("evaluation/gsd-ab/protocol.md", "evaluation/gsd-ab/**"),
-        ("gate/src/x3.rs", "gate/src/x3.rs"),
         ("gate/src/x3/tests.rs", "gate/src/x3/tests.rs"),
     ] {
         assert_eq!(excluded_by(path), Some(pattern), "{path}");
     }
+    // A near path of each entry, and the check's own source, which spells no old name and is not excluded.
     let near = [
         "docs/adrx/a.md",
-        "fixtures/old-spec.md",
-        "gate/src/x3/other.rs",
+        "docs/researchx/a.md",
         "spec/researchx/a.spec",
+        "fixtures/old-spec.md",
+        "xCHANGELOG.md",
+        "a/xCHANGELOG.md",
+        "evaluation/gsd-abx/a.md",
+        "gate/src/x3/tests.rsx",
+        "gate/src/x3/other.rs",
+        "gate/src/x3.rs",
     ];
     let files: Vec<(&str, &[u8])> = near
         .iter()
@@ -212,9 +302,8 @@ fn the_exclusion_list_is_pinned() {
             "docs/research/**",
             "spec/research/**",
             "fixtures/old-spec/**",
-            "**/CHANGELOG*",
+            "**/CHANGELOG*/**",
             "evaluation/gsd-ab/**",
-            "gate/src/x3.rs",
             "gate/src/x3/tests.rs",
         ]
     );
@@ -292,7 +381,7 @@ fn each_plant_is_one_pair_in_the_control_file() {
     let labels: Vec<&str> = plants.iter().map(|(label, _)| *label).collect();
     assert_eq!(labels, ["name form", "path form", "both forms on one line"]);
     for (label, line) in &plants {
-        let bytes = format!("# the project\n{line}\n");
+        let bytes = format!("{line}\n");
         let count = count_of(&[(CONTROL_FILE, bytes.as_bytes())]);
         assert_eq!(count.pairs(), vec![(CONTROL_FILE, RETIRED[0])], "{label}");
         let forms: BTreeSet<Form> = count.hits.iter().map(|hit| hit.form).collect();
@@ -312,8 +401,130 @@ fn each_plant_is_one_pair_in_the_control_file() {
             "{label}"
         );
         assert_eq!(
-            control_verdict(label, &count),
+            control_verdict(label, &count, &count_of(&[])),
             Ok(format!("negative control passed: {label}"))
         );
+    }
+}
+
+// The row's run function (`steps::x3`) over a real repository in a temp dir: what it reads in each mode, and that it
+// writes nothing but its log.
+
+/// `git <args>` in `root`, with no repository of a caller's environment (a hook's `GIT_DIR` or `GIT_INDEX_FILE`).
+fn git_in(root: &std::path::Path, args: &[&str]) {
+    let status = std::process::Command::new("git")
+        .args(args)
+        .current_dir(root)
+        .env_remove("GIT_DIR")
+        .env_remove("GIT_INDEX_FILE")
+        .env_remove("GIT_WORK_TREE")
+        .status()
+        .unwrap();
+    assert!(status.success(), "git {args:?}");
+}
+
+/// A repository in a temp dir holding `files`, each written and staged; its target dir is `<root>/target`, unmade.
+fn staged_tree(files: &[(&str, &[u8])]) -> (tempfile::TempDir, crate::repo::Repo) {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("repo");
+    std::fs::create_dir(&root).unwrap();
+    git_in(&root, &["init", "-q"]);
+    for (path, bytes) in files {
+        std::fs::write(root.join(path), bytes).unwrap();
+    }
+    git_in(&root, &["add", "-A"]);
+    let repo = crate::repo::Repo {
+        target_dir: root.join("target"),
+        members: vec![],
+        root,
+    };
+    (dir, repo)
+}
+
+/// `steps::x3` in `mode` over `repo`: its result and its log, the log kept outside the repository.
+fn run_row(
+    dir: &tempfile::TempDir,
+    repo: &crate::repo::Repo,
+    mode: crate::run::Mode,
+) -> (Result<(), String>, String) {
+    let (specforge, changes) = (
+        std::sync::OnceLock::new(),
+        crate::change_set::ChangeSet::default(),
+    );
+    let log = dir.path().join("x3.log");
+    let mut ctx = crate::run::Ctx::for_tests(repo, &changes, &specforge, &log);
+    ctx.mode = mode;
+    let result = crate::steps::x3(&ctx, &crate::checks::Selection::Everything);
+    (result, std::fs::read_to_string(&log).unwrap())
+}
+
+#[test]
+fn the_row_reports_a_real_hit_by_file_and_line_and_writes_nothing_but_its_log() {
+    use crate::run::Mode;
+    let readme: &[u8] = b"# the project\n";
+    let (dir, repo) = staged_tree(&[
+        ("README.md", readme),
+        ("notes.md", b"one\n@specforge/formal\n"),
+    ]);
+    for mode in [Mode::Hook, Mode::Quick] {
+        let (result, log) = run_row(&dir, &repo, mode);
+        assert_eq!(
+            result,
+            Err("X3 = 1: notes.md (formal)".into()),
+            "{mode:?}\n{log}"
+        );
+        assert!(log.lines().any(|line| line == "notes.md:2 formal"), "{log}");
+        for form in ["name form", "path form", "both forms on one line"] {
+            let line = format!("negative control passed: {form}");
+            assert!(log.lines().any(|l| l == line), "{mode:?}: {line}\n{log}");
+        }
+    }
+    assert!(
+        !repo.target_dir.exists(),
+        "the row made {}",
+        repo.target_dir.display()
+    );
+    assert_eq!(std::fs::read(repo.root.join("README.md")).unwrap(), readme);
+    assert!(!repo.root.join(CONTROL_FILE).exists());
+}
+
+#[test]
+fn at_hook_reach_the_row_reads_the_staged_bytes_and_elsewhere_the_checkout() {
+    use crate::run::Mode;
+    let (dir, repo) = staged_tree(&[("a.md", b"clean\n"), ("b.md", b"@specforge/product\n")]);
+    // The working tree now says the opposite of the index: a.md gains a hit, b.md loses its own.
+    std::fs::write(repo.root.join("a.md"), b"@specforge/vitest\n").unwrap();
+    std::fs::write(repo.root.join("b.md"), b"clean\n").unwrap();
+    let (hook, log) = run_row(&dir, &repo, Mode::Hook);
+    assert_eq!(hook, Err("X3 = 1: b.md (product)".into()), "{log}");
+    let (quick, log) = run_row(&dir, &repo, Mode::Quick);
+    assert_eq!(quick, Err("X3 = 1: a.md (vitest)".into()), "{log}");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_symlink_is_read_as_its_link_text_and_never_followed() {
+    use crate::run::Mode;
+    let (dir, repo) = staged_tree(&[("README.md", b"# the project\n")]);
+    let outside = dir.path().join("outside.md");
+    std::fs::write(&outside, b"@specforge/governance\n").unwrap();
+    let links = [
+        ("named", std::path::PathBuf::from("extensions/software")),
+        ("zero", std::path::PathBuf::from("/dev/zero")),
+        ("out", outside),
+    ];
+    for (link, target) in &links {
+        std::os::unix::fs::symlink(target, repo.root.join(link)).unwrap();
+    }
+    git_in(&repo.root, &["add", "-A"]);
+    for mode in [Mode::Hook, Mode::Quick] {
+        // A followed `zero` would never return; a followed `out` would count governance.
+        let (result, log) = run_row(&dir, &repo, mode);
+        assert_eq!(
+            result,
+            Err("X3 = 1: named (software)".into()),
+            "{mode:?}\n{log}"
+        );
+        assert!(log.lines().any(|line| line == "named:1 software"), "{log}");
     }
 }
