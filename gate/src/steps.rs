@@ -15,6 +15,7 @@ use crate::repo::{Repo, outside_workspace_patterns};
 use crate::root_layout;
 use crate::run::{CARGO_AUDIT, Ctx, Mode, TREE_SITTER};
 use crate::size_cap;
+use crate::x3;
 
 /// Ok when nothing failed; else every failure, one per line.
 pub(crate) fn finish(failures: Vec<String>) -> Result<(), String> {
@@ -164,6 +165,48 @@ pub fn root_layout(ctx: &Ctx, _: &Selection) -> Result<(), String> {
         root_layout::ROOT,
         &tracked_paths(ctx)?,
     ))
+}
+
+/// X3 (ADR 0394 D11): first the negative control ([`x3_control`]), then the count over the working tree's tracked
+/// files; the log gets [`x3::lines`], the error is [`x3::verdict`]'s.
+pub fn x3(ctx: &Ctx, _: &Selection) -> Result<(), String> {
+    let tracked = tracked_paths(ctx)?;
+    x3_control(ctx, &tracked)?;
+    let root = &ctx.repo.root;
+    let count = x3::count(&tracked, |path| std::fs::read(root.join(path)).ok());
+    for line in x3::lines(&count) {
+        ctx.log(&line);
+    }
+    x3::verdict(&count)
+}
+
+/// The count's negative control: a copy of the tracked tree in `<target>/gate/x3-control` whose [`x3::CONTROL_FILE`]
+/// gets each of [`x3::plants`] in turn, appended to its own bytes, must read X3 = 1 with an error naming the planted
+/// pair. Each plant logs `negative control passed: <form>`; a failure is the check's error. Nothing is written under
+/// the repository's root.
+fn x3_control(ctx: &Ctx, tracked: &[String]) -> Result<(), String> {
+    if !tracked.iter().any(|path| path == x3::CONTROL_FILE) {
+        return Err(format!(
+            "negative control: {} is not tracked, so no copy of the tree can hold a planted name",
+            x3::CONTROL_FILE
+        ));
+    }
+    let copy = ctx.repo.target_dir.join("gate/x3-control");
+    crate::checked_tree::copy_tracked(&ctx.repo.root, tracked, &copy)?;
+    let file = copy.join(x3::CONTROL_FILE);
+    let mut own = std::fs::read(&file).map_err(|e| format!("{}: {e}", file.display()))?;
+    if !own.ends_with(b"\n") {
+        own.push(b'\n');
+    }
+    for (form, plant) in x3::plants() {
+        let mut planted = own.clone();
+        planted.extend_from_slice(plant.as_bytes());
+        planted.push(b'\n');
+        std::fs::write(&file, planted).map_err(|e| format!("{}: {e}", file.display()))?;
+        let count = x3::count(tracked, |path| std::fs::read(copy.join(path)).ok());
+        ctx.log(&x3::control_verdict(form, &count)?);
+    }
+    Ok(())
 }
 
 /// `git ls-files -z`: every tracked path, repo-relative.

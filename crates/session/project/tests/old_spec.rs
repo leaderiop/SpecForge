@@ -24,6 +24,9 @@ const TEXT_READERS: &[&str] = &[
     // The gate's read-from-outside table and its test.
     "gate/src/checks.rs",
     "gate/src/checks/tests.rs",
+    // The X3 count's exclusion table and its test (ADR 0394 D11): a path pattern, never a read.
+    "gate/src/x3.rs",
+    "gate/src/x3/tests.rs",
 ];
 
 /// Every `.rs` file under `dir`, skipping `target` and hidden directories.

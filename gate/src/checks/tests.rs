@@ -24,10 +24,11 @@ fn every_check_has_a_unique_name_a_fix_and_known_after_names() {
     for check in CHECKS {
         assert!(seen.insert(check.name), "duplicate check {}", check.name);
         assert!(
-            check
-                .name
-                .chars()
-                .all(|c| c.is_ascii_lowercase() || c == '-'),
+            check.name.starts_with(|c: char| c.is_ascii_lowercase())
+                && check
+                    .name
+                    .chars()
+                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-'),
             "{} is not kebab-case",
             check.name
         );

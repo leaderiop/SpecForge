@@ -234,6 +234,16 @@ pub static CHECKS: &[Check] = &[
         run: steps::root_layout,
     },
     Check {
+        name: "x3",
+        proves: "no tracked text file outside `x3::EXCLUDED` names one of the seven retired extensions as `@specforge/<name>` or `extensions/<name>` (X3 = 0, ADR 0394 D11), and a copy of the tree holding one planted name fails the same count (its negative control, as ADR 0393 D8's for X2)",
+        reach: Reach::Hook,
+        trigger: Trigger::Always,
+        compiles: false,
+        after: &[],
+        fix: "<target>/gate/x3.log lists each file:line extension: name what replaced it (the builtin or pack ADR 0394 names) or drop the line; a control failure means the count is broken (gate/src/x3.rs); an exclusion is a reviewed EXCLUDED entry with its reason, never a fix",
+        run: steps::x3,
+    },
+    Check {
         name: "builtins",
         proves: "every committed blob was built from the sources it recorded",
         reach: Reach::Quick,
