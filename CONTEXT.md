@@ -514,7 +514,7 @@ Terms the code, the specs and the docs use with one meaning. Architecture decisi
 - **Committed blob**: a wasm component the repository commits, at `<crate>/wasm/<artifact>` with the `inputs.json` its
   build recorded: a builtin (`extensions/<dir>` or `extensions/<family>/<pack>`, embedded in the host), a test fixture
   (`fixtures/<name>`) or an example project's own extension (`examples/<name>/extension`). Keyed by its full name
-  (`CommittedBlob::key`: `specforge_product`, `code_core`, `sdk_greet`) for its snapshots and by its crate dir for its
+  (`CommittedBlob::key`: `specforge_checks`, `code_core`, `sdk_greet`) for its snapshots and by its crate dir for its
   build stage (ADR 0328 D4). Listed
   once, `specforge_component::committed::COMMITTED`; git tracks exactly that list. An SDK blob answers the host's
   protocol and its wire answers are pinned; a bridge blob (the runtime's own test component) is written without the

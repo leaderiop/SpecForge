@@ -66,7 +66,7 @@ impl CommittedBlob {
     }
 
     /// Its key, the directory its wire answers are pinned in under [`snapshots`]: its whole name
-    /// without `@`, with `/` turned into `_` (`specforge_software`, `code_core`, `sdk_greet`), so two
+    /// without `@`, with `/` turned into `_` (`specforge_checks`, `code_core`, `sdk_greet`), so two
     /// packs with one last segment (`@rust/source`, `@javascript/source`) keep apart (ADR 0328 D4).
     pub fn key(&self) -> String {
         key_of(self.name)
