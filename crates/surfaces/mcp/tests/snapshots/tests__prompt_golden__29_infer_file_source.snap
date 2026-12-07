@@ -32,14 +32,6 @@ expression: "shape(&reply, dir.path())"
       },
       {
         "inference_guide": "[guide]",
-        "kind": "retrospective"
-      },
-      {
-        "inference_guide": "[guide]",
-        "kind": "lesson"
-      },
-      {
-        "inference_guide": "[guide]",
         "kind": "methodology"
       },
       {
@@ -64,19 +56,11 @@ expression: "shape(&reply, dir.path())"
       },
       {
         "inference_guide": "[guide]",
-        "kind": "interview"
-      },
-      {
-        "inference_guide": "[guide]",
         "kind": "edge"
       },
       {
         "inference_guide": "[guide]",
         "kind": "spec_prohibition"
-      },
-      {
-        "inference_guide": "[guide]",
-        "kind": "discussion"
       },
       {
         "inference_guide": "[guide]",
@@ -112,10 +96,6 @@ expression: "shape(&reply, dir.path())"
       },
       {
         "inference_guide": "[guide]",
-        "kind": "package_audit"
-      },
-      {
-        "inference_guide": "[guide]",
         "kind": "plan"
       },
       {
@@ -144,87 +124,7 @@ expression: "shape(&reply, dir.path())"
       },
       {
         "inference_guide": "[guide]",
-        "kind": "disposition"
-      },
-      {
-        "inference_guide": "[guide]",
-        "kind": "review"
-      },
-      {
-        "inference_guide": "[guide]",
-        "kind": "review_concern"
-      },
-      {
-        "inference_guide": "[guide]",
-        "kind": "revision_conflict"
-      },
-      {
-        "inference_guide": "[guide]",
         "kind": "user_setup"
-      },
-      {
-        "inference_guide": "[guide]",
-        "kind": "plan_start"
-      },
-      {
-        "inference_guide": "[guide]",
-        "kind": "summary"
-      },
-      {
-        "inference_guide": "[guide]",
-        "kind": "deliverable"
-      },
-      {
-        "inference_guide": "[guide]",
-        "kind": "deviation"
-      },
-      {
-        "inference_guide": "[guide]",
-        "kind": "commit"
-      },
-      {
-        "inference_guide": "[guide]",
-        "kind": "pause"
-      },
-      {
-        "inference_guide": "[guide]",
-        "kind": "handoff"
-      },
-      {
-        "inference_guide": "[guide]",
-        "kind": "blocker"
-      },
-      {
-        "inference_guide": "[guide]",
-        "kind": "quick_batch"
-      },
-      {
-        "inference_guide": "[guide]",
-        "kind": "verification"
-      },
-      {
-        "inference_guide": "[guide]",
-        "kind": "verify_gap"
-      },
-      {
-        "inference_guide": "[guide]",
-        "kind": "override"
-      },
-      {
-        "inference_guide": "[guide]",
-        "kind": "human_item"
-      },
-      {
-        "inference_guide": "[guide]",
-        "kind": "uat_session"
-      },
-      {
-        "inference_guide": "[guide]",
-        "kind": "uat_test"
-      },
-      {
-        "inference_guide": "[guide]",
-        "kind": "uat_gap"
       },
       {
         "inference_guide": "[guide]",
@@ -244,15 +144,7 @@ expression: "shape(&reply, dir.path())"
       },
       {
         "inference_guide": "[guide]",
-        "kind": "milestone_audit"
-      },
-      {
-        "inference_guide": "[guide]",
         "kind": "broken_window"
-      },
-      {
-        "inference_guide": "[guide]",
-        "kind": "refactor_proposal"
       }
     ],
     "match_mode": "none",

@@ -9,7 +9,7 @@ use std::path::Path;
 use serde::Serialize;
 use specforge_common::shape::Shape;
 use specforge_protocol_types::{EntityKindDescriptor, ExtensionDeclaration};
-use specforge_registry::{FieldRegistryEntry, FieldType};
+use specforge_registry::{FieldRegistryEntry, FieldType, KindRegistryEntry, NotInferred};
 
 use crate::Refusal;
 use crate::view::ProjectView;
@@ -33,6 +33,9 @@ pub struct KindGuide<'a> {
     pub guide: String,
     /// The kind's entities, in id order.
     pub existing: Vec<&'a str>,
+    /// Why no agent infers the kind's entities from a codebase, or `None` when an agent does: the registry's
+    /// `KindRegistryEntry::not_inferred`, in words (ADR 0397 D9).
+    pub not_inferred: Option<&'static str>,
 }
 
 impl KindGuide<'_> {
@@ -64,6 +67,7 @@ impl KindGuide<'_> {
     pub fn document(&self) -> KindGuideDocument {
         KindGuideDocument {
             kind: self.keyword.to_string(),
+            not_inferred: self.not_inferred,
             extension: self.extension.to_string(),
             description: self.description.map(str::to_string),
             existing_entity_ids: self.existing.iter().map(|id| id.to_string()).collect(),
@@ -90,6 +94,9 @@ impl KindGuide<'_> {
 #[derive(Debug, Clone, PartialEq, Serialize, Shape)]
 pub struct KindGuideDocument {
     pub kind: String,
+    /// Why no agent infers the kind's entities from a codebase; absent when an agent does.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub not_inferred: Option<&'static str>,
     pub extension: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
@@ -185,6 +192,7 @@ impl<'a> InferenceGuide<'a> {
             kinds: self
                 .kinds
                 .iter()
+                .filter(|kind| kind.not_inferred.is_none())
                 .map(|kind| GuideKind {
                     kind: kind.keyword.to_string(),
                     extension: kind.extension.to_string(),
@@ -203,6 +211,17 @@ impl<'a> InferenceGuide<'a> {
                     inference_guide: kind.guide.clone(),
                 })
                 .collect(),
+            not_inferred: self
+                .kinds
+                .iter()
+                .filter_map(|kind| {
+                    kind.not_inferred.map(|why| NotInferredKind {
+                        kind: kind.keyword.to_string(),
+                        extension: kind.extension.to_string(),
+                        why,
+                    })
+                })
+                .collect(),
             project_conventions: self.conventions.unwrap_or("").to_string(),
             spec_directory: self.spec_directory.clone(),
         }
@@ -215,9 +234,21 @@ impl<'a> InferenceGuide<'a> {
 pub struct GuideDocument {
     pub installed_extensions: Vec<String>,
     pub existing_entities: BTreeMap<String, usize>,
+    /// The guides of the kinds an agent infers.
     pub kinds: Vec<GuideKind>,
+    /// The other kinds, each with why no agent infers it, in guide order; absent when there is none.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub not_inferred: Vec<NotInferredKind>,
     pub project_conventions: String,
     pub spec_directory: String,
+}
+
+/// A kind the overview leaves out: no agent infers its entities from a codebase.
+#[derive(Debug, Clone, PartialEq, Serialize, Shape)]
+pub struct NotInferredKind {
+    pub kind: String,
+    pub extension: String,
+    pub why: &'static str,
 }
 
 /// One kind in the overview.
@@ -354,6 +385,20 @@ fn kind_of<'a>(
             view.env().config().inference.kinds.get(keyword),
         ),
         existing: existing.get(keyword).cloned().unwrap_or_default(),
+        not_inferred: view
+            .registries()
+            .kinds()
+            .get(keyword)
+            .and_then(KindRegistryEntry::not_inferred)
+            .map(why_not_inferred),
+    }
+}
+
+/// Why no agent infers a kind's entities, as the guide says it.
+fn why_not_inferred(reason: NotInferred) -> &'static str {
+    match reason {
+        NotInferred::Declared => "records of the work, written by their extension's commands",
+        NotInferred::HumanOnly => "only a person writes them",
     }
 }
 

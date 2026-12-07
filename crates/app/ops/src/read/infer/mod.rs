@@ -31,7 +31,7 @@ pub use gaps::{
 };
 pub use guide::{
     GuideDocument, GuideField, GuideKind, InferenceGuide, KindGuide, KindGuideDocument,
-    KindGuideField, guide, kind_guide,
+    KindGuideField, NotInferredKind, guide, kind_guide,
 };
 pub use items::ITEM_KIND;
 pub(crate) use items::definition_kinds;

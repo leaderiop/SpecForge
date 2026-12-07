@@ -63,7 +63,7 @@ impl CorePrompt for Prompt {
 /// `specforge://prompts/infer`'s arguments.
 #[derive(Debug, Arguments)]
 pub struct Args {
-    /// Scope: omit for every kind's guide (or 'overview'), 'kind:{name}' for one kind's guide, 'file:{path}' for what a source file already has, 'plan' for the inference plan, 'workflow' for the step-by-step protocol
+    /// Scope: omit for the guides of the kinds an agent infers (or 'overview'), 'kind:{name}' for one kind's guide, 'file:{path}' for what a source file already has, 'plan' for the inference plan, 'workflow' for the step-by-step protocol
     scope: Option<String>,
     /// Directory under which the created entities' files go (scope "plan")
     target_spec_directory: Option<String>,
@@ -73,12 +73,12 @@ pub struct Args {
 }
 
 /// The scopes the prompt knows, as its refusal names them.
-const SCOPES: &str = "omit it (or give overview) for every kind's guide, or give kind:<name>, file:<path>, plan or workflow";
+const SCOPES: &str = "omit it (or give overview) for the guides of the kinds an agent infers, or give kind:<name>, file:<path>, plan or workflow";
 
 /// What the prompt is about: the `scope` argument read.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Scope {
-    /// No scope, or `overview`: every kind's guide.
+    /// No scope, or `overview`: the guides of the kinds an agent infers, and the names of the others.
     Overview,
     /// `kind:<name>`, the name as written (an undeclared kind is refused by `infer::kind_guide`).
     Kind(String),
@@ -216,7 +216,8 @@ fn get_overview(project: &ProjectView) -> Prompted<Payload> {
          Use the inference guides below to identify entities in the code, \
          create them with {}, and validate the project with {}. \
          Each kind has signals describing what to look for in code. \
-         Do not duplicate entities that already exist.",
+         Do not duplicate entities that already exist. \
+         The kinds under not_inferred are not inferred from a codebase: create none of their entities from code.",
         edit::Tool::NAME,
         validate::Tool::NAME
     );
@@ -232,10 +233,16 @@ fn get_kind_scoped(project: &ProjectView, kind_name: &str) -> Outcome {
         validation: validation(),
     });
 
-    let instruction = format!(
-        "You are inferring '{kind_name}' entities from this codebase. \
-         Use the guide below. Do not duplicate the existing entity IDs listed."
-    );
+    let instruction = match guide.not_inferred {
+        Some(why) => format!(
+            "Agents do not infer '{kind_name}' entities from a codebase: {why}. \
+             The guide below describes the kind so its entities can be read; create none of them from code."
+        ),
+        None => format!(
+            "You are inferring '{kind_name}' entities from this codebase. \
+             Use the guide below. Do not duplicate the existing entity IDs listed."
+        ),
+    };
 
     Ok(rendered(instruction, payload))
 }
@@ -261,6 +268,7 @@ fn get_file_scoped(project: &ProjectView, file_path: &str) -> Outcome {
     let kinds = guide
         .kinds
         .iter()
+        .filter(|kind| kind.not_inferred.is_none())
         .map(|kind| FileKind {
             kind: kind.keyword.to_string(),
             inference_guide: kind.guide.clone(),
@@ -324,7 +332,8 @@ fn get_plan(project: &ProjectView, target_spec_directory: Option<&str>, cursor: 
 fn get_workflow(project: &ProjectView) -> Prompted<Payload> {
     let tool_names = WORKFLOW_TOOLS;
 
-    let installed_kinds: Vec<String> = infer::guide(project)
+    let guide = infer::guide(project);
+    let installed_kinds: Vec<String> = guide
         .kinds
         .iter()
         .map(|kind| kind.keyword.to_string())
@@ -339,13 +348,13 @@ fn get_workflow(project: &ProjectView) -> Prompted<Payload> {
         search,
         _schema,
     ] = tool_names;
-    // Step 2 names the kinds an agent infers from the codebase (ADR 0397 D8): a record of the work (`never_inferred`)
-    // and a person's kind (ADR 0289) are left out.
-    let registered = project.registries().kinds();
-    let inferred_kinds: Vec<String> = installed_kinds
+    // Step 2 names the kinds an agent infers from the codebase, as the guide marks them (ADR 0397 D8, D9): a record
+    // of the work (`never_inferred`) and a person's kind (ADR 0289) are left out.
+    let inferred_kinds: Vec<String> = guide
+        .kinds
         .iter()
-        .filter(|kind| registered.get(kind).is_none_or(|entry| entry.is_inferred()))
-        .map(|kind| format!("`{kind}`"))
+        .filter(|kind| kind.not_inferred.is_none())
+        .map(|kind| format!("`{}`", kind.keyword))
         .collect();
     let identify = if inferred_kinds.is_empty() {
         "Identify entities: no installed kind is one an agent infers from the codebase; add an extension that \

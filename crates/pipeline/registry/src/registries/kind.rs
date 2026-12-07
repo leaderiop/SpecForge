@@ -26,17 +26,38 @@ pub struct KindRegistryEntry {
     pub declared: EntityKindDescriptor,
 }
 
+/// Why no agent infers a kind's entities from a codebase ([`KindRegistryEntry::not_inferred`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NotInferred {
+    /// The kind declares `never_inferred`: its entities are records of the work, written by its extension's
+    /// commands (ADR 0397 D8).
+    Declared,
+    /// Only a person writes its entities (`writer: human`, ADR 0289): an agent's create is refused.
+    HumanOnly,
+}
+
 impl KindRegistryEntry {
     /// Whether only a person writes its entities (`writer: human`, ADR 0289).
     pub fn is_human_only(&self) -> bool {
         self.declared.writer.as_deref() == Some(FieldWriter::Human.as_str())
     }
 
-    /// Whether an agent identifies its entities by inference from a codebase: the kind does not declare
-    /// `never_inferred` (a record of the work, ADR 0397 D8) and is not human-only (an agent's create is refused,
-    /// ADR 0289).
+    /// Why no agent infers its entities from a codebase, or `None` when an agent does: the one predicate every
+    /// infer surface reads (ADR 0397 D9). The declaration is asked first, so a human-only kind that also declares
+    /// `never_inferred` is [`NotInferred::Declared`].
+    pub fn not_inferred(&self) -> Option<NotInferred> {
+        if self.declared.never_inferred {
+            Some(NotInferred::Declared)
+        } else if self.is_human_only() {
+            Some(NotInferred::HumanOnly)
+        } else {
+            None
+        }
+    }
+
+    /// Whether an agent identifies its entities by inference from a codebase: [`Self::not_inferred`] is `None`.
     pub fn is_inferred(&self) -> bool {
-        !self.declared.never_inferred && !self.is_human_only()
+        self.not_inferred().is_none()
     }
 
     /// Whether a collector writes its entities, its facts (`writer: collector`, ADR 0327): never a spec file.

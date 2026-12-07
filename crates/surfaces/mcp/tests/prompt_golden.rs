@@ -379,6 +379,11 @@ fn prompt_golden_infer() {
             json!({"scope": "kind:requirement"}),
         ),
         (
+            "25_infer_kind_commit",
+            "infer",
+            json!({"scope": "kind:commit"}),
+        ),
+        (
             "26_infer_kind_capitalized",
             "infer",
             json!({"scope": "kind:Requirement"}),

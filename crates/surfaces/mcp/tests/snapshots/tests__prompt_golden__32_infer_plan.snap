@@ -17,16 +17,6 @@ expression: "shape(&reply, dir.path())"
       {
         "existing_count": 0,
         "extension": "@gsd/core",
-        "kind": "retrospective"
-      },
-      {
-        "existing_count": 0,
-        "extension": "@gsd/core",
-        "kind": "lesson"
-      },
-      {
-        "existing_count": 0,
-        "extension": "@gsd/core",
         "kind": "methodology"
       },
       {
@@ -47,22 +37,12 @@ expression: "shape(&reply, dir.path())"
       {
         "existing_count": 0,
         "extension": "@gsd/core",
-        "kind": "interview"
-      },
-      {
-        "existing_count": 0,
-        "extension": "@gsd/core",
         "kind": "edge"
       },
       {
         "existing_count": 0,
         "extension": "@gsd/core",
         "kind": "spec_prohibition"
-      },
-      {
-        "existing_count": 0,
-        "extension": "@gsd/core",
-        "kind": "discussion"
       },
       {
         "existing_count": 0,
@@ -127,11 +107,6 @@ expression: "shape(&reply, dir.path())"
       {
         "existing_count": 0,
         "extension": "@gsd/core",
-        "kind": "package_audit"
-      },
-      {
-        "existing_count": 0,
-        "extension": "@gsd/core",
         "kind": "task"
       },
       {
@@ -162,107 +137,7 @@ expression: "shape(&reply, dir.path())"
       {
         "existing_count": 0,
         "extension": "@gsd/core",
-        "kind": "review"
-      },
-      {
-        "existing_count": 0,
-        "extension": "@gsd/core",
-        "kind": "review_concern"
-      },
-      {
-        "existing_count": 0,
-        "extension": "@gsd/core",
-        "kind": "disposition"
-      },
-      {
-        "existing_count": 0,
-        "extension": "@gsd/core",
-        "kind": "revision_conflict"
-      },
-      {
-        "existing_count": 0,
-        "extension": "@gsd/core",
         "kind": "user_setup"
-      },
-      {
-        "existing_count": 0,
-        "extension": "@gsd/core",
-        "kind": "plan_start"
-      },
-      {
-        "existing_count": 0,
-        "extension": "@gsd/core",
-        "kind": "summary"
-      },
-      {
-        "existing_count": 0,
-        "extension": "@gsd/core",
-        "kind": "deliverable"
-      },
-      {
-        "existing_count": 0,
-        "extension": "@gsd/core",
-        "kind": "deviation"
-      },
-      {
-        "existing_count": 0,
-        "extension": "@gsd/core",
-        "kind": "commit"
-      },
-      {
-        "existing_count": 0,
-        "extension": "@gsd/core",
-        "kind": "blocker"
-      },
-      {
-        "existing_count": 0,
-        "extension": "@gsd/core",
-        "kind": "handoff"
-      },
-      {
-        "existing_count": 0,
-        "extension": "@gsd/core",
-        "kind": "pause"
-      },
-      {
-        "existing_count": 0,
-        "extension": "@gsd/core",
-        "kind": "quick_batch"
-      },
-      {
-        "existing_count": 0,
-        "extension": "@gsd/core",
-        "kind": "verification"
-      },
-      {
-        "existing_count": 0,
-        "extension": "@gsd/core",
-        "kind": "verify_gap"
-      },
-      {
-        "existing_count": 0,
-        "extension": "@gsd/core",
-        "kind": "override"
-      },
-      {
-        "existing_count": 0,
-        "extension": "@gsd/core",
-        "kind": "uat_session"
-      },
-      {
-        "existing_count": 0,
-        "extension": "@gsd/core",
-        "kind": "uat_test"
-      },
-      {
-        "existing_count": 0,
-        "extension": "@gsd/core",
-        "kind": "human_item"
-      },
-      {
-        "existing_count": 0,
-        "extension": "@gsd/core",
-        "kind": "uat_gap"
       },
       {
         "existing_count": 0,
@@ -283,16 +158,6 @@ expression: "shape(&reply, dir.path())"
         "existing_count": 0,
         "extension": "@gsd/core",
         "kind": "manual_check"
-      },
-      {
-        "existing_count": 0,
-        "extension": "@gsd/core",
-        "kind": "milestone_audit"
-      },
-      {
-        "existing_count": 0,
-        "extension": "@gsd/core",
-        "kind": "refactor_proposal"
       },
       {
         "existing_count": 0,

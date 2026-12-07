@@ -158,7 +158,7 @@ fn an_unknown_scope_is_refused_on_scope() {
     }
 }
 
-/// No scope, an empty scope and `overview` each answer every kind's guide.
+/// No scope, an empty scope and `overview` each answer the guides of the kinds an agent infers.
 #[specforge_test(requirement = "FEATURE-053")]
 fn the_overview_is_no_scope_or_its_own_name() {
     let mut state = make_state_with_kind("behavior", Some("guide text"));
@@ -403,6 +403,66 @@ fn the_workflow_names_the_kinds_an_agent_infers() {
             );
         }
     }
+}
+
+/// The `kind` of each object in `list`.
+fn kind_names(list: &Value) -> Vec<&str> {
+    list.as_array()
+        .unwrap_or_else(|| panic!("{list}"))
+        .iter()
+        .map(|kind| kind["kind"].as_str().unwrap())
+        .collect()
+}
+
+#[specforge_test(requirement = "FEATURE-053")]
+fn the_overview_names_the_kinds_no_agent_infers_apart() {
+    let mut state = TestProject::new().serve(&[widget_ledger_and_journal()]);
+    let resp = infer(&mut state, json!({}));
+    let payload = prompt_payload(&resp);
+    assert_eq!(kind_names(&payload["kinds"]), ["widget"], "{payload}");
+    assert_eq!(
+        kind_names(&payload["not_inferred"]),
+        ["ledger", "journal"],
+        "{payload}"
+    );
+    let instruction = resp["result"]["messages"][0]["content"]["text"]
+        .as_str()
+        .unwrap();
+    assert!(instruction.contains("not_inferred"), "{instruction}");
+}
+
+#[specforge_test(requirement = "FEATURE-053")]
+fn the_kind_scope_of_a_record_asks_for_no_inference() {
+    let mut state = TestProject::new().serve(&[widget_ledger_and_journal()]);
+    let resp = infer(&mut state, json!({"scope": "kind:journal"}));
+    let payload = prompt_payload(&resp);
+    assert_eq!(payload["kind"], "journal", "{payload}");
+    assert_eq!(
+        payload["not_inferred"],
+        "records of the work, written by their extension's commands"
+    );
+    let instruction = resp["result"]["messages"][0]["content"]["text"]
+        .as_str()
+        .unwrap();
+    assert!(
+        instruction.starts_with("Agents do not infer 'journal' entities"),
+        "{instruction}"
+    );
+    assert!(!instruction.contains("You are inferring"), "{instruction}");
+
+    let widget = prompt_payload(&infer(&mut state, json!({"scope": "kind:widget"})));
+    assert!(widget.get("not_inferred").is_none(), "{widget}");
+}
+
+#[specforge_test(requirement = "FEATURE-053")]
+fn the_file_scope_and_the_plan_leave_out_the_kinds_no_agent_infers() {
+    let mut state = TestProject::new()
+        .file("src/w.rs", "pub fn w() {}\n")
+        .serve(&[widget_ledger_and_journal()]);
+    let file = prompt_payload(&infer(&mut state, json!({"scope": "file:src/w.rs"})));
+    assert_eq!(kind_names(&file["kinds"]), ["widget"], "{file}");
+    let plan = plan_payload(&mut state, json!({"scope": "plan"}));
+    assert_eq!(kind_names(&plan["kind_priorities"]), ["widget"], "{plan}");
 }
 
 #[specforge_test(requirement = "FEATURE-053")]

@@ -12,10 +12,6 @@ phase (@gsd/core): A phase of a milestone, named 03, 03.1 (inserted) or 999.1 (b
   fields: backlog, branch, completed, critical_path, critical_weight, depends_on, frontend, goal*, inserted, milestone*, mode, plans_complete, requirements, slug*, status, success_criteria*
 workstream (@gsd/core): A workstream: a scope with its own milestones and phases (GSD workstreams)
   fields: purpose*, status
-retrospective (@gsd/core): A milestone's retrospective (GSD RETROSPECTIVE.md)
-  fields: built, cost, inefficient, milestone*, patterns, phases, plans, sessions, worked
-lesson (@gsd/core): A lesson learned (GSD RETROSPECTIVE.md, LEARNINGS.md)
-  fields: graduated, kind, retrospective, status, text*, top
 methodology (@gsd/core): A recorded methodology (GSD METHODOLOGY.md)
   fields: apply_when, diagnoses, name*, recommends
 context (@gsd/core): A phase's or a quick plan's context: its boundary, canonical references and discretion (GSD NN-CONTEXT.md, <quick_id>-CONTEXT.md)
@@ -28,14 +24,10 @@ phase_spec (@gsd/core): A phase's spec: what it delivers, falsifiably (GSD NN-SP
   fields: acceptance, background, constraints, context_pack, created, goal*, in_scope, out_of_scope, phase*, scores
 locked_req (@gsd/core): A locked requirement of a phase spec (GSD NN-SPEC.md)
   fields: acceptance*, current*, shapes, spec*, target*, text_en, title*, traces
-interview (@gsd/core): One round of a phase spec's interview (GSD NN-SPEC.md Interview Log)
-  fields: answer, locked, perspective*, question*, round*, spec*
 edge (@gsd/core): One edge-coverage row of a phase spec (GSD NN-SPEC.md ## Edge Coverage)
   fields: category*, reason, requirement*, resolution, spec*, status*, verification
 spec_prohibition (@gsd/core): One must-NOT row of a phase spec (GSD NN-SPEC.md ## Prohibitions)
   fields: check_clean_fixture, check_kind, check_rule, check_target, check_violation_fixture, reason, requirement*, spec*, statement*, status*, verification
-discussion (@gsd/core): A phase's discussion log: the options weighed and the choices made (GSD NN-DISCUSSION-LOG.md)
-  fields: checkpoint, entries, phase*
 research (@gsd/core): Research for a phase, a quick plan or the project (GSD NN-RESEARCH.md, <quick_id>-RESEARCH.md, research/*.md)
   fields: confidence*, context_pack, domain, phase, plan, researched, responsibility_map, summary*, user_constraints
 finding (@gsd/core): A finding of a research (GSD ## Summary, project research files)
@@ -52,8 +44,6 @@ open_question (@gsd/core): An open question of a research (GSD ## Open Questions
   fields: known, question*, recommendation, research*, resolved_by, unclear*
 source (@gsd/core): A source a research cites (GSD ## Sources)
   fields: checked, research*, tier*, url*
-package_audit (@gsd/core): A package a research audited for legitimacy (GSD package-legitimacy table)
-  fields: legitimacy, package*, registry*, research*
 plan (@gsd/core): A plan: the work of one phase in tasks, with its must-haves (GSD NN-MM-PLAN.md)
   fields: agent_hint, autonomous, context_pack, context_refs, coupling_justified, depends_on, estimate, estimate_error, estimate_slices, executor_runtime, files_deleted, files_modified*, files_touched, gap_closure, objective*, output, phase, purpose, quick, requirements, slug, status, strict_wave, success_criteria, summarized, type*, verification, wave, wave0
 task (@gsd/core): A task of a plan (GSD <task>)
@@ -68,48 +58,8 @@ key_link (@gsd/core): A wiring between two files the plan creates (GSD must_have
   fields: from*, pattern, plan*, state, to*, via*
 prohibition (@gsd/core): Something the plan must not do (GSD must_haves.prohibitions)
   fields: plan*, statement*, test, verification*
-disposition (@gsd/core): A review finding and what the plan did about it (GSD Review Dispositions Ledger)
-  fields: concern, feedback*, outcome*, plan*, reason, round*
-review (@gsd/core): A cross-AI review round of a phase's plans (GSD NN-REVIEWS.md)
-  fields: consensus, coverage, divergent, lanes, open, phase*, plans*, refused, reviewed_at, reviewers, strengths, unchecked
-review_concern (@gsd/core): A concern a review round raised about a plan (GSD NN-REVIEWS.md concerns)
-  fields: actionable, drift, evidence, plan, review*, reviewers, severity*, status, text*
-revision_conflict (@gsd/core): A conflict a plan revision reported (GSD REVISION_CONFLICT lines)
-  fields: alternatives, conflicts_with*, dimension*, phase*, plan*, property*, raised, resolved, status
 user_setup (@gsd/core): A setup step only a human can do: an account, an environment variable, a dashboard setting (GSD user_setup)
   fields: dashboard, done, env_vars, local_dev, plan*, service*, why*
-plan_start (@gsd/core): When a plan was opened: `start_plan` records it once
-  fields: at, head, plan*
-summary (@gsd/core): What a plan did when it ended (GSD NN-MM-SUMMARY.md)
-  fields: actuals, affects, completed, duration, files_created, files_modified, halted_because, key_decisions, next_readiness, one_liner*, patterns_established, plan*, provides, requirements_completed*, requires, started, status*, subsystem*, tags, tech_added, tech_patterns, threat_flags
-deliverable (@gsd/core): A thing a plan delivers and how it is checked (GSD SUMMARY coverage)
-  fields: checks, description*, human_judgment*, rationale, requirement, summary*
-deviation (@gsd/core): A deviation from the plan, or an issue met while executing it (GSD SUMMARY)
-  fields: files, kind*, rule, summary*, text*
-commit (@gsd/core): A git commit that names a task or a plan, recorded from the repository's history
-  fields: at, created, deletions, descends_from, files, hash, insertions, items_changed, linked_by, plan, subject, task, type, waiver
-pause (@gsd/core): Work paused for a handoff (GSD /gsd-pause-work)
-  fields: at, by, handoff, phase, plan, reason*
-handoff (@gsd/core): What the next session needs to continue (GSD .continue-here.md)
-  fields: blockers, completed_work, context, current_state*, decisions_made, next_action*, phase, remaining_work, state*, task
-blocker (@gsd/core): A blocker or concern that stops or slows the work (GSD STATE.md Blockers/Concerns)
-  fields: gate, phase, plan, raised, resolved, text*
-quick_batch (@gsd/core): A batch of quick tasks run together (GSD BATCH.json)
-  fields: base, created, eligible, items*, status
-verification (@gsd/core): What a phase's verifier found (GSD NN-VERIFICATION.md)
-  fields: anti_patterns, covered_digest, covered_files, deferred, phase*, re_verification, scan_partial, score, status, verified
-verify_gap (@gsd/core): A failed or partial truth a gap-closure plan can name (GSD verification gaps)
-  fields: artifacts, closed_by, missing, reason*, status, truth*, verification*
-override (@gsd/core): A human accepts a truth the verifier could not verify (GSD verification override)
-  fields: accepts, at, by, reason*, truth*, verification*
-human_item (@gsd/core): A check only a human can make (GSD human_verification)
-  fields: expected*, test*, uat, verification*, why_human*
-uat_session (@gsd/core): A user acceptance session of a phase (GSD NN-UAT.md)
-  fields: follow_ups, phase*, source*, started, status, totals
-uat_test (@gsd/core): One thing a person checks (GSD UAT test)
-  fields: blocked_by, expected*, reason, reported, result, session*, severity, source
-uat_gap (@gsd/core): What a UAT test found wrong (GSD UAT gap)
-  fields: artifacts, missing, reason, resolved_at, resolved_by, root_cause, severity, status, test*, truth*
 validation (@gsd/core): How a phase's tasks are sampled by tests (GSD NN-VALIDATION.md)
   fields: approval, config_file, context_pack, framework, full_cmd, max_latency_s, nyquist_compliant, phase*, quick_cmd, status, wave_0_complete
 validation_row (@gsd/core): How one task is verified (GSD Per-Task Verification Map)
@@ -118,11 +68,8 @@ wave0_item (@gsd/core): A file wave 0 must create before the tasks can be sample
   fields: done, for, kind*, path*, validation*
 manual_check (@gsd/core): A behaviour with no automated check (GSD Manual-Only Verifications)
   fields: behavior*, instructions*, requirement, validation*, why_manual*
-milestone_audit (@gsd/core): What an audit of a milestone found (GSD vX.Y-MILESTONE-AUDIT.md)
-  fields: debt_accepted, gaps, integration, milestone*, nyquist, status, tech_debt
 broken_window (@gsd/core): A defect left in the code, open until it is fixed or waived (GSD WINDOWS.md)
   fields: description*, file, fixed_at, kind*, line, milestone, phase*, recorded_at, refactor, status, waiver
-refactor_proposal (@gsd/core): A function whose complexity crossed the refactor threshold (GSD NN-REFACTOR.md)
-  fields: baseline, candidates, delta, disposition, phase*, reasons, score, status, target_file*, target_function*
+Not inferred from a codebase (records of the work, written by their extension's commands): retrospective, lesson, interview, discussion, package_audit, disposition, review, review_concern, revision_conflict, plan_start, summary, deliverable, deviation, commit, pause, handoff, blocker, quick_batch, verification, verify_gap, override, human_item, uat_session, uat_test, uat_gap, milestone_audit, refactor_proposal
 
 Spec directory: spec/

@@ -1098,10 +1098,9 @@ fn builtin_examples_are_well_typed() {
         &tmp,
         &["infer-guide", "--path", s(root), "--format", "json"],
     );
-    let kinds: Vec<&str> = overview["kinds"]
-        .as_array()
-        .unwrap()
+    let kinds: Vec<&str> = ["kinds", "not_inferred"]
         .iter()
+        .flat_map(|key| overview[*key].as_array().unwrap())
         .map(|kind| kind["kind"].as_str().unwrap())
         .collect();
     assert!(

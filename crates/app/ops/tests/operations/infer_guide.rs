@@ -458,3 +458,61 @@ fn an_unknown_kind_guide_is_about_its_kind() {
     let refusal = kind_guide(&project.view(), "behaviour").unwrap_err();
     assert_eq!(refusal.subject, Some(KindGuideField::Kind));
 }
+
+/// `@t/work` declaring `widget`, a kind an agent infers, `ledger`, which only a person writes (ADR 0289), and
+/// `journal`, a record of the work no agent infers (ADR 0397 D8); one journal entity is written.
+fn widget_ledger_and_journal() -> Assembled {
+    let mut c = ContributionsBuilder::new(ExtensionMeta::new("@t/work", "1.0.0"));
+    c.kind("widget", |k| {
+        k.description("A widget");
+    });
+    c.kind("ledger", |k| {
+        k.description("A ledger").human();
+    });
+    c.kind("journal", |k| {
+        k.description("A journal").never_inferred();
+    });
+    project_of("journal j \"J\" {\n}\n", vec![c.declaration()])
+}
+
+#[specforge_test(requirement = "FEATURE-053")]
+fn the_guide_lists_only_the_kinds_an_agent_infers() {
+    let project = widget_ledger_and_journal();
+    let document = serde_json::to_value(guide(&project.view()).document()).unwrap();
+
+    let kinds: Vec<&str> = document["kinds"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|kind| kind["kind"].as_str().unwrap())
+        .collect();
+    assert_eq!(kinds, ["widget"], "{document}");
+    assert_eq!(
+        document["not_inferred"],
+        json!([
+            {"kind": "ledger", "extension": "@t/work", "why": "only a person writes them"},
+            {"kind": "journal", "extension": "@t/work",
+             "why": "records of the work, written by their extension's commands"},
+        ])
+    );
+}
+
+#[specforge_test(requirement = "FEATURE-053")]
+fn the_kind_guide_of_a_record_says_agents_do_not_infer_it() {
+    let project = widget_ledger_and_journal();
+    let view = project.view();
+
+    let journal = serde_json::to_value(kind_guide(&view, "journal").unwrap().document()).unwrap();
+    assert_eq!(
+        journal["not_inferred"],
+        "records of the work, written by their extension's commands"
+    );
+    assert_eq!(journal["existing_entity_ids"], json!(["j"]));
+    let widget = serde_json::to_value(kind_guide(&view, "widget").unwrap().document()).unwrap();
+    assert!(widget.get("not_inferred").is_none(), "{widget}");
+}
+
+#[specforge_test(requirement = "FEATURE-053")]
+fn the_plan_leaves_out_the_kinds_no_agent_infers() {
+    assert_eq!(plan_kinds(&widget_ledger_and_journal()), ["widget"]);
+}
