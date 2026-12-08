@@ -9314,6 +9314,9 @@ expression: listing
           },
           "type": "array"
         },
+        "dry_run": {
+          "type": "boolean"
+        },
         "report": {
           "type": "string"
         },
@@ -9466,6 +9469,7 @@ expression: listing
       },
       "required": [
         "status",
+        "dry_run",
         "runners",
         "diagnostics"
       ],

@@ -205,6 +205,39 @@ fn a_facts_only_runner_says_the_same_in_json_and_text() {
     assert!(!fx.root().join("specforge-report.json").exists());
 }
 
+/// A dry run stores no fact: the text says the facts were collected and none stored, the JSON says it was a dry run,
+/// and no anchor reads a stored fact.
+#[cfg(unix)]
+#[specforge_test(requirement = "FEATURE-128")]
+fn a_dry_run_says_its_facts_were_not_stored() {
+    let fx = Fixture::rust();
+    fx.cmd(&["collect", "--yes", "--dry-run"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains(
+            "rust-test: 2 fact(s) collected, none stored (dry run), no test results (1 report file(s) read)\n",
+        ))
+        .stdout(predicate::str::contains("fact(s) stored").not());
+    let out = fx
+        .cmd(&["collect", "--yes", "--dry-run", "--format", "json"])
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+    let document: serde_json::Value = serde_json::from_slice(&out).unwrap();
+    assert_eq!(document["dry_run"], true, "{document}");
+    let runner = document["runners"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["name"] == "rust-test")
+        .unwrap_or_else(|| panic!("no rust-test runner: {document}"));
+    assert_eq!(runner["facts"].as_u64(), Some(2), "{runner}");
+    let anchors = Cli::on(&fx.project).run(&["anchors", "login"]);
+    assert!(!anchors.stdout.contains("rust:demo"), "{}", anchors.stdout);
+}
+
 #[test]
 fn collect_takes_an_effects_mode() {
     let fixture = Fixture::rust();

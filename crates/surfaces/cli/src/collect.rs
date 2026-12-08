@@ -154,7 +154,7 @@ fn collect_at(options: &Args, terminal: &Terminal, ports: &specforge_effects::Po
         options.dry_run,
         caller,
     ) {
-        Ok(applied) => outcome.with_applied(applied),
+        Ok(applied) => outcome.with_applied(applied, options.dry_run),
         Err(e) => return Refusal::of(format).report(terminal, &e),
     };
     for why in &outcome.unsaved_approvals {
@@ -173,6 +173,13 @@ fn collect_at(options: &Args, terminal: &Terminal, ports: &specforge_effects::Po
             }
             match &r.tests {
                 // It merged no test results: say what it stored, never zero test counts.
+                None if outcome.dry_run => outln!(
+                    terminal,
+                    "{}: {} fact(s) collected, none stored (dry run), no test results ({} report file(s) read)",
+                    r.name,
+                    r.facts,
+                    r.files
+                ),
                 None => outln!(
                     terminal,
                     "{}: {} fact(s) stored, no test results ({} report file(s) read)",
@@ -195,8 +202,12 @@ fn collect_at(options: &Args, terminal: &Terminal, ports: &specforge_effects::Po
                         t.skipped,
                         r.files
                     );
-                    if r.facts > 0 {
-                        outln!(terminal, "  facts: {} stored", r.facts);
+                    match r.facts {
+                        0 => {}
+                        n if outcome.dry_run => {
+                            outln!(terminal, "  facts: {n} collected, none stored (dry run)")
+                        }
+                        n => outln!(terminal, "  facts: {n} stored"),
                     }
                 }
             }

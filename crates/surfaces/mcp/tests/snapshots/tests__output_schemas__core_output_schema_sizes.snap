@@ -29,7 +29,7 @@ specforge.settings 3694
 specforge.settings_set 2850
 specforge.verdict_inputs 1354
 specforge.doctor 8320
-specforge.collect 4077
+specforge.collect 4116
 specforge.render 262
 specforge.infer_progress 864
 specforge.infer_gaps 918
@@ -38,4 +38,4 @@ specforge.find_implementation 581
 specforge.find_spec_for_source 735
 specforge.prompt 283
 specforge.diff 1905
-total 79858
+total 79897

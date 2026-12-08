@@ -103,7 +103,8 @@ pub struct RunnerResult {
     /// only, a skipped collector), so no output reports zero tests for it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tests: Option<MergeStats>,
-    /// The facts stored for it (ADR 0327): none when it answered none, or they were refused (E116).
+    /// The facts it answered and the host admitted (ADR 0327): stored, unless the collect was a dry run
+    /// ([`CollectDocument::dry_run`]); none when it answered none, or they were refused (E116).
     pub facts: usize,
     /// What a writing collector's plan did to the project (ADR 0289), as `specforge.edit` reports an edit.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -155,11 +156,14 @@ pub struct Outcome {
     pub plans: Vec<CollectedPlan>,
     /// The facts collectors answered and the host admitted, for the caller to store with the plans (ADR 0327).
     pub facts: CollectedFacts,
+    /// Whether the caller only planned: it stored no fact and wrote no plan ([`Outcome::with_applied`]).
+    pub dry_run: bool,
 }
 
 impl Outcome {
-    /// The plans the caller applied, each under its runner's name, recorded on the runner's result.
-    pub fn with_applied(mut self, applied: Vec<(String, EditDocument)>) -> Self {
+    /// The plans the caller applied, each under its runner's name, recorded on the runner's result; on a `dry_run`
+    /// the caller stored no fact and wrote no plan, and the outcome says so.
+    pub fn with_applied(mut self, applied: Vec<(String, EditDocument)>, dry_run: bool) -> Self {
         for (runner, document) in applied {
             if let Some(result) = self.runners.iter_mut().find(|r| r.name == runner) {
                 result.plan = Some(document);
@@ -167,6 +171,7 @@ impl Outcome {
         }
         self.plans.clear();
         self.facts = CollectedFacts::default();
+        self.dry_run = dry_run;
         self
     }
 
@@ -175,6 +180,7 @@ impl Outcome {
     pub fn document(&self) -> CollectDocument {
         CollectDocument {
             status: CollectStatus::Collected,
+            dry_run: self.dry_run,
             runners: self.runners.clone(),
             diagnostics: DiagnosticList::from(self.diagnostics.clone()),
             report: self
@@ -189,6 +195,8 @@ impl Outcome {
 #[derive(Debug, Clone, Serialize, Shape)]
 pub struct CollectDocument {
     pub status: CollectStatus,
+    /// A dry run: each runner's `facts` were collected and none stored, and no plan was written.
+    pub dry_run: bool,
     pub runners: Vec<RunnerResult>,
     pub diagnostics: DiagnosticList,
     /// The merged test report the collect wrote, named from the project root; absent when it wrote none.
@@ -450,6 +458,7 @@ pub fn collect(
         unsaved_approvals,
         plans,
         facts,
+        dry_run: false,
     })
 }
 

@@ -113,6 +113,9 @@ impl CoreTool for Tool {
             project.caller(),
         )
         .map_err(|error| Box::new(McpError::from(error)))?;
-        Ok(outcome.with_applied(applied).document().into())
+        Ok(outcome
+            .with_applied(applied, args.dry_run)
+            .document()
+            .into())
     }
 }
