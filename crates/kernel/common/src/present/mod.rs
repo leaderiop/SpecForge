@@ -13,6 +13,7 @@ pub use summary::{Counts, diagnostic_summary};
 use crate::{Diagnostic, DiagnosticData, Severity, SourceSpan};
 use serde::Serialize;
 use specforge_diagnostics::Codebook;
+use std::borrow::Cow;
 
 /// A diagnostic as one heading line, `severity[CODE]: message`, with its
 /// suggestion on a `  = help:` line. This is the form for a diagnostic with
@@ -31,17 +32,33 @@ fn plain(diagnostic: &Diagnostic, at: Option<&SourceSpan>) -> String {
         Severity::Warning => "warning",
         Severity::Info => "info",
     };
-    let mut text = format!("{severity}[{}]: {}", diagnostic.code, diagnostic.message);
+    let (message, help) = printable_text(diagnostic);
+    let mut text = format!("{severity}[{}]: {message}", diagnostic.code);
     if let Some(span) = at {
         text.push_str(&format!(
             "\n  --> {}:{}:{}",
             span.file, span.start_line, span.start_col
         ));
     }
-    if let Some(suggestion) = &diagnostic.suggestion {
-        text.push_str(&format!("\n  = help: {suggestion}"));
+    if let Some(help) = help {
+        text.push_str(&format!("\n  = help: {help}"));
     }
     text
+}
+
+/// A diagnostic's message and help as every human renderer here prints them ([`render_diagnostics`],
+/// [`render_plain`], [`format_diagnostic`]): escaped like a snippet's text ([`crate::remedy::printable_lines`]), so
+/// project-written text they quote (a decoded settings key, an extension's name, a value) cannot colour a
+/// terminal, move its cursor or reorder what is shown (ESC, U+202E); a line break the message lays out itself
+/// stays one. JSON keeps the raw string ([`diagnostics_json`]): its own escaping makes it harmless.
+fn printable_text(diagnostic: &Diagnostic) -> (Cow<'_, str>, Option<Cow<'_, str>>) {
+    (
+        crate::remedy::printable_lines(&diagnostic.message),
+        diagnostic
+            .suggestion
+            .as_deref()
+            .map(crate::remedy::printable_lines),
+    )
 }
 
 pub fn format_diagnostic(diag: &Diagnostic) -> String {
@@ -59,13 +76,11 @@ pub fn format_diagnostic(diag: &Diagnostic) -> String {
         format!("<{}>", diag.code)
     };
 
-    let mut output = format!(
-        "{}: {}[{}]: {}",
-        location, severity_label, diag.code, diag.message
-    );
+    let (message, help) = printable_text(diag);
+    let mut output = format!("{location}: {severity_label}[{}]: {message}", diag.code);
 
-    if let Some(suggestion) = &diag.suggestion {
-        output.push_str(&format!("\n  help: {}", suggestion));
+    if let Some(help) = help {
+        output.push_str(&format!("\n  help: {help}"));
     }
 
     output

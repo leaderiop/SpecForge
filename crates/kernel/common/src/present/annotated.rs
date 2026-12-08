@@ -71,13 +71,14 @@ pub fn render_diagnostics<S: AsRef<str>>(
         // long one runs through the snippet and wraps the box apart. The
         // label's text is empty rather than absent because ariadne draws
         // no underline or range for a label without a message.
+        let (message, help) = super::printable_text(diag);
         let mut builder = ariadne::Report::<Span>::build(kind, span.clone())
             .with_code(diag.code.clone())
-            .with_message(diag.message.clone())
+            .with_message(message)
             .with_label(ariadne::Label::new(span).with_message(""));
 
-        if let Some(suggestion) = &diag.suggestion {
-            builder = builder.with_help(suggestion.clone());
+        if let Some(help) = help {
+            builder = builder.with_help(help);
         }
 
         // Colour only on request: ANSI escapes corrupt piped/agent-facing
@@ -275,6 +276,44 @@ mod tests {
             });
         let out = render_diagnostics(&[diag], &sources, false);
         assert!(out.contains("beyond eof"));
+    }
+
+    // Project-written text a message or a help quotes (a decoded settings key) is escaped like a snippet's text,
+    // in the snippet form and in the spanless one alike.
+    #[test]
+    fn a_message_and_its_help_are_printable() {
+        let key = "@acme/\u{1b}[31mRED\u{202e}x";
+        let diag = Diagnostic::untyped("W166", Severity::Warning, format!("settings for '{key}'"))
+            .with_suggestion(format!("add \"{key}\"\nor remove it"));
+        let spanned = diag.clone().with_span(crate::SourceSpan {
+            file: "specforge.json".into(),
+            start_line: 1,
+            start_col: 1,
+            end_line: 1,
+            end_col: 2,
+        });
+        let sources = HashMap::from([("specforge.json".to_string(), "{}\n".to_string())]);
+        for out in [
+            render_diagnostics(&[spanned], &sources, false),
+            render_diagnostics(std::slice::from_ref(&diag), &sources, false),
+            super::super::render_plain(&diag),
+            super::super::format_diagnostic(&diag),
+        ] {
+            assert!(
+                !out.contains('\u{1b}') && !out.contains('\u{202e}'),
+                "{out:?}"
+            );
+            assert!(
+                out.contains("settings for '@acme/\\u{1b}[31mRED\\u{202e}x'"),
+                "{out}"
+            );
+            assert!(
+                out.contains("add \"@acme/\\u{1b}[31mRED\\u{202e}x\""),
+                "{out}"
+            );
+            // A line the help lays out itself stays a line: its break is not written as `\n`.
+            assert!(!out.contains("\\nor remove it"), "{out}");
+        }
     }
 
     #[test]

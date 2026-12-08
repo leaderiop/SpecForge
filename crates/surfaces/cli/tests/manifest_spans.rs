@@ -197,3 +197,51 @@ fn a_non_object_settings_value_and_every_provider_setting_are_masked() {
     }
     assert!(out.contains(r#""providers": [{"scheme": "gh""#), "{out}");
 }
+
+#[specforge_test_macros::test(requirement = "FEATURE-017")]
+fn a_settings_key_a_message_and_its_help_quote_is_escaped_and_json_keeps_it_raw() {
+    // A decoded key holding ESC and U+202E reaches W166's message and help: the human form writes each as its
+    // escape, as the snippet does; JSON keeps the raw string, which its own escaping (and the terminal's
+    // `printable_json`) makes harmless.
+    let config = r#"{"extensions": ["@gsd/core"], "name": "e", "spec_root": "spec", "settings": {"@acme/\u001b[31mRED": {"a": 1}, "@acme/BIDI\u202ex": {"b": 2}}}"#;
+    let out = check(config);
+    assert!(out.contains("W166"), "{out}");
+    assert!(
+        !out.contains('\u{1b}') && !out.contains('\u{202e}'),
+        "{out:?}"
+    );
+    assert!(
+        out.contains(r"settings for '@acme/\u{1b}[31mRED', which is not in"),
+        "{out}"
+    );
+    assert!(
+        out.contains(r#"add "@acme/BIDI\u{202e}x" to "extensions""#),
+        "{out}"
+    );
+
+    let project = TestProject::new().raw_config(config).file(
+        "spec/hello.spec",
+        "spec \"hello\" {\n  version \"0.1.0\"\n}\n",
+    );
+    let document = Cli::on(&project).document(&["check"]);
+    let messages: Vec<&str> = document
+        .json
+        .as_array()
+        .expect("check's JSON is an array")
+        .iter()
+        .filter(|d| d["code"] == "W166")
+        .filter_map(|d| d["message"].as_str())
+        .collect();
+    assert!(
+        messages.contains(
+            &"settings for '@acme/\u{1b}[31mRED', which is not in \"extensions\", are not read"
+        ),
+        "{messages:?}"
+    );
+    assert!(
+        messages.contains(
+            &"settings for '@acme/BIDI\u{202e}x', which is not in \"extensions\", are not read"
+        ),
+        "{messages:?}"
+    );
+}
