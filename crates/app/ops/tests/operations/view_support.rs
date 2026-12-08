@@ -49,6 +49,27 @@ feature alone \"Alone\" {
 }
 ";
 
+/// `kind` declaring each of `fields` as a reference list (into `target` when given): the lists a fixture writes
+/// to draw an edge, since a field its kind does not declare links nothing (ADR 0093).
+pub fn lists(
+    kind: &'static str,
+    fields: &'static [&'static str],
+    target: Option<&'static str>,
+) -> impl FnOnce(&mut ContributionsBuilder) {
+    move |c| {
+        c.enhance(kind, |e| {
+            for field in fields {
+                e.field(field, |f| {
+                    f.field_type(FieldType::ReferenceList);
+                    if let Some(target) = target {
+                        f.target_kind(target);
+                    }
+                });
+            }
+        });
+    }
+}
+
 /// Registries whose `obligated` kinds are testable and must declare
 /// obligations (the `@t/obligations` rule targets each), and whose `free`
 /// kinds are testable with no such rule.

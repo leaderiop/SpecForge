@@ -616,7 +616,7 @@ fn the_walker_names_each_typed_member_by_its_path() {
         Reading::Declared(form) if form.bounds() == &Bounds::Integer(Some(0), Some(100))));
     assert!(matches!(
         forms.reading_at("k", "f.nope"),
-        Reading::Undeclared
+        Reading::Unrecognized
     ));
     assert!(matches!(forms.reading_at("k", "f"), Reading::Declared(_)));
 }

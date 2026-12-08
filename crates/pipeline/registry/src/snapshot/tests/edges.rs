@@ -1,11 +1,21 @@
 //! An entity's edge counts: the edges to and from other entities (ADR 0270).
 
-use super::{declared, graph_of};
+use specforge_protocol_types::FieldDescriptor;
+
+use super::{declaration, graph_of, registered};
 use crate::snapshot::EntitySnapshot;
 
 #[specforge_test_macros::test(requirement = "FEATURE-016")]
 fn an_entitys_edge_counts_leave_out_an_edge_to_itself() {
-    let registries = declared(&[("behavior", true, true)], false, vec![]);
+    // `features` is declared: a field its kind does not declare links nothing (ADR 0093).
+    let mut declared = declaration(&[("behavior", true, true)], false, vec![]);
+    declared.entities[0].fields.push(FieldDescriptor {
+        name: "features".into(),
+        field_type: "reference_list".into(),
+        target_kind: Some("behavior".into()),
+        ..Default::default()
+    });
+    let registries = registered(declared);
     let source = "behavior loop \"Loop\" {\n  features [loop, other]\n}\n\n\
                   behavior other \"Other\" {\n}\n";
     let build = graph_of(source, &registries);

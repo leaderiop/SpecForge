@@ -6,6 +6,7 @@ use std::collections::HashMap;
 use specforge_graph::{FieldForm, FieldForms, Reading};
 use specforge_protocol_types::FieldType;
 
+/// `doc` and `open` are kinds a loaded extension declares, `open` taking any field; `unregistered` is not.
 fn forms() -> FieldForms {
     let declared: HashMap<(String, String), FieldForm> = [
         ("owner", FieldType::Reference),
@@ -23,7 +24,9 @@ fn forms() -> FieldForms {
     FieldForms::new(
         declared,
         ["open".to_string()].into_iter().collect(),
-        Default::default(),
+        ["doc".to_string(), "open".to_string()]
+            .into_iter()
+            .collect(),
     )
 }
 
@@ -41,11 +44,57 @@ fn an_open_kinds_undeclared_field_is_a_member() {
     assert_eq!(forms().reading("open", "levels"), Reading::Member);
 }
 
+/// A list entry `key [a, gh.issue:1]` with a bare word and a scheme ref, as the graph build stores it.
+fn listing(key: &str) -> specforge_parser::FieldEntry {
+    use specforge_common::{SourceSpan, Sym};
+    use specforge_parser::{FieldEntry, FieldValue, ListItem, Written};
+    let span = SourceSpan {
+        file: Sym::new("t.spec"),
+        start_line: 1,
+        start_col: 1,
+        end_line: 1,
+        end_col: 2,
+    };
+    let item = |text: &str, written| ListItem {
+        text: text.into(),
+        span: span.clone(),
+        written,
+    };
+    FieldEntry {
+        key: Sym::new(key),
+        value: FieldValue::List(vec![
+            item("a", Written::Bare),
+            item("gh.issue:1", Written::SchemeRef),
+        ]),
+        value_span: Some(span.clone()),
+        annotations: Vec::new(),
+        value_lexemes: Vec::new(),
+    }
+}
+
 #[test]
-fn a_closed_kinds_undeclared_field_is_undeclared() {
+fn a_loaded_kinds_undeclared_field_is_unrecognized() {
+    use specforge_parser::Written;
     let forms = forms();
-    assert_eq!(forms.reading("doc", "unknown"), Reading::Undeclared);
-    assert_eq!(forms.reading("unregistered", "x"), Reading::Undeclared);
+    let reading = forms.reading("doc", "unknown");
+    assert_eq!(reading, Reading::Unrecognized);
+    assert!(reading.references(&listing("unknown")).is_empty());
+    assert!(!reading.may_name(Written::Bare) && !reading.may_name(Written::SchemeRef));
+    assert!(!reading.is_single_reference());
+}
+
+#[test]
+fn an_unregistered_kinds_field_is_undeclared() {
+    let forms = forms();
+    let reading = forms.reading("unregistered", "f");
+    assert_eq!(reading, Reading::Undeclared);
+    let entry = listing("f");
+    let ids: Vec<&str> = reading
+        .references(&entry)
+        .into_iter()
+        .map(|r| r.id)
+        .collect();
+    assert_eq!(ids, ["a", "gh.issue:1"], "read structurally");
 }
 
 #[test]

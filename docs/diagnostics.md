@@ -906,9 +906,9 @@ refused even when its ids do not resolve), or every id it lists is one other
 kind's entity and that kind owns a single-kind reference field into this one
 (`journeys [..]` on a feature). By its values alone a self-relation's or a
 union's other side is not recognised, and a kind that accepts any field is not
-checked. The graph still carries the field's untyped edge, and `check` fails.
-Remove the field and write the owning field on each entity it listed; the
-suggestion names both.
+checked. It links nothing: the relation's edges come from its owning field (ADR
+0093). `check` fails. Remove the field and write the owning field on each entity
+it listed; the suggestion names both.
 
 Owner: core
 Level: error
@@ -2544,8 +2544,9 @@ W020: Unrecognized field
 
 An entity sets a field that isn't declared for its kind by any installed
 extension, or a typed block or block list item sets a key its field declares no
-member for. Remove it, fix a typo in its name, or install the extension that
-declares it.
+member for. Its value links nothing: a name or ID it lists references no entity,
+so a ref named only there is W012 (ADR 0093). Remove it, fix a typo in its name,
+or install the extension that declares it.
 
 Owner: core
 Level: warning

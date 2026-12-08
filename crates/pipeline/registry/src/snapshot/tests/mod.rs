@@ -50,6 +50,15 @@ fn declared(
     abstract_behaviors: bool,
     rules: Vec<ValidationRuleDescriptor>,
 ) -> RegistryBuild {
+    registered(declaration(kinds, abstract_behaviors, rules))
+}
+
+/// The one extension [`declared`] builds, before it is registered.
+fn declaration(
+    kinds: &[(&str, bool, bool)],
+    abstract_behaviors: bool,
+    rules: Vec<ValidationRuleDescriptor>,
+) -> ExtensionDeclaration {
     let mut declaration = ExtensionDeclaration {
         codes: rules
             .iter()
@@ -92,6 +101,11 @@ fn declared(
                 ..Default::default()
             });
     }
+    declaration
+}
+
+/// The registry build of `declaration` alone, which must report nothing.
+fn registered(declaration: ExtensionDeclaration) -> RegistryBuild {
     let build = build_registries(vec![declaration]);
     assert!(
         build.diagnostics().next().is_none(),

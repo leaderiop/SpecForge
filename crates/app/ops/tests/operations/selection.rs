@@ -1,7 +1,7 @@
 //! A read's selection (ADR 0177): the entity a request names, the hops counted from it and the
 //! kinds it keeps, checked once by the project view.
 
-use crate::view_support::{Assembled, Viewed, registries};
+use crate::view_support::{Assembled, Viewed, lists, registries, registries_with};
 use specforge_ops::OpErrorKind;
 use specforge_ops::read::coverage::{CoverageQuery, coverage};
 use specforge_ops::read::explore::{ExplorationRequest, explore};
@@ -135,9 +135,14 @@ fn an_empty_kind_is_a_kind_the_project_lacks() {
     empty(explored.notices());
 }
 
-/// A project with a feature `auth` and a behavior `login` that belongs to it.
+/// A project with a feature `auth` and a behavior `login` that belongs to it (its declared `features`).
 fn linked() -> Assembled {
-    Assembled::over(registries(&["behavior", "feature"], &[]))
+    let build = registries_with(
+        &["behavior", "feature"],
+        &[],
+        lists("behavior", &["features"], Some("feature")),
+    );
+    Assembled::over(build)
         .source("feature auth \"Auth\" {\n}\n\nbehavior login \"Log in\" {\n  features [auth]\n}\n")
 }
 

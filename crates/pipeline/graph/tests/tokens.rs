@@ -89,9 +89,15 @@ fn a_list_written_as_one_value_is_an_item() {
 }
 
 #[test]
-fn an_undeclared_field_names_by_its_bare_words() {
-    let (_, tokens) = find("behavior a \"A\" {\n  owner [Repo]\n}\n", defaults_inputs);
+fn an_unregistered_kinds_field_names_by_its_bare_words() {
+    let (_, tokens) = find("thing a \"A\" {\n  owner [Repo]\n}\n", defaults_inputs);
     assert_eq!(show(&tokens), ["Repo a owner Undeclared 2:10-2:14"]);
+}
+
+#[test]
+fn a_field_a_loaded_kind_does_not_declare_names_nothing() {
+    let (_, tokens) = find("behavior a \"A\" {\n  owner [Repo]\n}\n", defaults_inputs);
+    assert_eq!(show(&tokens), Vec::<String>::new());
 }
 
 #[test]

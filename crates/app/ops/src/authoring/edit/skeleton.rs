@@ -155,7 +155,7 @@ fn marker(n: usize) -> String {
 fn sample(reading: Reading<'_>, marker: &str) -> Option<(Input, Fill)> {
     let one = || Input::One(marker.to_string());
     match reading {
-        Reading::Undeclared => None,
+        Reading::Unrecognized | Reading::Undeclared => None,
         Reading::Member => Some((one(), Fill::Marker)),
         Reading::Declared(form) => Some(match form.field_type() {
             // Zero, or the bound nearest it, so a new entity's value is one its form admits.

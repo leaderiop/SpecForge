@@ -5,13 +5,18 @@ use specforge_ops::read::explore::{ExplorationRequest, explore};
 use specforge_ops::read::review::{ReviewFinding, ReviewGap, ReviewRequest, review};
 use specforge_test::prelude::*;
 
-use crate::view_support::{Assembled, Viewed, registries};
+use crate::view_support::{Assembled, Viewed, lists, registries, registries_with};
 
-/// `alpha -> beta <- delta`, and `gamma_orphan`, an invariant with no edge
+/// `alpha -> beta <- delta` through the declared `features`, and `gamma_orphan`, an invariant with no edge
 /// and no obligation. Behaviors and invariants owe obligations; `beta` is a
 /// feature, whose kind is unknown here, so it never counts toward coverage.
 fn project() -> Assembled {
-    Assembled::over(registries(&["behavior", "invariant"], &[])).source(
+    let build = registries_with(
+        &["behavior", "invariant"],
+        &[],
+        lists("behavior", &["features"], None),
+    );
+    Assembled::over(build).source(
         "behavior alpha \"Alpha\" {\n  features [beta]\n  verify unit \"test alpha\"\n}\n\n\
          feature beta \"Beta\" {\n}\n\n\
          behavior delta \"Delta\" {\n  features [beta]\n  verify unit \"test delta\"\n}\n\n\

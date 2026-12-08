@@ -6,12 +6,18 @@ use specforge_ops::read::explore::{Exploration, ExplorationRequest, explore};
 use specforge_registry::RegistryBuild;
 use specforge_test::prelude::*;
 
-use crate::view_support::{Assembled, R1_SOURCE, Viewed, registries};
+use crate::view_support::{Assembled, R1_SOURCE, Viewed, lists, registries_with};
 
 /// `R1_SOURCE` with `feature` and `behavior` declared, so the project knows
-/// both kinds.
+/// both kinds, and the lists it writes declared: `behavior.features` into
+/// features, `behavior.needs`, `feature.depends_on` into features.
 fn r1() -> Assembled {
-    Assembled::over(registries(&["behavior"], &["feature"])).source(R1_SOURCE)
+    let build = registries_with(&["behavior"], &["feature"], |c| {
+        lists("behavior", &["features"], Some("feature"))(c);
+        lists("behavior", &["needs"], None)(c);
+        lists("feature", &["depends_on"], Some("feature"))(c);
+    });
+    Assembled::over(build).source(R1_SOURCE)
 }
 
 /// The exploration `request` asks of `project`, with its notices.

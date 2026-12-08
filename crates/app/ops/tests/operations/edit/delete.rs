@@ -120,12 +120,14 @@ fn delete_with_unlink_references_removes_a_list_written_as_one_value() {
     );
 }
 
-#[test]
-fn delete_with_unlink_references_refuses_an_undeclared_field() {
+/// A field its kind does not declare links nothing (ADR 0093): no referrer to unlink, so the delete plans and the
+/// field stays as written.
+#[specforge_test_macros::test(requirement = "FEATURE-131")]
+fn delete_with_unlink_references_leaves_an_undeclared_field_as_written() {
     let c = project(&[("a.spec", UNDECLARED)]);
-    let (code, message) = refused(&c, &[delete("inv_a", true)]);
-    assert_eq!(code, "not_editable");
-    assert!(message.contains("a.spec:7 (b9, watchers)"), "{message}");
+    let text = after(&c, "a.spec", &[delete("inv_a", true)]);
+    assert!(text.contains("  watchers [inv_a]\n"), "{text}");
+    assert!(!text.contains("invariant inv_a"), "{text}");
 }
 
 #[specforge_test_macros::test(requirement = "FEATURE-131")]

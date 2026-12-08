@@ -3,8 +3,8 @@
 
 use super::*;
 
-/// A ref, the requirement its ID's middle word spells, and a requirement
-/// listing the ref (with a `[` inside a string before it).
+/// A ref, the requirement its ID's middle word spells, and a milestone
+/// listing the ref in its declared string list (with a `[` inside a string before it).
 const MAIN: &str = concat!(
     "ref gh.issue:42 \"Support Wasm\"\n",
     "\n",
@@ -12,9 +12,9 @@ const MAIN: &str = concat!(
     "  text \"tracks issues\"\n",
     "}\n",
     "\n",
-    "requirement login \"Login\" {\n",
-    "  text \"see [docs\"\n",
-    "  refs [gh.issue:42]\n",
+    "milestone login \"Login\" {\n",
+    "  goal \"see [docs\"\n",
+    "  target_features [gh.issue:42]\n",
     "}\n",
 );
 
@@ -115,7 +115,7 @@ async fn prepare_rename_answers_a_ref_id() {
 async fn a_scheme_ref_id_names_its_ref() {
     let (mut client, uri, _dir) = open("main.spec", MAIN).await;
     // On the ref's item in a list, and on its own declaration.
-    for at in [(8, 12), (0, 7)] {
+    for at in [(8, 23), (0, 7)] {
         let value = hover_text(&mut client, &uri, at).await;
         assert!(value.contains("**ref** `gh.issue:42`"), "{at:?}: {value}");
         let resp = client.goto_definition(&uri, at.0, at.1).await;

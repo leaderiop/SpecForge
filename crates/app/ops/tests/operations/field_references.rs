@@ -1,7 +1,7 @@
 //! What a field's value references is decided by the field's declared type (ADR 0093), not by how the value was
-//! written. Each pin asserts the target behavior and is ignored until the ticket that flips it; the two live
-//! tests at the end keep the behaviors that were already right. The texts are typed by `@test/glossary`, an
-//! in-process fake declaring only the kinds, fields and rules they use.
+//! written; a field its kind does not declare links nothing (W020, or E079 on a relation's other side). The live
+//! tests at the end hold that rule and its declared control. The texts are typed by `@test/glossary`, an in-process
+//! fake declaring only the kinds, fields and rules they use.
 
 use super::compiled_support::{TestProject, analyzed, check_document, exported};
 use serde_json::Value;
@@ -368,18 +368,50 @@ fn a_scheme_ref_id_on_a_string_list_links_its_ref() {
     );
     let diags = diagnostics(&compiled);
     assert_eq!(with_code(&diags, "E003"), Vec::<&Value>::new(), "{diags:?}");
+    assert_eq!(with_code(&diags, "W012"), Vec::<&Value>::new(), "{diags:?}");
     assert!(has_edge(&edges(&compiled), "f1", "refs", "gh.issue:42"));
 }
 
-#[test]
-fn an_undeclared_fields_bare_list_links() {
+#[specforge_test(requirement = "FEATURE-109")]
+fn an_undeclared_fields_list_links_nothing() {
     let (_p, compiled) = glossary_project(
         "term t1 \"T1\" { definition \"one\" foo [t2] }\n\
          term t2 \"T2\" { definition \"two\" }\n",
     );
     let diags = diagnostics(&compiled);
     assert_eq!(with_code(&diags, "W020").len(), 1, "{diags:?}");
-    assert!(has_edge(&edges(&compiled), "t1", "foo", "t2"));
+    assert!(!has_edge(&edges(&compiled), "t1", "foo", "t2"));
+}
+
+#[specforge_test(requirement = "FEATURE-109")]
+fn a_ref_named_only_by_an_undeclared_field_is_unreferenced() {
+    let (_p, compiled) = glossary_project(
+        "ref gh.issue:42 \"Issue\"\n\
+         term t1 \"T1\" { definition \"one\" refs [gh.issue:42] }\n",
+    );
+    let diags = diagnostics(&compiled);
+    assert_eq!(with_code(&diags, "W020").len(), 1, "{diags:?}");
+    assert_eq!(with_code(&diags, "W012").len(), 1, "{diags:?}");
+    let edges = edges(&compiled);
+    assert!(
+        !edges.iter().any(|(_, _, target)| target == "gh.issue:42"),
+        "{edges:?}"
+    );
+}
+
+#[specforge_test(requirement = "FEATURE-109")]
+fn the_other_side_of_a_relation_links_nothing() {
+    let (_p, compiled) = glossary_project(
+        "module m1 \"M1\" { terms [t1] }\n\
+         term t1 \"T1\" { definition \"one\" }\n",
+    );
+    let diags = diagnostics(&compiled);
+    assert_eq!(with_code(&diags, "E079").len(), 1, "{diags:?}");
+    let edges = edges(&compiled);
+    assert!(
+        !edges.iter().any(|(source, _, _)| source == "m1"),
+        "{edges:?}"
+    );
 }
 
 #[specforge_test(requirement = "FEATURE-109")]

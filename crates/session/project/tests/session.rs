@@ -1493,14 +1493,14 @@ fn a_reload_and_a_recheck_report_their_delta() {
     ));
 }
 
-const CYCLE: &str = "behavior alpha \"A\" {\n  depends_on [beta]\n}\nbehavior beta \"B\" {\n  depends_on [alpha]\n}\n";
+const CYCLE: &str = "feature alpha \"A\" {\n  depends_on [beta]\n}\nfeature beta \"B\" {\n  depends_on [alpha]\n}\n";
 
 #[specforge_test(requirement = "FEATURE-050")]
 fn a_diagnostic_about_entities_moves_with_its_first_entity() {
-    let dir = project(
-        r#"{"name":"c","extensions":["@test/design","@test/governance"]}"#,
-        &[("cycle.spec", CYCLE)],
-    );
+    let dir = TestProject::new()
+        .enabling(&[fakes::PLANNING])
+        .serving(fakes::runtime(&[fakes::PLANNING]))
+        .files(&[("cycle.spec", CYCLE)]);
     let root = dir.root();
     let mut session = dir.session();
     let w061 = |diagnostics: &[Diagnostic]| diagnostics.iter().filter(|d| d.code == "W061").count();

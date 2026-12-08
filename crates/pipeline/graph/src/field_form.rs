@@ -572,12 +572,15 @@ impl FieldForms {
     }
 
     /// How `kind`'s field `field` reads: its declared form, an undeclared
-    /// field of a kind that takes any field, or no form at all.
+    /// field of a kind that takes any field, a field a loaded kind does not
+    /// declare (W020's population: it links nothing), or no form at all.
     pub fn reading(&self, kind: &str, field: &str) -> Reading<'_> {
         if let Some(form) = self.forms.get(kind).and_then(|fields| fields.get(field)) {
             Reading::Declared(form)
         } else if self.member_kinds.contains(kind) {
             Reading::Member
+        } else if self.kinds.contains(kind) {
+            Reading::Unrecognized
         } else {
             Reading::Undeclared
         }
@@ -589,7 +592,7 @@ impl FieldForms {
     pub fn stored<'e>(&self, kind: &str, entry: &'e FieldEntry) -> Cow<'e, FieldValue> {
         let coerced = match self.reading(kind, entry.key.as_str()) {
             Reading::Declared(form) => form.coerce(&entry.value, entry.value_span.as_ref()),
-            Reading::Member | Reading::Undeclared => None,
+            Reading::Member | Reading::Unrecognized | Reading::Undeclared => None,
         };
         coerced.map_or(Cow::Borrowed(&entry.value), Cow::Owned)
     }
@@ -634,8 +637,12 @@ pub enum Reading<'f> {
     Declared(&'f FieldForm),
     /// An undeclared field of a kind that takes any field.
     Member,
-    /// No form: a closed kind's unknown field, an unregistered kind, a
-    /// project without extensions.
+    /// A field, or a typed block's member, that a loaded extension's closed kind does not declare: W020, or E079 on
+    /// a relation's other side. It references and names nothing (ADR 0093), so it makes no edge and a `ref` named
+    /// only there is W012.
+    Unrecognized,
+    /// No form, read structurally (ADR 0093 D5): a field of an unregistered kind (E024), or of any kind in a project
+    /// without extensions.
     Undeclared,
 }
 
@@ -650,7 +657,8 @@ impl Reading<'_> {
     /// | declared `reference_list` | none (the build stores it as a list) | every item |
     /// | declared `string_list` | none | a scheme ref ID |
     /// | other declared types, a member | none | none |
-    /// | undeclared | none | a bare word, a number or a scheme ref ID |
+    /// | unrecognized (a loaded kind does not declare it) | none | none |
+    /// | undeclared (no kind declares it) | none | a bare word, a number or a scheme ref ID |
     ///
     /// Each reference's span is where it writes its ID ([`spell::id_span`]): inside the quotes of a quoted value.
     pub fn references<'v>(&self, entry: &'v FieldEntry) -> Vec<Reference<'v>> {
@@ -701,7 +709,7 @@ impl Reading<'_> {
     /// an item of its list, may name an entity: the editor's
     /// reference positions. Any name on a declared `reference` or
     /// `reference_list`; a scheme ref ID on a `string_list`; nothing on
-    /// another declared type; a bare word or scheme ref ID on a member or
+    /// another declared type or an unrecognized field; a bare word or scheme ref ID on a member or
     /// an undeclared field (what its word names, as the graph reads it).
     pub fn may_name(&self, written: Written) -> bool {
         match self {
@@ -710,6 +718,7 @@ impl Reading<'_> {
                 FieldType::StringList => written == Written::SchemeRef,
                 _ => false,
             },
+            Self::Unrecognized => false,
             Self::Member | Self::Undeclared => {
                 matches!(written, Written::Bare | Written::SchemeRef)
             }

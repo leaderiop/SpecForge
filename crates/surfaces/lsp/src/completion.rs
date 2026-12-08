@@ -138,8 +138,9 @@ pub fn items(
                         ..Default::default()
                     })
                     .collect(),
-                Reading::Declared(_) => Vec::new(),
-                // An undeclared field, or a member of an open-fields kind
+                // A field a loaded kind does not declare: its words name nothing (ADR 0093).
+                Reading::Declared(_) | Reading::Unrecognized => Vec::new(),
+                // A field of an unregistered kind, or a member of an open-fields kind
                 // (whose lists name types): every id.
                 Reading::Member | Reading::Undeclared if !field.contains('.') => {
                     entity_ids(view, prefix, &[], holder)

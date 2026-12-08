@@ -40,6 +40,21 @@ pub(crate) fn kinds(entries: &[(&str, Option<&str>)]) -> RegistryBuild {
     registries("@test/ext", |c| declare_kinds(c, entries))
 }
 
+/// `behavior` declaring `invariants` and `types` as reference lists: the lists a reference test writes, since a
+/// field its kind does not declare names nothing (ADR 0093).
+fn listing() -> RegistryBuild {
+    registries("@test/ext", |c| {
+        c.kind("behavior", |k| {
+            k.testable(true).supports_verify(true);
+            for field in ["invariants", "types"] {
+                k.field(field, |f| {
+                    f.field_type(FieldType::ReferenceList);
+                });
+            }
+        });
+    })
+}
+
 /// The token classified for `text`, which must exist.
 pub(crate) fn token<'a>(tokens: &'a [SemanticToken], text: &str) -> &'a SemanticToken {
     tokens
@@ -298,10 +313,15 @@ fn fields_classified_as_property() {
 
 #[spec(requirement = "FEATURE-121")]
 fn reference_list_items_classified_as_variable() {
-    let tokens = tokens_of(
-        "behavior foo \"Foo\" {\n  invariants [inv_a, inv_b]\n}\n",
-        kinds(&[("behavior", None)]),
+    let text = "behavior foo \"Foo\" {\n  invariants [inv_a, inv_b]\n}\n";
+    // Undeclared, the list names nothing.
+    let undeclared = tokens_of(text, kinds(&[("behavior", None)]));
+    assert!(
+        !undeclared
+            .iter()
+            .any(|t| t.text == "inv_a" && t.token_type == "variable")
     );
+    let tokens = tokens_of(text, listing());
     let inv_a = tokens.iter().find(|t| t.text == "inv_a").unwrap();
     assert_eq!(inv_a.token_type, "variable");
     assert_ne!(
@@ -372,7 +392,7 @@ fn a_define_blocks_name_is_not_a_declaration() {
 fn multiline_reference_list() {
     let tokens = tokens_of(
         "behavior foo \"Foo\" {\n  types [\n    type_a,\n    type_b\n  ]\n}\n",
-        kinds(&[("behavior", None)]),
+        listing(),
     );
     let type_a = tokens.iter().find(|t| t.text == "type_a").unwrap();
     assert_eq!(type_a.token_type, "variable");

@@ -182,15 +182,15 @@ async fn a_single_reference_value_completes_ids() {
     assert!(items.iter().all(|i| i["kind"] == 18), "{items:?}");
 }
 
-/// The completion items at `refs [gh.is|]` for a client declaring (or
-/// not) insert-and-replace support.
+/// The completion items at `target_features [gh.is|]` (milestone's declared string list) for a client declaring
+/// (or not) insert-and-replace support.
 async fn scheme_ref_items(insert_replace: bool) -> Vec<Value> {
     let text = concat!(
         "ref gh.issue:42 \"Support Wasm\"\n",
         "\n",
-        "requirement AUTH-01 \"Login\" {\n",
-        "  text \"x\"\n",
-        "  refs [gh.is]\n",
+        "milestone v1 \"Login\" {\n",
+        "  goal \"x\"\n",
+        "  target_features [gh.is]\n",
         "}\n",
     );
     let capabilities = json!({
@@ -198,7 +198,7 @@ async fn scheme_ref_items(insert_replace: bool) -> Vec<Value> {
     });
     let (mut client, uri, _dir, _) =
         Session::with_extensions_as(GSD, "test.spec", text, capabilities).await;
-    let resp = client.completion(&uri, 4, 13).await;
+    let resp = client.completion(&uri, 4, 24).await;
     resp["result"].as_array().cloned().unwrap_or_default()
 }
 
@@ -211,14 +211,14 @@ async fn completion_replaces_the_whole_scheme_ref_id() {
         .iter()
         .find(|i| i["label"] == "gh.issue:42")
         .unwrap_or_else(|| panic!("no ref in {items:?}"));
-    // `  refs [gh.is]`: the word starts at `g`, column 8, the cursor is at 13.
-    assert_eq!(item["textEdit"]["insert"], range(4, 8, 13), "{item}");
-    assert_eq!(item["textEdit"]["replace"], range(4, 8, 13), "{item}");
+    // `  target_features [gh.is]`: the word starts at `g`, column 19, the cursor is at 24.
+    assert_eq!(item["textEdit"]["insert"], range(4, 19, 24), "{item}");
+    assert_eq!(item["textEdit"]["replace"], range(4, 19, 24), "{item}");
     assert_eq!(item["textEdit"]["newText"], "gh.issue:42", "{item}");
     assert_eq!(item["filterText"], "gh.issue:42", "{item}");
 
     let items = scheme_ref_items(false).await;
     let item = items.iter().find(|i| i["label"] == "gh.issue:42").unwrap();
-    assert_eq!(item["textEdit"]["range"], range(4, 8, 13), "{item}");
+    assert_eq!(item["textEdit"]["range"], range(4, 19, 24), "{item}");
     assert_eq!(item["textEdit"]["newText"], "gh.issue:42", "{item}");
 }
