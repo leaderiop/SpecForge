@@ -143,10 +143,16 @@ fn yes_runs_the_declared_command() {
         .stderr(predicate::str::contains(
             "running rust-test (@rust/test): cargo-nextest nextest run --workspace --no-tests=warn",
         ))
+        // A runner that merged no test results says what it stored, never zero test counts.
         .stdout(predicate::str::contains(
-            "rust-test: 0 entities, 0 passed, 0 failed, 0 skipped (1 report file(s))\n  facts: 2 stored",
-        ));
+            "rust-test: 2 fact(s) stored, no test results (1 report file(s) read)\n",
+        ))
+        .stdout(predicate::str::contains("  facts:").not())
+        .stdout(predicate::str::contains("0 entities").not())
+        // Nothing was merged, so no report was written: `report unchanged` is what the disk says.
+        .stdout(predicate::str::contains("report unchanged"));
     assert!(fx.ran());
+    assert!(!fx.root().join("specforge-report.json").exists());
     // The recorded case is the requirement's test: its anchor is the test fact the run answered.
     let anchors = Cli::on(&fx.project).run(&["anchors", "login"]);
     assert_eq!(
@@ -159,6 +165,44 @@ fn yes_runs_the_declared_command() {
         "{}",
         anchors.stderr
     );
+}
+
+/// The JSON of the same facts-only run carries what the text says: the facts and the files, and no test counts.
+#[cfg(unix)]
+#[specforge_test(requirement = "FEATURE-128")]
+fn a_facts_only_runner_says_the_same_in_json_and_text() {
+    let fx = Fixture::rust();
+    let out = fx
+        .cmd(&["collect", "--yes", "--format", "json"])
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+    let document: serde_json::Value = serde_json::from_slice(&out).unwrap();
+    let runner = document["runners"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["name"] == "rust-test")
+        .unwrap_or_else(|| panic!("no rust-test runner: {document}"));
+    assert_eq!(
+        (runner["facts"].as_u64(), runner["files"].as_u64()),
+        (Some(2), Some(1)),
+        "{runner}"
+    );
+    for key in [
+        "tests",
+        "entities",
+        "passed",
+        "failed",
+        "skipped",
+        "by_convention",
+    ] {
+        assert!(runner.get(key).is_none(), "{key} in {runner}");
+    }
+    assert!(document["report"].is_null(), "{document}");
+    assert!(!fx.root().join("specforge-report.json").exists());
 }
 
 #[test]

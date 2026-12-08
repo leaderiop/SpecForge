@@ -702,19 +702,16 @@ specforge collect --runner rust-source
 specforge collect --runner rust-test --report junit.xml
 ```
 ```
-rust-cargo: 0 entities, 0 passed, 0 failed, 0 skipped (0 report file(s))
-  facts: 1 stored
+rust-cargo: 1 fact(s) stored, no test results (0 report file(s) read)
 I209: facts are filed under 'worktree': the project is in no git repository
   hint: commit, then collect again, to file them under the commit
 report unchanged
-rust-source: 0 entities, 0 passed, 0 failed, 0 skipped (0 report file(s))
-  facts: 19 stored
+rust-source: 19 fact(s) stored, no test results (0 report file(s) read)
 I214: collector 'rust-source' read 3 source files: 3 parsed, 0 from the syntax cache
 I209: facts are filed under 'worktree': the project is in no git repository
   hint: commit, then collect again, to file them under the commit
 report unchanged
-rust-test: 0 entities, 0 passed, 0 failed, 0 skipped (1 report file(s))
-  facts: 14 stored
+rust-test: 14 fact(s) stored, no test results (1 report file(s) read)
 I209: facts are filed under 'worktree': the project is in no git repository
   hint: commit, then collect again, to file them under the commit
 report unchanged

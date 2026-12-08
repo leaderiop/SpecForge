@@ -89,6 +89,8 @@ pub struct MergeStats {
     pub passed: usize,
     pub failed: usize,
     pub skipped: usize,
+    /// Tests linked by naming convention rather than by the report: every one is merged (the collect sets it).
+    pub by_convention: usize,
 }
 
 /// Replace `runner`'s results in `report` with `collected`. Other runners'

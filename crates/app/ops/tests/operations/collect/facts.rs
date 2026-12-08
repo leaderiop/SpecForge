@@ -363,6 +363,19 @@ fn a_facts_only_collect_creates_no_report_and_rewrites_none() {
     let outcome = collect(&p, &git, serving(two_tests(), nothing()), Some("node"));
     assert!(outcome.report.is_none());
     assert!(!p.root().join("specforge-report.json").exists());
+    // It merged no test results: it carries no counts, so no output reports zero tests for it.
+    assert!(outcome.runners[0].tests.is_none(), "{:?}", outcome.runners);
+    let runner = serde_json::to_value(&outcome.runners[0]).unwrap();
+    for key in [
+        "tests",
+        "entities",
+        "passed",
+        "failed",
+        "skipped",
+        "by_convention",
+    ] {
+        assert!(runner.get(key).is_none(), "{key} in {runner}");
+    }
 
     // A report holding another runner's entries is left as it is, bytes and time.
     let held = "{\n  \"runner\": \"unit\",\n  \"results\": {\"T1\": {\"tests\": [{\"name\": \"t\", \"status\": \"passed\", \"runner\": \"unit\"}]}}\n}";
@@ -411,6 +424,14 @@ fn a_mixed_run_with_one_reporting_collector_writes_only_its_runners_entries() {
     let outcome = collect(&p, &git, serving(two_tests(), proving()), None);
 
     assert!(outcome.report.is_some());
+    // The reporting collector carries what it merged; the facts-only one carries no counts.
+    let runner = |name: &str| outcome.runners.iter().find(|r| r.name == name).unwrap();
+    let unit = runner("unit")
+        .tests
+        .as_ref()
+        .expect("unit merged its results");
+    assert_eq!((unit.entities, unit.passed, unit.failed), (1, 1, 0));
+    assert!(runner("node").tests.is_none(), "{:?}", outcome.runners);
     let report: Value =
         serde_json::from_slice(&std::fs::read(p.root().join("specforge-report.json")).unwrap())
             .unwrap();

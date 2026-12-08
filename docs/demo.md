@@ -137,8 +137,7 @@ and writes nextest.toml, which it reads as {config}:
   store-failure-output = false
 Allow it for this project? [y/N] y
 …
-rust-test: 0 entities, 0 passed, 0 failed, 0 skipped (1 report file(s))
-  facts: 6 stored
+rust-test: 6 fact(s) stored, no test results (1 report file(s) read)
 I214: collector 'rust-source' read 1 source files: 1 parsed, 0 from the syntax cache
 report unchanged
 ```

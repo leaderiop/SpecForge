@@ -183,7 +183,8 @@ fn merge_replaces_only_the_same_runner() {
             entities: 1,
             passed: 0,
             failed: 1,
-            skipped: 1
+            skipped: 1,
+            by_convention: 0
         }
     );
     assert_eq!(diags.len(), 1);

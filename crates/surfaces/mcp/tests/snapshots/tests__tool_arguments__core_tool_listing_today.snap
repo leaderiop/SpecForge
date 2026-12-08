@@ -9023,7 +9023,7 @@ expression: listing
           "type": "boolean"
         },
         "runner": {
-          "description": "Collector name (e.g. cargo-test); detected from project files if omitted",
+          "description": "Collector name (e.g. rust-test); detected from project files if omitted",
           "type": "string"
         }
       },
@@ -9321,14 +9321,6 @@ expression: listing
           "items": {
             "additionalProperties": false,
             "properties": {
-              "by_convention": {
-                "minimum": 0,
-                "type": "integer"
-              },
-              "entities": {
-                "minimum": 0,
-                "type": "integer"
-              },
               "exit_code": {
                 "type": "integer"
               },
@@ -9339,20 +9331,12 @@ expression: listing
                 "minimum": 0,
                 "type": "integer"
               },
-              "failed": {
-                "minimum": 0,
-                "type": "integer"
-              },
               "files": {
                 "minimum": 0,
                 "type": "integer"
               },
               "name": {
                 "type": "string"
-              },
-              "passed": {
-                "minimum": 0,
-                "type": "integer"
               },
               "plan": {
                 "additionalProperties": false,
@@ -9397,10 +9381,6 @@ expression: listing
               "skip_reason": {
                 "type": "string"
               },
-              "skipped": {
-                "minimum": 0,
-                "type": "integer"
-              },
               "syntax": {
                 "additionalProperties": false,
                 "properties": {
@@ -9431,6 +9411,39 @@ expression: listing
                   "unwritten"
                 ],
                 "type": "object"
+              },
+              "tests": {
+                "additionalProperties": false,
+                "properties": {
+                  "by_convention": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "entities": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "failed": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "passed": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "skipped": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "entities",
+                  "passed",
+                  "failed",
+                  "skipped",
+                  "by_convention"
+                ],
+                "type": "object"
               }
             },
             "required": [
@@ -9438,12 +9451,7 @@ expression: listing
               "extension",
               "ran",
               "files",
-              "by_convention",
-              "facts",
-              "entities",
-              "passed",
-              "failed",
-              "skipped"
+              "facts"
             ],
             "type": "object"
           },

@@ -13,7 +13,7 @@ Options:
           [default: .]
 
       --runner <NAME>
-          Collector to use (e.g. cargo-test). Detected from project files if omitted
+          Collector to use (e.g. rust-test). Detected from project files if omitted
 
       --no-run
           Parse the runner's existing report instead of running it

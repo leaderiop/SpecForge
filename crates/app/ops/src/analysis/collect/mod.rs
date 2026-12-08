@@ -99,10 +99,10 @@ pub struct RunnerResult {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub exit_code: Option<i32>,
     pub files: usize,
-    #[serde(flatten)]
-    pub stats: MergeStats,
-    /// Tests linked by naming convention rather than by the report.
-    pub by_convention: usize,
+    /// The test results it merged into the report: absent for a runner whose answer held none (facts only, a plan
+    /// only, a skipped collector), so no output reports zero tests for it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tests: Option<MergeStats>,
     /// The facts stored for it (ADR 0327): none when it answered none, or they were refused (E116).
     pub facts: usize,
     /// What a writing collector's plan did to the project (ADR 0289), as `specforge.edit` reports an edit.
@@ -128,8 +128,7 @@ impl RunnerResult {
             ran: false,
             exit_code: None,
             files: 0,
-            stats: MergeStats::default(),
-            by_convention: 0,
+            tests: None,
             facts: 0,
             plan: None,
             skip_reason: Some(why),
@@ -376,14 +375,15 @@ pub fn collect(
                     .iter()
                     .any(|t| t.runner.as_deref() == Some(collector.name.as_str()))
             });
-        let stats = if merges {
+        let tests = merges.then(|| {
             merged = true;
             let (stats, diags) = merge(&mut report, &collector.name, &collected, known);
             diagnostics.extend(diags);
-            stats
-        } else {
-            MergeStats::default()
-        };
+            MergeStats {
+                by_convention: by_convention_count,
+                ..stats
+            }
+        });
         let admitted = facts::admitted(
             view,
             root,
@@ -410,8 +410,7 @@ pub fn collect(
             ran,
             exit_code,
             files: files.len(),
-            stats,
-            by_convention: by_convention_count,
+            tests,
             facts: stored,
             plan: None,
             skip_reason: None,

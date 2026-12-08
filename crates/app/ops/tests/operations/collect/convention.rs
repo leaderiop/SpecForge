@@ -91,13 +91,9 @@ fn collect_links_plain_tests_by_naming_convention() {
          test tests::unrelated ... ok\n",
     );
 
-    let runner = &outcome.runners[0];
+    let tests = outcome.runners[0].tests.as_ref().expect("it merged");
     assert_eq!(
-        (
-            runner.stats.passed,
-            runner.stats.failed,
-            runner.by_convention
-        ),
+        (tests.passed, tests.failed, tests.by_convention),
         (1, 1, 2),
         "{outcome:?}"
     );

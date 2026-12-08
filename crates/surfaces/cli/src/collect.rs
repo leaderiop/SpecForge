@@ -29,7 +29,7 @@ pub(crate) struct Args {
     #[command(flatten)]
     project: crate::project::ProjectArg,
 
-    /// Collector to use (e.g. cargo-test). Detected from project files if omitted.
+    /// Collector to use (e.g. rust-test). Detected from project files if omitted.
     #[arg(long, alias = "collector", value_name = "NAME")]
     runner: Option<String>,
 
@@ -171,23 +171,34 @@ fn collect_at(options: &Args, terminal: &Terminal, ports: &specforge_effects::Po
                 outln!(terminal, "{}: skipped: {why}", r.name);
                 continue;
             }
-            let s = &r.stats;
-            let by_convention = match r.by_convention {
-                0 => String::new(),
-                n => format!(", {n} linked by naming convention"),
-            };
-            outln!(
-                terminal,
-                "{}: {} entities, {} passed, {} failed, {} skipped ({} report file(s){by_convention})",
-                r.name,
-                s.entities,
-                s.passed,
-                s.failed,
-                s.skipped,
-                r.files
-            );
-            if r.facts > 0 {
-                outln!(terminal, "  facts: {} stored", r.facts);
+            match &r.tests {
+                // It merged no test results: say what it stored, never zero test counts.
+                None => outln!(
+                    terminal,
+                    "{}: {} fact(s) stored, no test results ({} report file(s) read)",
+                    r.name,
+                    r.facts,
+                    r.files
+                ),
+                Some(t) => {
+                    let by_convention = match t.by_convention {
+                        0 => String::new(),
+                        n => format!(", {n} linked by naming convention"),
+                    };
+                    outln!(
+                        terminal,
+                        "{}: {} entities, {} passed, {} failed, {} skipped ({} report file(s){by_convention})",
+                        r.name,
+                        t.entities,
+                        t.passed,
+                        t.failed,
+                        t.skipped,
+                        r.files
+                    );
+                    if r.facts > 0 {
+                        outln!(terminal, "  facts: {} stored", r.facts);
+                    }
+                }
             }
             if let Some(plan) = &r.plan {
                 let n = plan.report.affected_files.len();
