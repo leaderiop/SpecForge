@@ -182,3 +182,99 @@ fn an_update_of_local_installs_opens_no_registry() {
     let all = update(&request(&root, Reach::Major), &registry, &runtime()).unwrap_err();
     assert!(all.is(specforge_common::codes::E067), "{all:?}");
 }
+
+/// The E028 an update answers for a lock entry under `name`, a name v1.8 retired.
+fn retired_refusal(name: &str) -> UpdateStatus {
+    let retired = specforge_common::retired::retired_extension(name).unwrap();
+    UpdateStatus::Failed(
+        OpError::coded(
+            OpErrorKind::ExtensionNotFound,
+            specforge_common::codes::E028,
+            retired.message(),
+        )
+        .with_suggestion(retired.instead()),
+    )
+}
+
+#[specforge_test(requirement = "FEATURE-135")]
+fn a_retired_lock_entry_is_e028_and_no_registry_is_opened_for_it() {
+    // Built from the host list, so no line here spells a retired name (the gate's X3 row).
+    let software = specforge_common::retired::RETIRED_EXTENSIONS[0].package();
+    let dir = enabled_project(vec![entry(&software, "1.0.0", "registry", &[])]);
+    // Opening this registry fails: an update that opens it is refused outright.
+    let registry = MemoryRegistry::new()
+        .serving(old(&software, "1.1.0"))
+        .refusing_open(OpError::coded(
+            OpErrorKind::SchemaMismatch,
+            specforge_common::codes::E067,
+            "Failed to parse registry entry at index 0",
+        ));
+    let root = specforge_common::ProjectRoot::of(dir.path()).unwrap();
+    let lock_before = std::fs::read(lock_path(dir.path())).unwrap();
+
+    let named = UpdateRequest {
+        name: Some(&software),
+        ..request(&root, Reach::Major)
+    };
+    for req in [request(&root, Reach::Major), named] {
+        let outcome = update(&req, &registry, &runtime()).unwrap();
+        assert!(!outcome.applied());
+        assert_eq!(
+            outcome.extensions,
+            [ExtensionUpdate {
+                name: software.clone(),
+                status: retired_refusal(&software),
+            }]
+        );
+        let UpdateStatus::Failed(error) = &outcome.extensions[0].status else {
+            unreachable!()
+        };
+        assert_eq!(
+            error.message,
+            format!("extension '{software}' was retired in v1.8 (ADR 0394)")
+        );
+        assert_eq!(
+            error.suggestion.as_deref(),
+            Some("enable \"@gsd/core\" instead (its requirements are @gsd/core requirements now)")
+        );
+    }
+    assert!(registry.asked().is_empty(), "{:?}", registry.asked());
+    assert_eq!(std::fs::read(lock_path(dir.path())).unwrap(), lock_before);
+}
+
+#[specforge_test(requirement = "FEATURE-135")]
+fn an_entry_beside_a_retired_one_is_asked_and_the_retired_one_is_not() {
+    let vitest = specforge_common::retired::RETIRED_EXTENSIONS[6].package();
+    let dir = enabled_project(vec![
+        entry(&vitest, "1.0.0", "registry", &[]),
+        entry("@sdk/greet", "0.0.9", "registry", &[]),
+    ]);
+    let registry = MemoryRegistry::new()
+        .serving(old(&vitest, "1.1.0"))
+        .serving(old("@sdk/greet", "0.0.9"))
+        .serving(greet_published());
+    let root = specforge_common::ProjectRoot::of(dir.path()).unwrap();
+    let lock_before = std::fs::read(lock_path(dir.path())).unwrap();
+
+    let outcome = update(&request(&root, Reach::Major), &registry, &runtime()).unwrap();
+
+    assert_eq!(status_of(&outcome, &vitest), &retired_refusal(&vitest));
+    // greet's newer version is fetched and checked as before; the retired entry's failure holds
+    // it back, as any failure does.
+    assert!(!outcome.applied());
+    assert!(matches!(
+        status_of(&outcome, "@sdk/greet"),
+        UpdateStatus::Updated { to, .. } if to == "0.1.0"
+    ));
+    let asked: Vec<String> = registry
+        .asked()
+        .iter()
+        .map(|asked| format!("{asked:?}"))
+        .collect();
+    assert!(
+        asked.iter().all(|asked| !asked.contains(&vitest)),
+        "{asked:?}"
+    );
+    assert!(fetched(&registry), "{asked:?}");
+    assert_eq!(std::fs::read(lock_path(dir.path())).unwrap(), lock_before);
+}

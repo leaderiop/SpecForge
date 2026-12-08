@@ -188,6 +188,59 @@ fn add_and_init_refuse_a_retired_extension_with_the_same_message() {
     }
 }
 
+/// `update` answers a lock entry under a retired name with the same E028 and help, in text and JSON, before any
+/// registry is asked: this project configures none, which an update that asked one would refuse (E063).
+#[specforge_test_macros::test(requirement = "FEATURE-135")]
+fn update_answers_a_retired_lock_entry_without_a_registry() {
+    let project = TestProject::new();
+    let entries: Vec<Value> = packages()
+        .iter()
+        .map(|package| {
+            json!({"name": package, "version": "1.0.0", "source": "registry", "wasm_hash": "0".repeat(64)})
+        })
+        .collect();
+    let lock = json!({"lockfile_version": 1, "entries": entries});
+    project.write("specforge.lock", lock.to_string());
+    let cli = Cli::on(&project);
+
+    let text = cli.run(&["update"]);
+    let said = format!("{}{}", text.stdout, text.stderr);
+    assert_ne!(text.code, 0, "{said}");
+    assert!(!said.contains("E063"), "{said}");
+    for retired in RETIRED_EXTENSIONS {
+        let package = retired.package();
+        assert!(
+            said.contains(&format!("error[E028]: {package}: {}", retired.message())),
+            "{said}"
+        );
+        assert!(
+            said.contains(&format!("  hint: {}", retired.instead())),
+            "{said}"
+        );
+    }
+    assert!(!said.contains(&add_command()), "{said}");
+
+    let named = cli.run(&[
+        "update",
+        &RETIRED_EXTENSIONS[0].package(),
+        "--format",
+        "json",
+    ]);
+    assert_ne!(named.code, 0, "{}{}", named.stdout, named.stderr);
+    let document: Value = serde_json::from_str(&named.stdout).unwrap();
+    assert_eq!(
+        document["extensions"],
+        json!([{
+            "status": "failed",
+            "name": RETIRED_EXTENSIONS[0].package(),
+            "code": "E028",
+            "message": RETIRED_EXTENSIONS[0].message(),
+            "suggestion": RETIRED_EXTENSIONS[0].instead(),
+        }]),
+        "{document}"
+    );
+}
+
 /// No builtin is retired, which keeps the remedy sites that name only builtins from naming a retired one; every
 /// replacement is a builtin, so the edit the help names can always be made.
 #[specforge_test_macros::test(requirement = "FEATURE-028")]

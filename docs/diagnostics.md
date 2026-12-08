@@ -310,9 +310,10 @@ project names that v1.8 retired (ADR 0394), one of the seven starter extensions,
 is E028 too, and so is a `.wasm` file entry whose component declares one: it was
 retired in v1.8, and its help names the one specforge.json edit of that entry
 and what replaces it, with the peers `check` then names, or that nothing does;
-`add` and `init` refuse such a name, typed or declared by a local binary, and
-the settings command a `set` under it (an `unset` removes what W166 names), with
-the same message.
+`add` and `init` refuse such a name, typed or declared by a local binary, the
+settings command a `set` under it (an `unset` removes what W166 names), and
+`update` a lock entry under it, before any registry is asked, with the same
+message.
 
 Owner: core
 Level: error
