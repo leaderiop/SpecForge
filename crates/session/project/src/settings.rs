@@ -287,38 +287,34 @@ pub fn is_secret(extension: &str, name: &str, registry: &SettingsRegistry) -> bo
         .is_some_and(|declared| secret(extension, name, declared).is_some())
 }
 
-/// `text` (a `specforge.json`) with the written value of every setting a snippet must not repeat masked (ADR 0288:
-/// a secret's written value is never repeated): each setting of an extension the project does not load, whose
-/// secrets no declaration names, so any of its values may be one; each declared secret ([`is_secret`]); each member
-/// under `settings` whose key looks like a credential, at any depth (E087's judgment, a superset of what it reports).
-/// Every character of a masked value but `\n` and `\r` becomes `*`, one per character, so every line and every
-/// character column of the text is unchanged whatever the value's shape, and every span located in `text` still
-/// points where it did. A repeated key's earlier value is masked too.
-pub fn masked_secrets(
-    text: &str,
-    registry: &SettingsRegistry,
-    enabled: &[EnabledExtension],
-) -> String {
+/// `text` (a `specforge.json`) with the written value of every member a snippet must not repeat masked (ADR 0288:
+/// a secret's written value is never repeated): each setting of an extension with no loaded declaration (not
+/// enabled, or enabled but not installed or failed to load), whose secrets nothing names, so any of its values may
+/// be one; each declared secret ([`is_secret`]); and each member anywhere in the file whose key looks like a
+/// credential (E087's judgment, a superset of what it reports), a provider's `settings` included. Every character
+/// of a masked value but `\n` and `\r` becomes a mask character of the same UTF-8 length ([`mask`]), so every line,
+/// byte column and character column of the text is unchanged whatever the value's shape, and every span located in
+/// `text` still points where it did. A repeated key's earlier value is masked too.
+pub fn masked_secrets(text: &str, registry: &SettingsRegistry) -> String {
     let index = json_span::index(text);
-    let unread = |extension: &str| !enabled.iter().any(|e| e.name == extension);
+    let undeclared = |extension: &str| registry.of(extension).is_none();
     let mut masked: Vec<std::ops::Range<usize>> = Vec::new();
     for entry in index.written() {
-        let [settings, extension, rest @ ..] = entry.path.as_slice() else {
-            continue;
-        };
-        if settings.as_str() != "settings" {
-            continue;
-        }
-        let hide = match rest {
-            // An unread extension's settings written as anything but an object hold no names: all of it.
-            [] => unread(extension) && !text[entry.value.clone()].starts_with('{'),
-            [name] => {
-                unread(extension)
-                    || is_secret(extension, name, registry)
-                    || looks_like_a_credential(name)
-            }
-            [.., key] => entry.key.is_some() && looks_like_a_credential(key),
-        };
+        let credential = entry.key.is_some()
+            && entry
+                .path
+                .last()
+                .is_some_and(|key| looks_like_a_credential(key));
+        let hide = credential
+            || match entry.path.as_slice() {
+                [settings, extension, rest @ ..] if settings.as_str() == "settings" => match rest {
+                    // An undeclared extension's settings written as anything but an object hold no names: all of it.
+                    [] => undeclared(extension) && !text[entry.value.clone()].starts_with('{'),
+                    [name] => undeclared(extension) || is_secret(extension, name, registry),
+                    _ => false,
+                },
+                _ => false,
+            };
         if hide {
             masked.push(entry.value.clone());
         }
@@ -326,9 +322,20 @@ pub fn masked_secrets(
     text.char_indices()
         .map(|(at, c)| {
             let hidden = c != '\n' && c != '\r' && masked.iter().any(|r| r.contains(&at));
-            if hidden { '*' } else { c }
+            if hidden { mask(c) } else { c }
         })
         .collect()
+}
+
+/// The character a masked `c` becomes: one of `c`'s UTF-8 length, so a span's byte and character columns both
+/// hold (`*`, `·`, `∗`, or `🔒` for a four-byte character).
+fn mask(c: char) -> char {
+    match c.len_utf8() {
+        1 => '*',
+        2 => '·',
+        3 => '∗',
+        _ => '🔒',
+    }
 }
 
 /// E087 when `key` names a declared secret or looks like a credential and is no declared setting.

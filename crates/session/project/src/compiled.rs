@@ -366,8 +366,7 @@ impl CompiledProject {
         let mut sources = self.source_texts();
         let env = self.environment();
         if let Some(text) = &env.config().text {
-            let masked =
-                crate::settings::masked_secrets(text, env.registries().settings(), env.enabled());
+            let masked = crate::settings::masked_secrets(text, env.registries().settings());
             sources.insert(PROJECT_FILE.to_string(), masked.into());
         }
         sources

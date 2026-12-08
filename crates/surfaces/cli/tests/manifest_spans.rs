@@ -94,3 +94,61 @@ fn a_multi_line_secret_keeps_every_later_span_on_its_line() {
         "{out}"
     );
 }
+
+#[specforge_test_macros::test(requirement = "FEATURE-017")]
+fn an_extension_listed_but_not_loaded_has_every_setting_masked() {
+    // `@acme/notinstalled` is enabled but not installed, so nothing declares which of its values is a secret.
+    let out = check(
+        r#"{
+  "extensions": ["@gsd/core", "@acme/notinstalled"],
+  "name": "a",
+  "spec_root": "spec",
+  "settings": { "@acme/notinstalled": { "pat": "LEAKME1" }, "@acme/x": { "a": "LEAKME2" } }
+}"#,
+    );
+    assert!(out.contains("W166"), "{out}");
+    assert!(out.contains(r#""pat": "#), "{out}");
+    assert!(!out.contains("LEAKME1"), "{out}");
+    assert!(!out.contains("LEAKME2"), "{out}");
+}
+
+#[specforge_test_macros::test(requirement = "FEATURE-017")]
+fn a_credential_looking_key_outside_settings_is_masked() {
+    // A provider's settings are passed on as written: its token is a secret like any other.
+    let out = check(
+        r#"{"extensions": ["@gsd/core"], "name": "d", "spec_root": "spec", "providers": [{"scheme": "gh", "alias": "github", "extension": "@acme/gh", "settings": {"api_token": "ghp_PROVIDERLEAK"}}], "settings": {"@acme/x": {"a": 1}}}"#,
+    );
+    assert!(out.contains("W166"), "{out}");
+    assert!(out.contains(r#""api_token": "#), "{out}");
+    assert!(!out.contains("ghp_PROVIDERLEAK"), "{out}");
+}
+
+#[specforge_test_macros::test(requirement = "FEATURE-017")]
+fn a_non_ascii_line_keeps_the_column_and_the_underline() {
+    // `€` is one character and three bytes: the location names the key's character column, and the underline
+    // starts under the key.
+    let out = check(
+        r#"{
+  "extensions": ["@gsd/core"],
+  "name": "b",
+  "spec_root": "spec",
+  "settings": { "@acme/€": { "a": 1 }, "@acme/x": { "a": 2 } }
+}"#,
+    );
+    assert!(out.contains("specforge.json:5:17"), "{out}");
+    let lines: Vec<&str> = out.lines().collect();
+    let header = lines
+        .iter()
+        .position(|l| l.contains("specforge.json:5:40"))
+        .unwrap_or_else(|| panic!("no report at 5:40: {out}"));
+    let snippet = header
+        + lines[header..]
+            .iter()
+            .position(|l| l.contains(r#""@acme/x""#))
+            .unwrap_or_else(|| panic!("no snippet line: {out}"));
+    let (snippet, underline) = (lines[snippet], lines[snippet + 1]);
+    let column = |line: &str, at: usize| line[..at].chars().count();
+    let key = column(snippet, snippet.find(r#""@acme/x""#).unwrap());
+    let under = column(underline, underline.find('─').unwrap());
+    assert_eq!(key, under, "{out}");
+}

@@ -31,11 +31,12 @@ fn extension() -> ContributionsBuilder {
 #[specforge_test_macros::test(requirement = "FEATURE-028")]
 fn the_manifest_a_renderer_holds_masks_every_secret_and_keeps_every_line() {
     // A loaded extension's credential-looking keys at any depth, a repeated key's earlier value too, and anything
-    // under an extension the project does not load are masked character by character; the rest is as written.
+    // under an extension the project does not load are masked character by character, each by a character of its
+    // UTF-8 length, so the text keeps its bytes and its characters per line; the rest is as written.
     let text = r#"{"name": "p", "version": "0.1.0", "extensions": ["@pin/plain"],
   "settings": {
     "@pin/plain": {"mode": "on", "password": "p-one", "password": "p-two",
-      "auth": {"github_token": "ghp-1"}},
+      "auth": {"github_token": "ghp-1-é€😀"}},
     "@x/unread": "whole-value",
     "@x/other": {"region": ["eu",
       "us"]}
