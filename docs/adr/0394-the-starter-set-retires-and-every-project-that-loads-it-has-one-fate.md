@@ -1,6 +1,6 @@
 # The starter set retires, and every project that loads it has one fate
 
-**Status:** accepted (2026-11-26, round R7 (v1.8), Phase 15); D23 added 2026-12-07 (the v1.8 audit). **Amends**
+**Status:** accepted (2026-11-26, round R7 (v1.8), Phase 15); D23 added 2026-12-07 (the v1.8 audit), its update bullet 2026-12-08. **Amends**
 [ADR 0002](0002-test-runner-extensions.md) (testing, cargo-test and vitest retire, with the coverage analysis, its
 A-codes and W004/W009; init accompanies nothing: D5, D6, D10, D20),
 [ADR 0004](0004-architecture-migration-decisions.md) D2-f (the shared coverage crate retires and only `Status` moves
@@ -563,6 +563,12 @@ followed the help could not leave the error.
   read (`Installable::read`, `crates/app/ops/src/extension/candidate.rs`, after the builtin-name rule), with the same
   message and help, and nothing is written: `add` never accepts what the load would refuse. A version written after
   the name is still the retired extension; a near name (another scope, another case, a longer name) is none.
+- **update.** `specforge update` (`crates/app/ops/src/extension/update.rs`) answers a selected lock entry under a
+  retired name before the registry is opened and before `newer` asks for its versions: the entry is `Failed` with
+  E028, the message and the typed-name help, as add gives them, whatever its source. An update whose selected
+  registry entries are all retired opens no registry (with none configured it is that E028, not E063), and `update
+  <retired name>` gets the same answer. Another entry beside it is still asked and checked, and held back by the
+  failure as any failure holds it back; the CLI prints the E028 in text and JSON. No MCP tool runs update.
 - **The remedy sweep.** Every other help that renders the add command for a name answers `retired_extension()` first
   where the name can be a retired one: E027's missing peer (`peers::of`, shared by the registry build and the add and
   update gate: the retired message, what to enable instead, or a version of the dependent that does not require it),
@@ -580,7 +586,10 @@ followed the help could not leave the error.
   keeps the gate at two dependencies, and the hook's `x3` row compiles nothing of the host.
 - **The commits.** 9425decd3, with its end-to-end test `crates/surfaces/cli/tests/retired_extensions.rs`; the local
   binary, the file entry, the settings `unset`, the peers in the edit and the gate's scope 105aa87bf
-  (`the_edit_and_the_peers_check_then_names_leave_check_clean` follows the help as written).
+  (`the_edit_and_the_peers_check_then_names_leave_check_clean` follows the help as written); update 5b1a4323b
+  (`a_retired_lock_entry_is_e028_and_no_registry_is_opened_for_it`, on a registry that refuses to open,
+  `an_entry_beside_a_retired_one_is_asked_and_the_retired_one_is_not` and
+  `update_answers_a_retired_lock_entry_without_a_registry`).
 
 ## Rejected
 
@@ -602,6 +611,8 @@ followed the help could not leave the error.
 - **The list in specforge-installed:** the kernel's peer rule could not read it (D23).
 - **A lock entry reviving a retired name:** the seven were builtins, never locked, so such an entry can only be a
   squatted name (D23).
+- **update refusing the whole run for a retired entry (an error, not a status):** update reports every entry's
+  refusal as that entry's status, and the other entries' answers would be lost (D23).
 - **Suggesting the replacement through the add command:** the edit is one line of specforge.json, and the add command
   is what the retired name's help must never name (D23).
 
