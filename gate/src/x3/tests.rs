@@ -530,15 +530,21 @@ fn a_symlink_is_read_as_its_link_text_and_never_followed() {
 }
 
 /// The host's list of the seven (`specforge_common::retired::RETIRED_EXTENSIONS`) names the same extensions, in the
-/// same order: the gate has no host dependency (ADR 0375), so it reads the host file's `name` fields.
+/// same order, under the scope X3 counts: the gate has no host dependency (ADR 0375), so it reads the host file's
+/// `name` fields, wherever a line puts them, and its `SCOPE` const.
 #[test]
 fn the_retired_list_is_the_hosts() {
     let path = specforge_repo_root::repo_root().join("crates/kernel/common/src/retired.rs");
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    const FIELD: &str = "name: \"";
     let names: Vec<&str> = text
-        .lines()
-        .filter_map(|line| line.trim().strip_prefix("name: \""))
-        .filter_map(|rest| rest.strip_suffix("\","))
+        .match_indices(FIELD)
+        // A whole field name: `rename: "` is none.
+        .filter(|(at, _)| !text[..*at].ends_with(|c: char| c.is_alphanumeric() || c == '_'))
+        .filter_map(|(at, _)| text[at + FIELD.len()..].split_once('"'))
+        .map(|(name, _)| name)
         .collect();
     assert_eq!(names, RETIRED, "{}", path.display());
+    let scope = format!("const SCOPE: &str = \"{NAME_FORM}\";");
+    assert!(text.contains(&scope), "{}: no `{scope}`", path.display());
 }

@@ -315,8 +315,10 @@ fn a_secret_in_specforge_json_is_e087_and_never_echoed() {
 
 #[specforge_test_macros::test(requirement = "FEATURE-028")]
 fn settings_for_an_extension_not_enabled_are_w166() {
-    let (resolved, found) = resolve(json!({"@t/other": {"x": 1, "y": 2}, "@t/s": {"flag": true}}));
-    assert_eq!(codes_of(&found), ["W166"]);
+    // An emptied object holds no settings, so nothing goes unread: no W166 (an unset's last setting leaves one).
+    let (resolved, found) =
+        resolve(json!({"@t/other": {"x": 1, "y": 2}, "@t/s": {"flag": true}, "@t/emptied": {}}));
+    assert_eq!(codes_of(&found), ["W166"], "{found:#?}");
     assert!(
         found[0]
             .message

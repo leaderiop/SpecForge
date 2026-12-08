@@ -153,8 +153,9 @@ pub struct LoadFailure {
 pub enum LoadProblem {
     /// E028: no lock entry.
     NotInstalled,
-    /// E028: the name is one of the extensions v1.8 retired (ADR 0394); its help names the one specforge.json edit
-    /// and what replaces it, never the add command. Decided before the lock is asked.
+    /// E028: the name an entry names, or the name a `.wasm` file entry's component declares, is one of the extensions
+    /// v1.8 retired (ADR 0394); its help names the one specforge.json edit of that entry and what replaces it, never
+    /// the add command. A named entry's is decided before the lock is asked.
     Retired(&'static RetiredExtension),
     /// E028: specforge.lock is there and can't be read.
     LockUnreadable,
@@ -258,7 +259,7 @@ impl LoadProblem {
     fn named(&self, name: &str, installed: &Installed) -> Diagnostic {
         match self {
             LoadProblem::Retired(retired) => {
-                Diagnostic::new(codes::E028, retired.message()).with_suggestion(retired.edit())
+                Diagnostic::new(codes::E028, retired.message()).with_suggestion(retired.edit(name))
             }
             LoadProblem::NotInstalled => Diagnostic::new(
                 codes::E028,
@@ -371,6 +372,7 @@ impl LoadProblem {
                 format!("{} declares '{declared}', not '{written}'", file.display()),
                 format!("write \"{declared}={path}\", or just \"{path}\""),
             ),
+            LoadProblem::Retired(retired) => refused(retired.message(), retired.edit(key)),
             LoadProblem::BuiltinsName { declared } => refused(
                 format!(
                     "{} declares '{declared}', the name of a builtin extension: only the builtin loads under it",
@@ -393,7 +395,6 @@ impl LoadProblem {
                     .to_string(),
             ),
             LoadProblem::NotInstalled
-            | LoadProblem::Retired(_)
             | LoadProblem::LockUnreadable
             | LoadProblem::ModuleMissing { .. }
             | LoadProblem::Changed { .. }

@@ -115,6 +115,43 @@ fn add_refuses_a_binary_that_claims_a_builtins_name() {
     assert_eq!(files_under(dir.path()), before);
 }
 
+/// A local binary whose component declares a name v1.8 retired (ADR 0394), a build from the old tree say, is refused
+/// as the name typed is: E028 with what to enable instead, and nothing written, so no later load is E028.
+#[specforge_test(requirement = "INVARIANT-067")]
+fn add_refuses_a_binary_that_declares_a_retired_name() {
+    use crate::config::testing::files_under;
+    let retired = &specforge_common::retired::RETIRED_EXTENSIONS[0];
+    let dir = project_with(EMPTY_PROJECT);
+    let file = tempfile::tempdir().unwrap();
+    let wasm = file.path().join("old.wasm");
+    std::fs::write(&wasm, b"\0asm old").unwrap();
+    let package = retired.package();
+    let old = runtime().binary(b"\0asm old", move || {
+        use specforge_extension_sdk::{ContributionsBuilder, ExtensionMeta};
+        ContributionsBuilder::new(ExtensionMeta::new(&package, "1.0.0"))
+    });
+    let before = files_under(dir.path());
+
+    let error = add(
+        &local_request(
+            &specforge_common::ProjectRoot::of(dir.path()).unwrap(),
+            &wasm,
+        ),
+        &crate::registry::Unconfigured("add"),
+        &old,
+    )
+    .unwrap_err();
+
+    assert_eq!(error.error.code.as_ref(), "E028");
+    assert_eq!(error.error.kind, OpErrorKind::ExtensionNotFound);
+    assert_eq!(error.error.message, retired.message());
+    assert_eq!(
+        error.error.suggestion.as_deref(),
+        Some(retired.instead().as_str())
+    );
+    assert_eq!(files_under(dir.path()), before);
+}
+
 #[specforge_test(requirement = "FEATURE-106")]
 fn a_local_path_that_names_nothing_is_e040() {
     use crate::config::testing::files_under;

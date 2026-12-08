@@ -83,17 +83,17 @@ impl RetiredExtension {
         )
     }
 
-    /// The help of a `specforge.json` entry that names it: the one edit to make.
-    pub fn edit(&self) -> String {
-        let package = self.package();
+    /// The help of the `specforge.json` entry `entry` that enables it (its name, or a `.wasm` file entry declaring
+    /// it): the one edit to make. The replacement's own required peers are named by `check` after the edit (E027).
+    pub fn edit(&self, entry: &str) -> String {
         match self.replaced_by {
             Some(replacement) => format!(
-                "edit specforge.json: remove \"{package}\" from \"extensions\" and add \"{replacement}\" there if it \
-                 is not there yet ({})",
+                "edit specforge.json: remove \"{entry}\" from \"extensions\" and add \"{replacement}\" there if it is \
+                 not there yet, with the peers it requires, which check then names ({})",
                 self.why
             ),
             None => format!(
-                "edit specforge.json: remove \"{package}\" from \"extensions\" ({})",
+                "edit specforge.json: remove \"{entry}\" from \"extensions\" ({})",
                 self.why
             ),
         }
@@ -135,10 +135,24 @@ mod tests {
             );
             assert!(
                 retired
-                    .edit()
+                    .edit(&package)
                     .starts_with(&format!("edit specforge.json: remove \"{package}\""))
             );
-            for help in [retired.edit(), retired.instead()] {
+            assert!(
+                retired
+                    .edit("old.wasm")
+                    .starts_with("edit specforge.json: remove \"old.wasm\"")
+            );
+            if retired.replaced_by.is_some() {
+                assert!(
+                    retired
+                        .edit(&package)
+                        .contains("with the peers it requires"),
+                    "{}",
+                    retired.edit(&package)
+                );
+            }
+            for help in [retired.edit(&package), retired.instead()] {
                 assert!(help.contains(retired.why), "{help}");
                 assert!(!help.contains(&add), "{help}");
                 if let Some(replacement) = retired.replaced_by {

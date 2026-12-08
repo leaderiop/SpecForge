@@ -81,7 +81,7 @@ pub fn not_a_builtins_name(name: &str) -> Result<(), OpError> {
 /// A binary to install (`add`, `update`, `init`): its module and what it
 /// declares, checked as an installed extension must be — a loadable
 /// extension (E028) that does not claim a builtin's name
-/// (`extension_conflict`).
+/// (`extension_conflict`) nor one v1.8 retired (E028, ADR 0394 D23).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Installable {
     module: Module,
@@ -97,6 +97,15 @@ impl Installable {
                 specforge_common::remedy::command("specforge add {}", &[declaration.name()])
             ))
         })?;
+        // A name v1.8 retired (ADR 0394) is refused as its name typed is: every load after would be E028.
+        if let Some(retired) = specforge_common::retired::retired_extension(declaration.name()) {
+            return Err(OpError::coded(
+                OpErrorKind::ExtensionNotFound,
+                codes::E028,
+                retired.message(),
+            )
+            .with_suggestion(retired.instead()));
+        }
         Ok(Installable {
             module,
             declaration,

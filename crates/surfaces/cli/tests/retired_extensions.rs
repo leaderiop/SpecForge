@@ -40,7 +40,11 @@ fn check_and_doctor_say_a_retired_extension_was_retired() {
             "{}: {said}",
             retired.name
         );
-        assert!(said.contains(&retired.edit()), "{}: {said}", retired.name);
+        assert!(
+            said.contains(&retired.edit(&retired.package())),
+            "{}: {said}",
+            retired.name
+        );
     }
     assert!(!said.contains(&add_command()), "{said}");
 
@@ -83,14 +87,17 @@ fn mcp_validate_reports_a_retired_extension() {
     assert!(!text.contains(&add_command()), "{text}");
 }
 
+/// The edit each help names, followed as written: the retired entries out and their replacements in leave only the
+/// replacements' peers missing, which check then names (E027, no E028), a peer's own peers once it is in; with the
+/// peers it named in, check is clean, and they are the ones `add` enables beside the replacements.
 #[specforge_test_macros::test(requirement = "FEATURE-028")]
-fn the_edit_the_help_names_leaves_check_clean() {
+fn the_edit_and_the_peers_check_then_names_leave_check_clean() {
     let mut replacements: Vec<&str> = RETIRED_EXTENSIONS
         .iter()
         .filter_map(|retired| retired.replaced_by)
         .collect();
     replacements.dedup();
-    // The builtins the replacements require, as `add` enables them: the rest of a project that checks clean.
+    // The builtins the replacements require, as `add` enables them.
     let peers_of = TestProject::new();
     let added = Cli::on(&peers_of).run(&[&["add"], replacements.as_slice()].concat());
     assert_eq!(added.code, 0, "{}{}", added.stdout, added.stderr);
@@ -104,31 +111,45 @@ fn the_edit_the_help_names_leaves_check_clean() {
         .map(|entry| entry.as_str().unwrap().to_string())
         .filter(|entry| !replacements.contains(&entry.as_str()))
         .collect();
+    assert!(!peers.is_empty(), "{config}");
 
-    // A project naming the seven beside those peers fails check, each retired entry E028.
-    let project = enabling(&[peers.clone(), packages()].concat());
+    // A project naming the seven fails check, each retired entry E028.
+    let project = enabling(&packages());
     let cli = Cli::on(&project);
     let check = cli.run(&["check"]);
     assert_ne!(check.code, 0, "{}{}", check.stdout, check.stderr);
 
-    // The edit each help names: the retired entry removed, its replacement added if it is not there yet.
-    let mut edited = peers;
-    for retired in RETIRED_EXTENSIONS {
-        if let Some(replacement) = retired.replaced_by
-            && !edited.iter().any(|e| e == replacement)
-        {
-            edited.push(replacement.to_string());
+    // The edit each help names: the retired entry removed, its replacement added if it is not there yet; then each
+    // peer check names (E027), until it names none. No retired extension is named on the way.
+    let mut edited: Vec<String> = replacements.iter().map(|r| r.to_string()).collect();
+    let mut clean = false;
+    for _ in 0..=peers.len() {
+        let config = json!({"name": "t", "version": "0.1.0", "extensions": edited});
+        std::fs::write(project.root().join("specforge.json"), config.to_string()).unwrap();
+        let check = cli.run(&["check"]);
+        let said = format!("{}{}", check.stdout, check.stderr);
+        assert!(!said.contains("E028"), "{edited:?}: {said}");
+        let mut named: Vec<String> = said
+            .split("requires peer dependency '")
+            .skip(1)
+            .filter_map(|rest| rest.split_once('\'').map(|(peer, _)| peer.to_string()))
+            .filter(|peer| !edited.contains(peer))
+            .collect();
+        named.sort();
+        named.dedup();
+        if named.is_empty() {
+            assert_eq!(check.code, 0, "{edited:?}: {said}");
+            clean = true;
+            break;
         }
+        edited.extend(named);
     }
-    let config = json!({"name": "t", "version": "0.1.0", "extensions": edited});
-    std::fs::write(project.root().join("specforge.json"), config.to_string()).unwrap();
-    let check = cli.run(&["check"]);
-    assert_eq!(
-        check.code, 0,
-        "{edited:?}: {}{}",
-        check.stdout, check.stderr
-    );
-    assert!(!check.stdout.contains("E028") && !check.stderr.contains("E028"));
+    assert!(clean, "{edited:?}");
+    let mut needed = edited[replacements.len()..].to_vec();
+    needed.sort();
+    let mut peers = peers;
+    peers.sort();
+    assert_eq!(needed, peers);
 
     // `remove` takes a retired entry out, and check is clean again.
     let formal = RETIRED_EXTENSIONS[2].package();

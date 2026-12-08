@@ -205,4 +205,24 @@ fn a_retired_extension_is_refused_before_any_registry() {
             Some(retired.instead().as_str())
         );
     }
+
+    // A version after the name is still the retired extension; a near name is none, and reaches its own outcome: no
+    // registry configured (E063), or no package name (E054).
+    let software = specforge_common::retired::RETIRED_EXTENSIONS[0];
+    let package = software.package();
+    for (specifier, code) in [
+        (format!("{package}@1.0"), "E028"),
+        (format!("{package}x"), "E063"),
+        (package.replace("@specforge/", "@other/"), "E063"),
+        (package.replace("@specforge/", "@SpecForge/"), "E054"),
+    ] {
+        let request = several(&root, vec![specifier.clone()], false);
+        let error = add(&request, &crate::registry::Unconfigured("add"), &runtime()).unwrap_err();
+        assert_eq!(error.error.code.as_ref(), code, "{specifier}: {error:?}");
+        assert_eq!(
+            error.error.message == software.message(),
+            code == "E028",
+            "{specifier}: {error:?}"
+        );
+    }
 }

@@ -559,4 +559,36 @@ fn a_retired_extension_is_e028_naming_its_replacement() {
     let loaded = load_with(dir.path(), &entries(&["@acme/zz"]), &runtime());
     let help = reported(dir.path(), &loaded)[0].suggestion.clone().unwrap();
     assert!(help.contains(&format!("{add} @acme/zz")), "{help}");
+
+    // A version written after the name is still the retired extension; a near name is none, and has its own outcome:
+    // not installed, or (another case) no package name (E072).
+    let software = &retired[0];
+    for entry in [
+        format!("{software}@1.0"),
+        format!("{software}x"),
+        software.replace("@specforge/", "@other/"),
+        software.replace("@specforge/", "@SpecForge/"),
+    ] {
+        let dir = TempDir::new().unwrap();
+        let loaded = load_with(dir.path(), &entries(&[entry.as_str()]), &runtime());
+        let problem = &loaded.enabled[0].failure.as_ref().unwrap().problem;
+        let diagnostic = &reported(dir.path(), &loaded)[0];
+        match entry.as_str() {
+            suffixed if suffixed.ends_with("@1.0") => {
+                assert!(
+                    matches!(problem, LoadProblem::Retired(_)),
+                    "{entry}: {problem:?}"
+                );
+                assert_eq!(diagnostic.message, RETIRED_EXTENSIONS[0].message());
+            }
+            cased if cased.starts_with("@SpecForge/") => assert!(
+                matches!(problem, LoadProblem::NotAPackageName { .. }),
+                "{entry}: {problem:?}"
+            ),
+            _ => assert_eq!(problem, &LoadProblem::NotInstalled, "{entry}"),
+        }
+        if !entry.ends_with("@1.0") {
+            assert!(!diagnostic.message.contains("retired"), "{diagnostic:?}");
+        }
+    }
 }

@@ -307,9 +307,12 @@ the failure costs is the operation's: a check pass's is the compile's error, an
 analyze pass's a finding of that pass. Report the failure to the extension's
 author, and confirm the extension is installed and up to date. An extension the
 project names that v1.8 retired (ADR 0394), one of the seven starter extensions,
-is E028 too: it was retired in v1.8, and its help names the one specforge.json
-edit and what replaces it, or that nothing does; `add`, `init` and the settings
-command refuse such a name with the same message.
+is E028 too, and so is a `.wasm` file entry whose component declares one: it was
+retired in v1.8, and its help names the one specforge.json edit of that entry
+and what replaces it, with the peers `check` then names, or that nothing does;
+`add` and `init` refuse such a name, typed or declared by a local binary, and
+the settings command a `set` under it (an `unset` removes what W166 names), with
+the same message.
 
 Owner: core
 Level: error
@@ -3203,10 +3206,10 @@ W166: Settings for an extension that is not enabled
 `settings` in `specforge.json` holds an object for an extension that no entry of
 `extensions` enables (ADR 0288), so nothing reads it, as W118 says of a
 provider. Add the extension to `extensions` (`specforge add <name>`), or remove
-its settings; for an extension v1.8 retired (ADR 0394) the help says so and
-names what to enable instead of offering to add it. An enabled extension that
-failed to load keeps its settings unchecked and reports its own failure (E028,
-E070).
+its settings (`specforge settings unset`; an emptied object holds none, and is
+no W166); for an extension v1.8 retired (ADR 0394) the help says so and names
+what to enable instead of offering to add it. An enabled extension that failed
+to load keeps its settings unchecked and reports its own failure (E028, E070).
 
 Owner: core
 Level: warning

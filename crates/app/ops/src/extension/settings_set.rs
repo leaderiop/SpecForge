@@ -147,6 +147,7 @@ pub fn set_setting(
             .is_some_and(|d| d.find(request.name).is_some());
         let field = match &*error.code {
             "extension_not_enabled" => SettingsSetField::Extension,
+            code if codes::E028.matches(code) => SettingsSetField::Extension,
             code if codes::E087.matches(code) => SettingsSetField::Name,
             code if codes::E086.matches(code) && !declared => SettingsSetField::Name,
             _ => SettingsSetField::Value,
@@ -179,8 +180,12 @@ fn write(view: &ProjectView<'_>, request: &SetRequest<'_>) -> Result<SetOutcome,
     let root = view.project_root()?;
     let registry = view.registries().settings();
     let enabled = view.env().enabled();
-    // A name v1.8 retired (ADR 0394) is answered first: enabling it is no remedy.
-    if let Some(retired) = specforge_common::retired::retired_extension(request.extension) {
+    // A name v1.8 retired (ADR 0394) is answered first: enabling it is no remedy. Removing a setting written under it
+    // is what W166 asks, so an unset of a written one goes on; anything else is refused.
+    let retired = specforge_common::retired::retired_extension(request.extension);
+    if let Some(retired) = retired
+        && !(matches!(request.change, SettingChange::Unset) && is_written(view, request)?)
+    {
         return Err(OpError::coded(
             OpErrorKind::ExtensionNotFound,
             codes::E028,
@@ -188,8 +193,9 @@ fn write(view: &ProjectView<'_>, request: &SetRequest<'_>) -> Result<SetOutcome,
         )
         .with_suggestion(retired.instead()));
     }
-    if registry.of(request.extension).is_none()
-        || !enabled.iter().any(|e| e.name == request.extension)
+    if retired.is_none()
+        && (registry.of(request.extension).is_none()
+            || !enabled.iter().any(|e| e.name == request.extension))
     {
         return Err(OpError::new(
             OpErrorKind::ExtensionNotFound,
@@ -215,14 +221,18 @@ fn write(view: &ProjectView<'_>, request: &SetRequest<'_>) -> Result<SetOutcome,
     };
     // shortcut: the value of a rejected secret is never scanned or echoed, only its name is checked; a secret hidden inside a JSON block value is not looked for.
     let written = matches!(request.change, SettingChange::Unset) && is_written(view, request)?;
-    let admitted = admit(
-        request.extension,
-        request.name,
-        value.as_ref(),
-        written,
-        registry,
-    )
-    .map_err(refused)?;
+    // A retired extension declares no settings: its written one is removed, nothing admitted.
+    let admitted = match retired {
+        Some(_) => None,
+        None => admit(
+            request.extension,
+            request.name,
+            value.as_ref(),
+            written,
+            registry,
+        )
+        .map_err(refused)?,
+    };
     if value.is_some() && admitted.is_none() {
         return Err(invalid(
             format!("'{}' cannot be set to null", request.name),

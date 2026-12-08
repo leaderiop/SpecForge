@@ -174,6 +174,14 @@ fn read(
                 }
             }
         };
+        // An emptied object (an unset's last setting leaves one) holds no settings: nothing goes unread, or is checked.
+        if settings
+            .get(extension.as_str())
+            .and_then(Value::as_object)
+            .is_some_and(Map::is_empty)
+        {
+            continue;
+        }
         if !enabled.iter().any(|e| e.name == *extension) {
             found.push(
                 Diagnostic::new(

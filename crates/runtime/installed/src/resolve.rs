@@ -71,7 +71,8 @@ pub struct FileEntry<'a> {
 impl FileEntry<'_> {
     /// Whether a component declaring `declared` is what this entry enables, in this order (ADR 0223
     /// D2). It must declare a package name (`NotAPackageName`, E072, ADR 0036: the rule every other
-    /// entry point holds a declared name to), the name written before `=` when there is one
+    /// entry point holds a declared name to), none v1.8 retired (`Retired`, ADR 0394 D23), the name
+    /// written before `=` when there is one
     /// (`NotTheNameWritten`), never a builtin's name
     /// (`BuiltinsName`: only the builtin loads under it, ADR 0214), and an extension an entry tried
     /// before it must not already be loaded under that name (`AlreadyLoaded`; `loaded` says which
@@ -86,6 +87,10 @@ impl FileEntry<'_> {
             return Err(LoadProblem::NotAPackageName {
                 reason: why.to_string(),
             });
+        }
+        // A name v1.8 retired (ADR 0394) loads from no file either: its entry is told its fate, as a named entry is.
+        if let Some(retired) = specforge_common::retired::retired_extension(declared) {
+            return Err(LoadProblem::Retired(retired));
         }
         if let Some(written) = self.written.filter(|written| *written != declared) {
             return Err(LoadProblem::NotTheNameWritten {
