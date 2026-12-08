@@ -34,11 +34,22 @@ pub struct KindGuide<'a> {
     /// The kind's entities, in id order.
     pub existing: Vec<&'a str>,
     /// Why no agent infers the kind's entities from a codebase, or `None` when an agent does: the registry's
-    /// `KindRegistryEntry::not_inferred`, in words (ADR 0397 D9).
-    pub not_inferred: Option<&'static str>,
+    /// `KindRegistryEntry::not_inferred` (ADR 0397 D9); [`Self::why_not_inferred`] says it in words.
+    pub not_inferred: Option<NotInferred>,
 }
 
 impl KindGuide<'_> {
+    /// Why no agent infers the kind's entities, as the guide says it; `None` when an agent does.
+    pub fn why_not_inferred(&self) -> Option<&'static str> {
+        self.not_inferred.map(|reason| match reason {
+            NotInferred::Declared => "records of the work, written by their extension's commands",
+            NotInferred::HumanOnly => "only a person writes them",
+            NotInferred::Collected => {
+                "facts a collector writes with `specforge collect`, never a spec file"
+            }
+        })
+    }
+
     /// An example entity of the kind: its required fields, then its first
     /// three optional ones, in name order, each written the way its type is
     /// written (`"..."`, `0`, `true`, an enum's declared default else its
@@ -67,7 +78,7 @@ impl KindGuide<'_> {
     pub fn document(&self) -> KindGuideDocument {
         KindGuideDocument {
             kind: self.keyword.to_string(),
-            not_inferred: self.not_inferred,
+            not_inferred: self.why_not_inferred(),
             extension: self.extension.to_string(),
             description: self.description.map(str::to_string),
             existing_entity_ids: self.existing.iter().map(|id| id.to_string()).collect(),
@@ -215,7 +226,7 @@ impl<'a> InferenceGuide<'a> {
                 .kinds
                 .iter()
                 .filter_map(|kind| {
-                    kind.not_inferred.map(|why| NotInferredKind {
+                    kind.why_not_inferred().map(|why| NotInferredKind {
                         kind: kind.keyword.to_string(),
                         extension: kind.extension.to_string(),
                         why,
@@ -263,11 +274,10 @@ pub struct GuideKind {
     pub inference_guide: String,
 }
 
-/// The project's inference guide: its kinds are the authored ones, never a kind a collector writes (its entities
-/// are facts, not inferred).
+/// The project's inference guide: every registered kind, each marked with why no agent infers it when none does (a
+/// collector's facts too, ADR 0397 D9); a surface that lists kinds to infer keeps the unmarked ones.
 pub fn guide<'a>(view: &ProjectView<'a>) -> InferenceGuide<'a> {
     let existing = existing_by_kind(view);
-    let registered = view.registries().kinds();
     let kinds = view
         .registries()
         .declarations()
@@ -279,7 +289,6 @@ pub fn guide<'a>(view: &ProjectView<'a>) -> InferenceGuide<'a> {
                 .map(move |descriptor| (declaration, descriptor))
         })
         .filter(|(declaration, descriptor)| registered_for(view, declaration, descriptor))
-        .filter(|(_, descriptor)| !registered.is_collected(keyword(descriptor)))
         .map(|(declaration, descriptor)| kind_of(view, declaration, descriptor, &existing))
         .collect();
     InferenceGuide {
@@ -389,16 +398,7 @@ fn kind_of<'a>(
             .registries()
             .kinds()
             .get(keyword)
-            .and_then(KindRegistryEntry::not_inferred)
-            .map(why_not_inferred),
-    }
-}
-
-/// Why no agent infers a kind's entities, as the guide says it.
-fn why_not_inferred(reason: NotInferred) -> &'static str {
-    match reason {
-        NotInferred::Declared => "records of the work, written by their extension's commands",
-        NotInferred::HumanOnly => "only a person writes them",
+            .and_then(KindRegistryEntry::not_inferred),
     }
 }
 

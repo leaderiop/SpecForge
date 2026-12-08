@@ -34,6 +34,8 @@ pub enum NotInferred {
     Declared,
     /// Only a person writes its entities (`writer: human`, ADR 0289): an agent's create is refused.
     HumanOnly,
+    /// A collector writes its entities (`writer: collector`, ADR 0327): facts, never typed in a spec file (E115).
+    Collected,
 }
 
 impl KindRegistryEntry {
@@ -43,21 +45,18 @@ impl KindRegistryEntry {
     }
 
     /// Why no agent infers its entities from a codebase, or `None` when an agent does: the one predicate every
-    /// infer surface reads (ADR 0397 D9). The declaration is asked first, so a human-only kind that also declares
-    /// `never_inferred` is [`NotInferred::Declared`].
+    /// infer surface reads (ADR 0397 D9). The declaration is asked first, then the writer, so a human-only or
+    /// collected kind that also declares `never_inferred` is [`NotInferred::Declared`].
     pub fn not_inferred(&self) -> Option<NotInferred> {
         if self.declared.never_inferred {
             Some(NotInferred::Declared)
         } else if self.is_human_only() {
             Some(NotInferred::HumanOnly)
+        } else if self.is_collected() {
+            Some(NotInferred::Collected)
         } else {
             None
         }
-    }
-
-    /// Whether an agent identifies its entities by inference from a codebase: [`Self::not_inferred`] is `None`.
-    pub fn is_inferred(&self) -> bool {
-        self.not_inferred().is_none()
     }
 
     /// Whether a collector writes its entities, its facts (`writer: collector`, ADR 0327): never a spec file.

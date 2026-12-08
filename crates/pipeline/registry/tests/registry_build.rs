@@ -481,6 +481,53 @@ fn a_collected_kind_keeps_its_writer_and_schemes() {
     assert_eq!(kind.schemes(), ["js", "rust_test"]);
 }
 
+/// Why no agent infers a kind's entities (ADR 0397 D9), the one predicate every infer surface reads: the declared
+/// `never_inferred` first, then a person's kind, then a collector's facts; a kind with none of them is inferred.
+#[spec(requirement = "FEATURE-053")]
+fn not_inferred_reads_the_declaration_then_the_writer() {
+    use specforge_registry::NotInferred;
+    let reason = |f: fn(&mut KindBuilder)| {
+        build_registries(vec![kind_declared(f)])
+            .kinds()
+            .get("test")
+            .unwrap()
+            .not_inferred()
+    };
+
+    assert_eq!(reason(|_| {}), None);
+    assert_eq!(
+        reason(|k| {
+            k.human();
+        }),
+        Some(NotInferred::HumanOnly)
+    );
+    assert_eq!(
+        reason(|k| {
+            k.collected(&["js"]);
+        }),
+        Some(NotInferred::Collected)
+    );
+    assert_eq!(
+        reason(|k| {
+            k.never_inferred();
+        }),
+        Some(NotInferred::Declared)
+    );
+    // The declaration wins over either writer.
+    assert_eq!(
+        reason(|k| {
+            k.human().never_inferred();
+        }),
+        Some(NotInferred::Declared)
+    );
+    assert_eq!(
+        reason(|k| {
+            k.collected(&["js"]).never_inferred();
+        }),
+        Some(NotInferred::Declared)
+    );
+}
+
 #[spec(requirement = "FEATURE-128")]
 fn a_kind_writer_other_than_human_or_collector_is_w021() {
     let mut declaration = kind_declared(|_| {});

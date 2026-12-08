@@ -15,6 +15,7 @@ use crate::tool::{ErrorCode, McpError};
 use crate::tools::{analyze, edit, infer_progress, infer_session, query, schema, search, validate};
 use specforge_ops::read::infer::KindGuideField;
 use specforge_ops::view::ProjectView;
+use specforge_registry::NotInferred;
 
 /// The core tools the workflow protocol names, in the order it lists them.
 const WORKFLOW_TOOLS: [&str; 7] = [
@@ -233,7 +234,7 @@ fn get_kind_scoped(project: &ProjectView, kind_name: &str) -> Outcome {
         validation: validation(),
     });
 
-    let instruction = match guide.not_inferred {
+    let instruction = match guide.why_not_inferred() {
         Some(why) => format!(
             "Agents do not infer '{kind_name}' entities from a codebase: {why}. \
              The guide below describes the kind so its entities can be read; create none of them from code."
@@ -333,9 +334,11 @@ fn get_workflow(project: &ProjectView) -> Prompted<Payload> {
     let tool_names = WORKFLOW_TOOLS;
 
     let guide = infer::guide(project);
+    // Every installed kind a spec file writes: a collector's facts never are (E115).
     let installed_kinds: Vec<String> = guide
         .kinds
         .iter()
+        .filter(|kind| kind.not_inferred != Some(NotInferred::Collected))
         .map(|kind| kind.keyword.to_string())
         .collect();
 

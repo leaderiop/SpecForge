@@ -593,6 +593,11 @@ expression: "shape(&reply, dir.path())"
     ],
     "not_inferred": [
       {
+        "extension": "@specforge/checks",
+        "kind": "check_outcome",
+        "why": "facts a collector writes with `specforge collect`, never a spec file"
+      },
+      {
         "extension": "@gsd/core",
         "kind": "retrospective",
         "why": "records of the work, written by their extension's commands"

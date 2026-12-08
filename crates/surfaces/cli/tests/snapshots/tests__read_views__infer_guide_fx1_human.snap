@@ -70,6 +70,7 @@ manual_check (@gsd/core): A behaviour with no automated check (GSD Manual-Only V
   fields: behavior*, instructions*, requirement, validation*, why_manual*
 broken_window (@gsd/core): A defect left in the code, open until it is fixed or waived (GSD WINDOWS.md)
   fields: description*, file, fixed_at, kind*, line, milestone, phase*, recorded_at, refactor, status, waiver
+Not inferred from a codebase (facts a collector writes with `specforge collect`, never a spec file): check_outcome, test, test_run, item, package, coverage, api_item, static_finding, dependency, vulnerability
 Not inferred from a codebase (records of the work, written by their extension's commands): retrospective, lesson, interview, discussion, package_audit, disposition, review, review_concern, revision_conflict, plan_start, summary, deliverable, deviation, commit, pause, handoff, blocker, quick_batch, verification, verify_gap, override, human_item, uat_session, uat_test, uat_gap, milestone_audit, refactor_proposal
 
 Spec directory: spec/

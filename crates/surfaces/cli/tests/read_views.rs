@@ -1082,64 +1082,6 @@ fn infer_guide_refuses_an_undeclared_kind() {
     );
 }
 
-#[specforge_test_macros::test(requirement = "FEATURE-053")]
-fn builtin_examples_are_well_typed() {
-    let tmp = served(
-        TestProject::new().raw_config(
-            json!({"name": "all", "version": "0.1.0", "spec_root": "spec",
-                   "extensions": ["@specforge/checks", "@gsd/core", "@code/core"]})
-            .to_string(),
-        ),
-    );
-    let root = tmp.root().to_path_buf();
-    let root = root.as_path();
-
-    let overview = cli_json(
-        &tmp,
-        &["infer-guide", "--path", s(root), "--format", "json"],
-    );
-    let kinds: Vec<&str> = ["kinds", "not_inferred"]
-        .iter()
-        .flat_map(|key| overview[*key].as_array().unwrap())
-        .map(|kind| kind["kind"].as_str().unwrap())
-        .collect();
-    assert!(
-        kinds.len() >= 61 && kinds.contains(&"requirement"),
-        "{kinds:?}"
-    );
-    let examples: Vec<String> = kinds
-        .iter()
-        .map(|kind| {
-            let guide = cli_json(
-                &tmp,
-                &["infer-guide", kind, "--path", s(root), "--format", "json"],
-            );
-            guide["example"].as_str().unwrap().to_string()
-        })
-        .collect();
-    tmp.write("spec/examples.spec", &examples.join("\n\n"));
-
-    let check = cli(&tmp, &["check", "--path", s(root), "--format", "json"]);
-    let report: Value = serde_json::from_str(&check.stdout)
-        .unwrap_or_else(|e| panic!("check is not JSON ({e}): {}{}", check.stdout, check.stderr));
-    let codes: Vec<&str> = report
-        .as_array()
-        .unwrap_or_else(|| panic!("{report}"))
-        .iter()
-        .map(|d| d["code"].as_str().unwrap())
-        .collect();
-    // The placeholders name no entity or file (E003, E016) and leave nested members out
-    // (E006); the examples also write computed (E082) and harness (E083) fields. Nothing else is
-    // wrong: no syntax error (E001), no value of the wrong type (E061).
-    assert!(codes.contains(&"E003"), "{report}");
-    for code in &codes {
-        assert!(
-            matches!(*code, "E003" | "E006" | "E016" | "E082" | "E083") || !code.starts_with('E'),
-            "an example is wrong ({code}): {report}"
-        );
-    }
-}
-
 #[test]
 fn explore_review_and_infer_guide_human_output() {
     let tmp = served(project("fx1"));

@@ -478,6 +478,42 @@ fn a_kind_keyword_is_documented_by_its_guide() {
     assert!(use_keyword.documentation.is_none());
 }
 
+/// A collector's kind is documented by no inference guide: its facts are never typed in a spec file, so the keyword
+/// says nothing of inferring them, whatever guide its extension declares.
+#[spec(requirement = "FEATURE-049")]
+fn a_collected_kind_keyword_is_documented_by_no_guide() {
+    let facts = InProcessRuntime::new().with(|| {
+        let mut c = ContributionsBuilder::new(ExtensionMeta::new("@test/facts", "1.0.0"));
+        c.kind("gauge", |k| {
+            k.description("A gauge fact")
+                .inference_guide("Look for gauges.")
+                .collected(&["g"]);
+        });
+        c.kind("dial", |k| {
+            k.description("A dial").inference_guide("Look for dials.");
+        });
+        c
+    });
+    let dir = TestProject::new()
+        .config(|c| c["name"] = "facts".into())
+        .serving(facts)
+        .enabling(&["@test/facts"]);
+    let project = dir.loaded();
+    let view = ProjectView::of(&project);
+    let (_, found) = complete("", 0, 0, &view);
+
+    let documented = |label: &str| {
+        found
+            .iter()
+            .find(|i| i.label == label)
+            .unwrap_or_else(|| panic!("no {label}: {found:?}"))
+            .documentation
+            .is_some()
+    };
+    assert!(documented("dial"));
+    assert!(!documented("gauge"));
+}
+
 #[spec(requirement = "FEATURE-026")]
 #[spec(requirement = "FEATURE-049")]
 fn a_field_the_block_writes_is_not_suggested_again() {

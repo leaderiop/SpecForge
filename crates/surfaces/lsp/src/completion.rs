@@ -10,7 +10,7 @@ use specforge_ops::read::infer::{KindGuide, guide};
 use specforge_ops::read::navigate::{EntityQuery, MatchScope, find_entities};
 use specforge_ops::view::ProjectView;
 use specforge_protocol_types::{FieldDescriptor, FieldWriter};
-use specforge_registry::{FieldRegistry, FieldType};
+use specforge_registry::{FieldRegistry, FieldType, NotInferred};
 use tower_lsp::lsp_types::{
     CompletionItem, CompletionItemKind, CompletionTextEdit, Documentation, InsertReplaceEdit,
     InsertTextFormat, InsertTextMode, MarkupContent, MarkupKind, TextEdit,
@@ -246,7 +246,11 @@ fn keywords(prefix: &str, view: &ProjectView, skeletons: &Skeletons) -> Vec<Comp
             CompletionItem {
                 kind: Some(CompletionItemKind::KEYWORD),
                 detail,
-                documentation: guide.kind(&keyword).and_then(kind_documentation),
+                // A collector's facts are never typed in a spec file: no guide to inferring them.
+                documentation: guide
+                    .kind(&keyword)
+                    .filter(|kind| kind.not_inferred != Some(NotInferred::Collected))
+                    .and_then(kind_documentation),
                 insert_text_format: snippet.as_ref().map(|_| InsertTextFormat::SNIPPET),
                 insert_text: snippet,
                 label: keyword,

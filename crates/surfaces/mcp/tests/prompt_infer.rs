@@ -346,8 +346,9 @@ fn workflow_scope_lists_tools_and_kinds() {
     assert!(kinds.contains(&Value::from("behavior")));
 }
 
-/// The test extension declaring `widget`, a kind an agent writes, `ledger`, which only a person writes (ADR 0289), and
-/// `journal`, a record of the work no agent infers from a codebase (ADR 0397 D8).
+/// The test extension declaring `widget`, a kind an agent writes, `ledger`, which only a person writes (ADR 0289),
+/// `journal`, a record of the work no agent infers from a codebase (ADR 0397 D8), `seal`, a person's record, which
+/// reads as the record, and `gauge`, facts a collector writes (ADR 0327).
 fn widget_ledger_and_journal() -> TestExtension {
     TestExtension::named("@specforge/test").declaring(|c| {
         c.kind("widget", |k| {
@@ -361,8 +362,21 @@ fn widget_ledger_and_journal() -> TestExtension {
             k.description("A test journal entity: a record of the work, which no agent infers")
                 .never_inferred();
         });
+        c.kind("seal", |k| {
+            k.description("A test seal entity: a person's record")
+                .human()
+                .never_inferred();
+        });
+        c.kind("gauge", |k| {
+            k.description("A test gauge fact a collector writes")
+                .collected(&["g"]);
+        });
     })
 }
+
+/// Why the guide says no agent infers a record of the work, and a collector's facts.
+const RECORD: &str = "records of the work, written by their extension's commands";
+const FACTS: &str = "facts a collector writes with `specforge collect`, never a spec file";
 
 #[specforge_test(requirement = "FEATURE-054")]
 fn the_workflow_names_the_kinds_an_agent_infers() {
@@ -370,7 +384,8 @@ fn the_workflow_names_the_kinds_an_agent_infers() {
         (
             TestProject::new().serve(&[widget_ledger_and_journal()]),
             vec!["widget"],
-            vec!["widget", "ledger", "journal"],
+            // Every installed kind but a collector's, whose facts are no spec file's.
+            vec!["widget", "ledger", "journal", "seal"],
         ),
         (TestProject::new().serve(&[]), vec![], vec![]),
     ] {
@@ -422,7 +437,18 @@ fn the_overview_names_the_kinds_no_agent_infers_apart() {
     assert_eq!(kind_names(&payload["kinds"]), ["widget"], "{payload}");
     assert_eq!(
         kind_names(&payload["not_inferred"]),
-        ["ledger", "journal"],
+        ["ledger", "journal", "seal", "gauge"],
+        "{payload}"
+    );
+    let whys: Vec<&str> = payload["not_inferred"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|kind| kind["why"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        whys,
+        ["only a person writes them", RECORD, RECORD, FACTS],
         "{payload}"
     );
     let instruction = resp["result"]["messages"][0]["content"]["text"]
@@ -437,10 +463,7 @@ fn the_kind_scope_of_a_record_asks_for_no_inference() {
     let resp = infer(&mut state, json!({"scope": "kind:journal"}));
     let payload = prompt_payload(&resp);
     assert_eq!(payload["kind"], "journal", "{payload}");
-    assert_eq!(
-        payload["not_inferred"],
-        "records of the work, written by their extension's commands"
-    );
+    assert_eq!(payload["not_inferred"], RECORD);
     let instruction = resp["result"]["messages"][0]["content"]["text"]
         .as_str()
         .unwrap();
@@ -449,6 +472,21 @@ fn the_kind_scope_of_a_record_asks_for_no_inference() {
         "{instruction}"
     );
     assert!(!instruction.contains("You are inferring"), "{instruction}");
+
+    // A person's record reads as the record; a collector's kind is no kind to infer either.
+    for (kind, why) in [("seal", RECORD), ("gauge", FACTS)] {
+        let resp = infer(&mut state, json!({"scope": format!("kind:{kind}")}));
+        assert_eq!(prompt_payload(&resp)["not_inferred"], why, "{resp}");
+        let instruction = resp["result"]["messages"][0]["content"]["text"]
+            .as_str()
+            .unwrap();
+        assert!(
+            instruction.starts_with(&format!(
+                "Agents do not infer '{kind}' entities from a codebase: {why}."
+            )),
+            "{instruction}"
+        );
+    }
 
     let widget = prompt_payload(&infer(&mut state, json!({"scope": "kind:widget"})));
     assert!(widget.get("not_inferred").is_none(), "{widget}");

@@ -102,7 +102,7 @@ fn print_overview(guide: &InferenceGuide, terminal: &Terminal) {
     // One line per reason, in the order the reasons first come.
     let mut reasons: Vec<(&str, Vec<&str>)> = Vec::new();
     for kind in &guide.kinds {
-        let Some(why) = kind.not_inferred else {
+        let Some(why) = kind.why_not_inferred() else {
             continue;
         };
         match reasons.iter_mut().find(|(reason, _)| *reason == why) {
@@ -125,7 +125,7 @@ fn print_overview(guide: &InferenceGuide, terminal: &Terminal) {
 }
 
 fn print_kind(guide: &KindGuide, terminal: &Terminal) {
-    if let Some(why) = guide.not_inferred {
+    if let Some(why) = guide.why_not_inferred() {
         outln!(
             terminal,
             "Agents do not infer '{}' entities from a codebase: {why}.",
