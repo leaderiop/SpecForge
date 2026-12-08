@@ -17,11 +17,11 @@ Everything below is a builder call in the extension SDK (`ContributionsBuilder`,
 |--------------|--------------|----------|
 | **Kinds** | A new block keyword (`sop`, `campaign`), its fields with their types, required fields, enum values | `kind` |
 | **Edges** | A typed relationship between kinds (`SopGovernsStep`), written by a reference field | `edge` |
-| **Shared fields** | A field every kind of the extension gets (product's `tags`) | `shared_field` |
+| **Shared fields** | A field every kind of the extension gets (a `tags` list on each of its kinds) | `shared_field` |
 | **Enhancements** | Fields, or `verify` kinds, added to a kind *another* extension declares | `enhance` |
 | **Rules** | Checks run on every compile and every edit: a missing link, a cycle, a missing field when a flag is set, a value constraint, a file that must exist, or a custom check written in code | `rule` |
 | **Codes** | The diagnostic codes its rules and passes report, each with a title, an explanation and an optional docs URL. The host prints them under the extension's namespace (`@acme/lint` is `acme.lint`: `acme.lint/W101`) | `code` |
-| **Passes** | Analyses over the whole graph (formal's `condition_check`, testing's `coverage`) | `pass` |
+| **Passes** | Analyses over the whole graph (`@gsd/core`'s `decision_coverage`, `@code/core`'s `refs`) | `pass` |
 | **Commands** | `specforge <extension> <command>` on the CLI, promoted to an MCP tool of the same name | `command` |
 | **MCP tools and resources** | Explicit tools and resources for AI agents | `mcp_tool`, `mcp_resource` |
 | **Collectors** | A test runner `specforge collect` can run (after you approve the command) and the mapping from its report to entities | `collector` |

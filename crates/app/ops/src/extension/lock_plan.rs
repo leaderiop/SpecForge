@@ -171,8 +171,8 @@ struct Appended {
     /// because an extension requires it, the ask of that extension.
     ask: Ask,
     /// For a builtin the plan enabled because an extension the change asked for requires it, that
-    /// extension (the root of the chain: `formal` for `software` and for `product` under it);
-    /// `None` for an entry asked for.
+    /// extension: the root of the chain, the same for every builtin its requirements enable, at any
+    /// depth; `None` for an entry asked for.
     required_by: Option<String>,
 }
 

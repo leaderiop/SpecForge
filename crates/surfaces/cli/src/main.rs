@@ -318,7 +318,7 @@ fn ports() -> Ports {
 }
 
 /// `specforge completions`: the built-ins, and the commands the extensions
-/// of the project at `--path` contribute (`specforge product ...`). A path
+/// of the project at `--path` contribute (`specforge gsd ...`). A path
 /// that does not exist is refused like on every command.
 fn completions(shell: Shell, project: &project::ProjectArg, terminal: &Terminal) -> Exit {
     let root = match project.root() {

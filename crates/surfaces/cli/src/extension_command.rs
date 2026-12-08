@@ -28,7 +28,8 @@ use clap::{Arg, ArgAction, ArgMatches, Command};
 use serde_json::{Map, Value};
 use specforge_common::ProjectRoot;
 use specforge_ops::extension::command::{
-    ArgShape, ArgValue, CommandFormat, ExtensionArg, ExtensionCommand, ExtensionCommands, RunError,
+    ArgShape, ArgValue, CommandFormat, DRY_RUN_HELP, ExtensionArg, ExtensionCommand,
+    ExtensionCommands, RunError,
 };
 use specforge_ops::host::Host;
 use specforge_ops::view::ProjectView;
@@ -642,7 +643,7 @@ fn command_line(ext: &str, commands: &[&ExtensionCommand]) -> Command {
                 Arg::new(DRY_RUN)
                     .long(DRY_RUN)
                     .action(ArgAction::SetTrue)
-                    .help("Show the plan the command answers and write nothing"),
+                    .help(DRY_RUN_HELP),
             );
         }
         cli = cli.subcommand(sub);

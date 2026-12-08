@@ -116,10 +116,6 @@ fn every_gsd_tool_is_a_gsd_command_line() {
                 format!("--{}", name.replace('_', "-"))
             };
             assert!(help.contains(&shown), "{command}: no {shown} in {help}");
-            // `dry_run` is the host's option on a writing command, worded by each surface; the rest are declared.
-            if name == "dry_run" {
-                continue;
-            }
             if let Some(text) = property["description"].as_str() {
                 assert!(
                     help.contains(text),

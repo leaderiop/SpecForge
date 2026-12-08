@@ -52,6 +52,11 @@ pub use specforge_protocol_types::command_args::ArgRefusal as Refusal;
 /// one list the SDK checks too.
 pub use specforge_protocol_types::command_args::HOST_OPTIONS;
 
+/// The description of the host's `dry_run` option on a writing command (ADR 0289): the one sentence both surfaces
+/// read, the MCP tool's input schema ([`ExtensionCommand::input_schema`]) and the CLI's `--dry-run` help, so a person
+/// and an agent are told the same.
+pub const DRY_RUN_HELP: &str = "Plan the command's edits and write nothing";
+
 /// One command an extension declares, derived once for every surface.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ExtensionCommand {
@@ -296,7 +301,7 @@ impl ExtensionCommand {
             // The host's option on a writing command's tool (ADR 0289), beside the command's own args.
             schema["properties"]["dry_run"] = json!({
                 "type": "boolean",
-                "description": "Plan the command's edits and write nothing",
+                "description": DRY_RUN_HELP,
             });
         }
         let required: Vec<&str> = self
