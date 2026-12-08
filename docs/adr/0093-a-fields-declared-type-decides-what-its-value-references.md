@@ -1,6 +1,6 @@
 # A field's declared type decides what its value references
 
-**Status:** accepted (2026-10-15, architecture round 10, plan 02). D11 added (2026-12-08, the v1.8 close audit): a field its kind does not declare links nothing; D2 and D5 amended to say so. D1/D2 extended by [ADR 0218](0218-a-reference-token-spans-its-id.md): the reading answers the ID's span inside the token's. D1 extended by [ADR 0219](0219-a-parsed-block-answers-its-body-shape.md): whether a block is a union is the parse's answer, never a field's name. Extends ADR 0064 D1 from a field's storage and
+**Status:** accepted (2026-10-15, architecture round 10, plan 02). D11 added (2026-12-08, the v1.8 close audit): a field its kind does not declare links nothing; D2 and D5 amended to say so, and to name the literal words a kind no extension registers still references. D1/D2 extended by [ADR 0218](0218-a-reference-token-spans-its-id.md): the reading answers the ID's span inside the token's. D1 extended by [ADR 0219](0219-a-parsed-block-answers-its-body-shape.md): whether a block is a union is the parse's answer, never a field's name. Extends ADR 0064 D1 from a field's storage and
 wire form to what its value references. Amends ADR 0032 (the graph inputs: `single_reference_fields` is gone,
 `FieldForms` carries the member kinds) and ADR 0019 (the field text of an open-fields kind's list). Amended by [ADR 0204](0204-which-edges-an-entity-depends-on-is-one-graph-answer.md) (D7: W061's relation is named by the linker, not by the link order). D9 is reopened by [ADR 0117](0117-a-reference-is-decided-in-the-linker.md): E022 is reported at the reference, by the linker. D2 extended by [ADR 0156](0156-a-delete-finds-references-by-the-one-reference-rule.md): a typed edit's referrer scan asks the rule, of the stored value. D1 extended by [ADR 0228](0228-a-fields-text-is-read-by-the-field-text-rule.md): what a value says is its field text, never its parsed shape. Extended by [ADR 0283](0283-a-name-may-hold-a-dash-and-a-dot-where-a-name-is-expected.md) (the declared type reads and means every bare word). Extended by [ADR 0285](0285-a-fields-type-may-be-a-list-of-words-a-block-a-union-or-a-range.md): one walker reads a block's members.
 
@@ -25,14 +25,17 @@ list's bare word; and this repository's spec carried a dangling single reference
   (`Declared`, `Member` of an open-fields kind, `Unrecognized` (D11), or `Undeclared`); `Reading::references(entry)`
   is the one rule: a declared `reference` references its value, bare or quoted; a `reference_list` every item; a
   `string_list` only scheme ref IDs; other declared types, members and a field a loaded kind does not declare
-  nothing (D11); a field of a kind no extension registers its bare words and scheme ref IDs.
+  nothing (D11); a field of a kind no extension registers its bare words, its literal words and its scheme ref IDs
+  (D5).
   The linker (E003, I004), E022, navigation, the contracts pass and the derived walk ask it; the editor asks
   `Reading::may_name`.
 - **D3. Quoted ids count (02-U2).** A quoted id on a reference field is a reference like the bare word.
 - **D4. A scheme ref ID in a `string_list` references its `ref` (02-U1).** No builtin change, no re-vendor.
-- **D5. Undeclared fields keep the syntax reading, minus its bugs.** Literals reference nothing; a mixed list's bare
-  items do. Amended by D11: only where no declaration exists to compare with, a kind no extension registers (E024)
-  or a project with no extensions; a loaded kind's undeclared field links nothing.
+- **D5. Undeclared fields keep the syntax reading, minus its bugs.** A list's bare words, its literal words (a word the
+  parser tags as a number, a boolean or a date, which [ADR 0283](0283-a-name-may-hold-a-dash-and-a-dot-where-a-name-is-expected.md)
+  lets a name be: `see [03]` names `03`) and its scheme ref IDs reference; its quoted items do not, so a mixed list's
+  bare items do. Amended by D11: only where no declaration exists to compare with, a kind no extension registers
+  (E024) or a project with no extensions; a loaded kind's undeclared field links nothing.
 - **D6. An open-fields member references nothing.** The derived walk reads its bare list items as type names, as it
   read `values`; its list's field text joins with `, `.
 - **D7. Link order.** W061 runs over every edge but a declared single reference's, which links after it
