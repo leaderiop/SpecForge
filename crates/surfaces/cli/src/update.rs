@@ -72,9 +72,10 @@ impl Args {
 
         if outcome.failures().next().is_some() {
             for (name, e) in outcome.failures() {
-                errln!(terminal, "error[{}]: {name}: {}", e.code, e.message);
+                let held = specforge_common::remedy::printable_lines;
+                errln!(terminal, "error[{}]: {name}: {}", e.code, held(&e.message));
                 if let Some(hint) = &e.suggestion {
-                    errln!(terminal, "  hint: {hint}");
+                    errln!(terminal, "  hint: {}", held(hint));
                 }
             }
             errln!(terminal, "no extension was updated");

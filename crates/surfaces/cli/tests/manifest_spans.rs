@@ -244,4 +244,17 @@ fn a_settings_key_a_message_and_its_help_quote_is_escaped_and_json_keeps_it_raw(
         ),
         "{messages:?}"
     );
+
+    // `doctor` lists the same diagnostic as a finding and its fix: escaped the same way.
+    let run = Cli::on(&project).run(&["doctor"]);
+    let out = format!("{}{}", run.stdout, run.stderr);
+    assert!(out.contains("[W166]"), "{out}");
+    assert!(
+        !out.contains('\u{1b}') && !out.contains('\u{202e}'),
+        "{out:?}"
+    );
+    assert!(
+        out.contains(r#"fix: add "@acme/BIDI\u{202e}x" to "extensions""#),
+        "{out}"
+    );
 }

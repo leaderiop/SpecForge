@@ -287,10 +287,14 @@ fn print_listing(terminal: &Terminal, store: &str, listing: &GrantsListing) {
             terminal,
             "warning[{}]: {}",
             diagnostic.code,
-            diagnostic.message
+            specforge_common::remedy::printable_lines(&diagnostic.message)
         );
         if let Some(suggestion) = &diagnostic.suggestion {
-            errln!(terminal, "  {suggestion}");
+            errln!(
+                terminal,
+                "  {}",
+                specforge_common::remedy::printable_lines(suggestion)
+            );
         }
     }
     if listing.extensions.is_empty() {

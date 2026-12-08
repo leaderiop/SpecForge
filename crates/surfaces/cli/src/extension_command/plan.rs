@@ -118,7 +118,11 @@ fn printed(
 /// under `json`.
 fn refused(refusal: &OpError, format: CommandFormat) -> String {
     match format {
-        CommandFormat::Human => format!("error[{}]: {}\n", refusal.code, refusal.message),
+        CommandFormat::Human => format!(
+            "error[{}]: {}\n",
+            refusal.code,
+            specforge_common::remedy::printable_lines(&refusal.message)
+        ),
         CommandFormat::Json => {
             let error = CommandError {
                 suggestion: refusal.suggestion.clone(),

@@ -353,8 +353,16 @@ fn written(error: &RunError, format: CommandFormat) -> String {
                 specforge_ops::extension::lend::written(&error.denials)
                     + &call_text(&error.diagnostic())
             }
-            RunError::NoProject(error) => format!("error[{}]: {}\n", error.code, error.message),
-            RunError::State(error) => format!("error[{}]: {}\n", error.code, error.message),
+            RunError::NoProject(error) => format!(
+                "error[{}]: {}\n",
+                error.code,
+                specforge_common::remedy::printable_lines(&error.message)
+            ),
+            RunError::State(error) => format!(
+                "error[{}]: {}\n",
+                error.code,
+                specforge_common::remedy::printable_lines(&error.message)
+            ),
             RunError::Gate(error) => failed_gate(error),
         },
     }
@@ -367,7 +375,8 @@ pub(crate) fn call_text(diagnostic: &specforge_common::Diagnostic) -> String {
 
 /// A refused gate on stderr: the refusal, then each failing diagnostic as `check` prints one without a snippet.
 pub(crate) fn failed_gate(refusal: &specforge_ops::OpError) -> String {
-    let mut text = format!("error[{}]: {}\n", refusal.code, refusal.message);
+    let held = specforge_common::remedy::printable_lines;
+    let mut text = format!("error[{}]: {}\n", refusal.code, held(&refusal.message));
     let failing: Vec<specforge_common::Diagnostic> = refusal
         .data
         .as_deref()
@@ -378,7 +387,7 @@ pub(crate) fn failed_gate(refusal: &specforge_ops::OpError) -> String {
         text.push_str(&format!("{}\n", specforge_common::render_plain(diagnostic)));
     }
     if let Some(help) = &refusal.suggestion {
-        text.push_str(&format!("  = help: {help}\n"));
+        text.push_str(&format!("  = help: {}\n", held(help)));
     }
     text
 }

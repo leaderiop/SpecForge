@@ -190,7 +190,11 @@ fn render_human(
         line!("  none");
     }
     for (keyword, shadow) in shadowed {
-        line!("  '{keyword}' [{}] {}", shadow.code, shadow.check);
+        line!(
+            "  '{keyword}' [{}] {}",
+            shadow.code,
+            specforge_common::remedy::printable_lines(&shadow.check)
+        );
     }
 
     line!();
@@ -319,8 +323,14 @@ fn finding_lines(out: &mut String, finding: &Finding) {
         FindingStatus::Warn => "WARN",
         FindingStatus::Info => "INFO",
     };
-    out.push_str(&format!("  [{tag}] [{}] {}\n", finding.code, finding.check));
-    out.push_str(&format!("    fix: {}\n", finding.remediation));
+    // A finding quotes a diagnostic's message and help: escaped as every human renderer escapes them.
+    let held = specforge_common::remedy::printable_lines;
+    out.push_str(&format!(
+        "  [{tag}] [{}] {}\n",
+        finding.code,
+        held(&finding.check)
+    ));
+    out.push_str(&format!("    fix: {}\n", held(&finding.remediation)));
 }
 
 #[cfg(test)]
