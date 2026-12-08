@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value};
 use specforge_common::json_span::{self, JsonIndex};
+use specforge_common::remedy::printable;
 use specforge_common::{Diagnostic, PROJECT_FILE, SourceSpan, codes};
 use specforge_effects::{
     EffectsCeiling, FsCeiling, GitCeiling, HttpCeiling, Narrow, RealFs, Roots,
@@ -72,14 +73,16 @@ impl Reader<'_> {
         span_at(self.text, &self.index, path)
     }
 
+    /// E109 at `path`: one line, as the written keys and values it quotes are escaped (a decoded `\n` forges none).
     fn e109(&mut self, path: &[&str], why: impl Into<String>) {
         let mut diagnostic = Diagnostic::new(
             codes::E109,
-            format!(
+            printable(&format!(
                 "`{}` in specforge.json is not used: {}",
                 path.join("."),
                 why.into()
-            ),
+            ))
+            .into_owned(),
         );
         if let Some(span) = self.span(path) {
             diagnostic = diagnostic.with_span(span);
@@ -263,12 +266,13 @@ impl ResolvedEffects {
                 };
                 let mut diagnostic = Diagnostic::new(
                     codes::W171,
-                    format!(
+                    printable(&format!(
                         "capability '{}' of '{}' is narrowed by the project's effects ceiling: {}{nothing}",
                         capability.name,
                         declaration.name(),
                         removed.join("; ")
-                    ),
+                    ))
+                    .into_owned(),
                 );
                 let key: Vec<&str> = first.key.split('.').collect();
                 if let Some(span) = reader.span(&key) {
@@ -305,9 +309,10 @@ impl ResolvedEffects {
         for (name, written) in missing {
             let mut diagnostic = Diagnostic::new(
                 codes::E109,
-                format!(
+                printable(&format!(
                     "`roots.{name}` in specforge.json is not used: '{written}' is no directory"
-                ),
+                ))
+                .into_owned(),
             );
             if let (Some(text), Some(index)) = (config_text, &index)
                 && let Some(span) = span_at(text, index, &["roots", &name])

@@ -199,10 +199,10 @@ fn a_non_object_settings_value_and_every_provider_setting_are_masked() {
 }
 
 #[specforge_test_macros::test(requirement = "FEATURE-017")]
-fn a_settings_key_a_message_and_its_help_quote_is_escaped_and_json_keeps_it_raw() {
-    // A decoded key holding ESC and U+202E reaches W166's message and help: the human form writes each as its
-    // escape, as the snippet does; JSON keeps the raw string, which its own escaping (and the terminal's
-    // `printable_json`) makes harmless.
+fn a_settings_key_a_message_and_its_help_quote_is_escaped_where_it_is_built() {
+    // A decoded key holding ESC and U+202E reaches W166's message and help: the message is built with the key
+    // escaped (each control character as its escape, a line break too), so the human form, JSON and doctor all
+    // carry the same one-line text.
     let config = r#"{"extensions": ["@gsd/core"], "name": "e", "spec_root": "spec", "settings": {"@acme/\u001b[31mRED": {"a": 1}, "@acme/BIDI\u202ex": {"b": 2}}}"#;
     let out = check(config);
     assert!(out.contains("W166"), "{out}");
@@ -234,13 +234,13 @@ fn a_settings_key_a_message_and_its_help_quote_is_escaped_and_json_keeps_it_raw(
         .collect();
     assert!(
         messages.contains(
-            &"settings for '@acme/\u{1b}[31mRED', which is not in \"extensions\", are not read"
+            &r#"settings for '@acme/\u{1b}[31mRED', which is not in "extensions", are not read"#
         ),
         "{messages:?}"
     );
     assert!(
         messages.contains(
-            &"settings for '@acme/BIDI\u{202e}x', which is not in \"extensions\", are not read"
+            &r#"settings for '@acme/BIDI\u{202e}x', which is not in "extensions", are not read"#
         ),
         "{messages:?}"
     );

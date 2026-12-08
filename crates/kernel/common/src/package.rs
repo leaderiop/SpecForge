@@ -9,8 +9,14 @@ use std::fmt::Display;
 
 /// E072: `why` is the refusal of the package module (its `Display` names the text), or a sentence
 /// of the same shape for a version.
+/// The message is one line: the text it names (an `extensions` entry, decoded JSON) has every control character
+/// escaped, so its `\n` forges no line of its own.
 pub fn invalid(why: &dyn Display) -> Diagnostic {
-    Diagnostic::new(codes::E072, why.to_string()).with_suggestion(
+    Diagnostic::new(
+        codes::E072,
+        crate::remedy::printable(&why.to_string()).into_owned(),
+    )
+    .with_suggestion(
         "fix the extension's declared name or version (its SDK `name` and `version`) and rebuild, \
          or fix the specforge.json entry"
             .to_string(),

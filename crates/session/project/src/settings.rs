@@ -8,8 +8,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{Map, Value};
-use specforge_common::json_span;
+use specforge_common::remedy::printable;
 use specforge_common::{Diagnostic, PROJECT_FILE, Severity, codes, find_close_match};
+use specforge_common::{config_schema, json_span};
 use specforge_diagnostics::qualify;
 use specforge_graph::FieldForm;
 use specforge_installed::EnabledExtension;
@@ -161,6 +162,8 @@ fn read(
             continue;
         };
         let place = at(key);
+        // The key as a message quotes it: on one line, every control character escaped (a decoded `\n` forges none).
+        let quoted = printable(extension);
         // An extension that is not read has no declared secrets to name, but a credential written under it is
         // still one in the file.
         let credentials = |found: &mut Vec<Diagnostic>| {
@@ -186,7 +189,7 @@ fn read(
                 Diagnostic::new(
                     codes::W166,
                     format!(
-                        "settings for '{extension}', which is not in \"extensions\", are not read"
+                        "settings for '{quoted}', which is not in \"extensions\", are not read"
                     ),
                 )
                 .with_span(place)
@@ -199,7 +202,7 @@ fn read(
                             retired.instead()
                         ),
                         None => format!(
-                            "add \"{extension}\" to \"extensions\" (`{}`), or remove its settings",
+                            "add \"{quoted}\" to \"extensions\" (`{}`), or remove its settings",
                             specforge_common::remedy::command("specforge add {}", &[extension]),
                         ),
                     },
@@ -217,7 +220,7 @@ fn read(
             found.push(
                 Diagnostic::new(
                     codes::E086,
-                    format!("settings for '{extension}' must be an object"),
+                    format!("settings for '{quoted}' must be an object"),
                 )
                 .with_span(place)
                 .with_suggestion(
@@ -265,7 +268,7 @@ pub fn admit(
     let Some(declared) = registry.of(extension) else {
         return Err(Diagnostic::new(
             codes::E086,
-            format!("'{extension}' declares no settings"),
+            format!("'{}' declares no settings", printable(extension)),
         ));
     };
     match value {
@@ -288,14 +291,17 @@ pub fn is_secret(extension: &str, name: &str, registry: &SettingsRegistry) -> bo
 }
 
 /// `text` (a `specforge.json`) with the written value of every member a snippet must not repeat masked (ADR 0288:
-/// a secret's written value is never repeated). A setting's value is shown only when a loaded extension declares
-/// its key as a setting and does not mark it secret: so a wrong value of a declared setting, which its E086 is
-/// about, stays readable. Masked: every other member of an extension's settings (a key the loaded extension does
-/// not declare, a misspelt one included, whatever its name looks like; a declared secret; each setting of an
-/// extension with no loaded declaration: not enabled, or enabled but not installed or failed to load), a value
-/// that is not an object where the settings object or an extension's settings belong, every member of a
-/// provider's `settings` (passed through, as written: no declaration covers them), and each member anywhere in the
-/// file whose key looks like a credential (E087's judgment, a superset of what it reports). Every character of a
+/// a secret's written value is never repeated). A value is shown only where it is declared and no secret: a
+/// setting a loaded extension declares and does not mark secret (so a wrong value of a declared setting, which its
+/// E086 is about, stays readable), or a member the shipped schema of the file declares, in a form it gives
+/// ([`config_schema::declares`]: `name`, `extensions`, a provider's `scheme`, ...). Masked: every other member of an
+/// extension's settings (a key the loaded extension does not declare, a misspelt one included, whatever its name
+/// looks like; a declared secret; each setting of an extension with no loaded declaration: not enabled, or enabled
+/// but not installed or failed to load), every member the schema does not declare and all under it (an unknown
+/// top-level member, a provider's unknown member, every member of a provider's `settings`, passed through as
+/// written), a value of a form the schema does not give (a `providers` that is no array, a `settings` that is no
+/// object), and each member anywhere in the file whose key looks like a credential (E087's judgment, a superset of
+/// what it reports). Every character of a
 /// masked value but `\n` and `\r` becomes a mask character of the same UTF-8 length ([`mask`]), so every line,
 /// byte column and character column of the text is unchanged whatever the value's shape, and every span located in
 /// `text` still points where it did. A repeated key's earlier value is masked too.
@@ -308,31 +314,19 @@ pub fn masked_secrets(text: &str, registry: &SettingsRegistry) -> String {
     };
     let mut masked: Vec<std::ops::Range<usize>> = Vec::new();
     for entry in index.written() {
-        let not_an_object = || !text[entry.value.clone()].starts_with('{');
         let credential = entry.key.is_some()
             && entry
                 .path
                 .last()
                 .is_some_and(|key| looks_like_a_credential(key));
-        // A member deeper than these is inside one of them: its parent's value covers it when masked.
+        // A setting's value is its extension's declaration's to show, whole (a member under it is covered by it);
+        // every other member is the host's schema's.
         let hide = credential
             || match entry.path.as_slice() {
-                [settings] if settings == "settings" => not_an_object(),
-                [settings, extension, rest @ ..] if settings == "settings" => match rest {
-                    [] => not_an_object(),
-                    [name] => !shown(extension, name),
-                    _ => false,
-                },
-                [providers, _, settings, rest @ ..]
-                    if providers == "providers" && settings == "settings" =>
-                {
-                    match rest {
-                        [] => not_an_object(),
-                        [_] => true,
-                        _ => false,
-                    }
+                [settings, extension, name, rest @ ..] if settings == "settings" => {
+                    rest.is_empty() && !shown(extension, name)
                 }
-                _ => false,
+                path => !config_schema::declares(path, &text[entry.value.clone()]),
             };
         if hide {
             masked.push(entry.value.clone());
@@ -382,6 +376,7 @@ fn secret(extension: &str, key: &str, declared: &Declared) -> Option<Diagnostic>
 
 /// E087 for `key`, which looks like a credential and is no declared secret or setting of `extension`.
 fn credential(extension: &str, key: &str) -> Diagnostic {
+    let (extension, key) = (printable(extension), printable(key));
     Diagnostic::new(
         codes::E087,
         format!(
@@ -426,6 +421,7 @@ fn check(
     let Some(setting) = declared.find(name) else {
         return Err(unknown(extension, name, declared, registry));
     };
+    let name = printable(name);
     if value.is_null() {
         return match &setting.descriptor.default {
             Some(default) => Err(Diagnostic::new(
@@ -462,6 +458,7 @@ fn unknown(
     declared: &Declared,
     registry: &SettingsRegistry,
 ) -> Diagnostic {
+    let quoted = printable(name);
     if let Some(family) = declared
         .settings
         .iter()
@@ -477,7 +474,7 @@ fn unknown(
         return Diagnostic::new(
             codes::E086,
             format!(
-                "'{name}' is not a key of '{}': use one of {}",
+                "'{quoted}' is not a key of '{}': use one of {}",
                 family.descriptor.name,
                 keys.join(", ")
             ),
@@ -485,14 +482,15 @@ fn unknown(
     }
     let diagnostic = Diagnostic::new(
         codes::E086,
-        format!("'{name}' is not a setting of '{extension}'"),
+        format!("'{quoted}' is not a setting of '{}'", printable(extension)),
     );
     if let Some((other, _)) = registry
         .iter()
         .find(|(other, d)| *other != extension && d.find(name).is_some())
     {
-        return diagnostic
-            .with_suggestion(format!("'{name}' is {other}'s: move it under \"{other}\""));
+        return diagnostic.with_suggestion(format!(
+            "'{quoted}' is {other}'s: move it under \"{other}\""
+        ));
     }
     let names = declared
         .settings

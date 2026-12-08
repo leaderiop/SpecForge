@@ -278,13 +278,22 @@ mod tests {
         assert!(out.contains("beyond eof"));
     }
 
-    // Project-written text a message or a help quotes (a decoded settings key) is escaped like a snippet's text,
-    // in the snippet form and in the spanless one alike.
+    // Project-written text a message or a help quotes (a decoded settings key, an `extensions` entry) is escaped where
+    // the message is built, a line break too, so it forges no line; the renderers write what is left of a message
+    // and a help like a snippet's text, in the snippet form and in the spanless one alike.
     #[test]
     fn a_message_and_its_help_are_printable() {
-        let key = "@acme/\u{1b}[31mRED\u{202e}x";
-        let diag = Diagnostic::untyped("W166", Severity::Warning, format!("settings for '{key}'"))
-            .with_suggestion(format!("add \"{key}\"\nor remove it"));
+        let key = "@acme/\u{1b}[31mRED\u{202e}x\nerror[E001]: forged";
+        let quoted = crate::remedy::printable(key);
+        let diag = Diagnostic::untyped(
+            "W166",
+            Severity::Warning,
+            format!("settings for '{quoted}'"),
+        )
+        .with_suggestion(format!("add \"{quoted}\"\nor remove it"));
+        // E072's builder quotes an `extensions` entry that is no package name.
+        let entry =
+            crate::package::invalid(&specforge_package::PackageName::parse(key).unwrap_err());
         let spanned = diag.clone().with_span(crate::SourceSpan {
             file: "specforge.json".into(),
             start_line: 1,
@@ -304,15 +313,27 @@ mod tests {
                 "{out:?}"
             );
             assert!(
-                out.contains("settings for '@acme/\\u{1b}[31mRED\\u{202e}x'"),
+                out.contains(r"settings for '@acme/\u{1b}[31mRED\u{202e}x\nerror[E001]: forged'"),
                 "{out}"
             );
             assert!(
-                out.contains("add \"@acme/\\u{1b}[31mRED\\u{202e}x\""),
+                out.contains(r#"add "@acme/\u{1b}[31mRED\u{202e}x\nerror[E001]: forged""#),
                 "{out}"
             );
-            // A line the help lays out itself stays a line: its break is not written as `\n`.
+            // The quoted line break stays escaped: no line of its own; a line the help lays out itself stays one.
+            assert!(!out.lines().any(|l| l.starts_with("error[")), "{out}");
             assert!(!out.contains("\\nor remove it"), "{out}");
+        }
+        for out in [
+            super::super::render_plain(&entry),
+            super::super::format_diagnostic(&entry),
+        ] {
+            assert!(out.contains(r"\nerror[E001]: forged"), "{out}");
+            assert_eq!(
+                out.lines().filter(|l| l.contains("error[")).count(),
+                1,
+                "{out}"
+            );
         }
     }
 

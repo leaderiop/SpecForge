@@ -232,12 +232,20 @@ pub(crate) fn attach(
 }
 
 impl Resolving<'_> {
+    /// W019, on one line: a key of `checks.fields` it quotes is decoded JSON, whose `\n` forges no line here.
     fn w019(&mut self, message: String) {
-        self.diagnostics.push(Diagnostic::new(codes::W019, message));
+        self.diagnostics.push(Diagnostic::new(
+            codes::W019,
+            printable(&message).into_owned(),
+        ));
     }
 
+    /// W189, on one line as [`Self::w019`].
     fn w189(&mut self, message: String) {
-        self.diagnostics.push(Diagnostic::new(codes::W189, message));
+        self.diagnostics.push(Diagnostic::new(
+            codes::W189,
+            printable(&message).into_owned(),
+        ));
     }
 
     /// The owner gate `field` declares on `kind` at `path` (ADR 0350), kept, or refused with W199 (the gate is dropped,

@@ -54,6 +54,7 @@ mod judged_proof;
 mod judged_review;
 mod link_identity;
 mod list_items;
+mod manifest_text;
 mod namespaced_codes;
 mod old_spec;
 mod one_side;

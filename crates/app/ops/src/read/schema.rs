@@ -72,9 +72,6 @@ pub fn json_schema(view: &ProjectView, format: export::Format) -> Result<Noticed
     ))
 }
 
-/// The JSON Schema of `specforge.json` that ships, which [`config_schema`] types the settings of.
-const CONFIG_SCHEMA: &str = include_str!("../../../../../schema/specforge.schema.json");
-
 /// The JSON Schema (draft 2020-12) of the view's `specforge.json` (`specforge schema --config`): the shipped one,
 /// with `settings` typed by extension for every loaded extension that declares a setting (ADR 0288): a `properties`
 /// entry for each setting, a `patternProperties` entry for each family, each with its declared type, default and
@@ -84,8 +81,8 @@ pub fn config_schema(view: &ProjectView) -> Value {
     use specforge_common::shape::Definitions;
     use specforge_protocol_types::Family;
 
-    let mut schema: Value =
-        serde_json::from_str(CONFIG_SCHEMA).expect("the shipped schema is JSON");
+    let mut schema: Value = serde_json::from_str(specforge_common::config_schema::CONFIG_SCHEMA)
+        .expect("the shipped schema is JSON");
     let mut defs = Definitions::default();
     let mut by_extension = Map::new();
     for (name, declared) in view.registries().settings().iter() {
