@@ -480,3 +480,83 @@ fn a_module_declaring_another_extension_is_e070() {
     // What was refused is not left loaded.
     assert!(!runtime.unload("@acme/a"));
 }
+
+/// What each retired extension's help names in its place (ADR 0394's fates), by its bare name.
+const FATES: [(&str, Option<&str>); 7] = [
+    ("software", Some("@gsd/core")),
+    ("governance", Some("@gsd/core")),
+    ("formal", None),
+    ("product", Some("@gsd/core")),
+    ("testing", None),
+    ("cargo-test", Some("@rust/test")),
+    ("vitest", Some("@javascript/vitest")),
+];
+
+#[specforge_test_macros::test(requirement = "FEATURE-028")]
+fn a_retired_extension_is_e028_naming_its_replacement() {
+    use specforge_common::retired::RETIRED_EXTENSIONS;
+    let add = ["specforge", "add"].join(" ");
+    let retired: Vec<String> = RETIRED_EXTENSIONS.iter().map(|r| r.package()).collect();
+    // No lock, a lock that holds another extension, a lock entry under a retired name, an unreadable lock: the
+    // answer is the same, decided before the lock is asked.
+    for lock in ["none", "read", "retired entry", "unreadable"] {
+        let dir = TempDir::new().unwrap();
+        match lock {
+            "read" => install(dir.path(), &runtime(), &["@acme/a"]),
+            "retired entry" => install(dir.path(), &runtime(), &[retired[0].as_str()]),
+            "unreadable" => {
+                std::fs::write(dir.path().join("specforge.lock"), "not a lock {{{").unwrap()
+            }
+            _ => {}
+        }
+
+        let loaded = load_with(dir.path(), &retired, &runtime());
+
+        let reported = reported(dir.path(), &loaded);
+        assert_eq!(reported.len(), 7, "{lock}: {reported:#?}");
+        for ((diagnostic, (name, replacement)), enabled) in
+            reported.iter().zip(FATES).zip(&loaded.enabled)
+        {
+            let package = retired
+                .iter()
+                .find(|p| p.ends_with(&format!("/{name}")))
+                .unwrap();
+            assert_eq!(diagnostic.code, "E028", "{lock}: {diagnostic:?}");
+            assert_eq!(
+                diagnostic.message,
+                format!("extension '{package}' was retired in v1.8 (ADR 0394)"),
+                "{lock}"
+            );
+            let help = diagnostic.suggestion.as_deref().unwrap();
+            assert!(
+                help.starts_with(&format!(
+                    "edit specforge.json: remove \"{package}\" from \"extensions\""
+                )),
+                "{lock}: {help}"
+            );
+            match replacement {
+                Some(replacement) => assert!(
+                    help.contains(&format!(
+                        "add \"{replacement}\" there if it is not there yet"
+                    )),
+                    "{lock}: {help}"
+                ),
+                None => assert!(!help.contains(" add "), "{lock}: {help}"),
+            }
+            assert!(!help.contains(&add), "{lock}: {help}");
+            assert!(
+                matches!(
+                    enabled.failure.as_ref().unwrap().problem,
+                    LoadProblem::Retired(_)
+                ),
+                "{lock}"
+            );
+        }
+    }
+
+    // A name that was never retired keeps its remedy.
+    let dir = TempDir::new().unwrap();
+    let loaded = load_with(dir.path(), &entries(&["@acme/zz"]), &runtime());
+    let help = reported(dir.path(), &loaded)[0].suggestion.clone().unwrap();
+    assert!(help.contains(&format!("{add} @acme/zz")), "{help}");
+}

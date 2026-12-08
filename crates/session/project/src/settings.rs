@@ -183,10 +183,20 @@ fn read(
                     ),
                 )
                 .with_span(place)
-                .with_suggestion(format!(
-                    "add \"{extension}\" to \"extensions\" (`{}`), or remove its settings",
-                    specforge_common::remedy::command("specforge add {}", &[extension]),
-                )),
+                .with_suggestion(
+                    match specforge_common::retired::retired_extension(extension) {
+                        // A name v1.8 retired (ADR 0394): adding it is no remedy.
+                        Some(retired) => format!(
+                            "{}: remove its settings; {}",
+                            retired.message(),
+                            retired.instead()
+                        ),
+                        None => format!(
+                            "add \"{extension}\" to \"extensions\" (`{}`), or remove its settings",
+                            specforge_common::remedy::command("specforge add {}", &[extension]),
+                        ),
+                    },
+                ),
             );
             credentials(found);
             continue;

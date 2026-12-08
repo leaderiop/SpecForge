@@ -319,3 +319,45 @@ fn a_diamond_over_a_peer_published_nowhere_is_r_res_002() {
     assert_eq!(err.code, "R-RES-002", "{err:?}");
     assert_eq!(err.message, "no versions published for '@acme/base'");
 }
+
+/// A peer v1.8 retired (ADR 0394), locked under its old name and required out of range: the refusal names its
+/// retirement, and no registry is asked for its versions.
+#[specforge_test(requirement = "FEATURE-106")]
+fn a_retired_peer_is_refused_before_any_registry() {
+    let retired = specforge_common::retired::RETIRED_EXTENSIONS[5];
+    let package = retired.package();
+    let installed = nowhere(vec![
+        entry(package.as_str(), "1.0.0", "registry", &[]),
+        entry(
+            "@acme/other",
+            "1.0.0",
+            "registry",
+            &[(package.as_str(), ">=1.0.0")],
+        ),
+    ]);
+    let registry = MemoryRegistry::new().serving(Published::new(
+        b"\0asm app".to_vec(),
+        declaration("@acme/app", "1.0.0", &[(package.as_str(), "^2.0")]),
+    ));
+    let runtime = runtime();
+    let mut plan = plan_from(&installed, &runtime, &registry, Verb::Install);
+    stage_fetched(
+        &mut plan,
+        &PackageName::parse("@acme/app").unwrap(),
+        Version::new(1, 0, 0),
+    );
+
+    let err = refused(plan);
+
+    let help = err.suggestion.as_deref().unwrap_or_default();
+    assert!(help.contains(&retired.message()), "{err:?}");
+    assert!(help.contains(&retired.instead()), "{err:?}");
+    assert!(!help.contains(&["specforge", "add"].join(" ")), "{err:?}");
+    assert_eq!(
+        registry.asked(),
+        [Asked::Fetch(
+            PackageName::parse("@acme/app").unwrap(),
+            Version::new(1, 0, 0)
+        )]
+    );
+}

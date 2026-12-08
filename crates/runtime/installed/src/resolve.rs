@@ -318,6 +318,14 @@ impl Installed {
         if let Some(bytes) = builtins.get(name) {
             return Resolved::Builtin { name, bytes };
         }
+        // A name v1.8 retired (ADR 0394) is answered before the lock: a lock entry under it neither loads nor hides
+        // the retirement, and an unreadable lock does not change the answer.
+        if let Some(retired) = specforge_common::retired::retired_extension(name) {
+            return Resolved::Unloadable {
+                name,
+                problem: LoadProblem::Retired(retired),
+            };
+        }
         // What names a directory under `.specforge/extensions` is a package name, checked before
         // the lock is asked (ADR 0036).
         let package = match PackageName::parse(name) {

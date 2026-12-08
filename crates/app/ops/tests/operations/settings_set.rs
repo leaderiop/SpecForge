@@ -292,6 +292,33 @@ fn an_extension_not_enabled_is_refused() {
     assert_eq!(p.config(), CONFIG);
 }
 
+/// The settings command on an extension v1.8 retired (ADR 0394) says so and names what to enable instead, not the
+/// refusal of an extension that is not enabled.
+#[specforge_test(requirement = "FEATURE-028")]
+fn setting_a_retired_extension_names_its_retirement() {
+    let p = project(CONFIG);
+    for retired in specforge_common::retired::RETIRED_EXTENSIONS {
+        let error = p
+            .run(
+                &retired.package(),
+                "anything",
+                SettingChange::Words(vec!["1".into()]),
+                false,
+            )
+            .err()
+            .unwrap();
+
+        assert_eq!(error.kind, OpErrorKind::ExtensionNotFound);
+        assert!(error.is(codes::E028), "{} {}", error.code, error.message);
+        assert_eq!(error.message, retired.message());
+        assert_eq!(
+            error.suggestion.as_deref(),
+            Some(retired.instead().as_str())
+        );
+    }
+    assert_eq!(p.config(), CONFIG);
+}
+
 #[test]
 fn dry_run_writes_nothing() {
     let p = project(CONFIG);

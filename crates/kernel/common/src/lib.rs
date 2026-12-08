@@ -24,6 +24,7 @@ mod project_path;
 mod project_root;
 pub mod regular;
 pub mod remedy;
+pub mod retired;
 pub mod scheme;
 pub mod shape;
 mod slug;

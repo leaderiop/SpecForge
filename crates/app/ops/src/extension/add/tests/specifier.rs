@@ -166,10 +166,43 @@ fn every_refusal_of_a_specifier_is_about_the_extensions() {
         ("R-RES-001", OpErrorKind::ExtensionNotFound, about)
     );
 
+    // A retired extension is refused before any registry is asked.
+    let retired = specforge_common::retired::RETIRED_EXTENSIONS[0].package();
+    let (code, kind, subject) = refused(&retired, &unconfigured, &runtime());
+    assert_eq!(
+        (code.as_str(), kind, subject),
+        ("E028", OpErrorKind::ExtensionNotFound, about)
+    );
+
     // No registry is configured: a refusal of the project, about no field.
     let (code, kind, subject) = refused("@sdk/greet", &unconfigured, &runtime());
     assert_eq!(
         (code.as_str(), kind, subject),
         ("E063", OpErrorKind::PreconditionFailed, None)
     );
+}
+
+/// Each of the seven v1.8 retired (ADR 0394), typed as a specifier, is E028 about the extensions argument: its
+/// message and what to enable instead, before any registry is asked (none is configured).
+#[specforge_test(requirement = "INVARIANT-067")]
+fn a_retired_extension_is_refused_before_any_registry() {
+    let dir = project_with(EMPTY_PROJECT);
+    let root = specforge_common::ProjectRoot::of(dir.path()).unwrap();
+    for retired in specforge_common::retired::RETIRED_EXTENSIONS {
+        let request = several(&root, vec![retired.package()], false);
+        let error = add(&request, &crate::registry::Unconfigured("add"), &runtime()).unwrap_err();
+        assert_eq!(
+            error.subject,
+            Some(AddField::Extensions),
+            "{}",
+            retired.name
+        );
+        assert_eq!(error.error.kind, OpErrorKind::ExtensionNotFound);
+        assert_eq!(error.error.code.as_ref(), "E028");
+        assert_eq!(error.error.message, retired.message());
+        assert_eq!(
+            error.error.suggestion.as_deref(),
+            Some(retired.instead().as_str())
+        );
+    }
 }

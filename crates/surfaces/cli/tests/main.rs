@@ -94,6 +94,7 @@ mod registry_text;
 mod remove_peers;
 mod request_pairs;
 mod requirement_proof;
+mod retired_extensions;
 mod run_verb;
 mod scaffold_builds;
 mod schema_cache;

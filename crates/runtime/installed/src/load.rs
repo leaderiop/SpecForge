@@ -9,6 +9,7 @@
 
 use std::path::{Path, PathBuf};
 
+use specforge_common::retired::RetiredExtension;
 use specforge_common::{Diagnostic, ExtensionEntry, codes};
 use specforge_protocol_types::ExtensionDeclaration;
 use specforge_registry::Disk;
@@ -152,6 +153,9 @@ pub struct LoadFailure {
 pub enum LoadProblem {
     /// E028: no lock entry.
     NotInstalled,
+    /// E028: the name is one of the extensions v1.8 retired (ADR 0394); its help names the one specforge.json edit
+    /// and what replaces it, never the add command. Decided before the lock is asked.
+    Retired(&'static RetiredExtension),
     /// E028: specforge.lock is there and can't be read.
     LockUnreadable,
     /// E072: the name an entry names, or the name a `.wasm` file entry's component declares, is no
@@ -253,6 +257,9 @@ impl LoadProblem {
 
     fn named(&self, name: &str, installed: &Installed) -> Diagnostic {
         match self {
+            LoadProblem::Retired(retired) => {
+                Diagnostic::new(codes::E028, retired.message()).with_suggestion(retired.edit())
+            }
             LoadProblem::NotInstalled => Diagnostic::new(
                 codes::E028,
                 format!(
@@ -386,6 +393,7 @@ impl LoadProblem {
                     .to_string(),
             ),
             LoadProblem::NotInstalled
+            | LoadProblem::Retired(_)
             | LoadProblem::LockUnreadable
             | LoadProblem::ModuleMissing { .. }
             | LoadProblem::Changed { .. }

@@ -341,6 +341,27 @@ fn settings_for_an_extension_not_enabled_are_w166() {
 }
 
 #[specforge_test_macros::test(requirement = "FEATURE-028")]
+fn settings_of_a_retired_extension_name_its_retirement() {
+    let add = ["specforge", "add"].join(" ");
+    for retired in specforge_common::retired::RETIRED_EXTENSIONS {
+        let package = retired.package();
+        let mut settings = serde_json::Map::new();
+        settings.insert(package.clone(), json!({"x": 1}));
+        let (_, found) = resolve(Value::Object(settings));
+        assert_eq!(codes_of(&found), ["W166"]);
+        assert_eq!(
+            found[0].message,
+            format!("settings for '{package}', which is not in \"extensions\", are not read")
+        );
+        let help = found[0].suggestion.as_deref().unwrap();
+        assert!(help.starts_with(&retired.message()), "{help}");
+        assert!(help.contains("remove its settings"), "{help}");
+        assert!(help.contains(&retired.instead()), "{help}");
+        assert!(!help.contains(&add), "{help}");
+    }
+}
+
+#[specforge_test_macros::test(requirement = "FEATURE-028")]
 fn a_credential_under_an_unread_extension_is_e087_and_a_misspelt_token_setting_is_e086() {
     // Not enabled: W166 for the extension, E087 for the credential (its value is never echoed).
     let (_, found) = resolve(json!({"@t/other": {"api_key": "sk-live-1", "x": 1}}));

@@ -162,7 +162,7 @@ pub struct InitDocument {
 }
 
 /// Scaffold the project `req` describes: validated first, its extension specifiers read, claimed and
-/// asked for through `extension::names`, as `add` does (E054, R-RES-003, E040; a registry package is E063 and a git source E064, both
+/// asked for through `extension::names`, as `add` does (E054, R-RES-003, E040, E028 for a retired package; a registry package is E063 and a git source E064, both
 /// before anything is written; the same way twice is enabled
 /// once, another way is `extension_conflict`, naming both), its lock plan judged once, then written as one change: the
 /// installed modules, `specforge.lock`, `specforge.json`, the `.gitignore` entries and the

@@ -179,6 +179,15 @@ fn write(view: &ProjectView<'_>, request: &SetRequest<'_>) -> Result<SetOutcome,
     let root = view.project_root()?;
     let registry = view.registries().settings();
     let enabled = view.env().enabled();
+    // A name v1.8 retired (ADR 0394) is answered first: enabling it is no remedy.
+    if let Some(retired) = specforge_common::retired::retired_extension(request.extension) {
+        return Err(OpError::coded(
+            OpErrorKind::ExtensionNotFound,
+            codes::E028,
+            retired.message(),
+        )
+        .with_suggestion(retired.instead()));
+    }
     if registry.of(request.extension).is_none()
         || !enabled.iter().any(|e| e.name == request.extension)
     {

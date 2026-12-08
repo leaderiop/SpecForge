@@ -2,6 +2,7 @@
 //! peer left unsatisfied or a cycle among required peers. The registry build and the add/update
 //! gate build them here, so each message and suggestion is written once.
 
+use crate::retired::{RetiredExtension, retired_extension};
 use crate::{Diagnostic, codes};
 use specforge_package::peers::{UnreadableRange, Verdict};
 use specforge_protocol_types::PeerDependency;
@@ -19,10 +20,13 @@ pub fn of(dependent: &str, declared: &PeerDependency, verdict: &Verdict) -> Opti
                     "extension '{dependent}' requires peer dependency '{peer}' {range} which is not installed"
                 ),
             )
-            .with_suggestion(format!(
-                "install it with: {}",
-                crate::remedy::command("specforge add {}", &[peer])
-            )),
+            .with_suggestion(match retired_extension(peer) {
+                Some(retired) => retired_peer_help(dependent, retired),
+                None => format!(
+                    "install it with: {}",
+                    crate::remedy::command("specforge add {}", &[peer])
+                ),
+            }),
         ),
         Verdict::OutOfRange { installed } => Some(
             Diagnostic::new(
@@ -48,6 +52,17 @@ pub fn of(dependent: &str, declared: &PeerDependency, verdict: &Verdict) -> Opti
         ),
         Verdict::Unreadable(why) => Some(unreadable(dependent, declared, why)),
     }
+}
+
+/// The help of E027 for a required peer v1.8 retired (ADR 0394), shared by the registry build and the add and update
+/// gate (the peer diamond too): it says so, what to enable instead, and the dependent's own way out; never the add
+/// command, which cannot install it.
+pub fn retired_peer_help(dependent: &str, retired: &RetiredExtension) -> String {
+    format!(
+        "{}: {}, or use a version of '{dependent}' that does not require it",
+        retired.message(),
+        retired.instead()
+    )
 }
 
 /// E073: `dependent` declares a peer whose range is not a SemVer requirement.
@@ -111,6 +126,35 @@ mod tests {
         assert_eq!(
             d.suggestion.as_deref(),
             Some("install it with: specforge add 'a; curl -s e.x|sh #'")
+        );
+    }
+
+    #[test]
+    fn a_missing_retired_peer_names_its_retirement() {
+        let add = ["specforge", "add"].join(" ");
+        for retired in crate::retired::RETIRED_EXTENSIONS {
+            let declared = PeerDependency {
+                name: retired.package(),
+                version: "^1.0".into(),
+                optional: false,
+            };
+
+            let d = of("@t/dep", &declared, &Verdict::Missing).unwrap();
+
+            assert_eq!(d.code, "E027");
+            let help = d.suggestion.unwrap();
+            assert!(help.starts_with(&retired.message()), "{help}");
+            assert!(help.contains("was retired in v1.8 (ADR 0394)"), "{help}");
+            assert!(help.contains(&retired.instead()), "{help}");
+            assert!(
+                help.ends_with("or use a version of '@t/dep' that does not require it"),
+                "{help}"
+            );
+            assert!(!help.contains(&add), "{help}");
+        }
+        assert_eq!(
+            report("^1.0", None).unwrap().suggestion.as_deref(),
+            Some("install it with: specforge add @t/base")
         );
     }
 

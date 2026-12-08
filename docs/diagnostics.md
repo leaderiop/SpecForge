@@ -271,7 +271,9 @@ file entries) and refuse a change that would leave a peer it touches unsatisfied
 `init` first enable the builtins what they add requires. `specforge remove`
 refuses to uninstall an extension others still require. Install or upgrade the
 named peer, install a version of the dependent that accepts the builtin this
-specforge embeds, or make one peer of a cycle optional.
+specforge embeds, or make one peer of a cycle optional; a missing peer that v1.8
+retired (ADR 0394) is named as retired, with what to enable instead, and no
+offer to install it.
 
 Owner: core
 Level: error
@@ -303,7 +305,11 @@ protocol type the operation owes (a collector's test whose status is not
 export and the extension (`command cmd__x() of '@acme/x' trapped: ...`). What
 the failure costs is the operation's: a check pass's is the compile's error, an
 analyze pass's a finding of that pass. Report the failure to the extension's
-author, and confirm the extension is installed and up to date.
+author, and confirm the extension is installed and up to date. An extension the
+project names that v1.8 retired (ADR 0394), one of the seven starter extensions,
+is E028 too: it was retired in v1.8, and its help names the one specforge.json
+edit and what replaces it, or that nothing does; `add`, `init` and the settings
+command refuse such a name with the same message.
 
 Owner: core
 Level: error
@@ -3197,8 +3203,10 @@ W166: Settings for an extension that is not enabled
 `settings` in `specforge.json` holds an object for an extension that no entry of
 `extensions` enables (ADR 0288), so nothing reads it, as W118 says of a
 provider. Add the extension to `extensions` (`specforge add <name>`), or remove
-its settings. An enabled extension that failed to load keeps its settings
-unchecked and reports its own failure (E028, E070).
+its settings; for an extension v1.8 retired (ADR 0394) the help says so and
+names what to enable instead of offering to add it. An enabled extension that
+failed to load keeps its settings unchecked and reports its own failure (E028,
+E070).
 
 Owner: core
 Level: warning

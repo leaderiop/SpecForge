@@ -390,6 +390,21 @@ fn removal_refusal(changing: &Changing, owner: usize, edge: &Edge, edges: &[Edge
 /// (E073) when none does (ADR 0001).
 fn diamond(registry: &dyn Registry, set: &ProjectPeers, edge: &Edge, locked: &str) -> OpError {
     let peer = edge.declared.name.as_str();
+    // A peer v1.8 retired (ADR 0394) is answered before any registry is asked: none holds it.
+    if let Some(retired) = specforge_common::retired::retired_extension(peer) {
+        return OpError::coded(
+            OpErrorKind::Conflict,
+            codes::R_RES_006,
+            format!(
+                "version diamond: '{}' requires peer '{peer}' {} but {locked}",
+                edge.dependent, edge.declared.version
+            ),
+        )
+        .with_suggestion(specforge_common::peers::retired_peer_help(
+            edge.dependent,
+            retired,
+        ));
+    }
     let versions = match published_versions(registry, peer) {
         Ok(versions) => versions,
         Err(error) => return error,

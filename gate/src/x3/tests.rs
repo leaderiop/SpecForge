@@ -528,3 +528,17 @@ fn a_symlink_is_read_as_its_link_text_and_never_followed() {
         assert!(log.lines().any(|line| line == "named:1 software"), "{log}");
     }
 }
+
+/// The host's list of the seven (`specforge_common::retired::RETIRED_EXTENSIONS`) names the same extensions, in the
+/// same order: the gate has no host dependency (ADR 0375), so it reads the host file's `name` fields.
+#[test]
+fn the_retired_list_is_the_hosts() {
+    let path = specforge_repo_root::repo_root().join("crates/kernel/common/src/retired.rs");
+    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    let names: Vec<&str> = text
+        .lines()
+        .filter_map(|line| line.trim().strip_prefix("name: \""))
+        .filter_map(|rest| rest.strip_suffix("\","))
+        .collect();
+    assert_eq!(names, RETIRED, "{}", path.display());
+}
