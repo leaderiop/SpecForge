@@ -288,31 +288,50 @@ pub fn is_secret(extension: &str, name: &str, registry: &SettingsRegistry) -> bo
 }
 
 /// `text` (a `specforge.json`) with the written value of every member a snippet must not repeat masked (ADR 0288:
-/// a secret's written value is never repeated): each setting of an extension with no loaded declaration (not
-/// enabled, or enabled but not installed or failed to load), whose secrets nothing names, so any of its values may
-/// be one; each declared secret ([`is_secret`]); and each member anywhere in the file whose key looks like a
-/// credential (E087's judgment, a superset of what it reports), a provider's `settings` included. Every character
-/// of a masked value but `\n` and `\r` becomes a mask character of the same UTF-8 length ([`mask`]), so every line,
+/// a secret's written value is never repeated). A setting's value is shown only when a loaded extension declares
+/// its key as a setting and does not mark it secret: so a wrong value of a declared setting, which its E086 is
+/// about, stays readable. Masked: every other member of an extension's settings (a key the loaded extension does
+/// not declare, a misspelt one included, whatever its name looks like; a declared secret; each setting of an
+/// extension with no loaded declaration: not enabled, or enabled but not installed or failed to load), a value
+/// that is not an object where the settings object or an extension's settings belong, every member of a
+/// provider's `settings` (passed through, as written: no declaration covers them), and each member anywhere in the
+/// file whose key looks like a credential (E087's judgment, a superset of what it reports). Every character of a
+/// masked value but `\n` and `\r` becomes a mask character of the same UTF-8 length ([`mask`]), so every line,
 /// byte column and character column of the text is unchanged whatever the value's shape, and every span located in
 /// `text` still points where it did. A repeated key's earlier value is masked too.
 pub fn masked_secrets(text: &str, registry: &SettingsRegistry) -> String {
     let index = json_span::index(text);
-    let undeclared = |extension: &str| registry.of(extension).is_none();
+    let shown = |extension: &str, name: &str| {
+        registry.of(extension).is_some_and(|declared| {
+            declared.find(name).is_some() && declared.secret(name).is_none()
+        })
+    };
     let mut masked: Vec<std::ops::Range<usize>> = Vec::new();
     for entry in index.written() {
+        let not_an_object = || !text[entry.value.clone()].starts_with('{');
         let credential = entry.key.is_some()
             && entry
                 .path
                 .last()
                 .is_some_and(|key| looks_like_a_credential(key));
+        // A member deeper than these is inside one of them: its parent's value covers it when masked.
         let hide = credential
             || match entry.path.as_slice() {
-                [settings, extension, rest @ ..] if settings.as_str() == "settings" => match rest {
-                    // An undeclared extension's settings written as anything but an object hold no names: all of it.
-                    [] => undeclared(extension) && !text[entry.value.clone()].starts_with('{'),
-                    [name] => undeclared(extension) || is_secret(extension, name, registry),
+                [settings] if settings == "settings" => not_an_object(),
+                [settings, extension, rest @ ..] if settings == "settings" => match rest {
+                    [] => not_an_object(),
+                    [name] => !shown(extension, name),
                     _ => false,
                 },
+                [providers, _, settings, rest @ ..]
+                    if providers == "providers" && settings == "settings" =>
+                {
+                    match rest {
+                        [] => not_an_object(),
+                        [_] => true,
+                        _ => false,
+                    }
+                }
                 _ => false,
             };
         if hide {

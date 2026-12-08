@@ -30,21 +30,32 @@ fn extension() -> ContributionsBuilder {
 
 #[specforge_test_macros::test(requirement = "FEATURE-028")]
 fn the_manifest_a_renderer_holds_masks_every_secret_and_keeps_every_line() {
-    // A loaded extension's credential-looking keys at any depth, a repeated key's earlier value too, and anything
-    // under an extension the project does not load are masked character by character, each by a character of its
-    // UTF-8 length, so the text keeps its bytes and its characters per line; the rest is as written.
-    let text = r#"{"name": "p", "version": "0.1.0", "extensions": ["@pin/plain"],
+    // Shown only: a setting a loaded extension declares and does not mark secret, a wrong value of one included
+    // (its E086 is about that value). Masked, character by character, each by a character of its UTF-8 length so
+    // the text keeps its bytes and its characters per line: a declared secret, a key the loaded extension does not
+    // declare (a misspelt one too) and all under it, a credential-looking key at any depth, a repeated key's
+    // earlier value, a non-object where an extension's settings object belongs, everything under an extension the
+    // project does not load, and every value of a provider's settings.
+    use specforge_project::testing::{FOLLOWER_EXTENSION, SETTINGS_EXTENSION};
+    let text = r#"{"name": "p", "version": "0.1.0", "extensions": ["@t/s", "@t/f"],
+  "providers": [{"scheme": "gh", "alias": "github", "extension": "@t/s", "settings": {"pat": "prov-loaded", "deep": {"k": ["prov-deep"]}}}],
   "settings": {
-    "@pin/plain": {"mode": "on", "password": "p-one", "password": "p-two",
-      "auth": {"github_token": "ghp-1-é€😀"}},
+    "@t/s": {"mode": "on", "notes": "readable", "password": "p-one", "password": "p-two", "api_key": "declared-s",
+      "github_pat": "misspelt", "nonsense_key": "LEAKME3", "auth": {"x": ["LEAKME5"]},
+      "tiers.a.b": {"model": "m", "api_token": "ghp-1-é€😀"}},
+    "@t/f": "non-object",
     "@x/unread": "whole-value",
     "@x/other": {"region": ["eu",
       "us"]}
   }
 }"#;
-    let runtime = Arc::new(InProcessRuntime::new().with(extension));
+    let runtime = Arc::new(
+        InProcessRuntime::new()
+            .with(settings_extension)
+            .with(follower_extension),
+    );
     let compiled = TestProject::new()
-        .enabling(&[EXT])
+        .enabling(&[SETTINGS_EXTENSION, FOLLOWER_EXTENSION])
         .installing_enabled()
         .raw_config(text)
         .file("a.spec", "gadget a \"A\" {}\n")
@@ -53,10 +64,26 @@ fn the_manifest_a_renderer_holds_masks_every_secret_and_keeps_every_line() {
     let manifest = sources
         .get(specforge_common::PROJECT_FILE)
         .expect("the renderer holds specforge.json");
-    for secret in ["p-one", "p-two", "ghp-1", "whole-value", "eu", "us"] {
+    for secret in [
+        "p-one",
+        "p-two",
+        "declared-s",
+        "misspelt",
+        "LEAKME3",
+        "LEAKME5",
+        "ghp-1",
+        "non-object",
+        "whole-value",
+        "eu",
+        "us",
+        "prov-loaded",
+        "prov-deep",
+    ] {
         assert!(!manifest.contains(secret), "{secret} in {manifest}");
     }
     assert!(manifest.contains(r#""mode": "on""#), "{manifest}");
+    assert!(manifest.contains(r#""notes": "readable""#), "{manifest}");
+    assert!(manifest.contains(r#""model": "m""#), "{manifest}");
     // A multi-line value keeps its line breaks, so every later line is where it was.
     assert!(
         manifest.contains("\"region\": ******\n***********}"),

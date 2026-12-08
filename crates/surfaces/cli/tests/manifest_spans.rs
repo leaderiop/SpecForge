@@ -152,3 +152,48 @@ fn a_non_ascii_line_keeps_the_column_and_the_underline() {
     let under = column(underline, underline.find('─').unwrap());
     assert_eq!(key, under, "{out}");
 }
+
+#[specforge_test_macros::test(requirement = "FEATURE-017")]
+fn a_loaded_extensions_undeclared_key_is_masked_and_a_declared_setting_is_shown() {
+    // Only a setting a loaded extension declares, and does not mark secret, is shown: a misspelt key, a key it does
+    // not declare and a nested value under one are each masked, whatever their name looks like.
+    let out = check(
+        r#"{
+  "extensions": ["@gsd/core"],
+  "name": "a",
+  "spec_root": "spec",
+  "settings": {
+    "@gsd/core": {
+      "github_pat": "ghp_MISSPELTLEAK",
+      "brave_key": "BSA_MISSPELTLEAK",
+      "nonsense_key": "LEAKME3",
+      "auth": {"x": ["LEAKME5"]},
+      "profile": "gsd-nope"
+    }
+  }
+}"#,
+    );
+    assert!(out.contains("'github_pat' is not a setting"), "{out}");
+    assert!(out.contains("'auth' is not a setting"), "{out}");
+    for leak in ["ghp_MISSPELTLEAK", "BSA_MISSPELTLEAK", "LEAKME3", "LEAKME5"] {
+        assert!(!out.contains(leak), "{leak} in {out}");
+    }
+    assert!(out.contains(r#""github_pat": "#), "{out}");
+    // A declared setting's E086 keeps its use: the value it is about is shown.
+    assert!(out.contains(r#""profile": "gsd-nope""#), "{out}");
+}
+
+#[specforge_test_macros::test(requirement = "FEATURE-017")]
+fn a_non_object_settings_value_and_every_provider_setting_are_masked() {
+    // A value where an extension's settings object belongs names no setting, and no declaration covers a
+    // provider's settings, its extension loaded or not.
+    let out = check(
+        r#"{"extensions": ["@gsd/core"], "name": "p", "spec_root": "spec", "settings": {"@gsd/core": "LEAK_NONOBJ", "@acme/x": {"a": 1}}, "providers": [{"scheme": "gh", "alias": "github", "extension": "@gsd/core", "settings": {"pat": "LEAK_PROV_LOADED"}}, {"scheme": "gl", "alias": "gitlab", "extension": "@acme/gl", "settings": {"deep": {"k": "LEAK_PROV2"}, "pat": "LEAK_PROV2"}}]}"#,
+    );
+    assert!(out.contains("must be an object"), "{out}");
+    assert!(out.contains("W166"), "{out}");
+    for leak in ["LEAK_NONOBJ", "LEAK_PROV_LOADED", "LEAK_PROV2"] {
+        assert!(!out.contains(leak), "{leak} in {out}");
+    }
+    assert!(out.contains(r#""providers": [{"scheme": "gh""#), "{out}");
+}
