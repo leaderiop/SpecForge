@@ -1,6 +1,6 @@
 # The starter set retires, and every project that loads it has one fate
 
-**Status:** accepted (2026-11-26, round R7 (v1.8), Phase 15). **Amends**
+**Status:** accepted (2026-11-26, round R7 (v1.8), Phase 15); D23 added 2026-12-07 (the v1.8 audit). **Amends**
 [ADR 0002](0002-test-runner-extensions.md) (testing, cargo-test and vitest retire, with the coverage analysis, its
 A-codes and W004/W009; init accompanies nothing: D5, D6, D10, D20),
 [ADR 0004](0004-architecture-migration-decisions.md) D2-f (the shared coverage crate retires and only `Status` moves
@@ -520,6 +520,55 @@ tests (`gate/src/x3/tests.rs`) and reading `**/CHANGELOG*` as any path segment s
 included; after the real count, the same count over the tree plus one planted file served in memory must read
 exactly one pair more (D1, D3, D5).
 
+## D23. A retired name is E028 that names its fate, and add and init refuse it
+
+Added by the owner's decision on the v1.8 audit's W2 (2026-12-07, "Close both now"). A `specforge.json` that still
+named one of the seven got E028 "is enabled in specforge.json but not installed (no specforge.lock entry)" and the help
+to install it with the add command, which fails: no registry holds the name (E063 with none configured). A user who
+followed the help could not leave the error.
+
+- **One host list.** `specforge_common::retired::RETIRED_EXTENSIONS` (`crates/kernel/common/src/retired.rs`) holds the
+  seven in this ADR's order, each with what replaces it and why:
+
+| Bare name | Replaced by | Why (the help's words) | Fate |
+|-----------|-------------|------------------------|------|
+| software | `@gsd/core` | its requirements are @gsd/core requirements now | D1, D4, D21 |
+| governance | `@gsd/core` | an invariant is a @gsd/core requirement now | D20 |
+| formal | none | its five kinds were dropped, and no extension holds them | D2 |
+| product | `@gsd/core` | a @gsd/core roadmap holds its milestones and phases now | D1 |
+| testing | none | the coverage analysis retired with it, and a test runner pack (@rust/test, @javascript/vitest) needs no peer | D5, D20 |
+| cargo-test | `@rust/test` | the Rust test runner pack | D10, D20 |
+| vitest | `@javascript/vitest` | the vitest test runner pack | D10, D20 |
+
+- **Its layer.** The list lives in the kernel layer because the peer rule (`specforge_common::peers`, E027) reads
+  it; every other reader (installed, ops, session/project, the CLI tests) sits above. Its scoped names are built at
+  run time (`RetiredExtension::package()`), so X3 (D11) stays 0.
+- **The message and its helps.** Every surface says `extension '<package>' was retired in v1.8 (ADR 0394)`. An entry
+  of `specforge.json` gets the one edit: `edit specforge.json: remove "<package>" from "extensions" and add
+  "<replacement>" there if it is not there yet (<why>)`, or without a replacement `edit specforge.json: remove
+  "<package>" from "extensions" (<why>)`. A name typed on the command line gets `enable "<replacement>" instead
+  (<why>)` or `nothing replaces it (<why>)`. Neither names the add command.
+- **The load.** `resolve_named` (`crates/runtime/installed/src/resolve.rs`) answers a retired name after the builtins
+  and before the lock, as `LoadProblem::Retired`: a lock entry under it neither loads nor hides the retirement, and an
+  unreadable lock does not change the answer. `check`, `doctor`, the MCP server's validate and the LSP all load
+  through it.
+- **add and init.** `specifier::parse` (`crates/app/ops/src/extension/names/specifier.rs`) refuses a retired package
+  E028 with the message and the typed-name help before any lock or registry is read, so `add` and `init
+  --extensions` give E028 about the extensions argument, not E063.
+- **The remedy sweep.** Every other help that renders the add command for a name answers `retired_extension()` first
+  where the name can be a retired one: E027's missing peer (`peers::of`, shared by the registry build and the add and
+  update gate: the retired message, what to enable instead, or a version of the dependent that does not require it),
+  the peer diamond (before any registry is asked for the peer's versions), W166 (settings keyed by a retired name:
+  the message, remove its settings, what to enable instead) and the settings command (E028 before its "not an
+  enabled extension" refusal). The other sites name a builtin, a lock entry or an already parsed specifier, none of
+  which can be retired: `the_builtins_hold_every_replacement_and_no_retired_name` keeps the builtins free of retired
+  names and every replacement a builtin.
+- **The gate's list.** `x3::RETIRED` stays the gate's own, and `the_retired_list_is_the_hosts`
+  (`gate/src/x3/tests.rs`) holds it equal to the host list's names, in order. The layer rule alone would allow the
+  gate to depend on `specforge-common`, but [ADR 0375](0375-ci-caches-are-keyed-once-each-job-has-a-time-budget-and-windows-runs-a-named-subset.md)
+  keeps the gate at two dependencies, and the hook's `x3` row compiles nothing of the host.
+- **The commit.** 9425decd3, with its end-to-end test `crates/surfaces/cli/tests/retired_extensions.rs`.
+
 ## Rejected
 
 - **Keeping the amended ADRs untouched:** the owner chose one pointer line in each, in the same commit as this ADR.
@@ -535,6 +584,13 @@ exactly one pair more (D1, D3, D5).
 - **Keeping `ProjectCoverage` with an always-empty `Verdict`:** it would compute a value with one answer; the standing
   gives the same status with no verdict (D5).
 - **Listing ADR 0372 D5 under Amends:** its rule stands; only its enforcement goes (D7).
+- **The gate depending on a host crate for the list:** a new edge in gate/Cargo.toml and the root lock, against ADR
+  0375's two dependencies, and a host build before every hook run of `x3` (D23).
+- **The list in specforge-installed:** the kernel's peer rule could not read it (D23).
+- **A lock entry reviving a retired name:** the seven were builtins, never locked, so such an entry can only be a
+  squatted name (D23).
+- **Suggesting the replacement through the add command:** the edit is one line of specforge.json, and the add command
+  is what the retired name's help must never name (D23).
 
 ## Consequences
 

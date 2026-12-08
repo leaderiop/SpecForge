@@ -1102,13 +1102,14 @@ Terms the code, the specs and the docs use with one meaning. Architecture decisi
   (`specforge_ops::read::infer::KindGuide`): the kind's description and extension, every field the registry build
   registered on it (with, for an enum, its values and its default), the extension's `inference_guide` followed by the project's own guide for the kind
   (`inference.<kind>` in `specforge.json`, under **Project-specific:**), an example entity writing each field
-  the way its type is written, and the kind's entities. A project's guide is every declared kind's, its
-  global conventions (`inference.global`) and its spec directory. The infer prompt, `specforge infer-guide`
-  and the LSP's keyword completion render it.
+  the way its type is written, the kind's entities, and why no agent infers it, when none does. A project's guide
+  holds the guide of each declared kind an agent infers (`KindRegistryEntry::is_inferred`), names the others with
+  why, and holds its global conventions (`inference.global`) and its spec directory. The infer prompt and `specforge
+  infer-guide` render it; the LSP's keyword completion reads every declared kind's.
 - **Inference plan**: the infer prompt's plan (`specforge_ops::read::infer::inference_plan`): the inference
   progress, the unanalyzed and stale files paged from a cursor, the target spec directory (the spec root by
-  default) and the kind priorities: kinds with no entity first, each after the kinds its reference fields
-  target.
+  default) and the kind priorities, the kinds an agent infers: kinds with no entity first, each after the kinds its
+  reference fields target.
 - **Configured providers**: the `providers` `specforge.json` lists (scheme, alias, extension,
   settings), registered once per environment against the loaded declarations, each with its
   status (registered, extension not loaded, not a provider (its handshake does not say `providers`), scheme taken) and the W118/E057 the

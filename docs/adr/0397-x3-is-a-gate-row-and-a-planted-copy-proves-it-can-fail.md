@@ -9,7 +9,8 @@ plants in memory instead of on a copy, the hook reads the staged blobs, a symlin
 entry follows D11's pathspec into directories, and the exclusion of the check's own source is dropped (D1, D3, D5).
 **Amended** 2026-12-07 by the owner's decision on review IN-03: D8 adds the kind attribute `never_inferred` to protocol
 2.3.0 and the SDK, carried by the milestone's fifth re-vendor
-([ADR 0396](0396-gsd-core-1-24-0-is-re-ported-and-re-vendored.md) D5, ab00740b9).
+([ADR 0396](0396-gsd-core-1-24-0-is-re-ported-and-re-vendored.md) D5, ab00740b9). **Amended** 2026-12-07 by the
+owner's decision on the v1.8 audit's W1 ("Close both now"): D9 puts every infer surface on one predicate.
 
 ## Context
 
@@ -214,8 +215,46 @@ record an agent writes through a command is not human-only. The declaration now 
   (`the_infer_workflow_leaves_out_the_workflow_records`, `the_workflow_names_the_kinds_an_agent_infers`).
 - **The blobs.** The attribute and the 27 marks reached the committed blobs through the milestone's fifth re-vendor,
   ab00740b9 ([ADR 0396](0396-gsd-core-1-24-0-is-re-ported-and-re-vendored.md) D5), in the commit that changed them.
-- **What stays.** The payload's `installed_kinds`, the infer overview, file, kind and plan scopes, `specforge
-  infer-guide`, LSP completion and `specforge schema` still name every installed kind; only step 2 reads the attribute.
+- **What stays.** The payload's `installed_kinds`, LSP completion and `specforge schema` still name every installed
+  kind. The infer overview, file, kind and plan scopes and `specforge infer-guide` follow D9.
+
+## D9. Every infer surface reads one predicate, and names what it leaves out
+
+Amended by the owner's decision on the v1.8 audit's W1 (2026-12-07, "Close both now"). D8 put step 2 of the infer
+workflow on the attribute, and the other infer surfaces still listed every kind: in a `@gsd/core` project
+`specforge infer-guide` and the MCP overview gave 61 guides, the 27 workflow records among them, while step 2 named
+34, so an agent that followed the guide was told to infer commits and pauses from source code. Every surface that
+tells an agent which kinds to identify now asks one predicate, read once into the guide:
+
+- **The predicate.** `KindRegistryEntry::not_inferred()` (`crates/pipeline/registry/src/registries/kind.rs`) answers
+  `None` when an agent infers the kind, `Some(NotInferred::Declared)` when it declares `never_inferred` (D8), else
+  `Some(NotInferred::HumanOnly)` when only a person writes it ([ADR 0289](0289-an-extension-writes-through-an-edit-plan-the-host-applies.md)).
+  The declaration is asked first, so `override`, both, is `Declared`. `is_inferred()` is its negation; no surface keeps
+  a second list or a second test.
+- **The guide.** `KindGuide::not_inferred` (`crates/app/ops/src/read/infer/guide.rs`) holds the reason in words:
+  "records of the work, written by their extension's commands" (`Declared`) or "only a person writes them"
+  (`HumanOnly`). The overview's document (`GuideDocument`) keeps in `kinds` the guides of the kinds an agent infers and
+  lists the others, right after it, in `not_inferred` as `{kind, extension, why}` in guide order, left out when empty.
+  The kind document (`KindGuideDocument`) carries `not_inferred`, the why, right after `kind`, left out for an inferred
+  kind. `InferenceGuide::kinds` keeps every kind.
+- **The CLI.** `specforge infer-guide` prints the inferred kinds' guides, then one line per reason, `Not inferred from
+  a codebase (<why>): k1, k2, ...`, before `Spec directory:`. The kind view of a kind no agent infers opens with
+  `Agents do not infer '<kind>' entities from a codebase: <why>.` and still shows its guide, so its entities can be
+  read. The JSON is the document.
+- **The MCP prompt.** The overview's instruction adds that the kinds under `not_inferred` are not inferred from a
+  codebase and none of their entities are created from code. The kind scope of such a kind opens with the same
+  statement and asks for no inference; an inferred kind keeps its instruction. The file scope lists only the kinds an
+  agent infers; step 2 reads the guide's mark instead of asking the registry itself.
+- **The plan.** The inference plan's kind priorities hold only the kinds an agent infers.
+- **The pin.** `the_guide_and_the_workflow_name_the_same_kinds` (`crates/surfaces/cli/tests/infer_kinds.rs`): on a
+  project enabling `@gsd/core`, the CLI guide's `kinds` and step 2 name the same 34 kinds, `requirement` among them,
+  and `not_inferred` names the 27 records. The goldens 24, 25_infer_kind_commit (new), 29, 30, 32 and 33 and the CLI's
+  `infer_guide_fx1_human` show the split; golden 34 did not move.
+- **What stays.** `InferenceGuide::kinds` and the LSP's keyword completion, `specforge schema`, the registry snapshot
+  digest and the workflow payload's `installed_kinds` name every kind: they describe the schema, not what an agent
+  infers. Refusing to create an entity of a kind no agent infers is not part of D9: the workflow commands write those
+  entities through the same create path.
+- **The commit.** f6023a45e.
 
 ## Consequences
 
@@ -225,6 +264,8 @@ record an agent writes through a command is not human-only. The declaration now 
 - A new exclusion amends `x3::EXCLUDED`, its pinned test and this ADR in one commit.
 - A guest that adds a record kind declares it `never_inferred`, and step 2 cannot list it; a pre-2.3 or unmarked kind
   reads `false` and stays listed (D8).
+- A surface that lists kinds for an agent reads `KindGuide::not_inferred`, so a kind marked once is left out, and
+  named with why, on every one of them (D9).
 
 ## Rejected
 
@@ -246,3 +287,7 @@ record an agent writes through a command is not human-only. The declaration now 
   tell it apart from a kind an agent infers (D8).
 - **A kind category enum:** one bool answers the one question the host asks; an enum would carry values no reader
   reads (D8).
+- **A list of the kinds a surface hides:** a second source of the answer, which a guest cannot change (D9).
+- **A filter written in each surface:** one predicate per surface drifts, as step 2 and the guide did (the audit's
+  W1) (D9).
+- **Dropping the other kinds with no word:** an agent that asks for one would see nothing explain the gap (D9).
