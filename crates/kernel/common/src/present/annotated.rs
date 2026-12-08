@@ -4,7 +4,18 @@ use crate::{Diagnostic, Severity, remedy};
 use std::collections::HashMap;
 use std::ops::Range;
 
-type Span = (String, Range<usize>);
+type Span = (FileId, Range<usize>);
+
+/// A source file as ariadne knows it: looked up by its name as written, shown by its name on one line
+/// ([`super::file_name`]), so a name holding ESC or a line feed neither colours the header nor forges a line.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+struct FileId(String);
+
+impl std::fmt::Display for FileId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&super::file_name(&self.0))
+    }
+}
 
 /// Render `diagnostics` with source context: one ariadne report per
 /// diagnostic, a blank line between them, no trailing whitespace. A
@@ -20,11 +31,12 @@ pub fn render_diagnostics<S: AsRef<str>>(
 ) -> String {
     let mut buf = Vec::new();
 
-    let mut cache = ariadne::sources(
-        sources
-            .iter()
-            .map(|(k, v)| (k.clone(), remedy::printable_lines(v.as_ref()).into_owned())),
-    );
+    let mut cache = ariadne::sources(sources.iter().map(|(k, v)| {
+        (
+            FileId(k.clone()),
+            remedy::printable_lines(v.as_ref()).into_owned(),
+        )
+    }));
 
     for diag in diagnostics {
         let kind = match diag.severity {
@@ -63,9 +75,7 @@ pub fn render_diagnostics<S: AsRef<str>>(
         );
         let offset = remedy::printable_lines_at(original, byte_range.start)
             ..remedy::printable_lines_at(original, byte_range.end);
-        let file = span.file.to_string();
-
-        let span: Span = (file.clone(), offset.clone());
+        let span: Span = (FileId(span.file.to_string()), offset.clone());
 
         // The message goes in the heading only: repeated as the label, a
         // long one runs through the snippet and wraps the box apart. The
@@ -335,6 +345,39 @@ mod tests {
                 "{out}"
             );
         }
+    }
+
+    // A file's name is project-written (a cloned repository chooses it; Unix lets it hold ESC and a line feed): the
+    // ariadne header, the spanless location line and `format_diagnostic`'s location each print it on one line.
+    #[test]
+    fn a_file_name_is_printed_on_one_line() {
+        let name = "spec/a\u{1b}[31mRED\nerror[E001]: forged.spec";
+        let at = |file: &str| crate::SourceSpan {
+            file: file.into(),
+            start_line: 1,
+            start_col: 1,
+            end_line: 1,
+            end_col: 4,
+        };
+        let diag =
+            Diagnostic::untyped("W001", Severity::Warning, "m".to_string()).with_span(at(name));
+        let held = HashMap::from([(name.to_string(), "abc\n".to_string())]);
+        let none: HashMap<String, String> = HashMap::new();
+        for out in [
+            render_diagnostics(std::slice::from_ref(&diag), &held, false),
+            render_diagnostics(std::slice::from_ref(&diag), &none, false),
+            super::super::format_diagnostic(&diag),
+        ] {
+            assert!(!out.contains('\u{1b}'), "{out:?}");
+            assert!(
+                out.contains(r"spec/a\u{1b}[31mRED\nerror[E001]: forged.spec:1:1"),
+                "{out}"
+            );
+            assert!(!out.lines().any(|l| l.starts_with("error[")), "{out}");
+        }
+        // The snippet is still the file's: the name is looked up as written.
+        let shown = render_diagnostics(&[diag], &held, false);
+        assert!(shown.contains("abc"), "{shown}");
     }
 
     #[test]

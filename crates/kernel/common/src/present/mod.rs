@@ -35,10 +35,7 @@ fn plain(diagnostic: &Diagnostic, at: Option<&SourceSpan>) -> String {
     let (message, help) = printable_text(diagnostic);
     let mut text = format!("{severity}[{}]: {message}", diagnostic.code);
     if let Some(span) = at {
-        text.push_str(&format!(
-            "\n  --> {}:{}:{}",
-            span.file, span.start_line, span.start_col
-        ));
+        text.push_str(&format!("\n  --> {}", location(span)));
     }
     if let Some(help) = help {
         text.push_str(&format!("\n  = help: {help}"));
@@ -48,9 +45,10 @@ fn plain(diagnostic: &Diagnostic, at: Option<&SourceSpan>) -> String {
 
 /// A diagnostic's message and help as every human renderer here prints them ([`render_diagnostics`],
 /// [`render_plain`], [`format_diagnostic`]): escaped like a snippet's text ([`crate::remedy::printable_lines`]), so
-/// project-written text they quote (a decoded settings key, an extension's name, a value) cannot colour a
-/// terminal, move its cursor or reorder what is shown (ESC, U+202E); a line break the message lays out itself
-/// stays one. JSON keeps the raw string ([`diagnostics_json`]): its own escaping makes it harmless.
+/// nothing they hold can colour a terminal, move its cursor or reorder what is shown (ESC, U+202E); a line break
+/// the message lays out itself stays one. Project-written text a message quotes (a decoded settings key, an
+/// `extensions` entry) is escaped on one line where the message is built ([`crate::remedy::printable`]), so its
+/// line break is no line of the output. JSON keeps the message as built ([`diagnostics_json`]).
 fn printable_text(diagnostic: &Diagnostic) -> (Cow<'_, str>, Option<Cow<'_, str>>) {
     (
         crate::remedy::printable_lines(&diagnostic.message),
@@ -61,6 +59,23 @@ fn printable_text(diagnostic: &Diagnostic) -> (Cow<'_, str>, Option<Cow<'_, str>
     )
 }
 
+/// `file:line:col`, the file's name on one line ([`file_name`]).
+fn location(span: &SourceSpan) -> String {
+    format!(
+        "{}:{}:{}",
+        file_name(span.file.as_str()),
+        span.start_line,
+        span.start_col
+    )
+}
+
+/// A source file's name as a human renderer prints it: on one line, every control character and bidirectional
+/// control escaped ([`crate::remedy::printable`]). A name is project-written (a cloned repository chooses it, and a
+/// Unix name may hold ESC or a line feed), so it can no more colour a terminal or forge a line than a message can.
+fn file_name(name: &str) -> Cow<'_, str> {
+    crate::remedy::printable(name)
+}
+
 pub fn format_diagnostic(diag: &Diagnostic) -> String {
     let severity_label = match diag.severity {
         Severity::Error => "error",
@@ -69,7 +84,7 @@ pub fn format_diagnostic(diag: &Diagnostic) -> String {
     };
 
     let location = if let Some(span) = &diag.span {
-        format!("{}:{}:{}", span.file, span.start_line, span.start_col)
+        location(span)
     } else {
         // Use the diagnostic code as a deterministic fallback so that
         // spanless diagnostics are still identifiable and grep-able.
