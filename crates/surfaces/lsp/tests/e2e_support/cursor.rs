@@ -128,6 +128,27 @@ async fn a_scheme_ref_id_names_its_ref() {
     }
 }
 
+/// A field its kind does not declare names nothing (ADR 0093 D11): `@gsd/core`'s requirement declares no `refs`, so
+/// the scheme ref ID written there is no reference, and hover and go-to-definition name nothing on it.
+#[spec(requirement = "INVARIANT-012")]
+#[tokio::test]
+async fn an_undeclared_fields_scheme_ref_id_names_nothing() {
+    let text = concat!(
+        "ref gh.issue:42 \"Support Wasm\"\n",
+        "\n",
+        "requirement login \"Login\" {\n",
+        "  text \"x\"\n",
+        "  refs [gh.issue:42]\n",
+        "}\n",
+    );
+    let (mut client, uri, _dir) = open("main.spec", text).await;
+    let at = pos(text, "gh.issue:42]", 0, 2);
+    let value = hover_text(&mut client, &uri, at).await;
+    assert!(!value.contains("**ref**"), "{at:?}: {value}");
+    let resp = client.goto_definition(&uri, at.0, at.1).await;
+    assert!(resp["result"].is_null(), "{at:?}: {resp}");
+}
+
 /// The (line, UTF-16 character) of byte `offset` of `text`.
 fn position_of(text: &str, offset: usize) -> (u32, u32) {
     let before = &text[..offset];

@@ -66,6 +66,9 @@ fn tokens_by_target_agrees_with_tokens_per_entity() {
     assert!(!by_target.contains_key("nothing"));
 }
 
+/// A kind no extension registers (E024): its list keeps the structural reading (ADR 0093 D5, D11).
+const UNREGISTERED: &str = "thing b \"B\" {\n  watchers [inv_a]\n}\n";
+
 const MEMBER: &str =
     "type User \"A user\" {\n  name string\n}\n\ntype Order \"An order\" {\n  owner User\n}\n";
 const SIGNATURE: &str = "type User \"A user\" {\n  name string\n}\n\nport Users \"Users\" {\n  direction outbound\n  \
@@ -179,6 +182,13 @@ fn rename_and_delete_find_the_same_tokens() {
             false,
         ),
         (
+            "unregistered kind",
+            vec![("rules.spec", rules), ("b.spec", UNREGISTERED)],
+            "inv_a",
+            ("rules.spec", 1),
+            false,
+        ),
+        (
             "member type",
             vec![("a.spec", MEMBER)],
             "User",
@@ -255,6 +265,18 @@ fn rename_edits_a_digits_only_name_a_reference_list_holds() {
     let plan = rename::plan(&nav, "03", "inv_c").unwrap();
     let lines: Vec<usize> = plan.edits().iter().map(|e| e.span.start_line).collect();
     assert_eq!(lines, [1, 7], "{lines:?}");
+}
+
+/// A kind no extension registers keeps the structural reading (ADR 0093 D5, D11): a digits-only word in its list
+/// names the entity (ADR 0283), so a rename edits it.
+#[test]
+fn rename_edits_a_digits_only_name_an_unregistered_kinds_list_holds() {
+    let text = "invariant 03 \"A\" {\n  guarantee \"g\"\n}\n\nthing t \"T\" {\n  see [03]\n}\n";
+    let p = compile(&[("a.spec", text)]);
+    let nav = p.navigator();
+    let plan = rename::plan(&nav, "03", "inv_c").unwrap();
+    let lines: Vec<usize> = plan.edits().iter().map(|e| e.span.start_line).collect();
+    assert_eq!(lines, [1, 6], "{lines:?}");
 }
 
 /// A field its kind does not declare links nothing (ADR 0093): its word is no token, so a rename leaves it, the

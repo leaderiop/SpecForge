@@ -222,3 +222,24 @@ async fn completion_replaces_the_whole_scheme_ref_id() {
     assert_eq!(item["textEdit"]["range"], range(4, 19, 24), "{item}");
     assert_eq!(item["textEdit"]["newText"], "gh.issue:42", "{item}");
 }
+
+/// A field its kind does not declare names nothing (ADR 0093 D11): at `refs [gh.is|]` on `@gsd/core`'s requirement,
+/// which declares no `refs`, no entity ID completes.
+#[spec(requirement = "FEATURE-049")]
+#[tokio::test]
+async fn an_undeclared_field_completes_no_id() {
+    let text = concat!(
+        "ref gh.issue:42 \"Support Wasm\"\n",
+        "\n",
+        "requirement login \"Login\" {\n",
+        "  text \"x\"\n",
+        "  refs [gh.is]\n",
+        "}\n",
+    );
+    let items = items_at(text, 4, 13).await;
+    let names = labels(&items);
+    assert!(
+        !names.contains(&"gh.issue:42") && !names.contains(&"login"),
+        "{names:?}"
+    );
+}
