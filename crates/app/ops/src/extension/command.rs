@@ -51,6 +51,15 @@ pub use specforge_protocol_types::command_args::ArgRefusal as Refusal;
 /// (`--path`, `--format`, `--help`), which no declared arg may take: the
 /// one list the SDK checks too.
 pub use specforge_protocol_types::command_args::HOST_OPTIONS;
+use specforge_protocol_types::command_args::WRITE_HOST_OPTIONS;
+
+/// The name of the host's option on a writing command (ADR 0289) as the CLI's flag (`--dry-run`): the one name the
+/// protocol reserves against a declared arg of a writing command, read from there.
+pub const DRY_RUN_FLAG: &str = WRITE_HOST_OPTIONS[0];
+
+/// [`DRY_RUN_FLAG`] as the MCP tool's input property: the same name with `_` for `-`, as every tool property is
+/// spelled. Both surfaces read these two names and [`DRY_RUN_HELP`], so none is written anywhere else.
+pub const DRY_RUN_PROPERTY: &str = "dry_run";
 
 /// The description of the host's `dry_run` option on a writing command (ADR 0289): the one sentence both surfaces
 /// read, the MCP tool's input schema ([`ExtensionCommand::input_schema`]) and the CLI's `--dry-run` help, so a person
@@ -299,7 +308,7 @@ impl ExtensionCommand {
         });
         if self.writes() {
             // The host's option on a writing command's tool (ADR 0289), beside the command's own args.
-            schema["properties"]["dry_run"] = json!({
+            schema["properties"][DRY_RUN_PROPERTY] = json!({
                 "type": "boolean",
                 "description": DRY_RUN_HELP,
             });

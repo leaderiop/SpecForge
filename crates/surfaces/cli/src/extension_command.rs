@@ -28,8 +28,8 @@ use clap::{Arg, ArgAction, ArgMatches, Command};
 use serde_json::{Map, Value};
 use specforge_common::ProjectRoot;
 use specforge_ops::extension::command::{
-    ArgShape, ArgValue, CommandFormat, DRY_RUN_HELP, ExtensionArg, ExtensionCommand,
-    ExtensionCommands, RunError,
+    ArgShape, ArgValue, CommandFormat, DRY_RUN_FLAG as DRY_RUN, DRY_RUN_HELP, ExtensionArg,
+    ExtensionCommand, ExtensionCommands, RunError,
 };
 use specforge_ops::host::Host;
 use specforge_ops::view::ProjectView;
@@ -43,9 +43,6 @@ const FORMAT: &str = "format";
 
 /// The host's option on every extension command that declares no arg of the name: the host calling it (ADR 0318).
 const HOST: &str = "host";
-
-/// The host's option on a writing command: show its plan, write nothing.
-const DRY_RUN: &str = "dry-run";
 
 /// The host's option on every extension command that declares no arg of the name: the effects mode of what the command
 /// is lent (ADR 0337 D4).

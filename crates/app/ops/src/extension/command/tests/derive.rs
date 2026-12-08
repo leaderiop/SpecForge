@@ -1,5 +1,28 @@
 use super::*;
 
+/// The host's dry-run option is one definition both surfaces read: the CLI's flag is the name the protocol
+/// reserves, the MCP property is that name with `_` for `-`, and the schema describes it with the one sentence.
+#[specforge_test(requirement = "FEATURE-125")]
+fn the_dry_run_option_is_named_and_described_once() {
+    assert_eq!(
+        specforge_protocol_types::command_args::WRITE_HOST_OPTIONS,
+        [DRY_RUN_FLAG]
+    );
+    assert_eq!(DRY_RUN_PROPERTY, DRY_RUN_FLAG.replace('-', "_"));
+    let writing = declared(
+        json!({"id": "w", "title": "w", "description": "", "export": "cmd__w", "writes": true}),
+    );
+    assert_eq!(
+        writing.input_schema()["properties"][DRY_RUN_PROPERTY],
+        json!({"type": "boolean", "description": DRY_RUN_HELP})
+    );
+    assert!(
+        routed("r").input_schema()["properties"]
+            .get(DRY_RUN_PROPERTY)
+            .is_none()
+    );
+}
+
 #[specforge_test(requirement = "FEATURE-125")]
 fn the_input_schema_is_the_declaration() {
     assert_eq!(

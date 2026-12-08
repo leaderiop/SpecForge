@@ -7,7 +7,9 @@ use serde_json::Value;
 use specforge_common::shape::Shape;
 use specforge_ops::authoring::apply::{CommandRun, PlanOutcome, Surface, execute};
 use specforge_ops::authoring::edit::EditDocument;
-use specforge_ops::extension::command::{CommandFormat, ExtensionCommand, RunError};
+use specforge_ops::extension::command::{
+    CommandFormat, DRY_RUN_PROPERTY as DRY_RUN, ExtensionCommand, RunError,
+};
 use specforge_ops::host::Host;
 use specforge_ops::{Writes, Wrote};
 
@@ -17,9 +19,6 @@ use crate::mutation::{self, Failed, Mutated, Mutation, MutationReply, NoDiagnost
 use crate::surface_table::ToolEntry;
 use crate::target::{Call, ProjectRef};
 use crate::tool::{ErrorCode, McpError, ToolOutcome};
-
-/// The `dry_run` argument a writing command's tool takes beside the command's own.
-pub(crate) const DRY_RUN: &str = "dry_run";
 
 /// What a writing command's tool answers beside `files_written`.
 #[derive(Debug, Serialize, Shape)]
