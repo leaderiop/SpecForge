@@ -1,5 +1,6 @@
+use crate::notes::Notes;
 use crate::outcome::{Exit, OutputArg, OutputFormat, Refusal};
-use crate::terminal::{Terminal, errln, outln};
+use crate::terminal::{Terminal, outln};
 use specforge_ops::extension;
 use specforge_ops::view::ProjectView;
 
@@ -31,19 +32,8 @@ impl Args {
                 terminal.json(&listing);
             }
             OutputFormat::Human => {
-                for diagnostic in diagnostics {
-                    let severity = match diagnostic.severity {
-                        specforge_common::Severity::Error => "error",
-                        specforge_common::Severity::Warning => "warning",
-                        specforge_common::Severity::Info => "info",
-                    };
-                    errln!(
-                        terminal,
-                        "{severity}[{}]: {}",
-                        diagnostic.code,
-                        diagnostic.message
-                    );
-                }
+                // The listing carries them: under human output each is a notice on stderr, escaped.
+                Notes::new(terminal, format).carried(diagnostics);
                 if providers.is_empty() {
                     outln!(terminal, "No providers configured.");
                     return Exit::Passed;
@@ -51,16 +41,17 @@ impl Args {
                 outln!(terminal, "Configured providers:");
                 outln!(terminal);
                 for provider in providers {
+                    // Each is written in specforge.json, as the project chose it.
                     outln!(
                         terminal,
                         "  {} (extension: {})",
-                        provider.alias,
-                        provider.extension
+                        crate::shown::line(&provider.alias),
+                        crate::shown::line(&provider.extension)
                     );
                     outln!(
                         terminal,
                         "    scheme: {} [{}]",
-                        provider.scheme,
+                        crate::shown::line(&provider.scheme),
                         provider.status.as_str()
                     );
                 }

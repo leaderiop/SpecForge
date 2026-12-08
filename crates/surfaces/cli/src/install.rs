@@ -174,7 +174,7 @@ fn print(outcome: &Outcome, remove: bool, terminal: &Terminal) {
                 terminal,
                 "error[{}]: {}",
                 refused.code.as_str(),
-                refused.message
+                crate::shown::text(&refused.message)
             );
         }
     }

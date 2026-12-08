@@ -294,11 +294,9 @@ impl Action {
                     ports,
                     |v| git::show(v, &object),
                     |t, a| match &a.text {
-                        Some(text) => outln!(
-                            t,
-                            "{}",
-                            specforge_common::remedy::printable_lines(text.trim_end_matches('\n'))
-                        ),
+                        Some(text) => {
+                            outln!(t, "{}", crate::shown::text(text.trim_end_matches('\n')))
+                        }
                         None => outln!(t, "{} ({} bytes, binary)", a.sha, a.bytes),
                     },
                 )
@@ -589,7 +587,12 @@ impl Action {
             Action::Stash(StashAction::List(args)) => {
                 answer(&args.verb, terminal, ports, git::stash_list, |t, a| {
                     for stash in &a.stashes {
-                        outln!(t, "stash@{{{}}}: {}", stash.index, shown(&stash.message));
+                        outln!(
+                            t,
+                            "stash@{{{}}}: {}",
+                            stash.index,
+                            crate::shown::line(&stash.message)
+                        );
                     }
                 })
             }
@@ -660,11 +663,7 @@ fn diff_human(t: &Terminal, a: &git::DiffAnswer, (patch, stat, shortstat): (bool
         }
         outln!(t, "--- {from}\n+++ {to}");
         if let Some(text) = &file.patch {
-            outln!(
-                t,
-                "{}",
-                specforge_common::remedy::printable_lines(text.trim_end_matches('\n'))
-            );
+            outln!(t, "{}", crate::shown::text(text.trim_end_matches('\n')));
         }
     }
 }

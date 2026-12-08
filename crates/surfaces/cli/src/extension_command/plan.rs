@@ -121,7 +121,7 @@ fn refused(refusal: &OpError, format: CommandFormat) -> String {
         CommandFormat::Human => format!(
             "error[{}]: {}\n",
             refusal.code,
-            specforge_common::remedy::printable_lines(&refusal.message)
+            crate::shown::text(&refusal.message)
         ),
         CommandFormat::Json => {
             let error = CommandError {

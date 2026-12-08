@@ -224,11 +224,7 @@ impl<R: Rows> Picked<R> {
         // A picked string is a file's text, a commit subject or a response: exact into a pipe, which a script
         // reads, but escaped before a terminal, where an escape sequence would act (ADR 0339 D4).
         if terminal.facts().out_terminal {
-            out!(
-                terminal,
-                "{}",
-                specforge_common::remedy::printable_lines(&lines)
-            );
+            out!(terminal, "{}", crate::shown::text(&lines));
         } else {
             out!(terminal, "{lines}");
         }
@@ -447,12 +443,11 @@ fn uncarried(c: char) -> Option<&'static str> {
 
 /// The refusal of a cell holding `what`: the item is named by its `id`, or by where it was reached.
 fn uncarried_refusal(key: &str, item: &Value, at: usize, what: &str) -> String {
-    use specforge_common::remedy::printable;
     let item = match item.get("id").and_then(Value::as_str) {
-        Some(id) => format!("item '{}'", printable(id)),
+        Some(id) => format!("item '{}'", crate::shown::line(id)),
         None => format!("item {at}"),
     };
-    let key = printable(key);
+    let key = crate::shown::line(key);
     format!(
         "error: --fields: key '{key}' of {item} holds {what}, which a row cannot carry on one line; read it with --pick alone\n"
     )

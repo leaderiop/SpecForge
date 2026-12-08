@@ -82,6 +82,8 @@ mod path_parity;
 mod path_spelling;
 mod pick;
 mod previews;
+mod printed_sinks;
+mod printed_text;
 mod project_from_path;
 mod publish;
 mod query;

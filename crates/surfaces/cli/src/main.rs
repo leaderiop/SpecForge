@@ -59,6 +59,7 @@ mod search;
 mod settings;
 #[cfg(test)]
 mod settings_tests;
+mod shown;
 mod stats;
 mod terminal;
 mod trace;

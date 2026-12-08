@@ -135,9 +135,10 @@ fn render_human(
             Status::Loaded => String::new(),
             other => format!(" [{}]", other.as_str()),
         };
+        // An entry's name is as specforge.json writes it.
         line!(
             "  {}{version} ({}){status} — {} enhancement(s)",
-            ext.name,
+            crate::shown::line(&ext.name),
             ext.source,
             ext.enhancement_count
         );
@@ -193,7 +194,7 @@ fn render_human(
         line!(
             "  '{keyword}' [{}] {}",
             shadow.code,
-            specforge_common::remedy::printable_lines(&shadow.check)
+            crate::shown::text(&shadow.check)
         );
     }
 
@@ -324,13 +325,15 @@ fn finding_lines(out: &mut String, finding: &Finding) {
         FindingStatus::Info => "INFO",
     };
     // A finding quotes a diagnostic's message and help: escaped as every human renderer escapes them.
-    let held = specforge_common::remedy::printable_lines;
     out.push_str(&format!(
         "  [{tag}] [{}] {}\n",
         finding.code,
-        held(&finding.check)
+        crate::shown::text(&finding.check)
     ));
-    out.push_str(&format!("    fix: {}\n", held(&finding.remediation)));
+    out.push_str(&format!(
+        "    fix: {}\n",
+        crate::shown::text(&finding.remediation)
+    ));
 }
 
 #[cfg(test)]

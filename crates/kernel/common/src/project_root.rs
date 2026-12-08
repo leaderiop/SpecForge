@@ -152,11 +152,14 @@ impl std::hash::Hash for ProjectRoot {
 }
 
 impl std::fmt::Display for NoSuchPath {
-    /// `path not found: <path>` for `NotFound`, else `cannot resolve <path>: <kind>`.
+    /// `path not found: <path>` for `NotFound`, else `cannot resolve <path>: <kind>`; the path on one line, every
+    /// control character escaped (a name may hold a line feed), so it forges no line of a message.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let path = self.path.display().to_string();
+        let path = crate::remedy::printable(&path);
         match self.kind {
-            std::io::ErrorKind::NotFound => write!(f, "path not found: {}", self.path.display()),
-            kind => write!(f, "cannot resolve {}: {kind}", self.path.display()),
+            std::io::ErrorKind::NotFound => write!(f, "path not found: {path}"),
+            kind => write!(f, "cannot resolve {path}: {kind}"),
         }
     }
 }

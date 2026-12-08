@@ -143,10 +143,14 @@ impl Args {
 /// `<severity>[<code>]: <message>` (a configuration file's W141 or E069
 /// names its file itself).
 fn print_diagnostic(d: &Diagnostic, terminal: &Terminal) {
-    let message = specforge_common::remedy::printable_lines(&d.message);
+    let message = crate::shown::text(&d.message);
     match &d.span {
         Some(span) if !span.file.as_str().is_empty() => {
-            errln!(terminal, "{}: {message}", span.file.as_str());
+            errln!(
+                terminal,
+                "{}: {message}",
+                crate::shown::line(span.file.as_str())
+            );
         }
         Some(_) => errln!(terminal, "{message}"),
         None => errln!(terminal, "{}[{}]: {message}", d.severity, d.code),

@@ -103,7 +103,10 @@ impl Args {
         // the failure's message, whatever its cause.
         notes.carried(&outcome.structural_differences());
         if let Some(failure) = outcome.failure() {
-            notes.person(format_args!("{}", OpError::from(failure).message));
+            notes.person(format_args!(
+                "{}",
+                crate::shown::text(&OpError::from(failure).message)
+            ));
         }
         Exit::of_verdict(outcome.ok())
     }
@@ -170,11 +173,16 @@ fn print_migration(
         OutputFormat::Human => {
             if document.dry_run {
                 for d in &document.diffs {
-                    outln!(terminal, "{}", d.unified_text);
+                    outln!(terminal, "{}", crate::shown::text(&d.unified_text));
                 }
             }
             for d in &document.diagnostics.0 {
-                notes.person(format_args!("{}[{}]: {}", d.severity, d.code, d.message));
+                notes.person(format_args!(
+                    "{}[{}]: {}",
+                    d.severity,
+                    d.code,
+                    crate::shown::text(&d.message)
+                ));
             }
 
             notes.person(format_args!(

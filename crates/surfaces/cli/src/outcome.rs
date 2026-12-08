@@ -205,10 +205,13 @@ pub(crate) fn error_document<'a>(error: &'a OpError, root: Option<&Path>) -> Err
 /// `  wrote: file` per file left written; each line newline-terminated.
 pub(crate) fn error_lines(error: &OpError, root: Option<&Path>) -> String {
     // A message quotes what a person or a repository typed; a line it lays out itself stays a line.
-    let held = specforge_common::remedy::printable_lines;
-    let mut lines = format!("error[{}]: {}\n", error.code, held(&error.message));
+    let mut lines = format!(
+        "error[{}]: {}\n",
+        error.code,
+        crate::shown::text(&error.message)
+    );
     if let Some(suggestion) = &error.suggestion {
-        lines.push_str(&format!("  hint: {}\n", held(suggestion)));
+        lines.push_str(&format!("  hint: {}\n", crate::shown::text(suggestion)));
     }
     for file in error.writes.named(root) {
         lines.push_str(&format!("  wrote: {file}\n"));

@@ -92,7 +92,13 @@ fn print_human(terminal: &Terminal, found: &DiffAnswer) {
         );
     }
     for note in &found.notes {
-        outln!(terminal, "note ({}): {}", note.side, note.message);
+        // A note quotes what a revision's specforge.json or fact store holds: one line, escaped.
+        outln!(
+            terminal,
+            "note ({}): {}",
+            note.side,
+            crate::shown::line(&note.message)
+        );
     }
     if !(found.nodes.is_empty() && found.edges.is_empty()) {
         outln!(terminal, "{}", counted(&found.summary));

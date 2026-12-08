@@ -86,10 +86,11 @@ fn print_human(terminal: &Terminal, entries: &[extension::ExtensionInfo]) {
             extension::Status::Loaded => String::new(),
             other => format!(" [{}]", other.as_str()),
         };
+        // An entry's name is as specforge.json writes it.
         outln!(
             terminal,
             "  {}{version} ({}){status}{provides}",
-            entry.name,
+            crate::shown::line(&entry.name),
             entry.source
         );
         for read in &entry.inputs {

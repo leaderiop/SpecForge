@@ -184,10 +184,8 @@ pub(crate) fn refusal(format: OutputFormat, pick: bool) -> Refusal<'static> {
     }
 }
 
-/// `text` from a file, a repository or a server, as a terminal may show it (ADR 0230).
-pub(crate) fn shown(text: &str) -> std::borrow::Cow<'_, str> {
-    specforge_common::remedy::printable(text)
-}
+/// `text` from a file, a repository or a server, as a terminal may show it (ADR 0230): on one line.
+pub(crate) use crate::shown::line as shown;
 
 /// A duration as `timeout` reads one: `10` (seconds) or jiff's friendly form, `10s`, `500ms`, `2m`, `1h`, `1h30m`.
 pub(crate) fn parse_duration(text: &str) -> Result<Duration, String> {

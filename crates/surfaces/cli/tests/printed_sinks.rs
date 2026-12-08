@@ -1,0 +1,157 @@
+//! Each command that prints a diagnostic's message or help, or text a project wrote (a settings key or value, a
+//! provider, an `extensions` entry, a file name), prints it escaped: ESC, U+202E and a line feed in it never reach a
+//! terminal raw, and never start a line of their own. `printed_text.rs` holds every CLI source to the one helper.
+
+use std::path::Path;
+
+use specforge_git::testing::Repo;
+
+use crate::support::{Cli, TestProject};
+
+/// ESC, U+202E and a line feed that would forge an `error[...]` line, as JSON writes them.
+const FORGED: &str = r"\u001b[31mRED\u202e\nerror[E001]: forged";
+
+/// [`FORGED`] as the escape writes it.
+const SHOWN: &str = r"\u{1b}[31mRED\u{202e}\nerror[E001]: forged";
+
+/// `out` holds no raw ESC or U+202E, and no line [`FORGED`] started.
+fn clean(what: &str, out: &str) {
+    assert!(
+        !out.contains('\u{1b}') && !out.contains('\u{202e}'),
+        "{what}: {out:?}"
+    );
+    assert!(
+        !out.lines()
+            .any(|l| l.trim_start().starts_with("error[E001]")),
+        "{what}: {out}"
+    );
+}
+
+/// A project whose specforge.json is `config`, with one well-formed source.
+fn project(config: &str) -> TestProject {
+    TestProject::new().raw_config(config).file(
+        "spec/hello.spec",
+        "spec \"hello\" {\n  version \"0.1.0\"\n}\n",
+    )
+}
+
+/// stdout and stderr of `args` on `project`.
+fn run(project: &TestProject, args: &[&str]) -> String {
+    let run = Cli::on(project).run(args);
+    format!("{}{}", run.stdout, run.stderr)
+}
+
+#[specforge_test_macros::test(requirement = "FEATURE-017")]
+fn settings_and_providers_print_a_key_a_value_and_a_provider_escaped() {
+    let project = project(&format!(
+        r#"{{"name": "s", "spec_root": "spec", "extensions": ["@gsd/core"],
+  "settings": {{"@acme/k{FORGED}": {{"a": 1}}, "@gsd/core": {{"zz{FORGED}": 1, "external_job.artifact_dir": "v{FORGED}"}}}},
+  "providers": [{{"scheme": "g{FORGED}", "alias": "al{FORGED}", "extension": "@gsd/core"}}]}}"#
+    ));
+    let settings = run(&project, &["settings"]);
+    clean("settings", &settings);
+    assert!(
+        settings.contains(&format!("'@acme/k{SHOWN}'")),
+        "{settings}"
+    );
+    // The value as JSON writes it (ESC and the line feed escaped by JSON), U+202E escaped by the terminal's escape.
+    assert!(
+        settings.contains(
+            r#"external_job.artifact_dir = "v\u001b[31mRED\u{202e}\nerror[E001]: forged""#
+        ),
+        "{settings}"
+    );
+    let providers = run(&project, &["providers"]);
+    clean("providers", &providers);
+    assert!(
+        providers.contains(&format!("al{SHOWN} (extension: @gsd/core)")),
+        "{providers}"
+    );
+    assert!(
+        providers.contains(&format!("scheme: g{SHOWN}")),
+        "{providers}"
+    );
+}
+
+#[specforge_test_macros::test(requirement = "FEATURE-017")]
+fn doctor_and_extensions_name_an_entry_escaped() {
+    let project = project(&format!(
+        r#"{{"name": "e", "spec_root": "spec", "extensions": ["@gsd/core", "@acme/x{FORGED}"]}}"#
+    ));
+    for command in ["doctor", "extensions"] {
+        let out = run(&project, &[command]);
+        clean(command, &out);
+        assert!(out.contains(&format!("@acme/x{SHOWN}")), "{command}: {out}");
+    }
+}
+
+#[specforge_test_macros::test(requirement = "FEATURE-017")]
+fn check_and_doctor_print_no_line_a_key_forges() {
+    let project = project(&format!(
+        r#"{{"name": "c", "spec_root": "spec", "extensions": ["@gsd/core"],
+  "settings": {{"@acme/k{FORGED}": {{"a": 1}}, "@gsd/core": {{"zz{FORGED}": 1}}}}}}"#
+    ));
+    for command in ["check", "doctor", "migrate"] {
+        let out = run(&project, &[command]);
+        clean(command, &out);
+    }
+    let check = run(&project, &["check"]);
+    assert!(
+        check.contains(&format!("'zz{SHOWN}' is not a setting")),
+        "{check}"
+    );
+}
+
+#[cfg(unix)]
+#[specforge_test_macros::test(requirement = "FEATURE-017")]
+fn format_names_a_file_escaped() {
+    // A file's name is the project's (a cloned repository chooses it): format names the file it left unformatted.
+    let project = TestProject::new()
+        .raw_config(r#"{"name": "f", "spec_root": "spec"}"#)
+        .file(
+            "spec/a\u{1b}[31mRED\u{202e}.spec",
+            "spec \"hello\" {\n  version \"0.1.0\"\n",
+        );
+    let out = run(&project, &["format"]);
+    clean("format", &out);
+    assert!(out.contains(r"spec/a\u{1b}[31mRED\u{202e}.spec: "), "{out}");
+}
+
+#[specforge_test_macros::test(requirement = "FEATURE-142")]
+fn diff_notes_an_extension_entry_escaped() {
+    let project = TestProject::copy_of(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/parity/depends_cycle"),
+    );
+    let current = project.read("specforge.json");
+    let forged = current.replace(
+        "\"@gsd/core\"]",
+        &format!("\"@gsd/core\",\"@acme/x{FORGED}\"]"),
+    );
+    assert_ne!(
+        forged, current,
+        "the committed manifest holds one more entry"
+    );
+    project.write("specforge.json", &forged);
+    let _repo = Repo::init(project.root());
+    _repo.commit_all("a forged entry");
+    project.write("specforge.json", &current);
+    let out = run(&project, &["diff"]);
+    clean("diff", &out);
+    assert!(
+        out.contains("note (from): the extensions at HEAD differ"),
+        "{out}"
+    );
+    assert!(out.contains(&format!("@acme/x{SHOWN}")), "{out}");
+}
+
+#[specforge_test_macros::test(requirement = "FEATURE-017")]
+fn the_extension_command_names_a_missing_project_escaped() {
+    let project = project(r#"{"name": "x", "spec_root": "spec", "extensions": ["@gsd/core"]}"#);
+    let missing = project
+        .root()
+        .join("gone\u{1b}[31mRED\u{202e}\nerror[E001]: forged");
+    let run = Cli::on(&project).bare(&["gsd", "state", "--path", missing.to_str().unwrap()]);
+    let out = format!("{}{}", run.stdout, run.stderr);
+    clean("gsd state", &out);
+    assert!(out.contains(&format!("gone{SHOWN}")), "{out}");
+}

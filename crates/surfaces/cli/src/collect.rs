@@ -233,10 +233,9 @@ fn collect_at(options: &Args, terminal: &Terminal, ports: &specforge_effects::Po
             }
         }
         for d in &outcome.diagnostics {
-            let held = specforge_common::remedy::printable_lines;
-            outln!(terminal, "{}: {}", d.code, held(&d.message));
+            outln!(terminal, "{}: {}", d.code, crate::shown::text(&d.message));
             if let Some(hint) = &d.suggestion {
-                outln!(terminal, "  hint: {}", held(hint));
+                outln!(terminal, "  hint: {}", crate::shown::text(hint));
             }
         }
         match &outcome.report {

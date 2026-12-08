@@ -3,8 +3,8 @@
 //! when someone can answer.
 
 use crate::outcome::OutputFormat;
+use crate::shown;
 use crate::terminal::{Facts, Terminal};
-use specforge_common::remedy::printable;
 use specforge_ops::asking::{Asker, Asking, ExpectedFrom, Question};
 
 /// Who a command can ask: `--yes` answers everything; a human-format command whose stdin is a terminal asks
@@ -39,7 +39,7 @@ fn key_change(question: &Question<'_>) -> String {
     else {
         return String::new();
     };
-    let [package, expected, offered] = [package, expected, offered].map(|text| printable(text));
+    let [package, expected, offered] = [package, expected, offered].map(|text| shown::line(text));
     match from {
         ExpectedFrom::UserPin => format!(
             "KEY CHANGE for '{package}': pinned '{expected}' but new package is signed '{offered}'\ntrust the new key and re-pin? [y/N] "
@@ -67,18 +67,18 @@ fn approval(question: &Question<'_>) -> String {
                 let lines: String = config
                     .template
                     .lines()
-                    .map(|line| format!("  {}\n", printable(line)))
+                    .map(|line| format!("  {}\n", shown::line(line)))
                     .collect();
                 format!(
                     "and writes {}, which it reads as {{config}}:\n{lines}",
-                    printable(&config.name)
+                    shown::line(&config.name)
                 )
             });
             format!(
                 "{} wants to run this command in {}:\n  {}\n{config}Allow it for this project? [y/N] ",
-                printable(extension),
-                printable(project),
-                printable(&argv.join(" "))
+                shown::line(extension),
+                shown::line(project),
+                shown::line(&argv.join(" "))
             )
         }
         Question::Capability {
@@ -91,7 +91,7 @@ fn approval(question: &Question<'_>) -> String {
             ..
         } => {
             let [extension, scope, summary, why, project] =
-                [extension, scope, summary, why, project].map(|text| printable(text));
+                [extension, scope, summary, why, project].map(|text| shown::line(text));
             format!(
                 "{extension} asks for '{scope}': {summary}\n  why: {why}\nAllow it for {project}? [y/N] "
             )
@@ -101,7 +101,7 @@ fn approval(question: &Question<'_>) -> String {
             target,
             project,
         } => {
-            let [name, target, project] = [name, target, project].map(|text| printable(text));
+            let [name, target, project] = [name, target, project].map(|text| shown::line(text));
             format!(
                 "root '{name}' lies outside the project, at {target}\nAllow extensions to read it for {project}? [y/N] "
             )
