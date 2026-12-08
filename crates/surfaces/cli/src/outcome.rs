@@ -214,7 +214,7 @@ pub(crate) fn error_lines(error: &OpError, root: Option<&Path>) -> String {
         lines.push_str(&format!("  hint: {}\n", crate::shown::text(suggestion)));
     }
     for file in error.writes.named(root) {
-        lines.push_str(&format!("  wrote: {file}\n"));
+        lines.push_str(&format!("  wrote: {}\n", crate::shown::line(file.as_ref())));
     }
     lines
 }

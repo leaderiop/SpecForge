@@ -102,10 +102,14 @@ impl Args {
         // (`error[CODE]: …`), its code and kind the OS-given ones.
         // The run's exit is its verdict (`outcome.ok()`), not this report's.
         // A file the user typed is shown as typed; one the run found, from the project root as
-        // the document names it (ADR 0102 D4, ADR 0242).
-        let shown = |path: &Path| match self.paths.is_empty() {
-            true => ProjectPath::of(project_root.dir(), path).to_string(),
-            false => path.display().to_string(),
+        // the document names it (ADR 0102 D4, ADR 0242). Either way on one line: a name is the project's, and may
+        // hold ESC or a line feed.
+        let shown = |path: &Path| {
+            let name = match self.paths.is_empty() {
+                true => ProjectPath::of(project_root.dir(), path).to_string(),
+                false => path.display().to_string(),
+            };
+            crate::shown::line(&name).into_owned()
         };
         for failure in &outcome.failures {
             let _ =
@@ -115,10 +119,13 @@ impl Args {
         for change in &outcome.changes {
             let shown = shown(&change.path);
             if self.diff {
+                // The file's own text: its lines kept, every other control character escaped.
                 out!(
                     terminal,
                     "{}",
-                    unified_diff(&shown, &change.before, &change.after).diff_text
+                    crate::shown::text(
+                        &unified_diff(&shown, &change.before, &change.after).diff_text
+                    )
                 );
             } else if change.written || !mode.writes() {
                 outln!(terminal, "{shown}");

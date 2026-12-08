@@ -115,6 +115,21 @@ fn format_names_a_file_escaped() {
     let out = run(&project, &["format"]);
     clean("format", &out);
     assert!(out.contains(r"spec/a\u{1b}[31mRED\u{202e}.spec: "), "{out}");
+    // A file it would change is named by `--check`, and by `--diff` in the diff's header.
+    let project = TestProject::new()
+        .raw_config(r#"{"name": "f", "spec_root": "spec"}"#)
+        .file(
+            "spec/b\u{1b}[31mRED\u{202e}\nerror[E001]: forged.spec",
+            "spec   \"hello\" {\n  version \"0.1.0\"\n}\n",
+        );
+    for args in [&["format", "--check"][..], &["format", "--diff"][..]] {
+        let out = run(&project, args);
+        clean(&args.join(" "), &out);
+        assert!(
+            out.contains(r"spec/b\u{1b}[31mRED\u{202e}\nerror[E001]: forged.spec"),
+            "{out}"
+        );
+    }
 }
 
 #[specforge_test_macros::test(requirement = "FEATURE-142")]
