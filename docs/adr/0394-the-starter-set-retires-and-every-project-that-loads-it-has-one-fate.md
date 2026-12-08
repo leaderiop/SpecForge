@@ -544,30 +544,43 @@ followed the help could not leave the error.
   it; every other reader (installed, ops, session/project, the CLI tests) sits above. Its scoped names are built at
   run time (`RetiredExtension::package()`), so X3 (D11) stays 0.
 - **The message and its helps.** Every surface says `extension '<package>' was retired in v1.8 (ADR 0394)`. An entry
-  of `specforge.json` gets the one edit: `edit specforge.json: remove "<package>" from "extensions" and add
-  "<replacement>" there if it is not there yet (<why>)`, or without a replacement `edit specforge.json: remove
-  "<package>" from "extensions" (<why>)`. A name typed on the command line gets `enable "<replacement>" instead
-  (<why>)` or `nothing replaces it (<why>)`. Neither names the add command.
+  of `specforge.json` gets the one edit of that entry (`RetiredExtension::edit(entry)`): `edit specforge.json: remove
+  "<entry>" from "extensions" and add "<replacement>" there if it is not there yet, with the peers it requires, which
+  check then names (<why>)`, or without a replacement `edit specforge.json: remove "<entry>" from "extensions"
+  (<why>)`. The replacement's own required peers are the E027s `check` gives after the edit, each with its install
+  remedy (none is retired). A name typed on the command line gets `enable "<replacement>" instead (<why>)` or `nothing
+  replaces it (<why>)`. Neither names the add command.
 - **The load.** `resolve_named` (`crates/runtime/installed/src/resolve.rs`) answers a retired name after the builtins
   and before the lock, as `LoadProblem::Retired`: a lock entry under it neither loads nor hides the retirement, and an
-  unreadable lock does not change the answer. `check`, `doctor`, the MCP server's validate and the LSP all load
-  through it.
+  unreadable lock does not change the answer. A `.wasm` file entry whose component declares a retired name is refused
+  the same way where its declared name is admitted (`FileEntry::admit`, right after the package-name rule): E028
+  `extension entry '<entry>' in specforge.json: <message>`, with the edit of that entry. `check`, `doctor`, the MCP
+  server's validate and the LSP all load through it.
 - **add and init.** `specifier::parse` (`crates/app/ops/src/extension/names/specifier.rs`) refuses a retired package
   E028 with the message and the typed-name help before any lock or registry is read, so `add` and `init
-  --extensions` give E028 about the extensions argument, not E063.
+  --extensions` give E028 about the extensions argument, not E063. A local binary (`./x.wasm`, a crate directory)
+  whose component declares a retired name, a build from the old tree say, is refused where every install binary is
+  read (`Installable::read`, `crates/app/ops/src/extension/candidate.rs`, after the builtin-name rule), with the same
+  message and help, and nothing is written: `add` never accepts what the load would refuse. A version written after
+  the name is still the retired extension; a near name (another scope, another case, a longer name) is none.
 - **The remedy sweep.** Every other help that renders the add command for a name answers `retired_extension()` first
   where the name can be a retired one: E027's missing peer (`peers::of`, shared by the registry build and the add and
   update gate: the retired message, what to enable instead, or a version of the dependent that does not require it),
   the peer diamond (before any registry is asked for the peer's versions), W166 (settings keyed by a retired name:
-  the message, remove its settings, what to enable instead) and the settings command (E028 before its "not an
-  enabled extension" refusal). The other sites name a builtin, a lock entry or an already parsed specifier, none of
+  the message, remove its settings, what to enable instead) and the settings command (E028 about the extension
+  field, before its "not an enabled extension" refusal). The settings command's `unset` of a setting written under a
+  retired name goes through, so W166's "remove its settings" is a command; an emptied object holds no settings and is
+  no W166. Only `set`, and an `unset` of a name never written, are refused. The other sites name a builtin, a lock entry or an already parsed specifier, none of
   which can be retired: `the_builtins_hold_every_replacement_and_no_retired_name` keeps the builtins free of retired
   names and every replacement a builtin.
 - **The gate's list.** `x3::RETIRED` stays the gate's own, and `the_retired_list_is_the_hosts`
-  (`gate/src/x3/tests.rs`) holds it equal to the host list's names, in order. The layer rule alone would allow the
+  (`gate/src/x3/tests.rs`) holds it equal to the host list's names, in order, wherever a line puts them, and the
+  host's `SCOPE` equal to the scope X3 counts (`x3::NAME_FORM`). The layer rule alone would allow the
   gate to depend on `specforge-common`, but [ADR 0375](0375-ci-caches-are-keyed-once-each-job-has-a-time-budget-and-windows-runs-a-named-subset.md)
   keeps the gate at two dependencies, and the hook's `x3` row compiles nothing of the host.
-- **The commit.** 9425decd3, with its end-to-end test `crates/surfaces/cli/tests/retired_extensions.rs`.
+- **The commits.** 9425decd3, with its end-to-end test `crates/surfaces/cli/tests/retired_extensions.rs`; the local
+  binary, the file entry, the settings `unset`, the peers in the edit and the gate's scope 105aa87bf
+  (`the_edit_and_the_peers_check_then_names_leave_check_clean` follows the help as written).
 
 ## Rejected
 

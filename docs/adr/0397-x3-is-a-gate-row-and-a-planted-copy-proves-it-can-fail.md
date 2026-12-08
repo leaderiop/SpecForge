@@ -205,8 +205,9 @@ record an agent writes through a command is not human-only. The declaration now 
   `edge`, `spec_prohibition`, `research`, `finding`, `stack_choice`, `pattern`, `pitfall`, `dont_hand_roll`,
   `open_question`, `source`, `plan`, `task`, `checkpoint`, `truth`, `artifact`, `key_link`, `prohibition`, `user_setup`,
   `validation`, `validation_row`, `wave0_item`, `manual_check`, `broken_window`.
-- **The host's rule.** `KindRegistryEntry::is_inferred` (`crates/pipeline/registry/src/registries/kind.rs`): the kind
-  declares no `never_inferred` and is not human-only (ADR 0289: an agent's create is refused). Step 2 keeps a kind
+- **The host's rule.** `KindRegistryEntry::not_inferred` (`crates/pipeline/registry/src/registries/kind.rs`) is `None`:
+  the kind declares no `never_inferred` and is not human-only (ADR 0289: an agent's create is refused), nor, since D9's
+  amendment, collector-written. Step 2 keeps a kind
   only when it holds, and a keyword the registry does not know stays listed (`crates/surfaces/mcp/src/prompts/infer.rs`,
   97ab67c36). Its texts: "Identify entities of the installed kinds an agent infers from the codebase (...) using their entity
   kind guides", and with none, "Identify entities: no installed kind is one an agent infers from the codebase; add an
@@ -228,12 +229,18 @@ tells an agent which kinds to identify now asks one predicate, read once into th
 
 - **The predicate.** `KindRegistryEntry::not_inferred()` (`crates/pipeline/registry/src/registries/kind.rs`) answers
   `None` when an agent infers the kind, `Some(NotInferred::Declared)` when it declares `never_inferred` (D8), else
-  `Some(NotInferred::HumanOnly)` when only a person writes it ([ADR 0289](0289-an-extension-writes-through-an-edit-plan-the-host-applies.md)).
-  The declaration is asked first, so `override`, both, is `Declared`. `is_inferred()` is its negation; no surface keeps
-  a second list or a second test.
-- **The guide.** `KindGuide::not_inferred` (`crates/app/ops/src/read/infer/guide.rs`) holds the reason in words:
-  "records of the work, written by their extension's commands" (`Declared`) or "only a person writes them"
-  (`HumanOnly`). The overview's document (`GuideDocument`) keeps in `kinds` the guides of the kinds an agent infers and
+  `Some(NotInferred::HumanOnly)` when only a person writes it ([ADR 0289](0289-an-extension-writes-through-an-edit-plan-the-host-applies.md)),
+  else `Some(NotInferred::Collected)` when a collector writes its facts (`writer: collector`, never typed in a spec
+  file: E115). The declaration is asked first, then the writer, so `override`, both declared and human-only, is
+  `Declared`. No surface keeps a second list or a second test.
+- **A collector's kind (amended 2026-12-08, the phase review's first warning).** The guide first left a collected kind
+  out with a filter of its own, so the overview named it nowhere and its kind scope told an agent to infer facts a
+  spec file may never hold. `Collected` is the predicate's third reason; the guide marks every registered kind and
+  drops none.
+- **The guide.** `KindGuide::not_inferred` (`crates/app/ops/src/read/infer/guide.rs`) holds the reason, and
+  `KindGuide::why_not_inferred()` says it in words: "records of the work, written by their extension's commands"
+  (`Declared`), "only a person writes them" (`HumanOnly`) or "facts a collector writes with `specforge collect`, never
+  a spec file" (`Collected`). The overview's document (`GuideDocument`) keeps in `kinds` the guides of the kinds an agent infers and
   lists the others, right after it, in `not_inferred` as `{kind, extension, why}` in guide order, left out when empty.
   The kind document (`KindGuideDocument`) carries `not_inferred`, the why, right after `kind`, left out for an inferred
   kind. `InferenceGuide::kinds` keeps every kind.
@@ -247,14 +254,20 @@ tells an agent which kinds to identify now asks one predicate, read once into th
   agent infers; step 2 reads the guide's mark instead of asking the registry itself.
 - **The plan.** The inference plan's kind priorities hold only the kinds an agent infers.
 - **The pin.** `the_guide_and_the_workflow_name_the_same_kinds` (`crates/surfaces/cli/tests/infer_kinds.rs`): on a
-  project enabling `@gsd/core`, the CLI guide's `kinds` and step 2 name the same 34 kinds, `requirement` among them,
-  and `not_inferred` names the 27 records. The goldens 24, 25_infer_kind_commit (new), 29, 30, 32 and 33 and the CLI's
-  `infer_guide_fx1_human` show the split; golden 34 did not move.
-- **What stays.** `InferenceGuide::kinds` and the LSP's keyword completion, `specforge schema`, the registry snapshot
-  digest and the workflow payload's `installed_kinds` name every kind: they describe the schema, not what an agent
-  infers. Refusing to create an entity of a kind no agent infers is not part of D9: the workflow commands write those
-  entities through the same create path.
-- **The commit.** f6023a45e.
+  project enabling `@gsd/core`, the CLI guide's `kinds`, step 2, the prompt's overview and file scope name the same
+  34 kinds in the same order and the plan the same set, `requirement` among them, and the CLI's and the overview's
+  `not_inferred` name the same 27 records. `the_guide_of_a_collected_kind_says_agents_do_not_infer_it` pins
+  `@code/core`'s `coverage` on the CLI overview, the CLI kind view and the prompt's kind scope;
+  `not_inferred_reads_the_declaration_then_the_writer` pins the order. The goldens 24, 25_infer_kind_commit (new), 29,
+  30, 32 and 33 and the CLI's `infer_guide_fx1_human` show the split; golden 24 and `infer_guide_fx1_human` also name
+  the collected kinds of their projects (`check_outcome` in golden 24); golden 34 did not move.
+- **What stays.** `InferenceGuide::kinds` names every kind, and so do `specforge schema` and the registry snapshot
+  digest: they describe the schema, not what an agent infers. The LSP's keyword completion and the workflow payload's
+  `installed_kinds` name every kind a spec file writes: each leaves a `Collected` kind out itself, as it did when the
+  guide dropped it (`a_collected_kind_keyword_is_documented_by_no_guide`, `the_workflow_names_the_kinds_an_agent_infers`).
+  Refusing to create an entity of a kind no agent infers is not part of D9: the workflow commands write those entities
+  through the same create path.
+- **The commits.** f6023a45e; the collector's reason 2b0913349.
 
 ## Consequences
 
@@ -288,6 +301,8 @@ tells an agent which kinds to identify now asks one predicate, read once into th
 - **A kind category enum:** one bool answers the one question the host asks; an enum would carry values no reader
   reads (D8).
 - **A list of the kinds a surface hides:** a second source of the answer, which a guest cannot change (D9).
+- **The guide's own filter of collected kinds** (its first reading, f6023a45e): a second test beside the predicate,
+  which left the overview silent and the kind scope wrong for a collector's kind (D9).
 - **A filter written in each surface:** one predicate per surface drifts, as step 2 and the guide did (the audit's
   W1) (D9).
 - **Dropping the other kinds with no word:** an agent that asks for one would see nothing explain the gap (D9).
