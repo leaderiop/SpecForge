@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{Map, Value};
 use specforge_common::json_span;
-use specforge_common::{Diagnostic, Severity, codes, find_close_match};
+use specforge_common::{Diagnostic, PROJECT_FILE, Severity, codes, find_close_match};
 use specforge_diagnostics::qualify;
 use specforge_graph::FieldForm;
 use specforge_installed::EnabledExtension;
@@ -155,8 +155,7 @@ fn read(
         return;
     };
     let index = json_span::index(text);
-    let at =
-        |range: &std::ops::Range<usize>| json_span::span(text, "specforge.json", range.clone());
+    let at = |range: &std::ops::Range<usize>| json_span::span(text, PROJECT_FILE, range.clone());
     for member in index.children(&["settings"]) {
         let (Some(extension), Some(key)) = (member.path.last(), &member.key) else {
             continue;
@@ -286,6 +285,50 @@ pub fn is_secret(extension: &str, name: &str, registry: &SettingsRegistry) -> bo
     registry
         .of(extension)
         .is_some_and(|declared| secret(extension, name, declared).is_some())
+}
+
+/// `text` (a `specforge.json`) with the written value of every setting a snippet must not repeat masked (ADR 0288:
+/// a secret's written value is never repeated): each setting of an extension the project does not load, whose
+/// secrets no declaration names, so any of its values may be one; each declared secret ([`is_secret`]); each member
+/// under `settings` whose key looks like a credential, at any depth (E087's judgment, a superset of what it reports).
+/// Every character of a masked value but `\n` and `\r` becomes `*`, one per character, so every line and every
+/// character column of the text is unchanged whatever the value's shape, and every span located in `text` still
+/// points where it did. A repeated key's earlier value is masked too.
+pub fn masked_secrets(
+    text: &str,
+    registry: &SettingsRegistry,
+    enabled: &[EnabledExtension],
+) -> String {
+    let index = json_span::index(text);
+    let unread = |extension: &str| !enabled.iter().any(|e| e.name == extension);
+    let mut masked: Vec<std::ops::Range<usize>> = Vec::new();
+    for entry in index.written() {
+        let [settings, extension, rest @ ..] = entry.path.as_slice() else {
+            continue;
+        };
+        if settings.as_str() != "settings" {
+            continue;
+        }
+        let hide = match rest {
+            // An unread extension's settings written as anything but an object hold no names: all of it.
+            [] => unread(extension) && !text[entry.value.clone()].starts_with('{'),
+            [name] => {
+                unread(extension)
+                    || is_secret(extension, name, registry)
+                    || looks_like_a_credential(name)
+            }
+            [.., key] => entry.key.is_some() && looks_like_a_credential(key),
+        };
+        if hide {
+            masked.push(entry.value.clone());
+        }
+    }
+    text.char_indices()
+        .map(|(at, c)| {
+            let hidden = c != '\n' && c != '\r' && masked.iter().any(|r| r.contains(&at));
+            if hidden { '*' } else { c }
+        })
+        .collect()
 }
 
 /// E087 when `key` names a declared secret or looks like a credential and is no declared setting.
@@ -655,6 +698,6 @@ pub(crate) fn attach_checks(
     let index = json_span::index(text);
     registries.attach_checks(&config.checks, &|path| {
         let key = index.locate(path)?.key.clone()?;
-        Some(json_span::span(text, "specforge.json", key))
+        Some(json_span::span(text, PROJECT_FILE, key))
     });
 }

@@ -67,6 +67,7 @@ mod listing_wording;
 mod local_paths;
 mod lock_entry;
 mod lock_records;
+mod manifest_spans;
 mod mcp;
 mod mcp_add;
 mod migrate;

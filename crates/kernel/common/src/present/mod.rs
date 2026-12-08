@@ -19,12 +19,25 @@ use specforge_diagnostics::Codebook;
 /// no span, which has no snippet to show ([`render_diagnostics`] writes it
 /// so), and for any command's refusal.
 pub fn render_plain(diagnostic: &Diagnostic) -> String {
+    plain(diagnostic, None)
+}
+
+/// [`render_plain`]'s heading and help, with the location `at` names on a
+/// `  --> file:line:col` line between them: how [`render_diagnostics`] writes
+/// a diagnostic spanned in a file it was not handed, which has no snippet.
+fn plain(diagnostic: &Diagnostic, at: Option<&SourceSpan>) -> String {
     let severity = match diagnostic.severity {
         Severity::Error => "error",
         Severity::Warning => "warning",
         Severity::Info => "info",
     };
     let mut text = format!("{severity}[{}]: {}", diagnostic.code, diagnostic.message);
+    if let Some(span) = at {
+        text.push_str(&format!(
+            "\n  --> {}:{}:{}",
+            span.file, span.start_line, span.start_col
+        ));
+    }
     if let Some(suggestion) = &diagnostic.suggestion {
         text.push_str(&format!("\n  = help: {suggestion}"));
     }

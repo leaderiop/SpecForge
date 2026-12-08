@@ -7,7 +7,9 @@ use std::ops::Range;
 type Span = (String, Range<usize>);
 
 /// Render `diagnostics` with source context: one ariadne report per
-/// diagnostic, a blank line between them, no trailing whitespace. With
+/// diagnostic, a blank line between them, no trailing whitespace. A
+/// diagnostic with no span, or spanned in a file `sources` does not hold, is
+/// written spanless: its heading, the location it names, its help. With
 /// `color` each severity heading is coloured (red for an error, yellow for
 /// a warning, blue for an info); without it the text carries no ANSI
 /// escape. Only the caller knows whether it writes to a terminal.
@@ -35,21 +37,23 @@ pub fn render_diagnostics<S: AsRef<str>>(
             Severity::Info => ariadne::ReportKind::Advice,
         };
 
-        // A diagnostic with no span has no snippet to show: it is written as
-        // its heading and help, never anchored at some unrelated file.
-        let Some(span) = &diag.span else {
+        // A diagnostic with no span, or spanned in a file it was not handed,
+        // has no snippet to show: it is written as its heading, the location
+        // its span names and its help, never anchored at some unrelated file,
+        // and ariadne is never asked for a file it cannot fetch.
+        let Some((span, original)) = diag.span.as_ref().and_then(|span| {
+            sources
+                .get(span.file.as_str())
+                .map(|text| (span, text.as_ref()))
+        }) else {
             if !buf.is_empty() {
                 buf.push(b'\n');
             }
-            buf.extend_from_slice(super::render_plain(diag).as_bytes());
+            buf.extend_from_slice(super::plain(diag, diag.span.as_ref()).as_bytes());
             buf.push(b'\n');
             continue;
         };
         // Columns are the original's; the cache holds the escaped text, so the range moves with it.
-        let original = sources
-            .get(span.file.as_str())
-            .map(|s| s.as_ref())
-            .unwrap_or("");
         let byte_range = line_col_to_byte_range(
             original,
             span.start_line,
@@ -231,6 +235,28 @@ mod tests {
         assert!(
             !out.contains("aaa.spec") && !out.contains("zzz.spec"),
             "{out}"
+        );
+    }
+
+    // A span in a file the renderer was not handed has no snippet to show: it is
+    // written spanless, with the location it names, and ariadne is never asked
+    // to fetch the file (its failure would go to stderr).
+    #[test]
+    fn a_diagnostic_spanned_in_a_file_it_does_not_hold_renders_spanless_with_its_location() {
+        let sources: HashMap<String, String> = HashMap::new();
+        let diag = Diagnostic::untyped("W166", Severity::Warning, "m".to_string())
+            .with_span(crate::SourceSpan {
+                file: "specforge.json".into(),
+                start_line: 8,
+                start_col: 5,
+                end_line: 8,
+                end_col: 14,
+            })
+            .with_suggestion("h");
+        let out = render_diagnostics(&[diag], &sources, false);
+        assert_eq!(
+            out,
+            "warning[W166]: m\n  --> specforge.json:8:5\n  = help: h\n"
         );
     }
 

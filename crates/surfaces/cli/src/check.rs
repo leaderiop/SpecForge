@@ -137,7 +137,7 @@ fn run_in(
         OutputFormat::Human => {
             let color = terminal.facts().color_err;
             if !shown.is_empty() {
-                let sources = compiled.source_texts();
+                let sources = compiled.diagnostic_sources();
                 let rendered = render_diagnostics(&shown, &sources, color);
                 err!(terminal, "{}", rendered);
             }

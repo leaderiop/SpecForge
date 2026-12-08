@@ -139,8 +139,8 @@ fn human(outcome: &AnalyzeOutcome, project: &CompiledProject, terminal: &Termina
     // Human output is capped at the codebase-wide diagnostic limit so a
     // noisy first run stays readable; JSON output is never truncated.
     let color = terminal.facts().color_out;
-    // The text each file was compiled from, to quote in snippets.
-    let sources = project.source_texts();
+    // The text each file was compiled from, specforge.json's masked, to quote in snippets.
+    let sources = project.diagnostic_sources();
     for report in reports {
         outln!(terminal, "analyze/{} — {}", report.name, report.description);
         if report.findings.is_empty() {

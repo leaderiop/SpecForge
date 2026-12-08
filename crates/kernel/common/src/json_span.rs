@@ -68,6 +68,12 @@ impl JsonIndex {
             .find(|e| !e.superseded && e.path.iter().map(String::as_str).eq(path.iter().copied()))
     }
 
+    /// Every member and item as written, parents before their children, a repeated key's earlier members included:
+    /// what a reader that must reach every written value walks (a mask hides a superseded value too).
+    pub fn written(&self) -> &[Located] {
+        &self.entries
+    }
+
     /// The live members directly under `path`, in the order written.
     pub fn children<'a>(&'a self, path: &[&str]) -> Vec<&'a Located> {
         self.entries

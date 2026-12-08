@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value};
 use specforge_common::json_span::{self, JsonIndex};
-use specforge_common::{Diagnostic, SourceSpan, codes};
+use specforge_common::{Diagnostic, PROJECT_FILE, SourceSpan, codes};
 use specforge_effects::{
     EffectsCeiling, FsCeiling, GitCeiling, HttpCeiling, Narrow, RealFs, Roots,
 };
@@ -222,7 +222,7 @@ impl Reader<'_> {
 
 fn span_at(text: &str, index: &JsonIndex, path: &[&str]) -> Option<SourceSpan> {
     let key = index.locate(path)?.key.clone()?;
-    Some(json_span::span(text, "specforge.json", key))
+    Some(json_span::span(text, PROJECT_FILE, key))
 }
 
 impl ResolvedEffects {

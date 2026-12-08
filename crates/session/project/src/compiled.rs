@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 
-use specforge_common::{Diagnostic, ProjectRoot, codes};
+use specforge_common::{Diagnostic, PROJECT_FILE, ProjectRoot, codes};
 use specforge_graph::{
     Applied, Computed, FileChange, Graph, GraphBuild, compute_graph_delta, moved_nodes,
 };
@@ -356,6 +356,21 @@ impl CompiledProject {
     /// [`Self::source_text`] of every file, shared rather than copied.
     pub fn source_texts(&self) -> HashMap<String, Arc<str>> {
         self.sources.texts()
+    }
+
+    /// What a human renderer shows a diagnostic's snippet from: [`Self::source_texts`] and, when the project read
+    /// one, `specforge.json` under [`PROJECT_FILE`], the file every manifest span names (E086, E087, W019, W166,
+    /// W171, ...), as the text its spans were located in (ADR 0288), each value a snippet must not repeat masked
+    /// ([`crate::settings::masked_secrets`]).
+    pub fn diagnostic_sources(&self) -> HashMap<String, Arc<str>> {
+        let mut sources = self.source_texts();
+        let env = self.environment();
+        if let Some(text) = &env.config().text {
+            let masked =
+                crate::settings::masked_secrets(text, env.registries().settings(), env.enabled());
+            sources.insert(PROJECT_FILE.to_string(), masked.into());
+        }
+        sources
     }
 
     /// How many `.spec` files it holds.

@@ -29,6 +29,45 @@ fn extension() -> ContributionsBuilder {
 }
 
 #[specforge_test_macros::test(requirement = "FEATURE-028")]
+fn the_manifest_a_renderer_holds_masks_every_secret_and_keeps_every_line() {
+    // A loaded extension's credential-looking keys at any depth, a repeated key's earlier value too, and anything
+    // under an extension the project does not load are masked character by character; the rest is as written.
+    let text = r#"{"name": "p", "version": "0.1.0", "extensions": ["@pin/plain"],
+  "settings": {
+    "@pin/plain": {"mode": "on", "password": "p-one", "password": "p-two",
+      "auth": {"github_token": "ghp-1"}},
+    "@x/unread": "whole-value",
+    "@x/other": {"region": ["eu",
+      "us"]}
+  }
+}"#;
+    let runtime = Arc::new(InProcessRuntime::new().with(extension));
+    let compiled = TestProject::new()
+        .enabling(&[EXT])
+        .installing_enabled()
+        .raw_config(text)
+        .file("a.spec", "gadget a \"A\" {}\n")
+        .compile_in(runtime);
+    let sources = compiled.diagnostic_sources();
+    let manifest = sources
+        .get(specforge_common::PROJECT_FILE)
+        .expect("the renderer holds specforge.json");
+    for secret in ["p-one", "p-two", "ghp-1", "whole-value", "eu", "us"] {
+        assert!(!manifest.contains(secret), "{secret} in {manifest}");
+    }
+    assert!(manifest.contains(r#""mode": "on""#), "{manifest}");
+    // A multi-line value keeps its line breaks, so every later line is where it was.
+    assert!(
+        manifest.contains("\"region\": ******\n***********}"),
+        "{manifest}"
+    );
+    assert_eq!(manifest.len(), text.len());
+    let lines = |t: &str| t.lines().map(|l| l.chars().count()).collect::<Vec<_>>();
+    assert_eq!(lines(manifest), lines(text));
+    assert!(sources.contains_key("a.spec"), "{:?}", sources.keys());
+}
+
+#[specforge_test_macros::test(requirement = "FEATURE-028")]
 fn a_project_without_settings_reads_and_calls_as_today() {
     let runtime = Arc::new(InProcessRuntime::new().with(extension));
     let compiled = TestProject::new()
