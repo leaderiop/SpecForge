@@ -27,7 +27,7 @@ pub struct KindGuide<'a> {
     /// extension's shared fields, other extensions' enhancements), by name.
     pub fields: Vec<&'a FieldRegistryEntry>,
     /// The extension's `inference_guide`, then the project's own guide for
-    /// the kind (`inference.<kind>` in specforge.json) after a blank line and
+    /// the kind (`inference.kinds.<kind>` in specforge.json) after a blank line and
     /// `**Project-specific:**`; either alone when the other is absent; empty
     /// when neither is.
     pub guide: String,
