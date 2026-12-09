@@ -390,7 +390,7 @@ fn unread(text: &str) -> Vec<Member> {
     for member in &members {
         let path: Vec<&str> = member.iter().map(String::as_str).collect();
         let key = index.locate(&path).and_then(|m| m.key.clone()).unwrap();
-        let at = specforge_common::json_span::span(text, "specforge.json", key);
+        let at = specforge_common::json_span::span(text, specforge_common::PROJECT_FILE, key);
         assert!(
             read.unread.iter().any(|d| d.span.as_ref() == Some(&at)),
             "{member:?} in {text}"
