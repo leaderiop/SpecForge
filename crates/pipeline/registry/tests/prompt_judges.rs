@@ -41,7 +41,7 @@ fn w112(judge: &str) -> Vec<String> {
     build_registries(declarations(judge))
         .diagnostics()
         .filter(|d| d.code == "W112")
-        .map(|d| d.message.clone())
+        .map(|d| d.message.to_string())
         .collect()
 }
 
@@ -51,7 +51,7 @@ fn a_prompt_judge_registers() {
     let w112: Vec<String> = build
         .diagnostics()
         .filter(|d| d.code == "W112")
-        .map(|d| d.message.clone())
+        .map(|d| d.message.to_string())
         .collect();
     assert!(w112.is_empty(), "{w112:#?}");
     let judges: Vec<&str> = build.rules().judged().map(|r| r.judge.as_str()).collect();

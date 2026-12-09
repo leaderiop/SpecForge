@@ -715,7 +715,7 @@ mod compiled {
             .diagnostics()
             .into_iter()
             .filter(|d| d.code == "W061")
-            .map(|d| d.message)
+            .map(|d| d.message.into())
             .collect();
         assert_eq!(
             w061,

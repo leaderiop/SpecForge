@@ -243,7 +243,7 @@ fn reported(project: TestProject) -> Vec<(String, String)> {
     let mut pairs: Vec<(String, String)> = compiled
         .diagnostics()
         .iter()
-        .map(|d| (d.code.clone(), d.message.clone()))
+        .map(|d| (d.code.clone(), d.message.to_string()))
         .collect();
     pairs.sort();
     pairs

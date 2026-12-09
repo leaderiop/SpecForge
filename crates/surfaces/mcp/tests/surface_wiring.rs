@@ -519,7 +519,7 @@ fn a_command_the_cli_refuses_is_no_tool() {
         .diagnostics()
         .iter()
         .filter(|d| d.code == "I017" && !d.message.starts_with("command 'check'"))
-        .map(|d| d.message.clone())
+        .map(|d| d.message.to_string())
         .collect();
     assert_eq!(
         i017,
@@ -580,7 +580,7 @@ fn explicit_mcp_tool_wins_over_auto_promoted() {
         .diagnostics()
         .iter()
         .filter(|d| d.code == "I017")
-        .map(|d| (d.severity, d.message.clone()))
+        .map(|d| (d.severity, d.message.to_string()))
         .collect();
     assert_eq!(
         i017,
@@ -1252,7 +1252,7 @@ fn a_core_named_tool_is_not_served() {
         .diagnostics()
         .iter()
         .filter(|d| d.code == "I017")
-        .map(|d| d.message.clone())
+        .map(|d| d.message.to_string())
         .collect();
     assert!(
         i017.contains(
@@ -1445,7 +1445,7 @@ fn a_resource_template_a_core_resource_serves_is_not_served() {
         .diagnostics()
         .iter()
         .filter(|d| d.code == "I017" && d.message.starts_with("MCP resource"))
-        .map(|d| d.message.clone())
+        .map(|d| d.message.to_string())
         .collect();
     assert_eq!(
         i017,

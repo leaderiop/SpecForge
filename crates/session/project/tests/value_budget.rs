@@ -112,7 +112,7 @@ fn asks_for_budget(project: &CompiledProject) -> String {
         "{}",
         summary[0].message
     );
-    summary[0].message.clone()
+    summary[0].message.to_string()
 }
 
 #[specforge_test_macros::test(requirement = "FEATURE-124")]

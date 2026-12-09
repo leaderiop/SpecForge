@@ -164,7 +164,7 @@ pub(crate) fn diagnostic_to_lsp(
         // dropping it at the LSP boundary.
         message: match &diag.suggestion {
             Some(suggestion) => format!("{}\n\nsuggestion: {suggestion}", diag.message),
-            None => diag.message.clone(),
+            None => diag.message.to_string(),
         },
         // A define block (W143, ADR 0005) is inert code: editors fade it
         // (as for inactive code) instead of only underlining it.

@@ -51,7 +51,7 @@ fn w021(build: &RegistryBuild) -> Vec<String> {
     build
         .diagnostics()
         .filter(|d| d.code == "W021")
-        .map(|d| d.message.clone())
+        .map(|d| d.message.to_string())
         .collect()
 }
 

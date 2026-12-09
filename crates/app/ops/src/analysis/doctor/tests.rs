@@ -6,7 +6,7 @@ use specforge_test_macros::test as specforge_test;
 
 fn diag(code: &str, message: &str, suggestion: Option<&str>) -> Diagnostic {
     let mut diagnostic = Diagnostic::untyped(code, Severity::Error, message);
-    diagnostic.suggestion = suggestion.map(String::from);
+    diagnostic.suggestion = suggestion.map(Into::into);
     diagnostic
 }
 

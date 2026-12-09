@@ -621,7 +621,7 @@ pub fn pass_diagnostics(
             };
             let mut reported = Diagnostic::from_extension(extension, code, severity, message);
             reported.span = span.map(source_span);
-            reported.suggestion = suggestion;
+            reported.suggestion = suggestion.map(Into::into);
             // The entity the guest names is the diagnostic's subject,
             // even one the graph lacks: navigation reads data, never the
             // message (ADR 0016). A guest's own `data` is not carried.

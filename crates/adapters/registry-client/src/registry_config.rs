@@ -66,7 +66,7 @@ impl std::fmt::Debug for RegistryCredential {
 pub fn parse_registries_from_config(config_json: &str) -> (Vec<RegistryConfig>, Vec<Diagnostic>) {
     let (registries, mut diagnostics) = read_registries(config_json);
     for diagnostic in &mut diagnostics {
-        diagnostic.message = printable(&diagnostic.message).into_owned();
+        diagnostic.message = printable(&diagnostic.message).into_owned().into();
     }
     (registries, diagnostics)
 }

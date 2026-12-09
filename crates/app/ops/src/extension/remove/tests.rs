@@ -470,7 +470,11 @@ fn remove_refuses_an_unreadable_lock_as_add_and_update_do() {
     for e in [&unknown.error, &nothing.error, &added.error, &updated] {
         assert_eq!(e.code, lock.code, "{e:?}");
         assert_eq!(e.kind, OpErrorKind::SchemaMismatch, "{e:?}");
-        assert_eq!(e.suggestion, lock.suggestion, "{e:?}");
+        assert_eq!(
+            e.suggestion,
+            lock.suggestion.clone().map(String::from),
+            "{e:?}"
+        );
         assert!(e.message.starts_with("corrupt lock file at '"), "{e:?}");
     }
     assert!(unknown.subject.is_none() && nothing.subject.is_none());

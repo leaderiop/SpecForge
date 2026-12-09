@@ -46,7 +46,7 @@ fn e039s(build: &RegistryBuild) -> Vec<String> {
     build
         .diagnostics()
         .filter(|d| d.code == "E039")
-        .map(|d| d.message.clone())
+        .map(|d| d.message.to_string())
         .collect()
 }
 
@@ -136,7 +136,7 @@ fn a_short_name_a_core_command_has_is_e114() {
     let reported: Vec<String> = build
         .diagnostics()
         .filter(|d| d.code == "E114")
-        .map(|d| d.message.clone())
+        .map(|d| d.message.to_string())
         .collect();
     assert_eq!(reported.len(), 1, "{reported:?}");
     assert!(reported[0].contains("`specforge check`"), "{}", reported[0]);

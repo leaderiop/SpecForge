@@ -1080,7 +1080,7 @@ fn a_project_listing_a_dependent_first_loads_its_peer_first() {
         .diagnostics()
         .into_iter()
         .filter(|d| d.code == "E026")
-        .map(|d| d.message)
+        .map(|d| d.message.into())
         .collect();
     assert_eq!(e026.len(), 1, "{e026:?}");
     assert!(

@@ -96,7 +96,7 @@ fn told_in(scene: &Scene, mode: EffectsMode) -> Vec<String> {
     let found = scene.checked(mode, &MemoryConsent::default()).diagnostics();
     coded(&found, "pin.probes/E001")
         .iter()
-        .map(|d| d.message.clone())
+        .map(|d| d.message.to_string())
         .collect()
 }
 

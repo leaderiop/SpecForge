@@ -167,7 +167,9 @@ pub(crate) fn renamed_at(
     position: Position,
 ) -> tower_lsp::jsonrpc::Result<Option<(Sym, Range)>> {
     if compiled.placed(key) && compiled.source_index(key).is_none() {
-        return Err(Error::invalid_params(stale(compiled.state(), key).message));
+        return Err(Error::invalid_params(
+            stale(compiled.state(), key).message.into_string(),
+        ));
     }
     Ok(match compiled.target(key, position) {
         Some(Target::Entity { id, origin }) => Some((id, origin)),

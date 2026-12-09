@@ -132,7 +132,7 @@ fn refused<T>(answer: Result<T, RegistryError>) -> RegistryError {
 fn r009(error: RegistryError) -> String {
     let diagnostic = error.to_diagnostic();
     assert_eq!(diagnostic.code, "R009", "{diagnostic:?}");
-    diagnostic.message
+    diagnostic.message.to_string()
 }
 
 #[specforge_test_macros::test(requirement = "FEATURE-030")]

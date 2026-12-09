@@ -203,7 +203,7 @@ impl OpError {
     /// raiser states: the one way a diagnostic a lower crate made becomes an operation's failure.
     pub fn of(kind: OpErrorKind, diagnostic: specforge_common::Diagnostic) -> Self {
         let mut error = Self::new(kind, Cow::Owned(diagnostic.code), diagnostic.message);
-        error.suggestion = diagnostic.suggestion;
+        error.suggestion = diagnostic.suggestion.map(String::from);
         error
     }
 

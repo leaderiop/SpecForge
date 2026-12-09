@@ -167,7 +167,7 @@ fn a_call_failures_text_is_written_printable() {
     let error = ExtensionCalls::new(&runtime)
         .collect(EXT, "collect__x", &Default::default())
         .unwrap_err();
-    for text in [error.to_string(), error.diagnostic().message] {
+    for text in [error.to_string(), error.diagnostic().message.to_string()] {
         assert_eq!(printable(&text), text.as_str(), "{text:?}");
         assert!(text.contains("\\u{1b}"), "{text:?}");
     }

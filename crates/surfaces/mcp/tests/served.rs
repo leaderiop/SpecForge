@@ -33,7 +33,7 @@ fn the_fixture_serves_its_declaration_through_the_registry_build() {
         .diagnostics()
         .into_iter()
         .filter(|d| d.code == "test.ext/W904")
-        .map(|d| d.message)
+        .map(|d| d.message.into())
         .collect();
     assert_eq!(
         w004,

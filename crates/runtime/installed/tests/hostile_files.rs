@@ -62,7 +62,7 @@ fn load_failure(root: &Path, entry: &str, runtime: InProcessRuntime) -> (bool, S
     let failure = loaded.enabled[0].failure.as_ref().unwrap();
     (
         matches!(failure.problem, LoadProblem::ModuleUnreadable { .. }),
-        failure.diagnostic.message.clone(),
+        failure.diagnostic.message.to_string(),
     )
 }
 

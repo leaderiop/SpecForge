@@ -58,7 +58,7 @@ pub(super) fn mistyped(
                         .clone()
                         .unwrap_or_else(|| record.span.clone()),
                 );
-                diagnostic.suggestion = mismatch.suggestion;
+                diagnostic.suggestion = mismatch.suggestion.map(Into::into);
                 diagnostics.push(diagnostic);
             }
         }

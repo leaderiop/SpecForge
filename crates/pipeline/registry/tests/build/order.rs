@@ -74,7 +74,7 @@ fn a_dependent_listed_first_loads_after_its_peer() {
     let messages = |b: &specforge_registry::RegistryBuild| -> Vec<String> {
         crate::support::diagnostics(b)
             .iter()
-            .map(|d| d.message.clone())
+            .map(|d| d.message.to_string())
             .collect()
     };
     assert_eq!(messages(&swapped), messages(&build));

@@ -81,7 +81,7 @@ fn analyzed(lines: &str, flags: &[&str], ports: &Ports) -> (Exit, Vec<(String, S
     let findings = prove
         .findings
         .iter()
-        .map(|f| (f.code.to_string(), f.message.clone()))
+        .map(|f| (f.code.to_string(), f.message.to_string()))
         .collect();
     (Exit::of_verdict(outcome.ok()), findings)
 }

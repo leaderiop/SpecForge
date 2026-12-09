@@ -73,7 +73,7 @@ fn a_planned_text_that_also_changes_a_field_refuses_the_titles() {
 
     let messages: Vec<String> = structural_differences(&verdict.graph_delta)
         .into_iter()
-        .map(|d| d.message)
+        .map(|d| d.message.into())
         .collect();
     assert_eq!(messages.len(), 1, "{messages:?}");
     assert!(messages[0].contains("note"), "{messages:?}");

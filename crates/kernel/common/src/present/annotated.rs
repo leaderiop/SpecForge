@@ -81,14 +81,14 @@ pub fn render_diagnostics<S: AsRef<str>>(
         // long one runs through the snippet and wraps the box apart. The
         // label's text is empty rather than absent because ariadne draws
         // no underline or range for a label without a message.
-        let (message, help) = super::printable_text(diag);
+        // ariadne indents a help's later lines under `Help:` itself; the heading's message is indented here.
         let mut builder = ariadne::Report::<Span>::build(kind, span.clone())
             .with_code(diag.code.clone())
-            .with_message(message)
+            .with_message(super::continued(&diag.message, super::MESSAGE_INDENT))
             .with_label(ariadne::Label::new(span).with_message(""));
 
-        if let Some(help) = help {
-            builder = builder.with_help(help);
+        if let Some(help) = &diag.suggestion {
+            builder = builder.with_help(help.as_str());
         }
 
         // Colour only on request: ANSI escapes corrupt piped/agent-facing
@@ -344,6 +344,46 @@ mod tests {
                 1,
                 "{out}"
             );
+        }
+    }
+
+    // A message or a help may lay out its own lines, and a line feed in either may come from text a builder did not
+    // quote on one line: every human renderer prints a line after the first indented under its diagnostic, so no
+    // line of a message or a help starts at column 0, and none forges an `error[...]` line.
+    #[test]
+    fn a_message_s_and_a_help_s_later_lines_are_indented_under_the_diagnostic() {
+        let diag = Diagnostic::untyped(
+            "W166",
+            Severity::Warning,
+            "first\nerror[E001]: forged by the message",
+        )
+        .with_suggestion("help\nerror[E002]: forged by the help\n\n= help: run it");
+        let spanned = diag.clone().with_span(crate::SourceSpan {
+            file: "a.spec".into(),
+            start_line: 1,
+            start_col: 1,
+            end_line: 1,
+            end_col: 2,
+        });
+        let sources = HashMap::from([("a.spec".to_string(), "abc\n".to_string())]);
+        for out in [
+            render_diagnostics(&[spanned], &sources, false),
+            render_diagnostics(std::slice::from_ref(&diag), &sources, false),
+            super::super::render_plain(&diag),
+            super::super::format_diagnostic(&diag),
+        ] {
+            let at_zero: Vec<&str> = out
+                .lines()
+                .filter(|l| l.starts_with("error[") || l.starts_with('='))
+                .collect();
+            assert!(at_zero.is_empty(), "{at_zero:?} in\n{out}");
+            for forged in [
+                "error[E001]: forged by the message",
+                "error[E002]: forged by the help",
+            ] {
+                let line = out.lines().find(|l| l.contains(forged)).expect(forged);
+                assert!(line.starts_with(' '), "{line:?} in\n{out}");
+            }
         }
     }
 

@@ -466,7 +466,10 @@ impl FieldForm {
                     } else if items[..i].contains(item) {
                         Some((
                             item.as_str(),
-                            Refusal::with(&format!("'{item}' is written twice: each value once")),
+                            Refusal::with(&format!(
+                                "'{}' is written twice: each value once",
+                                specforge_common::remedy::printable(item)
+                            )),
                         ))
                     } else {
                         None

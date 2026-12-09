@@ -191,7 +191,7 @@ impl PortCall {
 
     /// [`Self::deny`], unless this call already said `denial`.
     fn deny_once(&self, denial: Diagnostic) {
-        if self.denials().said.insert(denial.message.clone()) {
+        if self.denials().said.insert(denial.message.to_string()) {
             self.deny(denial);
         }
     }

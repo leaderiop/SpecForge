@@ -181,7 +181,7 @@ fn e024_for_k_beside(loaded: &[&str], b_also_i: bool) -> String {
     );
     let e024 = coded_in(&diags, "E024");
     assert_eq!(e024.len(), 1, "{diags:?}");
-    e024[0].suggestion.clone().unwrap()
+    e024[0].suggestion.clone().unwrap().to_string()
 }
 
 #[test]

@@ -500,7 +500,7 @@ fn a_bound_its_type_cannot_read_is_w021() {
     })]);
     let refused: Vec<String> = coded(&build, "W021")
         .iter()
-        .map(|d| d.message.clone())
+        .map(|d| d.message.to_string())
         .collect();
     assert_eq!(refused.len(), 3, "{refused:?}");
     assert!(

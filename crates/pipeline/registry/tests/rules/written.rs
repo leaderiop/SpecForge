@@ -110,7 +110,7 @@ fn an_edge_rule_reports_no_cascade_of_an_unresolved_reference() {
             declared.message_template = "{id}".to_string();
             over_text(&implementing(declared, true), UNRESOLVED)
                 .into_iter()
-                .map(|d| d.message)
+                .map(|d| d.message.into())
                 .collect()
         };
     // Its edge type's fields: `elsewhere`'s unresolved event is another

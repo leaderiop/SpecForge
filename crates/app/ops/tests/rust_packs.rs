@@ -429,7 +429,7 @@ fn said(outcome: &Outcome, code: &str) -> Vec<String> {
         .diagnostics
         .iter()
         .filter(|d| d.code == code)
-        .map(|d| d.message.clone())
+        .map(|d| d.message.to_string())
         .collect()
 }
 

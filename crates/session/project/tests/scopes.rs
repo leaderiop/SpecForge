@@ -170,7 +170,7 @@ fn codes(build: &GraphBuild, code: &str) -> Vec<String> {
         .diagnostics()
         .iter()
         .filter(|d| d.code == code)
-        .map(|d| d.message.clone())
+        .map(|d| d.message.to_string())
         .collect()
 }
 
@@ -583,7 +583,7 @@ fn w021(kinds: &[serde_json::Value]) -> Vec<String> {
         .registries()
         .diagnostics()
         .filter(|d| d.code == "W021" && d.message.contains("scoped_by"))
-        .map(|d| d.message.clone())
+        .map(|d| d.message.to_string())
         .collect()
 }
 

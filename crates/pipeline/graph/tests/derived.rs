@@ -283,7 +283,7 @@ fn e004s(diagnostics: &[specforge_graph::Diagnostic]) -> Vec<(String, usize, usi
         .filter(|d| d.code == "E004")
         .map(|d| {
             let at = d.span.as_ref().expect("E004 is at the name");
-            (d.message.clone(), at.start_line, at.start_col)
+            (d.message.to_string(), at.start_line, at.start_col)
         })
         .collect();
     found.sort_by_key(|(_, line, col)| (*line, *col));

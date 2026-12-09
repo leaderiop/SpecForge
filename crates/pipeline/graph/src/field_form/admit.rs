@@ -2,6 +2,7 @@
 //! admitted by the form of the field it is for, as a written value is by [`FieldForm::admit`].
 
 use serde_json::Value;
+use specforge_common::remedy::printable;
 use specforge_protocol_types::{Decimal, DecimalError, FieldType};
 
 use super::{FieldForm, FieldJson, Refusal, ValueShape};
@@ -82,10 +83,11 @@ impl FieldForm {
             {
                 None => Ok(entries.clone()),
                 Some((name, NotFieldJson::Number(error))) => {
-                    Err(Refusal::with(&format!("'{name}': {error}")))
+                    Err(Refusal::with(&format!("'{}': {error}", printable(name))))
                 }
                 Some((name, NotFieldJson::Shape)) => Err(Refusal::with(&format!(
-                    "give '{name}' a string, a number, a boolean, a list or an object"
+                    "give '{}' a string, a number, a boolean, a list or an object",
+                    printable(name)
                 ))),
             };
         };
@@ -93,7 +95,7 @@ impl FieldForm {
             .iter()
             .map(|(name, member)| {
                 let form = members.get(name).ok_or_else(|| {
-                    Refusal::with(&format!("'{name}' is no member of this block"))
+                    Refusal::with(&format!("'{}' is no member of this block", printable(name)))
                 })?;
                 Ok((name.clone(), form.admitted(member)?))
             })

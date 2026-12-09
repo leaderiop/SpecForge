@@ -53,10 +53,10 @@ impl RegistryError {
     /// harmless text.
     pub fn to_diagnostic(&self) -> Diagnostic {
         let mut diagnostic = self.worded();
-        diagnostic.message = printable(&diagnostic.message).into_owned();
+        diagnostic.message = printable(&diagnostic.message).into_owned().into();
         diagnostic.suggestion = diagnostic
             .suggestion
-            .map(|suggestion| printable(&suggestion).into_owned());
+            .map(|suggestion| printable(&suggestion).into_owned().into());
         diagnostic
     }
 

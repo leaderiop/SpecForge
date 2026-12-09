@@ -429,7 +429,7 @@ fn a_rules_target_extension_resolves_its_kind_and_edge_type() {
     let w021 = |build: &specforge_registry::RegistryBuild| -> Vec<String> {
         coded(build, "W021")
             .iter()
-            .map(|d| d.message.clone())
+            .map(|d| d.message.to_string())
             .collect()
     };
     let field_w021 = "extension '@test/own': field 'link' on kind 'own' references target_kind 'nowhere' not declared by this extension";

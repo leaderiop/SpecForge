@@ -367,7 +367,7 @@ fn report(rule: &Rule, record: &EntityRecord, violation: Violation) -> Diagnosti
     if violation.span.is_some() {
         diagnostic.span = violation.span;
     }
-    diagnostic.suggestion = violation.suggestion;
+    diagnostic.suggestion = violation.suggestion.map(Into::into);
     diagnostic
 }
 

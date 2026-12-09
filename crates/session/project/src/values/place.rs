@@ -43,7 +43,11 @@ pub(super) fn finding(
         finding.message.clone(),
     );
     reported.machine = book.machine(&call.extension, &finding.code);
-    reported.suggestion = finding.help.clone().or(one_of.map(str::to_string));
+    reported.suggestion = finding
+        .help
+        .clone()
+        .or(one_of.map(str::to_string))
+        .map(Into::into);
     value.places(&mut reported, span_of(finding, value));
     reported
 }

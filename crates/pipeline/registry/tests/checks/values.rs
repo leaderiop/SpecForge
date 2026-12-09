@@ -15,7 +15,12 @@ fn e061(body: &str) -> Vec<(String, Option<String>)> {
     let diags = checked(&build([tickets()]), &[("main.spec", &text)]);
     coded_in(&diags, "E061")
         .into_iter()
-        .map(|d| (d.message.clone(), d.suggestion.clone()))
+        .map(|d| {
+            (
+                d.message.to_string(),
+                d.suggestion.clone().map(String::from),
+            )
+        })
         .collect()
 }
 

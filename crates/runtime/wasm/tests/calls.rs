@@ -618,7 +618,7 @@ fn a_pass_answer_is_bare_or_with_a_summary_and_its_diagnostics_are_canonical() {
     };
     let order: Vec<String> = pass_diagnostics(EXT, output, span_of)
         .into_iter()
-        .map(|d| d.message)
+        .map(|d| d.message.into())
         .collect();
     assert_eq!(order, ["none", "a", "c", "b"]);
 }

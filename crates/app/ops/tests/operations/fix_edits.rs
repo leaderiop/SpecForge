@@ -53,7 +53,7 @@ fn added_errors(p: &Compiled, file: &str, text: &str) -> Vec<(String, String)> {
         .project
         .checked_diagnostics()
         .into_iter()
-        .map(|d| (d.code, d.message))
+        .map(|d| (d.code, d.message.into_string()))
         .collect();
     let texts = BTreeMap::from([(file.to_string(), text.to_string())]);
     let mut added = Vec::new();
@@ -61,7 +61,7 @@ fn added_errors(p: &Compiled, file: &str, text: &str) -> Vec<(String, String)> {
         if !matches!(d.severity, specforge_common::Severity::Error) {
             continue;
         }
-        let key = (d.code, d.message);
+        let key = (d.code, d.message.into_string());
         match had.iter().position(|k| *k == key) {
             Some(i) => {
                 had.remove(i);

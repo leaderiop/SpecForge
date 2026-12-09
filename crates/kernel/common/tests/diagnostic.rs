@@ -155,3 +155,36 @@ fn a_machine_code_builds_a_machine_diagnostic() {
         .decided_by_machine(true);
     assert!(extension.machine, "an extension code's descriptor marks it");
 }
+
+/// A diagnostic's text is terminal-safe from the moment it is set, by every way it is set: a constructor, the help's
+/// builder, an extension's report, and a diagnostic read back from JSON. ESC, every other C0 control but a line feed
+/// and a tab, C1 and the bidirectional controls are written as their escapes; a line break the text lays out stays.
+/// So JSON, an editor and a terminal all carry the same harmless text.
+#[specforge_test(requirement = "INVARIANT-017")]
+fn a_diagnostic_s_text_is_terminal_safe_when_it_is_set() {
+    let written = "a\u{1b}[31m\u{202e}b\u{9b}c\u{7}\nnext\tline";
+    let shown = concat!(r"a\u{1b}[31m\u{202e}b\u{9b}c\u{7}", "\nnext\tline");
+    let unsafe_char = |c: char| (c.is_control() && c != '\n' && c != '\t') || c == '\u{202e}';
+    let built = [
+        Diagnostic::new(codes::W112, written).with_suggestion(written),
+        Diagnostic::untyped("W112", Severity::Warning, written).with_suggestion(written),
+        Diagnostic::from_extension("@acme/x", "W900", Severity::Warning, written)
+            .with_suggestion(written),
+    ];
+    let json = serde_json::json!({
+        "code": "W112", "severity": "Warning", "message": written, "span": null, "suggestion": written,
+    });
+    let read: Diagnostic = serde_json::from_value(json).unwrap();
+    for diagnostic in built.into_iter().chain([read]) {
+        for text in [Some(&*diagnostic.message), diagnostic.suggestion.as_deref()]
+            .into_iter()
+            .flatten()
+        {
+            assert!(!text.contains(unsafe_char), "{text:?}");
+            assert_eq!(text, shown);
+        }
+        let back = serde_json::to_value(&diagnostic).unwrap();
+        assert_eq!(back["message"], shown);
+        assert_eq!(back["suggestion"], shown);
+    }
+}

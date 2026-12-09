@@ -1,5 +1,6 @@
 use crate::SourceSpan;
 use specforge_diagnostics::{Code, GradedCode, Level};
+use std::borrow::Cow;
 
 #[derive(
     Debug,
@@ -59,9 +60,11 @@ pub struct Diagnostic {
     /// a code, or drop it while a setting gates it off), and a surface's strict after that, and
     /// nothing else changes it.
     pub severity: Severity,
-    pub message: String,
+    /// What is wrong, terminal-safe ([`DiagnosticText`]).
+    pub message: DiagnosticText,
     pub span: Option<SourceSpan>,
-    pub suggestion: Option<String>,
+    /// How to fix it (the help), terminal-safe ([`DiagnosticText`]).
+    pub suggestion: Option<DiagnosticText>,
     /// What the diagnostic is about, typed, for the consumers that act on
     /// it (the LSP's quick fixes) — so none of them parses `message`, which
     /// is presentation. Absent for most diagnostics, and then serialized
@@ -81,6 +84,155 @@ pub struct Diagnostic {
     /// the extension's `CodeDescriptor.machine`; serialized only when set.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub machine: bool,
+}
+
+/// A diagnostic's text (its message, its help): terminal-safe from the moment it is set, whoever sets it (a builder,
+/// an extension's report, a diagnostic read back from JSON). Every control character but a line feed and a tab (ESC,
+/// the rest of C0, DEL, C1) and every bidirectional control is written as its escape
+/// ([`crate::remedy::printable_lines`]), so every sink (a human renderer, `--format json`, MCP, an editor) carries the
+/// same harmless text: none can colour a terminal, move its cursor, set its title or reorder what is shown. A line
+/// break the text lays out stays one; every human renderer prints a line after the first indented under its
+/// diagnostic, so none starts a line of its own (`error[...]` at column 0). Made only through `From`, which escapes;
+/// read as a `str`. The escape is idempotent: text already escaped is kept as it is.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct DiagnosticText(String);
+
+impl DiagnosticText {
+    /// The text.
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+
+    /// The text, owned.
+    pub fn into_string(self) -> String {
+        self.0
+    }
+}
+
+impl From<String> for DiagnosticText {
+    fn from(text: String) -> Self {
+        match crate::remedy::printable_lines(&text) {
+            Cow::Borrowed(_) => DiagnosticText(text),
+            Cow::Owned(held) => DiagnosticText(held),
+        }
+    }
+}
+
+impl From<&str> for DiagnosticText {
+    fn from(text: &str) -> Self {
+        DiagnosticText(crate::remedy::printable_lines(text).into_owned())
+    }
+}
+
+impl From<&String> for DiagnosticText {
+    fn from(text: &String) -> Self {
+        DiagnosticText::from(text.as_str())
+    }
+}
+
+impl From<Cow<'_, str>> for DiagnosticText {
+    fn from(text: Cow<'_, str>) -> Self {
+        DiagnosticText::from(text.into_owned())
+    }
+}
+
+impl From<DiagnosticText> for String {
+    fn from(text: DiagnosticText) -> Self {
+        text.0
+    }
+}
+
+impl std::ops::Deref for DiagnosticText {
+    type Target = str;
+
+    fn deref(&self) -> &str {
+        &self.0
+    }
+}
+
+impl AsRef<str> for DiagnosticText {
+    fn as_ref(&self) -> &str {
+        &self.0
+    }
+}
+
+impl std::borrow::Borrow<str> for DiagnosticText {
+    fn borrow(&self) -> &str {
+        &self.0
+    }
+}
+
+impl std::fmt::Display for DiagnosticText {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Display::fmt(self.0.as_str(), f)
+    }
+}
+
+impl PartialEq<str> for DiagnosticText {
+    fn eq(&self, other: &str) -> bool {
+        self.0 == other
+    }
+}
+
+impl PartialEq<&str> for DiagnosticText {
+    fn eq(&self, other: &&str) -> bool {
+        self.0 == *other
+    }
+}
+
+impl PartialEq<String> for DiagnosticText {
+    fn eq(&self, other: &String) -> bool {
+        &self.0 == other
+    }
+}
+
+impl PartialEq<DiagnosticText> for str {
+    fn eq(&self, other: &DiagnosticText) -> bool {
+        self == other.0
+    }
+}
+
+impl PartialEq<DiagnosticText> for &str {
+    fn eq(&self, other: &DiagnosticText) -> bool {
+        *self == other.0
+    }
+}
+
+impl PartialEq<DiagnosticText> for String {
+    fn eq(&self, other: &DiagnosticText) -> bool {
+        *self == other.0
+    }
+}
+
+impl PartialEq<Cow<'_, str>> for DiagnosticText {
+    fn eq(&self, other: &Cow<'_, str>) -> bool {
+        self.0 == *other
+    }
+}
+
+impl PartialEq<DiagnosticText> for Cow<'_, str> {
+    fn eq(&self, other: &DiagnosticText) -> bool {
+        *self == other.0
+    }
+}
+
+impl serde::Serialize for DiagnosticText {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(&self.0)
+    }
+}
+
+/// Read back escaped: a diagnostic another program wrote is as safe as one built here.
+impl<'de> serde::Deserialize<'de> for DiagnosticText {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        String::deserialize(deserializer).map(DiagnosticText::from)
+    }
+}
+
+impl crate::shape::Shape for DiagnosticText {
+    fn body(_defs: &mut crate::shape::Definitions) -> serde_json::Value {
+        serde_json::json!({"type": "string"})
+    }
 }
 
 /// A diagnostic's structured payload: the values its message names, as
@@ -214,7 +366,7 @@ impl Diagnostic {
         Self {
             code: code.into(),
             severity,
-            message: message.into(),
+            message: DiagnosticText::from(message.into()),
             span: None,
             suggestion: None,
             data: None,
@@ -268,7 +420,7 @@ impl Diagnostic {
     }
 
     pub fn with_suggestion(mut self, suggestion: impl Into<String>) -> Self {
-        self.suggestion = Some(suggestion.into());
+        self.suggestion = Some(DiagnosticText::from(suggestion.into()));
         self
     }
 

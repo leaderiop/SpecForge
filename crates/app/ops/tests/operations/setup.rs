@@ -197,7 +197,7 @@ fn doctor_reports_every_setup_diagnostic_the_environment_reports() {
                     Severity::Warning => "warn",
                     _ => "info",
                 };
-                (d.code.clone(), d.message.clone(), status.to_string())
+                (d.code.clone(), d.message.to_string(), status.to_string())
             })
             .collect();
         expected.sort();

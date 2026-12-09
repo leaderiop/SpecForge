@@ -31,7 +31,7 @@ pub(super) fn refused(entities: &[EntityRecord], kinds: &KindRegistry) -> Vec<Di
             .with_span(span.clone());
             diagnostic.suggestion = Some(format!(
                 "'{kind}' accepts no verify obligations: remove the statements; under `@gsd/core` a test names the requirement it proves, and a runner pack (`@rust/test`, `@javascript/vitest`) records the run"
-            ));
+            ).into());
             diagnostic
         })
         .collect()

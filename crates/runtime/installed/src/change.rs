@@ -266,7 +266,8 @@ fn says_what_is_left(mut diagnostic: Diagnostic, left: &[PathBuf]) -> Diagnostic
             "{}; the rollback could not put back: {}",
             diagnostic.message,
             paths.join(", ")
-        );
+        )
+        .into();
     }
     diagnostic
 }

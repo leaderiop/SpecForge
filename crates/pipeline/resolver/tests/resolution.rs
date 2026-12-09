@@ -506,7 +506,7 @@ fn w027_messages(files: &[(&str, &str)]) -> Vec<String> {
     resolve(files, &[])
         .iter()
         .filter(|d| d.code == "W027")
-        .map(|d| d.message.clone())
+        .map(|d| d.message.to_string())
         .collect()
 }
 

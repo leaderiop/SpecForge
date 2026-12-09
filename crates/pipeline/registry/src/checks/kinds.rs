@@ -35,7 +35,7 @@ pub(super) fn unknown(
             ),
         )
         .with_span(span.clone());
-        diagnostic.suggestion = suggestion;
+        diagnostic.suggestion = suggestion.map(Into::into);
         diagnostics.push(diagnostic);
     }
 

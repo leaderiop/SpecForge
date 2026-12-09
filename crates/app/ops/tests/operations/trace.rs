@@ -706,7 +706,7 @@ behavior beta "B" { contract "first" features [alpha] }
             .diagnostics()
             .into_iter()
             .filter(|d| d.code == "E003")
-            .map(|d| d.message)
+            .map(|d| d.message.into())
             .collect();
         for id in ["nowhere", "nothing", "nowhere_inherited", "gone"] {
             assert!(

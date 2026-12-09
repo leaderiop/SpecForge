@@ -497,7 +497,7 @@ fn capability_problems_of(declare: impl FnOnce(&mut ContributionsBuilder)) -> Ve
     let found: Vec<String> = diagnostics(&build)
         .into_iter()
         .filter(|d| d.code == "W021")
-        .map(|d| d.message.clone())
+        .map(|d| d.message.to_string())
         .collect();
     found
 }
@@ -719,7 +719,7 @@ fn capabilities_max_bytes_over_a_sixteenth_of_memory_is_w021() {
     let found: Vec<String> = diagnostics(&build)
         .into_iter()
         .filter(|d| d.code == "W021")
-        .map(|d| d.message.clone())
+        .map(|d| d.message.to_string())
         .collect();
     let expect = [
         "capability 'sixteen' grants nothing: its `max_bytes` 16777216 is over a sixteenth of the 128 MB",
@@ -761,7 +761,7 @@ fn a_cycle_among_loaded_collectors_is_e119() {
     let cycles: Vec<String> = diagnostics(&build)
         .into_iter()
         .filter(|d| d.code == "E119")
-        .map(|d| d.message.clone())
+        .map(|d| d.message.to_string())
         .collect();
     assert_eq!(cycles.len(), 1, "{cycles:?}");
     assert!(

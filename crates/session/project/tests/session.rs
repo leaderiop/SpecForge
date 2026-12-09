@@ -33,7 +33,7 @@ fn lock_the_missing(root: &Path) {
 fn e028(session: &ProjectSession) -> Vec<String> {
     let all = session.project().diagnostics().into_iter();
     all.filter(|d| d.code == "E028")
-        .map(|d| d.message)
+        .map(|d| d.message.into())
         .collect()
 }
 
@@ -97,7 +97,7 @@ fn w113(diagnostics: &[Diagnostic]) -> Vec<String> {
     diagnostics
         .iter()
         .filter(|d| d.code == "W113")
-        .map(|d| d.message.clone())
+        .map(|d| d.message.to_string())
         .collect()
 }
 
@@ -304,7 +304,7 @@ fn e025(diagnostics: &[Diagnostic]) -> Vec<String> {
     diagnostics
         .iter()
         .filter(|d| d.code == "E025")
-        .map(|d| d.message.clone())
+        .map(|d| d.message.to_string())
         .collect()
 }
 
@@ -2270,7 +2270,7 @@ fn e025_messages(diagnostics: &[Diagnostic]) -> Vec<String> {
     diagnostics
         .iter()
         .filter(|d| d.code == "E025")
-        .map(|d| d.message.clone())
+        .map(|d| d.message.to_string())
         .collect()
 }
 
@@ -2544,7 +2544,7 @@ fn an_import_of_a_file_that_is_no_source_is_e025() {
             .diagnostics()
             .iter()
             .filter(|d| d.code == "E025")
-            .map(|d| (d.span.as_ref().unwrap().start_line, d.message.clone()))
+            .map(|d| (d.span.as_ref().unwrap().start_line, d.message.to_string()))
             .collect();
         assert_eq!(
             found,

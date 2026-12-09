@@ -131,7 +131,7 @@ fn w002(compiled: &CompiledProject) -> Vec<String> {
         .diagnostics()
         .into_iter()
         .filter(|d| d.code == "test.design/W002")
-        .map(|d| d.message)
+        .map(|d| d.message.into())
         .collect();
     messages.sort();
     messages

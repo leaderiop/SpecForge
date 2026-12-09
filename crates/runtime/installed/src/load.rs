@@ -236,11 +236,11 @@ impl LoadProblem {
     fn diagnostic(&self, subject: &Subject, installed: &Installed) -> Diagnostic {
         use specforge_common::remedy::printable;
         let mut diagnostic = self.unescaped(subject, installed);
-        diagnostic.message = printable(&diagnostic.message).into_owned();
+        diagnostic.message = printable(&diagnostic.message).into_owned().into();
         diagnostic.suggestion = diagnostic
             .suggestion
             .as_deref()
-            .map(|help| printable(help).into_owned());
+            .map(|help| printable(help).into_owned().into());
         diagnostic
     }
 
@@ -256,7 +256,8 @@ impl LoadProblem {
                 diagnostic.message = format!(
                     "extension entry '{key}' in specforge.json: {}",
                     diagnostic.message
-                );
+                )
+                .into();
             }
             return diagnostic;
         }

@@ -87,7 +87,7 @@ fn no_verify_stub_for_an_entity_its_structure_exempts() {
         .diagnostics()
         .into_iter()
         .filter(|d| d.code == W904)
-        .map(|d| d.message)
+        .map(|d| d.message.into())
         .collect();
     assert_eq!(w904.len(), 1, "{w904:?}");
     assert!(w904[0].contains("'Plain'"), "{w904:?}");
@@ -108,7 +108,7 @@ fn a_verify_stub_is_attributed_to_the_rule_that_reports_its_entity() {
         .diagnostics()
         .into_iter()
         .filter(|d| d.code == W904)
-        .map(|d| d.message)
+        .map(|d| d.message.into())
         .collect();
     assert_eq!(reported.len(), 1, "{reported:?}");
     assert_eq!(
@@ -172,7 +172,7 @@ fn an_untargeted_obligation_rule_stubs_every_kind_that_accepts_verify() {
         .diagnostics()
         .into_iter()
         .filter(|d| d.code == "pin.untargeted/E300")
-        .map(|d| d.message)
+        .map(|d| d.message.into())
         .collect();
     assert_eq!(
         reported,

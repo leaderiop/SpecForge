@@ -34,7 +34,7 @@ fn errors(project: &specforge_project::CompiledProject) -> Vec<String> {
         .diagnostics()
         .iter()
         .filter(|d| d.code.as_str() == "E003")
-        .map(|d| d.message.clone())
+        .map(|d| d.message.to_string())
         .collect()
 }
 

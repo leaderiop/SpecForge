@@ -102,6 +102,43 @@ fn check_and_doctor_print_no_line_a_key_forges() {
     );
 }
 
+#[specforge_test_macros::test(requirement = "FEATURE-017")]
+fn a_block_setting_s_member_key_forges_no_line_in_any_sink() {
+    // A declared block family's written member key reaches E086's help through the form's refusal: every human sink
+    // prints it with no raw control character and no line of its own, and JSON carries the same text.
+    let project = project(&format!(
+        r#"{{"name": "b", "spec_root": "spec", "extensions": ["@gsd/core"],
+  "settings": {{"@gsd/core": {{"model_profile_overrides.claude.opus": {{"model": "m", "zz{FORGED}": 1}}}}}}}}"#
+    ));
+    for command in ["check", "doctor", "settings"] {
+        let out = run(&project, &[command]);
+        clean(command, &out);
+        assert!(out.contains(&format!("'zz{SHOWN}'")), "{command}: {out}");
+    }
+    let document = Cli::on(&project).document(&["check"]);
+    let e086: Vec<&serde_json::Value> = document
+        .json
+        .as_array()
+        .expect("check's JSON is an array")
+        .iter()
+        .filter(|d| d["code"] == "E086")
+        .collect();
+    assert!(!e086.is_empty(), "{}", document.json);
+    let human = run(&project, &["check"]);
+    for d in e086 {
+        for field in ["message", "suggestion"] {
+            let Some(text) = d[field].as_str() else {
+                continue;
+            };
+            assert!(
+                !text.contains(|c: char| c.is_control() || c == '\u{202e}'),
+                "{field}: {text:?}"
+            );
+            assert!(human.contains(text), "{field} {text:?} not in {human}");
+        }
+    }
+}
+
 #[cfg(unix)]
 #[specforge_test_macros::test(requirement = "FEATURE-017")]
 fn format_names_a_file_escaped() {

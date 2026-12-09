@@ -47,7 +47,7 @@ fn w021(build: &RegistryBuild) -> Vec<String> {
     build
         .diagnostics()
         .filter(|d| d.code == "W021")
-        .map(|d| d.message.clone())
+        .map(|d| d.message.to_string())
         .collect()
 }
 
@@ -93,7 +93,7 @@ fn a_host_name_claimed_twice_is_e039() {
     let e039: Vec<String> = build
         .diagnostics()
         .filter(|d| d.code == "E039")
-        .map(|d| d.message.clone())
+        .map(|d| d.message.to_string())
         .collect();
     assert_eq!(e039.len(), 1, "{e039:#?}");
     assert!(e039[0].contains("t-plan-phase"), "{e039:#?}");
@@ -304,7 +304,7 @@ fn a_judge_naming_no_agent_of_its_extension_is_w112() {
     let w112: Vec<String> = build
         .diagnostics()
         .filter(|d| d.code == "W112")
-        .map(|d| d.message.clone())
+        .map(|d| d.message.to_string())
         .collect();
     assert_eq!(w112.len(), 1, "{w112:#?}");
     assert!(w112[0].contains("t-nobody"), "{w112:#?}");

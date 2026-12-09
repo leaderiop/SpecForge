@@ -32,31 +32,44 @@ fn plain(diagnostic: &Diagnostic, at: Option<&SourceSpan>) -> String {
         Severity::Warning => "warning",
         Severity::Info => "info",
     };
-    let (message, help) = printable_text(diagnostic);
-    let mut text = format!("{severity}[{}]: {message}", diagnostic.code);
+    let mut text = format!(
+        "{severity}[{}]: {}",
+        diagnostic.code,
+        continued(&diagnostic.message, MESSAGE_INDENT)
+    );
     if let Some(span) = at {
         text.push_str(&format!("\n  --> {}", location(span)));
     }
-    if let Some(help) = help {
-        text.push_str(&format!("\n  = help: {help}"));
+    if let Some(help) = &diagnostic.suggestion {
+        text.push_str(&format!(
+            "\n  = help: {}",
+            continued(help, "  = help: ".len())
+        ));
     }
     text
 }
 
-/// A diagnostic's message and help as every human renderer here prints them ([`render_diagnostics`],
-/// [`render_plain`], [`format_diagnostic`]): escaped like a snippet's text ([`crate::remedy::printable_lines`]), so
-/// nothing they hold can colour a terminal, move its cursor or reorder what is shown (ESC, U+202E); a line break
-/// the message lays out itself stays one. Project-written text a message quotes (a decoded settings key, an
-/// `extensions` entry) is escaped on one line where the message is built ([`crate::remedy::printable`]), so its
-/// line break is no line of the output. JSON keeps the message as built ([`diagnostics_json`]).
-fn printable_text(diagnostic: &Diagnostic) -> (Cow<'_, str>, Option<Cow<'_, str>>) {
-    (
-        crate::remedy::printable_lines(&diagnostic.message),
-        diagnostic
-            .suggestion
-            .as_deref()
-            .map(crate::remedy::printable_lines),
-    )
+/// How far a human renderer indents a message's later lines under its heading.
+const MESSAGE_INDENT: usize = 4;
+
+/// `text` (a diagnostic's message or help, already terminal-safe: [`crate::DiagnosticText`]) as a human renderer
+/// prints it ([`render_diagnostics`], [`render_plain`], [`format_diagnostic`]): every line after the first indented
+/// by `indent` spaces, so a line break the text lays out stays one but no line of a message or a help starts at
+/// column 0, and none, whatever it holds, reads as a heading (`error[...]`) or a help line of its own. An empty
+/// line stays empty: it starts nothing.
+pub fn continued(text: &str, indent: usize) -> Cow<'_, str> {
+    if !text.contains('\n') {
+        return Cow::Borrowed(text);
+    }
+    let mut lines = text.split('\n');
+    let mut out = lines.next().unwrap_or_default().to_string();
+    for line in lines {
+        out.push('\n');
+        if !line.is_empty() {
+            out.push_str(&format!("{:indent$}{line}", ""));
+        }
+    }
+    Cow::Owned(out)
 }
 
 /// `file:line:col`, the file's name on one line ([`file_name`]).
@@ -91,11 +104,14 @@ pub fn format_diagnostic(diag: &Diagnostic) -> String {
         format!("<{}>", diag.code)
     };
 
-    let (message, help) = printable_text(diag);
-    let mut output = format!("{location}: {severity_label}[{}]: {message}", diag.code);
+    let mut output = format!(
+        "{location}: {severity_label}[{}]: {}",
+        diag.code,
+        continued(&diag.message, MESSAGE_INDENT)
+    );
 
-    if let Some(help) = help {
-        output.push_str(&format!("\n  help: {help}"));
+    if let Some(help) = &diag.suggestion {
+        output.push_str(&format!("\n  help: {}", continued(help, "  help: ".len())));
     }
 
     output

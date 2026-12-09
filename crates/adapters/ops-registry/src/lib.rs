@@ -500,7 +500,8 @@ impl Registry for ConfiguredRegistry {
                     diagnostic.message = format!(
                         "search failed on registry '{}': {}",
                         registry.alias, diagnostic.message
-                    );
+                    )
+                    .into();
                     failures.push(diagnostic);
                 }
             }

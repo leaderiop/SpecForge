@@ -333,7 +333,9 @@ pub fn compare(from: &Snapshot, to: &Snapshot, forms: &FieldForms, label: DeltaB
                     NoteAbout::FactsNotCollected,
                     format!("facts not collected at {}", snapshot.name()),
                 ),
-                FactsAt::Unrecorded(diagnostic) => (NoteAbout::FactsUnrecorded, diagnostic.message),
+                FactsAt::Unrecorded(diagnostic) => {
+                    (NoteAbout::FactsUnrecorded, diagnostic.message.into())
+                }
             };
             notes.push(SnapshotNote {
                 side,

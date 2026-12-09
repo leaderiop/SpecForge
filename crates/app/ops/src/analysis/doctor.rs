@@ -156,7 +156,7 @@ impl Finding {
         };
         Finding {
             status: FindingStatus::of(diagnostic.severity),
-            check: diagnostic.message.clone(),
+            check: diagnostic.message.to_string(),
             code: code.clone(),
             remediation: remediation(diagnostic, codes, || fallback),
             about,
@@ -645,7 +645,8 @@ fn written_edge_types(fields: &[specforge_protocol_types::FieldDescriptor]) -> V
 /// catalogue doesn't have).
 fn remediation(diag: &Diagnostic, codes: &Codebook, fallback: impl FnOnce() -> String) -> String {
     diag.suggestion
-        .clone()
+        .as_deref()
+        .map(str::to_string)
         .or_else(|| {
             codes
                 .describes(&diag.code, diag.origin())

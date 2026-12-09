@@ -83,7 +83,7 @@ pub(super) fn off_form(
                     } else {
                         "run specforge format (or format the document) to write every value in its field's form"
                     }
-                    .to_string(),
+                    .into(),
                 );
                 diagnostics.push(diagnostic);
             }

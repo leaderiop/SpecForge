@@ -57,7 +57,7 @@ fn compiled(root: &Path) -> (Vec<String>, Vec<String>) {
     let e070 = all
         .iter()
         .filter(|d| d.code == "E070")
-        .map(|d| d.message.clone())
+        .map(|d| d.message.to_string())
         .collect();
     (codes, e070)
 }

@@ -476,7 +476,7 @@ impl RunError {
             RunError::Call(error) => {
                 let diagnostic = error.diagnostic();
                 CommandError {
-                    suggestion: diagnostic.suggestion,
+                    suggestion: diagnostic.suggestion.map(String::from),
                     ..CommandError::new(diagnostic.code, diagnostic.message)
                 }
             }
