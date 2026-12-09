@@ -1,6 +1,6 @@
 {
   "artifact": "specforge_ext_checks.wasm",
-  "artifact_sha256": "622269d2b67faca0e19815d18668522c3acbfd8cc26c91f0545155e461b29fd1",
+  "artifact_sha256": "25bd40086be895c0ee26c4f72d275017922b52948d921d876da19c86e8fe4d11",
   "built_with": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
   "inputs": {
     "Cargo.toml#workspace-inherited": "9e0489b27be2c7fd7820cd1d3b2e145c1a7793b4d2dca8320df80d1c29c0e984",
@@ -98,7 +98,7 @@
     "crates/runtime/extension-sdk/src/surface/call.rs": "47937f382d26ac3de60d0ab6a9b39babb78edb564d70ec78de10a4676e9a1282",
     "crates/runtime/extension-sdk/src/vocabulary.rs": "93f85b5300e870259d78823b33cc19639aac0c30d966e934d9125e693fc94281",
     "crates/runtime/extension-sdk/wit/host.wit": "fc297976ff03eab250e76d7c4a01f5bc89124406fc7c8bc08802eb2417895472",
-    "extensions/checks/Cargo.lock": "a4952a0bb91c4ae21219fd3b9cb26c5cd4c827962bd3ecd53db3b79545184b70",
+    "extensions/checks/Cargo.lock": "59427084092ef26ccc58a001ebd3dd199962cb7876cf42fdeed23d4ea34843be",
     "extensions/checks/Cargo.toml": "ad8a8321c379f9eaca30f9b450828be6f4609c83d639b42faa5ffaac8f14c7b6",
     "extensions/checks/src/codes.rs": "c9fa441405a90c41a58d58830a1d6bddfefaa77ce2b4d6878b776422c4edd3b6",
     "extensions/checks/src/facts.rs": "6871aeb2c801f48bccf5eac66783bb6d9ae976ddd088a0cc317e74b5865433c4",

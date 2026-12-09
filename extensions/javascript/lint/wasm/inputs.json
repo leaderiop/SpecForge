@@ -1,6 +1,6 @@
 {
   "artifact": "specforge_ext_javascript_lint.wasm",
-  "artifact_sha256": "b05bac7290deca246716c1f72de0eb865534ac160cb85f04cd16641285ce1b84",
+  "artifact_sha256": "ea0d43f0f41dd4b03e2f810812c04affc5f0269cbfc0ca2fabfb4e50f3d5fd64",
   "built_with": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
   "inputs": {
     "Cargo.toml#workspace-inherited": "9e0489b27be2c7fd7820cd1d3b2e145c1a7793b4d2dca8320df80d1c29c0e984",
@@ -87,7 +87,7 @@
     "extensions/code/junit/src/xml.rs": "fa399f0b4782f298aaf8a2407f25c6112a9c40dbcf98951def06f8e06976dc20",
     "extensions/code/sarif/Cargo.toml": "b344b54dbd7e76f934c2489cd059b46855d865711d403962da2baf35b1a45fe9",
     "extensions/code/sarif/src/lib.rs": "3c8ec851ae444069ff720310d58178879121a01d1fb4eb54a1753e22bd407b0f",
-    "extensions/javascript/lint/Cargo.lock": "9549250ac73f03b44db68332fcbd793542297ab5f964370cdda01ba7fcfabceb",
+    "extensions/javascript/lint/Cargo.lock": "e3d1bc22b5c20ca79d76c67c3a70bf49cfb0a9277f5835b6afa410ea2f3bc5bc",
     "extensions/javascript/lint/Cargo.toml": "fe01540dae00fca5c1585dcad97b398d85262c2e0b61acb711ce1235d3b78efe",
     "extensions/javascript/lint/src/lib.rs": "edad17ee9bfd04f7bf41fe1bf0c22d30a47362b949f40ae2b349ce71fe76d0c9"
   }

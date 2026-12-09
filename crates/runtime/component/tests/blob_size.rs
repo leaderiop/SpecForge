@@ -9,11 +9,11 @@
 use specforge_component::builtins::BUILTINS;
 use specforge_component::committed::COMMITTED;
 
-// The twenty-one builtins total 23,285,903 B, the sum of the `.wasm` files `revendor` commits (built with
-// `--profile blob` on the pinned rustc): the nineteen under `extensions/` 15,648,469 B, the largest of them
-// `@specforge/checks` at 2,459,236 B, `gsd/core/wasm/gsd_core.wasm` 6,087,733 B, the one blob over the gate's cap,
-// held to its own allowance (ADR 0366 D3), and `gsd/import/wasm/gsd_import.wasm` 1,549,701 B (ADR 0391 D12). The
-// budget is that total rounded up to the next 100,000 B, here 23,300,000 (14,097 B of headroom): a change that grows
+// The twenty-one builtins total 23,287,005 B, the sum of the `.wasm` files `revendor` commits (built with
+// `--profile blob` on the pinned rustc): the nineteen under `extensions/` 15,649,188 B, the largest of them
+// `@specforge/checks` at 2,459,366 B, `gsd/core/wasm/gsd_core.wasm` 6,088,089 B, the one blob over the gate's cap,
+// held to its own allowance (ADR 0366 D3), and `gsd/import/wasm/gsd_import.wasm` 1,549,728 B (ADR 0391 D12). The
+// budget is that total rounded up to the next 100,000 B, here 23,300,000 (12,995 B of headroom): a change that grows
 // the blobs past it re-measures and takes the rule's next step in the same commit (ADR 0373 D3). A build without the
 // profile is far larger, so this catches a profile regression.
 const TOTAL_BUDGET: usize = 23_300_000;

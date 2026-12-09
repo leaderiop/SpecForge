@@ -1,6 +1,6 @@
 {
   "artifact": "specforge_ext_javascript_coverage.wasm",
-  "artifact_sha256": "4226f200cddf21cf55edcdcac85c114453a20c71aae5b4e3d7f872a7ee9073c4",
+  "artifact_sha256": "5f524f3fa439152ba62fae14c0054250513b336f5a8da2415644c3ad281d29fc",
   "built_with": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
   "inputs": {
     "Cargo.toml#workspace-inherited": "9e0489b27be2c7fd7820cd1d3b2e145c1a7793b4d2dca8320df80d1c29c0e984",
@@ -87,7 +87,7 @@
     "extensions/code/junit/src/xml.rs": "fa399f0b4782f298aaf8a2407f25c6112a9c40dbcf98951def06f8e06976dc20",
     "extensions/code/lcov/Cargo.toml": "4beea7242b208263bcd13a5144693e9d16def91f0f05cd836be84a251f1a17c0",
     "extensions/code/lcov/src/lib.rs": "48f980fd4ec553a09ae2cec049a524046de13a66d81a534e07271baae1130c87",
-    "extensions/javascript/coverage/Cargo.lock": "8045eb23f2fa7a7bc03d59a4e82531dc2618640760a02589666a7bc1dd943266",
+    "extensions/javascript/coverage/Cargo.lock": "4d0ded2b1e558a00b921bd283b3a355e7032a1e52de0c97cd710702ed30155ce",
     "extensions/javascript/coverage/Cargo.toml": "7b931aa2a7223c537cea3875e19d4f6a8e830848ead280458d21897e48b57b13",
     "extensions/javascript/coverage/src/lib.rs": "b77790874d9e15f4d2875b64c9e8da035caa25618ccbc2dcb23119cf23e9d567"
   }

@@ -1,6 +1,6 @@
 {
   "artifact": "sandbox_probe.wasm",
-  "artifact_sha256": "ab49cf4de66625f5b1fe4202e5ad1c5990dcabf497a27382722f99115a73f831",
+  "artifact_sha256": "ddd55943a46006aa732a5bdae8d02a6fdd1b8c6b4648ef57079d312b3a88eb87",
   "built_with": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
   "inputs": {
     "Cargo.toml#workspace-inherited": "9e0489b27be2c7fd7820cd1d3b2e145c1a7793b4d2dca8320df80d1c29c0e984",
@@ -67,7 +67,7 @@
     "crates/runtime/extension-sdk/src/surface/call.rs": "47937f382d26ac3de60d0ab6a9b39babb78edb564d70ec78de10a4676e9a1282",
     "crates/runtime/extension-sdk/src/vocabulary.rs": "93f85b5300e870259d78823b33cc19639aac0c30d966e934d9125e693fc94281",
     "crates/runtime/extension-sdk/wit/host.wit": "fc297976ff03eab250e76d7c4a01f5bc89124406fc7c8bc08802eb2417895472",
-    "fixtures/sandbox-probe/Cargo.lock": "4baeae75887a41fbb4292af0f1bd1908dfe56947df32fdba527bd240e5746c05",
+    "fixtures/sandbox-probe/Cargo.lock": "177f020a572dd43a560b1872195bd1da3ee9b0c267c2aeecbb3f9342d1a61513",
     "fixtures/sandbox-probe/Cargo.toml": "dae7cedb5b8df1f7d82fd38fe7d813c5889861ea86a41086526d9c92c49e5a21",
     "fixtures/sandbox-probe/src/lib.rs": "6a18384b6ce9698bcc9d6c9ad724d3a7cb599157342940bdcc91b7e6e03d2b84"
   }

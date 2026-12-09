@@ -1,6 +1,6 @@
 {
   "artifact": "specforge_ext_rust_api.wasm",
-  "artifact_sha256": "c68cbdf1281c53a017789ef4d4823b15f07713f788a3fa175031d7a79e121880",
+  "artifact_sha256": "0eea8d08ee175421e2dab526ad0266b91e3cb0aec68b4ed63e236134312bc3fc",
   "built_with": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
   "inputs": {
     "Cargo.toml#workspace-inherited": "9e0489b27be2c7fd7820cd1d3b2e145c1a7793b4d2dca8320df80d1c29c0e984",
@@ -90,7 +90,7 @@
     "extensions/code/junit/Cargo.toml": "0cf8fd46f5d31313c6edd4c030fd0d8e49140c4382558cf362bb101b761cb8b2",
     "extensions/code/junit/src/lib.rs": "f8f71c0b6823ef7d12722d4f962ba94b012f3c9ecd05ca4506bd9f8b19105cb2",
     "extensions/code/junit/src/xml.rs": "fa399f0b4782f298aaf8a2407f25c6112a9c40dbcf98951def06f8e06976dc20",
-    "extensions/rust/api/Cargo.lock": "0607b0d71d5691cb8b066dcbd9d52ba2cc254ab9f846be8a9e6eb5a32a557be2",
+    "extensions/rust/api/Cargo.lock": "26cb51b383d87d9d37de06f6debbecc59e28a12b8fac2535f166c80c609bdef6",
     "extensions/rust/api/Cargo.toml": "be22f357e2ad2b1305bd2665512e95866efa1526bec3841363e43b7a1df32579",
     "extensions/rust/api/src/lib.rs": "2607ebb7e700ebb657f2de2af92a52c67a69175b4fc2e7b4a94f66e9dbd43751"
   }
