@@ -68,7 +68,7 @@ impl McpServer {
             output.write_all(b"\n")?;
         }
         for notification in self.take_notifications() {
-            serde_json::to_writer(&mut *output, &notification)?;
+            output.write_all(crate::wire_json(&notification).as_bytes())?;
             output.write_all(b"\n")?;
         }
         output.flush()

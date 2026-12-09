@@ -171,7 +171,7 @@ const DOORS: &[(&str, &str, usize, &str)] = &[
         "crates/surfaces/cli/src/mcp.rs",
         "output",
         1,
-        "the MCP transport: JSON-RPC serde escapes",
+        "the MCP stdio transport: each JSON-RPC line from the safe serializer (`remedy::json_document`)",
     ),
     (
         "crates/surfaces/cli/src/migrate.rs",

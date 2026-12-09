@@ -414,3 +414,28 @@ fn stdio_transport_contract() {
     assert_eq!(parts[2].len(), 1);
     assert_eq!(parts[2][0]["id"], 3);
 }
+
+/// A `.spec` file whose name holds U+202E and a C1 CSI: `specforge.search` names it in its reply, and the reply's line
+/// carries both as JSON escapes (the safe serializer's), so no raw control or bidirectional character reaches the
+/// client's pipe, and the line parses to the name itself.
+#[specforge_test(requirement = "FEATURE-072")]
+fn a_reply_carries_no_raw_control_or_bidirectional_character_whatever_a_file_name_holds() {
+    let file = "spec/a\u{202e}\u{9b}31m.spec";
+    let (mut server, _, _project) = TestProject::new()
+        .file(file, "behavior base \"Base\" {\n}\n")
+        .serve(&[TestExtension::software()])
+        .into_parts();
+    let input = line(
+        7,
+        "tools/call",
+        json!({"name": "specforge.search", "arguments": {"query": "base"}}),
+    );
+    let mut output = Vec::new();
+    server.serve_stdio(Cursor::new(input.into_bytes()), &mut output);
+    let text = String::from_utf8(output).expect("output is UTF-8");
+    assert!(!text.contains(['\u{202e}', '\u{9b}']), "{text:?}");
+    assert!(text.contains(r"a\u202e\u009b31m.spec"), "{text}");
+    let reply: Value = serde_json::from_str(text.trim_end()).unwrap();
+    let content = reply["result"]["content"][0]["text"].as_str().unwrap();
+    assert!(content.contains(file), "{reply}");
+}

@@ -100,14 +100,14 @@ impl McpServer {
                 let response =
                     JsonRpcResponse::error(None, protocol::error_codes::PARSE_ERROR, "Parse error");
                 self.report_protocol_error(&response, None);
-                return Some(serialize_response(&response));
+                return Some(wire_json(&response));
             }
         };
         match message {
             Value::Array(batch) => self.handle_batch(batch),
             single => self
                 .handle_request(single)
-                .map(|response| serialize_response(&response)),
+                .map(|response| wire_json(&response)),
         }
     }
 
@@ -130,7 +130,7 @@ impl McpServer {
             let response =
                 JsonRpcResponse::error(None, protocol::error_codes::INVALID_REQUEST, message);
             self.report_protocol_error(&response, None);
-            return Some(serialize_response(&response));
+            return Some(wire_json(&response));
         }
 
         let responses: Vec<JsonRpcResponse> = batch
@@ -140,9 +140,7 @@ impl McpServer {
         if responses.is_empty() {
             return None;
         }
-        Some(
-            serde_json::to_string(&responses).expect("JSON-RPC response serialization cannot fail"),
-        )
+        Some(wire_json(&responses))
     }
 
     /// One request or notification; notifications get no response.
@@ -286,6 +284,10 @@ fn real_ports() -> specforge_effects::Ports {
     }
 }
 
-fn serialize_response(response: &JsonRpcResponse) -> String {
-    serde_json::to_string(response).expect("JSON-RPC response serialization cannot fail")
+/// `message` as one line of JSON from the safe serializer (`remedy::json_document`, ADR 0230): each C1 and
+/// bidirectional character a string holds (a file name, a title) goes out as its `\uXXXX` escape, which serde_json
+/// alone leaves raw, so none reaches the client's pipe; the line parses to the same message.
+pub(crate) fn wire_json<T: serde::Serialize + ?Sized>(message: &T) -> String {
+    specforge_common::remedy::json_document(message, false)
+        .expect("JSON-RPC message serialization cannot fail")
 }
