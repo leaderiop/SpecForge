@@ -258,3 +258,69 @@ fn a_settings_key_a_message_and_its_help_quote_is_escaped_where_it_is_built() {
         "{out}"
     );
 }
+
+#[specforge_test_macros::test(requirement = "FEATURE-017")]
+fn a_member_nothing_reads_is_w204_at_its_key_in_check_and_its_json() {
+    // A top-level member nothing reads, the flat `inference.<kind>` form, and a name holding ESC and U+202E: W204 at
+    // each key, the project still checked; the name escaped on one line, the value never shown.
+    let config = "{\n  \"extensions\": [\"@specforge/checks\", \"@gsd/core\"],\n  \"name\": \"w204\",\n  \"spec_root\": \"spec\",\n  \
+                  \"zz\": 1,\n  \"inference\": {\"decision\": \"Look\"},\n  \"q\\u001b\\u202e\": \"VALUESECRET\"\n}";
+    let out = check(config);
+    assert!(
+        !out.contains('\u{1b}') && !out.contains('\u{202e}'),
+        "{out:?}"
+    );
+    assert!(!out.contains("VALUESECRET"), "{out}");
+    assert_eq!(out.matches("[W204]").count(), 3, "{out}");
+    assert!(out.contains("specforge.json:5:3"), "{out}");
+    assert!(out.contains("specforge.json:6:17"), "{out}");
+    assert!(out.contains("specforge.json:7:3"), "{out}");
+    assert!(
+        out.contains("'inference.decision' in specforge.json is not read: 'inference' declares no member 'decision'"),
+        "{out}"
+    );
+    assert!(out.contains("'inference.kinds.decision'"), "{out}");
+    assert!(
+        out.contains(r"'q\u{1b}\u{202e}' in specforge.json is not read"),
+        "{out}"
+    );
+
+    let project = TestProject::new().raw_config(config).file(
+        "spec/hello.spec",
+        "spec \"hello\" {\n  version \"0.1.0\"\n}\n",
+    );
+    let document = Cli::on(&project).document(&["check"]);
+    let found: Vec<&serde_json::Value> = document
+        .json
+        .as_array()
+        .expect("check's JSON is an array")
+        .iter()
+        .filter(|d| d["code"] == "W204")
+        .collect();
+    let at: Vec<(u64, u64)> = found
+        .iter()
+        .map(|d| {
+            assert_eq!(d["severity"], "Warning", "{d}");
+            assert_eq!(d["span"]["file"], "specforge.json", "{d}");
+            (
+                d["span"]["start_line"].as_u64().unwrap(),
+                d["span"]["start_col"].as_u64().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(at, [(5, 3), (6, 17), (7, 3)], "{found:?}");
+    assert_eq!(
+        found[0]["suggestion"]
+            .as_str()
+            .map(|s| s.starts_with("remove it; the file reads")),
+        Some(true)
+    );
+    assert_eq!(
+        found[2]["message"]
+            .as_str()
+            .unwrap()
+            .contains(r"'q\u{1b}\u{202e}'"),
+        true,
+        "{found:?}"
+    );
+}
