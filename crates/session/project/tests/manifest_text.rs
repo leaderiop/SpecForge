@@ -121,6 +121,25 @@ fn a_snippet_shows_only_what_the_schema_or_a_loaded_extension_declares() {
             assert!(manifest.contains(text), "{text} not in {manifest}");
         }
         assert_eq!(manifest.len(), config.len());
+        // The members nothing reads are W204, at their keys, their values never quoted; under a `providers` of
+        // another form than an array, nothing is judged.
+        let unread: Vec<String> = compiled
+            .diagnostics()
+            .into_iter()
+            .filter(|d| d.is(specforge_common::codes::W204))
+            .map(|d| {
+                let shown = format!("{} {:?}", d.message.as_str(), d.suggestion);
+                assert!(!shown.contains("LEAK"), "{shown}");
+                let span = d.span.as_ref().expect("at its key");
+                assert_eq!(span.file.as_str(), specforge_common::PROJECT_FILE);
+                d.message.as_str().split('\'').nth(1).unwrap().to_string()
+            })
+            .collect();
+        let expected: &[&str] = match config == text {
+            true => &["vault", "providers[0].options"],
+            false => &[],
+        };
+        assert_eq!(unread, expected);
     }
 }
 
