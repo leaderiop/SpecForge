@@ -133,6 +133,12 @@ fn an_entry_names_an_extension_or_a_wasm_file() {
         // refuses it (E072), the reading does not.
         ("@acme/..", Named("@acme/..")),                   // I12
         ("../../../outside1", Named("../../../outside1")), // I23
+        // A URL is never `name@requirement`: it is read whole, so an `@` in its user information splits nothing off
+        // and the whole value is what a message or a listing quotes (and masks).
+        (
+            "https://u:p1@p2@h.example/x",
+            Named("https://u:p1@p2@h.example/x"),
+        ),
     ];
     for (entry, expected) in cases {
         assert_eq!(ExtensionEntry::parse(entry), expected, "{entry}");

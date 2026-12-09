@@ -44,6 +44,11 @@ impl<'a> ExtensionEntry<'a> {
                 },
             };
         }
+        // A URL is never `name@requirement`: read whole, an `@` in its user information splits off no half of a
+        // password, and what a message or a listing quotes is the whole value, masked whole.
+        if entry.contains("://") {
+            return ExtensionEntry::Named(entry);
+        }
         // The one rule that splits `name@requirement`: the requirement of
         // a legacy entry is not read here.
         ExtensionEntry::Named(specforge_package::split_requirement(entry).0)

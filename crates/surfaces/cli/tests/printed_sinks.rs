@@ -357,11 +357,13 @@ fn every_json_document_a_command_writes_into_a_pipe_carries_no_raw_control_or_bi
 
 #[specforge_test_macros::test(requirement = "FEATURE-017")]
 fn a_value_shaped_like_a_credential_is_masked_wherever_the_project_wrote_it() {
-    // A token as a settings key, as a root, as an `extensions` entry and as a provider: no message (E086, E109,
-    // E072, W118), snippet, listing or document repeats it, in any format.
+    // A token as a settings key, as a root, as an `extensions` entry and as a provider, and a URL whose password
+    // holds an `@` as an `extensions` entry: no message (E086, E109, E072, W118), snippet, listing or document
+    // repeats any of it, in any format.
     let token = "ghp_LEAKKEYTOKEN0123456789abcdefghijklmn";
     let project = project(&format!(
-        r#"{{"name": "t", "spec_root": "spec", "extensions": ["@gsd/core", "{token}"],
+        r#"{{"name": "t", "spec_root": "spec",
+  "extensions": ["@gsd/core", "{token}", "https://u:LEAKURLPW1@LEAKURLPW2@h.example/x"],
   "roots": {{"docs": "{token}"}},
   "providers": [{{"scheme": "gh", "alias": "github", "extension": "{token}"}}],
   "settings": {{"@gsd/core": {{"{token}": "a key shaped like a credential"}}}}}}"#
@@ -379,7 +381,9 @@ fn a_value_shaped_like_a_credential_is_masked_wherever_the_project_wrote_it() {
         &["providers", "--format", "json"][..],
     ] {
         let out = run(&project, args);
-        assert!(!out.contains("LEAKKEYTOKEN"), "{args:?}: {out}");
+        for leak in ["LEAKKEYTOKEN", "LEAKURLPW1", "LEAKURLPW2"] {
+            assert!(!out.contains(leak), "{args:?}: {leak} in {out}");
+        }
     }
 }
 
