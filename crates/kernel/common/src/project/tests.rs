@@ -538,3 +538,139 @@ fn inference_kinds_and_a_checker_s_name_in_any_of_are_read_as_the_schema_declare
         )]
     );
 }
+
+/// Each W204 of `text`: the member's span (line, column), its message, its help.
+fn unread(text: &str) -> Vec<((usize, usize), String, String)> {
+    let read = parse_project_config(Path::new("/p/specforge.json"), text);
+    assert!(read.unread.iter().all(|d| d.is(codes::W204)));
+    read.unread
+        .iter()
+        .map(|d| {
+            let span = d.span.as_ref().expect("at its key");
+            assert_eq!(span.file.as_str(), "specforge.json");
+            (
+                (span.start_line, span.start_col),
+                d.message.as_str().to_string(),
+                d.suggestion.as_ref().unwrap().as_str().to_string(),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn a_member_nothing_reads_is_w204_at_its_key_and_the_project_still_loads() {
+    let text = "{\"name\":\"f2\",\"version\":\"0.1\",\"zz\":1,\n \"inference\":{\"decision\":\"Look\", \"kind\": \"x\"}}";
+    let read = parse_project_config(Path::new("/p/specforge.json"), text);
+    assert!(read.problems.is_empty(), "{:?}", read.problems);
+    assert_eq!(read.config.name.as_deref(), Some("f2"));
+    assert!(read.config.inference.kinds.is_empty());
+    // A warning, after every E069, in file order.
+    assert!(read.diagnostics().iter().all(|d| !d.is_error()));
+    let found = unread(text);
+    assert_eq!(found.len(), 3, "{found:#?}");
+    assert_eq!(found[0].0, (1, 30));
+    assert_eq!(
+        found[0].1,
+        "'zz' in specforge.json is not read: the file declares no member 'zz', so it is ignored"
+    );
+    assert!(
+        found[0]
+            .2
+            .starts_with("remove it; the file reads '$schema', 'checks', "),
+        "{}",
+        found[0].2
+    );
+    assert_eq!(found[1].0, (2, 15));
+    assert_eq!(
+        found[1].1,
+        "'inference.decision' in specforge.json is not read: 'inference' declares no member 'decision', so it is ignored"
+    );
+    assert_eq!(
+        found[1].2,
+        "a kind's inference hint is written under \"kinds\": 'inference.kinds.decision'"
+    );
+    // A look-alike is named, and still the form a kind's hint takes.
+    assert_eq!(
+        found[2].2,
+        "did you mean 'kinds'? a kind's inference hint is written under \"kinds\": 'inference.kinds.kind'"
+    );
+}
+
+#[test]
+fn every_object_the_schema_closes_reports_what_it_does_not_declare() {
+    let text = r#"{
+  "name": "p",
+  "checks": {"publsh": true, "fields": {
+    "a.b": {"checker": "file", "arg": {}},
+    "a.c": [{"checker": "file", "any_of": []}, {"any_of": ["file", {"checker": "url", "zz": 1}]}]
+  }},
+  "facts": {"retian": 3},
+  "providers": [{"scheme": "gh", "alias": "m", "extension": "@a/b", "setings": {}, "settings": {"free": 1}}],
+  "registries": [{"alias": "r", "url": "https://r.example", "scopefilter": "@a"}],
+  "settings": {"@a/b": {"free": 1}},
+  "roots": {"gen": "gen"},
+  "effects": {"http": {"zz": 1}, "net": "off"},
+  "vault": {"deep": {"deeper": 1}}
+}"#;
+    let found: Vec<(String, String)> = unread(text)
+        .into_iter()
+        .map(|(_, message, help)| (message.split('\'').nth(1).unwrap().to_string(), help))
+        .collect();
+    let members: Vec<&str> = found.iter().map(|(m, _)| m.as_str()).collect();
+    // Under `settings`, `roots`, a provider's settings and a check's `args`: open. Under `effects`: E109's. Under an
+    // undeclared member: nothing more.
+    assert_eq!(
+        members,
+        [
+            "checks.publsh",
+            "checks.fields.a.b.arg",
+            "checks.fields.a.c[0].any_of",
+            "checks.fields.a.c[1].any_of[1].zz",
+            "facts.retian",
+            "providers[0].setings",
+            "registries[0].scopefilter",
+            "vault",
+        ]
+    );
+    let help = |member: &str| found.iter().find(|(m, _)| m == member).unwrap().1.clone();
+    assert_eq!(help("checks.publsh"), "did you mean 'publish'?");
+    assert_eq!(help("checks.fields.a.b.arg"), "did you mean 'args'?");
+    assert_eq!(help("facts.retian"), "did you mean 'retain'?");
+    assert_eq!(help("providers[0].setings"), "did you mean 'settings'?");
+    assert_eq!(
+        help("registries[0].scopefilter"),
+        "did you mean 'scope_filter'?"
+    );
+    assert_eq!(
+        help("checks.fields.a.c[0].any_of"),
+        "remove it; 'checks.fields.a.c[0]' reads 'args', 'checker'"
+    );
+}
+
+#[test]
+fn a_member_s_name_is_written_escaped_and_a_credential_shaped_one_masked() {
+    let text =
+        "{\"z\\u202e\\u001b[31m\\u009b\": 1, \"ghp_0123456789abcdefghijABCDEFGHIJ012345\": 2}";
+    let found = unread(text);
+    for (_, message, help) in &found {
+        for text in [message, help] {
+            assert!(
+                !text
+                    .chars()
+                    .any(|c| c.is_control() || ('\u{202a}'..='\u{202e}').contains(&c)),
+                "{text:?}"
+            );
+            assert!(!text.contains("ghp_0123"), "{text}");
+        }
+    }
+    assert!(
+        found
+            .iter()
+            .any(|(_, m, _)| m.starts_with("'z\\u{202e}\\u{1b}[31m\\u{9b}'")),
+        "{found:#?}"
+    );
+    assert!(
+        found.iter().any(|(_, m, _)| m.starts_with("'****'")),
+        "{found:#?}"
+    );
+}

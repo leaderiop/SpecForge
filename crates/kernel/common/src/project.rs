@@ -5,6 +5,9 @@ use serde::Deserialize;
 
 use crate::{Diagnostic, Exclude, ExcludeEntry, ExcludeError, codes};
 
+mod unread;
+pub use unread::unread_members;
+
 /// What one `specforge.json` `extensions` entry enables: the one reading
 /// of an entry that the runtime loading extensions, the environment
 /// reading their declarations, the freshness inputs and the extension
@@ -315,17 +318,22 @@ impl std::fmt::Display for ConfigProblem {
 pub struct ConfigRead {
     pub config: ProjectConfig,
     pub problems: Vec<ConfigProblem>,
+    /// One W204 per member an object the schema closes does not declare ([`unread_members`]), in file order: each is
+    /// ignored, and the rest of the file is used.
+    pub unread: Vec<Diagnostic>,
     /// `specforge.json` exists at the root (readable or not). No file is no
     /// problem: a project with the default config.
     pub found: bool,
 }
 
 impl ConfigRead {
-    /// One E069 per problem, in file order ([`ConfigProblem::diagnostic`]).
+    /// One E069 per problem, in file order ([`ConfigProblem::diagnostic`]), then one W204 per member nothing reads
+    /// ([`Self::unread`]).
     pub fn diagnostics(&self) -> Vec<Diagnostic> {
         self.problems
             .iter()
             .map(ConfigProblem::diagnostic)
+            .chain(self.unread.iter().cloned())
             .collect()
     }
 }
@@ -350,6 +358,7 @@ pub fn project_config_from(path: &Path, read: std::io::Result<Vec<u8>>) -> Confi
             path: path.to_path_buf(),
             error,
         }],
+        unread: Vec::new(),
         found: true,
     };
     let bytes = match read {
@@ -372,6 +381,7 @@ pub fn parse_project_config(path: &Path, content: &str) -> ConfigRead {
     let unusable = |problem: ConfigProblem| ConfigRead {
         config: ProjectConfig::default(),
         problems: vec![problem],
+        unread: Vec::new(),
         found: true,
     };
     let value: serde_json::Value = match serde_json::from_str(content) {
@@ -419,11 +429,13 @@ pub fn parse_project_config(path: &Path, content: &str) -> ConfigRead {
         }
     }
     config.inference = parse_inference_config(&value);
+    let unread = unread_members(content, &value);
     config.raw = Some(value);
     config.text = Some(content.to_string());
     ConfigRead {
         config,
         problems,
+        unread,
         found: true,
     }
 }

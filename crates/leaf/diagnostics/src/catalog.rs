@@ -479,4 +479,7 @@ catalog! {
     W203: Warning core,
         "A collector warned of what it skipped",
         "A collector's export read its report and answered facts, and also returned lines about entries it could not use (ADR 0389): a path outside the project, a record of no supported shape. Each line is one W203 naming the collector and its extension, escaped, at most 100 per collector and then one W203 counting the rest. The facts it did answer are kept. Read the lines and fix the report or the tool's configuration.";
+    W204: Warning core,
+        "specforge.json member that nothing reads",
+        "An object of `specforge.json` that the published schema closes (`schema/specforge.schema.json`, `additionalProperties: false`: the file itself, `inference`, `checks`, `facts`, a `providers` or `registries` entry, a check object under `checks.fields`) holds a member it does not declare, so nothing reads it. It is ignored and the project loads; one W204 is reported per member, at its key, with the declared member it is closest to. A kind's inference hint is written under `inference.kinds` (`inference.kinds.decision`), never as `inference.decision`. The members of `effects` are not this: one the ceiling does not declare is E109. Remove the member, or write the one the help names.";
 }

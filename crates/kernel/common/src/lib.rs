@@ -47,7 +47,7 @@ pub use present::{
 };
 pub use project::{
     ChecksConfig, ConfigProblem, ConfigRead, ExtensionEntry, FactsConfig, InferenceConfig,
-    ProjectConfig, parse_project_config, project_config_from, read_project_config,
+    ProjectConfig, parse_project_config, project_config_from, read_project_config, unread_members,
     validate_project_name,
 };
 pub use project_path::ProjectPath;

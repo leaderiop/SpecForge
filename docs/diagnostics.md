@@ -3724,6 +3724,25 @@ Owner: core
 Level: warning
 ```
 
+## W204
+
+```
+W204: specforge.json member that nothing reads
+
+An object of `specforge.json` that the published schema closes
+(`schema/specforge.schema.json`, `additionalProperties: false`: the file itself,
+`inference`, `checks`, `facts`, a `providers` or `registries` entry, a check
+object under `checks.fields`) holds a member it does not declare, so nothing
+reads it. It is ignored and the project loads; one W204 is reported per member,
+at its key, with the declared member it is closest to. A kind's inference hint
+is written under `inference.kinds` (`inference.kinds.decision`), never as
+`inference.decision`. The members of `effects` are not this: one the ceiling
+does not declare is E109. Remove the member, or write the one the help names.
+
+Owner: core
+Level: warning
+```
+
 ## Retired codes
 
 These codes are no longer emitted, and are never reused for another meaning.

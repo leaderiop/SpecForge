@@ -47,6 +47,116 @@ pub fn declares(path: &[String], written: &[&str]) -> bool {
     !nodes.is_empty()
 }
 
+/// The top-level members whose reader refuses every member it does not declare, at any depth, as an error of its own
+/// ([`undeclared`] leaves them to it): `effects` (E109), so a ceiling is never wider than written, and never twice
+/// reported.
+pub const REFUSED_BY_THEIR_READER: &[&str] = &["effects"];
+
+/// A member of `specforge.json` that an object the schema closes (`additionalProperties: false`) does not declare.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Undeclared {
+    /// The member's path from the file's root, its own name last (an array item's segment is its index).
+    pub path: Vec<String>,
+    /// The names the closed object declares, sorted: what a did-you-mean is chosen from.
+    pub known: Vec<&'static str>,
+}
+
+/// Every member of `config`, the parsed `specforge.json`, that an object the shipped schema closes does not declare,
+/// at every depth, parents before their children: the file itself, `inference`, `checks`, `facts`, a provider, a
+/// registry, a check object. An object is judged by the closed forms its value admits ([`declares`]' `type`, `const`
+/// and `enum`): of several (a check is `{checker, args}` or `{any_of}`), the first whose required members it writes,
+/// else all of them. Nothing is reported under an undeclared member, under a value of a form the schema does not give
+/// (its reader reports that), or under [`REFUSED_BY_THEIR_READER`].
+pub fn undeclared(config: &Value) -> Vec<Undeclared> {
+    let mut found = Vec::new();
+    walk(&SCHEMA, config, &mut Vec::new(), &mut found);
+    let mut once: Vec<Undeclared> = Vec::with_capacity(found.len());
+    for member in found {
+        if !once.iter().any(|m| m.path == member.path) {
+            once.push(member);
+        }
+    }
+    once
+}
+
+fn walk(node: &'static Value, value: &Value, path: &mut Vec<String>, found: &mut Vec<Undeclared>) {
+    let mut forms: Vec<&'static Value> = branches(node)
+        .into_iter()
+        .filter(|form| admits(form, value))
+        .collect();
+    let children: Vec<(String, &Value)> = match value {
+        Value::Object(members) => {
+            let closed: Vec<&'static Value> = forms
+                .iter()
+                .copied()
+                .filter(|form| {
+                    form.get("additionalProperties") == Some(&Value::Bool(false))
+                        && form.get("properties").is_some_and(Value::is_object)
+                })
+                .collect();
+            if !closed.is_empty() {
+                let required = |form: &Value| {
+                    form.get("required")
+                        .and_then(Value::as_array)
+                        .into_iter()
+                        .flatten()
+                        .filter_map(Value::as_str)
+                        .all(|name| members.contains_key(name))
+                };
+                forms = match closed.iter().copied().find(|form| required(form)) {
+                    Some(form) => vec![form],
+                    None => closed,
+                };
+                let known: Vec<&'static str> = forms
+                    .iter()
+                    .filter_map(|form| form.get("properties").and_then(Value::as_object))
+                    .flat_map(|properties| properties.keys().map(String::as_str))
+                    .fold(Vec::new(), |mut known, name| {
+                        if !known.contains(&name) {
+                            known.push(name);
+                        }
+                        known
+                    });
+                for name in members
+                    .keys()
+                    .filter(|name| !known.contains(&name.as_str()))
+                {
+                    let mut at = path.clone();
+                    at.push(name.clone());
+                    found.push(Undeclared {
+                        path: at,
+                        known: known.clone(),
+                    });
+                }
+            }
+            members
+                .iter()
+                .filter(|(name, _)| {
+                    !(path.is_empty() && REFUSED_BY_THEIR_READER.contains(&name.as_str()))
+                })
+                .map(|(name, value)| (name.clone(), value))
+                .collect()
+        }
+        Value::Array(items) => items
+            .iter()
+            .enumerate()
+            .map(|(index, item)| (index.to_string(), item))
+            .collect(),
+        _ => return,
+    };
+    for (segment, below) in children {
+        let nodes: Vec<&'static Value> = forms
+            .iter()
+            .filter_map(|form| child(form, &segment))
+            .collect();
+        path.push(segment);
+        for node in nodes {
+            walk(node, below, path, found);
+        }
+        path.pop();
+    }
+}
+
 /// `node` with each `$ref` followed and each `oneOf` spread into its branches.
 fn branches(node: &Value) -> Vec<&Value> {
     if let Some(name) = node
