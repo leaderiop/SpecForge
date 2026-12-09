@@ -342,8 +342,17 @@ pub fn masked_secrets(text: &str, registry: &SettingsRegistry) -> String {
                 .last()
                 .is_some_and(|key| looks_like_a_credential(key));
         // A value whose shape is a credential (a URL's user information, a known issuer's token), wherever it is.
-        let shaped = serde_json::from_str::<String>(&text[entry.value.clone()])
-            .is_ok_and(|value| credential_shape::holds_a_credential(&value));
+        // A host of `effects.http.hosts` is an authority: its user information is one with no scheme written.
+        let host = matches!(entry.path.as_slice(),
+            [effects, http, hosts, _] if effects == "effects" && http == "http" && hosts == "hosts");
+        let shaped =
+            serde_json::from_str::<String>(&text[entry.value.clone()]).is_ok_and(|value| {
+                if host {
+                    credential_shape::redacted_authority(&value) != value
+                } else {
+                    credential_shape::holds_a_credential(&value)
+                }
+            });
         // A setting's value is its extension's declaration's to show, whole (a member under it is covered by it);
         // every other member is the host's schema's.
         let hide = credential

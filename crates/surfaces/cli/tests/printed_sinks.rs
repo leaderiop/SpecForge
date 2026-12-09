@@ -217,7 +217,7 @@ fn a_value_shaped_like_a_credential_is_written_masked_in_every_command() {
   "extensions": ["@gsd/core"],
   "registries": [{"alias": "a", "url": "https://bob:LEAK_REGPASS@reg.example"}],
   "effects": {"http": {"hosts": ["u:LEAK_HOSTPW@h.example", 7]}},
-  "settings": {"@gsd/core": {"external_job.artifact_dir": "ghp_LEAKTOKENVALUE0123456789",
+  "settings": {"@gsd/core": {"external_job.artifact_dir": "ghp_LEAKTOKENVALUE0123456789abcdefABCDEF",
     "git.base_branch": "https://bob:LEAKPASS@h.example/x"}}}"#,
     );
     let settings = run(&project, &["settings"]);

@@ -67,16 +67,32 @@ fn escapes(text: &str, at: usize, c: char, keep_lines: bool) -> bool {
                 || (c == '\r' && text[at + c.len_utf8()..].starts_with('\n'))))
 }
 
-/// `json`, the text of a JSON document, with each character [`printable`] escapes written as a JSON escape (`\u009b`,
-/// which a terminal does not act on), so the document parses to the same value. Its line breaks are the document's
-/// layout: a line break in a string is already an escape.
+/// `json`, the text of JSON another program wrote (one document, or several in a row), with each character
+/// [`printable`] escapes inside its strings written as a JSON escape (`\u009b`, which a terminal does not act on), so
+/// it parses to the same values; the bytes between its tokens, JSON's own whitespace (a space, a tab, a carriage
+/// return, a line feed), are left as they are. Text that is not JSON is escaped as a document is ([`printable_lines`]).
 pub fn printable_json(json: &str) -> Cow<'_, str> {
-    if !json.chars().any(|c| is_unprintable(c) && c != '\n') {
+    let valid = serde_json::Deserializer::from_str(json)
+        .into_iter::<serde::de::IgnoredAny>()
+        .all(|read| read.is_ok());
+    if valid {
+        escaped_in_strings(json)
+    } else {
+        printable_lines(json)
+    }
+}
+
+/// `json`, valid JSON, with each character [`printable`] escapes written as a JSON escape. In valid JSON a raw tab,
+/// carriage return or line feed stands only between tokens (a string holds each escaped), and every other character
+/// `printable` escapes only inside a string, so this escapes exactly a string's characters.
+fn escaped_in_strings(json: &str) -> Cow<'_, str> {
+    let escapes = |c: char| is_unprintable(c) && !matches!(c, '\t' | '\r' | '\n');
+    if !json.chars().any(escapes) {
         return Cow::Borrowed(json);
     }
     let mut held = String::with_capacity(json.len());
     for c in json.chars() {
-        if is_unprintable(c) && c != '\n' {
+        if escapes(c) {
             // Every such character is below U+10000: one `\u` escape.
             held.push_str(&format!("\\u{:04x}", c as u32));
         } else {
@@ -89,8 +105,8 @@ pub fn printable_json(json: &str) -> Cow<'_, str> {
 /// `value` as the text of a JSON document (pretty when `pretty`, else one line): the one serializer of every JSON document
 /// the host writes for a reader (ADR 0230). Each character a terminal acts on that JSON itself leaves raw (DEL, C1, the
 /// bidirectional controls and the line separators; serde_json escapes C0) is written as a `\uXXXX` escape
-/// ([`printable_json`]), so the bytes are valid JSON, parse to `value` unchanged, and carry no raw control or
-/// bidirectional character into a pipe or onto a terminal.
+/// (as [`printable_json`] escapes a string's characters), so the bytes are valid JSON, parse to `value` unchanged, and
+/// carry no raw control or bidirectional character into a pipe or onto a terminal.
 pub fn json_document<T: serde::Serialize + ?Sized>(
     value: &T,
     pretty: bool,
@@ -100,7 +116,8 @@ pub fn json_document<T: serde::Serialize + ?Sized>(
     } else {
         serde_json::to_string(value)?
     };
-    Ok(match printable_json(&text) {
+    // serde_json's text is valid JSON: no need to read it again.
+    Ok(match escaped_in_strings(&text) {
         Cow::Borrowed(_) => text,
         Cow::Owned(held) => held,
     })
@@ -277,6 +294,56 @@ mod tests {
             value
         );
         assert_eq!(printable_json("{\n  \"a\": 1\n}"), "{\n  \"a\": 1\n}");
+    }
+
+    /// Another program's JSON keeps its layout: a tab, a carriage return and a line feed between tokens are JSON's
+    /// own whitespace, left as they are, and only a string's characters are escaped.
+    #[test]
+    fn json_text_laid_out_with_tabs_or_crlf_is_escaped_only_inside_its_strings() {
+        for (text, value) in [
+            (
+                "{\n\t\"items\": [1]\n}\n",
+                serde_json::json!({"items": [1]}),
+            ),
+            ("{\"a\": 1}\r\n", serde_json::json!({"a": 1})),
+            (
+                "{\r\n\t\"a\u{202e}\": [\t\"x\u{9b}y\"\t]\r\n}\r\n",
+                serde_json::json!({"a\u{202e}": ["x\u{9b}y"]}),
+            ),
+            ("{\"a\": 1}\n{\"b\": \"\u{9b}\"}\n", serde_json::json!(null)),
+        ] {
+            let held = printable_json(text);
+            assert!(
+                !held
+                    .chars()
+                    .any(|c| is_unprintable(c) && !matches!(c, '\n' | '\t' | '\r')),
+                "{held:?}"
+            );
+            let read: Vec<serde_json::Value> = serde_json::Deserializer::from_str(&held)
+                .into_iter()
+                .collect::<Result<_, _>>()
+                .unwrap_or_else(|e| panic!("{held:?}: {e}"));
+            let written: Vec<serde_json::Value> = serde_json::Deserializer::from_str(text)
+                .into_iter()
+                .collect::<Result<_, _>>()
+                .unwrap();
+            assert_eq!(read, written, "{held:?}");
+            if !value.is_null() {
+                assert_eq!(read, [value]);
+            }
+            // only a string's characters changed: the bytes between tokens are the same
+            let between = |t: &str| {
+                t.chars()
+                    .filter(|c| matches!(c, '\t' | '\r' | '\n'))
+                    .count()
+            };
+            assert_eq!(between(&held), between(text), "{held:?}");
+        }
+        // Text that is no JSON is escaped as a document: its lines kept, every other control character escaped.
+        assert_eq!(
+            printable_json("not json\t\u{1b}[31m\r\n"),
+            "not json\t\\u{1b}[31m\r\n"
+        );
     }
 
     #[test]

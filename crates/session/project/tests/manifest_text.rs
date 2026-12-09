@@ -134,7 +134,7 @@ fn a_value_shaped_like_a_credential_is_masked_where_it_is_declared_and_redacted_
   "extensions": ["@t/s", "@t/f"],
   "registries": [{"alias": "a", "url": "https://bob:LEAK_REGPASS@reg.example"}],
   "effects": {"http": {"hosts": ["u:LEAK_HOSTPW@h.example", "u:LEAK_HOSTPW1@LEAK_HOSTPW2@h2.example", 7]}},
-  "settings": {"@t/s": {"notes": "ghp_LEAKTOKENVALUE0123456789", "mode": "glpat-LEAKGITLAB0123456789"}},
+  "settings": {"@t/s": {"notes": "ghp_LEAKTOKENVALUE0123456789abcdefABCDEF", "mode": "glpat-LEAKGITLAB0123456789"}},
   "providers": {"0": {"scheme": "SHOWN_NONE", "alias": "x", "extension": "@t/s"}}
 }"#;
     let compiled = compiled(config);

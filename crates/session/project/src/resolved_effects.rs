@@ -9,7 +9,7 @@
 use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value};
-use specforge_common::credential_shape::redacted;
+use specforge_common::credential_shape::{redacted, redacted_authority};
 use specforge_common::json_span::{self, JsonIndex};
 use specforge_common::remedy::printable;
 use specforge_common::{Diagnostic, PROJECT_FILE, SourceSpan, codes};
@@ -165,7 +165,11 @@ impl Reader<'_> {
                     if is_host_pattern(h) {
                         Ok(h.to_string())
                     } else {
-                        Err(format!("'{h}' is not a host or a `*.`-prefixed host"))
+                        // A host is an authority: its user information is one with no scheme written.
+                        Err(format!(
+                            "'{}' is not a host or a `*.`-prefixed host",
+                            redacted_authority(h)
+                        ))
                     }
                 });
                 let schemes = self.list(members, port, "schemes", |s| match s {

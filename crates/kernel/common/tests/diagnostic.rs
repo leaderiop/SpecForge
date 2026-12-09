@@ -193,7 +193,7 @@ fn a_diagnostic_s_text_is_terminal_safe_when_it_is_set() {
 /// writes it `****` and keeps the rest.
 #[specforge_test(requirement = "INVARIANT-017")]
 fn a_diagnostic_s_text_writes_a_value_shaped_like_a_credential_masked() {
-    let written = "'ghp_LEAKTOKEN0123456789abcdefghijklmnopqr' is not a setting of '@gsd/core', \
+    let written = "'ghp_LEAKTOKEN0123456789abcdefghijklmnopq' is not a setting of '@gsd/core', \
                    nor 'https://u:LEAKPW1@LEAKPW2@h.example/x'";
     let shown = "'****' is not a setting of '@gsd/core', nor 'https://****@h.example/x'";
     let json = serde_json::json!({
