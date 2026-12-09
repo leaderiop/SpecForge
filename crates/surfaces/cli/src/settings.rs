@@ -150,7 +150,10 @@ fn write(
                 (Some(value), true) => outln!(
                     terminal,
                     "{verb} {extension} {name} = {}",
-                    crate::shown::line(&value.to_string())
+                    crate::shown::line(
+                        &specforge_common::remedy::json_document(value, false)
+                            .expect("a JSON value serializes")
+                    )
                 ),
                 (None, true) => outln!(
                     terminal,

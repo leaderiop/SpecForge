@@ -419,12 +419,19 @@ impl Fields {
                     None => Ok(text.clone()),
                     Some(what) => Err(uncarried_refusal(&key.join("."), item, at, what)),
                 },
-                // compact JSON writes a control character in a string as its escape: one line
-                Some(other) => Ok(other.to_string()),
+                // compact JSON from the safe serializer: one line, its control and bidirectional characters escaped
+                Some(other) => Ok(json_text(other)),
             }
         });
         Ok(cells.collect::<Result<Vec<_>, _>>()?.join("\u{1f}"))
     }
+}
+
+/// `value` (a boolean, a number, an object or an array) as compact JSON from the safe serializer
+/// (`remedy::json_document`): valid JSON with no raw control or bidirectional character, so a pipe and a terminal get
+/// the same text and `write_document`'s terminal escape changes nothing (serde's own `Display` leaves C1 and bidi raw).
+fn json_text(value: &Value) -> String {
+    specforge_common::remedy::json_document(value, false).expect("a JSON value serializes")
 }
 
 /// What `c` is, when a row cannot carry it on one line.
@@ -565,7 +572,7 @@ impl Pick {
             .filter_map(|value| match value {
                 Value::Null => None,
                 Value::String(s) => Some(s.clone()),
-                other => Some(other.to_string()),
+                other => Some(json_text(other)),
             })
             .collect()
     }

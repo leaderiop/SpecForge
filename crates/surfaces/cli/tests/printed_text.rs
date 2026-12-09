@@ -14,14 +14,17 @@
 //! - A JSON document goes through a JSON door only (`Terminal::json`, `json_line`, `write_json_text`): never through a
 //!   document, and no source makes JSON text with serde_json's own writers (`to_string`, `to_vec`, `to_writer`, a
 //!   `json!` value's `to_string`), which leave C1 and the bidirectional controls raw: `remedy::json_document` is the
-//!   safe serializer.
+//!   safe serializer; and no source writes a `serde_json::Value` by its `Display` (`v.to_string()`, `{v}`, a `{}` given
+//!   `v`), serde's own text, whichever door then writes it.
 
 mod lexed;
+mod value_display;
 
 use lexed::Lexed;
 use specforge_repo_root::repo_root;
 use std::collections::BTreeMap;
 use std::path::Path;
+use value_display::value_display;
 
 /// The output module: the terminal (the one writer of stdio) and the escapes it and every door use.
 const OUTPUT: &[&str] = &[
@@ -222,7 +225,7 @@ const DOORS: &[(&str, &str, usize, &str)] = &[
         "crates/surfaces/cli/src/pick.rs",
         "write_document",
         1,
-        "the values `--pick` reaches: exact into a pipe (ADR 0339 D4)",
+        "the values `--pick` reaches: a string exact into a pipe (ADR 0339 D4), an object or array the safe serializer's JSON",
     ),
     (
         "crates/surfaces/cli/src/prompt.rs",
@@ -353,6 +356,7 @@ fn violations(name: &str, source: &str) -> Vec<String> {
                 ));
             }
         }
+        found.extend(value_display(name, source, &lexed, &code));
         for (at, _) in code.match_indices(".write_document(") {
             if call_args(&code, at + ".write_document(".len()).contains("json") {
                 found.push(format!(

@@ -707,7 +707,8 @@ fn declared_arg(declared: &ExtensionArg) -> Arg {
     if let Some(default) = &declared.default {
         let shown = match default {
             Value::String(s) => s.clone(),
-            other => other.to_string(),
+            other => specforge_common::remedy::json_document(other, false)
+                .expect("a JSON value serializes"),
         };
         arg = arg.default_value(shown);
     }

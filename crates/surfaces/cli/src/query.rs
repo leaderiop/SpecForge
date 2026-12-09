@@ -373,4 +373,46 @@ mod tests {
             );
         }
     }
+
+    #[test]
+    fn a_picked_object_array_or_whole_answer_is_the_same_json_on_a_terminal_and_in_a_pipe() {
+        use crate::terminal::Facts;
+        use specforge_project::testing::{gsd_judged_project, gsd_judged_runtime};
+        // `--pick` of an object, an array or `.` is JSON from the safe serializer: valid, and no raw U+202E or C1 CSI
+        // whichever way stdout goes. A picked string stays exact into a pipe (ADR 0339 D4), escaped before a terminal.
+        let file = "a\u{202e}\u{9b}31m.spec";
+        let compiled = gsd_judged_project("")
+            .file(file, "decision D-09 \"Bidi\" {}\n")
+            .compile_in(std::sync::Arc::new(gsd_judged_runtime()));
+        let picked = |pick: &str, out_terminal: bool| {
+            let line =
+                Line::try_parse_from(["query", "D-09", "--depth", "0", "--pick", pick]).unwrap();
+            let facts = Facts {
+                out_terminal,
+                ..Facts::PIPED
+            };
+            let (terminal, capture) = Terminal::captured("", facts);
+            let exit = line.args.answer(&terminal, &ProjectView::of(&compiled));
+            assert!(matches!(exit, Exit::Passed));
+            capture.stdout()
+        };
+        for (pick, node) in [(".nodes[0]", ""), (".nodes", "/0"), (".", "/nodes/0")] {
+            for out_terminal in [false, true] {
+                let out = picked(pick, out_terminal);
+                assert!(
+                    !out.contains(['\u{202e}', '\u{9b}']),
+                    "{pick} terminal {out_terminal}: {out:?}"
+                );
+                let value: serde_json::Value = serde_json::from_str(&out)
+                    .unwrap_or_else(|e| panic!("{pick} terminal {out_terminal}: {e}: {out}"));
+                assert_eq!(
+                    value.pointer(&format!("{node}/file")),
+                    Some(&serde_json::json!(file)),
+                    "{pick} terminal {out_terminal}: {out}"
+                );
+            }
+        }
+        assert_eq!(picked(".nodes[0].file", false), format!("{file}\n"));
+        assert!(!picked(".nodes[0].file", true).contains(['\u{202e}', '\u{9b}']));
+    }
 }
