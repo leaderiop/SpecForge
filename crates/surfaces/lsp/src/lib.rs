@@ -11,6 +11,7 @@ mod checked_value;
 mod client_support;
 pub mod completion;
 pub mod config_document;
+pub mod display;
 mod document;
 pub mod editor;
 pub mod files;

@@ -1,4 +1,8 @@
 //! How the editor words a judged rule's standing (ADR 0290): the hover's Verdicts rows and the code lenses' titles.
+//! A row is markdown: every text it quotes is held in its markup (`crate::display`). A lens's title is plain text,
+//! held where the answer is sent (`crate::display::Shown`).
+
+use crate::display::{code, text};
 
 use specforge_graph::VerdictJson;
 use specforge_protocol_types::Judgement;
@@ -18,15 +22,15 @@ fn findings(verdict: Option<&VerdictJson>) -> usize {
 
 /// The Verdicts row: the rule, then where it stands, what changed and who judged.
 pub(crate) fn row(judgement: &Judgement, verdicts: &[VerdictJson]) -> String {
-    let rule = format!("`{}`", judgement.rule);
+    let rule = code(&judgement.rule);
     let verdict = written(judgement, verdicts);
-    let outcome = judgement.outcome.as_deref().unwrap_or("?");
+    let outcome = text(judgement.outcome.as_deref().unwrap_or("?"));
     match judgement.state.as_str() {
         "fresh" => {
-            let at = judgement.at.as_deref().map(|at| format!(" · {at}"));
+            let at = judgement.at.as_deref().map(|at| format!(" · {}", text(at)));
             let judge = verdict
                 .and_then(|v| v.text("judge"))
-                .map(|judge| format!(" · {judge}"));
+                .map(|judge| format!(" · {}", text(judge)));
             let status = if judgement.passed {
                 "fresh".to_string()
             } else {
@@ -38,10 +42,13 @@ pub(crate) fn row(judgement: &Judgement, verdicts: &[VerdictJson]) -> String {
                 judge.unwrap_or_default()
             )
         }
-        "stale" => format!("{rule} · stale — changed: {}", judgement.changed.join(", ")),
+        "stale" => format!(
+            "{rule} · stale — changed: {}",
+            text(&judgement.changed.join(", "))
+        ),
         "missing" => format!("{rule} · no verdict"),
         "unrecorded" => format!("{rule} · not recorded"),
-        other => format!("{rule} · {other}"),
+        other => format!("{rule} · {}", text(other)),
     }
 }
 

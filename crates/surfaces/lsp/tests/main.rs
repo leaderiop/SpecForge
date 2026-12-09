@@ -16,6 +16,7 @@ mod config_document;
 mod contracts;
 mod cursor;
 mod defaults;
+mod display_hover;
 mod document;
 mod document_links;
 mod duplicates;

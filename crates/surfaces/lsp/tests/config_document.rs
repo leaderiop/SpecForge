@@ -236,3 +236,31 @@ fn specforge_json_findings_are_published_once_at_their_key() {
     assert_eq!(last.len(), 1, "{last:?}");
     assert!(last[0].message.contains("'levl'"), "{last:?}");
 }
+
+#[specforge_test_macros::test(requirement = "FEATURE-028")]
+fn a_member_nothing_reads_is_w204_at_its_key_as_it_is_typed() {
+    // The flat `inference.<kind>` form and a top-level look-alike: W204 at each key, a warning; cleared once fixed.
+    let typed = "{\n  \"nmae\": \"p\",\n  \"inference\": {\n    \"decision\": \"Look\"\n  }\n}\n";
+    let (mut served, uri, _) = editing(&format!("{typed}|"));
+    let sent = served.sent();
+    let last = publications(&sent, &uri)
+        .last()
+        .cloned()
+        .expect("checked when it opens");
+    assert_eq!(last.len(), 2, "{last:?}");
+    assert_eq!(last[0].range.start, Position::new(1, 2));
+    assert_eq!(last[1].range.start, Position::new(3, 4));
+    for found in &last {
+        assert_eq!(found.severity, Some(DiagnosticSeverity::WARNING));
+        assert!(
+            matches!(&found.code, Some(tower_lsp::lsp_types::NumberOrString::String(c)) if c.ends_with("W204")),
+            "{found:?}"
+        );
+    }
+    assert!(last[0].message.contains("'nmae'"), "{}", last[0].message);
+    let fixed = "{\n  \"name\": \"p\",\n  \"inference\": {\n    \"kinds\": {\"decision\": \"Look\"}\n  }\n}\n";
+    served.type_into(&uri, fixed);
+    served.apply(Change::Edited(vec![uri.clone()]));
+    let sent = served.sent();
+    assert_eq!(publications(&sent, &uri).last().unwrap().len(), 0);
+}

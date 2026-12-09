@@ -13,7 +13,7 @@ use tower_lsp::lsp_types::{
     HoverContents, MarkupContent, MarkupKind, Position, Range, Url,
 };
 
-use crate::LspState;
+use crate::{LspState, display};
 
 /// The served project's own `specforge.json`.
 pub fn config_path(state: &LspState) -> std::path::PathBuf {
@@ -27,11 +27,12 @@ pub fn is_config(state: &LspState, uri: &Url) -> bool {
     path == own || matches!((path.canonicalize(), own.canonicalize()), (Ok(a), Ok(b)) if a == b)
 }
 
-/// Whether `diagnostic` is a settings finding about `specforge.json`: published by [`diagnostics`] at its key in
-/// the file, the one publisher, never with the project's diagnostics (which cannot place a span in that file).
+/// Whether `diagnostic` is a finding about `specforge.json` as typed: a member nothing reads (W204) or a settings
+/// finding, published by [`diagnostics`] at its key in the file, the one publisher, never with the project's
+/// diagnostics (which cannot place a span in that file).
 pub fn is_finding(diagnostic: &specforge_common::Diagnostic) -> bool {
     use specforge_common::codes;
-    [codes::E086, codes::E087, codes::W166]
+    [codes::W204, codes::E086, codes::E087, codes::W166]
         .iter()
         .any(|code| diagnostic.is(*code))
         && diagnostic
@@ -48,8 +49,9 @@ fn resolve(state: &LspState, text: &str) -> (ResolvedSettings, Vec<specforge_com
     )
 }
 
-/// The E086, E087 and W166 `specforge.json` has now, as the client receives them: of the open buffer, else of the
-/// file on disk.
+/// The W204, E086, E087 and W166 `specforge.json` has now, as the client receives them: of the open buffer, else of
+/// the file on disk. W204 is the reader's own ([`specforge_common::unread_members`]), as the project's load reports
+/// it.
 pub fn diagnostics(state: &LspState, uri: &Url) -> Vec<Diagnostic> {
     let text = match state.document(uri) {
         Some(document) => document.text().to_string(),
@@ -60,9 +62,12 @@ pub fn diagnostics(state: &LspState, uri: &Url) -> Vec<Diagnostic> {
     };
     let lines = crate::LineIndex::new(&text);
     let codes = state.registries().codes();
-    resolve(state, &text)
-        .1
+    let unread = serde_json::from_str::<Value>(&text)
+        .map(|config| specforge_common::unread_members(&text, &config))
+        .unwrap_or_default();
+    unread
         .iter()
+        .chain(&resolve(state, &text).1)
         .map(|found| {
             crate::publish::diagnostic_to_lsp(found, codes, |span| Some(lines.range(span)))
         })
@@ -249,9 +254,15 @@ pub fn hover(state: &LspState, uri: &Url, position: Position) -> Option<Hover> {
         ["settings", extension, name] => {
             let declared = state.registries().settings().of(extension)?.find(name)?;
             let setting = resolved.of(extension)?.get(name)?;
-            let mut lines = vec![format!("**{name}** `{}`", declared.descriptor.field_type)];
+            // Every text it quotes is held in its markup: a value in a code span, a name and a guest's description
+            // as markdown text (`crate::display`).
+            let mut lines = vec![format!(
+                "**{}** {}",
+                display::text(name),
+                display::code(&declared.descriptor.field_type)
+            )];
             if let Some(description) = &declared.descriptor.description {
-                lines.push(description.clone());
+                lines.push(display::prose(description));
             }
             // A value echoed in a hover is masked as the settings listing masks it (`redacted_value`).
             let value = setting.value.as_ref().map_or_else(
@@ -261,14 +272,21 @@ pub fn hover(state: &LspState, uri: &Url, position: Position) -> Option<Hover> {
             let origin = match &setting.origin {
                 SettingOrigin::Explicit => "written in specforge.json".to_string(),
                 SettingOrigin::Preset { source, value } => {
-                    format!("preset by {source} = {}", redacted(value))
+                    format!(
+                        "preset by {} = {}",
+                        display::text(source),
+                        display::code(&redacted(value))
+                    )
                 }
                 SettingOrigin::Default => "the default".to_string(),
                 SettingOrigin::Unset => "nothing sets it".to_string(),
             };
-            lines.push(format!("value: `{value}` ({origin})"));
+            lines.push(format!("value: {} ({origin})", display::code(&value)));
             if let Some(default) = &declared.descriptor.default {
-                lines.push(format!("default: `{}`", redacted_value(default)));
+                lines.push(format!(
+                    "default: {}",
+                    display::code(&redacted_value(default).to_string())
+                ));
             }
             let descriptor = &declared.descriptor;
             for (code, when) in descriptor.gates.iter().map(|c| (c, "gates")).chain(
@@ -283,14 +301,15 @@ pub fn hover(state: &LspState, uri: &Url, position: Position) -> Option<Hover> {
                 } else {
                     "reported"
                 };
-                lines.push(format!("{when} `{qualified}`: {state}"));
+                lines.push(format!("{when} {}: {state}", display::code(&qualified)));
             }
             lines.join("\n\n")
         }
         ["settings", extension] => {
             let declared = state.registries().settings().of(extension)?;
             format!(
-                "**{extension}**: {} setting(s), {} secret(s)",
+                "**{}**: {} setting(s), {} secret(s)",
+                display::text(extension),
                 declared.settings.len(),
                 declared.secrets.len()
             )

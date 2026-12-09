@@ -265,11 +265,15 @@ fn keywords(prefix: &str, view: &ProjectView, skeletons: &Skeletons) -> Vec<Comp
 /// guide under "**Inferring it from code**"; none when it has neither.
 fn kind_documentation(kind: &KindGuide) -> Option<Documentation> {
     let mut sections: Vec<String> = Vec::new();
+    // A guest's prose, held in the markdown around it (`crate::display::prose`).
     if let Some(description) = kind.description.filter(|d| !d.is_empty()) {
-        sections.push(description.to_string());
+        sections.push(crate::display::prose(description));
     }
     if !kind.guide.is_empty() {
-        sections.push(format!("**Inferring it from code**\n\n{}", kind.guide));
+        sections.push(format!(
+            "**Inferring it from code**\n\n{}",
+            crate::display::prose(&kind.guide)
+        ));
     }
     if sections.is_empty() {
         return None;

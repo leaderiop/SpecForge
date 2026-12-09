@@ -107,7 +107,9 @@ fn run<T>(
 
 impl Editor for ClientEditor {
     fn publish(&mut self, uri: Url, diagnostics: Vec<Diagnostic>, version: Option<i32>) {
-        let call = self.client.publish_diagnostics(uri, diagnostics, version);
+        let call =
+            self.client
+                .publish_diagnostics(uri, crate::display::Shown::held(diagnostics), version);
         run(&self.runtime, &mut self.gone, call);
     }
 
@@ -138,7 +140,9 @@ impl Editor for ClientEditor {
     }
 
     fn log(&mut self, level: MessageType, message: String) {
-        let call = self.client.log_message(level, message);
+        let call = self
+            .client
+            .log_message(level, crate::display::held_lines(&message));
         run(&self.runtime, &mut self.gone, call);
     }
 
@@ -153,13 +157,15 @@ impl Editor for ClientEditor {
                 );
                 let _ = run(&self.runtime, &mut self.gone, call);
                 WorkDoneProgress::Begin(WorkDoneProgressBegin {
-                    title,
+                    title: crate::display::held_lines(&title),
                     cancellable: None,
                     message: None,
                     percentage: None,
                 })
             }
-            WorkDone::End { message } => WorkDoneProgress::End(WorkDoneProgressEnd { message }),
+            WorkDone::End { message } => WorkDoneProgress::End(WorkDoneProgressEnd {
+                message: message.as_deref().map(crate::display::held_lines),
+            }),
         };
         let call = self
             .client

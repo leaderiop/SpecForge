@@ -263,6 +263,11 @@ impl Session {
         }
     }
 
+    /// Every notification (and answered server-to-client request) read and not yet taken: taken now.
+    pub fn kept(&mut self) -> Vec<Value> {
+        std::mem::take(&mut self.pending)
+    }
+
     pub async fn notify(&mut self, method: &str, params: Value) {
         let msg = json!({"jsonrpc": "2.0", "method": method, "params": params});
         self.write(&msg).await;
