@@ -1,24 +1,29 @@
 //! Text whose shape is a credential, whatever key holds it (ADR 0230): a URL's user name and password
 //! (`https://user:pass@host`, or a user name alone that looks like a token), and a token of a known issuer
-//! (`ghp_…`, `github_pat_…`, `glpat-…`, `xoxb-…`, `sk-…`, `AKIA…`). A snippet of `specforge.json` masks such a value
-//! even where the schema or an extension declares its member, and a message that repeats a written URL or value
+//! (`ghp_…`, `github_pat_…`, `glpat-…`, `xox?-…`, `xapp-…`, `sk-…`, `AKIA…`). A snippet of `specforge.json` masks such a
+//! value even where the schema or an extension declares its member, and a message that repeats a written URL or value
 //! shows it [`redacted`].
 
 use std::borrow::Cow;
 use std::ops::Range;
 
-/// The prefixes a known issuer's token starts with, and how many token characters at least follow it.
+/// The prefixes a known issuer's token starts with, each a family where `?` stands for any lower-case letter, and how
+/// many token characters at least follow it: never more than the issuer's shortest real token (the tests hold each
+/// floor against the real format).
 const PREFIXES: &[(&str, usize)] = &[
+    // GitHub: 36 characters after a classic prefix, 82 after `github_pat_`.
     ("ghp_", 16),
     ("gho_", 16),
     ("ghu_", 16),
     ("ghs_", 16),
     ("ghr_", 16),
     ("github_pat_", 16),
+    // GitLab: 20 characters after `glpat-`.
     ("glpat-", 16),
-    ("xoxb-", 8),
-    ("xoxp-", 8),
-    ("xoxa-", 8),
+    // Slack: `xox` and the token type's letter (b, p, a, s, r, e, c, …), or an app-level `xapp-`, then ids and a secret.
+    ("xox?-", 8),
+    ("xapp-", 8),
+    // OpenAI and Anthropic: 32 or more after `sk-`.
     ("sk-", 16),
 ];
 
@@ -48,23 +53,29 @@ pub fn redacted(text: &str) -> Cow<'_, str> {
     Cow::Owned(out)
 }
 
-/// The byte ranges of the credentials in `text`, in order and disjoint: each URL's user information (before its
-/// `@`), each known issuer's token, and each AWS access key id (`AKIA`/`ASIA` and sixteen upper-case letters or
+/// The byte ranges of the credentials in `text`, in order and disjoint: each URL's user information (before the last
+/// `@` of its authority), each known issuer's token, and each AWS access key id (`AKIA`/`ASIA` and sixteen upper-case letters or
 /// digits).
 fn credentials(text: &str) -> Vec<Range<usize>> {
     let mut found: Vec<Range<usize>> = Vec::new();
-    // A URL's user information, its scheme written or not: what stands before an `@` back to the start of the
-    // authority (a `/`, a space, a quote), when it holds a password (`user:pass`) or is a token itself.
-    for (at, _) in text.match_indices('@') {
-        let start = text[..at]
-            .rfind(|c: char| {
-                matches!(c, '/' | '"' | '\'' | '<' | '(' | ',' | '@') || c.is_whitespace()
-            })
-            .map_or(0, |n| n + 1);
-        let user = &text[start..at];
+    // A URL's user information, its scheme written or not: from the start of the authority (after a `/`, a space or a
+    // quote) to the LAST `@` before the authority ends (a `/`, `?`, `#`, a space or a quote), as a URL parser reads it
+    // (RFC 3986): a password may hold an `@`. It counts when it holds a password (`user:pass`) or is a token itself.
+    let mut from = 0;
+    while let Some(first) = text[from..].find('@').map(|n| from + n) {
+        // The previous authority's end bounds this one's start: what follows a host is never user information.
+        let start = text[from..first]
+            .rfind(|c: char| c == '/' || ends_a_word(c))
+            .map_or(from, |n| from + n + 1);
+        let end = text[first..]
+            .find(|c: char| matches!(c, '/' | '?' | '#') || ends_a_word(c))
+            .map_or(text.len(), |n| first + n);
+        let last = text[first..end].rfind('@').map_or(first, |n| first + n);
+        let user = &text[start..last];
         if !user.is_empty() && (user.contains(':') || looks_like_a_token(user)) {
-            found.push(start..at);
+            found.push(start..last);
         }
+        from = end;
     }
     // A token: a maximal run of letters, digits, `_` and `-`.
     let mut run_start = None;
@@ -85,19 +96,34 @@ fn credentials(text: &str) -> Vec<Range<usize>> {
     found
 }
 
+/// Whether `c` ends a word of a message or a value: a space, a quote or an angle bracket.
+fn ends_a_word(c: char) -> bool {
+    matches!(c, '"' | '\'' | '`' | '<' | '>') || c.is_whitespace()
+}
+
 /// Whether `run` (letters, digits, `_`, `-`) is a known issuer's token or an AWS access key id.
 fn is_a_token(run: &str) -> bool {
-    PREFIXES.iter().any(|(prefix, rest)| {
-        run.strip_prefix(prefix)
-            .is_some_and(|tail| tail.len() >= *rest)
-    }) || ["AKIA", "ASIA"].iter().any(|prefix| {
-        run.strip_prefix(prefix).is_some_and(|tail| {
-            tail.len() == 16
-                && tail
-                    .chars()
-                    .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
+    PREFIXES
+        .iter()
+        .any(|(prefix, rest)| after(run, prefix).is_some_and(|tail| tail.len() >= *rest))
+        || ["AKIA", "ASIA"].iter().any(|prefix| {
+            run.strip_prefix(prefix).is_some_and(|tail| {
+                tail.len() == 16
+                    && tail
+                        .chars()
+                        .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
+            })
         })
-    })
+}
+
+/// What follows `prefix` (a family, `?` any lower-case letter) at the start of `run`, when it starts with it.
+fn after<'a>(run: &'a str, prefix: &str) -> Option<&'a str> {
+    let head = run.get(..prefix.len())?;
+    prefix
+        .bytes()
+        .zip(head.bytes())
+        .all(|(p, c)| p == c || (p == b'?' && c.is_ascii_lowercase()))
+        .then(|| &run[prefix.len()..])
 }
 
 /// Whether a URL's user name (with no password) looks like a token: a known issuer's, or twenty or more letters,
@@ -139,6 +165,77 @@ mod tests {
             "https://****@reg.example/v1"
         );
         assert_eq!(redacted("x ghp_0123456789abcdefXYZ y"), "x **** y");
+    }
+
+    /// Each issuer's real token format: its prefix and the fewest characters that follow it in a token it issues.
+    const REAL: &[(&str, usize)] = &[
+        // GitHub: a classic token is the prefix and 36 base62 characters; a fine-grained PAT is 82 after its prefix.
+        ("ghp_", 36),
+        ("gho_", 36),
+        ("ghu_", 36),
+        ("ghs_", 36),
+        ("ghr_", 36),
+        ("github_pat_", 82),
+        // GitLab: a personal access token is `glpat-` and 20 characters.
+        ("glpat-", 20),
+        // Slack: `xox` and a letter for the token type (b bot, p user, a app, s session, r refresh, e rotating, …),
+        // then team and user ids and a secret; an app-level token is `xapp-`. Never fewer than 30.
+        ("xoxb-", 30),
+        ("xoxp-", 30),
+        ("xoxa-", 30),
+        ("xoxs-", 30),
+        ("xoxr-", 30),
+        ("xoxe-", 30),
+        ("xoxc-", 30),
+        ("xapp-", 30),
+        // OpenAI and Anthropic: `sk-` and 32 or more (`sk-proj-…`, `sk-ant-…`).
+        ("sk-", 32),
+    ];
+
+    #[test]
+    fn every_issuer_s_real_token_is_a_credential_and_every_slack_token_type_is() {
+        for (prefix, real) in REAL {
+            let token = format!("{prefix}{}", "A1b2".repeat(30).get(..*real).unwrap());
+            assert!(holds_a_credential(&token), "{token}");
+            assert_eq!(redacted(&format!("v={token};")), "v=****;", "{token}");
+        }
+        for letter in 'a'..='z' {
+            let token = format!("xox{letter}-1234567890-LEAKSLACKTOKEN");
+            assert!(holds_a_credential(&token), "{token}");
+        }
+        assert_eq!(redacted("xoxe.xoxp-1-LEAKREFRESH0123456789"), "xoxe.****");
+        for plain in [
+            "xox-1234567890-abc",
+            "xoxB-1234567890-abc",
+            "xapp",
+            "glpat-short",
+        ] {
+            assert!(!holds_a_credential(plain), "{plain}");
+        }
+    }
+
+    #[test]
+    fn a_url_s_user_information_runs_to_the_last_at_of_its_authority() {
+        for (text, shown) in [
+            ("https://bob:p@ss@h.example/x", "https://****@h.example/x"),
+            ("u:LEAKPW1@LEAKPW2@h.example", "****@h.example"),
+            ("'u:p1@p2@h' is not a host", "'****@h' is not a host"),
+            (
+                "https://bob:LEAKA@LEAKB@reg.example?q=a@b#c@d",
+                "https://****@reg.example?q=a@b#c@d",
+            ),
+            ("https://u:p@h.example/a@b", "https://****@h.example/a@b"),
+            ("a u:p@h and v:q@w@k", "a ****@h and ****@k"),
+        ] {
+            assert_eq!(redacted(text), shown, "{text}");
+        }
+        for plain in [
+            "ssh://git@github.com/acme/x@y",
+            "git@github.com:acme/x",
+            "a@b@c.example",
+        ] {
+            assert!(!holds_a_credential(plain), "{plain}");
+        }
     }
 
     #[test]

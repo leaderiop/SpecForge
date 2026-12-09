@@ -86,6 +86,26 @@ pub fn printable_json(json: &str) -> Cow<'_, str> {
     Cow::Owned(held)
 }
 
+/// `value` as the text of a JSON document (pretty when `pretty`, else one line): the one serializer of every JSON document
+/// the host writes for a reader (ADR 0230). Each character a terminal acts on that JSON itself leaves raw (DEL, C1, the
+/// bidirectional controls and the line separators; serde_json escapes C0) is written as a `\uXXXX` escape
+/// ([`printable_json`]), so the bytes are valid JSON, parse to `value` unchanged, and carry no raw control or
+/// bidirectional character into a pipe or onto a terminal.
+pub fn json_document<T: serde::Serialize + ?Sized>(
+    value: &T,
+    pretty: bool,
+) -> serde_json::Result<String> {
+    let text = if pretty {
+        serde_json::to_string_pretty(value)?
+    } else {
+        serde_json::to_string(value)?
+    };
+    Ok(match printable_json(&text) {
+        Cow::Borrowed(_) => text,
+        Cow::Owned(held) => held,
+    })
+}
+
 /// The first character of a file's `text` that [`printable_lines`] escapes, with its byte offset: a control
 /// character or bidirectional control other than a tab, a line feed, and a carriage return directly before a
 /// line feed (part of the line break). `None` when it holds none.
@@ -257,6 +277,48 @@ mod tests {
             value
         );
         assert_eq!(printable_json("{\n  \"a\": 1\n}"), "{\n  \"a\": 1\n}");
+    }
+
+    #[test]
+    fn a_json_document_writes_every_character_a_terminal_acts_on_as_an_escape_and_keeps_its_value()
+    {
+        // Every class: C0 (serde_json's own escapes), DEL, C1, and each bidirectional control and line separator.
+        let classes: Vec<char> = (0u32..0x20)
+            .chain([0x7f])
+            .chain(0x80..0xa0)
+            .chain([0x061c, 0x200e, 0x200f, 0x2028, 0x2029])
+            .chain(0x202a..=0x202e)
+            .chain(0x2066..=0x2069)
+            .filter_map(char::from_u32)
+            .collect();
+        let all: String = classes.iter().collect();
+        let value = serde_json::json!({ format!("k{all}"): [format!("v{all}"), {"é": "é"}] });
+        for pretty in [true, false] {
+            let text = json_document(&value, pretty).unwrap();
+            let raw: Vec<char> = text
+                .chars()
+                .filter(|&c| is_unprintable(c) && !(pretty && c == '\n'))
+                .collect();
+            assert!(raw.is_empty(), "{raw:?} in {text}");
+            assert_eq!(text.contains('\n'), pretty, "{text}");
+            for c in classes
+                .iter()
+                .filter(|c| c.is_control() && **c as u32 >= 0x7f || !c.is_control())
+            {
+                assert!(
+                    text.contains(&format!("\\u{:04x}", *c as u32)),
+                    "{c:?} in {text}"
+                );
+            }
+            assert_eq!(
+                serde_json::from_str::<serde_json::Value>(&text).unwrap(),
+                value
+            );
+        }
+        assert_eq!(
+            json_document(&serde_json::json!({"a": 1}), true).unwrap(),
+            "{\n  \"a\": 1\n}"
+        );
     }
 
     #[test]
