@@ -5,6 +5,7 @@
 use crate::view::ProjectView;
 use serde::Serialize;
 use serde_json::Value;
+use specforge_common::credential_shape::{redacted, redacted_value};
 use specforge_common::shape::Shape;
 use specforge_common::{DiagnosticList, Severity};
 use specforge_project::SettingOrigin;
@@ -17,15 +18,16 @@ pub struct SettingRow {
     pub name: String,
     /// The field type, as the declaration spells it.
     pub field_type: String,
-    /// The effective value; absent: unset.
+    /// The effective value, a credential's shape masked (`credential_shape::redacted_value`): every surface lists the
+    /// same masked text; absent: unset.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub value: Option<Value>,
     /// `explicit`, `preset`, `default` or `unset`.
     pub origin: String,
-    /// For a preset, the setting and value that selected it (`profile = strict`).
+    /// For a preset, the setting and value that selected it (`profile = strict`), masked as `value` is.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub preset: Option<String>,
-    /// The declared default.
+    /// The declared default, masked as `value` is.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub default: Option<Value>,
     /// The codes, as they print, this bool setting gates while it is false.
@@ -77,7 +79,9 @@ pub struct SettingsDocument {
 fn origin(origin: &SettingOrigin) -> (&'static str, Option<String>) {
     match origin {
         SettingOrigin::Explicit => ("explicit", None),
-        SettingOrigin::Preset { source, value } => ("preset", Some(format!("{source} = {value}"))),
+        SettingOrigin::Preset { source, value } => {
+            ("preset", Some(format!("{source} = {}", redacted(value))))
+        }
         SettingOrigin::Default => ("default", None),
         SettingOrigin::Unset => ("unset", None),
     }
@@ -101,10 +105,10 @@ pub fn settings(view: &ProjectView, all: bool, extension: Option<&str>) -> Setti
                 SettingRow {
                     name: key.to_string(),
                     field_type: descriptor.field_type.clone(),
-                    value,
+                    value: value.as_ref().map(redacted_value),
                     origin: origin.to_string(),
                     preset,
-                    default: descriptor.default.clone(),
+                    default: descriptor.default.as_ref().map(redacted_value),
                     gates: descriptor
                         .gates
                         .iter()

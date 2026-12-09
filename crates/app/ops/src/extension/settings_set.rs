@@ -45,10 +45,10 @@ pub struct SetRequest<'a> {
 pub struct SettingsSetDocument {
     pub extension: String,
     pub name: String,
-    /// The value `specforge.json` holds now; absent after an unset.
+    /// The value `specforge.json` holds now, a credential's shape masked; absent after an unset.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub value: Option<Value>,
-    /// The value it held before; absent when it was not written.
+    /// The value it held before, masked as `value` is; absent when it was not written.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub previous: Option<Value>,
     /// Whether `specforge.json` differs from what it was.
@@ -325,11 +325,12 @@ fn write(view: &ProjectView<'_>, request: &SetRequest<'_>) -> Result<SetOutcome,
         Wrote::Ran(writes)
     };
     let (_, text, after) = planned.into_inner().expect("the change was planned");
+    // The value as the listing echoes it: a credential's shape masked, on every surface.
     let current = |file: &str| -> Option<Value> {
         let document: Value = serde_json::from_str(file).ok()?;
         path.iter()
             .try_fold(&document, |at, key| at.get(*key))
-            .cloned()
+            .map(specforge_common::credential_shape::redacted_value)
     };
     let (_, found) = ResolvedSettings::resolve(Some(&after), registry, enabled);
     Ok(SetOutcome {

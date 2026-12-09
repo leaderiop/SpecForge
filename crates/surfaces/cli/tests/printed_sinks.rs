@@ -217,15 +217,54 @@ fn a_value_shaped_like_a_credential_is_written_masked_in_every_command() {
   "extensions": ["@gsd/core"],
   "registries": [{"alias": "a", "url": "https://bob:LEAK_REGPASS@reg.example"}],
   "effects": {"http": {"hosts": ["u:LEAK_HOSTPW@h.example", 7]}},
-  "settings": {"@gsd/core": {"external_job.artifact_dir": "ghp_LEAKTOKENVALUE0123456789"}}}"#,
+  "settings": {"@gsd/core": {"external_job.artifact_dir": "ghp_LEAKTOKENVALUE0123456789",
+    "git.base_branch": "https://bob:LEAKPASS@h.example/x"}}}"#,
     );
     let settings = run(&project, &["settings"]);
     assert!(
         settings.contains(r#"external_job.artifact_dir = "****""#),
         "{settings}"
     );
+    // The listing carries the masked value itself: its JSON writes what the human listing does.
+    let json: serde_json::Value = serde_json::from_str(
+        &Cli::on(&project)
+            .run(&["settings", "--format", "json"])
+            .stdout,
+    )
+    .unwrap();
+    let values: Vec<&serde_json::Value> = json["extensions"][0]["settings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|row| &row["value"])
+        .collect();
+    assert!(values.contains(&&serde_json::json!("****")), "{json}");
+    assert!(
+        values.contains(&&serde_json::json!("https://****@h.example/x")),
+        "{json}"
+    );
     for args in [
         &["settings"][..],
+        &["settings", "--format", "json"][..],
+        &["settings", "--all", "--format", "json"][..],
+        &[
+            "settings",
+            "set",
+            "@gsd/core",
+            "git.base_branch",
+            "xoxs-1234567890-LEAKSLACK",
+            "--dry-run",
+        ][..],
+        &[
+            "settings",
+            "set",
+            "@gsd/core",
+            "git.base_branch",
+            "xoxs-1234567890-LEAKSLACK",
+            "--dry-run",
+            "--format",
+            "json",
+        ][..],
         &["check"][..],
         &["check", "--format", "json"][..],
         &["doctor"][..],
@@ -236,6 +275,8 @@ fn a_value_shaped_like_a_credential_is_written_masked_in_every_command() {
             "LEAK_REGPASS",
             "LEAK_HOSTPW",
             "LEAKTOKENVALUE",
+            "LEAKPASS",
+            "LEAKSLACK",
         ] {
             assert!(!out.contains(leak), "{args:?}: {leak} in {out}");
         }

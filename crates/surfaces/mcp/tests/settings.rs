@@ -88,3 +88,37 @@ fn specforge_settings_replies_with_its_output_schema() {
     );
     assert_eq!(all["extensions"].as_array().unwrap().len(), 1);
 }
+
+#[specforge_test_macros::test(requirement = "FEATURE-028")]
+fn specforge_settings_lists_a_value_shaped_like_a_credential_masked() {
+    // A known issuer's token and a URL's user information, each under a declared setting that is no secret, the URL
+    // inside a block value: the rows the tool returns carry them masked, as the CLI's listing does.
+    let runtime = Arc::new(InProcessRuntime::new().with(settings_extension));
+    let mut server = TestProject::new()
+        .config(|c| {
+            c["settings"] = json!({"@t/s": {
+                "notes": "ghp_LEAKTOKENVALUE0123456789abcdefABCDEF",
+                "tiers.a.b": {"model": "https://bob:LEAKPASS@h.example/x", "effort": "low"},
+            }})
+        })
+        .enabling(&[SETTINGS_EXTENSION])
+        .serve_in(runtime);
+    let reply = tool_text(&call_tool(&mut server, "specforge.settings", json!({})));
+    assert!(
+        !reply.contains("LEAKTOKENVALUE") && !reply.contains("LEAKPASS"),
+        "{reply}"
+    );
+    let document: Value = serde_json::from_str(&reply).unwrap();
+    let rows = document["extensions"][0]["settings"].as_array().unwrap();
+    let value = |name: &str| {
+        rows.iter()
+            .find(|s| s["name"] == name)
+            .map(|s| s["value"].clone())
+    };
+    assert_eq!(value("notes"), Some(json!("****")), "{document}");
+    assert_eq!(
+        value("tiers.a.b"),
+        Some(json!({"model": "https://****@h.example/x", "effort": "low"})),
+        "{document}"
+    );
+}

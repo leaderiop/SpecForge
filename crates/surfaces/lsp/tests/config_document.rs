@@ -116,6 +116,23 @@ fn config_hover_shows_value_and_origin() {
 }
 
 #[specforge_test_macros::test(requirement = "FEATURE-028")]
+fn config_hover_shows_a_value_shaped_like_a_credential_masked() {
+    // A declared setting that is no secret, holding a known issuer's token: the hover shows it as the listing does.
+    let text = "{\n  \"settings\": {\n    \"@t/s\": {\n      \"no|tes\": \"ghp_LEAKTOKENVALUE0123456789abcdefABCDEF\"\n    }\n  }\n}\n";
+    let (served, uri, at) = editing(text);
+    let state = served.state();
+    let shown = match specforge_lsp::answers::hover(&state, &uri, at)
+        .unwrap()
+        .contents
+    {
+        tower_lsp::lsp_types::HoverContents::Markup(m) => m.value,
+        other => panic!("{other:?}"),
+    };
+    assert!(shown.contains("value: `\"****\"`"), "{shown}");
+    assert!(!shown.contains("LEAKTOKENVALUE"), "{shown}");
+}
+
+#[specforge_test_macros::test(requirement = "FEATURE-028")]
 fn config_diagnostics_follow_the_buffer_and_reload_on_save() {
     // E086 at its range on an unsaved edit; cleared on fix; a save reloads (a raise is visible in the .spec diagnostics).
     let typo = "{\n  \"settings\": {\n    \"@t/s\": {\n      \"levl\": 2\n    }\n  }\n}\n";

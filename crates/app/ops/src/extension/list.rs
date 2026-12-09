@@ -6,6 +6,7 @@
 use crate::view::ProjectView;
 use serde::Serialize;
 use specforge_common::DiagnosticList;
+use specforge_common::credential_shape::redacted;
 use specforge_common::shape::Shape;
 use std::collections::BTreeSet;
 
@@ -153,9 +154,10 @@ pub fn providers(view: &ProjectView) -> ProvidersDocument {
     let providers: Vec<ProviderRow> = registered
         .iter()
         .map(|p| ProviderRow {
-            scheme: p.scheme.to_string(),
-            alias: p.alias.to_string(),
-            extension: p.extension.to_string(),
+            // As specforge.json writes them, a credential's shape masked.
+            scheme: redacted(&p.scheme).into_owned(),
+            alias: redacted(&p.alias).into_owned(),
+            extension: redacted(&p.extension).into_owned(),
             status: p.status,
         })
         .collect();

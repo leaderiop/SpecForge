@@ -270,14 +270,11 @@ impl Args {
                 for row in &listing.extensions {
                     outln!(terminal, "{}", row.extension);
                     for setting in &row.settings {
-                        // A value shaped like a credential (`ghp_…`, a URL's user information) is written `****`.
-                        let value = setting.value.as_ref().map_or_else(
-                            || "(unset)".to_string(),
-                            |value| {
-                                specforge_common::credential_shape::redacted(&value.to_string())
-                                    .into_owned()
-                            },
-                        );
+                        // The row carries a credential's shape masked already: every surface lists the same value.
+                        let value = setting
+                            .value
+                            .as_ref()
+                            .map_or_else(|| "(unset)".to_string(), ToString::to_string);
                         let from = match &setting.preset {
                             Some(preset) => format!("preset {preset}"),
                             None => setting.origin.clone(),

@@ -53,6 +53,23 @@ pub fn redacted(text: &str) -> Cow<'_, str> {
     Cow::Owned(out)
 }
 
+/// `value` with each string it holds, and each object key, [`redacted`]: a value of `specforge.json` as a listing or
+/// a hover echoes it to a person or an agent, so every surface that shows the value shows the same masked text. What
+/// the host hands an extension stays the value itself.
+pub fn redacted_value(value: &serde_json::Value) -> serde_json::Value {
+    use serde_json::Value;
+    match value {
+        Value::String(text) => Value::String(redacted(text).into_owned()),
+        Value::Array(items) => Value::Array(items.iter().map(redacted_value).collect()),
+        Value::Object(map) => Value::Object(
+            map.iter()
+                .map(|(key, item)| (redacted(key).into_owned(), redacted_value(item)))
+                .collect(),
+        ),
+        other => other.clone(),
+    }
+}
+
 /// The byte ranges of the credentials in `text`, in order and disjoint: each URL's user information (before the last
 /// `@` of its authority), each known issuer's token, and each AWS access key id (`AKIA`/`ASIA` and sixteen upper-case letters or
 /// digits).
@@ -253,5 +270,26 @@ mod tests {
             assert!(!holds_a_credential(text), "{text}");
             assert!(matches!(redacted(text), Cow::Borrowed(_)), "{text}");
         }
+    }
+
+    #[test]
+    fn a_value_is_redacted_at_every_depth_and_kept_otherwise() {
+        let value = serde_json::json!({
+            "ghp_0123456789abcdefABCD": ["main", {"url": "https://bob:pw@h.example/x"}],
+            "n": 1,
+            "b": true,
+        });
+        assert_eq!(
+            redacted_value(&value),
+            serde_json::json!({
+                "****": ["main", {"url": "https://****@h.example/x"}],
+                "n": 1,
+                "b": true,
+            })
+        );
+        assert_eq!(
+            redacted_value(&redacted_value(&value)),
+            redacted_value(&value)
+        );
     }
 }

@@ -4,6 +4,7 @@
 //! environment, and the buffer is checked again against it. The file is never compiled as a source.
 
 use serde_json::Value;
+use specforge_common::credential_shape::{redacted, redacted_value};
 use specforge_common::json_span;
 use specforge_project::{ResolvedSettings, SettingOrigin};
 use specforge_protocol_types::Family;
@@ -252,19 +253,22 @@ pub fn hover(state: &LspState, uri: &Url, position: Position) -> Option<Hover> {
             if let Some(description) = &declared.descriptor.description {
                 lines.push(description.clone());
             }
-            let value = setting
-                .value
-                .as_ref()
-                .map_or_else(|| "unset".to_string(), ToString::to_string);
+            // A value echoed in a hover is masked as the settings listing masks it (`redacted_value`).
+            let value = setting.value.as_ref().map_or_else(
+                || "unset".to_string(),
+                |value| redacted_value(value).to_string(),
+            );
             let origin = match &setting.origin {
                 SettingOrigin::Explicit => "written in specforge.json".to_string(),
-                SettingOrigin::Preset { source, value } => format!("preset by {source} = {value}"),
+                SettingOrigin::Preset { source, value } => {
+                    format!("preset by {source} = {}", redacted(value))
+                }
                 SettingOrigin::Default => "the default".to_string(),
                 SettingOrigin::Unset => "nothing sets it".to_string(),
             };
             lines.push(format!("value: `{value}` ({origin})"));
             if let Some(default) = &declared.descriptor.default {
-                lines.push(format!("default: `{default}`"));
+                lines.push(format!("default: `{}`", redacted_value(default)));
             }
             let descriptor = &declared.descriptor;
             for (code, when) in descriptor.gates.iter().map(|c| (c, "gates")).chain(
