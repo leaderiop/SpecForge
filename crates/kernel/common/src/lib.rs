@@ -42,8 +42,8 @@ pub use exclude::{Exclude, ExcludeEntry, ExcludeError};
 pub use interner::Sym;
 pub use present::{
     Counts, DiagnosticDocument, DiagnosticJson, DiagnosticList, MAX_DIAGNOSTICS, compute_exit_code,
-    diagnostic_summary, diagnostics_json, format_diagnostic, render_diagnostics, render_plain,
-    serialize_diagnostics, truncate_diagnostics,
+    continued, diagnostic_summary, diagnostics_json, format_diagnostic, render_diagnostics,
+    render_plain, serialize_diagnostics, truncate_diagnostics,
 };
 pub use project::{
     ChecksConfig, ConfigProblem, ConfigRead, ExtensionEntry, FactsConfig, InferenceConfig,

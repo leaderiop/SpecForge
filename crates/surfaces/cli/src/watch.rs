@@ -8,7 +8,7 @@
 //! does, is the session's (`classify_project_changes`); following the
 //! session's inputs and catching up is the watch crate's loop (ADR 0035).
 
-use crate::terminal::{Terminal, errln, outln};
+use crate::terminal::{Stream, Terminal, errln, outln};
 
 use crate::outcome::{Exit, OutputArg, OutputFormat, Refusal};
 use crate::project::ProjectArg;
@@ -185,7 +185,7 @@ fn print_ready(session: &ProjectSession, format: OutputFormat, terminal: &Termin
                 session.project().environment().registries().codes(),
             ),
         });
-        outln!(terminal, "{}", line.json());
+        terminal.json_line(Stream::Out, &line);
     } else {
         outln!(
             terminal,

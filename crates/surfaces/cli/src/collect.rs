@@ -15,7 +15,7 @@
 
 use crate::notes::Notes;
 use crate::outcome::{Exit, OutputArg, OutputFormat, Refusal};
-use crate::terminal::{Terminal, outln};
+use crate::terminal::{Stream, Terminal, outln};
 use specforge_ops::analysis::collect::{
     self, Collector, Mode, ProcessMachine, Request, RunnerOutput,
 };
@@ -219,7 +219,10 @@ fn collect_at(options: &Args, terminal: &Terminal, ports: &specforge_effects::Po
                         "  plan: {n} file(s) would change; nothing was written"
                     );
                     if !plan.report.diff.is_empty() {
-                        outln!(terminal, "{}", plan.report.diff.trim_end());
+                        terminal.write_document(
+                            Stream::Out,
+                            &format!("{}\n", plan.report.diff.trim_end()),
+                        );
                     }
                 } else {
                     outln!(terminal, "  plan: wrote {n} file(s)");
@@ -233,9 +236,9 @@ fn collect_at(options: &Args, terminal: &Terminal, ports: &specforge_effects::Po
             }
         }
         for d in &outcome.diagnostics {
-            outln!(terminal, "{}: {}", d.code, crate::shown::text(&d.message));
+            outln!(terminal, "{}: {}", d.code, d.message);
             if let Some(hint) = &d.suggestion {
-                outln!(terminal, "  hint: {}", crate::shown::text(hint));
+                outln!(terminal, "  hint: {hint}");
             }
         }
         match &outcome.report {

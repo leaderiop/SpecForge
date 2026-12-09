@@ -208,21 +208,46 @@ impl Terminal {
         }
     }
 
-    /// Write `text` to `stream` as it is (what `out!`/`err!` expand to). A
+    /// Write the line `text` to `stream` (what `out!`/`err!` expand to), held as every line is
+    /// ([`crate::shown::held`]): nothing it interpolates acts on a terminal or starts a line of its own. A
     /// reader that has gone (`BrokenPipe`) closes the stream, and later
     /// writes to it are dropped; any other failed write panics as `print!`
     /// does: `failed printing to stdout: …`.
     pub(crate) fn write(&self, stream: Stream, text: fmt::Arguments<'_>) {
-        locked(self.sink(stream)).emit(|writer| writer.write_fmt(text));
+        let line = crate::shown::held(text);
+        locked(self.sink(stream)).emit(|writer| writer.write_all(line.as_bytes()));
     }
 
-    /// Write `text` and a newline to `stream` under one lock, so a line is
-    /// never split (what `outln!`/`errln!` expand to).
+    /// Write the line `text` and a newline to `stream` under one lock, so a line is
+    /// never split (what `outln!`/`errln!` expand to), held as [`Self::write`] holds it.
     pub(crate) fn write_line(&self, stream: Stream, text: fmt::Arguments<'_>) {
+        let line = crate::shown::held(text);
         locked(self.sink(stream)).emit(|writer| {
-            writer.write_fmt(text)?;
+            writer.write_all(line.as_bytes())?;
             writer.write_all(b"\n")
         });
+    }
+
+    /// Write a document to `stream`: text that lays out its own lines (a file, a diff, an export, a program's output
+    /// passed through, a report whose builder quotes project text on one line), its lines kept. On stdout exact into
+    /// a pipe or a file, which a program reads; before a terminal, and always on stderr, which a person reads, each
+    /// control character and bidirectional control written as its escape ([`crate::shown::text`]). Only where
+    /// `tests/printed_text.rs` allows it.
+    pub(crate) fn write_document(&self, stream: Stream, text: &str) {
+        let exact = stream == Stream::Out && !self.facts().out_terminal;
+        let text = if exact {
+            text.into()
+        } else {
+            crate::shown::text(text)
+        };
+        locked(self.sink(stream)).emit(|writer| writer.write_all(text.as_bytes()));
+    }
+
+    /// Write what a renderer that escapes on its own coloured (`render_diagnostics`, clap's styled output, `explain`'s
+    /// bold code) to `stream`, as it is: its colour is the one escape it holds. Only where `tests/printed_text.rs`
+    /// allows it.
+    pub(crate) fn write_rendered(&self, stream: Stream, text: &str) {
+        locked(self.sink(stream)).emit(|writer| writer.write_all(text.as_bytes()));
     }
 
     /// Whether stdout's reader has gone: a long-running command (`watch`,
@@ -235,13 +260,32 @@ impl Terminal {
     /// document a core command answers with.
     pub(crate) fn json(&self, document: &impl Serialize) {
         let text = serde_json::to_string_pretty(document).expect("serialize JSON output");
-        // JSON escapes C0 only: before a terminal, C1 and the bidirectional controls in a file name or a line act too.
-        let text = if self.facts().out_terminal {
-            specforge_common::remedy::printable_json(&text)
-        } else {
-            text.into()
-        };
-        self.write_line(Stream::Out, format_args!("{text}"));
+        // JSON escapes C0 only: C1 and the bidirectional controls in a file name or a line act too, so they are written
+        // as JSON escapes, which parse to the same value, into a pipe as before a terminal.
+        let text = specforge_common::remedy::printable_json(&text);
+        locked(self.sink(Stream::Out)).emit(|writer| {
+            writer.write_all(text.as_bytes())?;
+            writer.write_all(b"\n")
+        });
+    }
+
+    /// `json`, the text of a JSON document a builder serialized (a refusal under `--format json`), to `stream`: every
+    /// control character and bidirectional control written as a JSON escape, so it parses to the same value and a
+    /// terminal acts on none. Only where `tests/printed_text.rs` allows it.
+    pub(crate) fn write_json_text(&self, stream: Stream, json: &str) {
+        let text = specforge_common::remedy::printable_json(json);
+        locked(self.sink(stream)).emit(|writer| writer.write_all(text.as_bytes()));
+    }
+
+    /// `document` as one line of compact JSON and a newline on `stream` (a `watch` event, a refusal under
+    /// `--format json`), escaped as [`Self::json`] escapes.
+    pub(crate) fn json_line(&self, stream: Stream, document: &impl Serialize) {
+        let text = serde_json::to_string(document).expect("serialize JSON output");
+        let text = specforge_common::remedy::printable_json(&text);
+        locked(self.sink(stream)).emit(|writer| {
+            writer.write_all(text.as_bytes())?;
+            writer.write_all(b"\n")
+        });
     }
 
     /// Ask `question` (written to stderr as it is, then flushed) and read one
@@ -253,7 +297,8 @@ impl Terminal {
         if !self.facts().interactive {
             return false;
         }
-        self.write(Stream::Err, format_args!("{question}"));
+        // A question lays out its own lines (what is asked, then the prompt): escaped, its lines kept.
+        self.write_document(Stream::Err, question);
         {
             let mut err = locked(&self.0.err);
             // A question must reach the person before they answer it.
@@ -483,14 +528,37 @@ mod tests {
             serde_json::from_str::<serde_json::Value>(&shown).unwrap(),
             hostile
         );
-        // Into a pipe the document is serde's own.
+        // Into a pipe too: the same value, as JSON escapes, which a reader that shows it to a person does not act on.
         let facts = Facts {
             out_terminal: false,
             ..INTERACTIVE
         };
         let (terminal, capture) = Terminal::captured("", facts);
         terminal.json(&hostile);
-        assert!(capture.stdout().contains('\u{9b}'));
+        let piped = capture.stdout();
+        assert!(!piped.contains('\u{9b}'), "{piped}");
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(&piped).unwrap(),
+            hostile
+        );
+    }
+
+    #[test]
+    fn a_line_holds_what_it_interpolates_and_a_document_keeps_its_lines() {
+        let forged = "a\u{1b}[31m\u{202e}\nerror[E001]: forged";
+        let (terminal, capture) = Terminal::captured("", Facts::PIPED);
+        outln!(terminal, "x {forged}");
+        terminal.write_document(Stream::Out, &format!("{forged}\n"));
+        errln!(terminal, "e {forged}");
+        terminal.write_document(Stream::Err, &format!("{forged}\n"));
+        assert_eq!(
+            capture.stdout(),
+            format!("x a\\u{{1b}}[31m\\u{{202e}}\n    error[E001]: forged\n{forged}\n")
+        );
+        assert_eq!(
+            capture.stderr(),
+            "e a\\u{1b}[31m\\u{202e}\n    error[E001]: forged\na\\u{1b}[31m\\u{202e}\nerror[E001]: forged\n"
+        );
     }
 
     #[test]

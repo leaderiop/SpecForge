@@ -2,7 +2,7 @@ use crate::notes::Notes;
 use crate::options;
 use crate::outcome::{Exit, Refusal};
 use crate::pick::{FieldRows, Picked};
-use crate::terminal::{Terminal, err, errln, out, outln};
+use crate::terminal::{Stream, Terminal, err, errln, outln};
 use specforge_ops::read::export::Format;
 use specforge_ops::read::judged::{InputsRequest, judged_inputs};
 use specforge_ops::read::query::{QueryRequest, query};
@@ -105,12 +105,12 @@ impl Args {
             Ok(document) => {
                 let document = Notes::fixed(terminal).noticed(document).to_string();
                 match self.picked.printed(&document) {
-                    Some(Ok(lines)) => out!(terminal, "{lines}"),
+                    Some(Ok(lines)) => terminal.write_document(Stream::Out, &lines),
                     Some(Err(refused)) => {
                         err!(terminal, "{refused}");
                         return Exit::Failed;
                     }
-                    None => outln!(terminal, "{document}"),
+                    None => terminal.write_document(Stream::Out, &format!("{document}\n")),
                 }
                 Exit::Passed
             }
@@ -148,11 +148,7 @@ impl Args {
             Err(error) => return Refusal::fixed().report(terminal, &error),
         };
         if self.format == Format::Graph {
-            outln!(
-                terminal,
-                "{}",
-                serde_json::to_string_pretty(&answer).expect("serializes")
-            );
+            terminal.json(&answer);
             return Exit::Passed;
         }
         // no verdict state: the rule's setting is off, or the entity owes none (`unless_set`, `judged_while`)

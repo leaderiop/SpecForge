@@ -241,3 +241,40 @@ fn a_value_shaped_like_a_credential_is_written_masked_in_every_command() {
         }
     }
 }
+
+/// No line of `out` starts at column 0 with what [`FORGED`] planted.
+fn no_forged_line(what: &str, out: &str) {
+    assert!(
+        !out.contains('\u{1b}') && !out.contains('\u{202e}'),
+        "{what}: {out:?}"
+    );
+    assert!(
+        !out.lines().any(|l| l.starts_with("error[E001]")),
+        "{what}: {out}"
+    );
+}
+
+#[specforge_test_macros::test(requirement = "FEATURE-017")]
+fn doctor_and_extensions_name_a_file_entry_s_path_escaped() {
+    // A component-file entry's source column is the path as specforge.json writes it.
+    let project = project(
+        r#"{"name": "e", "spec_root": "spec", "extensions": ["@gsd/core", "./a\nerror[E001]: forged path\u202e.wasm", "x=./b\u001b[31m\nerror[E001]: forged.wasm"]}"#,
+    );
+    for command in ["extensions", "doctor"] {
+        let out = run(&project, &[command]);
+        no_forged_line(command, &out);
+        assert!(out.contains("forged path"), "{command}: {out}");
+    }
+}
+
+#[specforge_test_macros::test(requirement = "FEATURE-017")]
+fn every_line_a_command_writes_holds_what_it_interpolates() {
+    // A message the CLI prints through its own line (a refusal naming a path) and one through a renderer: neither
+    // writes a raw control character or a line of its own, whatever path or text it interpolates.
+    let project = project(r#"{"name": "x", "spec_root": "spec", "extensions": ["@gsd/core"]}"#);
+    let missing = "gone\u{1b}[31m\u{202e}\nerror[E001]: forged";
+    for args in [["query", missing], ["trace", missing], ["format", missing]] {
+        let out = run(&project, &args);
+        no_forged_line(&args.join(" "), &out);
+    }
+}

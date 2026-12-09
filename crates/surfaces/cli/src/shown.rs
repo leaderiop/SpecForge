@@ -1,9 +1,34 @@
-//! Text a person, a project or a repository wrote, as a terminal may show it (ADR 0230, ADR 0231): the one place the
-//! CLI escapes what it prints of a diagnostic's message or help, a refusal, a file's text, or a name a project wrote.
-//! Every line the CLI writes of such text goes through [`text`] or [`line`]; `tests/printed_text.rs` holds every other
-//! CLI source to that (no escape call of its own, no message or help printed around these two).
+//! The CLI's output module (ADR 0230, ADR 0231): what a command writes reaches a terminal only through
+//! [`crate::terminal::Terminal`], and only in one of three forms, each held here.
+//!
+//! - A line (`outln!`, `errln!`, `out!`, `err!`, a note): [`held`], every control character (ESC, C1) and
+//!   bidirectional control (U+202E) written as its escape, and every line after the first indented under it. Whatever
+//!   a line interpolates (a message, a name, a path, an error) can neither act on a terminal nor start a line of its
+//!   own, so an `error[...]` it holds is never at column 0.
+//! - A document ([`crate::terminal::Terminal::write_document`]): text that lays out its own lines (a diff, a file, an
+//!   export, a rendered report): escaped as a line is, its lines kept. `tests/printed_text.rs` allows it only where the
+//!   text is a document, each place with its reason.
+//! - Rendered colour ([`crate::terminal::Terminal::write_rendered`]): what a renderer that escapes on its own coloured
+//!   (`render_diagnostics`, clap's styled help, `explain`'s bold code), written as it is; allowed the same way.
+//!
+//! [`text`] and [`line`] write project text inside a line or a document: a message keeps its lines, a name keeps one.
+//! No other CLI source escapes (`tests/printed_text.rs`).
 
 use std::borrow::Cow;
+use std::fmt;
+
+/// How far a line's later lines are indented under it: as a diagnostic's message is (`specforge_common::continued`).
+const INDENT: usize = 4;
+
+/// A line as the terminal writes it: `line` formatted, [`text`]'s escapes, and every line after the first indented
+/// under it (an empty one stays empty), so no line it holds starts at column 0.
+pub(crate) fn held(line: fmt::Arguments<'_>) -> String {
+    let formatted = match line.as_str() {
+        Some(literal) => Cow::Borrowed(literal),
+        None => Cow::Owned(line.to_string()),
+    };
+    specforge_common::continued(&text(&formatted), INDENT).into_owned()
+}
 
 /// A message, a help, or a file's text, which may lay out its own lines: each control character (ESC, C1) and
 /// bidirectional control (U+202E) written as its escape, its line breaks and tabs kept. Project-written text a
@@ -12,8 +37,8 @@ pub(crate) fn text(text: &str) -> Cow<'_, str> {
     specforge_common::remedy::printable_lines(text)
 }
 
-/// One line of written text (a name, an alias, a scheme, a value, a note): [`text`]'s escapes, a line break and a tab
-/// escaped too, so it can never start a line of its own.
+/// One line of written text (a name, an alias, a scheme, a value, a path, a note): [`text`]'s escapes, a line break
+/// and a tab escaped too, so it can never start a line of its own.
 pub(crate) fn line(text: &str) -> Cow<'_, str> {
     specforge_common::remedy::printable(text)
 }
@@ -29,5 +54,15 @@ mod tests {
         assert_eq!(line(written), "a\\u{1b}[31m\\u{202e}b\\nerror[E001]: c\\td");
         assert!(matches!(text("plain"), Cow::Borrowed("plain")));
         assert!(matches!(line("plain"), Cow::Borrowed("plain")));
+    }
+
+    #[test]
+    fn a_line_s_later_lines_are_indented_and_nothing_in_it_acts_on_a_terminal() {
+        let written = "a\u{1b}[31m\u{202e}b\nerror[E001]: forged\n\nnext";
+        assert_eq!(
+            held(format_args!("x {written}")),
+            "x a\\u{1b}[31m\\u{202e}b\n    error[E001]: forged\n\n    next"
+        );
+        assert_eq!(held(format_args!("plain")), "plain");
     }
 }

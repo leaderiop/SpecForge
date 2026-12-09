@@ -12,7 +12,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use crate::outcome::Exit;
-use crate::terminal::{Terminal, err, errln, out};
+use crate::terminal::{Stream, Terminal, errln};
 use specforge_ops::authoring::hook::{self, Filter};
 use specforge_ops::host::render::SPEC_GUARD;
 use specforge_ops::host::{Host, HostHookEvent, HostRenderer, HostReply};
@@ -88,9 +88,9 @@ impl Args {
             return Exit::Passed;
         };
         let reply = answer(&*adapter, &self, event, stdin, cwd, load, terminal);
-        out!(terminal, "{}", reply.stdout);
+        terminal.write_document(Stream::Out, &reply.stdout);
         if !reply.stderr.is_empty() {
-            err!(terminal, "{}", reply.stderr);
+            terminal.write_document(Stream::Err, &reply.stderr);
         }
         if reply.exit_code == 0 {
             Exit::Passed
@@ -211,7 +211,7 @@ fn answer(
     let caller = crate::caller::of(false, crate::outcome::OutputFormat::Human, terminal);
     let outcome = hook::run(&view, &args.route, &read, caller);
     if !outcome.stderr.is_empty() {
-        err!(terminal, "{}", outcome.stderr);
+        terminal.write_document(Stream::Err, &outcome.stderr);
     }
     adapter.write_answer(&read, &outcome.answer)
 }

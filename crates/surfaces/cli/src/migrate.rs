@@ -1,6 +1,6 @@
 use crate::notes::Notes;
 use crate::outcome::{Exit, OutputArg, OutputFormat, Refusal, Written};
-use crate::terminal::{Terminal, outln};
+use crate::terminal::{Stream, Terminal};
 use specforge_ops::authoring::migrate::{
     self, MigrateDocument, MigrationStatus, Request, RollbackSummary,
 };
@@ -103,10 +103,7 @@ impl Args {
         // the failure's message, whatever its cause.
         notes.carried(&outcome.structural_differences());
         if let Some(failure) = outcome.failure() {
-            notes.person(format_args!(
-                "{}",
-                crate::shown::text(&OpError::from(failure).message)
-            ));
+            notes.person(format_args!("{}", OpError::from(failure).message));
         }
         Exit::of_verdict(outcome.ok())
     }
@@ -173,16 +170,14 @@ fn print_migration(
         OutputFormat::Human => {
             if document.dry_run {
                 for d in &document.diffs {
-                    outln!(terminal, "{}", crate::shown::text(&d.unified_text));
+                    terminal.write_document(
+                        Stream::Out,
+                        &format!("{}\n", crate::shown::text(&d.unified_text)),
+                    );
                 }
             }
             for d in &document.diagnostics.0 {
-                notes.person(format_args!(
-                    "{}[{}]: {}",
-                    d.severity,
-                    d.code,
-                    crate::shown::text(&d.message)
-                ));
+                notes.person(format_args!("{}[{}]: {}", d.severity, d.code, d.message));
             }
 
             notes.person(format_args!(

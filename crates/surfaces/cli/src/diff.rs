@@ -74,10 +74,16 @@ fn print_human(terminal: &Terminal, found: &DiffAnswer) {
         };
         let mut line = format!("{mark} {} {}", node.kind, node.id);
         if !node.fields.is_empty() {
-            line.push_str(&format!("  fields: {}", node.fields.join(", ")));
+            line.push_str(&crate::shown::held(format_args!(
+                "  fields: {}",
+                node.fields.join(", ")
+            )));
         }
         if !node.aspects.is_empty() {
-            line.push_str(&format!("  aspects: {}", node.aspects.join(", ")));
+            line.push_str(&crate::shown::held(format_args!(
+                "  aspects: {}",
+                node.aspects.join(", ")
+            )));
         }
         outln!(terminal, "{line}");
     }

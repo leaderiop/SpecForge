@@ -5,7 +5,7 @@
 use crate::notes::Notes;
 use crate::outcome::{Exit, OutputArg, OutputFormat, Refusal, Written};
 use crate::project::ProjectArg;
-use crate::terminal::{Terminal, outln};
+use crate::terminal::{Stream, Terminal, outln};
 use specforge_ops::authoring::apply::Origin;
 use specforge_ops::authoring::edit::{self, Edit, Input, Obligation, Revised};
 use specforge_ops::view::ProjectView;
@@ -77,7 +77,7 @@ pub(crate) fn execute_on(
         }
         OutputFormat::Human => {
             if !report.diff.is_empty() {
-                outln!(terminal, "{}", report.diff.trim_end());
+                terminal.write_document(Stream::Out, &format!("{}\n", report.diff.trim_end()));
             }
             let files = report.affected_files.len();
             match (edited.wrote.previewed(), files) {

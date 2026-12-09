@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use crate::outcome::{Exit, OutputArg, OutputFormat, Refusal};
 use crate::project::ProjectArg;
-use crate::terminal::{Terminal, outln};
+use crate::terminal::{Stream, Terminal, outln};
 use specforge_component::ComponentRuntime;
 use specforge_diagnostics::{WRAP_WIDTH, wrap};
 use specforge_ops::read::explain::{Entry, Explanation, explain};
@@ -73,12 +73,19 @@ fn print(explanation: &Explanation, terminal: &Terminal) {
 /// The entry, its code bold only where stdout is coloured, its docs link last.
 fn print_entry(entry: &Entry, terminal: &Terminal) {
     if terminal.facts().color_out {
-        outln!(terminal, "\x1b[1m{}\x1b[0m: {}\n", entry.code, entry.title);
+        terminal.write_rendered(
+            Stream::Out,
+            &format!("\x1b[1m{}\x1b[0m: {}\n\n", entry.code, entry.title),
+        );
     } else {
         outln!(terminal, "{}: {}\n", entry.code, entry.title);
     }
-    outln!(terminal, "{}", wrap(&entry.explanation, WRAP_WIDTH));
-    outln!(terminal, "\nOwner: {}", entry.owner);
+    terminal.write_document(
+        Stream::Out,
+        &format!("{}\n", wrap(&entry.explanation, WRAP_WIDTH)),
+    );
+    outln!(terminal);
+    outln!(terminal, "Owner: {}", entry.owner);
     outln!(terminal, "Level: {}", entry.level);
     if let Some(docs) = &entry.docs {
         outln!(terminal, "Docs: {docs}");

@@ -1,7 +1,7 @@
 use crate::options;
 use crate::outcome::{Exit, OutputFormat, Refusal};
 use crate::pick::Picked;
-use crate::terminal::{Terminal, err, out, outln};
+use crate::terminal::{Stream, Terminal, err};
 use specforge_ops::authoring::apply::{self, Origin, RECORD_REFUSED};
 use specforge_ops::read::context::{self, ContextRequest, PACK_FORMAT};
 use specforge_ops::read::export::Format;
@@ -83,12 +83,12 @@ impl Args {
             return Refusal::of(OutputFormat::Json).report(terminal, &error);
         }
         match self.picked.printed(&pack.text) {
-            Some(Ok(lines)) => out!(terminal, "{lines}"),
+            Some(Ok(lines)) => terminal.write_document(Stream::Out, &lines),
             Some(Err(refused)) => {
                 err!(terminal, "{refused}");
                 return Exit::Failed;
             }
-            None => outln!(terminal, "{}", pack.text),
+            None => terminal.write_document(Stream::Out, &format!("{}\n", pack.text)),
         }
         Exit::Passed
     }

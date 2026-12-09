@@ -10,7 +10,7 @@ mod args;
 
 use super::{VerbArgs, shown};
 use crate::outcome::Exit;
-use crate::terminal::{Terminal, errln, outln};
+use crate::terminal::{Stream, Terminal, errln, outln};
 use args::*;
 
 /// `specforge git [--in <dir>] <action>`: with `--in`, the action runs as if typed in `dir`, as `git -C` runs one
@@ -294,9 +294,10 @@ impl Action {
                     ports,
                     |v| git::show(v, &object),
                     |t, a| match &a.text {
-                        Some(text) => {
-                            outln!(t, "{}", crate::shown::text(text.trim_end_matches('\n')))
-                        }
+                        Some(text) => t.write_document(
+                            Stream::Out,
+                            &format!("{}\n", crate::shown::text(text.trim_end_matches('\n'))),
+                        ),
                         None => outln!(t, "{} ({} bytes, binary)", a.sha, a.bytes),
                     },
                 )
@@ -661,9 +662,13 @@ fn diff_human(t: &Terminal, a: &git::DiffAnswer, (patch, stat, shortstat): (bool
             outln!(t, "Binary files {from} and {to} differ");
             continue;
         }
-        outln!(t, "--- {from}\n+++ {to}");
+        outln!(t, "--- {from}");
+        outln!(t, "+++ {to}");
         if let Some(text) = &file.patch {
-            outln!(t, "{}", crate::shown::text(text.trim_end_matches('\n')));
+            t.write_document(
+                Stream::Out,
+                &format!("{}\n", crate::shown::text(text.trim_end_matches('\n'))),
+            );
         }
     }
 }

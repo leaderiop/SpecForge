@@ -36,7 +36,10 @@ impl<'t> Notes<'t> {
     /// format. Call it before the document (ADR 0111 D8).
     pub(crate) fn beside(&self, notices: &[Diagnostic]) {
         for notice in notices {
-            self.line(format_args!("{}", specforge_common::render_plain(notice)));
+            // Rendered as `check` renders it: a message's later lines already indented under it.
+            let rendered = specforge_common::render_plain(notice);
+            self.terminal
+                .write_document(Stream::Err, &format!("{rendered}\n"));
         }
     }
 

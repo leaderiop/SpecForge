@@ -8,7 +8,7 @@
 //! printed by [`Refusal::report`] and nowhere else: `error[CODE]: message`
 //! on stderr, or under JSON output the error document on stdout.
 
-use crate::terminal::{Terminal, err};
+use crate::terminal::{Stream, Terminal};
 use specforge_common::{Code, ProjectPath};
 use specforge_ops::{OpError, OpErrorKind, Writes, Wrote};
 use std::path::Path;
@@ -132,7 +132,9 @@ impl<'a> Refusal<'a> {
         let error = error.as_ref();
         match self.format {
             OutputFormat::Json => terminal.json(&error_document(error, self.root)),
-            OutputFormat::Human => err!(terminal, "{}", error_lines(error, self.root)),
+            OutputFormat::Human => {
+                terminal.write_document(Stream::Err, &error_lines(error, self.root))
+            }
         }
         self.exit
     }
@@ -205,16 +207,15 @@ pub(crate) fn error_document<'a>(error: &'a OpError, root: Option<&Path>) -> Err
 /// `  wrote: file` per file left written; each line newline-terminated.
 pub(crate) fn error_lines(error: &OpError, root: Option<&Path>) -> String {
     // A message quotes what a person or a repository typed; a line it lays out itself stays a line.
-    let mut lines = format!(
-        "error[{}]: {}\n",
-        error.code,
-        crate::shown::text(&error.message)
-    );
+    let mut lines = crate::shown::held(format_args!("error[{}]: {}\n", error.code, error.message));
     if let Some(suggestion) = &error.suggestion {
-        lines.push_str(&format!("  hint: {}\n", crate::shown::text(suggestion)));
+        lines.push_str(&crate::shown::held(format_args!("  hint: {suggestion}\n")));
     }
     for file in error.writes.named(root) {
-        lines.push_str(&format!("  wrote: {}\n", crate::shown::line(file.as_ref())));
+        lines.push_str(&crate::shown::held(format_args!(
+            "  wrote: {}\n",
+            crate::shown::line(file.as_ref())
+        )));
     }
     lines
 }

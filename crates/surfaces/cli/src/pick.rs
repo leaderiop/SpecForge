@@ -7,7 +7,7 @@
 //! print nothing, and are not an error.
 
 use crate::outcome::{Exit, OutputFormat};
-use crate::terminal::{Terminal, errln, out};
+use crate::terminal::{Stream, Terminal, errln};
 use serde_json::Value;
 
 /// The rules every surface's long help states.
@@ -223,11 +223,7 @@ impl<R: Rows> Picked<R> {
         let lines = self.shape.shaped(texts);
         // A picked string is a file's text, a commit subject or a response: exact into a pipe, which a script
         // reads, but escaped before a terminal, where an escape sequence would act (ADR 0339 D4).
-        if terminal.facts().out_terminal {
-            out!(terminal, "{}", crate::shown::text(&lines));
-        } else {
-            out!(terminal, "{lines}");
-        }
+        terminal.write_document(Stream::Out, &lines);
         Ok(())
     }
 }

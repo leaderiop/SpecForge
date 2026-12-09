@@ -1,7 +1,7 @@
 use crate::notes::Notes;
 use crate::options;
 use crate::outcome::{Exit, Refusal};
-use crate::terminal::{Terminal, out};
+use crate::terminal::{Stream, Terminal};
 use specforge_ops::read::model::{FieldLevel, GroupBy, ModelFormat, ModelOptions};
 use specforge_ops::view::ProjectView;
 
@@ -85,7 +85,7 @@ impl Args {
         match specforge_ops::read::model::model(&ProjectView::of(&project), &options) {
             Ok(document) => {
                 let document = Notes::fixed(terminal).noticed(document);
-                out!(terminal, "{}", document);
+                terminal.write_document(Stream::Out, &document);
                 Exit::Passed
             }
             Err(error) => Refusal::fixed().report(terminal, &error),

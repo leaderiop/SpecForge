@@ -1,5 +1,5 @@
 use crate::outcome::{Exit, OutputArg, OutputFormat, Refusal};
-use crate::terminal::{Terminal, out};
+use crate::terminal::{Stream, Terminal};
 use serde::Serialize;
 use specforge_ops::analysis::doctor::on_path::{self, OnPath};
 use specforge_ops::analysis::doctor::{
@@ -75,10 +75,9 @@ impl Args {
                     specforge_on_path: path_binary.as_ref(),
                 });
             }
-            OutputFormat::Human => out!(
-                terminal,
-                "{}",
-                render_human(&report, path_binary.as_ref(), &credentials)
+            OutputFormat::Human => terminal.write_document(
+                Stream::Out,
+                &render_human(&report, path_binary.as_ref(), &credentials),
             ),
         }
 
@@ -98,7 +97,7 @@ fn render_human(
     let mut out = String::new();
     macro_rules! line {
         () => { out.push('\n') };
-        ($($arg:tt)*) => {{ out.push_str(&format!($($arg)*)); out.push('\n'); }};
+        ($($arg:tt)*) => {{ out.push_str(&crate::shown::held(format_args!($($arg)*))); out.push('\n'); }};
     }
     // The config itself, when doctor has something to say about it (E069,
     // or no specforge.json at the root).
@@ -135,11 +134,11 @@ fn render_human(
             Status::Loaded => String::new(),
             other => format!(" [{}]", other.as_str()),
         };
-        // An entry's name is as specforge.json writes it.
+        // An entry's name and a file entry's source (its path) are as specforge.json writes them: on one line.
         line!(
             "  {}{version} ({}){status} — {} enhancement(s)",
             crate::shown::line(&ext.name),
-            ext.source,
+            crate::shown::line(&ext.source.to_string()),
             ext.enhancement_count
         );
         for read in &ext.inputs {
@@ -191,11 +190,7 @@ fn render_human(
         line!("  none");
     }
     for (keyword, shadow) in shadowed {
-        line!(
-            "  '{keyword}' [{}] {}",
-            shadow.code,
-            crate::shown::text(&shadow.check)
-        );
+        line!("  '{keyword}' [{}] {}", shadow.code, shadow.check);
     }
 
     line!();
@@ -325,15 +320,14 @@ fn finding_lines(out: &mut String, finding: &Finding) {
         FindingStatus::Info => "INFO",
     };
     // A finding quotes a diagnostic's message and help: escaped as every human renderer escapes them.
-    out.push_str(&format!(
+    out.push_str(&crate::shown::held(format_args!(
         "  [{tag}] [{}] {}\n",
-        finding.code,
-        crate::shown::text(&finding.check)
-    ));
-    out.push_str(&format!(
+        finding.code, finding.check
+    )));
+    out.push_str(&crate::shown::held(format_args!(
         "    fix: {}\n",
-        crate::shown::text(&finding.remediation)
-    ));
+        finding.remediation
+    )));
 }
 
 #[cfg(test)]

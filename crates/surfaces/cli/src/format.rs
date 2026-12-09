@@ -1,5 +1,5 @@
 use crate::outcome::{Exit, OutputArg, OutputFormat, Refusal, Written};
-use crate::terminal::{Terminal, errln, out, outln};
+use crate::terminal::{Stream, Terminal, errln, outln};
 use specforge_common::{Diagnostic, ProjectPath, ProjectRoot};
 use specforge_formatter::unified_diff;
 use specforge_ops::authoring::format::{self, Mode, Request};
@@ -120,12 +120,11 @@ impl Args {
             let shown = shown(&change.path);
             if self.diff {
                 // The file's own text: its lines kept, every other control character escaped.
-                out!(
-                    terminal,
-                    "{}",
-                    crate::shown::text(
-                        &unified_diff(&shown, &change.before, &change.after).diff_text
-                    )
+                terminal.write_document(
+                    Stream::Out,
+                    &crate::shown::text(
+                        &unified_diff(&shown, &change.before, &change.after).diff_text,
+                    ),
                 );
             } else if change.written || !mode.writes() {
                 outln!(terminal, "{shown}");
@@ -150,7 +149,7 @@ impl Args {
 /// `<severity>[<code>]: <message>` (a configuration file's W141 or E069
 /// names its file itself).
 fn print_diagnostic(d: &Diagnostic, terminal: &Terminal) {
-    let message = crate::shown::text(&d.message);
+    let message = &d.message;
     match &d.span {
         Some(span) if !span.file.as_str().is_empty() => {
             errln!(
@@ -195,7 +194,7 @@ fn run_stdin(root: &ProjectRoot, dir: &Path, runtime: SharedRuntime, terminal: &
         print_diagnostic(d, terminal);
     }
 
-    out!(terminal, "{}", result.formatted);
+    terminal.write_document(Stream::Out, &result.formatted);
     terminal.flush();
 
     Exit::of_verdict(result.complete())

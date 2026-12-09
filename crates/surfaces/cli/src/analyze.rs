@@ -6,7 +6,7 @@
 
 use crate::notes::Notes;
 use crate::outcome::{Exit, OutputArg, OutputFormat, Refusal};
-use crate::terminal::{Terminal, outln};
+use crate::terminal::{Stream, Terminal, outln};
 use specforge_common::{codes, diagnostic_summary, render_diagnostics, truncate_diagnostics};
 use specforge_ops::Caller;
 use specforge_ops::analysis::analyze::{
@@ -150,7 +150,7 @@ fn human(outcome: &AnalyzeOutcome, project: &CompiledProject, terminal: &Termina
             truncate_diagnostics(&mut rendered_findings);
             let rendered = render_diagnostics(&rendered_findings, &sources, color);
             if !rendered.is_empty() {
-                outln!(terminal, "{rendered}");
+                terminal.write_rendered(Stream::Out, &format!("{rendered}\n"));
             } else {
                 for d in &rendered_findings {
                     outln!(terminal, "  [{d}]");
@@ -167,17 +167,14 @@ fn human(outcome: &AnalyzeOutcome, project: &CompiledProject, terminal: &Termina
         }
         outln!(terminal);
     }
-    outln!(
-        terminal,
-        "{}",
-        diagnostic_summary(
-            &reports
-                .iter()
-                .flat_map(|r| r.findings.iter().cloned())
-                .collect::<Vec<_>>(),
-            color,
-        )
+    let summary = diagnostic_summary(
+        &reports
+            .iter()
+            .flat_map(|r| r.findings.iter().cloned())
+            .collect::<Vec<_>>(),
+        color,
     );
+    terminal.write_rendered(Stream::Out, &format!("{summary}\n"));
 }
 
 /// A pass summary as `key: value` lines, nested keys dotted. Its shape is

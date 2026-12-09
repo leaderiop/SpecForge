@@ -1,5 +1,5 @@
 use crate::outcome::{Exit, OutputArg, OutputFormat, Refusal};
-use crate::terminal::{Terminal, outln};
+use crate::terminal::{Stream, Terminal, outln};
 use specforge_ops::read::infer::{InferenceGuide, KindGuide, guide, kind_guide};
 use specforge_ops::view::ProjectView;
 
@@ -96,7 +96,7 @@ fn print_overview(guide: &InferenceGuide, terminal: &Terminal) {
             .collect();
         outln!(terminal, "  fields: {}", fields.join(", "));
         if !kind.guide.is_empty() {
-            outln!(terminal, "{}", indented(&kind.guide, "  "));
+            terminal.write_document(Stream::Out, &format!("{}\n", indented(&kind.guide, "  ")));
         }
     }
     // One line per reason, in the order the reasons first come.
@@ -164,7 +164,10 @@ fn print_kind(guide: &KindGuide, terminal: &Terminal) {
         outln!(terminal, "Existing: {}", guide.existing.join(", "));
     }
     outln!(terminal, "Guide:");
-    outln!(terminal, "{}", indented(&guide.guide, "  "));
+    terminal.write_document(Stream::Out, &format!("{}\n", indented(&guide.guide, "  ")));
     outln!(terminal, "Example:");
-    outln!(terminal, "{}", indented(&guide.example(), "  "));
+    terminal.write_document(
+        Stream::Out,
+        &format!("{}\n", indented(&guide.example(), "  ")),
+    );
 }

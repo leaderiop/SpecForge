@@ -3,7 +3,7 @@
 //! `specforge.infer_progress` answer; `--gaps` adds the unanalyzed files
 //! by directory and `--gaps-detail` the `specforge.infer_gaps` report.
 
-use crate::terminal::{Terminal, out, outln};
+use crate::terminal::{Stream, Terminal, outln};
 
 use crate::outcome::{Exit, OutputArg, OutputFormat, Refusal};
 use serde::Serialize;
@@ -104,10 +104,9 @@ fn run_over(
             });
         }
         OutputFormat::Human => {
-            out!(
-                terminal,
-                "{}",
-                render_human(&progress, show_gaps, show_stale, gaps.as_ref())
+            terminal.write_document(
+                Stream::Out,
+                &render_human(&progress, show_gaps, show_stale, gaps.as_ref()),
             );
             if !progress.recorded {
                 outln!(terminal);
@@ -126,7 +125,7 @@ fn render_human(progress: &Progress, gaps: bool, stale: bool, detail: Option<&Ga
     let mut out = String::new();
     macro_rules! line {
         () => { out.push('\n') };
-        ($($arg:tt)*) => {{ out.push_str(&format!($($arg)*)); out.push('\n'); }};
+        ($($arg:tt)*) => {{ out.push_str(&crate::shown::held(format_args!($($arg)*))); out.push('\n'); }};
     }
     let summary = &progress.summary;
     let pct = if summary.files_total > 0 {

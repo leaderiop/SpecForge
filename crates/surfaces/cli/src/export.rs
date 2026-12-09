@@ -2,7 +2,7 @@ use crate::notes::Notes;
 use crate::options;
 use crate::outcome::{Exit, Refusal};
 use crate::pick::{FieldRows, Picked};
-use crate::terminal::{Terminal, err, errln, out, outln};
+use crate::terminal::{Stream, Terminal, err, errln};
 use specforge_ops::read::export;
 use specforge_ops::read::schema::SchemaRequest;
 use specforge_ops::view::ProjectView;
@@ -125,12 +125,12 @@ impl Args {
             Err(error) => return Refusal::fixed().report(terminal, &error),
         };
         match self.picked.printed(&output) {
-            Some(Ok(lines)) => out!(terminal, "{lines}"),
+            Some(Ok(lines)) => terminal.write_document(Stream::Out, &lines),
             Some(Err(refused)) => {
                 err!(terminal, "{refused}");
                 return Exit::Failed;
             }
-            None => outln!(terminal, "{}", output),
+            None => terminal.write_document(Stream::Out, &format!("{output}\n")),
         }
 
         if let export::CacheWrite::WriteFailed { dir, error } = &recorded.cache {
@@ -227,7 +227,7 @@ impl SchemaArgs {
         match output {
             Ok(text) => {
                 let text = Notes::fixed(terminal).noticed(text);
-                outln!(terminal, "{text}");
+                terminal.write_document(Stream::Out, &format!("{text}\n"));
                 Exit::Passed
             }
             Err(error) => Refusal::fixed().report(terminal, &error),

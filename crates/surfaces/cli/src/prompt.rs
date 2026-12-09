@@ -8,7 +8,7 @@
 
 use crate::outcome::{Exit, OutputArg, OutputFormat, Refusal};
 use crate::project::ProjectArg;
-use crate::terminal::{Terminal, errln, outln};
+use crate::terminal::{Stream, Terminal, errln};
 use specforge_ops::OpErrorKind;
 use specforge_ops::extension::prompt::{ExtensionPrompts, PromptArgs, RenderError, render};
 use specforge_ops::host::Host;
@@ -182,14 +182,9 @@ pub(crate) fn served(
                 OutputFormat::Json => terminal.json(&rendered.document()),
                 OutputFormat::Human => {
                     for message in &rendered.messages {
-                        outln!(terminal, "{}", message.text);
+                        terminal.write_document(Stream::Out, &format!("{}\n", message.text));
                     }
-                    outln!(
-                        terminal,
-                        "{}",
-                        serde_json::to_string_pretty(&rendered.payload)
-                            .expect("a payload serializes")
-                    );
+                    terminal.json(&rendered.payload);
                 }
             }
             Exit::Passed
@@ -223,7 +218,7 @@ fn failed(error: &RenderError, format: OutputFormat, terminal: &Terminal) -> Exi
             _ => unreachable!("only a call has no refusal"),
         },
     };
-    errln!(terminal, "{}", text.trim_end());
+    terminal.write_document(Stream::Err, &format!("{}\n", text.trim_end()));
     if usage { Exit::Unjudged } else { Exit::Failed }
 }
 

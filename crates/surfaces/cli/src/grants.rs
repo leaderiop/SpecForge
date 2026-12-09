@@ -287,10 +287,10 @@ fn print_listing(terminal: &Terminal, store: &str, listing: &GrantsListing) {
             terminal,
             "warning[{}]: {}",
             diagnostic.code,
-            crate::shown::text(&diagnostic.message)
+            diagnostic.message
         );
         if let Some(suggestion) = &diagnostic.suggestion {
-            errln!(terminal, "  {}", crate::shown::text(suggestion));
+            errln!(terminal, "  {suggestion}");
         }
     }
     if listing.extensions.is_empty() {

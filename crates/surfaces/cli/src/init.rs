@@ -88,12 +88,14 @@ fn init_at(
                 outln!(terminal, "  {file}");
             }
             if outcome.extensions.is_empty() {
+                outln!(terminal);
                 outln!(
                     terminal,
-                    "\nNo extensions installed. Add one with: specforge add <extension>"
+                    "No extensions installed. Add one with: specforge add <extension>"
                 );
             }
-            outln!(terminal, "\nNext steps:");
+            outln!(terminal);
+            outln!(terminal, "Next steps:");
             outln!(terminal, "  specforge check    # validate your spec files");
             outln!(terminal, "  specforge export   # export the graph");
             if outcome

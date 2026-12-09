@@ -8,7 +8,7 @@
 use crate::edit::execute_on;
 use crate::outcome::{Exit, OutputArg, OutputFormat, Refusal};
 use crate::project::ProjectArg;
-use crate::terminal::{Terminal, err, outln};
+use crate::terminal::{Stream, Terminal, err};
 use clap::{Arg, ArgAction, ArgMatches, Command};
 use specforge_ops::authoring::edit::{self, Edit, FieldInfo, Input, Obligation};
 use specforge_ops::view::ProjectView;
@@ -291,7 +291,7 @@ impl Args {
         {
             Ok(matches) => matches,
             Err(e) => {
-                err!(terminal, "{}", e.render());
+                terminal.write_document(Stream::Err, &e.render().to_string());
                 return Exit::Unjudged;
             }
         };
@@ -301,7 +301,10 @@ impl Args {
             .unwrap_or(OutputFormat::Human);
         let Some(kind) = first.get_one::<String>(KIND) else {
             // Only `new --help` gets here: the other positionals are required.
-            outln!(terminal, "{}", command(None).render_long_help());
+            terminal.write_document(
+                Stream::Out,
+                &format!("{}\n", command(None).render_long_help()),
+            );
             return Exit::Passed;
         };
         // The project the words name is read before the line can be (ADR 0053 D7a): the fields are its own.
@@ -325,12 +328,12 @@ impl Args {
         {
             Ok(matches) => matches,
             Err(e) => {
-                err!(terminal, "{}", e.render());
+                terminal.write_document(Stream::Err, &e.render().to_string());
                 return Exit::Unjudged;
             }
         };
         if matches.get_flag(HELP) {
-            outln!(terminal, "{}", cmd.render_long_help());
+            terminal.write_document(Stream::Out, &format!("{}\n", cmd.render_long_help()));
             return Exit::Passed;
         }
         let named = matches.get_one::<PathBuf>(ProjectArg::NAME);

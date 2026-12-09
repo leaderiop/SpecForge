@@ -72,14 +72,9 @@ impl Args {
 
         if outcome.failures().next().is_some() {
             for (name, e) in outcome.failures() {
-                errln!(
-                    terminal,
-                    "error[{}]: {name}: {}",
-                    e.code,
-                    crate::shown::text(&e.message)
-                );
+                errln!(terminal, "error[{}]: {name}: {}", e.code, e.message);
                 if let Some(hint) = &e.suggestion {
-                    errln!(terminal, "  hint: {}", crate::shown::text(hint));
+                    errln!(terminal, "  hint: {hint}");
                 }
             }
             errln!(terminal, "no extension was updated");

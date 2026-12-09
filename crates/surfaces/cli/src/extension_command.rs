@@ -21,7 +21,7 @@
 use crate::outcome::Exit;
 use crate::pick::{FIELDS, PICK, Picked};
 use crate::project::ProjectArg;
-use crate::terminal::{Stream, Terminal, err, errln, out};
+use crate::terminal::{Stream, Terminal, errln};
 use clap::builder::PossibleValuesParser;
 use clap::parser::ValueSource;
 use clap::{Arg, ArgAction, ArgMatches, Command};
@@ -87,7 +87,11 @@ pub fn run(
             } else {
                 CommandFormat::Human
             };
-            err!(terminal, "{}", written(&RunError::NoProject(error), format));
+            write_refusal(
+                terminal,
+                format,
+                &written(&RunError::NoProject(error), format),
+            );
             return Exit::Failed.code();
         }
     };
@@ -143,9 +147,11 @@ pub(crate) fn run_in(
         let mut names: Vec<&str> = builtins.iter().map(String::as_str).collect();
         names.extend(routed.shorts());
         if let Some(close) = specforge_common::find_close_match(ext, names) {
-            errln!(terminal, "\n  tip: a similar subcommand exists: '{close}'");
+            errln!(terminal);
+            errln!(terminal, "  tip: a similar subcommand exists: '{close}'");
         }
-        errln!(terminal, "\nFor more information, try 'specforge --help'.");
+        errln!(terminal);
+        errln!(terminal, "For more information, try 'specforge --help'.");
         return INVALID_INPUT_EXIT;
     }
     let requested = rest.first().and_then(|requested| {
@@ -188,7 +194,7 @@ pub(crate) fn run_in(
     let matches = match command_line(ext, &commands).try_get_matches_from(rest) {
         Ok(matches) => matches,
         Err(e) if json && !is_display(&e) => {
-            errln!(terminal, "{}", usage_error(&e, requested));
+            terminal.json_line(Stream::Err, &usage_error(&e, requested));
             return INVALID_INPUT_EXIT;
         }
         Err(e) => {
@@ -200,9 +206,9 @@ pub(crate) fn run_in(
             };
             let rendered = e.render();
             if color {
-                terminal.write(stream, format_args!("{}", rendered.ansi()));
+                terminal.write_rendered(stream, &rendered.ansi().to_string());
             } else {
-                terminal.write(stream, format_args!("{rendered}"));
+                terminal.write_document(stream, &rendered.to_string());
             }
             return e.exit_code();
         }
@@ -227,11 +233,7 @@ pub(crate) fn run_in(
                 format.as_str()
             ),
         );
-        errln!(
-            terminal,
-            "{}",
-            serde_json::to_string(&refused).expect("a command error serializes")
-        );
+        terminal.json_line(Stream::Err, &refused);
         return INVALID_INPUT_EXIT;
     }
     let format = if picked.picks() {
@@ -303,12 +305,12 @@ fn ended(
 ) -> i32 {
     match outcome {
         Ok(output) => {
-            out!(terminal, "{}", output.stdout);
-            err!(terminal, "{}", output.stderr);
+            terminal.write_document(Stream::Out, &output.stdout);
+            terminal.write_document(Stream::Err, &output.stderr);
             output.exit_code
         }
         Err(error) => {
-            err!(terminal, "{}", written(&error, format));
+            write_refusal(terminal, format, &written(&error, format));
             match error {
                 RunError::Args(_) => Exit::Unjudged.code(),
                 RunError::NoProject(_)
@@ -348,23 +350,28 @@ fn written(error: &RunError, format: CommandFormat) -> String {
             line
         }
         CommandFormat::Human => match error {
-            RunError::Args(error) => format!("error: {error}\n"),
+            RunError::Args(error) => crate::shown::held(format_args!("error: {error}\n")),
             RunError::Call(error) => {
                 specforge_ops::extension::lend::written(&error.denials)
                     + &call_text(&error.diagnostic())
             }
-            RunError::NoProject(error) => format!(
-                "error[{}]: {}\n",
-                error.code,
-                crate::shown::text(&error.message)
-            ),
-            RunError::State(error) => format!(
-                "error[{}]: {}\n",
-                error.code,
-                crate::shown::text(&error.message)
-            ),
+            RunError::NoProject(error) => {
+                crate::shown::held(format_args!("error[{}]: {}\n", error.code, error.message))
+            }
+            RunError::State(error) => {
+                crate::shown::held(format_args!("error[{}]: {}\n", error.code, error.message))
+            }
             RunError::Gate(error) => failed_gate(error),
         },
+    }
+}
+
+/// A refusal on stderr: one line of JSON text under `json` (its control characters JSON escapes), a document a person
+/// reads under `human`.
+pub(crate) fn write_refusal(terminal: &Terminal, format: CommandFormat, text: &str) {
+    match format {
+        CommandFormat::Json => terminal.write_json_text(Stream::Err, text),
+        CommandFormat::Human => terminal.write_document(Stream::Err, text),
     }
 }
 
@@ -375,11 +382,10 @@ pub(crate) fn call_text(diagnostic: &specforge_common::Diagnostic) -> String {
 
 /// A refused gate on stderr: the refusal, then each failing diagnostic as `check` prints one without a snippet.
 pub(crate) fn failed_gate(refusal: &specforge_ops::OpError) -> String {
-    let mut text = format!(
+    let mut text = crate::shown::held(format_args!(
         "error[{}]: {}\n",
-        refusal.code,
-        crate::shown::text(&refusal.message)
-    );
+        refusal.code, refusal.message
+    ));
     let failing: Vec<specforge_common::Diagnostic> = refusal
         .data
         .as_deref()
@@ -387,10 +393,12 @@ pub(crate) fn failed_gate(refusal: &specforge_ops::OpError) -> String {
         .and_then(|failing| serde_json::from_value(failing.clone()).ok())
         .unwrap_or_default();
     for diagnostic in &failing {
-        text.push_str(&format!("{}\n", specforge_common::render_plain(diagnostic)));
+        // Rendered as `check` renders it: a message's later lines already indented under it.
+        text.push_str(&specforge_common::render_plain(diagnostic));
+        text.push('\n');
     }
     if let Some(help) = &refusal.suggestion {
-        text.push_str(&format!("  = help: {}\n", crate::shown::text(help)));
+        text.push_str(&crate::shown::held(format_args!("  = help: {help}\n")));
     }
     text
 }
