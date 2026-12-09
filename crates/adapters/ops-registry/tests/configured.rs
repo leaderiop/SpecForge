@@ -59,7 +59,7 @@ fn a_usable_config_without_registries_is_e063_and_an_unreadable_entry_is_e067() 
     );
 
     let good = project(
-        r#"{"registries": [{"alias": "main", "url": "https://r.example", "default": true}]}"#,
+        r#"{"registries": [{"alias": "main", "url": "https://r.example", "default_registry": true}]}"#,
     );
     let found = configured(&good.project_root(), "search").unwrap();
     assert_eq!(found.registries.len(), 1);
