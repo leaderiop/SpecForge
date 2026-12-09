@@ -188,3 +188,25 @@ fn a_diagnostic_s_text_is_terminal_safe_when_it_is_set() {
         assert_eq!(back["suggestion"], shown);
     }
 }
+
+/// A diagnostic quotes no value shaped like a credential, whichever value it quotes and however it is set: the text
+/// writes it `****` and keeps the rest.
+#[specforge_test(requirement = "INVARIANT-017")]
+fn a_diagnostic_s_text_writes_a_value_shaped_like_a_credential_masked() {
+    let written = "'ghp_LEAKTOKEN0123456789abcdefghijklmnopqr' is not a setting of '@gsd/core', \
+                   nor 'https://u:LEAKPW1@LEAKPW2@h.example/x'";
+    let shown = "'****' is not a setting of '@gsd/core', nor 'https://****@h.example/x'";
+    let json = serde_json::json!({
+        "code": "E086", "severity": "Error", "message": written, "span": null, "suggestion": written,
+    });
+    let read: Diagnostic = serde_json::from_value(json).unwrap();
+    for diagnostic in [
+        Diagnostic::new(codes::E086, written).with_suggestion(written),
+        Diagnostic::from_extension("@acme/x", "E900", Severity::Error, written)
+            .with_suggestion(written),
+        read,
+    ] {
+        assert_eq!(&*diagnostic.message, shown);
+        assert_eq!(diagnostic.suggestion.as_deref(), Some(shown));
+    }
+}

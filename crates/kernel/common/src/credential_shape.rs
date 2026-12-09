@@ -89,7 +89,11 @@ fn credentials(text: &str) -> Vec<Range<usize>> {
             .map_or(text.len(), |n| first + n);
         let last = text[first..end].rfind('@').map_or(first, |n| first + n);
         let user = &text[start..last];
-        if !user.is_empty() && (user.contains(':') || looks_like_a_token(user)) {
+        // A password after the `:`: `cov:@src/a.rs` (an id with a scheme and nothing after it) holds none.
+        let password = user
+            .split_once(':')
+            .is_some_and(|(_, password)| !password.is_empty());
+        if !user.is_empty() && (password || looks_like_a_token(user)) {
             found.push(start..last);
         }
         from = end;
@@ -250,6 +254,8 @@ mod tests {
             "ssh://git@github.com/acme/x@y",
             "git@github.com:acme/x",
             "a@b@c.example",
+            // a name with a scheme and an empty password: an id (a coverage fact's), no credential
+            "the coverage fact 'cov:@src/gen.rs' names no item",
         ] {
             assert!(!holds_a_credential(plain), "{plain}");
         }

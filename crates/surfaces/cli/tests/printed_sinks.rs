@@ -354,3 +354,50 @@ fn every_json_document_a_command_writes_into_a_pipe_carries_no_raw_control_or_bi
         }
     }
 }
+
+#[specforge_test_macros::test(requirement = "FEATURE-017")]
+fn a_value_shaped_like_a_credential_is_masked_wherever_the_project_wrote_it() {
+    // A token as a settings key, as a root, as an `extensions` entry and as a provider: no message (E086, E109,
+    // E072, W118), snippet, listing or document repeats it, in any format.
+    let token = "ghp_LEAKKEYTOKEN0123456789abcdefghijklmn";
+    let project = project(&format!(
+        r#"{{"name": "t", "spec_root": "spec", "extensions": ["@gsd/core", "{token}"],
+  "roots": {{"docs": "{token}"}},
+  "providers": [{{"scheme": "gh", "alias": "github", "extension": "{token}"}}],
+  "settings": {{"@gsd/core": {{"{token}": "a key shaped like a credential"}}}}}}"#
+    ));
+    for args in [
+        &["check"][..],
+        &["check", "--format", "json"][..],
+        &["doctor"][..],
+        &["doctor", "--format", "json"][..],
+        &["settings"][..],
+        &["settings", "--format", "json"][..],
+        &["extensions"][..],
+        &["extensions", "--format", "json"][..],
+        &["providers"][..],
+        &["providers", "--format", "json"][..],
+    ] {
+        let out = run(&project, args);
+        assert!(!out.contains("LEAKKEYTOKEN"), "{args:?}: {out}");
+    }
+}
+
+#[specforge_test_macros::test(requirement = "FEATURE-017")]
+fn a_markdown_export_names_a_file_on_its_one_line() {
+    // A file name holding a line feed, ESC and U+202E: the export's location line holds it escaped, into a pipe too.
+    let project = TestProject::new()
+        .raw_config(r#"{"name": "m", "spec_root": "spec", "extensions": ["@gsd/core"]}"#)
+        .file(
+            "spec/a\nerror[E001]: forged\u{1b}[31m\u{202e}.spec",
+            "decision D-03 \"Named\" {\n  text \"t\"\n  settled true\n  origin project\n}\n",
+        );
+    let out = Cli::on(&project)
+        .run(&["export", "--format", "markdown"])
+        .stdout;
+    clean("export --format markdown", &out);
+    assert!(
+        out.contains(r"`spec/a\nerror[E001]: forged\u{1b}[31m\u{202e}.spec:1`"),
+        "{out}"
+    );
+}

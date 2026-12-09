@@ -92,8 +92,11 @@ pub struct Diagnostic {
 /// ([`crate::remedy::printable_lines`]), so every sink (a human renderer, `--format json`, MCP, an editor) carries the
 /// same harmless text: none can colour a terminal, move its cursor, set its title or reorder what is shown. A line
 /// break the text lays out stays one; every human renderer prints a line after the first indented under its
-/// diagnostic, so none starts a line of its own (`error[...]` at column 0). Made only through `From`, which escapes;
-/// read as a `str`. The escape is idempotent: text already escaped is kept as it is.
+/// diagnostic, so none starts a line of its own (`error[...]` at column 0). A value shaped like a credential that the
+/// text quotes (a URL's user information, a known issuer's token: [`crate::credential_shape`]) is written `****`, so
+/// no message or help repeats one, whichever value it quotes (a settings key, a root, a package name, a provider).
+/// Made only through `From`, which escapes and redacts; read as a `str`. Both are idempotent: text already held is
+/// kept as it is.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct DiagnosticText(String);
 
@@ -111,16 +114,20 @@ impl DiagnosticText {
 
 impl From<String> for DiagnosticText {
     fn from(text: String) -> Self {
-        match crate::remedy::printable_lines(&text) {
-            Cow::Borrowed(_) => DiagnosticText(text),
-            Cow::Owned(held) => DiagnosticText(held),
+        let held = match crate::remedy::printable_lines(&text) {
+            Cow::Borrowed(_) => text,
+            Cow::Owned(held) => held,
+        };
+        match crate::credential_shape::redacted(&held) {
+            Cow::Borrowed(_) => DiagnosticText(held),
+            Cow::Owned(redacted) => DiagnosticText(redacted),
         }
     }
 }
 
 impl From<&str> for DiagnosticText {
     fn from(text: &str) -> Self {
-        DiagnosticText(crate::remedy::printable_lines(text).into_owned())
+        DiagnosticText::from(text.to_string())
     }
 }
 

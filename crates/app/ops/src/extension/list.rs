@@ -76,10 +76,11 @@ pub fn list(view: &ProjectView) -> ExtensionsDocument {
                 .collect();
             entity_kinds.sort();
             let entity_count = super::entities_of(view.graph(), kinds, extension.name).count();
+            // What the project wrote in `extensions` is listed masked where its shape is a credential.
             ExtensionInfo {
-                name: extension.name.to_string(),
+                name: redacted(extension.name).into_owned(),
                 version: extension.version(),
-                source: extension.origin.source(),
+                source: redacted(&extension.origin.source()).into_owned(),
                 status: extension.status,
                 entity_kinds,
                 entity_count,

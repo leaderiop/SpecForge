@@ -302,8 +302,8 @@ pub fn is_secret(extension: &str, name: &str, registry: &SettingsRegistry) -> bo
 /// written), a value of a form the schema does not give (a `providers` that is no array, a `settings` that is no
 /// object), and each member anywhere in the file whose key looks like a credential (E087's judgment, a superset of
 /// what it reports), and every value whose shape is a credential wherever it is, declared or not
-/// ([`credential_shape`]: `https://user:pass@host`, `ghp_…`, `glpat-…`). Every character of a
-/// masked value but `\n` and `\r` becomes a mask character of the same UTF-8 length ([`mask`]), so every line,
+/// ([`credential_shape`]: `https://user:pass@host`, `ghp_…`, `glpat-…`), and every key of that shape. Every
+/// character of a masked value but `\n` and `\r` becomes a mask character of the same UTF-8 length ([`mask`]), so every line,
 /// byte column and character column of the text is unchanged whatever the value's shape, and every span located in
 /// `text` still points where it did. A repeated key's earlier value is masked too.
 pub fn masked_secrets(text: &str, registry: &SettingsRegistry) -> String {
@@ -356,6 +356,12 @@ pub fn masked_secrets(text: &str, registry: &SettingsRegistry) -> String {
             };
         if hide {
             masked.push(entry.value.clone());
+        }
+        // A key whose shape is a credential is masked too: an E086 that points at it keeps its columns.
+        if let (Some(key), Some(name)) = (&entry.key, entry.path.last())
+            && credential_shape::holds_a_credential(name)
+        {
+            masked.push(key.clone());
         }
     }
     text.char_indices()
