@@ -16,6 +16,7 @@ mod command_now;
 mod compiled_support;
 mod computed;
 mod config_gate;
+mod config_pin;
 mod connectivity;
 mod context_records;
 mod context_routes;

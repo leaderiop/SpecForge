@@ -41,7 +41,7 @@ fn a_guide_is_the_extension_s_then_the_project_s() {
                 root,
                 json!({"inference": {
                     "global": "This is a Rust project",
-                    "behavior": "In our codebase, behaviors are in use_cases/",
+                    "kinds": {"behavior": "In our codebase, behaviors are in use_cases/"},
                 }}),
             ),
             Installed::unread(root),
@@ -72,7 +72,7 @@ fn a_kind_without_an_extension_guide_has_the_project_s_alone() {
         Environment::assemble(
             config_read(
                 root,
-                json!({"inference": {"behavior": "Look in use_cases/"}}),
+                json!({"inference": {"kinds": {"behavior": "Look in use_cases/"}}}),
             ),
             Installed::unread(root),
             loaded(vec![extension(

@@ -497,11 +497,24 @@ fn facts_key(
 /// holds anything else.
 fn read_checks(written: &serde_json::Value) -> Option<Vec<specforge_protocol_types::CheckRef>> {
     use specforge_protocol_types::CheckRef;
-    let one = |item: &serde_json::Value| match item {
-        serde_json::Value::String(name) => Some(CheckRef::named(name)),
-        serde_json::Value::Object(_) => CheckRef::deserialize(item).ok(),
-        _ => None,
-    };
+    fn one(item: &serde_json::Value) -> Option<CheckRef> {
+        match item {
+            serde_json::Value::String(name) => Some(CheckRef::named(name)),
+            // A branch of `any_of` is a check as the schema's `checkRef` gives it: a checker's name too.
+            serde_json::Value::Object(object) if !object.contains_key("checker") => {
+                Some(CheckRef::AnyOf {
+                    any_of: object
+                        .get("any_of")?
+                        .as_array()?
+                        .iter()
+                        .map(one)
+                        .collect::<Option<_>>()?,
+                })
+            }
+            serde_json::Value::Object(_) => CheckRef::deserialize(item).ok(),
+            _ => None,
+        }
+    }
     match written {
         serde_json::Value::Array(items) => items.iter().map(one).collect(),
         single => one(single).map(|check| vec![check]),
@@ -646,15 +659,15 @@ fn parse_inference_config(value: &serde_json::Value) -> InferenceConfig {
         .get("global")
         .and_then(|v| v.as_str())
         .map(|s| s.to_string());
-    let mut kinds = HashMap::new();
-    for (key, val) in obj {
-        if key == "global" {
-            continue;
-        }
-        if let Some(s) = val.as_str() {
-            kinds.insert(key.clone(), s.to_string());
-        }
-    }
+    // Each kind's hint under `kinds`, as the schema declares it: a member of `inference` the schema does not declare is
+    // read as nothing.
+    let kinds: HashMap<String, String> = obj
+        .get("kinds")
+        .and_then(|v| v.as_object())
+        .into_iter()
+        .flatten()
+        .filter_map(|(kind, hint)| Some((kind.clone(), hint.as_str()?.to_string())))
+        .collect();
 
     let density_threshold = obj.get("density_threshold").and_then(|v| v.as_f64());
 

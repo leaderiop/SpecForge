@@ -508,3 +508,27 @@ fn a_named_entry_names_its_extension_and_a_file_entry_none() {
     assert!(!names("./ext/local.wasm", "./ext/local.wasm"));
     assert!(!names("./ext@2/local.wasm", "./ext"));
 }
+
+#[test]
+fn inference_kinds_and_a_checker_s_name_in_any_of_are_read_as_the_schema_declares_them() {
+    let read = parse_project_config(
+        Path::new("/p/specforge.json"),
+        r#"{"inference": {"global": "g", "kinds": {"behavior": "src/"}, "event": "undeclared"},
+            "checks": {"fields": {"spec.version": {"any_of": ["file", {"checker": "url"}]}}}}"#,
+    );
+    assert!(read.problems.is_empty(), "{:?}", read.problems);
+    assert_eq!(
+        read.config.inference.kinds,
+        HashMap::from([("behavior".to_string(), "src/".to_string())])
+    );
+    use specforge_protocol_types::CheckRef;
+    assert_eq!(
+        read.config.checks.fields,
+        vec![(
+            "spec.version".to_string(),
+            vec![CheckRef::AnyOf {
+                any_of: vec![CheckRef::named("file"), CheckRef::named("url")]
+            }]
+        )]
+    );
+}

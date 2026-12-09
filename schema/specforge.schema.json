@@ -256,6 +256,7 @@
           "type": "string",
           "description": "The registry's root: an http or https URL without the protocol's /v1, such as https://registry.example",
           "pattern": "^https?://[^?#]+$",
+          "examples": ["https://registry.example"],
           "not": {
             "pattern": "/v1/?$"
           }
@@ -263,6 +264,7 @@
         "scope_filter": {
           "type": "string",
           "pattern": "^@[a-z0-9][a-z0-9._-]*$",
+          "examples": ["@acme"],
           "description": "The scope (@name) whose packages this registry serves; any other value refuses every registry operation (E067)"
         },
         "default_registry": {
@@ -277,5 +279,5 @@
       ]
     }
   },
-  "$comment": "Every member is one the host reads (config_schema's pin test holds it): ProjectConfig types name, version, spec_root, extensions, exclude, inference, checks and facts; providers, settings, effects and roots are read from the raw file by the project session ('settings' resolved against each loaded extension's declaration: E086, E087, W166); the registry client reads 'registries'."
+  "$comment": "Every member, at every depth, is one the host reads, and the host reads no other (the config_pin test of specforge-ops holds it): ProjectConfig types name, version, spec_root, extensions, exclude, inference, checks and facts; providers, settings, effects and roots are read from the raw file by the project session ('settings' resolved against each loaded extension's declaration: E086, E087, W166); the registry client reads 'registries'."
 }
