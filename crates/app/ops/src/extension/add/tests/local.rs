@@ -339,7 +339,7 @@ fn a_candidate_is_read_in_the_runtime_the_caller_passes() {
 #[test]
 fn add_reads_specforge_json_once_before_its_edit() {
     let dir = project_with(
-        r#"{"name": "p", "version": "0.1.0", "sentinel": {"keep": [1, 2]}, "extensions": []}"#,
+        r#"{"name": "p", "version": "0.1.0", "exclude": ["keep", "drafts"], "extensions": []}"#,
     );
     let files = tempfile::tempdir().unwrap();
     let greet = files.path().join("greet.wasm");
@@ -363,7 +363,7 @@ fn add_reads_specforge_json_once_before_its_edit() {
     let config: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(dir.path().join("specforge.json")).unwrap())
             .unwrap();
-    assert_eq!(config["sentinel"], serde_json::json!({"keep": [1, 2]}));
+    assert_eq!(config["exclude"], serde_json::json!(["keep", "drafts"]));
     assert_eq!(config["extensions"], serde_json::json!(["@sdk/greet"]));
 }
 

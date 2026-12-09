@@ -4,10 +4,13 @@
 //! when its value changes, and a member it does not declare, planted in any object the schema closes, is never read
 //! silently: what the readers keep is unchanged, or a reader refuses it aloud. The readers are the host's own, by the
 //! type each reads into: `ProjectConfig` (`parse_project_config`), `ResolvedSettings`, `ResolvedEffects` (effects and
-//! roots), `Providers` and `RegistryConfig` (`parse_registries_from_config`).
+//! roots), `Providers` and `RegistryConfig` (`parse_registries_from_config`). W204, the warning for a member nothing
+//! reads, knows what the schema declares (`config_schema::undeclared`): no declared member is W204, and every planted
+//! one is W204 alone, at its key (under `effects`, its reader's E109 instead), so the readers, the schema and the
+//! warning cannot drift apart.
 
 use serde_json::{Map, Value, json};
-use specforge_common::config_schema::CONFIG_SCHEMA;
+use specforge_common::config_schema::{CONFIG_SCHEMA, REFUSED_BY_THEIR_READER};
 use std::sync::LazyLock;
 
 static SCHEMA: LazyLock<Value> = LazyLock::new(|| serde_json::from_str(CONFIG_SCHEMA).unwrap());
@@ -308,7 +311,12 @@ fn a_member_the_schema_does_not_declare_is_never_read_silently() {
         json!({SAMPLE: SAMPLE}),
     ];
     let mut silent = Vec::new();
+    let mut unwarned = Vec::new();
     for (path, declared_here) in &closed {
+        // `effects` refuses each member it does not declare itself, as an error (E109): no W204 says it twice.
+        let refused_by_its_reader = path
+            .first()
+            .is_some_and(|top| REFUSED_BY_THEIR_READER.contains(&top.as_str()));
         let base = match path.is_empty() {
             true => Value::Object(Map::new()),
             false => {
@@ -321,6 +329,7 @@ fn a_member_the_schema_does_not_declare_is_never_read_silently() {
             }
         };
         let (data, reported) = reading(&base.to_string());
+        assert_eq!(unread(&base.to_string()), Vec::<Member>::new(), "{base}");
         for name in names.iter().filter(|n| !declared_here.contains(n)) {
             for value in &planted {
                 let mut doc = base.clone();
@@ -334,9 +343,21 @@ fn a_member_the_schema_does_not_declare_is_never_read_silently() {
                 at.as_object_mut()
                     .unwrap()
                     .insert(name.clone(), value.clone());
-                let (planted_data, planted_reported) = reading(&doc.to_string());
+                let text = doc.to_string();
+                let (planted_data, planted_reported) = reading(&text);
                 if planted_data != data && planted_reported == reported {
                     silent.push(format!("{}.{name} = {value}", path.join(".")));
+                }
+                // The warning's known set is the schema's: the planted member, and it alone, is W204 at its key;
+                // under `effects`, E109 says it and W204 does not.
+                let warned = unread(&text);
+                let planted_at = [path.as_slice(), std::slice::from_ref(name)].concat();
+                let expected = match refused_by_its_reader {
+                    true => Vec::new(),
+                    false => vec![planted_at],
+                };
+                if warned != expected || (refused_by_its_reader && planted_reported == reported) {
+                    unwarned.push(format!("{}.{name} = {value}: {warned:?}", path.join(".")));
                 }
             }
         }
@@ -345,4 +366,55 @@ fn a_member_the_schema_does_not_declare_is_never_read_silently() {
         silent.is_empty(),
         "read, but the schema does not declare it: {silent:?}"
     );
+    assert!(
+        unwarned.is_empty(),
+        "undeclared, but no W204 (or E109 under effects) names it alone: {unwarned:?}"
+    );
+}
+
+/// The members W204 names in `text`, by path, each found at the key its span points at.
+fn unread(text: &str) -> Vec<Member> {
+    let read = specforge_common::parse_project_config(std::path::Path::new("specforge.json"), text);
+    let index = specforge_common::json_span::index(text);
+    let value: Value = serde_json::from_str(text).unwrap();
+    let members: Vec<Member> = specforge_common::config_schema::undeclared(&value)
+        .into_iter()
+        .map(|member| member.path)
+        .collect();
+    assert_eq!(read.unread.len(), members.len(), "{text}");
+    assert!(
+        read.unread
+            .iter()
+            .all(|d| d.is(specforge_common::codes::W204))
+    );
+    for member in &members {
+        let path: Vec<&str> = member.iter().map(String::as_str).collect();
+        let key = index.locate(&path).and_then(|m| m.key.clone()).unwrap();
+        let at = specforge_common::json_span::span(text, "specforge.json", key);
+        assert!(
+            read.unread.iter().any(|d| d.span.as_ref() == Some(&at)),
+            "{member:?} in {text}"
+        );
+    }
+    members
+}
+
+#[test]
+fn no_member_the_schema_declares_at_any_depth_is_w204() {
+    // What every reader reads (the schema, as the tests above prove) is what W204 knows: a sample of each declared
+    // member, at every depth and in every form, is no W204.
+    let (members, _) = declared();
+    let mut warned = Vec::new();
+    for path in &members {
+        for leaf in samples(&leaf_schema(path), &[]) {
+            let Some(doc) = document(&SCHEMA, &[], path, Some(&leaf)) else {
+                continue;
+            };
+            let found = unread(&doc.to_string());
+            if !found.is_empty() {
+                warned.push(format!("{} = {leaf}: {found:?}", path.join(".")));
+            }
+        }
+    }
+    assert!(warned.is_empty(), "declared, but W204 names it: {warned:?}");
 }

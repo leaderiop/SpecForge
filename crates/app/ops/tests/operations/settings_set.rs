@@ -30,7 +30,7 @@ fn runtime() -> InProcessRuntime {
     })
 }
 
-const CONFIG: &str = "{\n  \"name\": \"p\",\n  \"version\": \"0.1.0\",\n  \"extensions\": [\"@t/s\", \"@t/l\"],\n  \"kept\":   [1,   2],\n  \"settings\": {\n    \"@t/s\": {\n      \"profile\": \"compat\"\n    }\n  }\n}\n";
+const CONFIG: &str = "{\n  \"name\": \"p\",\n  \"version\": \"0.1.0\",\n  \"extensions\": [\"@t/s\", \"@t/l\"],\n  \"exclude\":   [\"a\",   \"b\"],\n  \"settings\": {\n    \"@t/s\": {\n      \"profile\": \"compat\"\n    }\n  }\n}\n";
 
 struct Project {
     dir: TempDir,
@@ -125,7 +125,7 @@ fn set_writes_an_admitted_value() {
     assert_eq!(written["settings"]["@t/s"]["profile"], "compat");
     // The author's own spacing, which a re-render would normalize, is still there.
     assert!(
-        p.config().contains("\"kept\":   [1,   2],"),
+        p.config().contains("\"exclude\":   [\"a\",   \"b\"],"),
         "{}",
         p.config()
     );
