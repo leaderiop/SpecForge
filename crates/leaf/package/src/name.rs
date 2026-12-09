@@ -430,7 +430,8 @@ impl std::error::Error for SpecifierError {}
 /// The one rule that splits `name@requirement`: at the last `@` that is not the first byte.
 /// `("@acme/tool", Some("^1.2"))` for `@acme/tool@^1.2`, `("@acme/tool", None)` for `@acme/tool`,
 /// `("@acme/tool", Some(""))` for `@acme/tool@`. `PackageRef::parse` and `ExtensionEntry::parse`
-/// read through it; nothing else calls `rfind('@')`.
+/// read through it (`ExtensionEntry::parse` reads an entry holding `://` whole, without it);
+/// nothing else calls `rfind('@')`.
 pub fn split_requirement(text: &str) -> (&str, Option<&str>) {
     match text.rfind('@') {
         Some(at) if at > 0 => (&text[..at], Some(&text[at + 1..])),
