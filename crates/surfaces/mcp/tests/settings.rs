@@ -1,4 +1,5 @@
-//! The MCP `specforge.settings` tool (ADR 0288).
+//! The MCP `specforge.settings` tool (ADR 0288), and what `specforge.validate` says of a `specforge.json` member
+//! nothing reads.
 
 use std::sync::Arc;
 
@@ -121,4 +122,57 @@ fn specforge_settings_lists_a_value_shaped_like_a_credential_masked() {
         Some(json!({"model": "https://****@h.example/x", "effort": "low"})),
         "{document}"
     );
+}
+
+/// `specforge.validate` reports W204 for a `specforge.json` member nothing reads, at its key, with the declared member
+/// it is closest to; the flat `inference.<kind>` form names `inference.kinds.<kind>`; a name holding a control or
+/// bidirectional character comes escaped and the value is never quoted.
+#[specforge_test_macros::test(requirement = "FEATURE-064")]
+fn validate_reports_a_member_nothing_reads_as_w204() {
+    let mut server = TestProject::new()
+        .config(|c| {
+            c["nmae"] = json!("p");
+            c["inference"] = json!({"decision": "Look"});
+            c["z\u{202e}\u{1b}"] = json!("VALUESECRET");
+        })
+        .file("main.spec", "behavior alpha \"Alpha\" {\n}\n")
+        .serve(&[TestExtension::software()]);
+    let reply = tool_text(&call_tool(&mut server, "specforge.validate", json!({})));
+    assert!(!reply.contains("VALUESECRET"), "{reply}");
+    let found: Value = serde_json::from_str(&reply).unwrap();
+    let w204: Vec<&Value> = found
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|d| d["code"] == "W204")
+        .collect();
+    assert_eq!(w204.len(), 3, "{reply}");
+    for d in &w204 {
+        assert_eq!(d["severity"], "Warning", "{d}");
+        assert_eq!(d["span"]["file"], "specforge.json", "{d}");
+        let message = d["message"].as_str().unwrap();
+        assert!(
+            !message.chars().any(|c| c.is_control() || c == '\u{202e}'),
+            "{d}"
+        );
+    }
+    let with = |text: &str| {
+        w204.iter()
+            .find(|d| d["message"].as_str().unwrap().contains(text))
+            .copied()
+    };
+    assert_eq!(
+        with("'nmae'").expect("nmae")["suggestion"],
+        "did you mean 'name'?",
+        "{reply}"
+    );
+    let flat = with("'inference.decision'").expect("inference.decision");
+    assert!(
+        flat["suggestion"]
+            .as_str()
+            .unwrap()
+            .contains("'inference.kinds.decision'"),
+        "{reply}"
+    );
+    assert!(with("'z\\u{202e}\\u{1b}'").is_some(), "{reply}");
 }
