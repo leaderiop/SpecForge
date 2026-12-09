@@ -7,7 +7,6 @@ use std::path::Path;
 use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream};
 use tokio::task::JoinHandle;
-use tower_lsp::Server;
 
 /// A client of an in-process LSP server, over memory streams.
 pub struct Session {
@@ -94,9 +93,7 @@ impl Session {
             specforge_project::SESSION_PARSE_DEADLINE,
         );
         let server = tokio::spawn(async move {
-            Server::new(server_stdin, server_stdout, socket)
-                .serve(service)
-                .await;
+            specforge_lsp::transport::serve(server_stdin, server_stdout, service, socket).await;
         });
         Session {
             writer: client_to_server,
@@ -227,6 +224,14 @@ impl Session {
             .unwrap();
         let mut body = vec![0u8; length];
         self.reader.read_exact(&mut body).await.unwrap();
+        // Every message the server writes is the safe serializer's JSON (ADR 0230): no raw control or bidirectional
+        // character reaches the client, whatever a file or a message holds.
+        let text = std::str::from_utf8(&body).unwrap();
+        assert_eq!(
+            specforge_common::remedy::unprintable_in_lines(text),
+            None,
+            "a raw control or bidirectional character on the wire: {text:?}"
+        );
         let msg: Value = serde_json::from_slice(&body).unwrap();
         if msg.get("method").is_some() && msg.get("id").is_some() {
             let reply = json!({"jsonrpc": "2.0", "id": msg["id"], "result": null});

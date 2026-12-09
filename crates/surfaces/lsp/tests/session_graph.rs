@@ -196,3 +196,16 @@ async fn a_rebuild_sends_the_notification_over_the_wire() {
         .await;
     assert!(sent.is_some(), "no specforge/graphChanged within 5 s");
 }
+
+/// A `.spec` file whose name holds U+202E and a C1 CSI: the graph answer names it, and the frame carries both as JSON
+/// escapes (the transport's safe serializer; [`Session`] checks every frame it reads), parsing to the name itself.
+#[spec(requirement = "FEATURE-078")]
+#[tokio::test]
+async fn the_graph_answer_carries_no_raw_control_or_bidirectional_character_whatever_a_file_name_holds()
+ {
+    let file = "a\u{202e}\u{9b}31m.spec";
+    let (mut client, _uri, _dir) = Session::with_extensions(GSD, file, TEXT).await;
+    let reply = client.request("specforge/graph", Value::Null).await;
+    assert!(node_ids(&reply).contains(&"AUTH-01"), "{reply}");
+    assert!(reply.to_string().contains(file), "{reply}");
+}

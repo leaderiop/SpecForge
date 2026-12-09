@@ -22,6 +22,7 @@ pub mod publish;
 pub mod reaction;
 pub mod source_document;
 mod state;
+pub mod transport;
 mod unwind;
 mod uri;
 mod verdicts;

@@ -2,8 +2,6 @@
 
 use std::sync::Arc;
 
-use tower_lsp::Server;
-
 #[tokio::main]
 async fn main() {
     // The composition root (ADR 0335): the effect plane's adapters, built once.
@@ -17,5 +15,5 @@ async fn main() {
     let stdin = tokio::io::stdin();
     let stdout = tokio::io::stdout();
     let (service, socket) = specforge_lsp::backend::production(ports);
-    Server::new(stdin, stdout, socket).serve(service).await;
+    specforge_lsp::transport::serve(stdin, stdout, service, socket).await;
 }
