@@ -411,3 +411,19 @@ fn candidates_do_not_make_an_undeclared_extension_inert() {
     );
     assert_eq!(coded(&build, "W019").len(), 1, "{:?}", diagnostics(&build));
 }
+
+#[test]
+fn a_checker_name_w189_quotes_stays_on_its_line() {
+    let build = build([declare("@test/ext", |c| {
+        c.checker("bad\nerror[E001]: forged", |k| {
+            k.applies_to(&["string"]).plan(|_| PlannedItem::default());
+        });
+    })]);
+    let found = coded(&build, "W189");
+    assert_eq!(found.len(), 1, "{:?}", diagnostics(&build));
+    assert!(
+        found[0].message.contains(r"bad\nerror[E001]: forged"),
+        "{}",
+        found[0].message
+    );
+}

@@ -154,8 +154,11 @@ impl Source {
     }
 }
 
-/// E064: a git source is not installable yet.
+/// E064: a git source is not installable yet. Its URL is quoted on one line, a credential it holds written `****`.
 pub(crate) fn git_not_supported(url: &str) -> OpError {
+    let url =
+        specforge_common::credential_shape::redacted(&specforge_common::remedy::printable(url))
+            .into_owned();
     OpError::coded(
         crate::OpErrorKind::InvalidInput,
         codes::E064,

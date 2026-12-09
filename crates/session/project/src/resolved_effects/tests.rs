@@ -176,3 +176,37 @@ fn a_ceiling_that_narrows_nothing_declared_reports_nothing() {
     let resolved = ResolvedEffects::resolve(Some(&text), &[declaration]);
     assert!(resolved.diagnostics.is_empty(), "{:?}", messages(&resolved));
 }
+
+#[test]
+fn a_narrowing_host_the_project_wrote_is_quoted_on_one_line_and_redacted() {
+    let text = serde_json::to_string(&json!({"effects": {
+        "http": {"hosts": ["crates.io\nerror[E001]: forged\u{1b}[31m", "u:LEAK_HOSTPW@h.example"]},
+    }}))
+    .unwrap();
+    let declaration = declaring(json!([
+        {"name": "links", "why": "check links", "port": "http", "hosts": {"list": ["*.example.com"]}},
+    ]));
+    let resolved = ResolvedEffects::resolve(Some(&text), &[declaration]);
+    assert!(
+        resolved.diagnostics.iter().any(|d| d.code == "W171"),
+        "{:#?}",
+        resolved.diagnostics
+    );
+    for d in &resolved.diagnostics {
+        assert!(!d.message.contains('\n'), "{}: {}", d.code, d.message);
+        assert!(
+            !d.message.contains("LEAK_HOSTPW"),
+            "{}: {}",
+            d.code,
+            d.message
+        );
+    }
+    assert!(
+        resolved
+            .diagnostics
+            .iter()
+            .any(|d| d.message.contains(r"\nerror[E001]: forged\u{1b}[31m")),
+        "{:#?}",
+        resolved.diagnostics
+    );
+}

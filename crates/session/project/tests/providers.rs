@@ -281,3 +281,25 @@ fn a_status_names_why_a_scheme_is_or_is_not_registered() {
         assert_eq!(status.as_str(), name);
     }
 }
+
+// E057 quotes the scheme, the aliases and the extensions the project wrote: each on one line, escaped.
+#[specforge_test(requirement = "FEATURE-107")]
+fn a_scheme_collision_quotes_what_the_project_wrote_on_one_line() {
+    let forged = "\nerror[E001]: forged\t\u{1b}[31m\u{202e}";
+    let providers = register(
+        json!([
+            entry(&format!("a{forged}"), &format!("g{forged}"), "@acme/gh"),
+            entry(&format!("b{forged}"), &format!("g{forged}"), "@acme/gh"),
+        ]),
+        &[make_declaration("@acme/gh", true)],
+    );
+    assert_eq!(codes(&providers), ["E057"], "{:?}", reported(&providers));
+    let message = &reported(&providers)[0].message;
+    assert!(!message.contains(char::is_control), "{message:?}");
+    assert!(!message.contains('\u{202e}'), "{message:?}");
+    assert!(
+        message
+            .contains(r"scheme 'g\nerror[E001]: forged\t\u{1b}[31m\u{202e}' of provider 'b\nerror"),
+        "{message}"
+    );
+}

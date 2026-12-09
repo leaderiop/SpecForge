@@ -207,3 +207,37 @@ fn the_extension_command_names_a_missing_project_escaped() {
     clean("gsd state", &out);
     assert!(out.contains(&format!("gone{SHOWN}")), "{out}");
 }
+
+#[specforge_test_macros::test(requirement = "FEATURE-028")]
+fn a_value_shaped_like_a_credential_is_written_masked_in_every_command() {
+    // A known issuer's token under a declared setting that is no secret, and a registry URL's and `$schema`'s user
+    // information: `settings` lists the value as `****`, and no snippet, message or help shows any of them.
+    let project = project(
+        r#"{"$schema": "https://u:LEAK_SCHEMAPASS@schema.example/s.json", "name": "t", "spec_root": "spec",
+  "extensions": ["@gsd/core"],
+  "registries": [{"alias": "a", "url": "https://bob:LEAK_REGPASS@reg.example"}],
+  "effects": {"http": {"hosts": ["u:LEAK_HOSTPW@h.example", 7]}},
+  "settings": {"@gsd/core": {"external_job.artifact_dir": "ghp_LEAKTOKENVALUE0123456789"}}}"#,
+    );
+    let settings = run(&project, &["settings"]);
+    assert!(
+        settings.contains(r#"external_job.artifact_dir = "****""#),
+        "{settings}"
+    );
+    for args in [
+        &["settings"][..],
+        &["check"][..],
+        &["check", "--format", "json"][..],
+        &["doctor"][..],
+    ] {
+        let out = run(&project, args);
+        for leak in [
+            "LEAK_SCHEMAPASS",
+            "LEAK_REGPASS",
+            "LEAK_HOSTPW",
+            "LEAKTOKENVALUE",
+        ] {
+            assert!(!out.contains(leak), "{args:?}: {leak} in {out}");
+        }
+    }
+}

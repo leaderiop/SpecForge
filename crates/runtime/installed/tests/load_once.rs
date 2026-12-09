@@ -372,3 +372,52 @@ fn an_unbacked_import_is_e089() {
     );
     assert!(!runtime.unload("@acme/importing"), "nothing is left loaded");
 }
+
+// A file entry the runtime refuses quotes what the component imports (E088, E028): text the component wrote, each
+// on one line, escaped.
+#[specforge_test_macros::test(requirement = "FEATURE-136")]
+fn a_file_entry_s_refusal_quotes_what_the_component_imports_on_one_line() {
+    let forged = "\u{1b}[31m\u{202e}\nerror[E001]: forged";
+    for (error, code) in [
+        (
+            specforge_wasm::LoadError::UnknownPorts(vec![format!(
+                "specforge:host/x{forged}@9.9.0"
+            )]),
+            "E088",
+        ),
+        (
+            specforge_wasm::LoadError::ForeignImports(vec![format!("acme:evil/x{forged}")]),
+            "E028",
+        ),
+    ] {
+        let dir = TempDir::new().unwrap();
+        file(dir.path(), "u.wasm", b"\0asm importing");
+        let runtime = InProcessRuntime::new().refusing(b"\0asm importing", error);
+        let loaded = load_with(dir.path(), &entries(&["u.wasm"]), &runtime);
+        let reports = reported(dir.path(), &loaded);
+        assert_eq!(reports.len(), 1, "{reports:?}");
+        assert_eq!(reports[0].code, code, "{reports:?}");
+        for text in [
+            Some(reports[0].message.as_str()),
+            reports[0].suggestion.as_deref(),
+        ]
+        .into_iter()
+        .flatten()
+        {
+            assert!(!text.contains(char::is_control), "{code}: {text:?}");
+            assert!(!text.contains('\u{202e}'), "{code}: {text:?}");
+        }
+        assert!(
+            reports[0]
+                .message
+                .contains(r"x\u{1b}[31m\u{202e}\nerror[E001]: forged"),
+            "{code}: {}",
+            reports[0].message
+        );
+        assert!(
+            reports[0].message.contains("extension entry 'u.wasm'"),
+            "{code}: {}",
+            reports[0].message
+        );
+    }
+}

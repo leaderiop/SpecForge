@@ -315,6 +315,15 @@ fn e054_suggests_only_the_forms_add_installs() {
     let git = git_not_supported("https://x/y");
     assert_eq!(git.code, "E064");
     assert_eq!(git.suggestion.as_deref(), Some(SPECIFIER_FORMS));
+    // The URL is quoted on one line, its user information written `****`.
+    let git = git_not_supported("https://u:LEAK_PASS@x/y\nerror[E001]: forged");
+    assert!(!git.message.contains("LEAK_PASS"), "{}", git.message);
+    assert!(
+        git.message
+            .contains(r"'https://****@x/y\nerror[E001]: forged'"),
+        "{}",
+        git.message
+    );
 }
 
 mod ask;

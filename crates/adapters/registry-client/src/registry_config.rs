@@ -62,11 +62,15 @@ impl std::fmt::Debug for RegistryCredential {
 /// An entry that can't be read (its `url` isn't a registry root, its `scope_filter` isn't a scope, its `alias`
 /// holds a control character) is E067 and is left out;
 /// the caller refuses the configuration (`specforge_ops_registry::configured`).
-/// An entry's text is quoted printable in every diagnostic (ADR 0245).
+/// An entry's text is quoted printable in every diagnostic (ADR 0245), a credential it holds redacted (a URL's user
+/// information, `https://****@host`).
 pub fn parse_registries_from_config(config_json: &str) -> (Vec<RegistryConfig>, Vec<Diagnostic>) {
     let (registries, mut diagnostics) = read_registries(config_json);
     for diagnostic in &mut diagnostics {
-        diagnostic.message = printable(&diagnostic.message).into_owned().into();
+        diagnostic.message =
+            specforge_common::credential_shape::redacted(&printable(&diagnostic.message))
+                .into_owned()
+                .into();
     }
     (registries, diagnostics)
 }

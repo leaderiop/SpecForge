@@ -28,11 +28,12 @@ fn compiled(config: &str) -> specforge_project::CompiledProject {
 fn every_manifest_text_a_diagnostic_quotes_stays_on_its_line() {
     // Each holds a line feed (a decoded `\n`), a tab and ESC: a settings key under an extension not loaded (W166),
     // one the loaded extension does not declare (E086), a credential-looking one (E087), an `extensions` entry that
-    // is no package name (E072), an `exclude` entry that matches nothing (E069), a provider (W118), an effects port
-    // (E109) and a checked field (W019).
+    // is no package name (E072), an `exclude` entry that matches nothing (E069), a provider (W118), an effects
+    // port (E109), a checked field (W019) and a file entry whose file
+    // is missing (E028).
     let forged = r"\nerror[E001]: forged\t\u001b[31m";
     let config = format!(
-        r#"{{"name": "p", "version": "0.1.0", "extensions": ["@t/s", "@t/f", "@acme/x{forged}"],
+        r#"{{"name": "p", "version": "0.1.0", "extensions": ["@t/s", "@t/f", "@acme/x{forged}", "x{forged}=./none.wasm"],
   "exclude": ["a/../b{forged}"],
   "providers": [{{"scheme": "g{forged}", "alias": "a{forged}", "extension": "@x/none{forged}"}}],
   "effects": {{"port{forged}": "off"}},
@@ -69,7 +70,7 @@ fn every_manifest_text_a_diagnostic_quotes_stays_on_its_line() {
         );
     }
     for code in [
-        "W166", "E086", "E087", "E072", "E069", "W118", "E109", "W019",
+        "W166", "E086", "E087", "E072", "E069", "W118", "E109", "W019", "E028",
     ] {
         assert!(
             seen.contains(code),
@@ -121,4 +122,59 @@ fn a_snippet_shows_only_what_the_schema_or_a_loaded_extension_declares() {
         }
         assert_eq!(manifest.len(), config.len());
     }
+}
+
+#[specforge_test_macros::test(requirement = "FEATURE-028")]
+fn a_value_shaped_like_a_credential_is_masked_where_it_is_declared_and_redacted_where_a_message_repeats_it()
+ {
+    // Declared members, each holding a credential by its shape: a registry URL's and `$schema`'s user information, an
+    // effects host's, and a known issuer's token under a declared non-secret setting. A snippet masks each; E109's
+    // message, which repeats the host, writes its user information as `****`.
+    let config = r#"{"$schema": "https://u:LEAK_SCHEMAPASS@schema.example/s.json", "name": "p", "version": "0.1.0",
+  "extensions": ["@t/s", "@t/f"],
+  "registries": [{"alias": "a", "url": "https://bob:LEAK_REGPASS@reg.example"}],
+  "effects": {"http": {"hosts": ["u:LEAK_HOSTPW@h.example", 7]}},
+  "settings": {"@t/s": {"notes": "ghp_LEAKTOKENVALUE0123456789", "mode": "glpat-LEAKGITLAB0123456789"}},
+  "providers": {"0": {"scheme": "SHOWN_NONE", "alias": "x", "extension": "@t/s"}}
+}"#;
+    let compiled = compiled(config);
+    let sources = compiled.diagnostic_sources();
+    let manifest = sources
+        .get(specforge_common::PROJECT_FILE)
+        .expect("the renderer holds specforge.json");
+    for leak in [
+        "LEAK_SCHEMAPASS",
+        "LEAK_REGPASS",
+        "LEAK_HOSTPW",
+        "LEAKTOKENVALUE",
+        "LEAKGITLAB",
+        // A `providers` written as an object: its `"0"` is no item, and nothing under it is declared.
+        "SHOWN_NONE",
+    ] {
+        assert!(!manifest.contains(leak), "{leak} in {manifest}");
+    }
+    assert!(manifest.contains(r#""name": "p""#), "{manifest}");
+    assert_eq!(manifest.len(), config.len());
+    for d in compiled.diagnostics() {
+        for text in [Some(d.message.as_str()), d.suggestion.as_deref()]
+            .into_iter()
+            .flatten()
+        {
+            assert!(
+                !text.contains("LEAK_") && !text.contains("LEAKTOKEN"),
+                "{}: {text}",
+                d.code
+            );
+        }
+    }
+    let e109: Vec<String> = compiled
+        .diagnostics()
+        .into_iter()
+        .filter(|d| d.code == "E109")
+        .map(|d| d.message.to_string())
+        .collect();
+    assert!(
+        e109.iter().any(|m| m.contains("****@h.example")),
+        "{e109:?}"
+    );
 }

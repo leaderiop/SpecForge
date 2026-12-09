@@ -1,3 +1,4 @@
+use specforge_common::credential_shape::redacted;
 use specforge_common::remedy::printable;
 use specforge_common::{Diagnostic, codes};
 
@@ -50,13 +51,15 @@ pub enum RegistryError {
 impl RegistryError {
     /// This error as a diagnostic: its variant's sentence, then its whole message and suggestion written
     /// printable (`remedy::printable`, ADR 0245), so every field of every variant reaches each surface as
-    /// harmless text.
+    /// harmless text, and a credential it repeats (a registry URL's user information, in a timeout or a network
+    /// error) written `****` ([`redacted`]).
     pub fn to_diagnostic(&self) -> Diagnostic {
+        let safe = |text: &str| redacted(&printable(text)).into_owned();
         let mut diagnostic = self.worded();
-        diagnostic.message = printable(&diagnostic.message).into_owned().into();
+        diagnostic.message = safe(&diagnostic.message).into();
         diagnostic.suggestion = diagnostic
             .suggestion
-            .map(|suggestion| printable(&suggestion).into_owned().into());
+            .map(|suggestion| safe(&suggestion).into());
         diagnostic
     }
 

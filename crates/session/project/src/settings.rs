@@ -10,7 +10,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde_json::{Map, Value};
 use specforge_common::remedy::printable;
 use specforge_common::{Diagnostic, PROJECT_FILE, Severity, codes, find_close_match};
-use specforge_common::{config_schema, json_span};
+use specforge_common::{config_schema, credential_shape, json_span};
 use specforge_diagnostics::qualify;
 use specforge_graph::FieldForm;
 use specforge_installed::EnabledExtension;
@@ -301,7 +301,8 @@ pub fn is_secret(extension: &str, name: &str, registry: &SettingsRegistry) -> bo
 /// top-level member, a provider's unknown member, every member of a provider's `settings`, passed through as
 /// written), a value of a form the schema does not give (a `providers` that is no array, a `settings` that is no
 /// object), and each member anywhere in the file whose key looks like a credential (E087's judgment, a superset of
-/// what it reports). Every character of a
+/// what it reports), and every value whose shape is a credential wherever it is, declared or not
+/// ([`credential_shape`]: `https://user:pass@host`, `ghp_…`, `glpat-…`). Every character of a
 /// masked value but `\n` and `\r` becomes a mask character of the same UTF-8 length ([`mask`]), so every line,
 /// byte column and character column of the text is unchanged whatever the value's shape, and every span located in
 /// `text` still points where it did. A repeated key's earlier value is masked too.
@@ -312,6 +313,27 @@ pub fn masked_secrets(text: &str, registry: &SettingsRegistry) -> String {
             declared.find(name).is_some() && declared.secret(name).is_none()
         })
     };
+    // The text written at each prefix of `entry`'s path, the file first: each ancestor the one whose value holds
+    // `entry`'s (a repeated key's other value is another entry). Empty when one is not found.
+    let written_at = |entry: &json_span::Located| -> Vec<&str> {
+        let mut chain = vec![text];
+        for depth in 1..entry.path.len() {
+            let ancestor = index.written().iter().find(|a| {
+                a.path[..] == entry.path[..depth]
+                    && a.value.start <= entry.value.start
+                    && entry.value.end <= a.value.end
+            });
+            match ancestor {
+                Some(ancestor) => chain.push(&text[ancestor.value.clone()]),
+                None => return Vec::new(),
+            }
+        }
+        // The file itself is its own value: its chain is the file alone.
+        if !entry.path.is_empty() {
+            chain.push(&text[entry.value.clone()]);
+        }
+        chain
+    };
     let mut masked: Vec<std::ops::Range<usize>> = Vec::new();
     for entry in index.written() {
         let credential = entry.key.is_some()
@@ -319,14 +341,18 @@ pub fn masked_secrets(text: &str, registry: &SettingsRegistry) -> String {
                 .path
                 .last()
                 .is_some_and(|key| looks_like_a_credential(key));
+        // A value whose shape is a credential (a URL's user information, a known issuer's token), wherever it is.
+        let shaped = serde_json::from_str::<String>(&text[entry.value.clone()])
+            .is_ok_and(|value| credential_shape::holds_a_credential(&value));
         // A setting's value is its extension's declaration's to show, whole (a member under it is covered by it);
         // every other member is the host's schema's.
         let hide = credential
+            || shaped
             || match entry.path.as_slice() {
                 [settings, extension, name, rest @ ..] if settings == "settings" => {
                     rest.is_empty() && !shown(extension, name)
                 }
-                path => !config_schema::declares(path, &text[entry.value.clone()]),
+                path => !config_schema::declares(path, &written_at(entry)),
             };
         if hide {
             masked.push(entry.value.clone());

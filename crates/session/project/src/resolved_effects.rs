@@ -9,6 +9,7 @@
 use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value};
+use specforge_common::credential_shape::redacted;
 use specforge_common::json_span::{self, JsonIndex};
 use specforge_common::remedy::printable;
 use specforge_common::{Diagnostic, PROJECT_FILE, SourceSpan, codes};
@@ -73,15 +74,16 @@ impl Reader<'_> {
         span_at(self.text, &self.index, path)
     }
 
-    /// E109 at `path`: one line, as the written keys and values it quotes are escaped (a decoded `\n` forges none).
+    /// E109 at `path`: one line, as the written keys and values it quotes are escaped (a decoded `\n` forges none),
+    /// a credential they hold redacted (`https://****@host`).
     fn e109(&mut self, path: &[&str], why: impl Into<String>) {
         let mut diagnostic = Diagnostic::new(
             codes::E109,
-            printable(&format!(
+            redacted(&printable(&format!(
                 "`{}` in specforge.json is not used: {}",
                 path.join("."),
                 why.into()
-            ))
+            )))
             .into_owned(),
         );
         if let Some(span) = self.span(path) {
@@ -266,12 +268,12 @@ impl ResolvedEffects {
                 };
                 let mut diagnostic = Diagnostic::new(
                     codes::W171,
-                    printable(&format!(
+                    redacted(&printable(&format!(
                         "capability '{}' of '{}' is narrowed by the project's effects ceiling: {}{nothing}",
                         capability.name,
                         declaration.name(),
                         removed.join("; ")
-                    ))
+                    )))
                     .into_owned(),
                 );
                 let key: Vec<&str> = first.key.split('.').collect();

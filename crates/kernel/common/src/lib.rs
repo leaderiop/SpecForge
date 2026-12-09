@@ -8,6 +8,7 @@ extern crate self as specforge_common;
 
 pub mod config_schema;
 pub mod coverage;
+pub mod credential_shape;
 mod diagnostic;
 pub mod discovery;
 mod exclude;

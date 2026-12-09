@@ -73,6 +73,35 @@ fn timeout_error_produces_diagnostic() {
     assert!(diag.message.contains("registry.specforge.dev"));
 }
 
+// A registry URL a timeout or a network error repeats keeps its host, its user information written `****`.
+#[test]
+fn a_registry_url_s_user_information_is_redacted_in_every_message() {
+    let timeout = RegistryError::Timeout {
+        url: "https://bob:LEAK_REGPASS@reg.example/v1/x".into(),
+    }
+    .to_diagnostic();
+    assert!(
+        !timeout.message.contains("LEAK_REGPASS"),
+        "{}",
+        timeout.message
+    );
+    assert!(
+        timeout.message.contains("https://****@reg.example/v1/x"),
+        "{}",
+        timeout.message
+    );
+    let network = RegistryError::NetworkError {
+        message: "error sending request for url (https://ghp_LEAKTOKEN0123456789abcd@reg.example/)"
+            .into(),
+    }
+    .to_diagnostic();
+    assert!(
+        !network.message.contains("LEAKTOKEN"),
+        "{}",
+        network.message
+    );
+}
+
 // B:registry-error-to-diagnostic — verify unit "all error variants convert to diagnostics"
 #[test]
 fn all_registry_errors_convert_to_diagnostics() {
