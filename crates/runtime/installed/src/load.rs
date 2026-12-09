@@ -232,7 +232,8 @@ impl LoadProblem {
 
 impl LoadProblem {
     /// The one diagnostic that reports this problem for `subject`, its message and help each on one line: an entry
-    /// it quotes (a file entry's name or path) is decoded JSON, whose `\n` forges no line of its own.
+    /// it quotes (a file entry's name or path) is decoded JSON, whose `\n` forges no line of its own, and an entry of
+    /// specforge.json, whose credential's shape is masked.
     fn diagnostic(&self, subject: &Subject, installed: &Installed) -> Diagnostic {
         use specforge_common::remedy::printable;
         let mut diagnostic = self.unescaped(subject, installed);
@@ -241,7 +242,7 @@ impl LoadProblem {
             .suggestion
             .as_deref()
             .map(|help| printable(help).into_owned().into());
-        diagnostic
+        diagnostic.with_credentials_redacted()
     }
 
     /// [`Self::diagnostic`], the text as built.

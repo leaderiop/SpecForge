@@ -60,10 +60,13 @@ pub struct Providers {
     diagnostics: Vec<(SetupPart, Diagnostic)>,
 }
 
+/// W118: its message quotes a `providers` entry of specforge.json, a credential's shape masked.
 fn warning(message: String, suggestion: &str) -> (SetupPart, Diagnostic) {
     (
         SetupPart::Providers,
-        Diagnostic::new(codes::W118, message).with_suggestion(suggestion.to_string()),
+        Diagnostic::new(codes::W118, message)
+            .with_suggestion(suggestion.to_string())
+            .with_credentials_redacted(),
     )
 }
 
@@ -126,7 +129,8 @@ impl Providers {
                             )
                             .with_suggestion(
                                 "give each provider instance its own scheme".to_string(),
-                            ),
+                            )
+                            .with_credentials_redacted(),
                         ));
                         ProviderStatus::SchemeTaken
                     }

@@ -137,6 +137,11 @@ impl ResolvedSettings {
         if let Some(text) = config_text {
             read(text, registry, enabled, &mut explicit, &mut found);
         }
+        // Each quotes what specforge.json wrote (a key, an extension, a member): a credential's shape is masked here.
+        let found = found
+            .into_iter()
+            .map(Diagnostic::with_credentials_redacted)
+            .collect();
         (preset(registry, &explicit), found)
     }
 }
@@ -259,6 +264,19 @@ fn read(
 /// or misspelt key, or a secret that was committed, both reported by the load): it is the way out the load's
 /// suggestion asks for. Only a name that is neither is refused.
 pub fn admit(
+    extension: &str,
+    name: &str,
+    value: Option<&Value>,
+    written: bool,
+    registry: &SettingsRegistry,
+) -> Result<Option<Value>, Diagnostic> {
+    // A refusal quotes the key as specforge.json writes it (an unset's): a credential's shape is masked here.
+    admitted(extension, name, value, written, registry)
+        .map_err(Diagnostic::with_credentials_redacted)
+}
+
+/// [`admit`], its refusal as built.
+fn admitted(
     extension: &str,
     name: &str,
     value: Option<&Value>,

@@ -288,8 +288,10 @@ impl std::fmt::Display for ConfigProblem {
                 json,
             } => write!(
                 f,
-                "\"{key}\"[{index}] in {} must be a string, found {json}",
-                path.display()
+                "\"{key}\"[{index}] in {} must be a string, found {}",
+                path.display(),
+                // What specforge.json wrote, as a message or a refusal quotes it: a credential's shape masked.
+                crate::credential_shape::redacted(json)
             ),
             ConfigProblem::ExcludeEntry {
                 path,
@@ -298,8 +300,9 @@ impl std::fmt::Display for ConfigProblem {
                 error,
             } => write!(
                 f,
-                "\"exclude\"[{index}] in {}, \"{entry}\", {error}",
-                path.display()
+                "\"exclude\"[{index}] in {}, \"{}\", {error}",
+                path.display(),
+                crate::credential_shape::redacted(entry)
             ),
         }
     }

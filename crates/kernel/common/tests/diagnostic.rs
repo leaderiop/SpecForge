@@ -189,24 +189,44 @@ fn a_diagnostic_s_text_is_terminal_safe_when_it_is_set() {
     }
 }
 
-/// A diagnostic quotes no value shaped like a credential, whichever value it quotes and however it is set: the text
-/// writes it `****` and keeps the rest.
+/// A diagnostic's text is escaped, never redacted (D-13): what a `.spec` file wrote (a decision's `origin`, say) is
+/// quoted whole, its own snippet showing the line anyway, credential-shaped or not, however the diagnostic is set.
 #[specforge_test(requirement = "INVARIANT-017")]
-fn a_diagnostic_s_text_writes_a_value_shaped_like_a_credential_masked() {
-    let written = "'ghp_LEAKTOKEN0123456789abcdefghijklmnopq' is not a setting of '@gsd/core', \
-                   nor 'https://u:LEAKPW1@LEAKPW2@h.example/x'";
-    let shown = "'****' is not a setting of '@gsd/core', nor 'https://****@h.example/x'";
-    let json = serde_json::json!({
-        "code": "E086", "severity": "Error", "message": written, "span": null, "suggestion": written,
-    });
-    let read: Diagnostic = serde_json::from_value(json).unwrap();
-    for diagnostic in [
-        Diagnostic::new(codes::E086, written).with_suggestion(written),
-        Diagnostic::from_extension("@acme/x", "E900", Severity::Error, written)
-            .with_suggestion(written),
-        read,
+fn a_diagnostic_s_text_quotes_what_a_spec_file_wrote_whole() {
+    for written in [
+        "the origin \"docker.io/library/nginx:1.25@sha256:abc\" names no file",
+        "'cov:js:@acme/core/src/index.ts::add' names no item, nor 'npm:lodash@4.17.21'",
+        "'ghp_LEAKTOKEN0123456789abcdefghijklmnopq' and 'https://u:LEAKPW1@LEAKPW2@h.example/x' were given",
     ] {
-        assert_eq!(&*diagnostic.message, shown);
-        assert_eq!(diagnostic.suggestion.as_deref(), Some(shown));
+        let json = serde_json::json!({
+            "code": "E061", "severity": "Error", "message": written, "span": null, "suggestion": written,
+        });
+        let read: Diagnostic = serde_json::from_value(json).unwrap();
+        for diagnostic in [
+            Diagnostic::new(codes::E061, written).with_suggestion(written),
+            Diagnostic::from_extension("@acme/x", "E900", Severity::Error, written)
+                .with_suggestion(written),
+            read,
+        ] {
+            assert_eq!(&*diagnostic.message, written);
+            assert_eq!(diagnostic.suggestion.as_deref(), Some(written));
+        }
     }
+}
+
+/// A diagnostic built from values of `specforge.json` is redacted where it is built
+/// ([`Diagnostic::with_credentials_redacted`]): its message and help write each credential shape `****` and keep the
+/// rest, a value that only resembles one included.
+#[specforge_test(requirement = "INVARIANT-017")]
+fn a_diagnostic_about_specforge_json_writes_a_credential_masked() {
+    let written = "'ghp_LEAKTOKEN0123456789abcdefghijklmnopq' is not a setting of '@gsd/core', \
+                   nor 'https://u:LEAKPW1@LEAKPW2@h.example/x', nor 'npm:lodash@4.17.21'";
+    let shown = "'****' is not a setting of '@gsd/core', nor 'https://****@h.example/x', nor 'npm:lodash@4.17.21'";
+    let diagnostic = Diagnostic::new(codes::E086, written)
+        .with_suggestion(written)
+        .with_credentials_redacted();
+    assert_eq!(&*diagnostic.message, shown);
+    assert_eq!(diagnostic.suggestion.as_deref(), Some(shown));
+    let again = diagnostic.clone().with_credentials_redacted();
+    assert_eq!(again, diagnostic);
 }

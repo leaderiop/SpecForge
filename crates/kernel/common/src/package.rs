@@ -10,7 +10,7 @@ use std::fmt::Display;
 /// E072: `why` is the refusal of the package module (its `Display` names the text), or a sentence
 /// of the same shape for a version.
 /// The message is one line: the text it names (an `extensions` entry, decoded JSON) has every control character
-/// escaped, so its `\n` forges no line of its own.
+/// escaped, so its `\n` forges no line of its own, and a credential's shape masked (the entry is specforge.json's).
 pub fn invalid(why: &dyn Display) -> Diagnostic {
     Diagnostic::new(
         codes::E072,
@@ -21,6 +21,7 @@ pub fn invalid(why: &dyn Display) -> Diagnostic {
          or fix the specforge.json entry"
             .to_string(),
     )
+    .with_credentials_redacted()
 }
 
 #[cfg(test)]

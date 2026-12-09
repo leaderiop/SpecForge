@@ -208,7 +208,7 @@ pub(crate) fn build(
 }
 
 /// `registry` with what `config` attaches added after each field's declared checks, and the W019 and W189 of each key,
-/// spanned at the key by `at` (the path of a member of `specforge.json`).
+/// spanned at the key by `at` (the path of a member of `specforge.json`), a credential's shape they quote masked.
 pub(crate) fn attach(
     registry: CheckRegistry,
     config: &ChecksConfig,
@@ -228,7 +228,13 @@ pub(crate) fn attach(
             }
         }
     }
-    (resolving.registry, resolving.diagnostics)
+    // Each quotes what specforge.json wrote (a key, a checker, an argument): a credential's shape is masked here.
+    let diagnostics = resolving
+        .diagnostics
+        .into_iter()
+        .map(Diagnostic::with_credentials_redacted)
+        .collect();
+    (resolving.registry, diagnostics)
 }
 
 impl Resolving<'_> {

@@ -319,7 +319,9 @@ impl ResolvedEffects {
                     "`roots.{name}` in specforge.json is not used: '{written}' is no directory"
                 ))
                 .into_owned(),
-            );
+            )
+            // the root as specforge.json wrote it: a credential's shape masked
+            .with_credentials_redacted();
             if let (Some(text), Some(index)) = (config_text, &index)
                 && let Some(span) = span_at(text, index, &["roots", &name])
             {

@@ -387,6 +387,60 @@ fn a_value_shaped_like_a_credential_is_masked_wherever_the_project_wrote_it() {
     }
 }
 
+/// What only resembles a credential (an image digest, a package specifier, a coverage id, a mail address, a Rust path,
+/// words that start like a Slack or an OpenAI token).
+const LOOK_ALIKES: [&str; 7] = [
+    "cov:js:@acme/core/src/index.ts::add",
+    "docker.io/library/nginx:1.25@sha256:abc",
+    "npm:lodash@4.17.21",
+    "mailto:bob@example.com",
+    "std::vec::Vec@1",
+    "xoxo-hugs-and-kisses",
+    "sk-learn-pipeline-fraud",
+];
+
+#[specforge_test_macros::test(requirement = "FEATURE-017")]
+fn what_a_spec_file_wrote_is_quoted_whole_and_a_look_alike_is_shown_whole_everywhere() {
+    // A decision's `origin` (E061 quotes it) holding each look-alike, a real token and a URL with a password: a
+    // `.spec` file's text is never redacted, its own snippet showing the line whole (D-13). Each look-alike is a
+    // declared setting's value too: `settings` lists it whole.
+    let token = "ghp_SPECTOKEN0123456789abcdefghijklmnopq";
+    let url = "https://u:SPECPW1@SPECPW2@h.example/x";
+    let origins: Vec<&str> = LOOK_ALIKES.iter().copied().chain([token, url]).collect();
+    let decisions: String = origins
+        .iter()
+        .enumerate()
+        .map(|(n, origin)| {
+            format!(
+                "decision D-{:02} \"D\" {{\n  text \"t\"\n  settled true\n  origin \"{origin}\"\n}}\n",
+                n + 10
+            )
+        })
+        .collect();
+    let project = TestProject::new()
+        .raw_config(format!(
+            r#"{{"name": "w", "spec_root": "spec", "extensions": ["@gsd/core"],
+  "settings": {{"@gsd/core": {{"git.base_branch": "{}", "external_job.artifact_dir": "{}"}}}}}}"#,
+            LOOK_ALIKES[1], LOOK_ALIKES[2]
+        ))
+        .file("spec/d.spec", &decisions);
+    for args in [&["check"][..], &["check", "--format", "json"][..]] {
+        let out = run(&project, args);
+        for origin in &origins {
+            assert!(
+                out.contains(origin),
+                "{args:?}: {origin} not whole in {out}"
+            );
+        }
+    }
+    for args in [&["settings"][..], &["settings", "--format", "json"][..]] {
+        let out = run(&project, args);
+        for value in &LOOK_ALIKES[1..3] {
+            assert!(out.contains(value), "{args:?}: {value} not whole in {out}");
+        }
+    }
+}
+
 #[specforge_test_macros::test(requirement = "FEATURE-017")]
 fn a_markdown_export_names_a_file_on_its_one_line() {
     // A file name holding a line feed, ESC and U+202E: the export's location line holds it escaped, into a pipe too.
