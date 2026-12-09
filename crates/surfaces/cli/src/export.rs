@@ -130,6 +130,15 @@ impl Args {
                 err!(terminal, "{refused}");
                 return Exit::Failed;
             }
+            // graph, context and brief are JSON documents: through the JSON door, the same bytes on a pipe and a
+            // terminal; dot and markdown are documents.
+            None if matches!(
+                self.format,
+                export::Format::Graph | export::Format::Context | export::Format::Brief
+            ) =>
+            {
+                terminal.write_json_text(Stream::Out, &format!("{output}\n"))
+            }
             None => terminal.write_document(Stream::Out, &format!("{output}\n")),
         }
 
@@ -203,33 +212,21 @@ impl SchemaArgs {
             Err(error) => return Refusal::fixed().report(terminal, &error),
         };
         let view = ProjectView::of(&project);
-        let output = if self.config {
-            let schema = specforge_ops::read::schema::config_schema(&view);
-            Ok(specforge_ops::Noticed::new(
-                serde_json::to_string_pretty(&schema).expect("a config schema serializes"),
-                Vec::new(),
-            ))
+        // Each schema is a JSON document: written through the JSON door, what reading it noticed first.
+        let notes = Notes::fixed(terminal);
+        let written = if self.config {
+            terminal.json(&specforge_ops::read::schema::config_schema(&view));
+            Ok(())
         } else if self.publish {
-            specforge_ops::read::schema::json_schema(&view, self.format).map(|published| {
-                published.map(|schema| {
-                    serde_json::to_string_pretty(&schema).expect("a published schema serializes")
-                })
-            })
+            specforge_ops::read::schema::json_schema(&view, self.format)
+                .map(|published| terminal.json(&notes.noticed(published)))
         } else {
             specforge_ops::read::schema::schema(&view, &self.request())
-                .map(|outcome| {
-                    outcome.map(|outcome| {
-                        serde_json::to_string_pretty(&outcome).expect("a schema serializes")
-                    })
-                })
+                .map(|outcome| terminal.json(&notes.noticed(outcome)))
                 .map_err(specforge_ops::Refusal::into_error)
         };
-        match output {
-            Ok(text) => {
-                let text = Notes::fixed(terminal).noticed(text);
-                terminal.write_document(Stream::Out, &format!("{text}\n"));
-                Exit::Passed
-            }
+        match written {
+            Ok(()) => Exit::Passed,
             Err(error) => Refusal::fixed().report(terminal, &error),
         }
     }

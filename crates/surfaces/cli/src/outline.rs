@@ -52,10 +52,13 @@ impl Args {
             Ok(project) => project,
             Err(error) => return Refusal::fixed().report(terminal, &error),
         };
-        terminal.write_document(
-            Stream::Out,
-            &specforge_ops::read::model::outline(&ProjectView::of(&project), &self.options()),
-        );
+        let outline =
+            specforge_ops::read::model::outline(&ProjectView::of(&project), &self.options());
+        if self.format == OutlineFormat::Json {
+            terminal.write_json_text(Stream::Out, &outline);
+        } else {
+            terminal.write_document(Stream::Out, &outline);
+        }
         Exit::Passed
     }
 }

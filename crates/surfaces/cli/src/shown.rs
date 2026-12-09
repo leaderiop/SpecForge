@@ -1,15 +1,17 @@
 //! The CLI's output module (ADR 0230, ADR 0231): what a command writes reaches a terminal only through
-//! [`crate::terminal::Terminal`], and only in one of three forms, each held here.
+//! [`crate::terminal::Terminal`], and only in one of four forms: three held here, and JSON.
 //!
 //! - A line (`outln!`, `errln!`, `out!`, `err!`, a note): [`held`], every control character (ESC, C1) and
 //!   bidirectional control (U+202E) written as its escape, and every line after the first indented under it. Whatever
 //!   a line interpolates (a message, a name, a path, an error) can neither act on a terminal nor start a line of its
 //!   own, so an `error[...]` it holds is never at column 0.
-//! - A document ([`crate::terminal::Terminal::write_document`]): text that lays out its own lines (a diff, a file, an
-//!   export, a rendered report): escaped as a line is, its lines kept. `tests/printed_text.rs` allows it only where the
+//! - A document ([`crate::terminal::Terminal::write_document`]): text that lays out its own lines (a diff, a file, a
+//!   markdown or DOT export, a rendered report): escaped as a line is, its lines kept. Never JSON. `tests/printed_text.rs` allows it only where the
 //!   text is a document, each place with its reason.
 //! - Rendered colour ([`crate::terminal::Terminal::write_rendered`]): what a renderer that escapes on its own coloured
 //!   (`render_diagnostics`, clap's styled help, `explain`'s bold code), written as it is; allowed the same way.
+//! - JSON ([`crate::terminal::Terminal::json`], `json_line`, `write_json_text`): the safe serializer's text
+//!   (`remedy::json_document`), the same bytes into a pipe and before a terminal, and never escaped again.
 //!
 //! [`text`] and [`line`] write project text inside a line or a document: a message keeps its lines, a name keeps one.
 //! No other CLI source escapes (`tests/printed_text.rs`).

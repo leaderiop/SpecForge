@@ -140,7 +140,11 @@ fn watch_project(
                         .codes()
                         .clone();
                     let rendered = render(&applied, &codes, format, unix_seconds());
-                    outln!(terminal, "{}", rendered.line);
+                    if format == OutputFormat::Json {
+                        terminal.write_json_text(Stream::Out, &format!("{}\n", rendered.line));
+                    } else {
+                        outln!(terminal, "{}", rendered.line);
+                    }
                     if let Some(warning) = rendered.warning {
                         errln!(terminal, "{warning}");
                     }
@@ -214,7 +218,7 @@ enum Line<'a> {
 impl Line<'_> {
     /// The line as the JSON text it prints.
     fn json(&self) -> String {
-        serde_json::to_string(self).expect("a watch line serializes")
+        specforge_common::remedy::json_document(self, false).expect("a watch line serializes")
     }
 }
 

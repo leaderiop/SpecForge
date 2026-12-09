@@ -319,3 +319,38 @@ fn every_line_a_command_writes_holds_what_it_interpolates() {
         no_forged_line(&args.join(" "), &out);
     }
 }
+
+#[specforge_test_macros::test(requirement = "FEATURE-017")]
+fn every_json_document_a_command_writes_into_a_pipe_carries_no_raw_control_or_bidi_character() {
+    // A source whose file name holds U+202E and a C1 CSI: each JSON document that names the file carries both as JSON
+    // escapes and parses to them, so a reader that shows the document to a person acts on neither.
+    let file = "spec/a\u{202e}\u{9b}31m.spec";
+    let project = TestProject::new()
+        .raw_config(r#"{"name": "j", "spec_root": "spec", "extensions": ["@gsd/core"]}"#)
+        .file(
+            file,
+            "decision D-02 \"Bidi\" {\n  text \"t\"\n  settled true\n  origin project\n}\n",
+        );
+    for (args, names_the_file) in [
+        (&["export"][..], true),
+        (&["export", "--format", "context"][..], false),
+        (&["export", "--format", "brief"][..], false),
+        (&["query", "D-02"][..], true),
+        (&["query", "D-02", "--format", "brief"][..], false),
+        (&["schema"][..], false),
+        (&["check", "--format", "json"][..], false),
+        (&["outline", "--format", "json"][..], false),
+        (&["model", "--format", "json"][..], false),
+    ] {
+        let out = Cli::on(&project).run(args).stdout;
+        assert!(!out.contains(['\u{202e}', '\u{9b}']), "{args:?}: {out:?}");
+        let document: serde_json::Value =
+            serde_json::from_str(&out).unwrap_or_else(|e| panic!("{args:?}: {e}: {out}"));
+        if names_the_file {
+            assert!(
+                out.contains(r"a\u202e\u009b31m.spec") && document.to_string().contains(file),
+                "{args:?}: {out}"
+            );
+        }
+    }
+}

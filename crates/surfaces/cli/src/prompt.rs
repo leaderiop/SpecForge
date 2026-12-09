@@ -208,10 +208,13 @@ fn failed(error: &RenderError, format: OutputFormat, terminal: &Terminal) -> Exi
         RenderError::Call(_) => (None, false),
     };
     let text = match (refusal, format) {
-        (Some(e), OutputFormat::Json) => serde_json::json!({
-            "code": e.code, "message": e.message, "suggestion": e.suggestion, "data": e.data,
-        })
-        .to_string(),
+        (Some(e), OutputFormat::Json) => {
+            let refused = serde_json::json!({
+                "code": e.code, "message": e.message, "suggestion": e.suggestion, "data": e.data,
+            });
+            terminal.json_line(Stream::Err, &refused);
+            return if usage { Exit::Unjudged } else { Exit::Failed };
+        }
         (Some(e), OutputFormat::Human) => crate::extension_command::failed_gate(e),
         (None, _) => match error {
             RenderError::Call(call) => crate::extension_command::call_text(&call.diagnostic()),

@@ -88,7 +88,8 @@ impl Args {
                 err!(terminal, "{refused}");
                 return Exit::Failed;
             }
-            None => terminal.write_document(Stream::Out, &format!("{}\n", pack.text)),
+            // The pack is a JSON document in every format it is read in.
+            None => terminal.write_json_text(Stream::Out, &format!("{}\n", pack.text)),
         }
         Exit::Passed
     }

@@ -72,7 +72,7 @@ fn printed(
         };
     }
     let Some(edited) = edited else {
-        terminal.write_document(Stream::Out, &output.stdout);
+        crate::extension_command::write_output(terminal, format, &output.stdout);
         terminal.write_document(Stream::Err, &output.stderr);
         return output.exit_code;
     };
@@ -127,10 +127,9 @@ fn refused(refusal: &OpError, format: CommandFormat) -> String {
                 suggestion: refusal.suggestion.clone(),
                 ..CommandError::new(refusal.code.to_string(), refusal.message.clone())
             };
-            format!(
-                "{}\n",
-                serde_json::to_string(&error).expect("a command error serializes")
-            )
+            let line = specforge_common::remedy::json_document(&error, false)
+                .expect("a command error serializes");
+            format!("{line}\n")
         }
     }
 }

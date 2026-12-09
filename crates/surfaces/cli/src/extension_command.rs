@@ -305,7 +305,7 @@ fn ended(
 ) -> i32 {
     match outcome {
         Ok(output) => {
-            terminal.write_document(Stream::Out, &output.stdout);
+            write_output(terminal, format, &output.stdout);
             terminal.write_document(Stream::Err, &output.stderr);
             output.exit_code
         }
@@ -329,23 +329,25 @@ fn ended(
 fn written(error: &RunError, format: CommandFormat) -> String {
     match format {
         CommandFormat::Json => {
-            let mut line = match error {
+            let line = match error {
                 // The refusal of a gate carries what failed: each gated code and the errors in its scope.
-                RunError::Gate(refusal) => serde_json::json!({
-                    "code": refusal.code, "message": refusal.message,
-                    "suggestion": refusal.suggestion, "data": refusal.data,
-                })
-                .to_string(),
+                RunError::Gate(refusal) => specforge_common::remedy::json_document(
+                    &serde_json::json!({
+                        "code": refusal.code, "message": refusal.message,
+                        "suggestion": refusal.suggestion, "data": refusal.data,
+                    }),
+                    false,
+                ),
                 // What the guest was refused on its way to failing.
                 RunError::Call(call) if !call.denials.is_empty() => {
                     let mut line = serde_json::to_value(error.to_command_error())
                         .expect("command error serialization cannot fail");
                     line["data"] = serde_json::json!({ "denials": call.denials });
-                    line.to_string()
+                    specforge_common::remedy::json_document(&line, false)
                 }
-                _ => serde_json::to_string(&error.to_command_error())
-                    .expect("command error serialization cannot fail"),
+                _ => specforge_common::remedy::json_document(&error.to_command_error(), false),
             };
+            let mut line = line.expect("command error serialization cannot fail");
             line.push('\n');
             line
         }
@@ -363,6 +365,14 @@ fn written(error: &RunError, format: CommandFormat) -> String {
             }
             RunError::Gate(error) => failed_gate(error),
         },
+    }
+}
+
+/// What a command printed on stdout: under `json` its JSON document, through the JSON door; under `human` a document.
+pub(crate) fn write_output(terminal: &Terminal, format: CommandFormat, stdout: &str) {
+    match format {
+        CommandFormat::Json => terminal.write_json_text(Stream::Out, stdout),
+        CommandFormat::Human => terminal.write_document(Stream::Out, stdout),
     }
 }
 

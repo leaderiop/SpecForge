@@ -1,5 +1,6 @@
 //! The CLI prints only through its output module (`src/terminal.rs` and `src/shown.rs`, ADR 0230): an allow-list over
-//! every CLI source, whole files, items under `#[cfg(test)]` (a test module by its braces) left out.
+//! every CLI source read as Rust lexes it ([`lexed`]: no comment and no literal's text is code), each item under a
+//! `#[cfg(test)]` attribute left out, and each file reached only through a `#[cfg(test)] mod` left out whole.
 //!
 //! - No source but `terminal.rs` writes the process's stdio (`print!`, `eprintln!`, `dbg!`, `stdout()`, a `writeln!` to
 //!   `stderr()`): everything else writes through a `Terminal`.
@@ -10,8 +11,16 @@
 //!   (`.write_rendered(`), are allowed only where [`DOORS`] names them, each with its reason; a line a builder pushes
 //!   onto such a text is held as a line is (`shown::held`), never a raw `push_str(&format!(..))`.
 //! - No source but the output module escapes (`remedy::printable*`): one copy, one place to fix.
+//! - A JSON document goes through a JSON door only (`Terminal::json`, `json_line`, `write_json_text`): never through a
+//!   document, and no source makes JSON text with serde_json's own writers (`to_string`, `to_vec`, `to_writer`, a
+//!   `json!` value's `to_string`), which leave C1 and the bidirectional controls raw: `remedy::json_document` is the
+//!   safe serializer.
 
+mod lexed;
+
+use lexed::Lexed;
 use specforge_repo_root::repo_root;
+use std::collections::BTreeMap;
 use std::path::Path;
 
 /// The output module: the terminal (the one writer of stdio) and the escapes it and every door use.
@@ -44,8 +53,14 @@ const DOORS: &[(&str, &str, usize, &str)] = &[
     (
         "crates/surfaces/cli/src/context.rs",
         "write_document",
-        2,
-        "the context pack, and the values `--pick` reaches in it",
+        1,
+        "the values `--pick` reaches in the pack",
+    ),
+    (
+        "crates/surfaces/cli/src/context.rs",
+        "write_json_text",
+        1,
+        "the context pack: a JSON document in every format",
     ),
     (
         "crates/surfaces/cli/src/doctor.rs",
@@ -74,14 +89,20 @@ const DOORS: &[(&str, &str, usize, &str)] = &[
     (
         "crates/surfaces/cli/src/export.rs",
         "write_document",
-        3,
-        "an export document, and the values `--pick` reaches in it",
+        2,
+        "a dot or markdown export, and the values `--pick` reaches in one",
+    ),
+    (
+        "crates/surfaces/cli/src/export.rs",
+        "write_json_text",
+        1,
+        "a graph, context or brief export: the emitter's JSON",
     ),
     (
         "crates/surfaces/cli/src/extension_command.rs",
         "write_document",
         4,
-        "a guest's stdout and stderr passed through, clap's error, a human refusal",
+        "a guest's stderr, its stdout under `human`, clap's error, a human refusal",
     ),
     (
         "crates/surfaces/cli/src/extension_command.rs",
@@ -92,14 +113,14 @@ const DOORS: &[(&str, &str, usize, &str)] = &[
     (
         "crates/surfaces/cli/src/extension_command.rs",
         "write_json_text",
-        1,
-        "a refusal under `--format json`: a builder's serde_json text",
+        2,
+        "a guest's stdout and a refusal under `--format json`: JSON text",
     ),
     (
         "crates/surfaces/cli/src/extension_command/plan.rs",
         "write_document",
-        8,
-        "a guest's stdout and stderr passed through, `--pick` values, the plan's diff",
+        7,
+        "a guest's stderr, its stdout under `human`, `--pick` values, the plan's diff",
     ),
     (
         "crates/surfaces/cli/src/format.rs",
@@ -117,7 +138,13 @@ const DOORS: &[(&str, &str, usize, &str)] = &[
         "crates/surfaces/cli/src/hook.rs",
         "write_document",
         3,
-        "the hook answer a harness reads, and the hook's stderr",
+        "a status line a harness reads, and the hook's stderr",
+    ),
+    (
+        "crates/surfaces/cli/src/hook.rs",
+        "write_json_text",
+        1,
+        "the hook answer a harness reads as JSON",
     ),
     (
         "crates/surfaces/cli/src/infer_guide.rs",
@@ -153,7 +180,13 @@ const DOORS: &[(&str, &str, usize, &str)] = &[
         "crates/surfaces/cli/src/model.rs",
         "write_document",
         1,
-        "the model document",
+        "the model document as markdown, mermaid, dot or dbml",
+    ),
+    (
+        "crates/surfaces/cli/src/model.rs",
+        "write_json_text",
+        1,
+        "the model document as JSON",
     ),
     (
         "crates/surfaces/cli/src/new.rs",
@@ -177,7 +210,13 @@ const DOORS: &[(&str, &str, usize, &str)] = &[
         "crates/surfaces/cli/src/outline.rs",
         "write_document",
         1,
-        "the project's outline",
+        "the project's outline as markdown, mermaid or dot",
+    ),
+    (
+        "crates/surfaces/cli/src/outline.rs",
+        "write_json_text",
+        1,
+        "the project's outline as JSON",
     ),
     (
         "crates/surfaces/cli/src/pick.rs",
@@ -194,8 +233,14 @@ const DOORS: &[(&str, &str, usize, &str)] = &[
     (
         "crates/surfaces/cli/src/query.rs",
         "write_document",
-        2,
-        "the query document, and the values `--pick` reaches in it",
+        1,
+        "the values `--pick` reaches in the query document",
+    ),
+    (
+        "crates/surfaces/cli/src/query.rs",
+        "write_json_text",
+        1,
+        "the query document: JSON in every format",
     ),
     (
         "crates/surfaces/cli/src/trace.rs",
@@ -215,6 +260,12 @@ const DOORS: &[(&str, &str, usize, &str)] = &[
         2,
         "a blob's text and a file's patch, escaped",
     ),
+    (
+        "crates/surfaces/cli/src/watch.rs",
+        "write_json_text",
+        1,
+        "a watch event under `--format json`",
+    ),
 ];
 
 /// The line sinks: their literal lays out no line of its own.
@@ -231,77 +282,34 @@ const STDIO: &[&str] = &[
     "stderr()",
 ];
 
-/// `source` with every item under `#[cfg(test)]` blanked (each byte a space, line breaks kept, so a line number
-/// still holds): a `mod … { … }` to its closing brace, a `mod …;`, or the next item to its `;` or its block's end.
-fn production(source: &str) -> String {
-    let mut out: Vec<u8> = source.as_bytes().to_vec();
-    let mut from = 0;
-    while let Some(at) = source[from..].find("#[cfg(test)]") {
-        let start = from + at;
-        let item = start + "#[cfg(test)]".len();
-        let end = item_end(source, item);
-        for byte in &mut out[start..end] {
-            if *byte != b'\n' {
-                *byte = b' ';
-            }
+/// serde_json's own writers of JSON text, which leave C1 and the bidirectional controls raw.
+const SERDE_TEXT: &[&str] = &[
+    "serde_json::to_string",
+    "serde_json::to_vec",
+    "serde_json::to_writer",
+];
+
+/// The arguments of the call whose `(` ends at `open`, to its balanced `)`.
+fn call_args(code: &str, open: usize) -> &str {
+    let mut depth = 1i64;
+    for (i, c) in code[open..].char_indices() {
+        depth += match c {
+            '(' => 1,
+            ')' => -1,
+            _ => 0,
+        };
+        if depth == 0 {
+            return &code[open..open + i];
         }
-        from = end;
     }
-    String::from_utf8(out).expect("blanking keeps UTF-8: only ASCII is written")
+    &code[open..]
 }
 
-/// Where the item that starts at or after `at` ends: after its `;` when that comes before any `{`, else after the brace
-/// that closes its first `{`. Strings, characters and comments are skipped.
-fn item_end(source: &str, at: usize) -> usize {
-    let bytes = source.as_bytes();
-    let mut depth = 0usize;
-    let mut i = at;
-    while i < bytes.len() {
-        match bytes[i] {
-            b'/' if bytes.get(i + 1) == Some(&b'/') => {
-                while i < bytes.len() && bytes[i] != b'\n' {
-                    i += 1;
-                }
-            }
-            b'"' => i = string_end(bytes, i),
-            b'\'' if bytes.get(i + 2) == Some(&b'\'') || bytes.get(i + 1) == Some(&b'\\') => {
-                i += 1;
-                while i < bytes.len() && bytes[i] != b'\'' {
-                    i += if bytes[i] == b'\\' { 2 } else { 1 };
-                }
-            }
-            b'{' => depth += 1,
-            b'}' => {
-                depth = depth.saturating_sub(1);
-                if depth == 0 {
-                    return i + 1;
-                }
-            }
-            b';' if depth == 0 => return i + 1,
-            _ => {}
-        }
-        i += 1;
-    }
-    bytes.len()
-}
-
-/// The index of the closing quote of the string literal whose opening quote is at `at`.
-fn string_end(bytes: &[u8], at: usize) -> usize {
-    let mut i = at + 1;
-    while i < bytes.len() && bytes[i] != b'"' {
-        i += if bytes[i] == b'\\' { 2 } else { 1 };
-    }
-    i
-}
-
-/// Every rule [`production`]`(source)` of the CLI file `name` breaks, one line each.
+/// Every rule the production code of the CLI file `name` ([`Lexed::production`]) breaks, one line each.
 fn violations(name: &str, source: &str) -> Vec<String> {
-    let code = production(source);
+    let lexed = Lexed::of(source);
+    let code = lexed.production();
     let line_of = |at: usize| code[..at].matches('\n').count() + 1;
-    let commented = |at: usize| {
-        let start = code[..at].rfind('\n').map_or(0, |n| n + 1);
-        code[start..at].contains("//")
-    };
     let mut found = Vec::new();
     let output = OUTPUT.contains(&name);
     if name != OUTPUT[0] {
@@ -311,7 +319,7 @@ fn violations(name: &str, source: &str) -> Vec<String> {
                 // `.stdout()`) is no stdio of the process.
                 let before = code[..at].chars().next_back();
                 let longer = before.is_some_and(|c| c.is_alphanumeric() || c == '_' || c == '.');
-                if !longer && !commented(at) {
+                if !longer {
                     found.push(format!(
                         "{name}:{}: `{token}` outside the terminal",
                         line_of(at)
@@ -322,9 +330,33 @@ fn violations(name: &str, source: &str) -> Vec<String> {
     }
     if !output {
         for (at, _) in code.match_indices("printable") {
-            if !commented(at) {
+            found.push(format!(
+                "{name}:{}: an escape outside the output module",
+                line_of(at)
+            ));
+        }
+        for token in SERDE_TEXT {
+            for (at, _) in code.match_indices(token) {
                 found.push(format!(
-                    "{name}:{}: an escape outside the output module",
+                    "{name}:{}: JSON text made by `{token}`: write it through a JSON door",
+                    line_of(at)
+                ));
+            }
+        }
+        for (at, _) in code.match_indices("json!(") {
+            let open = at + "json!(".len();
+            let after = &code[(open + call_args(&code, open).len() + 1).min(code.len())..];
+            if after.trim_start().starts_with(".to_string()") {
+                found.push(format!(
+                    "{name}:{}: JSON text made by a `json!` value's `to_string`: write it through a JSON door",
+                    line_of(at)
+                ));
+            }
+        }
+        for (at, _) in code.match_indices(".write_document(") {
+            if call_args(&code, at + ".write_document(".len()).contains("json") {
+                found.push(format!(
+                    "{name}:{}: JSON through a document: write it through a JSON door",
                     line_of(at)
                 ));
             }
@@ -338,10 +370,7 @@ fn violations(name: &str, source: &str) -> Vec<String> {
         "output",
     ] {
         let call = format!(".{door}(");
-        let count = code
-            .match_indices(&call)
-            .filter(|(at, _)| !commented(*at))
-            .count();
+        let count = code.match_indices(&call).count();
         let allowed = DOORS
             .iter()
             .filter(|(file, d, _, _)| *file == name && *d == door)
@@ -370,7 +399,7 @@ fn violations(name: &str, source: &str) -> Vec<String> {
                     depth >= 0
                 })
             });
-            if !inside && !commented(at) {
+            if !inside {
                 found.push(format!(
                     "{name}:{}: `shown::text` outside a document: a line holds its text itself",
                     line_of(at)
@@ -378,12 +407,10 @@ fn violations(name: &str, source: &str) -> Vec<String> {
             }
         }
         for (at, _) in code.match_indices("push_str(&format!(") {
-            if !commented(at) {
-                found.push(format!(
-                    "{name}:{}: a document's line built raw: hold it (`shown::held`)",
-                    line_of(at)
-                ));
-            }
+            found.push(format!(
+                "{name}:{}: a document's line built raw: hold it (`shown::held`)",
+                line_of(at)
+            ));
         }
     }
     for sink in LINES {
@@ -392,13 +419,15 @@ fn violations(name: &str, source: &str) -> Vec<String> {
             if before.is_some_and(|c| c.is_alphanumeric() || c == '_') {
                 continue;
             }
-            let args = &code[at + sink.len()..];
-            let Some(open) = args.find('"') else {
+            // The literal's own text: an escaped line break before its end, or a raw one (a raw string escapes none).
+            let Some(literal) = lexed.literal_after(at + sink.len()) else {
                 continue;
             };
-            let close = string_end(args.as_bytes(), open);
-            let literal = &args[open + 1..close];
-            if literal.trim_end_matches("\\n").contains("\\n") {
+            let text = &source[literal.start..literal.end];
+            let raw_break = text
+                .match_indices('\n')
+                .any(|(n, _)| literal.raw || !text[..n].ends_with('\\'));
+            if raw_break || (!literal.raw && text.trim_end_matches("\\n").contains("\\n")) {
                 found.push(format!(
                     "{name}:{}: {sink}..) lays out a line of its own: write each line with its own call",
                     line_of(at)
@@ -423,21 +452,31 @@ fn sources(dir: &Path, out: &mut Vec<std::path::PathBuf>) {
 #[specforge_test_macros::test(requirement = "FEATURE-017")]
 fn the_cli_prints_only_through_its_output_module() {
     let root = repo_root();
+    let src = root.join("crates/surfaces/cli/src");
     let mut files = Vec::new();
-    sources(&root.join("crates/surfaces/cli/src"), &mut files);
-    files.sort();
+    sources(&src, &mut files);
+    let texts: BTreeMap<String, String> = files
+        .iter()
+        .map(|file| {
+            let name = file
+                .strip_prefix(&src)
+                .unwrap()
+                .to_string_lossy()
+                .replace('\\', "/");
+            (name, std::fs::read_to_string(file).unwrap())
+        })
+        .collect();
+    // A file reached only through a `#[cfg(test)] mod` asserts on text a captured terminal wrote; it prints none.
+    let tests = lexed::test_only(&texts);
+    assert!(
+        tests.contains("extension_command/tests.rs"),
+        "a test module is found by its `#[cfg(test)] mod`: {tests:?}"
+    );
     let mut found = Vec::new();
-    for file in files {
-        let name = file
-            .strip_prefix(root)
-            .unwrap()
-            .to_string_lossy()
-            .replace('\\', "/");
-        // A test file (`tests.rs`, a `*_tests/` module) asserts on text a captured terminal wrote; it prints none.
-        if name.ends_with("tests.rs") || name.contains("_tests/") {
-            continue;
+    for (name, text) in &texts {
+        if !tests.contains(name) {
+            found.extend(violations(&format!("crates/surfaces/cli/src/{name}"), text));
         }
-        found.extend(violations(&name, &std::fs::read_to_string(&file).unwrap()));
     }
     for (file, _, _, _) in DOORS {
         assert!(
@@ -492,4 +531,83 @@ fn helper() {
             "planted.rs:20: `shown::text` outside a document: a line holds its text itself",
         ]
     );
+}
+
+#[specforge_test_macros::test(requirement = "FEATURE-017")]
+fn the_scan_lexes_rust_so_no_literal_or_comment_hides_a_print_and_no_json_takes_another_door() {
+    // Raw strings whose `\"` escapes nothing, one with a bare `"` before a `{` that a string scan reads as code;
+    // `#[cfg(test)]` in a comment and in a string, which
+    // mark no item; a nested block comment; a character literal of a quote, and a lifetime; then JSON through a
+    // document, serde_json's text, and a raw string's line break in a line.
+    let planted = r##"
+#[cfg(test)]
+mod tests {
+    const X: &str = r#"a\"{"#;
+    const Y: &str = r#"a"{"#;
+    fn quiet() { println!("in the test module"); }
+}
+
+fn after_a_raw_string(t: &Terminal) {
+    let p = r"\";
+    println!("after a raw string");
+}
+
+// #[cfg(test)]
+const NOT_AN_ATTRIBUTE: &str = "#[cfg(test)]";
+fn after_text_naming_cfg_test() {
+    eprintln!("not a test item");
+}
+
+/* outer /* inner */ println!("in a comment"); */
+fn after_a_nested_comment(t: &Terminal, v: &Value) {
+    let quote = '"';
+    let label: &'static str = "x";
+    print!("after a character literal");
+    t.write_document(Stream::Out, &serde_json::to_string(&v).unwrap());
+    let refused = serde_json::json!({"code": "E1"}).to_string();
+    outln!(t, r"a raw
+line");
+    outln!(t, "continued \
+        on one line");
+}
+"##;
+    let mut found = violations("planted.rs", planted);
+    found.sort();
+    let mut expected = [
+        "planted.rs: 1 `.write_document(..)`, the allow-list names 0",
+        "planted.rs:11: `println!(` outside the terminal",
+        "planted.rs:17: `eprintln!(` outside the terminal",
+        "planted.rs:24: `print!(` outside the terminal",
+        "planted.rs:25: JSON text made by `serde_json::to_string`: write it through a JSON door",
+        "planted.rs:25: JSON through a document: write it through a JSON door",
+        "planted.rs:26: JSON text made by a `json!` value's `to_string`: write it through a JSON door",
+        "planted.rs:27: outln!(..) lays out a line of its own: write each line with its own call",
+    ];
+    expected.sort();
+    assert_eq!(found, expected);
+}
+
+#[specforge_test_macros::test(requirement = "FEATURE-017")]
+fn a_file_is_left_out_only_when_a_test_module_alone_reaches_it() {
+    let texts: BTreeMap<String, String> = [
+        (
+            "main.rs",
+            "#[cfg(test)]\nmod t;\nmod p;\n#[cfg(test)]\nmod both;\n#[cfg(not(test))]\nmod both;\n\
+             // mod commented;\nconst S: &str = \"mod quoted;\";\n",
+        ),
+        ("t.rs", "mod deeper;\n"),
+        ("t/deeper.rs", ""),
+        ("p.rs", "#[cfg(test)]\nmod tests;\nmod q;\n"),
+        ("p/tests.rs", ""),
+        ("p/q.rs", ""),
+        ("both.rs", ""),
+        ("commented.rs", ""),
+        ("quoted.rs", ""),
+        ("orphan_tests.rs", ""),
+    ]
+    .into_iter()
+    .map(|(name, text)| (name.to_string(), text.to_string()))
+    .collect();
+    let tests: Vec<String> = lexed::test_only(&texts).into_iter().collect();
+    assert_eq!(tests, ["p/tests.rs", "t.rs", "t/deeper.rs"]);
 }

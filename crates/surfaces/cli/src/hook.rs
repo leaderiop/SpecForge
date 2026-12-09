@@ -88,7 +88,12 @@ impl Args {
             return Exit::Passed;
         };
         let reply = answer(&*adapter, &self, event, stdin, cwd, load, terminal);
-        terminal.write_document(Stream::Out, &reply.stdout);
+        // A host reads its hook's answer as JSON; a status line is the one answer that is a line of text.
+        if event == HookEvent::Statusline {
+            terminal.write_document(Stream::Out, &reply.stdout);
+        } else {
+            terminal.write_json_text(Stream::Out, &reply.stdout);
+        }
         if !reply.stderr.is_empty() {
             terminal.write_document(Stream::Err, &reply.stderr);
         }

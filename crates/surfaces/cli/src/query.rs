@@ -2,7 +2,7 @@ use crate::notes::Notes;
 use crate::options;
 use crate::outcome::{Exit, Refusal};
 use crate::pick::{FieldRows, Picked};
-use crate::terminal::{Stream, Terminal, err, errln, outln};
+use crate::terminal::{Stream, Terminal, err, errln, out, outln};
 use specforge_ops::read::export::Format;
 use specforge_ops::read::judged::{InputsRequest, judged_inputs};
 use specforge_ops::read::query::{QueryRequest, query};
@@ -110,7 +110,8 @@ impl Args {
                         err!(terminal, "{refused}");
                         return Exit::Failed;
                     }
-                    None => terminal.write_document(Stream::Out, &format!("{document}\n")),
+                    // Every format a query answers in (graph, context, brief) is a JSON document.
+                    None => terminal.write_json_text(Stream::Out, &format!("{document}\n")),
                 }
                 Exit::Passed
             }
@@ -177,11 +178,9 @@ impl Args {
             );
         }
         outln!(terminal, "  cited: {}", answer.cited.digest);
-        outln!(
-            terminal,
-            "basis {}",
-            serde_json::to_string(&answer.basis).expect("serializes")
-        );
+        // The basis is JSON a caller passes on as it is: its line ends through the JSON door.
+        out!(terminal, "basis ");
+        terminal.json_line(Stream::Out, &answer.basis);
         Exit::Passed
     }
 }
@@ -341,5 +340,37 @@ mod tests {
         let text = inputs_of("brief");
         assert!(text.contains(": exempt"), "{text}");
         assert!(!text.contains("gated"), "{text}");
+    }
+
+    #[test]
+    fn the_document_is_the_same_json_on_a_terminal_and_in_a_pipe_whatever_a_file_name_holds() {
+        use crate::terminal::Facts;
+        use specforge_project::testing::{gsd_judged_project, gsd_judged_runtime};
+        // A file name holding a bidirectional override and a C1 CSI: the document's `file` carries both.
+        let file = "a\u{202e}\u{9b}31m.spec";
+        let compiled = gsd_judged_project("")
+            .file(file, "decision D-09 \"Bidi\" {}\n")
+            .compile_in(std::sync::Arc::new(gsd_judged_runtime()));
+        let line = Line::try_parse_from(["query", "D-09", "--depth", "0"]).unwrap();
+        for out_terminal in [false, true] {
+            let facts = Facts {
+                out_terminal,
+                ..Facts::PIPED
+            };
+            let (terminal, capture) = Terminal::captured("", facts);
+            let exit = line.args.answer(&terminal, &ProjectView::of(&compiled));
+            assert!(matches!(exit, Exit::Passed));
+            let out = capture.stdout();
+            assert!(
+                !out.contains(['\u{202e}', '\u{9b}']),
+                "terminal {out_terminal}: {out:?}"
+            );
+            let document: serde_json::Value = serde_json::from_str(&out)
+                .unwrap_or_else(|e| panic!("terminal {out_terminal}: {e}: {out}"));
+            assert_eq!(
+                document["nodes"][0]["file"], file,
+                "terminal {out_terminal}"
+            );
+        }
     }
 }

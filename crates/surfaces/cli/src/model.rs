@@ -85,7 +85,11 @@ impl Args {
         match specforge_ops::read::model::model(&ProjectView::of(&project), &options) {
             Ok(document) => {
                 let document = Notes::fixed(terminal).noticed(document);
-                terminal.write_document(Stream::Out, &document);
+                if self.format == ModelFormat::Json {
+                    terminal.write_json_text(Stream::Out, &document);
+                } else {
+                    terminal.write_document(Stream::Out, &document);
+                }
                 Exit::Passed
             }
             Err(error) => Refusal::fixed().report(terminal, &error),
