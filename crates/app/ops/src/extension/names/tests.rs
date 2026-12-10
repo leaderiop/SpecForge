@@ -324,6 +324,13 @@ fn e054_suggests_only_the_forms_add_installs() {
         "{}",
         git.message
     );
+    // A key right after a line feed is masked: the URL is redacted raw, then escaped.
+    let git = git_not_supported("https://x/y\nsk-21f575e1710302d99b29fac9c2b7d266");
+    assert!(
+        git.message.contains(r"'https://x/y\n****'"),
+        "{}",
+        git.message
+    );
 }
 
 mod ask;

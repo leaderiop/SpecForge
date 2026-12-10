@@ -101,7 +101,8 @@ fn run(
         action: PublishAction::Published,
         extension: package.name().to_string(),
         version: package.version().to_string(),
-        registry: published.registry,
+        // The registry's alias, specforge.json's text: a credential's shape masked, then escaped (D-19).
+        registry: specforge_common::credential_shape::redacted_printable(&published.registry),
         url: published.url,
         size_bytes: wasm.len(),
         key_id: published.key_id,

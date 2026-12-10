@@ -443,3 +443,17 @@ fn the_publish_document_names_the_extension_and_what_was_done() {
     assert_eq!(json["extension"], "@acme/x");
     assert_eq!(json["size_bytes"], wasm.len());
 }
+
+/// The registry a publish names is its alias in specforge.json, shown as every value of that file is: a credential's
+/// shape masked (D-19(2); an alias holding a control or bidirectional character is refused, E067).
+#[specforge_test(requirement = "FEATURE-133")]
+fn a_publish_names_a_registry_alias_with_a_credential_masked() {
+    let dir = tempfile::tempdir().unwrap();
+    let wasm = bytes("@acme/x 1.0.0");
+    let runtime = InProcessRuntime::new().binary(&wasm, declaring("@acme/x", "1.0.0", &[]));
+    let registry = MemoryRegistry::new().answering_as("sk-21f575e1710302d99b29fac9c2b7d266");
+
+    let published = report(&binary(dir.path(), &wasm), &registry, &runtime);
+
+    assert_eq!(published.result.expect("published").registry, "****");
+}

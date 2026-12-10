@@ -5,7 +5,7 @@
 
 use serde::Serialize;
 use specforge_common::DiagnosticList;
-use specforge_common::credential_shape::redacted;
+use specforge_common::credential_shape::redacted_printable;
 use specforge_common::remedy::printable;
 use specforge_common::shape::Shape;
 use specforge_effects::grant::project_key;
@@ -271,9 +271,9 @@ fn shown(text: &str) -> String {
 }
 
 /// A root's name or target as a listing or a message holds it: `specforge.json`'s text (or a root named on this
-/// machine for it), printable, and a credential it holds masked as its diagnostic masks it.
+/// machine for it), a credential it holds masked as its diagnostic masks it, on the raw text, then printable (D-19).
 fn reported(text: &str) -> String {
-    redacted(&printable(text)).into_owned()
+    redacted_printable(text)
 }
 
 fn keyed(keyed: &KeyedBy) -> String {
@@ -673,6 +673,31 @@ mod tests {
         assert_eq!(listing.roots[0].root, "****");
         assert_eq!(listing.roots[0].target, "/v/****");
         assert_eq!(listing.roots[0].project, "/p");
+    }
+
+    /// A stored root's name and target holding a credential right after a line feed, a right-to-left override or ESC
+    /// are listed with it masked (D-19(2)): redacted on the raw text, then escaped.
+    #[test]
+    fn a_stored_root_masks_a_credential_right_after_an_escaped_character() {
+        const KEY: &str = "sk-21f575e1710302d99b29fac9c2b7d266";
+        for (before, written) in [
+            ("\n", r"\n"),
+            ("\u{202e}", r"\u{202e}"),
+            ("\u{1b}", r"\u{1b}"),
+        ] {
+            let consent = MemoryConsent::default();
+            consent
+                .approve(Approval::Root(RootApproval {
+                    project: ProjectKey("/p".to_string()),
+                    root: format!("r{before}{KEY}"),
+                    target: format!("/v/d{before}{KEY}"),
+                    approved_at: ApprovedAt("now".to_string()),
+                }))
+                .unwrap();
+            let listing = list_store(&consent).unwrap();
+            assert_eq!(listing.roots[0].root, format!("r{written}****"));
+            assert_eq!(listing.roots[0].target, format!("/v/d{written}****"));
+        }
     }
 
     #[test]
