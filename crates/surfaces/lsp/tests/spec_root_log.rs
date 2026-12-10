@@ -38,3 +38,40 @@ fn the_indexing_log_masks_a_credential_the_spec_root_holds_and_the_watchers_keep
         "{globs:?}"
     );
 }
+
+/// The indexing log masks a credential right after a line feed, a right-to-left override or ESC in the spec root, and
+/// is one line: the root is redacted on its raw text, then escaped (D-19(2)).
+#[test]
+fn the_indexing_log_masks_a_credential_right_after_an_escaped_character() {
+    const DEEPSEEK: &str = "sk-21f575e1710302d99b29fac9c2b7d266";
+    for (before, written) in [
+        ("\n", r"\n"),
+        ("\u{202e}", r"\u{202e}"),
+        ("\u{1b}", r"\u{1b}"),
+    ] {
+        let spec_root = format!("s{before}{DEEPSEEK}");
+        let dir = tempfile::TempDir::new().unwrap();
+        let config = serde_json::json!({"name": "p", "version": "0.1.0", "spec_root": spec_root});
+        std::fs::write(dir.path().join("specforge.json"), config.to_string()).unwrap();
+        std::fs::create_dir_all(dir.path().join(&spec_root)).unwrap();
+        std::fs::write(
+            dir.path().join(&spec_root).join("a.spec"),
+            "behavior alpha \"Alpha\" {}\n",
+        )
+        .unwrap();
+        let served = Served::at(dir).open(&[]);
+        let root = served.root().to_str().unwrap().to_string();
+
+        let logs = logs(served.opening());
+        assert!(
+            logs.contains(&format!(
+                "specforge-lsp: indexed 1 .spec files from {root}/s{written}****"
+            )),
+            "{before:?}: {logs:?}"
+        );
+        assert!(
+            !logs.iter().any(|log| log.contains("10302d99b29fac9c")),
+            "{logs:?}"
+        );
+    }
+}
