@@ -1,9 +1,10 @@
-/// <reference lib="dom" />
 /**
  * The graph webview's script. The panel writes this function's source into its page, under the page's nonce, and
  * calls it with the webview's API and the extension's own display door (`shown`, display.ts), so it names nothing
- * outside its own body but the page's globals. Being a file of the extension, it is type-checked with the rest
- * (`tsc --noEmit`): a call with the wrong argument fails the client check, not a person's hover.
+ * outside its own body but the page's globals. It runs in the page, so it is type-checked in the page's own program
+ * (`tsc -p tsconfig.webview.json --noEmit`, with the DOM), and the extension host's program (tsconfig.json, Node, no
+ * DOM) never sees it: a call with the wrong argument fails the client check, not a person's hover, and `document` in
+ * host code still fails the host's.
  */
 
 /** What the script sends the extension: a refresh, or a definition to open. */

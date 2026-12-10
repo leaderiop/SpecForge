@@ -422,8 +422,8 @@
     "vscode:prepublish": "npm run build",
     "build": "node esbuild.mjs --production",
     "watch": "node esbuild.mjs --watch",
-    "compile": "tsc -p ./tsconfig.json",
-    "check": "tsc -p ./tsconfig.json --noEmit",
+    "compile": "tsc -p ./tsconfig.json && tsc -p ./tsconfig.webview.json",
+    "check": "tsc -p ./tsconfig.json --noEmit && tsc -p ./tsconfig.webview.json --noEmit",
     "lint": "eslint src/",
     "package": "vsce package",
     "publish": "vsce publish"

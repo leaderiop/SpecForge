@@ -253,7 +253,9 @@ export function registerCommands(
         return;
       } catch (e) {
         if (!(e instanceof vscode.FileSystemError && e.code === "FileNotFound")) {
-          vscode.window.showErrorMessage(shown(`Cannot check ${name}.spec: ${e}`));
+          // The error's text names the URI, which holds the spec root: only its code is shown.
+          const code = e instanceof vscode.FileSystemError ? e.code : "an unexpected error";
+          vscode.window.showErrorMessage(shown(`Cannot check ${name}.spec: ${code}`));
           return;
         }
       }

@@ -1,6 +1,9 @@
 import * as vscode from "vscode";
 import { shown } from "./display";
-import { graphScript } from "./graph-script";
+// The page's script: its function's source is written into the page. It is checked in the page's own program
+// (tsconfig.webview.json, with the DOM), so the host program reads it by `require`, which it does not follow, and never
+// sees the DOM; the bundle still holds it.
+const { graphScript } = require("./graph-script") as { graphScript: (...page: never[]) => void };
 import { fileUri } from "./paths";
 import { isGraphAutoUpdate } from "./config";
 import { graphChanged, sessionGraph } from "./lsp-client";
