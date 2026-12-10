@@ -192,7 +192,7 @@ fn a(text: &str, entry: &Entry, d: Diagnostic, value: &Value) {
     let four = redacted(&format!("'{:?}' is no host", text));
     let five = redacted(&d.message);
     let six = redacted_printable(&json_document(&entry.alias, false).unwrap());
-    let seven = redacted(&command("specforge add {}", &[text]));
+    let seven = redacted(&command("specforge remove {}", &[text]));
     let eight = d.with_credentials_redacted();
     let quoted = place(&[(text, false)]);
     let nine = holds_a_credential(quoted.as_str());
@@ -206,7 +206,7 @@ fn a(text: &str, entry: &Entry, d: Diagnostic, value: &Value) {
     let fine = redacted(&raw);
     let fine = redacted_value(value);
     let fine = redacted(&format!("{}/{}", entry.root, entry.path));
-    let fine = command("specforge add {}", &[&redacted(text)]);
+    let fine = command("specforge remove {}", &[&redacted(text)]);
     let fine = place(&[(&redacted(text), false)]);
     let fine = is_redacted(&printable(text));
 }
