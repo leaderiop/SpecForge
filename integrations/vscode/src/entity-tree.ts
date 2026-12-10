@@ -1,4 +1,5 @@
 import * as vscode from "vscode";
+import { shown } from "./display";
 import { fileUri } from "./paths";
 import { symbolIcon } from "./symbols";
 import { GraphNode, SessionGraph, graphChanged, sessionGraph } from "./lsp-client";
@@ -176,7 +177,7 @@ export class EntityTreeProvider
   private toKindGroupTreeItem(element: KindGroupItem): vscode.TreeItem {
     const label = `${formatKindLabel(element.kind)} (${element.entities.length})`;
     const item = new vscode.TreeItem(
-      label,
+      shown(label),
       vscode.TreeItemCollapsibleState.Collapsed
     );
     item.iconPath = symbolIcon(this.graph?.kinds[element.kind]);
@@ -186,21 +187,23 @@ export class EntityTreeProvider
 
   private toEntityTreeItem(element: EntityItem): vscode.TreeItem {
     const entity = element.entity;
-    const label = entity.id;
+    // The id, title and kind are data the server answers raw (a collected fact's id may hold a file name's
+    // bidirectional character): the tree shows them through `shown`, and navigates by the raw file.
     const item = new vscode.TreeItem(
-      label,
+      shown(entity.id),
       vscode.TreeItemCollapsibleState.Collapsed
     );
 
     if (entity.title) {
-      item.description = entity.title;
+      item.description = shown(entity.title);
     }
 
     item.iconPath = symbolIcon(this.graph?.kinds[element.kind]);
     item.contextValue = "entity";
-    item.tooltip = entity.title
-      ? `${entity.kind}: ${entity.id}\n${entity.title}`
-      : `${entity.kind}: ${entity.id}`;
+    item.tooltip = [`${entity.kind}: ${entity.id}`, entity.title]
+      .filter(Boolean)
+      .map(shown)
+      .join("\n");
 
     // Navigate to definition on click
     if (entity.file) {
@@ -224,10 +227,10 @@ export class EntityTreeProvider
 
   private toDetailTreeItem(element: DetailItem): vscode.TreeItem {
     const item = new vscode.TreeItem(
-      element.label,
+      shown(element.label),
       vscode.TreeItemCollapsibleState.None
     );
-    item.description = element.value;
+    item.description = shown(element.value);
     item.iconPath = new vscode.ThemeIcon("dash");
     item.contextValue = "entityDetail";
     return item;

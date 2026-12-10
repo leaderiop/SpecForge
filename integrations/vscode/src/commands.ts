@@ -2,6 +2,7 @@ import * as vscode from "vscode";
 import { GraphNode, entityAt, restartClient, sessionGraph } from "./lsp-client";
 import { GraphWebviewPanel } from "./graph-webview";
 import { cliOutput, inTask } from "./binary";
+import { shown } from "./display";
 
 function errorText(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
@@ -20,7 +21,7 @@ async function entityOrPick(
   if (named) return named;
   const nodes = (await sessionGraph()).graph.nodes;
   const picked = await vscode.window.showQuickPick(
-    nodes.map((node) => ({ label: node.id, description: node.kind, node })),
+    nodes.map((node) => ({ label: shown(node.id), description: shown(node.kind), node })),
     { placeHolder: "The cursor names no entity: pick one", matchOnDescription: true }
   );
   return picked?.node;
@@ -136,7 +137,7 @@ export function registerCommands(
         });
         await vscode.window.showTextDocument(doc);
       } catch {
-        vscode.window.showErrorMessage(`Could not explain code "${code}".`);
+        vscode.window.showErrorMessage(shown(`Could not explain code "${code}".`));
       }
     }),
 
@@ -242,17 +243,17 @@ export function registerCommands(
       // a cloned specforge.json must not aim the write outside the workspace
       if (!uri.path.startsWith(workspaceFolder.uri.path.replace(/\/$/, "") + "/")) {
         vscode.window.showErrorMessage(
-          `spec_root "${specRoot}" leaves the workspace folder.`
+          shown(`spec_root "${specRoot}" leaves the workspace folder.`)
         );
         return;
       }
       try {
         await vscode.workspace.fs.stat(uri);
-        vscode.window.showErrorMessage(`${name}.spec already exists.`);
+        vscode.window.showErrorMessage(shown(`${name}.spec already exists.`));
         return;
       } catch (e) {
         if (!(e instanceof vscode.FileSystemError && e.code === "FileNotFound")) {
-          vscode.window.showErrorMessage(`Cannot check ${name}.spec: ${e}`);
+          vscode.window.showErrorMessage(shown(`Cannot check ${name}.spec: ${e}`));
           return;
         }
       }
@@ -273,7 +274,7 @@ export function registerCommands(
         });
         await vscode.window.showTextDocument(doc);
       } catch (err) {
-        vscode.window.showErrorMessage(errorText(err));
+        vscode.window.showErrorMessage(shown(errorText(err)));
       }
     }),
 
@@ -290,7 +291,7 @@ export function registerCommands(
         });
         await vscode.window.showTextDocument(doc);
       } catch (err) {
-        vscode.window.showErrorMessage(`Could not trace: ${errorText(err)}`);
+        vscode.window.showErrorMessage(shown(`Could not trace: ${errorText(err)}`));
       }
     }),
 
@@ -304,9 +305,9 @@ export function registerCommands(
           return;
         }
         await vscode.env.clipboard.writeText(entityJson(node));
-        vscode.window.showInformationMessage(`Copied ${node.id} JSON to clipboard.`);
+        vscode.window.showInformationMessage(shown(`Copied ${node.id} JSON to clipboard.`));
       } catch (err) {
-        vscode.window.showErrorMessage(errorText(err));
+        vscode.window.showErrorMessage(shown(errorText(err)));
       }
     }),
 
@@ -337,7 +338,7 @@ export function registerCommands(
       try {
         if (!id && editor) id = (await entityAt(editor))?.id;
       } catch (err) {
-        vscode.window.showErrorMessage(errorText(err));
+        vscode.window.showErrorMessage(shown(errorText(err)));
         return;
       }
 

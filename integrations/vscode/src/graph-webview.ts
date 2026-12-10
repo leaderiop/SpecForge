@@ -1,4 +1,5 @@
 import * as vscode from "vscode";
+import { shown } from "./display";
 import { fileUri } from "./paths";
 import { isGraphAutoUpdate } from "./config";
 import { graphChanged, sessionGraph } from "./lsp-client";
@@ -214,6 +215,8 @@ export class GraphWebviewPanel {
   <script nonce="${nonce}">
 (function() {
   const vscode = acquireVsCodeApi();
+  // The extension's own display door (display.ts): every text the graph shows goes through it.
+  const shown = ${shown.toString()};
 
   // ===== Constants =====
   // Each kind's colour, resolved from the theme colour the extension names for its symbol kind.
@@ -411,9 +414,9 @@ export class GraphWebviewPanel {
       const chip = document.createElement('button');
       chip.className = 'filter-chip' + (hiddenKinds.has(kind) ? ' filter-chip-off' : '');
       chip.dataset.kind = kind;
-      chip.title = capitalize(kind) + ' (' + count + ')';
+      chip.title = shown(capitalize(kind) + ' (' + count + ')');
       chip.style.setProperty('--chip-color', color);
-      chip.textContent = capitalize(kind) + ' ' + count;
+      chip.textContent = shown(capitalize(kind) + ' ' + count);
       chip.addEventListener('click', function() {
         if (hiddenKinds.has(kind)) {
           hiddenKinds.delete(kind);
@@ -581,7 +584,7 @@ export class GraphWebviewPanel {
       }
     }
 
-    nodeCountEl.textContent = visNodes.length + ' entities | Click to expand neighbors';
+    nodeCountEl.textContent = shown(visNodes.length + ' entities | Click to expand neighbors');
   }
 
   // ===== Compute visible nodes and edges =====
@@ -701,7 +704,7 @@ export class GraphWebviewPanel {
     }
 
     const hiddenCount = hiddenKinds.size > 0 ? ' | ' + hiddenKinds.size + ' kinds hidden' : '';
-    nodeCountEl.textContent = allNodes.length + ' entities, ' + allEdges.length + ' edges | ' + visNodes.length + ' visible' + hiddenCount;
+    nodeCountEl.textContent = shown(allNodes.length + ' entities, ' + allEdges.length + ' edges | ' + visNodes.length + ' visible' + hiddenCount);
   }
 
   // ===== Compute edges connected to a specific entity (for highlight mode) =====
@@ -875,7 +878,7 @@ export class GraphWebviewPanel {
       });
       hitEl.addEventListener('mouseenter', function(ev) {
         const text = isGroup ? (e.count + ' relationships') : (e.label || '');
-        showTooltip(ev.clientX, ev.clientY, text);
+        showTooltip(ev.clientX, ev.clientY, [text]);
         pathEl.classList.add('edge-hover');
       });
       hitEl.addEventListener('mouseleave', function() {
@@ -892,7 +895,7 @@ export class GraphWebviewPanel {
           class: 'edge-label',
           'text-anchor': 'middle',
         });
-        labelEl.textContent = e.label;
+        labelEl.textContent = shown(e.label);
         edgesGroup.appendChild(labelEl);
       }
 
@@ -904,7 +907,7 @@ export class GraphWebviewPanel {
           class: 'edge-count',
           'text-anchor': 'middle',
         });
-        labelEl.textContent = String(e.count);
+        labelEl.textContent = shown(e.count);
         if (dimEdge) labelEl.classList.add('dimmed');
         edgesGroup.appendChild(labelEl);
       }
@@ -984,7 +987,7 @@ export class GraphWebviewPanel {
       x: -hw + 8, y: -hh + 13,
       class: 'ego-card-kind',
     });
-    kindLabel.textContent = capitalize(n.kind);
+    kindLabel.textContent = shown(capitalize(n.kind));
     g.appendChild(kindLabel);
 
     // Entity ID
@@ -993,7 +996,7 @@ export class GraphWebviewPanel {
       x: -hw + 8, y: yPos,
       class: 'ego-card-id',
     });
-    idLabel.textContent = n.id;
+    idLabel.textContent = shown(n.id);
     g.appendChild(idLabel);
 
     // Title (if present)
@@ -1004,7 +1007,7 @@ export class GraphWebviewPanel {
         class: 'ego-card-title',
       });
       var displayTitle = n.title.length > 28 ? n.title.slice(0, 26) + '..' : n.title;
-      titleLabel.textContent = displayTitle;
+      titleLabel.textContent = shown(displayTitle);
       g.appendChild(titleLabel);
     }
 
@@ -1014,7 +1017,7 @@ export class GraphWebviewPanel {
       x: -hw + 8, y: yPos,
       class: 'ego-card-meta',
     });
-    metaLabel.textContent = deg + ' connection' + (deg !== 1 ? 's' : '');
+    metaLabel.textContent = shown(deg + ' connection' + (deg !== 1 ? 's' : ''));
     g.appendChild(metaLabel);
 
     g.addEventListener('dblclick', function(ev) {
@@ -1022,7 +1025,7 @@ export class GraphWebviewPanel {
       var nd = nodeMap.get(n.id); vscode.postMessage({ type: 'openEntity', file: nd && nd.file, line: nd && nd.line });
     });
     g.addEventListener('mouseenter', function(ev) {
-      showTooltip(ev.clientX, ev.clientY, n.kind + ': ' + n.id + (n.title ? '\\n' + n.title : '') + '\\nDouble-click: go to definition');
+      showTooltip(ev.clientX, ev.clientY, [n.kind + ': ' + n.id, n.title, 'Double-click: go to definition']);
     });
     g.addEventListener('mouseleave', hideTooltip);
     nodesGroup.appendChild(g);
@@ -1032,7 +1035,7 @@ export class GraphWebviewPanel {
     const g = mkSvg('g', { transform: 'translate(' + n.x + ',' + n.y + ')' });
     const color = KIND_COLORS[n.kind] || '#888';
     const t = mkSvg('text', { y: 0, 'text-anchor': 'middle', class: 'group-count' });
-    t.textContent = n.label;
+    t.textContent = shown(n.label);
     t.style.fill = color; t.style.fontSize = '10px'; t.style.fontWeight = '600'; t.style.opacity = '0.5';
     g.appendChild(t);
     nodesGroup.appendChild(g);
@@ -1081,7 +1084,7 @@ export class GraphWebviewPanel {
       x: -hw + 7, y: -hh + 13,
       class: 'ego-card-kind',
     });
-    kindLabel.textContent = capitalize(n.kind);
+    kindLabel.textContent = shown(capitalize(n.kind));
     g.appendChild(kindLabel);
 
     // Expanded indicator in header (right side)
@@ -1101,7 +1104,7 @@ export class GraphWebviewPanel {
       x: -hw + 7, y: yPos,
       class: 'ego-card-id',
     });
-    idLabel.textContent = n.id;
+    idLabel.textContent = shown(n.id);
     g.appendChild(idLabel);
 
     // Title (if present)
@@ -1112,7 +1115,7 @@ export class GraphWebviewPanel {
         class: 'ego-card-title',
       });
       var displayTitle = n.title.length > 24 ? n.title.slice(0, 22) + '..' : n.title;
-      titleLabel.textContent = displayTitle;
+      titleLabel.textContent = shown(displayTitle);
       g.appendChild(titleLabel);
     }
 
@@ -1122,14 +1125,16 @@ export class GraphWebviewPanel {
       x: -hw + 7, y: yPos,
       class: 'ego-card-meta',
     });
-    metaLabel.textContent = deg + ' connection' + (deg !== 1 ? 's' : '');
+    metaLabel.textContent = shown(deg + ' connection' + (deg !== 1 ? 's' : ''));
     g.appendChild(metaLabel);
 
     g.addEventListener('mouseenter', function(ev) {
-      const tip = n.kind + ': ' + n.id + (n.title ? '\\n' + n.title : '') +
-        '\\nClick: ' + (isExp ? 'collapse' : 'expand') + ' neighbors' +
-        '\\nDouble-click: go to definition';
-      showTooltip(ev.clientX, ev.clientY, tip);
+      showTooltip(ev.clientX, ev.clientY, [
+        n.kind + ': ' + n.id,
+        n.title,
+        'Click: ' + (isExp ? 'collapse' : 'expand') + ' neighbors',
+        'Double-click: go to definition',
+      ]);
     });
     g.addEventListener('mouseleave', hideTooltip);
     g.addEventListener('click', function(ev) {
@@ -1159,7 +1164,7 @@ export class GraphWebviewPanel {
     const tw = 110;
     const rect = mkSvg('rect', { x: 0, y: -12, width: tw, height: 24, rx: 4, fill: 'rgba(66,133,244,0.2)', stroke: 'rgba(66,133,244,0.5)', 'stroke-width': 1 });
     const text = mkSvg('text', { x: tw / 2, y: 1 });
-    text.textContent = label;
+    text.textContent = shown(label);
     g.appendChild(rect); g.appendChild(text);
     g.addEventListener('click', function(ev) { ev.stopPropagation(); exitEgoMode(); });
     nodesGroup.appendChild(g);
@@ -1189,7 +1194,7 @@ export class GraphWebviewPanel {
       x: textWidth / 2,
       y: 0,
     });
-    text.textContent = label;
+    text.textContent = shown(label);
 
     g.appendChild(rect);
     g.appendChild(text);
@@ -1233,7 +1238,7 @@ export class GraphWebviewPanel {
       y: -GH / 2 + 15,
       class: 'group-kind-abbr',
     });
-    abbr.textContent = n.kind.slice(0, 3).toUpperCase();
+    abbr.textContent = shown(n.kind.slice(0, 3).toUpperCase());
     abbr.style.fill = color;
 
     // Toggle icon in top-right
@@ -1243,7 +1248,7 @@ export class GraphWebviewPanel {
       class: 'group-toggle',
       'text-anchor': 'middle',
     });
-    toggleIcon.textContent = expanded ? '\\u25B4' : '\\u25BE';
+    toggleIcon.textContent = shown(expanded ? '\\u25B4' : '\\u25BE');
     toggleIcon.style.fill = color;
 
     // Name label
@@ -1252,7 +1257,7 @@ export class GraphWebviewPanel {
       'text-anchor': 'middle',
       class: 'group-text',
     });
-    label.textContent = n.label;
+    label.textContent = shown(n.label);
     label.style.fill = color;
 
     // Count
@@ -1261,7 +1266,7 @@ export class GraphWebviewPanel {
       'text-anchor': 'middle',
       class: 'group-count',
     });
-    cnt.textContent = n.count + (expanded ? ' expanded' : ' entities');
+    cnt.textContent = shown(n.count + (expanded ? ' expanded' : ' entities'));
 
     g.appendChild(rect);
     g.appendChild(abbr);
@@ -1313,7 +1318,7 @@ export class GraphWebviewPanel {
       'text-anchor': 'middle',
       class: 'entity-kind-abbr',
     });
-    abbr.textContent = (n.kind || '?')[0].toUpperCase();
+    abbr.textContent = shown((n.kind || '?')[0].toUpperCase());
 
     // Label below
     const lbl = mkSvg('text', {
@@ -1322,20 +1327,19 @@ export class GraphWebviewPanel {
       class: 'entity-label',
     });
     const displayId = n.id.length > 20 ? n.id.slice(0, 18) + '..' : n.id;
-    lbl.textContent = displayId;
+    lbl.textContent = shown(displayId);
 
     g.appendChild(circle);
     g.appendChild(abbr);
     g.appendChild(lbl);
 
     g.addEventListener('mouseenter', function(ev) {
-      showTooltip(
-        ev.clientX, ev.clientY,
-        n.kind + ': ' + n.id +
-        (n.title ? '\\n' + n.title : '') +
-        '\\nClick: highlight connections' +
-        '\\nDouble-click: focus entity graph'
-      );
+      showTooltip(ev.clientX, ev.clientY, [
+        n.kind + ': ' + n.id,
+        n.title,
+        'Click: highlight connections',
+        'Double-click: focus entity graph',
+      ]);
     });
     g.addEventListener('mouseleave', function() {
       hideTooltip();
@@ -1390,7 +1394,7 @@ export class GraphWebviewPanel {
       'text-anchor': 'middle',
       class: 'badge-text',
     });
-    t.textContent = n.label;
+    t.textContent = shown(n.label);
     t.style.fill = color;
 
     g.appendChild(rect);
@@ -1399,7 +1403,7 @@ export class GraphWebviewPanel {
     g.addEventListener('click', function(ev) {
       ev.stopPropagation();
       // Clicking badge could expand more — for now, tooltip
-      showTooltip(ev.clientX, ev.clientY, n.label + ' more ' + capitalize(n.kind) + ' entities');
+      showTooltip(ev.clientX, ev.clientY, [n.label + ' more ' + capitalize(n.kind) + ' entities']);
     });
     g.addEventListener('mousedown', function(ev) {
       if (ev.button === 0) {
@@ -1556,8 +1560,9 @@ export class GraphWebviewPanel {
     applyTransform();
   }
 
-  function showTooltip(x, y, text) {
-    tooltip.textContent = text;
+  // A tooltip's lines, each shown on its own line; an empty one (no title) is left out.
+  function showTooltip(x, y, lines) {
+    tooltip.textContent = lines.filter(Boolean).map(shown).join('\\n');
     tooltip.style.left = (x + 14) + 'px';
     tooltip.style.top = (y - 32) + 'px';
     tooltip.classList.remove('hidden');
@@ -1714,7 +1719,7 @@ export class GraphWebviewPanel {
       case 'error': {
         loadingEl.classList.add('hidden');
         errorEl.classList.remove('hidden');
-        errorMsg.textContent = msg.message || 'Unknown error';
+        errorMsg.textContent = shown(msg.message || 'Unknown error');
         break;
       }
       case 'focusEntity': {
