@@ -661,3 +661,46 @@ fn a_root_name_has_a_limit() {
     .assert()
     .success();
 }
+
+/// A root's name and target are `specforge.json`'s text: a credential either holds (an OpenRouter key naming the
+/// directory, a DeepSeek key naming the root) is masked wherever `grants` and `doctor` list the root, in the human
+/// listing and in the JSON alike.
+#[cfg(unix)]
+#[test]
+fn a_root_s_name_and_target_are_listed_with_a_credential_masked() {
+    let outside = TempDir::new().unwrap();
+    let target = outside
+        .path()
+        .join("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");
+    std::fs::create_dir(&target).unwrap();
+    let fx = Fixture::with_roots(&format!(
+        r#","roots":{{"sk-21f575e1710302d99b29fac9c2b7d266":{}}}"#,
+        serde_json::to_string(target.to_str().unwrap()).unwrap()
+    ));
+    for args in [
+        &["grants"][..],
+        &["doctor"],
+        &["grants", "--format", "json"],
+        &["doctor", "--format", "json"],
+    ] {
+        let out = fx.cmd(args).output().unwrap();
+        let text = format!(
+            "{}{}",
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        );
+        for key in ["9849dd7b7fa51192", "21f575e1710302d9"] {
+            assert!(!text.contains(key), "{args:?}: {key} in {text}");
+        }
+        assert!(text.contains("****"), "{args:?}: {text}");
+    }
+    let listed = fx.json(&["grants", "--format", "json"]);
+    assert_eq!(listed["roots"][0]["name"], "****", "{listed}");
+    assert!(
+        listed["roots"][0]["target"]
+            .as_str()
+            .unwrap()
+            .ends_with("/****"),
+        "{listed}"
+    );
+}

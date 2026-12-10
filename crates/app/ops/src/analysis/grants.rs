@@ -1,9 +1,11 @@
 //! `specforge grants` (ADR 0335 D2): what each loaded extension may make the host do here, this machine's approvals
 //! of it, and `approve` and `revoke`. Typing `approve` is the consent: nothing is asked. Every row holds its text
-//! printable (ADR 0244), so `specforge grants`, doctor and the MCP answer show one harmless form of it.
+//! printable (ADR 0244), so `specforge grants`, doctor and the MCP answer show one harmless form of it; a root's
+//! name and target are `specforge.json`'s text, so a credential either holds is masked too, as its diagnostic masks it.
 
 use serde::Serialize;
 use specforge_common::DiagnosticList;
+use specforge_common::credential_shape::redacted;
 use specforge_common::remedy::printable;
 use specforge_common::shape::Shape;
 use specforge_effects::grant::project_key;
@@ -208,8 +210,8 @@ pub fn list(view: &ProjectView, consent: &dyn Consent) -> Result<GrantsListing, 
                     approved_at: ApprovedAt::default(),
                 }));
             Some(RootRow {
-                name: shown(&named.name),
-                target: shown(&target),
+                name: reported(&named.name),
+                target: reported(&target),
                 inside: named.inside,
                 approved,
                 machine: false,
@@ -219,8 +221,8 @@ pub fn list(view: &ProjectView, consent: &dyn Consent) -> Result<GrantsListing, 
     let reachable = specforge_project::effects::reachable_roots(view.env(), root, consent);
     let here = machine_roots_here(consent, &held.machine_roots, &reachable);
     roots.extend(held.machine_roots.iter().map(|root| RootRow {
-        name: shown(&root.root),
-        target: shown(&root.target),
+        name: reported(&root.root),
+        target: reported(&root.target),
         inside: false,
         approved: here.reached.contains(root),
         machine: true,
@@ -268,6 +270,12 @@ fn shown(text: &str) -> String {
     printable(text).into_owned()
 }
 
+/// A root's name or target as a listing or a message holds it: `specforge.json`'s text (or a root named on this
+/// machine for it), printable, and a credential it holds masked as its diagnostic masks it.
+fn reported(text: &str) -> String {
+    redacted(&printable(text)).into_owned()
+}
+
 fn keyed(keyed: &KeyedBy) -> String {
     match keyed {
         KeyedBy::Builtin => "builtin".to_string(),
@@ -296,8 +304,8 @@ pub fn list_store(consent: &dyn Consent) -> Result<StoreListing, OpError> {
             .into_iter()
             .map(|a| StoredRoot {
                 project: shown(&a.project.0),
-                root: shown(&a.root),
-                target: shown(&a.target),
+                root: reported(&a.root),
+                target: reported(&a.target),
                 approved_at: shown(&a.approved_at.0),
             })
             .collect(),
@@ -305,8 +313,8 @@ pub fn list_store(consent: &dyn Consent) -> Result<StoreListing, OpError> {
             .machine_roots
             .into_iter()
             .map(|a| StoredMachineRoot {
-                root: shown(&a.root),
-                target: shown(&a.target),
+                root: reported(&a.root),
+                target: reported(&a.target),
                 approved_at: shown(&a.approved_at.0),
             })
             .collect(),
@@ -368,7 +376,7 @@ pub fn approve(
                 .ok_or_else(|| unknown_root(view, name))?;
             let Some(target) = &named.target else {
                 return Err(invalid(
-                    format!("root `{name}` names no directory (E109)"),
+                    format!("root `{}` names no directory (E109)", reported(name)),
                     "fix its path in specforge.json",
                 ));
             };
@@ -379,7 +387,7 @@ pub fn approve(
                     target: target.display().to_string(),
                     approved_at: ApprovedAt::default(),
                 }));
-                changed.push(shown(&format!("root {name}")));
+                changed.push(format!("root {}", reported(name)));
             }
         }
         Change::Project => {
@@ -486,7 +494,7 @@ fn revoked(held: &Approvals, revoke: &Revoke) -> Vec<String> {
         .roots
         .iter()
         .filter(|a| !kept.roots.contains(a))
-        .map(|a| shown(&format!("root {}", a.root)));
+        .map(|a| format!("root {}", reported(&a.root)));
     capabilities.chain(roots).collect()
 }
 
@@ -522,12 +530,12 @@ fn unknown_scope(extension: &str, scope: &str, known: &[&str]) -> OpError {
 }
 
 fn unknown_root(view: &ProjectView, name: &str) -> OpError {
-    let names: Vec<&str> = view
+    let names: Vec<String> = view
         .env()
         .effects_allowed()
         .roots
         .iter()
-        .map(|r| r.name.as_str())
+        .map(|r| reported(&r.name))
         .collect();
     invalid(
         format!("specforge.json names no root `{name}`"),
@@ -646,6 +654,25 @@ mod tests {
         for text in [&r.project, &r.root, &r.target, &r.approved_at] {
             assert_printable(text);
         }
+    }
+
+    #[test]
+    fn a_stored_root_s_name_and_target_are_listed_with_a_credential_masked() {
+        let consent = MemoryConsent::default();
+        consent
+            .approve(Approval::Root(RootApproval {
+                project: ProjectKey("/p".to_string()),
+                root: "sk-21f575e1710302d99b29fac9c2b7d266".to_string(),
+                target:
+                    "/v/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"
+                        .to_string(),
+                approved_at: ApprovedAt("now".to_string()),
+            }))
+            .unwrap();
+        let listing = list_store(&consent).unwrap();
+        assert_eq!(listing.roots[0].root, "****");
+        assert_eq!(listing.roots[0].target, "/v/****");
+        assert_eq!(listing.roots[0].project, "/p");
     }
 
     #[test]
