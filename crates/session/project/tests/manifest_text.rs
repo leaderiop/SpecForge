@@ -253,3 +253,33 @@ fn a_credential_right_after_an_escaped_character_is_masked_in_every_message() {
         }
     }
 }
+
+/// The help of a settings value its form refuses quotes the value as specforge.json wrote it, so a credential it holds
+/// is masked there too (D-19(2)): the form is asked of the value with each shape masked on its raw text. A member that
+/// is no member of the block, named by a key alone and right after a line feed, a right-to-left override and ESC.
+#[specforge_test_macros::test(requirement = "FEATURE-028")]
+fn a_settings_value_s_help_masks_a_credential_it_quotes() {
+    const KEY: &str = "ghp_LEAKGHP0123456789abcdefghijklmnopqrs";
+    for (before, written) in [
+        ("", ""),
+        (r"\n", r"\n"),
+        (r"\u202e", r"\u{202e}"),
+        (r"\u001b", r"\u{1b}"),
+    ] {
+        let config = format!(
+            r#"{{"name": "p", "version": "0.1.0", "extensions": ["@t/s", "@t/f"],
+  "settings": {{"@t/s": {{"sections": [{{"heading": "h", "m:{before}{KEY}": 1}}]}}}}
+}}"#
+        );
+        let all = compiled(&config).diagnostics();
+        let refused: Vec<_> = all.iter().filter(|d| d.code == "E086").collect();
+        assert_eq!(refused.len(), 1, "{before}: {refused:?}");
+        let help = refused[0].suggestion.as_deref().unwrap_or_default();
+        assert!(!help.contains("LEAKGHP"), "{before}: {help}");
+        assert_eq!(
+            help,
+            format!("\x27m:{written}****\x27 is no member of this block"),
+            "{before}"
+        );
+    }
+}

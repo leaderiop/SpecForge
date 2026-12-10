@@ -480,7 +480,13 @@ fn check(
     // The value as its form holds it: a number in its one JSON form (`30.0` is `30`, ADR 0361 D7).
     match setting.form.admit_json(value) {
         Ok(held) => Ok(Some(held.into())),
-        Err(refusal) => {
+        Err(_) => {
+            // The form's help quotes the value's members and strings, escaped: it is asked of the value with each
+            // credential's shape masked on its raw text (D-19). A masked value the form takes leaves no help.
+            let refusal = setting
+                .form
+                .admit_json(&credential_shape::redacted_value(value))
+                .err();
             let expected = expected(&setting.form);
             let message = if kind_fits(&setting.form, value) {
                 format!("'{name}' must be {expected}")
@@ -488,7 +494,7 @@ fn check(
                 format!("'{name}' must be {expected}, found {}", found_kind(value))
             };
             let diagnostic = Diagnostic::new(codes::E086, message);
-            Err(match refusal.suggestion {
+            Err(match refusal.and_then(|refusal| refusal.suggestion) {
                 Some(suggestion) => diagnostic.with_suggestion(suggestion),
                 None => diagnostic,
             })
