@@ -6,7 +6,7 @@
 use std::collections::HashSet;
 
 use serde_json::{Map, Value};
-use specforge_common::remedy::printable;
+use specforge_common::credential_shape::redacted_printable;
 use specforge_common::{Diagnostic, codes};
 use specforge_protocol_types::ExtensionDeclaration;
 
@@ -60,13 +60,11 @@ pub struct Providers {
     diagnostics: Vec<(SetupPart, Diagnostic)>,
 }
 
-/// W118: its message quotes a `providers` entry of specforge.json, a credential's shape masked.
+/// W118: its message quotes a `providers` entry of specforge.json, through the door (a credential's shape masked).
 fn warning(message: String, suggestion: &str) -> (SetupPart, Diagnostic) {
     (
         SetupPart::Providers,
-        Diagnostic::new(codes::W118, message)
-            .with_suggestion(suggestion.to_string())
-            .with_credentials_redacted(),
+        Diagnostic::new(codes::W118, message).with_suggestion(suggestion.to_string()),
     )
 }
 
@@ -87,11 +85,12 @@ impl Providers {
         let mut providers = Vec::with_capacity(entries.len());
         for entry in entries {
             let declaration = declarations.iter().find(|d| d.name() == entry.extension);
-            // What a message quotes of the entry: on one line, every control character escaped.
+            // What a message quotes of the entry: a credential's shape masked on the raw text, then on one line, every
+            // control character escaped (D-19).
             let (alias, extension, scheme) = (
-                printable(&entry.alias),
-                printable(&entry.extension),
-                printable(&entry.scheme),
+                redacted_printable(&entry.alias),
+                redacted_printable(&entry.extension),
+                redacted_printable(&entry.scheme),
             );
             let status = match declaration {
                 None => {
@@ -123,14 +122,13 @@ impl Providers {
                                 codes::E057,
                                 format!(
                                     "scheme '{scheme}' of provider '{alias}' ({extension}) is already registered by provider '{}' ({})",
-                                    printable(first_alias),
-                                    printable(first_extension)
+                                    redacted_printable(first_alias),
+                                    redacted_printable(first_extension)
                                 ),
                             )
                             .with_suggestion(
                                 "give each provider instance its own scheme".to_string(),
-                            )
-                            .with_credentials_redacted(),
+                            ),
                         ));
                         ProviderStatus::SchemeTaken
                     }

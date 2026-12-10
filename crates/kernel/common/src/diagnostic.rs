@@ -93,8 +93,9 @@ pub struct Diagnostic {
 /// same harmless text: none can colour a terminal, move its cursor, set its title or reorder what is shown. A line
 /// break the text lays out stays one; every human renderer prints a line after the first indented under its
 /// diagnostic, so none starts a line of its own (`error[...]` at column 0). It is escaped, never redacted: a value of
-/// `specforge.json` shaped like a credential is masked where the diagnostic that quotes it is built
-/// ([`Diagnostic::with_credentials_redacted`]), and text a `.spec` file wrote is quoted whole (D-13).
+/// `specforge.json` shaped like a credential is masked on its raw text before the diagnostic that quotes it is built
+/// ([`crate::credential_shape::redacted_printable`], D-19: once escaped, the letter of a `\n` would join the token
+/// after it), and text a `.spec` file wrote is quoted whole (D-13).
 /// Made only through `From`, which escapes; read as a `str`. Idempotent: text already held is kept as it is.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct DiagnosticText(String);
@@ -423,19 +424,6 @@ impl Diagnostic {
 
     pub fn with_suggestion(mut self, suggestion: impl Into<String>) -> Self {
         self.suggestion = Some(DiagnosticText::from(suggestion.into()));
-        self
-    }
-
-    /// This diagnostic, built from values of `specforge.json` (the manifest, its settings, registries, providers and
-    /// extension entries), with each credential shape its message and help quote written `****`
-    /// ([`crate::credential_shape::redacted`]; D-08): called where such a diagnostic is built, so every surface (human,
-    /// JSON, MCP, LSP) carries the same masked text. Text a `.spec` file wrote is never redacted. Idempotent.
-    pub fn with_credentials_redacted(mut self) -> Self {
-        fn redacted(text: &DiagnosticText) -> DiagnosticText {
-            DiagnosticText::from(crate::credential_shape::redacted(text.as_str()))
-        }
-        self.message = redacted(&self.message);
-        self.suggestion = self.suggestion.as_ref().map(redacted);
         self
     }
 

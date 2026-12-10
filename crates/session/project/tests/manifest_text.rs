@@ -202,3 +202,54 @@ fn a_value_shaped_like_a_credential_is_masked_where_it_is_declared_and_redacted_
         "{e109:?}"
     );
 }
+
+/// A credential right after an escaped character is masked in every diagnostic that quotes a value of specforge.json
+/// (D-19(2)): each value is redacted on its raw text, then escaped, so the letter of a `\n` or the hex of a `\u202e`
+/// never joins the key's run. A DeepSeek key (one bare token) right after a line feed, a right-to-left override and
+/// ESC, in a settings extension (W166) and key (E086) and a credential-looking key (E087), an `extensions` entry that
+/// is no package name (E072) and a file entry's name (E028), an `exclude` entry (E069) and a non-string item (E069),
+/// a provider (W118), an effects port, a root that is no directory and a root's name (E109), a `checks.fields` key
+/// (W019) and a top-level member (W204).
+#[specforge_test_macros::test(requirement = "FEATURE-028")]
+fn a_credential_right_after_an_escaped_character_is_masked_in_every_message() {
+    const KEY: &str = "sk-21f575e1710302d99b29fac9c2b7d266";
+    for before in [r"\n", r"\u202e", r"\u001b"] {
+        let k = format!("{before}{KEY}");
+        let config = format!(
+            r#"{{"name": "p", "version": "0.1.0", "extensions": ["@t/s", "@t/f", "@acme/x{k}", "n{k}=./none.wasm"],
+  "exclude": ["a/../b{k}", {{"o": "v{k}"}}],
+  "providers": [{{"scheme": "g", "alias": "a{k}", "extension": "@x/none{k}"}}],
+  "effects": {{"port{k}": "off"}},
+  "roots": {{"t": "r{k}", "n{k}": "docs"}},
+  "checks": {{"fields": {{"gadget.k{k}": ["nope"]}}}},
+  "settings": {{"@acme/y{k}": {{"a": 1}}, "@t/s": {{"zz{k}": 1, "x{k}.api_key": "k"}}}},
+  "top{k}": 1
+}}"#
+        );
+        let compiled = compiled(&config);
+        let mut masked = std::collections::BTreeSet::new();
+        for d in compiled.diagnostics() {
+            for text in [Some(d.message.as_str()), d.suggestion.as_deref()]
+                .into_iter()
+                .flatten()
+            {
+                assert!(
+                    !text.contains("10302d99b29fac9c"),
+                    "{before} {}: {text}",
+                    d.code
+                );
+                if text.contains("****") {
+                    masked.insert(d.code.clone());
+                }
+            }
+        }
+        for code in [
+            "W166", "E086", "E087", "E072", "E028", "E069", "W118", "E109", "W019", "W204",
+        ] {
+            assert!(
+                masked.contains(code),
+                "{before}: {code} masks nothing: {masked:?}"
+            );
+        }
+    }
+}

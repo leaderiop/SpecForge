@@ -214,19 +214,17 @@ fn a_diagnostic_s_text_quotes_what_a_spec_file_wrote_whole() {
     }
 }
 
-/// A diagnostic built from values of `specforge.json` is redacted where it is built
-/// ([`Diagnostic::with_credentials_redacted`]): its message and help write each credential shape `****` and keep the
-/// rest, a value that only resembles one included.
+/// A diagnostic built from values of `specforge.json` quotes them through the door
+/// ([`specforge_common::credential_shape::redacted_printable`]): its message and help write each credential shape
+/// `****` and keep the rest, a value that only resembles one included, a key right after a line feed too.
 #[specforge_test(requirement = "INVARIANT-017")]
 fn a_diagnostic_about_specforge_json_writes_a_credential_masked() {
+    use specforge_common::credential_shape::redacted_printable;
     let written = "'ghp_LEAKTOKEN0123456789abcdefghijklmnopq' is not a setting of '@gsd/core', \
-                   nor 'https://u:LEAKPW1@LEAKPW2@h.example/x', nor 'npm:lodash@4.17.21'";
-    let shown = "'****' is not a setting of '@gsd/core', nor 'https://****@h.example/x', nor 'npm:lodash@4.17.21'";
-    let diagnostic = Diagnostic::new(codes::E086, written)
-        .with_suggestion(written)
-        .with_credentials_redacted();
+                   nor 'https://u:LEAKPW1@LEAKPW2@h.example/x', nor 'npm:lodash@4.17.21', nor 'z\nsk-21f575e1710302d99b29fac9c2b7d266'";
+    let shown = r"'****' is not a setting of '@gsd/core', nor 'https://****@h.example/x', nor 'npm:lodash@4.17.21', nor 'z\n****'";
+    let diagnostic = Diagnostic::new(codes::E086, redacted_printable(written))
+        .with_suggestion(redacted_printable(written));
     assert_eq!(&*diagnostic.message, shown);
     assert_eq!(diagnostic.suggestion.as_deref(), Some(shown));
-    let again = diagnostic.clone().with_credentials_redacted();
-    assert_eq!(again, diagnostic);
 }

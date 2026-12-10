@@ -9,9 +9,8 @@
 use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value};
-use specforge_common::credential_shape::{redacted, redacted_authority};
+use specforge_common::credential_shape::{redacted_authority, redacted_printable};
 use specforge_common::json_span::{self, JsonIndex};
-use specforge_common::remedy::printable;
 use specforge_common::{Diagnostic, PROJECT_FILE, SourceSpan, codes};
 use specforge_effects::{
     EffectsCeiling, FsCeiling, GitCeiling, HttpCeiling, Narrow, RealFs, Roots,
@@ -75,16 +74,15 @@ impl Reader<'_> {
     }
 
     /// E109 at `path`: one line, as the written keys and values it quotes are escaped (a decoded `\n` forges none),
-    /// a credential they hold redacted (`https://****@host`).
+    /// a credential they hold redacted (`https://****@host`) on the raw text first (D-19).
     fn e109(&mut self, path: &[&str], why: impl Into<String>) {
         let mut diagnostic = Diagnostic::new(
             codes::E109,
-            redacted(&printable(&format!(
+            redacted_printable(&format!(
                 "`{}` in specforge.json is not used: {}",
                 path.join("."),
                 why.into()
-            )))
-            .into_owned(),
+            )),
         );
         if let Some(span) = self.span(path) {
             diagnostic = diagnostic.with_span(span);
@@ -272,13 +270,12 @@ impl ResolvedEffects {
                 };
                 let mut diagnostic = Diagnostic::new(
                     codes::W171,
-                    redacted(&printable(&format!(
+                    redacted_printable(&format!(
                         "capability '{}' of '{}' is narrowed by the project's effects ceiling: {}{nothing}",
                         capability.name,
                         declaration.name(),
                         removed.join("; ")
-                    )))
-                    .into_owned(),
+                    )),
                 );
                 let key: Vec<&str> = first.key.split('.').collect();
                 if let Some(span) = reader.span(&key) {
@@ -313,15 +310,13 @@ impl ResolvedEffects {
             });
         let index = config_text.map(json_span::index);
         for (name, written) in missing {
+            // The root as specforge.json wrote it: a credential's shape masked on the raw text, then escaped.
             let mut diagnostic = Diagnostic::new(
                 codes::E109,
-                printable(&format!(
+                redacted_printable(&format!(
                     "`roots.{name}` in specforge.json is not used: '{written}' is no directory"
-                ))
-                .into_owned(),
-            )
-            // the root as specforge.json wrote it: a credential's shape masked
-            .with_credentials_redacted();
+                )),
+            );
             if let (Some(text), Some(index)) = (config_text, &index)
                 && let Some(span) = span_at(text, index, &["roots", &name])
             {
