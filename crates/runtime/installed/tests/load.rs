@@ -592,3 +592,67 @@ fn a_retired_extension_is_e028_naming_its_replacement() {
         }
     }
 }
+
+/// A credential right after an escaped character in an entry of `extensions` is masked in what the load reports
+/// (D-19(2)): the entry is redacted on its raw text, then escaped. A file entry's name holding a DeepSeek key after a
+/// line feed, a right-to-left override and ESC (E028), an entry that is no package name holding one (E072), and a file
+/// entry whose component declares no package name, named by the entry (E072).
+#[specforge_test_macros::test(requirement = "FEATURE-028")]
+fn a_credential_right_after_an_escaped_character_in_an_entry_is_masked() {
+    const KEY: &str = "sk-21f575e1710302d99b29fac9c2b7d266";
+    for (before, written) in [
+        ("\n", r"\n"),
+        ("\u{202e}", r"\u{202e}"),
+        ("\u{1b}", r"\u{1b}"),
+    ] {
+        let dir = TempDir::new().unwrap();
+        let all = entries(&[
+            &format!("n{before}{KEY}=missing.wasm"),
+            &format!("@acme/x{before}{KEY}"),
+        ]);
+
+        let loaded = load_with(dir.path(), &all, &runtime());
+
+        let all_reported = reported(dir.path(), &loaded);
+        let mut codes: Vec<&str> = all_reported.iter().map(|d| d.code.as_str()).collect();
+        codes.sort_unstable();
+        assert_eq!(codes, ["E028", "E072"], "{all_reported:?}");
+        for diagnostic in &all_reported {
+            for text in [
+                Some(diagnostic.message.as_str()),
+                diagnostic.suggestion.as_deref(),
+            ]
+            .into_iter()
+            .flatten()
+            {
+                assert!(!text.contains("10302d99b29fac9c"), "{before:?}: {text}");
+            }
+        }
+        let e028 = all_reported.iter().find(|d| d.code == "E028").unwrap();
+        assert!(
+            e028.message.starts_with(&format!(
+                "extension entry 'n{written}****=missing.wasm' in specforge.json"
+            )),
+            "{}",
+            e028.message.as_str()
+        );
+
+        let dir = TempDir::new().unwrap();
+        let entry = format!("k{before}{KEY}.wasm");
+        file(dir.path(), &entry, b"\0asm entry");
+        let runtime = InProcessRuntime::new().binary(b"\0asm entry", extension("Bad"));
+
+        let loaded = load_with(dir.path(), &entries(&[&entry]), &runtime);
+
+        let reports = reported(dir.path(), &loaded);
+        assert_eq!(reports.len(), 1, "{reports:?}");
+        assert_eq!(reports[0].code, "E072");
+        assert!(
+            reports[0].message.starts_with(&format!(
+                "extension entry 'k{written}****.wasm' in specforge.json: 'Bad' is not a package name"
+            )),
+            "{}",
+            reports[0].message.as_str()
+        );
+    }
+}

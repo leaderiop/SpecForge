@@ -9,6 +9,7 @@
 
 use std::path::{Path, PathBuf};
 
+use specforge_common::credential_shape::redacted_printable;
 use specforge_common::retired::RetiredExtension;
 use specforge_common::{Diagnostic, ExtensionEntry, codes};
 use specforge_protocol_types::ExtensionDeclaration;
@@ -233,20 +234,9 @@ impl LoadProblem {
 impl LoadProblem {
     /// The one diagnostic that reports this problem for `subject`, its message and help each on one line: an entry
     /// it quotes (a file entry's name or path) is decoded JSON, whose `\n` forges no line of its own, and an entry of
-    /// specforge.json, whose credential's shape is masked.
+    /// specforge.json, whose credential's shape is masked. Each text is built from the raw values and written through
+    /// the door ([`refusal::said`], `credential_shape::redacted_printable`): masked first, then escaped (D-19).
     fn diagnostic(&self, subject: &Subject, installed: &Installed) -> Diagnostic {
-        use specforge_common::remedy::printable;
-        let mut diagnostic = self.unescaped(subject, installed);
-        diagnostic.message = printable(&diagnostic.message).into_owned().into();
-        diagnostic.suggestion = diagnostic
-            .suggestion
-            .as_deref()
-            .map(|help| printable(help).into_owned().into());
-        diagnostic.with_credentials_redacted()
-    }
-
-    /// [`Self::diagnostic`], the text as built.
-    fn unescaped(&self, subject: &Subject, installed: &Installed) -> Diagnostic {
         if let Some(refused) = refusal::diagnostic(self, subject) {
             return refused;
         }
@@ -255,7 +245,8 @@ impl LoadProblem {
             if let Subject::File { key, .. } = subject {
                 // Every file-entry diagnostic names its entry (`Subject::says`).
                 diagnostic.message = format!(
-                    "extension entry '{key}' in specforge.json: {}",
+                    "extension entry '{}' in specforge.json: {}",
+                    redacted_printable(key),
                     diagnostic.message
                 )
                 .into();
@@ -274,84 +265,84 @@ impl LoadProblem {
     fn named(&self, name: &str, installed: &Installed) -> Diagnostic {
         match self {
             LoadProblem::Retired(retired) => {
-                Diagnostic::new(codes::E028, retired.message()).with_suggestion(retired.edit(name))
+                refusal::said(codes::E028, retired.message()).with_suggestion(redacted_printable(&retired.edit(name)))
             }
-            LoadProblem::NotInstalled => Diagnostic::new(
+            LoadProblem::NotInstalled => refusal::said(
                 codes::E028,
                 format!(
                     "extension '{name}' is enabled in specforge.json but not installed (no specforge.lock entry)"
                 ),
             )
-            .with_suggestion(format!(
+            .with_suggestion(redacted_printable(&format!(
                 "install it with: {}",
                 specforge_common::remedy::command("specforge add {}", &[name])
-            )),
-            LoadProblem::LockUnreadable => Diagnostic::new(
+            ))),
+            LoadProblem::LockUnreadable => refusal::said(
                 codes::E028,
                 format!(
                     "extension '{name}' is enabled in specforge.json but not loaded: specforge.lock can't be read"
                 ),
             )
-            .with_suggestion(format!(
+            .with_suggestion(redacted_printable(&format!(
                 "fix specforge.lock, or delete it and install the extension again: {}",
                 specforge_common::remedy::command("specforge add {}", &[name])
-            )),
-            LoadProblem::ModuleMissing { path } => Diagnostic::new(
+            ))),
+            LoadProblem::ModuleMissing { path } => refusal::said(
                 codes::E028,
                 format!(
                     "extension '{name}': .wasm binary not found at '{}'",
                     path.display()
                 ),
             )
-            .with_suggestion(format!(
+            .with_suggestion(redacted_printable(&format!(
                 "install the extension with: {}",
                 installed.reinstall(name)
-            )),
-            LoadProblem::ModuleUnreadable { path, reason } => Diagnostic::new(
+            ))),
+            LoadProblem::ModuleUnreadable { path, reason } => refusal::said(
                 codes::E028,
                 format!(
                     "extension '{name}': cannot read .wasm binary at '{}': {reason}",
                     path.display()
                 ),
             ),
-            LoadProblem::Changed { locked, actual } => Diagnostic::new(
+            LoadProblem::Changed { locked, actual } => refusal::said(
                 codes::E070,
                 format!(
                     "integrity mismatch for '{name}': lockfile records hash {locked} but the installed binary is {actual}"
                 ),
             )
-            .with_suggestion(format!(
+            .with_suggestion(redacted_printable(&format!(
                 "the installed binary changed after install — re-install it: {}",
                 installed.reinstall(name)
-            )),
-            LoadProblem::NotItsLockEntry { declared } => Diagnostic::new(
+            ))),
+            LoadProblem::NotItsLockEntry { declared } => refusal::said(
                 codes::E070,
                 format!(
                     "extension '{name}': the installed binary declares '{declared}', not the extension its lock entry names"
                 ),
             )
-            .with_suggestion(format!(
+            .with_suggestion(redacted_printable(&format!(
                 "re-install it: {}",
                 installed.reinstall(name)
-            )),
+            ))),
             LoadProblem::NotWhatItsEntryRecords {
                 what,
                 declared,
                 recorded,
-            } => Diagnostic::new(
+            } => refusal::said(
                 codes::E070,
                 format!(
                     "extension '{name}': the installed binary declares {what} {declared}, but its lock entry records {recorded}"
                 ),
             )
-            .with_suggestion(format!(
+            .with_suggestion(redacted_printable(&format!(
                 "re-install it: {}",
                 match what {
                     // The peers are compared after the version, so the version is the entry's too.
                     Recorded::Peers => installed.reinstall(name),
                     Recorded::Version => installed.reinstall_at(name, declared),
                 }
-            )),
+            ))),
             LoadProblem::FileMissing { .. }
             | LoadProblem::NotTheNameWritten { .. }
             | LoadProblem::BuiltinsName { .. }
@@ -371,11 +362,11 @@ impl LoadProblem {
 
     fn file(&self, key: &str, file: &Path, path: &str) -> Diagnostic {
         let refused = |message: String, suggestion: String| {
-            Diagnostic::new(
+            refusal::said(
                 codes::E028,
                 format!("extension entry '{key}' in specforge.json: {message}"),
             )
-            .with_suggestion(suggestion)
+            .with_suggestion(redacted_printable(&suggestion))
         };
         match self {
             LoadProblem::FileMissing { path: missing } => refused(
