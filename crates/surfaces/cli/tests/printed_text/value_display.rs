@@ -56,8 +56,8 @@ fn open_before(code: &str, at: usize, open: char, close: char) -> Option<usize> 
 }
 
 /// Each name the CLI file binds to a `serde_json::Value`, with the part of `code` it is bound in: a binding typed
-/// `Value` (`v: &Value`, `v: serde_json::Value`, `mut v: Value`), a function's parameter to the end of the function's
-/// body and any other to the end of its block; and the catch-all arm of a match whose arms test `Value::` (`other =>`,
+/// `Value` (`v: &Value`, `v: serde_json::Value`, `mut v: Value`), a function's parameter in its function's body and any
+/// other to the end of its block; and the catch-all arm of a match whose arms test `Value::` (`other =>`,
 /// `Some(other) =>`), to the end of the match.
 fn value_bindings(code: &str) -> Vec<(String, usize, usize)> {
     let mut found = Vec::new();
@@ -100,14 +100,14 @@ fn value_bindings(code: &str) -> Vec<(String, usize, usize)> {
                 .map_or(signature, |n| &signature[n + 1..]);
             item.split_whitespace().any(|word| word == "fn")
         });
-        let end = match parameter {
+        let (from, end) = match parameter {
             Some(_) => match code[at..].find('{') {
-                Some(body) => block_end(code, at + body + 1),
+                Some(body) => (at + body + 1, block_end(code, at + body + 1)),
                 None => continue,
             },
-            None => block_end(code, at),
+            None => (at, block_end(code, at)),
         };
-        found.push((name, at, end));
+        found.push((name, from, end));
     }
     for (at, _) in code.match_indices("=>") {
         let line = code[..at].rfind('\n').map_or(0, |n| n + 1);
@@ -140,25 +140,47 @@ pub(super) fn value_display(name: &str, source: &str, lexed: &Lexed, code: &str)
     let line_of = |at: usize| code[..at].matches('\n').count() + 1;
     let mut found = Vec::new();
     for (ident, from, to) in value_bindings(code) {
-        // A `let` of the same name shadows the binding: its scope ends there.
-        let shadowed = [format!("let {ident}"), format!("let mut {ident}")]
-            .iter()
-            .filter_map(|shadow| {
-                code[from..to]
-                    .match_indices(shadow.as_str())
-                    .find_map(|(at, _)| {
-                        let after = code[from + at + shadow.len()..].chars().next();
-                        (!after.is_some_and(ident_char)).then_some(from + at)
-                    })
+        // A `let` of the same name shadows the binding: in the binding's own block its scope ends there, in an inner
+        // block only until that block closes.
+        let depth = |at: usize| {
+            code[from..at].chars().fold(0i64, |depth, c| match c {
+                '{' => depth + 1,
+                '}' => depth - 1,
+                _ => depth,
             })
-            .min();
-        let scope = &code[from..shadowed.unwrap_or(to)];
+        };
+        let mut shadowed = to;
+        let mut hidden: Vec<(usize, usize)> = Vec::new();
+        for shadow in [format!("let {ident}"), format!("let mut {ident}")] {
+            for (at, _) in code[from..to].match_indices(shadow.as_str()) {
+                let at = from + at;
+                if code[at + shadow.len()..]
+                    .chars()
+                    .next()
+                    .is_some_and(ident_char)
+                    || code[..at].chars().next_back().is_some_and(ident_char)
+                {
+                    continue;
+                }
+                match depth(at) {
+                    0 => shadowed = shadowed.min(at),
+                    _ => hidden.push((at, block_end(code, at))),
+                }
+            }
+        }
+        let scope = &code[from..shadowed];
+        let shown = |at: usize| {
+            !hidden
+                .iter()
+                .any(|&(start, end)| (start..end).contains(&(from + at)))
+        };
         let call = format!("{ident}.to_string()");
         for (at, _) in scope.match_indices(&call) {
-            if scope[..at]
-                .chars()
-                .next_back()
-                .is_some_and(|c| ident_char(c) || c == '.')
+            if !shown(at)
+                || scope[..at]
+                    .chars()
+                    .next_back()
+                    .is_some_and(|c| ident_char(c) || c == '.')
             {
                 continue;
             }
@@ -169,7 +191,7 @@ pub(super) fn value_display(name: &str, source: &str, lexed: &Lexed, code: &str)
         }
         for macro_call in FORMATS {
             for (at, _) in scope.match_indices(macro_call) {
-                if scope[..at].chars().next_back().is_some_and(ident_char) {
+                if !shown(at) || scope[..at].chars().next_back().is_some_and(ident_char) {
                     continue;
                 }
                 let open = from + at + macro_call.len();
@@ -207,7 +229,8 @@ fn the_scan_finds_a_json_value_written_by_its_display() {
     // A `serde_json::Value` written by its `Display` (serde's text, C1 and bidi raw): a match's catch-all arm after a
     // `Value::` arm (`to_string`, a `{}` given it, `{other}`), a binding typed `Value` (a parameter, a `let`), then
     // what is no `Value`: the same names in another function, a name a `let` shadows, and a value the safe
-    // serializer writes.
+    // serializer writes. A `let` of the name in an inner block shadows it only in that block: after it, the
+    // parameter is written.
     let planted = r##"
 fn picked(value: &Value) -> Option<String> {
     match value {
@@ -243,6 +266,11 @@ fn shadowed(item: &Value) -> String {
     let item = item.get("id").map_or(String::new(), |id| format!("{id:?}"));
     format!("{item}")
 }
+
+fn inner(t: &Terminal, v: &Value) {
+    if x { let v = 1; }
+    outln!(t, "{v}");
+}
 "##;
     let mut found = super::violations("planted.rs", planted);
     found.sort();
@@ -254,6 +282,8 @@ fn shadowed(item: &Value) -> String {
         "planted.rs:18: a `serde_json::Value` written by its `Display` (`document` in `outln!..)`): write it with \
          the safe serializer",
         "planted.rs:20: a `serde_json::Value` written by its `Display` (`held` in `err!..)`): write it with the safe \
+         serializer",
+        "planted.rs:39: a `serde_json::Value` written by its `Display` (`v` in `outln!..)`): write it with the safe \
          serializer",
     ];
     expected.sort();
