@@ -3,12 +3,48 @@
 
 #![cfg(unix)]
 
-use std::io::{BufRead, BufReader};
+use std::io::{BufRead, BufReader, Read};
+use std::process::{Command, Stdio};
+use std::sync::mpsc::{RecvTimeoutError, channel};
 use std::time::{Duration, Instant};
 
 use specforge_test::prelude::*;
 
 use crate::support::{Cli, TestProject};
+
+/// How long a watch is given to report ready.
+const READY: Duration = Duration::from_secs(60);
+
+/// The first line `output` writes that holds `needle`, waited for until `within` has passed: the lines are read on a
+/// thread and taken with a deadline, so a child that prints nothing, or never that line, fails when the deadline
+/// passes (not at the harness's timeout), and no line without `needle` is ever returned.
+fn line_within(
+    output: impl Read + Send + 'static,
+    needle: &str,
+    within: Duration,
+) -> Result<String, String> {
+    let (lines, read) = channel();
+    std::thread::spawn(move || {
+        for line in BufReader::new(output).lines().map_while(Result::ok) {
+            if lines.send(line).is_err() {
+                return;
+            }
+        }
+    });
+    let deadline = Instant::now() + within;
+    loop {
+        match read.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
+            Ok(line) if line.contains(needle) => return Ok(line),
+            Ok(_) => {}
+            Err(RecvTimeoutError::Timeout) => {
+                return Err(format!("no line holding {needle:?} within {within:?}"));
+            }
+            Err(RecvTimeoutError::Disconnected) => {
+                return Err(format!("the output ended with no line holding {needle:?}"));
+            }
+        }
+    }
+}
 
 #[specforge_test(requirement = "FEATURE-050")]
 fn the_ready_event_names_the_spec_root_through_the_path_given() {
@@ -26,11 +62,8 @@ fn the_ready_event_names_the_spec_root_through_the_path_given() {
             .collect::<Vec<_>>(),
     );
     let stdout = child.take_stdout().expect("stdout piped");
-    let deadline = Instant::now() + Duration::from_secs(60);
-    let mut lines = BufReader::new(stdout).lines().map_while(Result::ok);
-    let ready = lines
-        .find(|line| line.contains("\"event\":\"ready\"") || Instant::now() > deadline)
-        .expect("watch never reported ready");
+    let ready = line_within(stdout, "\"event\":\"ready\"", READY)
+        .unwrap_or_else(|why| panic!("watch never reported ready: {why}"));
     let event: serde_json::Value = serde_json::from_str(&ready).unwrap();
     assert_eq!(
         event["spec_root"],
@@ -43,12 +76,30 @@ fn the_ready_event_names_the_spec_root_through_the_path_given() {
 fn first_line(project: &TestProject, args: &[&str], needle: &str) -> String {
     let mut child = Cli::on(project).bare_spawn(args);
     let stdout = child.take_stdout().expect("stdout piped");
-    let deadline = Instant::now() + Duration::from_secs(60);
-    BufReader::new(stdout)
-        .lines()
-        .map_while(Result::ok)
-        .find(|line| line.contains(needle) || Instant::now() > deadline)
-        .expect("watch never reported ready")
+    line_within(stdout, needle, READY)
+        .unwrap_or_else(|why| panic!("watch never reported ready: {why}"))
+}
+
+/// A child that prints nothing fails at the deadline, while it still runs: the wait does not hang on its silence.
+#[specforge_test(requirement = "FEATURE-050")]
+fn a_silent_child_fails_at_the_deadline() {
+    let mut child = Command::new("sleep")
+        .arg("30")
+        .stdout(Stdio::piped())
+        .spawn()
+        .expect("sleep runs");
+    let stdout = child.stdout.take().expect("stdout piped");
+    let started = Instant::now();
+    let found = line_within(stdout, "specforge watch:", Duration::from_secs(1));
+    let waited = started.elapsed();
+    // Ended through its own handle.
+    child.kill().ok();
+    child.wait().ok();
+    assert_eq!(
+        found,
+        Err("no line holding \"specforge watch:\" within 1s".to_string())
+    );
+    assert!(waited < Duration::from_secs(10), "waited {waited:?}");
 }
 
 /// The human ready line names `specforge.json`'s spec root as a person reads it: a credential it holds (an OpenRouter
