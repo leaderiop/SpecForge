@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
+use specforge_common::credential_shape::redacted_printable;
 use specforge_common::remedy::printable;
-use specforge_common::{Diagnostic, codes};
+use specforge_common::{Code, Diagnostic, codes};
 use specforge_package::Scope;
 use specforge_registry_wire::RegistryRoot;
 
@@ -63,16 +64,15 @@ impl std::fmt::Debug for RegistryCredential {
 /// holds a control character) is E067 and is left out;
 /// the caller refuses the configuration (`specforge_ops_registry::configured`).
 /// An entry's text is quoted printable in every diagnostic (ADR 0245), a credential it holds redacted (a URL's user
-/// information, `https://****@host`).
+/// information, `https://****@host`) on the raw text first ([`said`], D-19).
 pub fn parse_registries_from_config(config_json: &str) -> (Vec<RegistryConfig>, Vec<Diagnostic>) {
-    let (registries, mut diagnostics) = read_registries(config_json);
-    for diagnostic in &mut diagnostics {
-        diagnostic.message =
-            specforge_common::credential_shape::redacted(&printable(&diagnostic.message))
-                .into_owned()
-                .into();
-    }
-    (registries, diagnostics)
+    read_registries(config_json)
+}
+
+/// A diagnostic whose message quotes `specforge.json`'s registries, built from the raw text and written through the
+/// door ([`redacted_printable`]).
+fn said(code: Code, message: String) -> Diagnostic {
+    Diagnostic::new(code, redacted_printable(&message))
 }
 
 fn read_registries(config_json: &str) -> (Vec<RegistryConfig>, Vec<Diagnostic>) {
@@ -82,7 +82,7 @@ fn read_registries(config_json: &str) -> (Vec<RegistryConfig>, Vec<Diagnostic>) 
         Ok(v) => v,
         Err(e) => {
             diagnostics.push(
-                Diagnostic::new(
+                said(
                     codes::E067,
                     format!("Failed to parse registry config JSON: {e}"),
                 )
@@ -96,7 +96,7 @@ fn read_registries(config_json: &str) -> (Vec<RegistryConfig>, Vec<Diagnostic>) 
         Some(v) => v,
         None => {
             diagnostics.push(
-                Diagnostic::new(
+                said(
                     codes::I003,
                     "No registries configured and no default registry set.".to_string(),
                 )
@@ -109,7 +109,7 @@ fn read_registries(config_json: &str) -> (Vec<RegistryConfig>, Vec<Diagnostic>) 
     let registries_array = match registries_value.as_array() {
         Some(arr) => arr,
         None => {
-            diagnostics.push(Diagnostic::new(
+            diagnostics.push(said(
                 codes::E067,
                 "\"registries\" must be a JSON array.".to_string(),
             ));
@@ -123,7 +123,7 @@ fn read_registries(config_json: &str) -> (Vec<RegistryConfig>, Vec<Diagnostic>) 
     for (i, entry) in registries_array.iter().enumerate() {
         match serde_json::from_value::<RegistryConfig>(entry.clone()) {
             Ok(reg) if printable(&reg.alias) != reg.alias.as_str() => {
-                diagnostics.push(Diagnostic::new(
+                diagnostics.push(said(
                     codes::E067,
                     format!(
                         "Failed to parse registry entry at index {i}: its alias '{}' holds a control character",
@@ -134,7 +134,7 @@ fn read_registries(config_json: &str) -> (Vec<RegistryConfig>, Vec<Diagnostic>) 
             Ok(reg) => {
                 if !seen_aliases.insert(reg.alias.clone()) {
                     diagnostics.push(
-                        Diagnostic::new(
+                        said(
                             codes::W140,
                             format!("Duplicate registry alias \"{}\" at index {i}.", reg.alias),
                         )
@@ -144,7 +144,7 @@ fn read_registries(config_json: &str) -> (Vec<RegistryConfig>, Vec<Diagnostic>) 
                 registries.push(reg);
             }
             Err(e) => {
-                diagnostics.push(Diagnostic::new(
+                diagnostics.push(said(
                     codes::E067,
                     format!("Failed to parse registry entry at index {i}: {e}"),
                 ));
@@ -155,7 +155,7 @@ fn read_registries(config_json: &str) -> (Vec<RegistryConfig>, Vec<Diagnostic>) 
     let has_default = registries.iter().any(|r| r.default_registry);
     if registries.is_empty() || !has_default {
         diagnostics.push(
-            Diagnostic::new(
+            said(
                 codes::I003,
                 if registries.is_empty() {
                     "No registries configured and no default registry set.".to_string()

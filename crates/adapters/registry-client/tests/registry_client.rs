@@ -350,3 +350,23 @@ fn a_download_address_a_registry_sends_reaches_its_diagnostic_printable() {
         assert!(diagnostic.message.contains("/dl/"), "{diagnostic:?}");
     }
 }
+
+/// A field an error repeats masks a credential right after an escaped character (D-19(2)): the sentence is built from
+/// the raw fields and written through the door, masked first, then escaped.
+#[specforge_test_macros::test(requirement = "FEATURE-030")]
+fn an_error_masks_a_credential_right_after_an_escaped_character() {
+    for (before, written) in [
+        ("\n", r"\n"),
+        ("\u{202e}", r"\u{202e}"),
+        ("\u{1b}", r"\u{1b}"),
+    ] {
+        let diagnostic = RegistryError::NetworkError {
+            message: format!("refused at r{before}sk-21f575e1710302d99b29fac9c2b7d266"),
+        }
+        .to_diagnostic();
+        assert_eq!(
+            diagnostic.message.as_str(),
+            format!("Registry network error: refused at r{written}****")
+        );
+    }
+}

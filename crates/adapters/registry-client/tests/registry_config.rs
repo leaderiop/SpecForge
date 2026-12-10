@@ -253,3 +253,29 @@ fn a_registries_entry_is_quoted_printable_and_an_alias_with_a_control_character_
         assert_eq!(printable(&d.message), d.message, "{d:?}");
     }
 }
+
+/// An entry's text a diagnostic quotes masks a credential right after an escaped character (D-19(2)): the message is
+/// built from the raw text and written through the door, masked first, then escaped.
+#[specforge_test_macros::test(requirement = "FEATURE-030")]
+fn a_registries_alias_masks_a_credential_right_after_an_escaped_character() {
+    for (before, written) in [
+        (r"\n", r"\n"),
+        (r"\u202e", r"\u{202e}"),
+        (r"\u001b", r"\u{1b}"),
+    ] {
+        let config = format!(
+            r#"{{"registries": [{{"alias": "a{before}sk-21f575e1710302d99b29fac9c2b7d266", "url": "https://r.example", "default_registry": true}}]}}"#
+        );
+        let (_, diagnostics) = parse_registries_from_config(&config);
+        let e067 = diagnostics
+            .iter()
+            .find(|d| d.code == "E067")
+            .expect("an alias holding a control character is E067");
+        assert!(
+            e067.message
+                .contains(&format!("its alias 'a{written}****'")),
+            "{before}: {}",
+            e067.message.as_str()
+        );
+    }
+}
