@@ -77,3 +77,27 @@ fn the_ready_line_masks_a_credential_the_spec_root_holds_and_the_event_keeps_it(
         "{ready}"
     );
 }
+
+/// The human ready line masks a credential right after an escaped character in the spec root (a line feed, a
+/// right-to-left override, ESC): the root is redacted on its raw text, then escaped.
+#[specforge_test(requirement = "FEATURE-050")]
+fn the_ready_line_masks_a_credential_right_after_an_escaped_character() {
+    const KEY: &str = "sk-21f575e1710302d99b29fac9c2b7d266";
+    for (before, written) in [
+        ("\n", "\\n"),
+        ("\u{202e}", "\\u{202e}"),
+        ("\u{1b}", "\\u{1b}"),
+    ] {
+        let root = format!("s{before}{KEY}");
+        let config = serde_json::json!({ "spec_root": root }).to_string();
+        let project = TestProject::new().raw_config(config);
+        project.write(&format!("{root}/a.spec"), "entity one \"One\" {}\n");
+
+        let human = first_line(&project, &["watch"], "specforge watch:");
+        assert!(!human.contains("10302d99b29fac9c"), "{before:?}: {human}");
+        assert!(
+            human.contains(&format!("/s{written}**** (1 files")),
+            "{before:?}: {human}"
+        );
+    }
+}

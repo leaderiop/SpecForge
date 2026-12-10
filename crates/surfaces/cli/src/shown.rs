@@ -13,7 +13,8 @@
 //! - JSON ([`crate::terminal::Terminal::json`], `json_line`, `write_json_text`): the safe serializer's text
 //!   (`remedy::json_document`), the same bytes into a pipe and before a terminal, and never escaped again.
 //!
-//! [`text`] and [`line`] write project text inside a line or a document: a message keeps its lines, a name keeps one.
+//! [`text`] and [`line`] write project text inside a line or a document: a message keeps its lines, a name keeps one;
+//! [`masked_line`] is [`line`] for `specforge.json`'s text, its credential's shape masked first.
 //! No other CLI source escapes (`tests/printed_text.rs`).
 
 use std::borrow::Cow;
@@ -43,6 +44,12 @@ pub(crate) fn text(text: &str) -> Cow<'_, str> {
 /// and a tab escaped too, so it can never start a line of its own.
 pub(crate) fn line(text: &str) -> Cow<'_, str> {
     specforge_common::remedy::printable(text)
+}
+
+/// One line of `specforge.json`'s text (a spec root): a credential's shape masked on the raw text, then [`line`]'s
+/// escapes, so a key right after an escaped character is masked too (D-19).
+pub(crate) fn masked_line(text: &str) -> String {
+    specforge_common::credential_shape::redacted_printable(text)
 }
 
 #[cfg(test)]

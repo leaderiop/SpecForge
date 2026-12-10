@@ -191,12 +191,13 @@ fn print_ready(session: &ProjectSession, format: OutputFormat, terminal: &Termin
         });
         terminal.json_line(Stream::Out, &line);
     } else {
-        // A line a person reads: specforge.json's spec root with a credential it holds masked. The JSON event above
-        // is a path a program acts on, so it stays as written.
+        // A line a person reads: specforge.json's spec root with a credential it holds masked on the raw text, then on
+        // one line, every control character escaped (D-19). The JSON event above is a path a program acts on, so it
+        // stays as written.
         outln!(
             terminal,
             "specforge watch: {} ({} files, {} nodes, {} edges, {} errors, {} warnings)",
-            specforge_common::credential_shape::redacted(&spec_root.display().to_string()),
+            crate::shown::masked_line(&spec_root.display().to_string()),
             session.project().file_count(),
             session.project().graph().node_count(),
             session.project().graph().edge_count(),

@@ -9,7 +9,7 @@
 
 use std::path::{Path, PathBuf};
 
-use specforge_common::credential_shape::redacted_printable;
+use specforge_common::credential_shape::{redacted, redacted_printable};
 use specforge_common::retired::RetiredExtension;
 use specforge_common::{Diagnostic, ExtensionEntry, codes};
 use specforge_protocol_types::ExtensionDeclaration;
@@ -273,20 +273,20 @@ impl LoadProblem {
                     "extension '{name}' is enabled in specforge.json but not installed (no specforge.lock entry)"
                 ),
             )
-            .with_suggestion(redacted_printable(&format!(
+            .with_suggestion(format!(
                 "install it with: {}",
-                specforge_common::remedy::command("specforge add {}", &[name])
-            ))),
+                specforge_common::remedy::command("specforge add {}", &[redacted(name).as_ref()])
+            )),
             LoadProblem::LockUnreadable => refusal::said(
                 codes::E028,
                 format!(
                     "extension '{name}' is enabled in specforge.json but not loaded: specforge.lock can't be read"
                 ),
             )
-            .with_suggestion(redacted_printable(&format!(
+            .with_suggestion(format!(
                 "fix specforge.lock, or delete it and install the extension again: {}",
-                specforge_common::remedy::command("specforge add {}", &[name])
-            ))),
+                specforge_common::remedy::command("specforge add {}", &[redacted(name).as_ref()])
+            )),
             LoadProblem::ModuleMissing { path } => refusal::said(
                 codes::E028,
                 format!(
@@ -294,10 +294,10 @@ impl LoadProblem {
                     path.display()
                 ),
             )
-            .with_suggestion(redacted_printable(&format!(
+            .with_suggestion(format!(
                 "install the extension with: {}",
                 installed.reinstall(name)
-            ))),
+            )),
             LoadProblem::ModuleUnreadable { path, reason } => refusal::said(
                 codes::E028,
                 format!(
@@ -311,20 +311,20 @@ impl LoadProblem {
                     "integrity mismatch for '{name}': lockfile records hash {locked} but the installed binary is {actual}"
                 ),
             )
-            .with_suggestion(redacted_printable(&format!(
+            .with_suggestion(format!(
                 "the installed binary changed after install — re-install it: {}",
                 installed.reinstall(name)
-            ))),
+            )),
             LoadProblem::NotItsLockEntry { declared } => refusal::said(
                 codes::E070,
                 format!(
                     "extension '{name}': the installed binary declares '{declared}', not the extension its lock entry names"
                 ),
             )
-            .with_suggestion(redacted_printable(&format!(
+            .with_suggestion(format!(
                 "re-install it: {}",
                 installed.reinstall(name)
-            ))),
+            )),
             LoadProblem::NotWhatItsEntryRecords {
                 what,
                 declared,
@@ -335,14 +335,14 @@ impl LoadProblem {
                     "extension '{name}': the installed binary declares {what} {declared}, but its lock entry records {recorded}"
                 ),
             )
-            .with_suggestion(redacted_printable(&format!(
+            .with_suggestion(format!(
                 "re-install it: {}",
                 match what {
                     // The peers are compared after the version, so the version is the entry's too.
                     Recorded::Peers => installed.reinstall(name),
                     Recorded::Version => installed.reinstall_at(name, declared),
                 }
-            ))),
+            )),
             LoadProblem::FileMissing { .. }
             | LoadProblem::NotTheNameWritten { .. }
             | LoadProblem::BuiltinsName { .. }

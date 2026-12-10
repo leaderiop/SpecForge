@@ -18,6 +18,7 @@
 //!   `v`), serde's own text, whichever door then writes it.
 
 mod lexed;
+mod redaction_order;
 mod value_display;
 
 use lexed::Lexed;
