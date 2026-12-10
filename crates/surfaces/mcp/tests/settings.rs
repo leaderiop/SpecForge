@@ -174,5 +174,8 @@ fn validate_reports_a_member_nothing_reads_as_w204() {
             .contains("'inference.kinds.decision'"),
         "{reply}"
     );
-    assert!(with("'z\\u{202e}\\u{1b}'").is_some(), "{reply}");
+    assert!(
+        with(r#"no member '["z\u202e\u001b"]'"#).is_some(),
+        "{reply}"
+    );
 }

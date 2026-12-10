@@ -187,12 +187,20 @@ fn slack(body: &str) -> bool {
         && body.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
 }
 
-/// A secret key's body after `sk-`, in one of its issuers' families: a random body mixing upper-case and lower-case
-/// letters and digits (OpenAI's `proj-`, `svcacct-` and `admin-` and Anthropic's `ant-` keys are such bodies);
-/// OpenRouter's `or-v1-` and 64 hex digits; or one token of 32 or more letters and digits holding a digit (DeepSeek's
-/// 32 hex digits, OpenAI's legacy 48). A word such as `learn-pipeline` is none of them.
+/// The families of `sk-` keys whose random body follows a family word and may hold `-` and `_`: OpenAI's project,
+/// service-account and admin keys, Anthropic's, and OpenRouter's.
+const SECRET_KEY_FAMILIES: &[&str] = &["proj-", "svcacct-", "admin-", "ant-", "or-v1-"];
+
+/// A secret key's body after `sk-`, in one of its issuers' families: a family word and a random body mixing upper-case
+/// and lower-case letters and digits (OpenAI's `proj-`, `svcacct-` and `admin-`, Anthropic's `ant-`, OpenRouter's
+/// `or-v1-`); OpenRouter's `or-v1-` and 64 hex digits; a bare random body that is one unbroken token (no `-`); or one
+/// token of 32 or more letters and digits holding a digit (DeepSeek's 32 hex digits, OpenAI's legacy 48). Words
+/// joined by `-`, such as `learn-pipeline` or `Fraud-Model-2024-Q3-v1`, are none of them.
 fn secret_key(body: &str) -> bool {
-    mixed(body)
+    let family = SECRET_KEY_FAMILIES
+        .iter()
+        .any(|family| body.starts_with(family));
+    (mixed(body) && (family || !body.contains('-')))
         || body
             .strip_prefix("or-v1-")
             .is_some_and(|hex| hex.len() == 64 && hex.chars().all(|c| c.is_ascii_hexdigit()))
@@ -304,8 +312,8 @@ mod tests {
         assert_eq!(redacted("xoxe.xoxp-1-LEAKREFRESH0123456789"), "xoxe.****");
         // `sk-`'s families: OpenAI's project, service-account and admin keys, Anthropic's, OpenRouter's (64 lower-case
         // hex), and a bare `sk-` and one token of 32 or more letters and digits (DeepSeek's 32 lower-case hex, OpenAI's
-        // legacy 48). A random body mixing upper-case and lower-case letters and digits stays one, whatever its family
-        // or length past 20: every value masked before stays masked.
+        // legacy 48). A random body mixing upper-case and lower-case letters and digits, 20 or more, stays one after a
+        // family word, or bare as one unbroken token whatever its length.
         for token in [
             "sk-LEAKSKEY0123456789abcdef",
             "sk-or-v1-A1b2A1b2A1b2A1b2A1b2A1b2",
@@ -430,6 +438,9 @@ mod tests {
             "std::vec::Vec@1",
             "xoxo-hugs-and-kisses",
             "sk-learn-pipeline-fraud",
+            // words joined by `-`, one capitalised and one holding a digit: no unbroken random body
+            "sk-Fraud-Model-2024-Q3-v1",
+            "sk-Release-Notes-2024-Final",
             "user@example.com",
             "pkg:npm/%40acme/core@1.0.0",
             "the origin \"docker.io/library/nginx:1.25@sha256:abc\" names no file",

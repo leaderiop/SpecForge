@@ -236,8 +236,8 @@ async fn no_text_the_editor_is_handed_holds_a_raw_control_or_bidirectional_chara
     // What the project wrote reached the editor: the W204 names, the setting's value, the file's name.
     let all: String = texts.iter().map(|(_, t)| t.as_str()).collect();
     for written in [
-        "z\\u{202e}\\u{9b}\\u{1b}`\\n",
-        "decision\\u{202e}",
+        "z\\u202e\\u009b\\u001b`\\n",
+        "decision\\u202e",
         "a\\u{202e}\\u{9b}\\u001b`",
     ] {
         assert!(all.contains(written), "{written} never shown");

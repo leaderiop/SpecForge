@@ -4,19 +4,17 @@ use crate::{Diagnostic, codes};
 
 /// W204 for each member of `config` (the parsed `content`) that an object the shipped schema closes does not declare
 /// ([`crate::config_schema::undeclared`]: the one list of what the host reads, which the schema pin proves against
-/// every reader), in file order, each at its key in `specforge.json`: its path as `place` writes it, its name on one
-/// line, every control character escaped, its value never quoted, and the declared member it is closest to as the
-/// help. A member of `inference`
-/// names the form a kind's hint is read from, `inference.kinds.<kind>`.
+/// every reader), in file order, each at its key in `specforge.json`: its path and its name as `place` writes them (one
+/// spelling, on one line, every control character escaped), its value never quoted, and the declared member it is
+/// closest to as the help. A member of `inference` names the form a kind's hint is read from, `inference.kinds.<kind>`.
 pub fn unread_members(content: &str, config: &serde_json::Value) -> Vec<Diagnostic> {
     let index = crate::json_span::index(content);
     let mut found: Vec<(usize, Diagnostic)> = crate::config_schema::undeclared(config)
         .into_iter()
         .map(|member| {
             let (name, parent) = member.path.split_last().expect("a member has a name");
-            // A name as a message quotes it: on one line, every control character escaped (a decoded `\n` forges
-            // none), as E086 quotes a settings key.
-            let quoted = crate::remedy::printable(name);
+            // The name is written as the path writes its last segment, so one name has one spelling in the line.
+            let quoted = place(&[(name.as_str(), false)]);
             // Each segment of the path, and whether it is an array's item: the value it is written under says so,
             // as a member's name may be digits too.
             let mut under = Some(config);

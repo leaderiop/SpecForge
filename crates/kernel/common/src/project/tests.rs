@@ -685,10 +685,10 @@ fn a_member_s_name_is_written_escaped_and_a_credential_shaped_one_masked() {
             assert!(!text.contains("ghp_0123"), "{text}");
         }
     }
+    // One name, one spelling in its whole line: the path's last segment and the name it declares no member for.
     assert!(
-        found
-            .iter()
-            .any(|(_, m, _)| m.starts_with(r#"'["z\u202e\u001b[31m\u009b"]'"#)),
+        found.iter().any(|(_, m, _)| m
+            == r#"'["z\u202e\u001b[31m\u009b"]' in specforge.json is not read: the file declares no member '["z\u202e\u001b[31m\u009b"]', so it is ignored"#),
         "{found:#?}"
     );
     assert!(
