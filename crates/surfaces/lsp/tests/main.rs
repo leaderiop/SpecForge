@@ -61,6 +61,7 @@ mod session_graph;
 mod settings;
 mod snippets;
 mod sources;
+mod spec_root_log;
 mod stale;
 mod state;
 mod token_agreement;
