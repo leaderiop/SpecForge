@@ -121,16 +121,7 @@ fn read_registries(config_json: &str) -> (Vec<RegistryConfig>, Vec<Diagnostic>) 
     let mut seen_aliases = std::collections::HashSet::new();
 
     for (i, entry) in registries_array.iter().enumerate() {
-        match serde_json::from_value::<RegistryConfig>(entry.clone()) {
-            Ok(reg) if printable(&reg.alias) != reg.alias.as_str() => {
-                diagnostics.push(said(
-                    codes::E067,
-                    format!(
-                        "Failed to parse registry entry at index {i}: its alias '{}' holds a control character",
-                        reg.alias
-                    ),
-                ));
-            }
+        match read_entry(entry) {
             Ok(reg) => {
                 if !seen_aliases.insert(reg.alias.clone()) {
                     diagnostics.push(
@@ -143,10 +134,10 @@ fn read_registries(config_json: &str) -> (Vec<RegistryConfig>, Vec<Diagnostic>) 
                 }
                 registries.push(reg);
             }
-            Err(e) => {
+            Err(why) => {
                 diagnostics.push(said(
                     codes::E067,
-                    format!("Failed to parse registry entry at index {i}: {e}"),
+                    format!("Failed to parse registry entry at index {i}: {why}"),
                 ));
             }
         }
@@ -171,4 +162,67 @@ fn read_registries(config_json: &str) -> (Vec<RegistryConfig>, Vec<Diagnostic>) 
     }
 
     (registries, diagnostics)
+}
+
+/// One `registries` entry read as [`RegistryConfig`] declares it (`alias` and `url` strings, `scope_filter` a scope or
+/// null, `default_registry` true or false; other members ignored), or why it can't be: a sentence that names the
+/// member and the type it must have, and quotes the entry's raw text only where its parser says what is wrong with it
+/// (a root, a scope, an alias holding a control character). The caller writes it through the door. Serde's own error
+/// is never quoted: it writes a string with Rust's `{:?}` escapes, so the `n` of a `\n` before a key would join the
+/// key before the door reads it.
+fn read_entry(entry: &serde_json::Value) -> Result<RegistryConfig, String> {
+    use serde_json::Value;
+    let Some(members) = entry.as_object() else {
+        return Err(format!("it must be an object, not {}", kind(entry)));
+    };
+    let text = |member: &str, required: bool| -> Result<Option<&str>, String> {
+        match members.get(member) {
+            Some(Value::String(text)) => Ok(Some(text)),
+            None | Some(Value::Null) if !required => Ok(None),
+            None => Err(format!("\"{member}\" is missing: it is a string")),
+            Some(other) => Err(format!(
+                "\"{member}\" must be a string, not {}",
+                kind(other)
+            )),
+        }
+    };
+    let alias = text("alias", true)?.unwrap_or_default();
+    if printable(alias) != alias {
+        return Err(format!("its alias '{alias}' holds a control character"));
+    }
+    let url =
+        RegistryRoot::parse(text("url", true)?.unwrap_or_default()).map_err(|e| e.to_string())?;
+    let scope_filter = text("scope_filter", false)?
+        .map(Scope::parse)
+        .transpose()
+        .map_err(|e| e.to_string())?;
+    let default_registry = match members.get("default_registry") {
+        None => false,
+        Some(Value::Bool(default)) => *default,
+        Some(other) => {
+            return Err(format!(
+                "\"default_registry\" must be true or false, not {}",
+                kind(other)
+            ));
+        }
+    };
+    Ok(RegistryConfig {
+        alias: alias.to_string(),
+        url,
+        scope_filter,
+        default_registry,
+    })
+}
+
+/// What a JSON value is, as a sentence names it.
+pub(crate) fn kind(value: &serde_json::Value) -> &'static str {
+    use serde_json::Value;
+    match value {
+        Value::Null => "null",
+        Value::Bool(_) => "true or false",
+        Value::Number(_) => "a number",
+        Value::String(_) => "a string",
+        Value::Array(_) => "an array",
+        Value::Object(_) => "an object",
+    }
 }

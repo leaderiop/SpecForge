@@ -279,3 +279,120 @@ fn a_registries_alias_masks_a_credential_right_after_an_escaped_character() {
         );
     }
 }
+
+/// A DeepSeek-shaped key, and a run of it no masked text keeps.
+const KEY: &str = "sk-21f575e1710302d99b29fac9c2b7d266";
+const MARK: &str = "10302d99b29fac9c";
+
+/// E067 names a root as the user wrote it, through the door: a key right after a line feed, a tab, a right-to-left
+/// override, ESC, a space or a wide letter in a root is masked, whether the root is refused for its control character
+/// or for its `/v1`, and the root it names in the `/v1` case is the text written, never the `url` crate's.
+#[specforge_test_macros::test(requirement = "FEATURE-030")]
+fn a_registries_root_masks_a_key_after_any_escape() {
+    for (before, json, written) in [
+        ("\n", r"\n", r"\n"),
+        ("\t", r"\t", r"\t"),
+        ("\u{202e}", r"\u202e", r"\u{202e}"),
+        ("\u{1b}", r"\u001b", r"\u{1b}"),
+        (" ", " ", " "),
+        ("\u{e9}", "\u{e9}", "\u{e9}"),
+        ("/", "/", "/"),
+    ] {
+        let config = format!(
+            r#"{{"registries": [{{"alias": "a", "url": "http://127.0.0.1:1/p{json}{KEY}/v1", "default_registry": true}}]}}"#
+        );
+        let (_, diagnostics) = parse_registries_from_config(&config);
+        let e067 = diagnostics
+            .iter()
+            .find(|d| d.code == "E067")
+            .expect("the entry is refused");
+        let message = e067.message.as_str();
+        assert!(!message.contains(MARK), "{before:?}: {message}");
+        let expected = if before.chars().any(char::is_control) {
+            format!("'http://127.0.0.1:1/p{written}****/v1' holds a control character")
+        } else {
+            format!("name the registry's root: 'http://127.0.0.1:1/p{written}****'")
+        };
+        assert!(message.contains(&expected), "{before:?}: {message}");
+    }
+}
+
+/// E067 names a member of the wrong type and the type it must have, never serde's text, which quotes a string with
+/// Rust's escapes: the `n` of a `\n` would join the key after it before the door reads it.
+#[specforge_test_macros::test(requirement = "FEATURE-030")]
+fn a_wrong_typed_member_is_named_with_its_type_and_its_value_unquoted() {
+    for json in [r"\n", r"\t", r"\r", r"\u202e", " ", ""] {
+        let config = format!(
+            r#"{{"registries": [{{"alias": "a", "url": "http://127.0.0.1:1", "default_registry": "x{json}{KEY}"}}]}}"#
+        );
+        let (_, diagnostics) = parse_registries_from_config(&config);
+        let e067 = diagnostics.iter().find(|d| d.code == "E067").unwrap();
+        assert_eq!(
+            e067.message.as_str(),
+            "Failed to parse registry entry at index 0: \"default_registry\" must be true or false, not a string",
+            "{json}"
+        );
+    }
+    for (entry, why) in [
+        (
+            r#"{"alias": 5, "url": "http://127.0.0.1:1"}"#,
+            "\"alias\" must be a string, not a number",
+        ),
+        (r#"{"alias": "a"}"#, "\"url\" is missing: it is a string"),
+        (
+            r#"{"alias": "a", "url": ["http://127.0.0.1:1"]}"#,
+            "\"url\" must be a string, not an array",
+        ),
+        (
+            r#"{"alias": "a", "url": "http://127.0.0.1:1", "scope_filter": {"x": 1}}"#,
+            "\"scope_filter\" must be a string, not an object",
+        ),
+        (
+            r#"{"alias": "a", "url": "http://127.0.0.1:1", "default_registry": null}"#,
+            "\"default_registry\" must be true or false, not null",
+        ),
+        (
+            r#""http://127.0.0.1:1""#,
+            "it must be an object, not a string",
+        ),
+    ] {
+        let (_, diagnostics) =
+            parse_registries_from_config(&format!(r#"{{"registries": [{entry}]}}"#));
+        let e067 = diagnostics.iter().find(|d| d.code == "E067").unwrap();
+        assert_eq!(
+            e067.message.as_str(),
+            format!("Failed to parse registry entry at index 0: {why}")
+        );
+    }
+    // A member that reads, with null where it may be, and an unknown member, is an entry.
+    let (read, _) = parse_registries_from_config(
+        r#"{"registries": [{"alias": "a", "url": "http://127.0.0.1:1", "scope_filter": null, "other": 1}]}"#,
+    );
+    assert_eq!(read.len(), 1);
+    assert!(!read[0].default_registry && read[0].scope_filter.is_none());
+}
+
+/// E067 names an alias it refuses for its control or bidirectional character masked on its raw text, then escaped:
+/// a key right after the character is masked.
+#[specforge_test_macros::test(requirement = "FEATURE-030")]
+fn an_alias_refused_for_its_control_character_is_named_masked() {
+    for (json, written) in [
+        (r"\n", r"\n"),
+        (r"\t", r"\t"),
+        (r"\u202e", r"\u{202e}"),
+        (r"\u001b", r"\u{1b}"),
+    ] {
+        let config = format!(
+            r#"{{"registries": [{{"alias": "a{json}{KEY}", "url": "http://127.0.0.1:1", "default_registry": true}}]}}"#
+        );
+        let (read, diagnostics) = parse_registries_from_config(&config);
+        assert!(read.is_empty());
+        let e067 = diagnostics.iter().find(|d| d.code == "E067").unwrap();
+        assert_eq!(
+            e067.message.as_str(),
+            format!(
+                "Failed to parse registry entry at index 0: its alias 'a{written}****' holds a control character"
+            )
+        );
+    }
+}

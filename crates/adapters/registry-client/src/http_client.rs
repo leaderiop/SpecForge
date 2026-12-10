@@ -67,15 +67,16 @@ impl HttpRegistryClient {
         self.http.request(request, &Any)
     }
 
-    /// `GET address` with `credential`, its answer read as `T`.
+    /// `GET address` with `credential`, its answer read as `T`; an error names the address as `named`.
     fn get<T: DeserializeOwned>(
         &self,
         address: &str,
+        named: &str,
         credential: Option<&RegistryCredential>,
         subject: &str,
     ) -> Result<T, RegistryError> {
         let outcome = self.send(&self.call("GET", address, credential, MAX_PACKAGE_BYTES));
-        answer(outcome, address, subject)
+        answer(outcome, named, subject)
     }
 }
 
@@ -87,8 +88,12 @@ impl RegistryClient for HttpRegistryClient {
         credential: Option<&RegistryCredential>,
     ) -> Result<Vec<Version>, RegistryError> {
         let credential = credential.filter(|c| c.is_for(registry));
-        let address = registry.url.address(&Call::Package(name));
-        let body: VersionList = self.get(&address, credential, name.as_str())?;
+        let call = Call::Package(name);
+        let (address, named) = (
+            registry.url.address(&call),
+            registry.url.written_address(&call),
+        );
+        let body: VersionList = self.get(&address, &named, credential, name.as_str())?;
         Ok(body.versions)
     }
 
@@ -101,14 +106,18 @@ impl RegistryClient for HttpRegistryClient {
     ) -> Result<PackageMetadata, RegistryError> {
         let credential = credential.filter(|c| c.is_for(registry));
         let subject = format!("{name}@{version}");
-        let address = registry.url.address(&Call::Version(name, version));
-        let mut body: PackageMetadata = self.get(&address, credential, &subject)?;
+        let call = Call::Version(name, version);
+        let (address, named) = (
+            registry.url.address(&call),
+            registry.url.written_address(&call),
+        );
+        let mut body: PackageMetadata = self.get(&address, &named, credential, &subject)?;
         body.wasm_url = registry
             .url
             .download_address(&body.wasm_url)
             .map_err(|why| RegistryError::InvalidReply {
                 subject,
-                message: format!("{address}: {why}"),
+                message: format!("{named}: {why}"),
             })?;
         Ok(body)
     }
@@ -139,8 +148,12 @@ impl RegistryClient for HttpRegistryClient {
         credential: Option<&RegistryCredential>,
     ) -> Result<Vec<SearchHit>, RegistryError> {
         let credential = credential.filter(|c| c.is_for(registry));
-        let address = registry.url.address(&Call::Search(query));
-        let body: SearchResults = self.get(&address, credential, &query.q)?;
+        let call = Call::Search(query);
+        let (address, named) = (
+            registry.url.address(&call),
+            registry.url.written_address(&call),
+        );
+        let body: SearchResults = self.get(&address, &named, credential, &query.q)?;
         Ok(body.results)
     }
 
@@ -155,7 +168,11 @@ impl RegistryClient for HttpRegistryClient {
     ) -> Result<PublishReceipt, RegistryError> {
         let credential = credential.filter(|c| c.is_for(registry));
         let (name, version) = (package.name(), package.version());
-        let url = registry.url.address(&Call::Version(name, version));
+        let call = Call::Version(name, version);
+        let (url, named) = (
+            registry.url.address(&call),
+            registry.url.written_address(&call),
+        );
 
         // The multipart body is built here: deterministic and length-known.
         let boundary = format!(
@@ -183,7 +200,7 @@ impl RegistryClient for HttpRegistryClient {
                 version: version.to_string(),
             });
         }
-        answer(outcome, &url, &format!("{name}@{version}"))
+        answer(outcome, &named, &format!("{name}@{version}"))
     }
 
     fn authenticate(
@@ -191,13 +208,16 @@ impl RegistryClient for HttpRegistryClient {
         registry: &RegistryConfig,
         credential: &RegistryCredential,
     ) -> Result<Option<Timestamp>, RegistryError> {
-        let url = registry.url.address(&Call::AuthVerify);
+        let (url, named) = (
+            registry.url.address(&Call::AuthVerify),
+            registry.url.written_address(&Call::AuthVerify),
+        );
         let mut request = self.call("POST", &url, Some(credential), MAX_PACKAGE_BYTES);
         request
             .headers
             .push(Header::plain("Content-Type", "application/json"));
         request.body = Some(b"{}".to_vec());
-        let body: TokenVerified = answer(self.send(&request), &url, registry.url.as_str())?;
+        let body: TokenVerified = answer(self.send(&request), &named, registry.url.written())?;
         Ok(body.expires_at)
     }
 }
@@ -278,7 +298,8 @@ fn unread(
 }
 
 /// `outcome`, the answer to the call sent to `address`, read the one way every call reads (ADR 0044 D2 as amended
-/// by ADR 0075).
+/// by ADR 0075). `address` is the call's address as an error names it: the registry's root as the user wrote it
+/// ([`specforge_registry_wire::RegistryRoot::written_address`]), never as the `url` crate rewrote it.
 fn answer<T: DeserializeOwned>(
     outcome: HttpOutcome,
     address: &str,

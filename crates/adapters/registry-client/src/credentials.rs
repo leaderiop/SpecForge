@@ -2,11 +2,12 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
+use specforge_common::credential_shape::redacted_printable;
 use specforge_common::{Diagnostic, codes};
 
 use specforge_registry_wire::{RegistryRoot, Timestamp, sha256_hex};
 
-use super::registry_config::RegistryCredential;
+use super::registry_config::{RegistryCredential, kind};
 
 /// The user's credentials: `credentials.json` in one directory, keyed by the registry root each
 /// credential was kept for (ADR 0178). The alias is a project's word for a registry, never a key.
@@ -53,6 +54,40 @@ pub(crate) fn foreign(path: &Path) -> bool {
     std::fs::metadata(path).is_ok_and(|meta| specforge_common::fresh::not_private(&meta).is_some())
 }
 
+/// The registries of a credentials file's text `content`: each key a registry root, each entry where its token comes
+/// from. Why it is none, as a sentence naming the raw text at fault (its caller writes it through the door): serde's
+/// JSON reader quotes no text of the file when it is not JSON, and the rest is read member by member.
+fn read_store(content: &str) -> Result<HashMap<RegistryRoot, CredentialEntry>, String> {
+    use serde_json::Value;
+    let file: Value = serde_json::from_str(content).map_err(|e| e.to_string())?;
+    let Value::Object(members) = &file else {
+        return Err(format!("it must be an object, not {}", kind(&file)));
+    };
+    let registries = match members.get("registries") {
+        Some(Value::Object(registries)) => registries,
+        None => {
+            return Err("\"registries\" is missing: it is an object of registry roots".to_string());
+        }
+        Some(other) => {
+            return Err(format!(
+                "\"registries\" must be an object, not {}",
+                kind(other)
+            ));
+        }
+    };
+    let mut read = HashMap::new();
+    for (key, entry) in registries {
+        let root = RegistryRoot::parse(key).map_err(|why| why.to_string())?;
+        let entry = CredentialEntry::deserialize(entry).map_err(|_| {
+            format!(
+                "the entry for '{key}' is no token source: \"token_env\", \"token_file\" or \"token\" (and \"expires_at\")"
+            )
+        })?;
+        read.insert(root, entry);
+    }
+    Ok(read)
+}
+
 impl CredentialStore {
     /// An empty store whose files live in `dir`.
     pub fn empty(dir: impl Into<PathBuf>) -> Self {
@@ -78,17 +113,23 @@ impl CredentialStore {
             .with_suggestion(format!("check permissions on '{}'", path.display()))
         })?;
 
-        let mut store: Self = serde_json::from_str(&content).map_err(|e| {
+        // Read member by member, never through serde's own error, which quotes a key or a value of the file (a root, a
+        // variable's name) with Rust's `{:?}` escapes before any door could mask it: each sentence names the raw text
+        // and goes through the door.
+        let registries = read_store(&content).map_err(|why| {
             Diagnostic::new(
                 codes::R012,
-                format!("invalid credentials file format: {}", e),
+                redacted_printable(&format!("invalid credentials file format: {why}")),
             )
             .with_suggestion(format!(
                 "delete '{}' and run `specforge login` again",
                 path.display()
             ))
         })?;
-        store.dir = dir.to_path_buf();
+        let store = Self {
+            dir: dir.to_path_buf(),
+            registries,
+        };
         Ok(store)
     }
 
@@ -112,32 +153,38 @@ impl CredentialStore {
         Ok(())
     }
 
-    /// The credential the user keeps for `root`, resolved: `None` when there is no entry. Refused:
+    /// The credential the user keeps for `registry`, resolved: `None` when there is no entry. Refused:
     /// R-AUTH-020 (the stored token expired), R-AUTH-021 (the kept secret is missing or unreadable), R010 (the
     /// variable is unset or blank), R011 (the file can't be read, or is empty). Each refusal's
     /// suggestion names `specforge login --registry <alias>`.
     pub fn credential(
         &self,
-        root: &RegistryRoot,
+        registry: &RegistryRoot,
     ) -> Result<Option<RegistryCredential>, Diagnostic> {
-        let Some(entry) = self.registries.get(root) else {
+        let Some(entry) = self.registries.get(registry) else {
             return Ok(None);
         };
-        let relogin =
-            || format!("run: specforge login --registry <alias> --token <NEW_TOKEN> (for {root})");
+        // Each sentence is built from the store's raw text (the root as written, a variable's name, a file's path) and
+        // written through the door: masked, then escaped.
+        let root = registry.written();
+        let relogin = || {
+            redacted_printable(&format!(
+                "run: specforge login --registry <alias> --token <NEW_TOKEN> (for {root})"
+            ))
+        };
         let token = match entry {
             CredentialEntry::EnvVar { token_env } => match std::env::var(token_env) {
                 Ok(value) if !value.trim().is_empty() => value.trim().to_string(),
                 _ => {
                     return Err(Diagnostic::new(
                         codes::R010,
-                        format!(
+                        redacted_printable(&format!(
                             "environment variable '{token_env}' is not set for registry '{root}'"
-                        ),
+                        )),
                     )
-                    .with_suggestion(format!(
+                    .with_suggestion(redacted_printable(&format!(
                         "set it (export {token_env}=<token>), or log in again with `specforge login --registry <alias>`"
-                    )));
+                    ))));
                 }
             },
             CredentialEntry::File { token_file } => match std::fs::read_to_string(token_file) {
@@ -145,10 +192,10 @@ impl CredentialStore {
                 Ok(_) => {
                     return Err(Diagnostic::new(
                         codes::R011,
-                        format!(
+                        redacted_printable(&format!(
                             "token file '{}' for registry '{root}' is empty",
                             token_file.display()
-                        ),
+                        )),
                     )
                     .with_suggestion(
                         "put the token in the file, or log in again with `specforge login --registry <alias>`",
@@ -157,10 +204,10 @@ impl CredentialStore {
                 Err(e) => {
                     return Err(Diagnostic::new(
                         codes::R011,
-                        format!(
+                        redacted_printable(&format!(
                             "cannot read token file '{}' for registry '{root}': {e}",
                             token_file.display()
-                        ),
+                        )),
                     )
                     .with_suggestion(
                         "check that the file exists and is readable, or log in again with `specforge login --registry <alias>`",
@@ -173,7 +220,9 @@ impl CredentialStore {
                 if let Some(expires_at) = expires_at.filter(|e| e.is_past(chrono::Utc::now())) {
                     return Err(Diagnostic::new(
                         codes::R_AUTH_020,
-                        format!("stored token for registry '{root}' expired at {expires_at}"),
+                        redacted_printable(&format!(
+                            "stored token for registry '{root}' expired at {expires_at}"
+                        )),
                     )
                     .with_suggestion(relogin()));
                 }
@@ -182,14 +231,14 @@ impl CredentialStore {
                     token.clone()
                 } else {
                     // The secret `login --token` kept: a file, or one that is gone or corrupt.
-                    match self.read_secret(root) {
+                    match self.read_secret(registry) {
                         Ok(Some(secret)) if !secret.is_empty() => secret,
                         Ok(_) => {
                             return Err(Diagnostic::new(
                                 codes::R_AUTH_021,
-                                format!(
+                                redacted_printable(&format!(
                                     "the secret kept for registry '{root}' is missing or unreadable"
-                                ),
+                                )),
                             )
                             .with_suggestion(relogin()));
                         }
@@ -201,7 +250,7 @@ impl CredentialStore {
                 }
             }
         };
-        Ok(Some(RegistryCredential::new(root.clone(), token)))
+        Ok(Some(RegistryCredential::new(registry.clone(), token)))
     }
 
     /// Keep `root`'s token as a reference to `source` (no secret is stored).

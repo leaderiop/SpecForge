@@ -32,7 +32,8 @@ impl PublishError {
 /// [`PackageSignature`] over its [`SignedContent`]. `credential`, when
 /// provided, authenticates the upload. A version the registry already holds
 /// is refused by the registry (R007): a published version is immutable.
-/// Returns the registry URL on success.
+/// Returns the published version's address on success, the registry's root as the user wrote it: a report's text,
+/// which its caller masks and escapes.
 pub fn publish_to_registry(
     package: &DeclaredPackage<'_>,
     wasm: &[u8],
@@ -78,7 +79,7 @@ pub fn publish_to_registry(
     }
     Ok(registry
         .url
-        .address(&Call::Version(package.name(), package.version())))
+        .written_address(&Call::Version(package.name(), package.version())))
 }
 
 /// Verify SHA256 integrity of downloaded bytes against an expected hash.

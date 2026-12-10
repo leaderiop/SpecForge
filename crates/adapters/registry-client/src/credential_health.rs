@@ -4,6 +4,7 @@
 use crate::credentials::{CredentialEntry, CredentialStore};
 use serde::Serialize;
 use specforge_common::codes;
+use specforge_common::credential_shape::redacted_printable;
 use specforge_registry_wire::Timestamp;
 use std::path::Path;
 
@@ -62,13 +63,15 @@ pub fn credential_health(
     let mut roots: Vec<_> = store.registries.keys().cloned().collect();
     roots.sort_by(|a, b| a.as_str().cmp(b.as_str()));
     for root in roots {
+        // The root as the store writes it, masked then escaped: a line names it, in doctor's human and JSON reports.
+        let named = redacted_printable(root.written());
         match store.credential(&root) {
             // A reference resolves in the shell that runs a command, which need not be
             // doctor's: a variable not set here, or a file not readable here, is a warning.
             Err(diag) if diag.is(codes::R010) || diag.is(codes::R011) => {
                 lines.push(CredentialLine {
                     level: CredentialLevel::Warning,
-                    text: format!("registry '{root}': {}", diag.message),
+                    text: format!("registry '{named}': {}", diag.message),
                 });
             }
             Err(diag) => {
@@ -91,13 +94,13 @@ pub fn credential_health(
                     TokenExpiry::ExpiringSoon(days) => CredentialLine {
                         level: CredentialLevel::Warning,
                         text: format!(
-                            "registry '{root}': token expires in {days} day(s) — re-login soon"
+                            "registry '{named}': token expires in {days} day(s) — re-login soon"
                         ),
                     },
                     // An expired token already failed `credential`.
                     TokenExpiry::Valid | TokenExpiry::Expired => CredentialLine {
                         level: CredentialLevel::Ok,
-                        text: format!("registry '{root}': token ok"),
+                        text: format!("registry '{named}': token ok"),
                     },
                 };
                 lines.push(line);
