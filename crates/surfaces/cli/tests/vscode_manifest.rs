@@ -441,7 +441,9 @@ fn vscode_pickers_offer_what_the_cli_init_enables() {
 fn vscode_tree_and_graph_read_the_language_server() {
     let problems: Vec<_> = vscode_sources()
         .iter()
-        .filter(|(n, _)| n == "entity-tree.ts" || n == "graph-webview.ts")
+        .filter(|(n, _)| {
+            ["entity-tree.ts", "graph-webview.ts", "graph-script.ts"].contains(&n.as_str())
+        })
         .flat_map(|(n, t)| {
             let mut found = lines_with(n, t, "cliOutput(");
             found.extend(lines_with(n, t, "entityDegree.set("));
@@ -456,14 +458,19 @@ fn vscode_graph_panel_reads_every_field_the_client_posts() {
     let text =
         std::fs::read_to_string(repo_root().join("integrations/vscode/src/graph-webview.ts"))
             .expect("read graph-webview.ts");
+    // The page's script is graph-script.ts; the panel writes its source into the page's inline script.
+    let script =
+        std::fs::read_to_string(repo_root().join("integrations/vscode/src/graph-script.ts"))
+            .expect("read graph-script.ts");
     let start = text
         .find("<script nonce")
         .expect("the panel's inline script");
     let end = start + text[start..].find("</script>").expect("its end");
-    let (script, client) = (
-        &text[start..end],
-        format!("{}{}", &text[..start], &text[end..]),
+    assert!(
+        text[start..end].contains("${graphScript.toString()}"),
+        "the panel's inline script runs graph-script.ts"
     );
+    let client = format!("{}{}", &text[..start], &text[end..]);
     let mut problems = Vec::new();
     for (at, _) in client.match_indices("postMessage({") {
         let body = &client[at + "postMessage({".len()..];

@@ -243,7 +243,7 @@ export function registerCommands(
       // a cloned specforge.json must not aim the write outside the workspace
       if (!uri.path.startsWith(workspaceFolder.uri.path.replace(/\/$/, "") + "/")) {
         vscode.window.showErrorMessage(
-          shown(`spec_root "${specRoot}" leaves the workspace folder.`)
+          "spec_root in specforge.json leaves the workspace folder."
         );
         return;
       }
