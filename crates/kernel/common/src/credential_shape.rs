@@ -187,23 +187,18 @@ fn slack(body: &str) -> bool {
         && body.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
 }
 
-/// A secret key's body after `sk-`, in one of its issuers' families: OpenAI's `proj-`, `svcacct-` and `admin-` and
-/// Anthropic's `ant-`, each with a random body; OpenRouter's `or-v1-` and 64 hex digits; or, bare, one token of 32 or
-/// more letters and digits holding a digit (DeepSeek's 32 hex digits, OpenAI's legacy 48). A word such as
-/// `learn-pipeline` is none of them.
+/// A secret key's body after `sk-`, in one of its issuers' families: a random body mixing upper-case and lower-case
+/// letters and digits (OpenAI's `proj-`, `svcacct-` and `admin-` and Anthropic's `ant-` keys are such bodies);
+/// OpenRouter's `or-v1-` and 64 hex digits; or one token of 32 or more letters and digits holding a digit (DeepSeek's
+/// 32 hex digits, OpenAI's legacy 48). A word such as `learn-pipeline` is none of them.
 fn secret_key(body: &str) -> bool {
-    if let Some(hex) = body.strip_prefix("or-v1-") {
-        return hex.len() == 64 && hex.chars().all(|c| c.is_ascii_hexdigit());
-    }
-    if let Some(random) = ["proj-", "svcacct-", "admin-", "ant-"]
-        .iter()
-        .find_map(|family| body.strip_prefix(family))
-    {
-        return mixed(random);
-    }
-    body.len() >= 32
-        && body.chars().all(|c| c.is_ascii_alphanumeric())
-        && body.chars().any(|c| c.is_ascii_digit())
+    mixed(body)
+        || body
+            .strip_prefix("or-v1-")
+            .is_some_and(|hex| hex.len() == 64 && hex.chars().all(|c| c.is_ascii_hexdigit()))
+        || (body.len() >= 32
+            && body.chars().all(|c| c.is_ascii_alphanumeric())
+            && body.chars().any(|c| c.is_ascii_digit()))
 }
 
 /// A random body: 20 or more letters, digits, `_` and `-` mixing upper-case and lower-case letters and digits.
@@ -309,8 +304,11 @@ mod tests {
         assert_eq!(redacted("xoxe.xoxp-1-LEAKREFRESH0123456789"), "xoxe.****");
         // `sk-`'s families: OpenAI's project, service-account and admin keys, Anthropic's, OpenRouter's (64 lower-case
         // hex), and a bare `sk-` and one token of 32 or more letters and digits (DeepSeek's 32 lower-case hex, OpenAI's
-        // legacy 48).
+        // legacy 48). A random body mixing upper-case and lower-case letters and digits stays one, whatever its family
+        // or length past 20: every value masked before stays masked.
         for token in [
+            "sk-LEAKSKEY0123456789abcdef",
+            "sk-or-v1-A1b2A1b2A1b2A1b2A1b2A1b2",
             "sk-proj-A1b2A1b2A1b2A1b2A1b2A1b2A1b2A1b2",
             "sk-svcacct-A1b2A1b2A1b2A1b2A1b2A1b2A1b2_-b2",
             "sk-admin-A1b2A1b2A1b2A1b2A1b2A1b2A1b2A1b2",
