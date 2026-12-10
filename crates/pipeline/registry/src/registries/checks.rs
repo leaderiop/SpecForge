@@ -6,6 +6,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use serde_json::{Map, Value};
+use specforge_common::credential_shape::redacted_printable;
 use specforge_common::remedy::printable;
 use specforge_common::{ChecksConfig, Diagnostic, SourceSpan, codes};
 use specforge_diagnostics::{Codebook, letter_level};
@@ -159,6 +160,9 @@ struct Resolving<'a> {
     candidates: &'a CandidateVocabulary,
     registry: CheckRegistry,
     diagnostics: Vec<Diagnostic>,
+    /// What it resolves is `specforge.json`'s (`checks`), not a declaration's: what a diagnostic quotes is shown
+    /// through the door, a credential's shape masked on the raw text.
+    manifest: bool,
 }
 
 impl<'a> Resolving<'a> {
@@ -176,6 +180,7 @@ impl<'a> Resolving<'a> {
             candidates,
             registry,
             diagnostics: Vec::new(),
+            manifest: false,
         }
     }
 }
@@ -219,6 +224,7 @@ pub(crate) fn attach(
     at: &dyn Fn(&[&str]) -> Option<SourceSpan>,
 ) -> (CheckRegistry, Vec<Diagnostic>) {
     let mut resolving = Resolving::new(declarations, candidates, registry);
+    resolving.manifest = true;
     for (key, checks) in &config.fields {
         let from = resolving.diagnostics.len();
         resolving.attach(key, checks, fields, kinds);
@@ -228,30 +234,29 @@ pub(crate) fn attach(
             }
         }
     }
-    // Each quotes what specforge.json wrote (a key, a checker, an argument): a credential's shape is masked here.
-    let diagnostics = resolving
-        .diagnostics
-        .into_iter()
-        .map(Diagnostic::with_credentials_redacted)
-        .collect();
-    (resolving.registry, diagnostics)
+    (resolving.registry, resolving.diagnostics)
 }
 
 impl Resolving<'_> {
     /// W019, on one line: a key of `checks.fields` it quotes is decoded JSON, whose `\n` forges no line here.
     fn w019(&mut self, message: String) {
-        self.diagnostics.push(Diagnostic::new(
-            codes::W019,
-            printable(&message).into_owned(),
-        ));
+        let shown = self.shown(&message);
+        self.diagnostics.push(Diagnostic::new(codes::W019, shown));
     }
 
     /// W189, on one line as [`Self::w019`].
     fn w189(&mut self, message: String) {
-        self.diagnostics.push(Diagnostic::new(
-            codes::W189,
-            printable(&message).into_owned(),
-        ));
+        let shown = self.shown(&message);
+        self.diagnostics.push(Diagnostic::new(codes::W189, shown));
+    }
+
+    /// `message`, built from the raw text it quotes, on one line: every control character escaped, and when it quotes
+    /// `specforge.json` (a key, a checker, an argument) a credential's shape masked first (D-19).
+    fn shown(&self, message: &str) -> String {
+        match self.manifest {
+            true => redacted_printable(message),
+            false => printable(message).into_owned(),
+        }
     }
 
     /// The owner gate `field` declares on `kind` at `path` (ADR 0350), kept, or refused with W199 (the gate is dropped,
@@ -563,8 +568,7 @@ impl Resolving<'_> {
             && Root::parse(name).is_none()
         {
             self.w189(format!(
-                "{on} gives the checker '{written}' the root '{}', which is no root's name: the check is dropped",
-                printable(name)
+                "{on} gives the checker '{written}' the root '{name}', which is no root's name: the check is dropped"
             ));
             return None;
         }
