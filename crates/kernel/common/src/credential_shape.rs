@@ -116,10 +116,14 @@ fn credentials(text: &str, authority: bool) -> Vec<Range<usize>> {
         found.extend(user_information(text, 0));
     }
     for (at, _) in text.match_indices("://") {
-        // The scheme: a letter, then letters, digits, `+`, `-` and `.` (RFC 3986 3.1), directly before `://`.
+        // The scheme: a letter, then letters, digits, `+`, `-` and `.` (RFC 3986 3.1), directly before `://`. It starts
+        // at the first character of that run, read by character: the one before it may be wider than a byte.
         let scheme = text[..at]
-            .rfind(|c: char| !(c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.')))
-            .map_or(0, |n| n + 1);
+            .char_indices()
+            .rev()
+            .take_while(|(_, c)| c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.'))
+            .last()
+            .map_or(at, |(n, _)| n);
         if text[scheme..at].starts_with(|c: char| c.is_ascii_alphabetic()) {
             found.extend(user_information(text, at + "://".len()));
         }
@@ -580,6 +584,25 @@ mod tests {
         assert_eq!(
             redacted_authority("https://u:p@h.example/x"),
             "https://****@h.example/x"
+        );
+    }
+
+    /// A URL right after a character of more than one byte (a right-to-left override, an accented letter) is read
+    /// where its scheme starts, not in the middle of that character: its user information is masked, and nothing
+    /// panics.
+    #[test]
+    fn a_url_right_after_a_wide_character_is_masked() {
+        for before in ["\u{202e}", "é", "\u{1F512}"] {
+            let text = format!("d{before}https://u:LEAKUIP1@LEAKUIP2@h.example/x");
+            assert_eq!(
+                redacted(&text),
+                format!("d{before}https://****@h.example/x")
+            );
+            assert!(holds_a_credential(&text), "{before}");
+        }
+        assert_eq!(
+            redacted_printable("d\u{202e}https://u:LEAKUIP1@LEAKUIP2@h.example/x"),
+            r"d\u{202e}https://****@h.example/x"
         );
     }
 }
