@@ -7,7 +7,7 @@
 //! Each shape is precise, so a value that only resembles one is shown whole: user information exists only inside a
 //! `scheme://` authority (RFC 3986), so `npm:x@1`, `cov:js:@scope/…`, `image:tag@sha256:…` and `mailto:` hold none; and a
 //! token is a whole run of letters, digits, `_` and `-` in its issuer's documented length and characters, so
-//! `xoxo-hugs` and `sk-learn-pipeline` are words.
+//! `xoxo-hugs`, `sk-learn-pipeline` and `sk-admin-Dashboard-v2-Final` are words.
 
 use std::borrow::Cow;
 use std::ops::Range;
@@ -188,25 +188,38 @@ fn slack(body: &str) -> bool {
 }
 
 /// The families of `sk-` keys whose random body follows a family word and may hold `-` and `_`: OpenAI's project,
-/// service-account and admin keys, Anthropic's, and OpenRouter's.
-const SECRET_KEY_FAMILIES: &[&str] = &["proj-", "svcacct-", "admin-", "ant-", "or-v1-"];
+/// service-account, admin and `None` keys, Anthropic's, and OpenRouter's. The one place a hyphenated `sk-` prefix is
+/// a key's.
+const SECRET_KEY_FAMILIES: &[&str] = &["proj-", "svcacct-", "admin-", "None-", "ant-", "or-v1-"];
 
-/// A secret key's body after `sk-`, in one of its issuers' families: a family word and a random body mixing upper-case
-/// and lower-case letters and digits (OpenAI's `proj-`, `svcacct-` and `admin-`, Anthropic's `ant-`, OpenRouter's
-/// `or-v1-`); OpenRouter's `or-v1-` and 64 hex digits; a bare random body that is one unbroken token (no `-`); or one
-/// token of 32 or more letters and digits holding a digit (DeepSeek's 32 hex digits, OpenAI's legacy 48). Words
-/// joined by `-`, such as `learn-pipeline` or `Fraud-Model-2024-Q3-v1`, are none of them.
+/// The fewest characters of the random body that follows a family word: an issuer writes a long one (OpenAI's
+/// `proj-` about 150, Anthropic's `ant-api03-` about 100), and words joined by `-` are shorter.
+const FAMILY_BODY: usize = 32;
+
+/// A secret key's body after `sk-`, in one of its issuers' families: a family word ([`SECRET_KEY_FAMILIES`]) and a
+/// random body of 32 or more of the issuer's characters mixing upper-case and lower-case letters and digits, or
+/// OpenRouter's `or-v1-` and 64 hex digits; with no family word, a random body that is one unbroken token (no `-`),
+/// or one token of 32 or more letters and digits holding a digit (DeepSeek's 32 hex digits, OpenAI's legacy 48).
+/// Words joined by `-`, such as `learn-pipeline`, `Fraud-Model-2024-Q3-v1` or, after a family word,
+/// `admin-Dashboard-v2-Final`, are none of them.
 fn secret_key(body: &str) -> bool {
-    let family = SECRET_KEY_FAMILIES
+    let random = SECRET_KEY_FAMILIES
         .iter()
-        .any(|family| body.starts_with(family));
-    (mixed(body) && (family || !body.contains('-')))
-        || body
-            .strip_prefix("or-v1-")
-            .is_some_and(|hex| hex.len() == 64 && hex.chars().all(|c| c.is_ascii_hexdigit()))
-        || (body.len() >= 32
-            && body.chars().all(|c| c.is_ascii_alphanumeric())
-            && body.chars().any(|c| c.is_ascii_digit()))
+        .find_map(|family| body.strip_prefix(family));
+    match random {
+        Some(random) => {
+            (random.len() >= FAMILY_BODY && mixed(random))
+                || (body.starts_with("or-v1-")
+                    && random.len() == 64
+                    && random.chars().all(|c| c.is_ascii_hexdigit()))
+        }
+        None => {
+            (mixed(body) && !body.contains('-'))
+                || (body.len() >= 32
+                    && body.chars().all(|c| c.is_ascii_alphanumeric())
+                    && body.chars().any(|c| c.is_ascii_digit()))
+        }
+    }
 }
 
 /// A random body: 20 or more letters, digits, `_` and `-` mixing upper-case and lower-case letters and digits.
@@ -259,7 +272,7 @@ mod tests {
             &format!("token {fine}"),
             "glpat-LEAKGITLAB0123456789",
             "xoxb-123456789-abc",
-            "sk-proj-0123456789abcdefghIJKLMN",
+            "sk-proj-0123456789abcdefghIJKLMNopqrstuv",
             "AKIAIOSFODNN7EXAMPLE",
             "ASIAIOSFODNN7EXAMPLE",
         ] {
@@ -310,29 +323,7 @@ mod tests {
             assert!(holds_a_credential(&token), "{token}");
         }
         assert_eq!(redacted("xoxe.xoxp-1-LEAKREFRESH0123456789"), "xoxe.****");
-        // `sk-`'s families: OpenAI's project, service-account and admin keys, Anthropic's, OpenRouter's (64 lower-case
-        // hex), and a bare `sk-` and one token of 32 or more letters and digits (DeepSeek's 32 lower-case hex, OpenAI's
-        // legacy 48). A random body mixing upper-case and lower-case letters and digits, 20 or more, stays one after a
-        // family word, or bare as one unbroken token whatever its length.
-        for token in [
-            "sk-LEAKSKEY0123456789abcdef",
-            "sk-or-v1-A1b2A1b2A1b2A1b2A1b2A1b2",
-            "sk-proj-A1b2A1b2A1b2A1b2A1b2A1b2A1b2A1b2",
-            "sk-svcacct-A1b2A1b2A1b2A1b2A1b2A1b2A1b2_-b2",
-            "sk-admin-A1b2A1b2A1b2A1b2A1b2A1b2A1b2A1b2",
-            "sk-ant-api03-A1b2A1b2A1b2A1b2A1b2A1b2A1b2-1b2AA",
-            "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",
-            "sk-21f575e1710302d99b29fac9c2b7d266",
-            "sk-A1b2A1b2A1b2A1b2A1b2T3BlbkFJA1b2A1b2A1b2A1b2A1b2",
-        ] {
-            assert_eq!(redacted(&format!("\"!{token}\"")), "\"!****\"", "{token}");
-        }
         for plain in [
-            // one hex digit short of OpenRouter's 64, and a bare body one short of 32 or with no digit
-            "sk-or-v1-9849dd7b7fa51192a6acecc22986f3c93749a2582d4aab78aed7b408a756c46",
-            "sk-21f575e1710302d99b29fac9c2b7d26",
-            "sk-abcdefabcdefabcdefabcdefabcdefabcdef",
-            "sk-proj-roadmap-and-pipeline-notes",
             "xox-1234567890-abc",
             "xoxB-1234567890-abc",
             "xoxo-1234567890-abc",
@@ -437,10 +428,6 @@ mod tests {
             "mailto:bob@example.com",
             "std::vec::Vec@1",
             "xoxo-hugs-and-kisses",
-            "sk-learn-pipeline-fraud",
-            // words joined by `-`, one capitalised and one holding a digit: no unbroken random body
-            "sk-Fraud-Model-2024-Q3-v1",
-            "sk-Release-Notes-2024-Final",
             "user@example.com",
             "pkg:npm/%40acme/core@1.0.0",
             "the origin \"docker.io/library/nginx:1.25@sha256:abc\" names no file",
@@ -453,6 +440,95 @@ mod tests {
             assert!(!holds_a_credential(text), "{text}");
         }
         assert!(masked.is_empty(), "{masked:#?}");
+    }
+
+    /// Every `sk-` family masked and every look-alike whole, in one table (`true`: a key, masked; `false`: words,
+    /// shown whole). The families: OpenAI's `proj-`, `svcacct-`, `admin-` and `None-` keys (their bodies hold `_` and
+    /// `-`), Anthropic's `ant-api03-`, `ant-admin01-` and `ant-oat01-`, OpenRouter's `or-v1-` (64 hex, or a mixed
+    /// body), DeepSeek's 32 hex, OpenAI's legacy 48 and a bare unbroken mixed token. The look-alikes: words joined by
+    /// `-`, bare or after a family word, and bodies one short of a rule.
+    const SECRET_KEYS: &[(&str, bool)] = &[
+        (
+            "sk-proj-LEAKPROJ0123456789ab_cd-efT3BlbkFJghijklMNOPqrst4567",
+            true,
+        ),
+        ("sk-proj-A1b2A1b2A1b2A1b2A1b2A1b2A1b2A1b2", true),
+        (
+            "sk-svcacct-LEAKSVC0123456789ab_cd-efT3BlbkFJghijklMNOPqrst4567",
+            true,
+        ),
+        ("sk-svcacct-A1b2A1b2A1b2A1b2A1b2A1b2A1b2_-b2", true),
+        (
+            "sk-admin-LEAKADMIN0123456789ab_cd-efT3BlbkFJghijklMNOPqrst4567",
+            true,
+        ),
+        ("sk-admin-A1b2A1b2A1b2A1b2A1b2A1b2A1b2A1b2", true),
+        (
+            "sk-None-LEAKNONE0123456789abcdefT3BlbkFJghijklMNOPqrst4567",
+            true,
+        ),
+        (
+            "sk-None-Ab3_dEf9-hIjKlMn0pQrStUvWxT3BlbkFJAbCdE-fGhIjKlMn0pQ",
+            true,
+        ),
+        (
+            "sk-ant-api03-LEAKANT0123456789ab_cd-efGHIJklmnOPQRstuvWXYZ0123456789abcdefAA",
+            true,
+        ),
+        (
+            "sk-ant-admin01-LEAKANTADM0123456789ab_cd-efGHIJklmnOPQRstuvWXYZ0123456789AA",
+            true,
+        ),
+        (
+            "sk-ant-oat01-LEAKANTOAT0123456789ab_cd-efGHIJklmnOPQRstuvWXYZ0123456789AA",
+            true,
+        ),
+        ("sk-ant-api03-A1b2A1b2A1b2A1b2A1b2A1b2A1b2-1b2AA", true),
+        (
+            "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",
+            true,
+        ),
+        ("sk-or-v1-A1b2A1b2A1b2A1b2A1b2A1b2A1b2A1b2", true),
+        ("sk-21f575e1710302d99b29fac9c2b7d266", true),
+        ("sk-LEAKLEGACY01234567T3BlbkFJabcdefghij0123456789", true),
+        ("sk-A1b2A1b2A1b2A1b2A1b2T3BlbkFJA1b2A1b2A1b2A1b2A1b2", true),
+        ("sk-LEAKSKEY0123456789abcdef", true),
+        // D-13 and RR6-03: words joined by `-` after a bare `sk-`, and a `sk-` inside a word.
+        ("sk-learn", false),
+        ("sk-learn-pipeline-fraud", false),
+        ("sk-Fraud-Model-2024-Q3-v1", false),
+        ("sk-Release-Notes-2024-Final", false),
+        ("sk-2024-roadmap", false),
+        ("task-sk-1", false),
+        // RR7-04: words joined by `-` after a family word.
+        ("sk-admin-Dashboard-v2-Final", false),
+        ("sk-proj-Roadmap-2024-Q3-Notes", false),
+        ("sk-ant-Colony-Report-2024-v2", false),
+        ("sk-None-Release-Notes-2024-Q3", false),
+        ("sk-proj-roadmap-and-pipeline-notes", false),
+        // one short of a rule: a family body of 31, OpenRouter's 63 hex, DeepSeek's 31, no digit
+        ("sk-proj-A1b2A1b2A1b2A1b2A1b2A1b2A1b2A1b", false),
+        (
+            "sk-or-v1-9849dd7b7fa51192a6acecc22986f3c93749a2582d4aab78aed7b408a756c46",
+            false,
+        ),
+        ("sk-21f575e1710302d99b29fac9c2b7d26", false),
+        ("sk-abcdefabcdefabcdefabcdefabcdefabcdef", false),
+    ];
+
+    #[test]
+    fn every_sk_family_is_masked_and_every_look_alike_is_whole() {
+        let wrong: Vec<String> = SECRET_KEYS
+            .iter()
+            .filter_map(|(text, key)| {
+                let quoted = format!("\"!{text}\"");
+                let shown = redacted(&quoted);
+                let masked = shown == "\"!****\"";
+                (masked != *key || holds_a_credential(text) != *key)
+                    .then(|| format!("{text} -> {shown}"))
+            })
+            .collect();
+        assert!(wrong.is_empty(), "{wrong:#?}");
     }
 
     /// Where a value is an authority by its place (a host the project writes), its user information is one without a
