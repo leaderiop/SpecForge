@@ -7,7 +7,9 @@
 //! Each shape is precise, so a value that only resembles one is shown whole: user information exists only inside a
 //! `scheme://` authority (RFC 3986), so `npm:x@1`, `cov:js:@scope/…`, `image:tag@sha256:…` and `mailto:` hold none; and a
 //! token is a whole run of letters, digits, `_` and `-` in its issuer's documented length and characters, so
-//! `xoxo-hugs`, `sk-learn-pipeline` and `sk-admin-Dashboard-v2-Final` are words.
+//! `xoxo-hugs`, `sk-learn-pipeline` and `sk-admin-Dashboard-v2-Final` are words. A URL is read wherever it starts in a
+//! token (`+https://…`), and a credential behind a percent-escape (`%E2%80%AEsk-…`, as the `url` crate writes a
+//! registry address) is found in the decoded text.
 
 use std::borrow::Cow;
 use std::ops::Range;
@@ -108,23 +110,106 @@ pub fn redacted_value(value: &serde_json::Value) -> serde_json::Value {
     }
 }
 
-/// The byte ranges of the credentials in `text`, in order and disjoint: the user information of each `scheme://`
-/// authority (and of `text` itself when `authority`, a value that is one by its place), then each known issuer's token.
+/// The byte ranges of the credentials in `text`, in order and disjoint: those [`found_in`] the text as written, and
+/// those found in its percent-decoded form, each widened to the escapes it was decoded from. A URL the `url` crate
+/// wrote (a registry address) percent-encodes a control, a bidirectional character, a space or a letter wider than a
+/// byte, so a key right after one (`p%E2%80%AEsk-…`) starts no token as written, and does once decoded (D-20(1)).
 fn credentials(text: &str, authority: bool) -> Vec<Range<usize>> {
+    let mut found = found_in(text, authority);
+    let Some((decoded, origin)) = percent_decoded(text) else {
+        return found;
+    };
+    found.extend(
+        found_in(&decoded, authority)
+            .into_iter()
+            .map(|range| origin[range.start].start..origin[range.end - 1].end),
+    );
+    found.sort_by_key(|r| r.start);
+    let mut merged: Vec<Range<usize>> = Vec::with_capacity(found.len());
+    for range in found {
+        match merged.last_mut() {
+            Some(last) if range.start < last.end => last.end = last.end.max(range.end),
+            _ => merged.push(range),
+        }
+    }
+    merged
+}
+
+/// `text` with each percent-escape (`%` and two hex digits) decoded, and for each byte of the result the byte range of
+/// `text` it came from; `None` when `text` holds no escape. A run of escapes that is no UTF-8 is decoded as U+FFFD
+/// (no letter, so a key after it starts a token), as a URL reader shows it.
+fn percent_decoded(text: &str) -> Option<(String, Vec<Range<usize>>)> {
+    let escape_at = |at: usize| {
+        let bytes = text.as_bytes();
+        (bytes.get(at) == Some(&b'%')
+            && bytes.get(at + 1).is_some_and(u8::is_ascii_hexdigit)
+            && bytes.get(at + 2).is_some_and(u8::is_ascii_hexdigit))
+        .then(|| u8::from_str_radix(&text[at + 1..at + 3], 16).ok())
+        .flatten()
+    };
+    if !(0..text.len()).any(|at| escape_at(at).is_some()) {
+        return None;
+    }
+    let mut decoded = String::with_capacity(text.len());
+    let mut origin: Vec<Range<usize>> = Vec::with_capacity(text.len());
+    let mut at = 0;
+    while at < text.len() {
+        // A run of escapes, decoded as one byte string: a character may take several.
+        let mut bytes = Vec::new();
+        let mut from = Vec::new();
+        while let Some(byte) = escape_at(at) {
+            bytes.push(byte);
+            from.push(at..at + 3);
+            at += 3;
+        }
+        let mut byte = 0;
+        for chunk in bytes.utf8_chunks() {
+            for c in chunk.valid().chars() {
+                let width = c.len_utf8();
+                decoded.push(c);
+                origin.extend(from[byte..byte + width].iter().cloned());
+                byte += width;
+            }
+            let invalid = chunk.invalid().len();
+            if invalid > 0 {
+                let span = from[byte].start..from[byte + invalid - 1].end;
+                decoded.push(char::REPLACEMENT_CHARACTER);
+                origin.extend(std::iter::repeat_n(
+                    span,
+                    char::REPLACEMENT_CHARACTER.len_utf8(),
+                ));
+                byte += invalid;
+            }
+        }
+        if let Some(c) = text[at..].chars().next() {
+            decoded.push(c);
+            origin.extend(std::iter::repeat_n(at..at + c.len_utf8(), c.len_utf8()));
+            at += c.len_utf8();
+        }
+    }
+    Some((decoded, origin))
+}
+
+/// The byte ranges of the credentials in `text` as written, in order and disjoint: the user information of each
+/// `scheme://` authority (and of `text` itself when `authority`, a value that is one by its place), then each known
+/// issuer's token.
+fn found_in(text: &str, authority: bool) -> Vec<Range<usize>> {
     let mut found: Vec<Range<usize>> = Vec::new();
     if authority {
         found.extend(user_information(text, 0));
     }
     for (at, _) in text.match_indices("://") {
-        // The scheme: a letter, then letters, digits, `+`, `-` and `.` (RFC 3986 3.1), directly before `://`. It starts
-        // at the first character of that run, read by character: the one before it may be wider than a byte.
+        // The scheme (RFC 3986 3.1: a letter, then letters, digits, `+`, `-` and `.`) is the longest part of the run of
+        // those characters directly before `://` that starts with a letter: `+https`, `7https` and ` -https` hold the
+        // scheme `https`, so a URL is read wherever it starts in a token. Read by character: the one before the run may
+        // be wider than a byte.
         let scheme = text[..at]
             .char_indices()
             .rev()
             .take_while(|(_, c)| c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.'))
-            .last()
-            .map_or(at, |(n, _)| n);
-        if text[scheme..at].starts_with(|c: char| c.is_ascii_alphabetic()) {
+            .filter(|(_, c)| c.is_ascii_alphabetic())
+            .last();
+        if scheme.is_some() {
             found.extend(user_information(text, at + "://".len()));
         }
     }
@@ -209,19 +294,26 @@ const SECRET_KEY_FAMILIES: &[&str] = &["proj-", "svcacct-", "admin-", "None-", "
 /// `proj-` about 150, Anthropic's `ant-api03-` about 100), and words joined by `-` are shorter.
 const FAMILY_BODY: usize = 32;
 
+/// The fewest characters of the longest run without `-` in that body: a key's body is random, so it holds a long
+/// unbroken run, and a phrase joined by `-` (`Dashboard-Release-Notes-2024-Q3-Final`) holds none.
+const FAMILY_RUN: usize = 16;
+
 /// A secret key's body after `sk-`, in one of its issuers' families: a family word ([`SECRET_KEY_FAMILIES`]) and a
-/// random body of 32 or more of the issuer's characters mixing upper-case and lower-case letters and digits, or
-/// OpenRouter's `or-v1-` and 64 hex digits; with no family word, a random body that is one unbroken token (no `-`),
-/// or one token of 32 or more letters and digits holding a digit (DeepSeek's 32 hex digits, OpenAI's legacy 48).
-/// Words joined by `-`, such as `learn-pipeline`, `Fraud-Model-2024-Q3-v1` or, after a family word,
-/// `admin-Dashboard-v2-Final`, are none of them.
+/// random body of 32 or more of the issuer's characters mixing upper-case and lower-case letters and digits that holds
+/// one unbroken run without `-` of 16 or more, or OpenRouter's `or-v1-` and 64 hex digits; with no family word, a
+/// random body that is one unbroken token (no `-`), or one token of 32 or more letters and digits holding a digit
+/// (DeepSeek's 32 hex digits, OpenAI's legacy 48). Words joined by `-`, such as `learn-pipeline`,
+/// `Fraud-Model-2024-Q3-v1` or, after a family word, `admin-Dashboard-v2-Final` and
+/// `admin-Dashboard-Release-Notes-2024-Q3-Final`, are none of them.
 fn secret_key(body: &str) -> bool {
     let random = SECRET_KEY_FAMILIES
         .iter()
         .find_map(|family| body.strip_prefix(family));
     match random {
         Some(random) => {
-            (random.len() >= FAMILY_BODY && mixed(random))
+            (random.len() >= FAMILY_BODY
+                && mixed(random)
+                && random.split('-').any(|run| run.len() >= FAMILY_RUN))
                 || (body.starts_with("or-v1-")
                     && random.len() == 64
                     && random.chars().all(|c| c.is_ascii_hexdigit()))
@@ -381,8 +473,9 @@ mod tests {
             // no `scheme://`: no authority, so no user information
             "u:LEAKPW1@LEAKPW2@h.example",
             "the coverage fact 'cov:@src/gen.rs' names no item",
-            // a `://` whose scheme does not start with a letter
-            "1x://u:p@h.example",
+            // a `://` with no letter before it: no scheme
+            "1://u:p@h.example",
+            "+-.://u:p@h.example",
         ] {
             assert!(!holds_a_credential(plain), "{plain}");
         }
@@ -519,6 +612,14 @@ mod tests {
         ("sk-ant-Colony-Report-2024-v2", false),
         ("sk-None-Release-Notes-2024-Q3", false),
         ("sk-proj-roadmap-and-pipeline-notes", false),
+        // RR8-06: a long phrase after a family word, 32 or more characters, mixed, but no run of 16 without `-`.
+        ("sk-admin-Dashboard-Release-Notes-2024-Q3-Final", false),
+        ("sk-proj-Quarterly-Roadmap-Review-2024-Q3-Notes", false),
+        ("sk-ant-Colony-Survey-Report-2024-Region-North-v2", false),
+        ("sk-None-Release-Notes-For-Version-2024-Q3-Final", false),
+        // one run of 15 without `-` in a long mixed body is still words; 16 is a key's run
+        ("sk-proj-Abcdefghij01234-Notes-2024-Q3-Final", false),
+        ("sk-proj-Abcdefghij012345-Notes-2024-Q3-Final", true),
         // one short of a rule: a family body of 31, OpenRouter's 63 hex, DeepSeek's 31, no digit
         ("sk-proj-A1b2A1b2A1b2A1b2A1b2A1b2A1b2A1b", false),
         (
@@ -604,5 +705,68 @@ mod tests {
             redacted_printable("d\u{202e}https://u:LEAKUIP1@LEAKUIP2@h.example/x"),
             r"d\u{202e}https://****@h.example/x"
         );
+    }
+
+    /// A URL's scheme is the longest part of the run before `://` that starts with a letter (RFC 3986 3.1), so a URL
+    /// whose run starts with a `+`, a `-`, a `.` or a digit, or follows any other character, has its user information
+    /// masked: wherever it starts in a token.
+    #[test]
+    fn a_url_after_any_prefix_in_its_token_is_masked() {
+        for before in ["+", "-", ".", "7", "!", "!+", " -", "x-", "+-.9", "_"] {
+            let text = format!("{before}https://u:LEAKUIP1@h.example/x");
+            assert_eq!(
+                redacted(&text),
+                format!("{before}https://****@h.example/x"),
+                "{before:?}"
+            );
+            assert!(holds_a_credential(&text), "{before:?}");
+        }
+    }
+
+    /// A URL the `url` crate wrote percent-encodes what it cannot keep: a control, a bidirectional character, a space,
+    /// a letter wider than a byte. A credential right after such an escape is masked as it is once decoded (D-20(1)),
+    /// the escape and all of the key's own text replaced, and a text with no credential behind its escapes is whole.
+    #[test]
+    fn a_credential_behind_a_percent_escape_is_masked() {
+        const KEY: &str = "sk-21f575e1710302d99b29fac9c2b7d266";
+        for escape in [
+            "%0A",
+            "%09",
+            "%0D",
+            "%E2%80%AE",
+            "%1B",
+            "%20",
+            "%C3%A9",
+            "%C2%9B",
+        ] {
+            let text = format!("http://127.0.0.1:1/p{escape}{KEY}/v1/packages/@acme%2Fx");
+            assert_eq!(
+                redacted(&text),
+                format!("http://127.0.0.1:1/p{escape}****/v1/packages/@acme%2Fx"),
+                "{escape}"
+            );
+            assert!(holds_a_credential(&text), "{escape}");
+            assert_eq!(
+                redacted_printable(&text),
+                format!("http://127.0.0.1:1/p{escape}****/v1/packages/@acme%2Fx")
+            );
+        }
+        // A key whose own letter is escaped is a key once decoded: the escape is masked with it.
+        assert_eq!(redacted(&format!("p/%73{}", &KEY[1..])), "p/****");
+        // An escape that is no UTF-8 is no letter: the key after it starts a token.
+        assert_eq!(redacted(&format!("p%FF{KEY}")), "p%FF****");
+        // A URL's user information written with an escaped `:`.
+        assert_eq!(
+            redacted("https://u%3ALEAKUIP1@h.example/x"),
+            "https://****@h.example/x"
+        );
+        for text in [
+            "http://127.0.0.1:1/p%E2%80%AEx/v1",
+            "pkg:npm/%40acme/core@1.0.0",
+            "100% of it, 50%2 and %",
+            "sk-learn%20pipeline",
+        ] {
+            assert!(matches!(redacted(text), Cow::Borrowed(_)), "{text}");
+        }
     }
 }
