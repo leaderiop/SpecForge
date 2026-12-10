@@ -9,19 +9,19 @@ use std::fmt::Display;
 
 /// E072: `why` is the refusal of the package module (its `Display` names the text), or a sentence
 /// of the same shape for a version.
-/// The message is one line: the text it names (an `extensions` entry, decoded JSON) has every control character
-/// escaped, so its `\n` forges no line of its own, and a credential's shape masked (the entry is specforge.json's).
+/// The message is one line: the text it names (an `extensions` entry, decoded JSON) has a credential's shape masked
+/// (the entry is specforge.json's) and then every control character escaped, so its `\n` forges no line of its own
+/// ([`crate::credential_shape::redacted_printable`]).
 pub fn invalid(why: &dyn Display) -> Diagnostic {
     Diagnostic::new(
         codes::E072,
-        crate::remedy::printable(&why.to_string()).into_owned(),
+        crate::credential_shape::redacted_printable(&why.to_string()),
     )
     .with_suggestion(
         "fix the extension's declared name or version (its SDK `name` and `version`) and rebuild, \
          or fix the specforge.json entry"
             .to_string(),
     )
-    .with_credentials_redacted()
 }
 
 #[cfg(test)]
@@ -40,5 +40,29 @@ mod tests {
         assert_eq!(diagnostic.severity, Severity::Error);
         assert!(diagnostic.message.contains("'../../../outside1'"));
         assert!(diagnostic.suggestion.is_some());
+    }
+
+    /// A credential right after a line feed, a right-to-left override or ESC in the refused text is masked (D-19(2)):
+    /// the text is redacted raw, then escaped.
+    #[test]
+    fn a_refused_name_masks_a_credential_right_after_an_escaped_character() {
+        for (before, written) in [
+            ("\n", r"\n"),
+            ("\u{202e}", r"\u{202e}"),
+            ("\u{1b}", r"\u{1b}"),
+        ] {
+            let text = format!("@acme/x{before}sk-21f575e1710302d99b29fac9c2b7d266");
+            let why = PackageName::parse(&text).unwrap_err();
+
+            let diagnostic = invalid(&why);
+
+            assert!(
+                diagnostic
+                    .message
+                    .starts_with(&format!("'@acme/x{written}****' is not a package name")),
+                "{}",
+                diagnostic.message.as_str()
+            );
+        }
     }
 }

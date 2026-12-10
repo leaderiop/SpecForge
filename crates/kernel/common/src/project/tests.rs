@@ -696,3 +696,50 @@ fn a_member_s_name_is_written_escaped_and_a_credential_shaped_one_masked() {
         "{found:#?}"
     );
 }
+
+/// A member's name holding a credential right after a line feed, a right-to-left override or ESC is masked (D-19(2)):
+/// each segment is redacted on its raw text, then quoted, so the `n` of `\n` or the hex of `\u202e` never joins the
+/// key's run.
+#[test]
+fn a_credential_right_after_an_escaped_character_in_a_member_s_name_is_masked() {
+    for before in [r"\n", r"\u202e", r"\u001b"] {
+        let found = unread(&format!(
+            "{{\"top{before}sk-21f575e1710302d99b29fac9c2b7d266\": 1}}"
+        ));
+        assert_eq!(found.len(), 1, "{found:#?}");
+        let (_, message, help) = &found[0];
+        for text in [message, help] {
+            assert!(!text.contains("10302d99b29fac9c"), "{before}: {text}");
+        }
+        let name = format!(r#"'["top{before}****"]'"#);
+        assert_eq!(
+            *message,
+            format!(
+                "{name} in specforge.json is not read: the file declares no member {name}, so it is ignored"
+            )
+        );
+    }
+}
+
+/// An item of `extensions` or `exclude` that is no string is quoted as JSON with a credential right after an
+/// escaped character masked (D-19(2)): its strings are redacted raw, then it is written as JSON and escaped.
+#[specforge_test(requirement = "FEATURE-028")]
+fn a_non_string_item_masks_a_credential_right_after_an_escaped_character() {
+    for (before, written) in [
+        (r"\n", r"\n"),
+        (r"\u202e", r"\u{202e}"),
+        (r"\u001b", r"\u001b"),
+    ] {
+        let text =
+            format!(r#"{{"exclude": [{{"o": "v{before}sk-21f575e1710302d99b29fac9c2b7d266"}}]}}"#);
+        let dir = config_dir(text.as_bytes());
+        let read = read_project_config(dir.path());
+        let diagnostic = read.problems[0].diagnostic();
+        let message = diagnostic.message.as_str();
+        assert!(!message.contains("10302d99b29fac9c"), "{before}: {message}");
+        assert!(
+            message.contains(&format!(r#"found {{"o":"v{written}****"}}; it is ignored"#)),
+            "{before}: {message}"
+        );
+    }
+}

@@ -293,8 +293,7 @@ impl std::fmt::Display for ConfigProblem {
                 f,
                 "\"{key}\"[{index}] in {} must be a string, found {}",
                 path.display(),
-                // What specforge.json wrote, as a message or a refusal quotes it: a credential's shape masked.
-                crate::credential_shape::redacted(json)
+                json
             ),
             ConfigProblem::ExcludeEntry {
                 path,
@@ -588,7 +587,9 @@ fn string_items(
                     path: path.to_path_buf(),
                     key,
                     index,
-                    json: item.to_string(),
+                    // What specforge.json wrote, as a message or a refusal quotes it: a credential's shape masked on
+                    // its raw strings, before it is written as JSON (D-19).
+                    json: crate::credential_shape::redacted_value(item).to_string(),
                 });
                 None
             }

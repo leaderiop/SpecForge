@@ -60,6 +60,15 @@ pub fn redacted(text: &str) -> Cow<'_, str> {
     masked(text, credentials(text, false))
 }
 
+/// A value of `specforge.json` as a message, a row or a log line shows it: [`redacted`] on its raw text, then written
+/// printable ([`crate::remedy::printable`]: one line, each control, bidirectional and C1 character escaped). The order
+/// is the point (D-19): escaped first, the `n` of a `\n` or the `t` of a `\t` joins the letters after it, so a
+/// credential right after one starts no token and would be shown whole. A text that joins several values is built from
+/// their raw text and shown through this once; a diagnostic's text is escaped as it is set, so it is built from this.
+pub fn redacted_printable(text: &str) -> String {
+    crate::remedy::printable(&redacted(text)).into_owned()
+}
+
 /// [`redacted`] for a value that is an authority by its place (a host of `effects.http.hosts`): its user information
 /// is masked with no scheme written (`u:p1@p2@h` is `****@h`).
 pub fn redacted_authority(text: &str) -> Cow<'_, str> {
@@ -515,6 +524,33 @@ mod tests {
         ("sk-21f575e1710302d99b29fac9c2b7d26", false),
         ("sk-abcdefabcdefabcdefabcdefabcdefabcdef", false),
     ];
+
+    /// The door: a value is redacted on its raw text, then escaped, so a credential right after a control, a
+    /// bidirectional or a C1 character is masked whatever escape that character is written as.
+    #[test]
+    fn a_value_is_redacted_raw_then_escaped() {
+        const KEY: &str = "sk-21f575e1710302d99b29fac9c2b7d266";
+        for (before, written) in [
+            ("\n", r"\n"),
+            ("\t", r"\t"),
+            ("\r", r"\r"),
+            ("\u{202e}", r"\u{202e}"),
+            ("\u{1b}", r"\u{1b}"),
+            ("\u{9b}", r"\u{9b}"),
+        ] {
+            assert_eq!(
+                redacted_printable(&format!("a{before}{KEY}")),
+                format!("a{written}****")
+            );
+        }
+        // Escaped first, the `n` of `\n` starts the run, which is no token: the key would be shown whole.
+        let escaped_first = redacted(&crate::remedy::printable(&format!("a\n{KEY}"))).into_owned();
+        assert!(escaped_first.contains(KEY), "{escaped_first}");
+        assert_eq!(
+            redacted_printable("sk-learn-pipeline\u{202e}x"),
+            r"sk-learn-pipeline\u{202e}x"
+        );
+    }
 
     #[test]
     fn every_sk_family_is_masked_and_every_look_alike_is_whole() {

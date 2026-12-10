@@ -5,8 +5,9 @@ use crate::{Diagnostic, codes};
 /// W204 for each member of `config` (the parsed `content`) that an object the shipped schema closes does not declare
 /// ([`crate::config_schema::undeclared`]: the one list of what the host reads, which the schema pin proves against
 /// every reader), in file order, each at its key in `specforge.json`: its path and its name as `place` writes them (one
-/// spelling, on one line, every control character escaped), its value never quoted, and the declared member it is
-/// closest to as the help. A member of `inference` names the form a kind's hint is read from, `inference.kinds.<kind>`.
+/// spelling, on one line, a credential's shape masked, every control character escaped), its value never quoted, and
+/// the declared member it is closest to as the help. A member of `inference` names the form a kind's hint is read
+/// from, `inference.kinds.<kind>`.
 pub fn unread_members(content: &str, config: &serde_json::Value) -> Vec<Diagnostic> {
     let index = crate::json_span::index(content);
     let mut found: Vec<(usize, Diagnostic)> = crate::config_schema::undeclared(config)
@@ -67,10 +68,7 @@ pub fn unread_members(content: &str, config: &serde_json::Value) -> Vec<Diagnost
                 diagnostic = diagnostic
                     .with_span(crate::json_span::span(content, crate::PROJECT_FILE, key.clone()));
             }
-            (
-                key.map_or(usize::MAX, |key| key.start),
-                diagnostic.with_credentials_redacted(),
-            )
+            (key.map_or(usize::MAX, |key| key.start), diagnostic)
         })
         .collect();
     found.sort_by_key(|(at, _)| *at);
@@ -83,7 +81,8 @@ pub fn unread_members(content: &str, config: &serde_json::Value) -> Vec<Diagnost
 /// A member's path as a message writes it: an array's item `[n]`, a member `.name` when its name is an identifier
 /// (a letter or `_`, then letters, digits and `_`), else `["name"]` as a JSON document quotes it (one line, each
 /// control and bidirectional character a `\u` escape), so a name of digits is no item and a name holding `.` is one
-/// member.
+/// member. Each name is specforge.json's: a credential's shape in it is masked on its raw text, before it is quoted
+/// (D-19), so the `n` of a `\n` or the hex of a `\u202e` never joins the token after it.
 fn place(segments: &[(&str, bool)]) -> String {
     let mut place = String::new();
     for (segment, item) in segments {
@@ -91,15 +90,16 @@ fn place(segments: &[(&str, bool)]) -> String {
             && segment
                 .chars()
                 .all(|c| c.is_ascii_alphanumeric() || c == '_');
+        let shown = crate::credential_shape::redacted(segment);
         if *item {
             place.push_str(&format!("[{segment}]"));
         } else if identifier {
             if !place.is_empty() {
                 place.push('.');
             }
-            place.push_str(segment);
+            place.push_str(&shown);
         } else {
-            let quoted = crate::remedy::json_document(segment, false).expect("a string is JSON");
+            let quoted = crate::remedy::json_document(&*shown, false).expect("a string is JSON");
             place.push_str(&format!("[{quoted}]"));
         }
     }
