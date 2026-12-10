@@ -79,7 +79,7 @@ pub(crate) fn messages(rendered: RenderedPrompt) -> Vec<PromptMessage> {
     } = rendered;
     messages.push(PromptMessage {
         role: PromptRole::User,
-        text: serde_json::to_string(&payload).expect("a payload serializes"),
+        text: crate::json_text(&payload),
     });
     messages
 }

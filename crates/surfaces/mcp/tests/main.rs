@@ -9,6 +9,7 @@ mod call_target;
 mod collect_machine;
 mod command_answers;
 mod conformance;
+mod content_text;
 mod context_routes;
 mod contracts;
 mod entity_members;

@@ -28,7 +28,9 @@ impl CoreResource for EntitiesResource {
             },
         );
         let text = listing
-            .try_map(|entities| serde_json::to_string(&crate::tools::list::rows(&entities)))
+            .try_map(|entities| {
+                specforge_common::remedy::json_document(&crate::tools::list::rows(&entities), false)
+            })
             .map_err(|error| {
                 Box::new(McpError::new(ErrorCode::InternalError, error.to_string()))
             })?;

@@ -291,3 +291,17 @@ pub(crate) fn wire_json<T: serde::Serialize + ?Sized>(message: &T) -> String {
     specforge_common::remedy::json_document(message, false)
         .expect("JSON-RPC message serialization cannot fail")
 }
+
+/// `value` as the JSON text a reply hands a client to show (a tool's `content[].text`, a resource's or a prompt
+/// message's text): the safe serializer's, as [`wire_json`]'s line is, so the text the client decodes from the line
+/// holds each C1 and bidirectional character as its `\uXXXX` escape too, and still parses to `value`.
+pub(crate) fn json_text<T: serde::Serialize + ?Sized>(value: &T) -> String {
+    specforge_common::remedy::json_document(value, false).expect("a reply's value serializes")
+}
+
+/// `text`, which another crate or an extension wrote, as a reply hands it a client to show: JSON with each C1 and
+/// bidirectional character inside its strings written as its `\uXXXX` escape, other text with each control and
+/// bidirectional character escaped but its line breaks and tabs (`remedy::printable_json`).
+pub(crate) fn shown_text(text: &str) -> String {
+    specforge_common::remedy::printable_json(text).into_owned()
+}

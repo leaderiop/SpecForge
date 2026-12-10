@@ -305,10 +305,10 @@ pub fn envelope(
         } => (payload, false, diagnostics, meta),
     };
     let content: Vec<Value> = match &payload {
-        Payload::Json(value) => vec![json!({ "type": "text", "text": value.to_string() })],
+        Payload::Json(value) => vec![json!({ "type": "text", "text": crate::json_text(value) })],
         Payload::Text(blocks) => blocks
             .iter()
-            .map(|text| json!({ "type": "text", "text": text }))
+            .map(|text| json!({ "type": "text", "text": crate::shown_text(text) }))
             .collect(),
     };
     let mut result = json!({ "content": content, "isError": is_error });

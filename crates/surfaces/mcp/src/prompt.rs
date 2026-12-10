@@ -156,10 +156,7 @@ impl<T: CorePrompt> PromptSpec for T {
             instruction,
             payload,
         } = T::render(view, args)?;
-        Ok(Rendered::pair(
-            instruction,
-            serde_json::to_string(&payload).expect("a payload serializes"),
-        ))
+        Ok(Rendered::pair(instruction, crate::json_text(&payload)))
     }
 }
 
@@ -184,7 +181,7 @@ pub fn prompt_envelope(
                 "description": description,
                 "messages": messages
                     .iter()
-                    .map(|m| json!({ "role": m.role, "content": { "type": "text", "text": m.text } }))
+                    .map(|m| json!({ "role": m.role, "content": { "type": "text", "text": crate::shown_text(&m.text) } }))
                     .collect::<Vec<_>>(),
             }),
         ),

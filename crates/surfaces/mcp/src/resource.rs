@@ -164,7 +164,7 @@ pub(crate) fn resource_envelope(
                 "contents": [{
                     "uri": uri,
                     "mimeType": text.mime_type,
-                    "text": text.text,
+                    "text": crate::shown_text(&text.text),
                 }]
             });
             if !text.notices.is_empty() {

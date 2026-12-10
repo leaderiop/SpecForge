@@ -152,9 +152,10 @@ pub fn diagnostics_json<'a>(
         .collect()
 }
 
-/// [`diagnostics_json`] as compact JSON text.
+/// [`diagnostics_json`] as compact JSON text, from the safe serializer ([`crate::remedy::json_document`]): a C1 or
+/// bidirectional character a file name holds is its `\uXXXX` escape.
 pub fn serialize_diagnostics(diagnostics: &[Diagnostic], codes: &Codebook) -> String {
-    serde_json::to_string(&diagnostics_json(diagnostics, codes))
+    crate::remedy::json_document(&diagnostics_json(diagnostics, codes), false)
         .expect("diagnostic serialization cannot fail")
 }
 
