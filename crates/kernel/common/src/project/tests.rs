@@ -623,9 +623,9 @@ fn every_object_the_schema_closes_reports_what_it_does_not_declare() {
         members,
         [
             "checks.publsh",
-            "checks.fields.a.b.arg",
-            "checks.fields.a.c[0].any_of",
-            "checks.fields.a.c[1].any_of[1].zz",
+            "checks.fields[\"a.b\"].arg",
+            "checks.fields[\"a.c\"][0].any_of",
+            "checks.fields[\"a.c\"][1].any_of[1].zz",
             "facts.retian",
             "providers[0].setings",
             "registries[0].scopefilter",
@@ -634,7 +634,7 @@ fn every_object_the_schema_closes_reports_what_it_does_not_declare() {
     );
     let help = |member: &str| found.iter().find(|(m, _)| m == member).unwrap().1.clone();
     assert_eq!(help("checks.publsh"), "did you mean 'publish'?");
-    assert_eq!(help("checks.fields.a.b.arg"), "did you mean 'args'?");
+    assert_eq!(help("checks.fields[\"a.b\"].arg"), "did you mean 'args'?");
     assert_eq!(help("facts.retian"), "did you mean 'retain'?");
     assert_eq!(help("providers[0].setings"), "did you mean 'settings'?");
     assert_eq!(
@@ -642,9 +642,31 @@ fn every_object_the_schema_closes_reports_what_it_does_not_declare() {
         "did you mean 'scope_filter'?"
     );
     assert_eq!(
-        help("checks.fields.a.c[0].any_of"),
-        "remove it; 'checks.fields.a.c[0]' reads 'args', 'checker'"
+        help("checks.fields[\"a.c\"][0].any_of"),
+        "remove it; 'checks.fields[\"a.c\"][0]' reads 'args', 'checker'"
     );
+}
+
+/// A member's path names an array's item `[n]`, a member `.name` when the name is an identifier, else `["name"]` (as
+/// JSON quotes it): a member named with digits is no item, and a key holding `.` is one member.
+#[test]
+fn a_member_s_path_tells_an_item_from_a_member_named_with_digits_or_a_dot() {
+    let text = r#"{"0": 1, "inference": {"7": "y"}, "providers": [{"scheme": "gh", "nmae": "x"}],
+ "checks": {"fields": {"spec.version": [{"chekcer": "file"}]}}}"#;
+    let found: Vec<(String, String)> = unread(text)
+        .into_iter()
+        .map(|(_, message, help)| (message, help))
+        .collect();
+    let message = |at: usize| found[at].0.split(" in specforge.json").next().unwrap();
+    assert_eq!(found.len(), 4, "{found:#?}");
+    assert_eq!(message(0), r#"'["0"]'"#);
+    assert_eq!(message(1), r#"'inference["7"]'"#);
+    assert_eq!(
+        found[1].1,
+        r#"a kind's inference hint is written under "kinds": 'inference.kinds["7"]'"#
+    );
+    assert_eq!(message(2), "'providers[0].nmae'");
+    assert_eq!(message(3), r#"'checks.fields["spec.version"][0].chekcer'"#);
 }
 
 #[test]
@@ -666,7 +688,7 @@ fn a_member_s_name_is_written_escaped_and_a_credential_shaped_one_masked() {
     assert!(
         found
             .iter()
-            .any(|(_, m, _)| m.starts_with("'z\\u{202e}\\u{1b}[31m\\u{9b}'")),
+            .any(|(_, m, _)| m.starts_with(r#"'["z\u202e\u001b[31m\u009b"]'"#)),
         "{found:#?}"
     );
     assert!(

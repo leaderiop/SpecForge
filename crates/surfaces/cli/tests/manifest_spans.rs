@@ -281,7 +281,7 @@ fn a_member_nothing_reads_is_w204_at_its_key_in_check_and_its_json() {
     );
     assert!(out.contains("'inference.kinds.decision'"), "{out}");
     assert!(
-        out.contains(r"'q\u{1b}\u{202e}' in specforge.json is not read"),
+        out.contains(r#"'["q\u001b\u202e"]' in specforge.json is not read: the file declares no member 'q\u{1b}\u{202e}'"#),
         "{out}"
     );
 

@@ -38,7 +38,7 @@ const FORMATS: &[(&str, Body)] = &[
     ("xoxr-", slack),
     ("xoxs-", slack),
     ("xapp-", slack),
-    // OpenAI and Anthropic: `sk-` (`sk-proj-…`, `sk-ant-api03-…`) and a random body.
+    // OpenAI, Anthropic, OpenRouter and DeepSeek: `sk-` and a body in one of their families.
     ("sk-", secret_key),
     // AWS: an access key id is `AKIA` (long-term) or `ASIA` (temporary) and 16 upper-case letters or digits.
     ("AKIA", aws_key_id),
@@ -187,9 +187,27 @@ fn slack(body: &str) -> bool {
         && body.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
 }
 
-/// A secret key's body: 20 or more letters, digits, `_` and `-`, random, so it mixes upper-case and lower-case letters
-/// and digits (a word such as `learn-pipeline` holds neither an upper-case letter nor a digit).
+/// A secret key's body after `sk-`, in one of its issuers' families: OpenAI's `proj-`, `svcacct-` and `admin-` and
+/// Anthropic's `ant-`, each with a random body; OpenRouter's `or-v1-` and 64 hex digits; or, bare, one token of 32 or
+/// more letters and digits holding a digit (DeepSeek's 32 hex digits, OpenAI's legacy 48). A word such as
+/// `learn-pipeline` is none of them.
 fn secret_key(body: &str) -> bool {
+    if let Some(hex) = body.strip_prefix("or-v1-") {
+        return hex.len() == 64 && hex.chars().all(|c| c.is_ascii_hexdigit());
+    }
+    if let Some(random) = ["proj-", "svcacct-", "admin-", "ant-"]
+        .iter()
+        .find_map(|family| body.strip_prefix(family))
+    {
+        return mixed(random);
+    }
+    body.len() >= 32
+        && body.chars().all(|c| c.is_ascii_alphanumeric())
+        && body.chars().any(|c| c.is_ascii_digit())
+}
+
+/// A random body: 20 or more letters, digits, `_` and `-` mixing upper-case and lower-case letters and digits.
+fn mixed(body: &str) -> bool {
     body.len() >= 20
         && body.chars().any(|c| c.is_ascii_uppercase())
         && body.chars().any(|c| c.is_ascii_lowercase())
@@ -289,7 +307,26 @@ mod tests {
             assert!(holds_a_credential(&token), "{token}");
         }
         assert_eq!(redacted("xoxe.xoxp-1-LEAKREFRESH0123456789"), "xoxe.****");
+        // `sk-`'s families: OpenAI's project, service-account and admin keys, Anthropic's, OpenRouter's (64 lower-case
+        // hex), and a bare `sk-` and one token of 32 or more letters and digits (DeepSeek's 32 lower-case hex, OpenAI's
+        // legacy 48).
+        for token in [
+            "sk-proj-A1b2A1b2A1b2A1b2A1b2A1b2A1b2A1b2",
+            "sk-svcacct-A1b2A1b2A1b2A1b2A1b2A1b2A1b2_-b2",
+            "sk-admin-A1b2A1b2A1b2A1b2A1b2A1b2A1b2A1b2",
+            "sk-ant-api03-A1b2A1b2A1b2A1b2A1b2A1b2A1b2-1b2AA",
+            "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",
+            "sk-21f575e1710302d99b29fac9c2b7d266",
+            "sk-A1b2A1b2A1b2A1b2A1b2T3BlbkFJA1b2A1b2A1b2A1b2A1b2",
+        ] {
+            assert_eq!(redacted(&format!("\"!{token}\"")), "\"!****\"", "{token}");
+        }
         for plain in [
+            // one hex digit short of OpenRouter's 64, and a bare body one short of 32 or with no digit
+            "sk-or-v1-9849dd7b7fa51192a6acecc22986f3c93749a2582d4aab78aed7b408a756c46",
+            "sk-21f575e1710302d99b29fac9c2b7d26",
+            "sk-abcdefabcdefabcdefabcdefabcdefabcdef",
+            "sk-proj-roadmap-and-pipeline-notes",
             "xox-1234567890-abc",
             "xoxB-1234567890-abc",
             "xoxo-1234567890-abc",
