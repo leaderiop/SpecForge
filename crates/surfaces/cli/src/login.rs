@@ -4,6 +4,7 @@
 use crate::notes::Notes;
 use crate::outcome::{Exit, OutputArg, OutputFormat, Refusal};
 use crate::project::ProjectArg;
+use crate::shown::masked_line;
 use crate::terminal::{Terminal, outln};
 use serde_json::json;
 use specforge_common::codes;
@@ -48,7 +49,7 @@ pub(crate) struct LogoutArgs {
     registry: Option<String>,
 
     /// Registry root whose credential to forget; reads no project
-    #[arg(long, value_parser = parse_root)]
+    #[arg(long, value_parser = RootParser)]
     url: Option<RegistryRoot>,
 
     #[command(flatten)]
@@ -58,9 +59,28 @@ pub(crate) struct LogoutArgs {
     output: OutputArg,
 }
 
-/// A `--url` value: a registry root.
-fn parse_root(text: &str) -> Result<RegistryRoot, String> {
-    RegistryRoot::parse(text).map_err(|why| why.to_string())
+/// A `--url` value: a registry root. Its refusal is the whole message: clap's own (`invalid value '…'`) would quote
+/// the text raw, a key in it shown and a control character written to the terminal; this one names it through the
+/// door.
+#[derive(Clone)]
+struct RootParser;
+
+impl clap::builder::TypedValueParser for RootParser {
+    type Value = RegistryRoot;
+
+    fn parse_ref(
+        &self,
+        cmd: &clap::Command,
+        _arg: Option<&clap::Arg>,
+        value: &std::ffi::OsStr,
+    ) -> Result<RegistryRoot, clap::Error> {
+        RegistryRoot::parse(&value.to_string_lossy()).map_err(|why| {
+            cmd.clone().error(
+                clap::error::ErrorKind::ValueValidation,
+                format!("--url: {}", masked_line(&why.to_string())),
+            )
+        })
+    }
 }
 
 impl Args {
@@ -124,9 +144,13 @@ fn login(
             ));
         }
     };
+    // What the store keeps, as the user named it: through the door.
     let from = match &source {
-        TokenSource::Env(var) => format!(" (token from ${var})"),
-        TokenSource::File(file) => format!(" (token from file {})", file.display()),
+        TokenSource::Env(var) => format!(" (token from ${})", masked_line(var)),
+        TokenSource::File(file) => format!(
+            " (token from file {})",
+            masked_line(&file.display().to_string())
+        ),
         TokenSource::Given(_) => String::new(),
     };
 
@@ -148,8 +172,8 @@ fn login(
         OutputFormat::Json => {
             terminal.json(&json!({
                 "action": "login",
-                "registry": logged_in.alias,
-                "root": logged_in.root.as_str(),
+                "registry": masked_line(&logged_in.alias),
+                "root": masked_line(logged_in.root.written()),
                 "status": "authenticated",
                 "source": match logged_in.kept {
                     Kept::Secret => "file",
@@ -162,7 +186,7 @@ fn login(
             outln!(
                 terminal,
                 "logged in to registry '{}'{from}",
-                logged_in.alias
+                masked_line(&logged_in.alias)
             );
         }
     }
@@ -202,17 +226,18 @@ fn logout(
         Ok(logged_out) => logged_out,
         Err(error) => return refuse(&error),
     };
-    let label = alias.clone().unwrap_or_else(|| root.to_string());
+    // The alias specforge.json names, else the root as the user wrote it: through the door.
+    let label = masked_line(alias.as_deref().unwrap_or(root.written()));
 
     match format {
         OutputFormat::Json => {
             let mut document = json!({
                 "action": "logout",
-                "root": root.as_str(),
+                "root": masked_line(root.written()),
                 "status": if removed { "removed" } else { "not_found" },
             });
             if let Some(alias) = &alias {
-                document["registry"] = json!(alias);
+                document["registry"] = json!(masked_line(alias));
             }
             terminal.json(&document);
         }

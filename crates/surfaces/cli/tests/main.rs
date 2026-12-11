@@ -93,6 +93,7 @@ mod refs;
 mod refusal_wire;
 mod registry;
 mod registry_dry_run;
+mod registry_keys;
 mod registry_text;
 mod remove_peers;
 mod request_pairs;
