@@ -10,6 +10,7 @@
 mod reports;
 
 use reports::PolicyReports;
+use specforge_common::credential_shape::redacted_printable;
 use specforge_common::remedy::printable;
 use specforge_common::{Code, Diagnostic, codes};
 use specforge_ops::registry::{
@@ -82,10 +83,11 @@ impl Configured {
                 "set \"default_registry\": true on one registry".to_string(),
             ),
         };
+        // The configured aliases are specforge.json's text: the sentence goes through the door.
         Err(OpError::coded(
             OpErrorKind::PreconditionFailed,
             NO_REGISTRY_FOR_NAME,
-            message,
+            redacted_printable(&message),
         )
         .with_suggestion(suggestion))
     }
@@ -117,8 +119,13 @@ impl Configured {
                         .to_string(),
                 ),
             };
-            OpError::coded(OpErrorKind::PreconditionFailed, NO_REGISTRY, message)
-                .with_suggestion(suggestion)
+            // The aliases, configured and asked for, are specforge.json's text and the user's: through the door.
+            OpError::coded(
+                OpErrorKind::PreconditionFailed,
+                NO_REGISTRY,
+                redacted_printable(&message),
+            )
+            .with_suggestion(suggestion)
         })
     }
 
@@ -446,10 +453,10 @@ impl Registry for ConfiguredRegistry {
                     OpErrorKind::ExtensionNotFound,
                     Diagnostic::new(
                         codes::R_RES_001,
-                        format!(
+                        redacted_printable(&format!(
                             "package '{name}' not found in registry '{}'",
                             registry.alias
-                        ),
+                        )),
                     )
                     .with_suggestion(
                         "check the package name and registry configuration".to_string(),
@@ -491,7 +498,8 @@ impl Registry for ConfiguredRegistry {
                                 hit.name,
                                 hit.version,
                                 &hit.description,
-                                registry.alias.clone(),
+                                // specforge.json's alias, shown in the listing: masked, then escaped.
+                                redacted_printable(&registry.alias),
                             ));
                         }
                     }
@@ -499,7 +507,8 @@ impl Registry for ConfiguredRegistry {
                 Err(mut diagnostic) => {
                     diagnostic.message = format!(
                         "search failed on registry '{}': {}",
-                        registry.alias, diagnostic.message
+                        redacted_printable(&registry.alias),
+                        diagnostic.message
                     )
                     .into();
                     failures.push(diagnostic);

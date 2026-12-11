@@ -1,6 +1,8 @@
 //! Every integration test of the crate in one binary: each `tests/*.rs` linked wasmtime and the crate on its
 //! own, and the links were most of a CI build. The files stay where they are, so their paths do not change.
 
+#[path = "alias_text.rs"]
+mod alias_text;
 #[path = "configured.rs"]
 mod configured;
 #[path = "contract.rs"]

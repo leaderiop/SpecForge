@@ -2,6 +2,7 @@
 
 use crate::{ConfiguredRegistry, TOKEN_VARIABLE, failure, unusable_credential};
 use specforge_common::codes;
+use specforge_common::credential_shape::{redacted, redacted_printable};
 use specforge_common::{Code, Diagnostic};
 use specforge_effects::SharedGit;
 use specforge_effects::git::Located;
@@ -207,16 +208,17 @@ impl ConfiguredRegistry {
         self.stored_credential(registry)
             .map_err(unusable_credential)?
             .ok_or_else(|| {
+                // specforge.json's alias: through the door, and masked before the command quotes it.
                 OpError::coded(
                     OpErrorKind::PreconditionFailed,
                     NOT_AUTHENTICATED,
-                    format!("no credential for registry '{}'", registry.alias),
+                    redacted_printable(&format!("no credential for registry '{}'", registry.alias)),
                 )
                 .with_suggestion(format!(
                     "log in with `{}`, or set {TOKEN_VARIABLE}",
                     specforge_common::remedy::command(
                         "specforge login --registry {} --token <TOKEN>",
-                        &[&registry.alias]
+                        &[&redacted(&registry.alias)]
                     )
                 ))
             })
