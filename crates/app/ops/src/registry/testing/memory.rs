@@ -125,6 +125,8 @@ pub struct MemoryRegistry {
     refusing_open: Option<OpError>,
     /// The alias `publish` answers with, when not [`IN_MEMORY_REGISTRY`].
     alias: Option<String>,
+    /// The registry root `publish` answers the version's address under, when not `memory:/`.
+    root: Option<String>,
 }
 
 /// The registry name a [`MemoryRegistry`] answers with.
@@ -148,6 +150,13 @@ impl MemoryRegistry {
     /// Answer a publish as the registry `alias` of `specforge.json`: what a test of the alias's text sets up.
     pub fn answering_as(mut self, alias: &str) -> Self {
         self.alias = Some(alias.to_string());
+        self
+    }
+
+    /// Answer a publish with the version's address under `root`, as the user wrote it: what a test of the address's
+    /// text sets up.
+    pub fn answering_at(mut self, root: &str) -> Self {
+        self.root = Some(root.to_string());
         self
     }
 
@@ -406,7 +415,12 @@ impl Registry for MemoryRegistry {
                 .alias
                 .clone()
                 .unwrap_or_else(|| IN_MEMORY_REGISTRY.to_string()),
-            url: format!("memory://{}/{}", package.name(), package.version()),
+            url: format!(
+                "{}/{}/{}",
+                self.root.as_deref().unwrap_or("memory:/"),
+                package.name(),
+                package.version()
+            ),
             key_id: IN_MEMORY_KEY.to_string(),
             key_created: false,
         })
