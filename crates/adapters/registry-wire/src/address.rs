@@ -165,11 +165,9 @@ impl RegistryRoot {
         let root = url.as_str().trim_end_matches('/');
         let written = text.trim_end_matches('/');
         if url.path().trim_end_matches('/').ends_with(PREFIX) {
-            // The root the user meant, as they wrote it: their text without its `/v1`.
-            let without = written.strip_suffix(PREFIX).unwrap_or(written);
             return Err(RootError::EndsInPrefix {
                 text: text.to_string(),
-                root: without.trim_end_matches('/').to_string(),
+                root: meant(written, root),
             });
         }
         Ok(Self {
@@ -240,6 +238,27 @@ impl RegistryRoot {
     }
 }
 
+/// The root a user meant by a text whose path ends in the protocol's version prefix: the text as they wrote it
+/// (`written`) without its trailing `/v1`s when the parser takes that as a root, else the `url` crate's root
+/// (`root`) without them, which it always takes (`…/x/v1/.`, `…/x/v1/%2e` and `…/x\v1` reach `/v1` only once
+/// normalized, so their written text holds no `/v1` to cut). Either way E067's remedy is a root
+/// [`RegistryRoot::parse`] accepts: following it clears the error.
+fn meant(written: &str, root: &str) -> String {
+    let cut = |mut text: &str| {
+        while let Some(without) = text.strip_suffix(PREFIX) {
+            text = without.trim_end_matches('/');
+        }
+        text.to_string()
+    };
+    let as_written = cut(written);
+    // The guard keeps the check one level deep: a text that is its own cut goes to the `url` crate's root.
+    if as_written != written && RegistryRoot::parse(&as_written).is_ok() {
+        as_written
+    } else {
+        cut(root)
+    }
+}
+
 /// The root as the `url` crate writes it ([`RegistryRoot::as_str`]). A message names [`RegistryRoot::written`]
 /// through its door instead.
 impl fmt::Display for RegistryRoot {
@@ -280,8 +299,9 @@ pub enum RootError {
     NotHttp { text: String },
     /// `'{text}' carries a {part}; a registry root has none` (`query`, `fragment`, `user name or password`).
     Extra { text: String, part: &'static str },
-    /// `'{text}' ends in the registry protocol's version prefix /v1; name the registry's root: '{root}'`, `root` the
-    /// text as written without its `/v1`.
+    /// `'{text}' ends in the registry protocol's version prefix /v1; name the registry's root: '{root}'`, `root` a
+    /// root the parser takes: the text as written without its `/v1`s, or the `url` crate's root without them when
+    /// only normalizing reached `/v1` (`meant`).
     EndsInPrefix { text: String, root: String },
     /// `'{text}' holds a control character; a registry root has none`.
     Control { text: String },
@@ -435,6 +455,37 @@ mod tests {
         }
         // Around it, whitespace is not the root's: it is trimmed, as before.
         assert_eq!(root(" https://h/x\n").written(), "https://h/x");
+    }
+
+    /// E067's remedy is a root the parser takes: the text as written without its `/v1`s when that is one, else the
+    /// `url` crate's root without them, for a path that reaches `/v1` only once normalized (a dot segment, an
+    /// escaped dot, a backslash). Following the remedy clears the error.
+    #[specforge_test_macros::test(requirement = "FEATURE-030")]
+    fn e067_s_remedy_is_a_root_the_parser_takes() {
+        for (text, remedy) in [
+            ("http://127.0.0.1:1/x/v1", "http://127.0.0.1:1/x"),
+            ("HTTP://127.0.0.1:1/x/v1/", "HTTP://127.0.0.1:1/x"),
+            ("http://127.0.0.1:1/x//v1", "http://127.0.0.1:1/x"),
+            ("http://127.0.0.1:1/x/v1/v1", "http://127.0.0.1:1/x"),
+            ("http://127.0.0.1:1/x/v1/.", "http://127.0.0.1:1/x"),
+            ("http://127.0.0.1:1/x/v1/%2e", "http://127.0.0.1:1/x"),
+            ("http://127.0.0.1:1/x/v1/%2E/", "http://127.0.0.1:1/x"),
+            ("http://127.0.0.1:1/x\\v1", "http://127.0.0.1:1/x"),
+            ("http://127.0.0.1:1/x/v1/y/..", "http://127.0.0.1:1/x"),
+            ("http://127.0.0.1:1/x/v1/./v1", "http://127.0.0.1:1/x"),
+            ("HTTP://127.0.0.1:1/p q/v1/.", "http://127.0.0.1:1/p%20q"),
+            ("http://127.0.0.1:1/v1/.", "http://127.0.0.1:1"),
+        ] {
+            let Err(RootError::EndsInPrefix { root: named, .. }) = RegistryRoot::parse(text) else {
+                panic!("{text}: not refused for its /v1");
+            };
+            assert_eq!(named, remedy, "{text}");
+            let followed = RegistryRoot::parse(&named);
+            assert!(
+                followed.is_ok(),
+                "{text}: the remedy {named:?} is refused: {followed:?}"
+            );
+        }
     }
 
     /// The route of `call` with its placeholders filled the way a client fills them, the query string left off.
