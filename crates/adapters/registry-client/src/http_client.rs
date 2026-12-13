@@ -3,7 +3,9 @@ use std::time::{Duration, SystemTime};
 use http::StatusCode;
 use serde::de::DeserializeOwned;
 use specforge_effects::http::{Any, MAX_REDIRECTS};
-use specforge_effects::{Header, HttpOutcome, HttpRequest, OutcomeClass, SharedHttp, Unreachable};
+use specforge_effects::{
+    Header, HttpOutcome, HttpRequest, OutcomeClass, Redirected, SharedHttp, Unreachable,
+};
 use specforge_registry_wire::reply::{self, Failure};
 use specforge_registry_wire::{
     ErrorCode, PackageMetadata, PackageSignature, PublishReceipt, SearchHit, SearchQuery,
@@ -228,22 +230,46 @@ enum Unread {
     Over,
     /// No answer, or a body still arriving, when the call's timeout ran out.
     Late,
-    /// The transport failed while reading the body.
-    Broken(String),
-    /// No answer came: what the transport said.
-    Unanswered(String),
+    /// The transport failed while reading the body, for this reason.
+    Broken(Unreachable),
+    /// No answer came: the class of what stopped the call.
+    Unanswered(OutcomeClass),
 }
 
 /// An answer's status and whole body (ADR 0250: the port read at most the call's cap, all of it within its
-/// timeout), or why there is none.
+/// timeout), or why there is none. The transport's own text (`outcome.detail`) is not kept: it names the address as
+/// the `url` crate rewrote it, so an error names the address as written and the class alone ([`unanswered`]).
 fn read(outcome: HttpOutcome) -> Result<(u16, Vec<u8>), Unread> {
-    let detail = outcome.detail.unwrap_or_default();
     match (outcome.class, outcome.status) {
         (OutcomeClass::Ok | OutcomeClass::Status(_), Some(status)) => Ok((status, outcome.body)),
         (OutcomeClass::Capped, _) => Err(Unread::Over),
         (OutcomeClass::Unreachable(Unreachable::Timeout), _) => Err(Unread::Late),
-        (OutcomeClass::Unreachable(_), Some(_)) => Err(Unread::Broken(detail)),
-        _ => Err(Unread::Unanswered(detail)),
+        (OutcomeClass::Unreachable(why), Some(_)) => Err(Unread::Broken(why)),
+        (class, _) => Err(Unread::Unanswered(class)),
+    }
+}
+
+/// What stopped a call, in words: the class of its outcome.
+fn unanswered(class: OutcomeClass) -> String {
+    match class {
+        OutcomeClass::Unreachable(why) => match why {
+            Unreachable::Dns => "its host name did not resolve",
+            Unreachable::Connect => "no connection could be made",
+            Unreachable::Tls => "the TLS handshake failed",
+            Unreachable::Timeout => "it timed out",
+            Unreachable::Reset => "the connection was closed",
+            Unreachable::Proxy => "the proxy failed",
+            Unreachable::RefusedAddress => "its host resolves only to addresses no call may reach",
+        }
+        .into(),
+        OutcomeClass::Redirect(Redirected::Limit) => {
+            format!("it was redirected more than {MAX_REDIRECTS} times")
+        }
+        OutcomeClass::Redirect(Redirected::Downgrade) => {
+            "it was redirected from https to http".into()
+        }
+        OutcomeClass::Redirect(Redirected::Refused) => "a redirect was refused".into(),
+        other => format!("the call ended as {other}"),
     }
 }
 
@@ -290,10 +316,15 @@ fn unread(
         Unread::Late => RegistryError::Timeout {
             url: address.to_string(),
         },
-        Unread::Broken(e) => RegistryError::NetworkError {
-            message: format!("failed to read the response body: {e}"),
+        Unread::Broken(why) => RegistryError::NetworkError {
+            message: format!(
+                "failed to read the response body from {address}: {}",
+                unanswered(OutcomeClass::Unreachable(why))
+            ),
         },
-        Unread::Unanswered(message) => RegistryError::NetworkError { message },
+        Unread::Unanswered(class) => RegistryError::NetworkError {
+            message: format!("error sending request for {address}: {}", unanswered(class)),
+        },
     }
 }
 
@@ -525,6 +556,57 @@ mod tests {
                 message: "registry answered 502 Bad Gateway".into()
             }
         );
+    }
+
+    /// A call that got no answer, or whose body broke off, names its address as given (the root as written) and the
+    /// class of what stopped it, never the transport's own text, which names the `url` crate's rewrite.
+    #[specforge_test_macros::test(requirement = "FEATURE-030")]
+    fn an_unanswered_call_names_its_address_as_written_and_its_class() {
+        let outcome = |class, status| HttpOutcome {
+            class,
+            status,
+            final_url: "http://127.0.0.1:1/x/v1/auth/verify".into(),
+            headers: Vec::new(),
+            body: Vec::new(),
+            detail: Some(
+                "error sending request for url (http://127.0.0.1:1/x/v1/auth/verify)".into(),
+            ),
+        };
+        let address = "HTTP://127.0.0.1:01/x/v1/auth/verify";
+        for (class, status, said) in [
+            (
+                OutcomeClass::Unreachable(Unreachable::Dns),
+                None,
+                "error sending request for HTTP://127.0.0.1:01/x/v1/auth/verify: its host name did not resolve",
+            ),
+            (
+                OutcomeClass::Redirect(Redirected::Downgrade),
+                None,
+                "error sending request for HTTP://127.0.0.1:01/x/v1/auth/verify: it was redirected from https to http",
+            ),
+            (
+                OutcomeClass::Deadline,
+                None,
+                "error sending request for HTTP://127.0.0.1:01/x/v1/auth/verify: the call ended as deadline",
+            ),
+            (
+                OutcomeClass::Unreachable(Unreachable::Reset),
+                Some(200),
+                "failed to read the response body from HTTP://127.0.0.1:01/x/v1/auth/verify: the connection was closed",
+            ),
+        ] {
+            let error = super::read(outcome(class, status))
+                .map(|_| ())
+                .map_err(|why| unread(why, address, "x", String::new))
+                .unwrap_err();
+            assert_eq!(
+                error,
+                RegistryError::NetworkError {
+                    message: said.into()
+                },
+                "{class}"
+            );
+        }
     }
 
     #[specforge_test_macros::test(requirement = "FEATURE-110")]

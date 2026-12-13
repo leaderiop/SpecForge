@@ -315,6 +315,28 @@ fn a_registries_root_masks_a_key_after_any_escape() {
         };
         assert!(message.contains(&expected), "{before:?}: {message}");
     }
+    // A `/v1` the `url` crate reaches only by normalizing (`/v1/.`): the remedy is its root, percent-encoded, and the
+    // door masks the key on its decoded text.
+    for (json, encoded) in [
+        (" ", "%20"),
+        ("\u{e9}", "%C3%A9"),
+        (r"\u202e", "%E2%80%AE"),
+        ("/", "/"),
+    ] {
+        let config = format!(
+            r#"{{"registries": [{{"alias": "a", "url": "http://127.0.0.1:1/p{json}{KEY}/v1/.", "default_registry": true}}]}}"#
+        );
+        let (_, diagnostics) = parse_registries_from_config(&config);
+        let e067 = diagnostics.iter().find(|d| d.code == "E067").unwrap();
+        let message = e067.message.as_str();
+        assert!(
+            !message.contains(MARK)
+                && message.ends_with(&format!(
+                    "name the registry's root: 'http://127.0.0.1:1/p{encoded}****'"
+                )),
+            "{json}: {message}"
+        );
+    }
 }
 
 /// E067 names a member of the wrong type and the type it must have, never serde's text, which quotes a string with

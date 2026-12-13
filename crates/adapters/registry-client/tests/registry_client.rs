@@ -387,8 +387,9 @@ fn registry_at(root: &str) -> RegistryConfig {
 
 /// A registry address names its root as the user wrote it, through the door: a key right after a space, a letter
 /// wider than a byte or a right-to-left override in the root is masked in R005 (a real request, refused at
-/// 127.0.0.1:1, whose text the transport writes percent-encoded) and in R004 (a call whose time runs out, named as
-/// written). A control character is no root's (`RegistryRoot::parse`), so no request names one.
+/// 127.0.0.1:1, named as written with the class of what stopped it, never in the transport's own text, which writes
+/// the `url` crate's rewrite) and in R004 (a call whose time runs out, named as written). A control character is no
+/// root's (`RegistryRoot::parse`), so no request names one.
 #[specforge_test_macros::test(requirement = "FEATURE-030")]
 fn a_key_after_any_escape_in_a_root_is_masked_in_r005_and_r004() {
     use specforge_package::PackageName;
@@ -401,18 +402,39 @@ fn a_key_after_any_escape_in_a_root_is_masked_in_r005_and_r004() {
         ("\u{e9}", "\u{e9}"),
         ("\u{202e}", r"\u{202e}"),
     ];
-    for (before, _) in escapes {
+    let refused = |written: &str| {
+        format!(
+            "Registry network error: error sending request for {written}/v1/packages/@acme%2Fx: no connection could be made"
+        )
+    };
+    for (before, written) in escapes {
         let registry = registry_at(&format!("http://127.0.0.1:1/p{before}{KEY}"));
         let diagnostic = client
             .versions(&name, &registry, None)
             .unwrap_err()
             .to_diagnostic();
         assert_eq!(diagnostic.code, "R005", "{diagnostic:?}");
-        assert!(
-            !diagnostic.message.contains(MARK) && diagnostic.message.contains("****"),
-            "{before:?}: {}",
-            diagnostic.message.as_str()
+        assert!(!diagnostic.message.contains(MARK), "{before:?}");
+        assert_eq!(
+            diagnostic.message.as_str(),
+            refused(&format!("http://127.0.0.1:1/p{written}****")),
+            "{before:?}"
         );
+    }
+    // A root the `url` crate rewrites (scheme case, a port's leading zero, a dot segment, a hex address) is named in
+    // R005 as written.
+    for written in [
+        "HTTP://127.0.0.1:1/x",
+        "http://127.0.0.1:01/x",
+        "http://127.0.0.1:1/a/../x",
+        "http://0x7f.0.0.1:1/x",
+    ] {
+        let diagnostic = client
+            .versions(&name, &registry_at(written), None)
+            .unwrap_err()
+            .to_diagnostic();
+        assert_eq!(diagnostic.code, "R005", "{diagnostic:?}");
+        assert_eq!(diagnostic.message.as_str(), refused(written), "{written}");
     }
 
     // A registry that takes the call and never answers: the call's time runs out.
