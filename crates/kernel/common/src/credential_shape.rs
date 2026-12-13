@@ -7,7 +7,8 @@
 //! Each shape is precise, so a value that only resembles one is shown whole: user information exists only inside a
 //! `scheme://` authority (RFC 3986), so `npm:x@1`, `cov:js:@scope/…`, `image:tag@sha256:…` and `mailto:` hold none; and a
 //! token is a whole run of letters, digits, `_` and `-` in its issuer's documented length and characters, so
-//! `xoxo-hugs`, `sk-learn-pipeline` and `sk-admin-Dashboard-v2-Final` are words. A URL is read wherever it starts in a
+//! `xoxo-hugs`, `sk-learn-pipeline` and `sk-admin-Dashboard-v2-Final` are words (a phrase after `sk-` is shown whole
+//! when every segment between `-` and `_` is a word). A URL is read wherever it starts in a
 //! token (`+https://…`), and a credential behind a percent-escape (`%E2%80%AEsk-…`, as the `url` crate writes a
 //! registry address) is found in the decoded text.
 
@@ -285,58 +286,55 @@ fn slack(body: &str) -> bool {
         && body.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
 }
 
-/// The families of `sk-` keys whose random body follows a family word and may hold `-` and `_`: OpenAI's project,
-/// service-account, admin and `None` keys, Anthropic's, and OpenRouter's. The one place a hyphenated `sk-` prefix is
-/// a key's.
+/// The families of `sk-` keys whose random body follows a family word: OpenAI's project, service-account, admin and
+/// `None` keys, Anthropic's, and OpenRouter's. The one place a hyphenated `sk-` prefix is a key's.
 const SECRET_KEY_FAMILIES: &[&str] = &["proj-", "svcacct-", "admin-", "None-", "ant-", "or-v1-"];
 
-/// The fewest characters of the random body that follows a family word: an issuer writes a long one (OpenAI's
-/// `proj-` about 150, Anthropic's `ant-api03-` about 100), and words joined by `-` are shorter.
+/// The fewest characters of the body that follows a family word: an issuer writes a long one (OpenAI's `proj-`
+/// about 150, Anthropic's `ant-api03-` about 100, OpenRouter's 64).
 const FAMILY_BODY: usize = 32;
 
-/// The fewest characters of the longest run without `-` or `_` in that body: a key's body is random, so it holds a
-/// long unbroken run, and a phrase joined by `-` or `_` (`Dashboard-Release-Notes-2024-Q3-Final`,
-/// `Quarterly_Roadmap_Review_2024_Q3_Notes`) holds none.
-const FAMILY_RUN: usize = 16;
+/// The fewest characters of a bare `sk-` key's body: the shortest an issuer writes is LiteLLM's
+/// `token_urlsafe(16)`, 22.
+const BARE_BODY: usize = 20;
 
-/// What breaks a run of a key's body: the joiners of words, `-` and `_`.
+/// What joins the words of a phrase: `-` and `_`.
 const JOINERS: [char; 2] = ['-', '_'];
 
-/// A secret key's body after `sk-`, in one of its issuers' families: a family word ([`SECRET_KEY_FAMILIES`]) and a
-/// random body of 32 or more of the issuer's characters mixing upper-case and lower-case letters and digits that holds
-/// one unbroken run without `-` or `_` of 16 or more, or OpenRouter's `or-v1-` and 64 hex digits; with no family word,
-/// a random body that is one unbroken token (no `-` or `_`), or one token of 32 or more letters and digits holding a
-/// digit (DeepSeek's 32 hex digits, OpenAI's legacy 48). Words joined by `-` or `_`, such as `learn-pipeline`,
-/// `Fraud-Model-2024-Q3-v1`, `Release_Notes_2024_Q3_Final` or, after a family word, `admin-Dashboard-v2-Final`,
-/// `admin-Dashboard-Release-Notes-2024-Q3-Final` and `proj-Quarterly_Roadmap_Review_2024_Q3_Notes`, are none of them.
+/// A secret key's body after `sk-`: a family word ([`SECRET_KEY_FAMILIES`]) and 32 or more characters, or with no
+/// family word 20 or more, that are no phrase ([`phrase`]). A random body of a real key is never words: the chance
+/// is pinned per family in `credential_shape/sampled.rs`. So `Fraud-Model-2024-Q3-v1`, `Release_Notes_2024_Q3_Final`
+/// or, after a family word, `admin-Dashboard-Release-Notes-2024-Q3-Final` and
+/// `proj-Quarterly_Roadmap_Review_2024_Q3_Notes` are words, and `pUcvUHI2TNjrIO_NemOX6G` is a key.
 fn secret_key(body: &str) -> bool {
-    let random = SECRET_KEY_FAMILIES
+    let (random, fewest) = match SECRET_KEY_FAMILIES
         .iter()
-        .find_map(|family| body.strip_prefix(family));
-    match random {
-        Some(random) => {
-            (random.len() >= FAMILY_BODY
-                && mixed(random)
-                && random.split(JOINERS).any(|run| run.len() >= FAMILY_RUN))
-                || (body.starts_with("or-v1-")
-                    && random.len() == 64
-                    && random.chars().all(|c| c.is_ascii_hexdigit()))
-        }
-        None => {
-            (mixed(body) && !body.contains(JOINERS))
-                || (body.len() >= 32
-                    && body.chars().all(|c| c.is_ascii_alphanumeric())
-                    && body.chars().any(|c| c.is_ascii_digit()))
-        }
-    }
+        .find_map(|family| body.strip_prefix(family))
+    {
+        Some(random) => (random, FAMILY_BODY),
+        None => (body, BARE_BODY),
+    };
+    random.len() >= fewest && !phrase(random)
 }
 
-/// A random body: 20 or more letters, digits, `_` and `-` mixing upper-case and lower-case letters and digits.
-fn mixed(body: &str) -> bool {
-    body.len() >= 20
-        && body.chars().any(|c| c.is_ascii_uppercase())
-        && body.chars().any(|c| c.is_ascii_lowercase())
-        && body.chars().any(|c| c.is_ascii_digit())
+/// Whether `body` is a phrase: two or more segments joined by `-` or `_`, every one of them [`a_word`].
+fn phrase(body: &str) -> bool {
+    body.contains(JOINERS) && body.split(JOINERS).all(a_word)
+}
+
+/// Whether `segment` is shaped like a word: `Word`, `word`, `WORD`, all digits, or a tag (one letter and one or two
+/// digits: `Q3`, `v2`, `v10`).
+fn a_word(segment: &str) -> bool {
+    let all = |text: &[u8], class: fn(&u8) -> bool| !text.is_empty() && text.iter().all(class);
+    let bytes = segment.as_bytes();
+    let Some((first, rest)) = bytes.split_first() else {
+        return false;
+    };
+    all(bytes, u8::is_ascii_lowercase)
+        || all(bytes, u8::is_ascii_uppercase)
+        || all(bytes, u8::is_ascii_digit)
+        || (first.is_ascii_uppercase() && all(rest, u8::is_ascii_lowercase))
+        || (first.is_ascii_alphabetic() && rest.len() <= 2 && all(rest, u8::is_ascii_digit))
 }
 
 /// An AWS access key id's body: 16 upper-case letters or digits.
@@ -360,5 +358,7 @@ fn looks_like_a_token(user: &str) -> bool {
             && user.chars().any(|c| c.is_ascii_alphabetic()))
 }
 
+#[cfg(test)]
+mod sampled;
 #[cfg(test)]
 mod tests;

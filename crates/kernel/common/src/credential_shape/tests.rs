@@ -190,10 +190,10 @@ fn a_value_that_only_looks_like_one_is_shown_whole() {
 
 /// Every `sk-` family masked and every look-alike whole, in one table (`true`: a key, masked; `false`: words,
 /// shown whole). The families: OpenAI's `proj-`, `svcacct-`, `admin-` and `None-` keys (their bodies hold `_` and
-/// `-`), Anthropic's `ant-api03-`, `ant-admin01-` and `ant-oat01-`, OpenRouter's `or-v1-` (64 hex, or a mixed
-/// body), DeepSeek's 32 hex, OpenAI's legacy 48 and a bare unbroken mixed token, with bodies holding `_` and `-`,
-/// and GitHub's fine-grained `github_pat_`. The look-alikes: words joined by `-` or `_`, bare or after a family
-/// word, and bodies one short of a rule.
+/// `-`), Anthropic's `ant-api03-`, `ant-admin01-` and `ant-oat01-`, OpenRouter's `or-v1-`, DeepSeek's 32 hex,
+/// OpenAI's legacy 48 and a bare random body (LiteLLM's `token_urlsafe`), with bodies holding `_` and `-`, and
+/// GitHub's fine-grained `github_pat_`. The look-alikes: phrases, every segment between `-` and `_` a word, bare or
+/// after a family word, and bodies one short of their family's length.
 const SECRET_KEYS: &[(&str, bool)] = &[
     (
         "sk-proj-LEAKPROJ0123456789ab_cd-efT3BlbkFJghijklMNOPqrst4567",
@@ -253,24 +253,51 @@ const SECRET_KEYS: &[(&str, bool)] = &[
     ("sk-ant-Colony-Report-2024-v2", false),
     ("sk-None-Release-Notes-2024-Q3", false),
     ("sk-proj-roadmap-and-pipeline-notes", false),
-    // RR8-06: a long phrase after a family word, 32 or more characters, mixed, but no run of 16 without `-`.
+    // RR8-06: a long phrase after a family word, 32 or more characters.
     ("sk-admin-Dashboard-Release-Notes-2024-Q3-Final", false),
     ("sk-proj-Quarterly-Roadmap-Review-2024-Q3-Notes", false),
     ("sk-ant-Colony-Survey-Report-2024-Region-North-v2", false),
     ("sk-None-Release-Notes-For-Version-2024-Q3-Final", false),
-    // one run of 15 without `-` in a long mixed body is still words; 16 is a key's run
-    ("sk-proj-Abcdefghij01234-Notes-2024-Q3-Final", false),
-    ("sk-proj-Abcdefghij012345-Notes-2024-Q3-Final", true),
-    // RR9-05: `_` breaks a run too, so the same phrases joined by `_` (or by both) are words, bare or after a
-    // family word; a run of 15 between `_` is still words, 16 a key's run.
+    // RR9-05: the same phrases joined by `_` (or by both) are words too, bare or after a family word.
     ("sk-proj-Quarterly_Roadmap_Review_2024_Q3_Notes", false),
     ("sk-admin-Dashboard_Release_Notes_2024_Q3_Final", false),
     ("sk-ant-Colony_Survey_Report_2024_Region_North_v2", false),
     ("sk-None-Release_Notes_For_Version_2024_Q3_Final", false),
     ("sk-svcacct-Service_Account-Rotation_Notes_2024_Q3", false),
     ("sk-Release_Notes_2024_Q3_Final_Draft", false),
-    ("sk-proj-Abcdefghij01234_Notes_2024_Q3_Final", false),
-    ("sk-proj-Abcdefghij012345_Notes_2024_Q3_Final", true),
+    // D-24(1): a phrase is two or more segments, each `Word`, `word`, `WORD`, all digits or a tag (a letter and one
+    // or two digits); one segment that is none of them (a third digit, a digit inside a word, a capital inside a
+    // word, an empty segment between two joiners) makes the body a key.
+    ("sk-proj-Quarterly-Roadmap-Review-2024-Q3-v10", false),
+    ("sk-proj-QUARTERLY_roadmap_Review_2024_q3_NOTES", false),
+    ("sk-proj-Quarterly-Roadmap-Review-2024-Q3-v100", true),
+    ("sk-proj-Quarterly-Roadmap-Review-2024-Q3-N0tes", true),
+    ("sk-proj-Quarterly_Roadmap_Review_2024_Q3_iPhone", true),
+    ("sk-proj-Quarterly-Roadmap--Review-2024-Q3-Notes", true),
+    ("sk-Release-Notes-2024-Q3-Final-Draft-v2", false),
+    ("sk-Release-Notes-2024-Q3-Final-Draft-v2x", true),
+    // RR10-01: LiteLLM's bare `sk-` and `token_urlsafe`, a base64url body holding `_` and no `-`.
+    ("sk-pUcvUHI2TNjrIO_NemOX6G", true),
+    ("sk-gK2C7XV9EI_swgq7OTHFJu", true),
+    ("sk-D7APvkqOfvpuD5Bmosmw6_", true),
+    ("sk-55YQh9NFswB1R08bmzeAwoSR4o_wKmXY", true),
+    // RR10-02: real-shaped Anthropic and `None-` keys whose base64url body holds no 16 characters between joiners.
+    (
+        "sk-ant-api03-72yIooONY2l1IQI--CFN_7xYNwbv-Roy31rumE6_a1Wy0eK_atP3vJmtOQ-rTdc-XdjZ2GZQkKi29o_bC_h-e383EHRgyAA",
+        true,
+    ),
+    (
+        "sk-ant-admin01-NQ3uwLlrG0a7h__MTBWwRQBbW-B-dAzaLz5wNNiK_3-ArRZy64BqUsh_LkTM33Qx_TPu-3B3be28jS-K3Mmg-l8ENbvfJAA",
+        true,
+    ),
+    (
+        "sk-ant-oat01-Vmyvpy-465CebYc_IOVSwzpyCshW_lHepQrP-kSd4Qz_b15I56I7_2-hm_YxKc5SYVMdUWf_ioioj-yiqSs_Jk4zWW9jMAA",
+        true,
+    ),
+    (
+        "sk-None-qZFHfyDDAf7stqf_wWPST3BlbkFJh-IghC-T_D0ErYUh-u38",
+        true,
+    ),
     // Real keys whose base64url body holds `_` and `-`, and GitHub's fine-grained token, whose body holds `_`.
     (
         "sk-proj-LEAKh4elx_34l2HBW8NUylHDAD4Gvs_4xNW6gCRxnEIAj0l-uaEVHOHAuMaNiHq9gByDZ9_wV7wQjlKA7GA1fEUFZ4u5Fbzy8MIi6_b0CQdar20lPasYhknq4XmyQnev7X-wWE5FG9i9d1LudOqFFSFJLMVG",
@@ -296,14 +323,18 @@ const SECRET_KEYS: &[(&str, bool)] = &[
         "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",
         true,
     ),
-    // one short of a rule: a family body of 31, OpenRouter's 63 hex, DeepSeek's 31, no digit
-    ("sk-proj-A1b2A1b2A1b2A1b2A1b2A1b2A1b2A1b", false),
+    // A body that is no phrase and as long as its family's is a key whatever its letters: OpenRouter's 63 hex,
+    // DeepSeek's 31, a body of one case.
     (
         "sk-or-v1-9849dd7b7fa51192a6acecc22986f3c93749a2582d4aab78aed7b408a756c46",
-        false,
+        true,
     ),
-    ("sk-21f575e1710302d99b29fac9c2b7d26", false),
-    ("sk-abcdefabcdefabcdefabcdefabcdefabcdef", false),
+    ("sk-21f575e1710302d99b29fac9c2b7d26", true),
+    ("sk-abcdefabcdefabcdefabcdefabcdefabcdef", true),
+    // one short of a family's length: a body of 31 after a family word, 19 after a bare `sk-`
+    ("sk-proj-A1b2A1b2A1b2A1b2A1b2A1b2A1b2A1b", false),
+    ("sk-A1b2A1b2A1b2A1b2A1b", false),
+    ("sk-A1b2A1b2A1b2A1b2A1b2", true),
 ];
 
 /// The door: a value is redacted on its raw text, then escaped, so a credential right after a control, a
