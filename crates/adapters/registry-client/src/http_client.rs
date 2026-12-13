@@ -248,16 +248,6 @@ enum Why {
     Unanswered(OutcomeClass, Option<Cause>),
 }
 
-impl Unread {
-    /// The answer was larger than its limit, at the address called.
-    fn over() -> Self {
-        Unread {
-            why: Why::Over,
-            hop: None,
-        }
-    }
-}
-
 /// An answer's status and whole body (ADR 0250: the port read at most the call's cap, all of it within its
 /// timeout), or why there is none, for the call sent to `sent`. The transport's own text (`outcome.detail`) is not
 /// kept: it names the address as the `url` crate rewrote it, so an error names the address as written, and says the
@@ -320,12 +310,14 @@ fn unanswered(class: OutcomeClass, cause: Option<Cause>) -> String {
 /// error both adapters give, so their text is one.
 #[cfg(any(test, feature = "testing"))]
 pub(crate) fn oversized(metadata: &PackageMetadata) -> RegistryError {
-    unread(
-        Unread::over(),
-        &metadata.wasm_url,
-        &subject_of(metadata),
-        || over_text(metadata),
-    )
+    // Read at the address called: the memory registry follows no redirect.
+    let over = Unread {
+        why: Why::Over,
+        hop: None,
+    };
+    unread(over, &metadata.wasm_url, &subject_of(metadata), || {
+        over_text(metadata)
+    })
 }
 
 fn subject_of(metadata: &PackageMetadata) -> String {
