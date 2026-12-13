@@ -239,10 +239,12 @@ impl RegistryRoot {
 }
 
 /// The root a user meant by a text whose path ends in the protocol's version prefix: the text as they wrote it
-/// (`written`) without its trailing `/v1`s when the parser takes that as a root, else the `url` crate's root
-/// (`root`) without them, which it always takes (`…/x/v1/.`, `…/x/v1/%2e` and `…/x\v1` reach `/v1` only once
-/// normalized, so their written text holds no `/v1` to cut). Either way E067's remedy is a root
-/// [`RegistryRoot::parse`] accepts: following it clears the error.
+/// (`written`) without its trailing `/v1`s when that is tidy ([`tidy`]: the parser would not resolve any of its path)
+/// and the parser takes it as a root, else the `url` crate's root (`root`) without them, which it always takes and
+/// which is tidy (`…/x/v1/.`, `…/x/v1/%2e` and `…/x\v1` reach `/v1` only once normalized, so their written text holds
+/// no `/v1` to cut; `…/x/v1/../v1` and `…/x/%2e%2e/v1` hold one, but the dot segment before it is resolved). Either
+/// way E067's remedy is a root [`RegistryRoot::parse`] accepts, as the request will use it: following it clears the
+/// error.
 fn meant(written: &str, root: &str) -> String {
     let cut = |mut text: &str| {
         while let Some(without) = text.strip_suffix(PREFIX) {
@@ -252,11 +254,24 @@ fn meant(written: &str, root: &str) -> String {
     };
     let as_written = cut(written);
     // The guard keeps the check one level deep: a text that is its own cut goes to the `url` crate's root.
-    if as_written != written && RegistryRoot::parse(&as_written).is_ok() {
+    if as_written != written && tidy(&as_written) && RegistryRoot::parse(&as_written).is_ok() {
         as_written
     } else {
         cut(root)
     }
+}
+
+/// Whether the path of `text` (after its `scheme://` authority) holds nothing the parser resolves or rewrites: no
+/// `\` and no dot segment, `.` or `..`, a dot written as `%2e` (any case) or as itself.
+fn tidy(text: &str) -> bool {
+    let path = text.split_once("://").map_or(text, |(_, rest)| rest);
+    !path.contains('\\')
+        && !path.split('/').skip(1).any(|segment| {
+            matches!(
+                segment.to_ascii_lowercase().replace("%2e", ".").as_str(),
+                "." | ".."
+            )
+        })
 }
 
 /// The root as the `url` crate writes it ([`RegistryRoot::as_str`]). A message names [`RegistryRoot::written`]
@@ -475,6 +490,12 @@ mod tests {
             ("http://127.0.0.1:1/x/v1/./v1", "http://127.0.0.1:1/x"),
             ("HTTP://127.0.0.1:1/p q/v1/.", "http://127.0.0.1:1/p%20q"),
             ("http://127.0.0.1:1/v1/.", "http://127.0.0.1:1"),
+            // A dot segment written before the last `/v1`: the parser resolves it, so the remedy is the tidied root.
+            ("http://127.0.0.1:1/x/v1/../v1", "http://127.0.0.1:1/x"),
+            ("http://127.0.0.1:1/x/%2e%2e/v1", "http://127.0.0.1:1"),
+            ("http://127.0.0.1:1/x/v1/%2e%2e/v1", "http://127.0.0.1:1/x"),
+            ("http://127.0.0.1:1/x/./y/v1", "http://127.0.0.1:1/x/y"),
+            ("http://127.0.0.1:1/x/%2E./v1", "http://127.0.0.1:1"),
         ] {
             let Err(RootError::EndsInPrefix { root: named, .. }) = RegistryRoot::parse(text) else {
                 panic!("{text}: not refused for its /v1");
