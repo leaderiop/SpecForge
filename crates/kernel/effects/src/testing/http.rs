@@ -165,6 +165,7 @@ impl Http for FakeHttp {
                     headers: Vec::new(),
                     body: Vec::new(),
                     detail: None,
+                    cause: None,
                 };
             }
             let Some(route) = self.routes.get(&url) else {
@@ -212,6 +213,7 @@ impl Http for FakeHttp {
                 headers: kept(&route.headers, request),
                 body: route.body[..route.body.len().min(cap)].to_vec(),
                 detail: None,
+                cause: None,
             };
         }
     }

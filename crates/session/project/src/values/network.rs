@@ -636,6 +636,7 @@ mod tests {
             headers: Vec::new(),
             body: b"<svg/>".to_vec(),
             detail: None,
+            cause: None,
         };
         let whole = Some(ByteRange::Whole { max: 1024 });
         assert_eq!(served(whole, chunked.clone(), 1024).total_len, Some(6));

@@ -20,8 +20,8 @@ use specforge_effects::http::{
     BODY_CEILING, CONNECT_TIMEOUT, TIMEOUT_CEILING, hop_method, status_class,
 };
 use specforge_effects::{
-    Http, HttpOutcome, HttpRequest, OutcomeClass, Private, Redirected, Redirects, ResolveOutcome,
-    ResolveRequest, TlsOutcome, TlsRequest, Unreachable,
+    Cause, Http, HttpOutcome, HttpRequest, OutcomeClass, Private, Redirected, Redirects,
+    ResolveOutcome, ResolveRequest, TlsOutcome, TlsRequest, Unreachable,
 };
 
 mod address;
@@ -421,7 +421,8 @@ impl Http for Client {
                         }
                         class => class,
                     };
-                    return HttpOutcome::unreachable(&url, class, chain(&e));
+                    return HttpOutcome::unreachable(&url, class, chain(&e))
+                        .caused_by(cause_of(&e));
                 }
             };
             let status = response.status().as_u16();
@@ -445,11 +446,17 @@ impl Http for Client {
                 // The redirect not followed keeps its status and kept headers (its `location`): with
                 // `max_redirects` 0, it is what the caller asked for.
                 Err((why, detail)) => {
+                    // A `Location` that is no URL is refused too: told apart from a policy's refusal.
+                    let cause = parsed
+                        .join(location)
+                        .is_err()
+                        .then_some(Cause::LocationNoUrl);
                     return HttpOutcome {
                         status: Some(status),
                         headers: kept_headers(&response, request),
                         ..HttpOutcome::failed(&url, OutcomeClass::Redirect(why), detail)
-                    };
+                    }
+                    .caused_by(cause);
                 }
             };
             if parsed.origin() != to.origin() {
@@ -562,6 +569,7 @@ fn answer(
         headers,
         body: Vec::new(),
         detail: None,
+        cause: None,
     };
     let cap = request.body_cap.min(BODY_CEILING);
     if response.content_length().is_some_and(|n| n > cap) {
@@ -648,6 +656,41 @@ fn class_of(error: &reqwest::Error) -> Unreachable {
     } else {
         Unreachable::Reset
     }
+}
+
+/// What `error` met, finer than [`class_of`], when it is a cause a person must tell apart to fix it (ADR 0335): a
+/// certificate this machine does not trust (rustls's `InvalidCertificate`, whatever the verifier's reason), an
+/// `https://` server that answered in something other than TLS (rustls could not read its record:
+/// `InvalidMessage`), or an answer that is not HTTP (hyper could not parse its head).
+fn cause_of(error: &reqwest::Error) -> Option<Cause> {
+    let mut source: Option<&(dyn StdError + 'static)> = Some(error);
+    while let Some(e) = source {
+        match e.downcast_ref::<rustls::Error>() {
+            Some(rustls::Error::InvalidCertificate(_)) => return Some(Cause::UntrustedCertificate),
+            Some(rustls::Error::InvalidMessage(_)) => return Some(Cause::NotTls),
+            Some(_) => return None,
+            None => {}
+        }
+        // shortcut: hyper, which reqwest reads an answer with, is no dependency of this crate (no Cargo change), so
+        // its parse error is known by the words it is written with (`invalid HTTP version parsed`, `message head is
+        // too large`, hyper 1's `Kind::Parse`); a dependency on hyper would read `hyper::Error::is_parse` instead.
+        let said = e.to_string();
+        if said.ends_with(" parsed")
+            || said.contains(" parsed (")
+            || said == "message head is too large"
+        {
+            return Some(Cause::NotHttp);
+        }
+        // An `io::Error`'s `source` skips the error it wraps: step into it.
+        source = match e
+            .downcast_ref::<std::io::Error>()
+            .and_then(|io| io.get_ref())
+        {
+            Some(inner) => Some(inner as &(dyn StdError + 'static)),
+            None => e.source(),
+        };
+    }
+    None
 }
 
 /// `error` and its causes, for a person.

@@ -39,7 +39,7 @@ pub use fs::{
 pub use gate::{Port, gate};
 pub use git::{Git, SharedGit};
 pub use grant::{Denial, Denied, Grant, Granted, Need, OutsideRoot, Uses};
-pub use http::{Http, HttpOutcome, Redirects, ResolveOutcome, SharedHttp, TlsOutcome};
+pub use http::{Cause, Http, HttpOutcome, Redirects, ResolveOutcome, SharedHttp, TlsOutcome};
 pub use journal::{Answer, EffectJournal, EffectRecord, LentRecord, RecordDigest};
 pub use mode::{Asker, Effects, EffectsMode, Served};
 pub use process::{Ceiling, Output, Process, ProcessClass, ProcessOutcome, SharedProcess, Shown};

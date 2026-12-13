@@ -154,6 +154,39 @@ fn redirects_past_the_limit_are_refused() {
     );
 }
 
+/// A redirect to a `Location` that is no URL is refused, told apart from one a policy refuses; a hop that fails
+/// names itself as the outcome's `final_url`, not the address first called.
+#[test]
+fn a_location_that_is_no_url_is_its_own_cause_and_a_failed_hop_is_named() {
+    let base = Server::reply(|_, _| moved("http://[::1")).base;
+    let outcome = Client::new().request(&private(&format!("{base}/")), &Any);
+    assert_eq!(
+        (outcome.class, outcome.cause),
+        (
+            OutcomeClass::Redirect(Redirected::Refused),
+            Some(specforge_effects::Cause::LocationNoUrl)
+        ),
+        "{outcome:?}"
+    );
+    let policy = Server::reply(|_, _| moved("https://127.0.0.1:1/")).base;
+    let refused = Client::new().request(
+        &private(&format!("{policy}/")),
+        &specforge_effects::http::SameScheme,
+    );
+    assert_eq!(
+        (refused.class, refused.cause),
+        (OutcomeClass::Redirect(Redirected::Refused), None),
+        "{refused:?}"
+    );
+    let hop = Server::reply(|_, _| moved("http://127.0.0.1:1/cdn/x")).base;
+    let failed = Client::new().request(&private(&format!("{hop}/r")), &Any);
+    assert!(
+        matches!(failed.class, OutcomeClass::Unreachable(_)),
+        "{failed:?}"
+    );
+    assert_eq!(failed.final_url, "http://127.0.0.1:1/cdn/x", "{failed:?}");
+}
+
 #[test]
 fn a_sensitive_header_is_dropped_on_a_redirect_to_another_origin() {
     let seen_there = Server::reply(|_, _| ok("there"));

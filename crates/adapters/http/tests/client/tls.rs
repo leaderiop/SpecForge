@@ -41,8 +41,50 @@ fn tls_rejection_is_one_class() {
             OutcomeClass::Unreachable(Unreachable::Tls),
             "{outcome:?}"
         );
+        // Told apart from a server that speaks no TLS: its certificate is one this machine does not trust.
+        assert_eq!(
+            outcome.cause,
+            Some(specforge_effects::Cause::UntrustedCertificate),
+            "{outcome:?}"
+        );
         assert!(outcome.body.is_empty());
     }
+}
+
+/// A server that answers in neither TLS nor HTTP (an SSH banner): `https://` to it met no TLS, `http://` no HTTP,
+/// each its own cause beside the class (`tls`, and the `reset` every other failure to read an answer is), so a
+/// person reads which.
+#[test]
+fn a_server_that_speaks_neither_tls_nor_http_is_told_apart() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    std::thread::spawn(move || {
+        for stream in listener.incoming() {
+            let Ok(mut stream) = stream else { continue };
+            let _ = stream.write_all(b"SSH-2.0-OpenSSH_9.6\r\n");
+            let mut byte = [0u8; 64];
+            let _ = stream.read(&mut byte);
+        }
+    });
+    let https = Client::new().request(&private(&format!("https://127.0.0.1:{port}/")), &Any);
+    assert_eq!(
+        (https.class, https.cause),
+        (
+            OutcomeClass::Unreachable(Unreachable::Tls),
+            Some(specforge_effects::Cause::NotTls)
+        ),
+        "{https:?}"
+    );
+    let http = Client::new().request(&private(&format!("http://127.0.0.1:{port}/")), &Any);
+    assert_eq!(
+        http.cause,
+        Some(specforge_effects::Cause::NotHttp),
+        "{http:?}"
+    );
+    assert!(
+        matches!(http.class, OutcomeClass::Unreachable(_)),
+        "{http:?}"
+    );
 }
 
 /// A TLS server on loopback answering each connection as [`serve`] does, under the certificate for `localhost` and

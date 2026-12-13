@@ -201,6 +201,25 @@ pub struct HttpOutcome {
     pub body: Vec<u8>,
     /// For a person: what the transport said, when the class is a failure.
     pub detail: Option<String>,
+    /// What the failure met, finer than its class, when the transport could tell (an untrusted certificate, a server
+    /// that does not speak TLS or HTTP, a redirect to no URL): what a person must tell apart to fix it.
+    pub cause: Option<Cause>,
+}
+
+/// What a call that got no answer met, finer than its class: what a person must tell apart to fix it, so a caller can
+/// say it in its own words without quoting the transport's text (which names the address as the `url` crate rewrote
+/// it).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Cause {
+    /// The server's certificate is not one this machine trusts: an issuer it does not know, expired, or another
+    /// host's.
+    UntrustedCertificate,
+    /// The server at an `https://` address answered in something other than TLS.
+    NotTls,
+    /// The server answered with something other than HTTP.
+    NotHttp,
+    /// A redirect's `Location` is no URL.
+    LocationNoUrl,
 }
 
 impl HttpOutcome {
@@ -218,7 +237,13 @@ impl HttpOutcome {
             headers: Vec::new(),
             body: Vec::new(),
             detail: Some(detail.into()),
+            cause: None,
         }
+    }
+
+    /// This outcome, its failure known to have met `cause`.
+    pub fn caused_by(self, cause: Option<Cause>) -> Self {
+        HttpOutcome { cause, ..self }
     }
 
     /// The kept header `name` (case-insensitive).
