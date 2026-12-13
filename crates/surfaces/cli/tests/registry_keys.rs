@@ -31,8 +31,13 @@ fn one_registry(alias: &str, url: &str) -> TestProject {
     project(json!([{"alias": alias, "url": url, "default_registry": true}]))
 }
 
-/// `args` run on `project`, human and `--format json`: every stream is free of the key, and something was masked.
-fn shows_it_masked(project: &TestProject, args: &[&str]) {
+/// The lock of one extension from the default registry: `update` asks the registry (and reads the credential store)
+/// for it. With no lock, `update` stops at E033 before it reads `registries`.
+const LOCK: &str = r#"{"lockfile_version":1,"entries":[{"name":"@acme/x","version":"1.0.0","source":"registry","wasm_hash":"0000000000000000000000000000000000000000000000000000000000000000"}]}"#;
+
+/// `args` run on `project`, human and `--format json`: every stream is free of the key, something was masked, and
+/// each run names the diagnostic `code`.
+fn shows_it_masked(project: &TestProject, args: &[&str], code: &str) {
     for json in [false, true] {
         let mut args = args.to_vec();
         if json {
@@ -41,8 +46,8 @@ fn shows_it_masked(project: &TestProject, args: &[&str]) {
         let run = Cli::on(project).run(&args);
         let all = format!("{}{}", run.stdout, run.stderr);
         assert!(
-            !all.contains(MARK) && all.contains("****"),
-            "{args:?}:\n{all}"
+            !all.contains(MARK) && all.contains("****") && all.contains(code),
+            "{args:?} ({code}):\n{all}"
         );
     }
 }
@@ -62,7 +67,8 @@ fn keep(project: &TestProject, store: &Value) {
 }
 
 /// E067 (a root refused for its control character or its `/v1`) and R005 (a request refused at 127.0.0.1:1) name the
-/// root as written, a key in it masked after every escape.
+/// root as written, a key in it masked after every escape: `add`, and `update` of a locked extension, which reaches
+/// the registry.
 #[specforge_test(requirement = "FEATURE-030")]
 fn add_and_update_mask_a_key_in_a_root_after_every_escape() {
     for before in BEFORE {
@@ -70,8 +76,11 @@ fn add_and_update_mask_a_key_in_a_root_after_every_escape() {
             format!("http://127.0.0.1:1/p{before}{KEY}/v1"),
             format!("http://127.0.0.1:1/p{before}{KEY}"),
         ] {
-            let p = one_registry("a", &url);
-            shows_it_masked(&p, &["add", "@acme/x"]);
+            let p = one_registry("a", &url).file("specforge.lock", LOCK);
+            let refused = url.ends_with("/v1") || before.chars().any(char::is_control);
+            let code = if refused { "E067" } else { "R005" };
+            shows_it_masked(&p, &["add", "@acme/x"], code);
+            shows_it_masked(&p, &["update"], code);
         }
     }
 }
@@ -97,14 +106,20 @@ fn a_wrong_typed_registries_member_quotes_no_value() {
     }
 }
 
-/// doctor's credential lines and add's R010, R011 and R-AUTH-020 name a stored root through the door: a key right
-/// after `/`, or after an escape the store keeps percent-encoded, is masked.
+/// doctor's credential lines, and add's and update's R010, R011 and R-AUTH-020, name a stored root through the door: a
+/// key right after `/`, or after an escape the store keeps percent-encoded, is masked.
 #[specforge_test(requirement = "FEATURE-110")]
-fn doctor_and_add_mask_a_key_in_a_stored_root() {
+fn doctor_add_and_update_mask_a_key_in_a_stored_root() {
     let entries = [
-        json!({"token_env": "SPECFORGE_RR8_UNSET_VARIABLE"}),
-        json!({"token_file": "/nonexistent/specforge-rr8-token"}),
-        json!({"token": "t", "expires_at": "2020-01-01T00:00:00Z"}),
+        (json!({"token_env": "SPECFORGE_RR8_UNSET_VARIABLE"}), "R010"),
+        (
+            json!({"token_file": "/nonexistent/specforge-rr8-token"}),
+            "R011",
+        ),
+        (
+            json!({"token": "t", "expires_at": "2020-01-01T00:00:00Z"}),
+            "R-AUTH-020",
+        ),
     ];
     for before in ["/", " ", "\u{e9}", "\u{202e}"] {
         let url = format!("http://127.0.0.1:1/p{before}{KEY}");
@@ -112,14 +127,15 @@ fn doctor_and_add_mask_a_key_in_a_stored_root() {
             .unwrap()
             .as_str()
             .to_string();
-        for entry in &entries {
-            let p = one_registry("a", &url);
+        for (entry, code) in &entries {
+            let p = one_registry("a", &url).file("specforge.lock", LOCK);
             keep(
                 &p,
                 &json!({"format_version": 2, "registries": {stored.clone(): entry}}),
             );
-            shows_it_masked(&p, &["doctor"]);
-            shows_it_masked(&p, &["add", "@acme/x"]);
+            shows_it_masked(&p, &["doctor"], "registry");
+            shows_it_masked(&p, &["add", "@acme/x"], code);
+            shows_it_masked(&p, &["update"], code);
         }
     }
 }
@@ -128,12 +144,15 @@ fn doctor_and_add_mask_a_key_in_a_stored_root() {
 #[specforge_test(requirement = "FEATURE-110")]
 fn login_and_logout_mask_a_key_in_an_alias_or_a_root() {
     let root = format!("http://127.0.0.1:1/{KEY}");
-    let p = one_registry(KEY, &root);
+    let p = one_registry(KEY, &root).file("greet.wasm", crate::support::registry::greet_wasm());
+    let wasm = p.root().join("greet.wasm");
     // login asks 127.0.0.1:1, which refuses: R005 names the address.
-    shows_it_masked(&p, &["login", "--registry", KEY, "--token", "t"]);
+    shows_it_masked(&p, &["login", "--registry", KEY, "--token", "t"], "R005");
+    // Nothing kept: publish is refused before it asks (R001), naming the alias and the login that would fix it.
+    shows_it_masked(&p, &["publish", wasm.to_str().unwrap()], "R001");
     // Nothing kept: logout says so, naming the alias, or the root it was given.
-    shows_it_masked(&p, &["logout"]);
-    shows_it_masked(&p, &["logout", "--url", &root]);
+    shows_it_masked(&p, &["logout"], "****");
+    shows_it_masked(&p, &["logout", "--url", &root], "****");
     // A root logout refuses is named through the door, never quoted raw by the argument parser.
     for refused in [
         format!("http://127.0.0.1:1/p\u{1b}{KEY}"),
@@ -216,8 +235,9 @@ const GLUED: [(&str, &str); 3] = [
 ];
 
 /// A store an older binary wrote (no format marker), or one whose marker is another value, is refused by every reader
-/// as R012 (doctor counts it unusable), and no key, root or entry of it is shown: doctor, login, logout, add and
-/// publish, human and JSON, and `specforge.add_extension` over MCP. Nothing is written: the file is left as it was.
+/// as R012 (doctor counts it unusable), and no key, root or entry of it is shown: doctor, login, logout, add, update
+/// (of a locked extension, so it reaches the store) and publish, human and JSON, and `specforge.add_extension` over
+/// MCP. Nothing is written: the file is left as it was.
 #[specforge_test(requirement = "FEATURE-110")]
 fn a_store_an_older_binary_wrote_is_refused_by_every_reader_and_shows_none_of_its_keys() {
     let mut registries = serde_json::Map::new();
@@ -238,7 +258,8 @@ fn a_store_an_older_binary_wrote_is_refused_by_every_reader_and_shows_none_of_it
         json!({"token_env": "SPECFORGE_D21_UNSET"}),
     );
     let p = one_registry("local", "http://127.0.0.1:1")
-        .file("greet.wasm", crate::support::registry::greet_wasm());
+        .file("greet.wasm", crate::support::registry::greet_wasm())
+        .file("specforge.lock", LOCK);
     let wasm = p.root().join("greet.wasm");
     let wasm = wasm.to_str().unwrap();
     let path = p.home().join(".specforge/credentials.json");
@@ -255,12 +276,13 @@ fn a_store_an_older_binary_wrote_is_refused_by_every_reader_and_shows_none_of_it
         if let Some(marker) = &marker {
             store["format_version"] = marker.clone();
         }
-        let runs: [&[&str]; 6] = [
+        let runs: [&[&str]; 7] = [
             &["doctor"],
             &["login", "--token", "t"],
             &["logout"],
             &["logout", "--url", "http://127.0.0.1:1"],
             &["add", "@acme/x"],
+            &["update"],
             &["publish", wasm],
         ];
         for args in runs {
