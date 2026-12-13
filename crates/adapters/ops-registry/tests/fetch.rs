@@ -612,7 +612,7 @@ fn a_download_that_misses_is_refused_and_pins_nothing() {
 fn store_credentials(project: &Project, json: &str) {
     let home = project.dir.home();
     std::fs::create_dir_all(home).expect("the home directory is created");
-    let store = format!(r#"{{"registries":{{"{REGISTRY_URL}":{json}}}}}"#);
+    let store = format!(r#"{{"format_version":2,"registries":{{"{REGISTRY_URL}":{json}}}}}"#);
     std::fs::write(home.join("credentials.json"), store).expect("the credentials file is writable");
 }
 

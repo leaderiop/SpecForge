@@ -860,7 +860,7 @@ fn logout_without_a_registry_forgets_the_default_registrys_credential() {
     std::fs::write(
         store.join("credentials.json"),
         serde_json::json!({
-            "registries": { default_root.clone(): { "token": "t1" }, other_root.clone(): { "token": "t2" } }
+            "format_version": 2, "registries": { default_root.clone(): { "token": "t1" }, other_root.clone(): { "token": "t2" } }
         })
         .to_string(),
     )
@@ -1144,7 +1144,7 @@ fn add_from_a_private_registry_with_a_stored_credential() {
     std::fs::create_dir_all(dir.home().join(".specforge")).unwrap();
     std::fs::write(
         dir.home().join(".specforge/credentials.json"),
-        serde_json::json!({"registries": {registry.root().as_str(): {"token": registry.token()}}})
+        serde_json::json!({"format_version": 2, "registries": {registry.root().as_str(): {"token": registry.token()}}})
             .to_string(),
     )
     .unwrap();

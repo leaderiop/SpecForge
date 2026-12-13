@@ -11,12 +11,28 @@ use super::registry_config::{RegistryCredential, kind};
 
 /// The user's credentials: `credentials.json` in one directory, keyed by the registry root each
 /// credential was kept for (ADR 0178). The alias is a project's word for a registry, never a key.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+///
+/// The file is `{"format_version": 2, "registries": {<root>: <entry>}}`. The marker is what only this build writes: a
+/// store without it (written by an older binary, whose keys may hold a credential glued to the word before it) or with
+/// another value is refused whole (R012), and so is a key this build would not write back unchanged (each root as the
+/// `url` crate writes it, without a trailing `/`). A store written by hand carries the marker too. Nothing older is
+/// read or migrated: the remedy is to delete the file and log in again.
+#[derive(Debug, Clone)]
 pub struct CredentialStore {
     /// Where it was read from; the secrets `login --token` keeps live beside it.
-    #[serde(skip)]
     dir: PathBuf,
     pub registries: HashMap<RegistryRoot, CredentialEntry>,
+}
+
+/// The format marker's value: what `credentials.json`'s `format_version` holds in every store this build writes, and
+/// the only value it reads. A store without it is from before it (ADR 0178 as amended).
+const FORMAT_VERSION: u64 = 2;
+
+/// `credentials.json` as this build writes it: the format marker, then the registries.
+#[derive(Serialize)]
+struct Written<'a> {
+    format_version: u64,
+    registries: &'a HashMap<RegistryRoot, CredentialEntry>,
 }
 
 /// One registry's entry in `credentials.json`: where its token comes from. Never in `specforge.json`.
@@ -54,15 +70,23 @@ pub(crate) fn foreign(path: &Path) -> bool {
     std::fs::metadata(path).is_ok_and(|meta| specforge_common::fresh::not_private(&meta).is_some())
 }
 
-/// The registries of a credentials file's text `content`: each key a registry root, each entry where its token comes
-/// from. Why it is none, as a sentence naming the raw text at fault (its caller writes it through the door): serde's
-/// JSON reader quotes no text of the file when it is not JSON, and the rest is read member by member.
+/// The registries of a credentials file's text `content`: each key a registry root as this build writes it, each entry
+/// where its token comes from. Why it is none, as a sentence that quotes no key, root or entry of the file (a key may
+/// hold a credential): serde's JSON reader quotes no text of the file when it is not JSON, and the rest is read member
+/// by member, each fault named by the member it is in.
 fn read_store(content: &str) -> Result<HashMap<RegistryRoot, CredentialEntry>, String> {
     use serde_json::Value;
     let file: Value = serde_json::from_str(content).map_err(|e| e.to_string())?;
     let Value::Object(members) = &file else {
         return Err(format!("it must be an object, not {}", kind(&file)));
     };
+    // Refused before any key is read: an older binary kept a root's url-crate text, which can glue a key to the word
+    // before it, and no shape rule tells that from a path segment.
+    if members.get("format_version") != Some(&Value::from(FORMAT_VERSION)) {
+        return Err(format!(
+            "it carries no \"format_version\": {FORMAT_VERSION}, so this specforge did not write it (an older one may have)"
+        ));
+    }
     let registries = match members.get("registries") {
         Some(Value::Object(registries)) => registries,
         None => {
@@ -77,11 +101,16 @@ fn read_store(content: &str) -> Result<HashMap<RegistryRoot, CredentialEntry>, S
     };
     let mut read = HashMap::new();
     for (key, entry) in registries {
-        let root = RegistryRoot::parse(key).map_err(|why| why.to_string())?;
+        let root = RegistryRoot::parse(key)
+            .ok()
+            .filter(|root| root.as_str() == key)
+            .ok_or_else(|| {
+                "a key of \"registries\" is not a registry root as this specforge writes it"
+                    .to_string()
+            })?;
         let entry = CredentialEntry::deserialize(entry).map_err(|_| {
-            format!(
-                "the entry for '{key}' is no token source: \"token_env\", \"token_file\" or \"token\" (and \"expires_at\")"
-            )
+            "an entry of \"registries\" is no token source: \"token_env\", \"token_file\" or \"token\" (and \"expires_at\")"
+                .to_string()
         })?;
         read.insert(root, entry);
     }
@@ -97,8 +126,9 @@ impl CredentialStore {
         }
     }
 
-    /// `<dir>/credentials.json`, or an empty store when there is none or another user could have written it. R012 when it can't be read or
-    /// parsed (a file keyed by aliases, from before ADR 0178, is one: its keys are not roots).
+    /// `<dir>/credentials.json`, or an empty store when there is none or another user could have written it. R012 when
+    /// it can't be read or parsed, carries no format marker or another one (every store an older binary wrote, a file
+    /// keyed by aliases from before ADR 0178 among them), or holds a key this build would not write back unchanged.
     pub fn read(dir: &Path) -> Result<Self, Diagnostic> {
         let path = dir.join(CREDENTIALS_FILE);
         if !path.exists() || foreign(&path) {
@@ -114,8 +144,8 @@ impl CredentialStore {
         })?;
 
         // Read member by member, never through serde's own error, which quotes a key or a value of the file (a root, a
-        // variable's name) with Rust's `{:?}` escapes before any door could mask it: each sentence names the raw text
-        // and goes through the door.
+        // variable's name) with Rust's `{:?}` escapes: each sentence names only the member at fault, and still goes
+        // through the door.
         let registries = read_store(&content).map_err(|why| {
             Diagnostic::new(
                 codes::R012,
@@ -133,10 +163,14 @@ impl CredentialStore {
         Ok(store)
     }
 
-    /// Written whole to `<dir>/credentials.json`, 0600. R013.
+    /// Written whole to `<dir>/credentials.json`, 0600, with the format marker. R013.
     pub fn write(&self) -> Result<(), Diagnostic> {
         let path = self.dir.join(CREDENTIALS_FILE);
-        let json = serde_json::to_string_pretty(self).map_err(|e| {
+        let written = Written {
+            format_version: FORMAT_VERSION,
+            registries: &self.registries,
+        };
+        let json = serde_json::to_string_pretty(&written).map_err(|e| {
             Diagnostic::new(
                 codes::R013,
                 format!("failed to serialize credentials: {}", e),
@@ -415,16 +449,16 @@ mod tests {
 
     #[test]
     fn a_reference_entry_is_not_read_as_a_stored_token() {
-        let store: CredentialStore = serde_json::from_str(
-            r#"{"registries":{"https://a.invalid":{"token_env":"X"},"https://b.invalid":{"token_file":"/t"}}}"#,
+        let registries = read_store(
+            r#"{"format_version":2,"registries":{"https://a.invalid":{"token_env":"X"},"https://b.invalid":{"token_file":"/t"}}}"#,
         )
         .unwrap();
         assert!(matches!(
-            store.registries[&root("a")],
+            registries[&root("a")],
             CredentialEntry::EnvVar { .. }
         ));
         assert!(matches!(
-            store.registries[&root("b")],
+            registries[&root("b")],
             CredentialEntry::File { .. }
         ));
     }

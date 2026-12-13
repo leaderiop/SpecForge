@@ -163,7 +163,7 @@ mod tests {
         let dir = tempfile::TempDir::new().unwrap();
         std::fs::write(
             dir.path().join("credentials.json"),
-            r#"{"registries":{"https://ci.invalid":{"token_env":"P16_DOCTOR_UNSET_VARIABLE"}}}"#,
+            r#"{"format_version":2,"registries":{"https://ci.invalid":{"token_env":"P16_DOCTOR_UNSET_VARIABLE"}}}"#,
         )
         .unwrap();
 
@@ -189,7 +189,7 @@ mod tests {
             |days: i64| serde_json::json!({"token": "t", "expires_at": at(days).to_rfc3339()});
         std::fs::write(
             dir.path().join("credentials.json"),
-            serde_json::json!({"registries": {
+            serde_json::json!({"format_version": 2, "registries": {
                 "https://soon.invalid": token(3), "https://gone.invalid": token(-2),
                 "https://fine.invalid": token(30),
             }})
@@ -237,7 +237,7 @@ mod tests {
         let dir = tempfile::TempDir::new().unwrap();
         std::fs::write(
             dir.path().join("credentials.json"),
-            r#"{"registries":{"https://gone.invalid":{}}}"#,
+            r#"{"format_version":2,"registries":{"https://gone.invalid":{}}}"#,
         )
         .unwrap();
 
@@ -286,7 +286,7 @@ mod tests {
         let dir = tempfile::TempDir::new().unwrap();
         std::fs::write(
             dir.path().join("credentials.json"),
-            r#"{"registries":{"https://x.invalid":{"token":"t","expires_at":"soon\u001b]0;PWNED\u0007"}}}"#,
+            r#"{"format_version":2,"registries":{"https://x.invalid":{"token":"t","expires_at":"soon\u001b]0;PWNED\u0007"}}}"#,
         )
         .unwrap();
 

@@ -490,7 +490,7 @@ fn home_with_credentials(json: &str) -> TempDir {
 fn an_unset_token_variable_is_r010_before_any_request() {
     let world = World::acme();
     let home = home_with_credentials(
-        r#"{"registries":{"https://acme.invalid":{"token_env":"P16_UNSET_TOKEN_VARIABLE"}}}"#,
+        r#"{"format_version":2,"registries":{"https://acme.invalid":{"token_env":"P16_UNSET_TOKEN_VARIABLE"}}}"#,
     );
     let registry =
         ConfiguredRegistry::for_project(&world.project.project_root(), "publish", &crate::ports())
@@ -518,7 +518,7 @@ fn an_unset_token_variable_is_r010_before_any_request() {
 fn a_token_variable_is_sent_as_the_bearer_token() {
     let world = World::acme();
     let home = home_with_credentials(
-        r#"{"registries":{"https://acme.invalid":{"token_env":"P16_TOKEN_A"}}}"#,
+        r#"{"format_version":2,"registries":{"https://acme.invalid":{"token_env":"P16_TOKEN_A"}}}"#,
     );
     // SAFETY: the variable is named by this test only.
     unsafe { std::env::set_var("P16_TOKEN_A", "t") };
@@ -545,7 +545,7 @@ fn a_token_file_is_sent_as_the_bearer_token() {
     )
     .unwrap();
     let home = home_with_credentials(
-        &serde_json::json!({"registries": {"https://acme.invalid": {"token_file": file}}})
+        &serde_json::json!({"format_version": 2, "registries": {"https://acme.invalid": {"token_file": file}}})
             .to_string(),
     );
     let registry =
@@ -565,7 +565,7 @@ fn a_token_file_is_sent_as_the_bearer_token() {
 fn an_unreadable_token_file_is_r011_before_any_request() {
     let world = World::acme();
     let home = home_with_credentials(
-        r#"{"registries":{"https://acme.invalid":{"token_file":"/nonexistent/p16-token"}}}"#,
+        r#"{"format_version":2,"registries":{"https://acme.invalid":{"token_file":"/nonexistent/p16-token"}}}"#,
     );
     let registry =
         ConfiguredRegistry::for_project(&world.project.project_root(), "publish", &crate::ports())

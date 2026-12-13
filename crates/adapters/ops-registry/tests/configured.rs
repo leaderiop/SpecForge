@@ -261,7 +261,7 @@ fn opening_reads_the_configuration_and_the_store_once_before_any_request() {
     let registry = open(&good, &client);
     let error = registry.open().unwrap_err();
     assert_eq!(error.code, "R012");
-    std::fs::write(&store, r#"{"registries":{}}"#).unwrap();
+    std::fs::write(&store, r#"{"format_version":2,"registries":{}}"#).unwrap();
     assert_eq!(registry.versions(&sdk).unwrap_err(), error);
 
     // Both readable: Ok, and the configuration's diagnostics are reported.

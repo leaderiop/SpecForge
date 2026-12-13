@@ -114,7 +114,10 @@ fn doctor_and_add_mask_a_key_in_a_stored_root() {
             .to_string();
         for entry in &entries {
             let p = one_registry("a", &url);
-            keep(&p, &json!({"registries": {stored.clone(): entry}}));
+            keep(
+                &p,
+                &json!({"format_version": 2, "registries": {stored.clone(): entry}}),
+            );
             shows_it_masked(&p, &["doctor"]);
             shows_it_masked(&p, &["add", "@acme/x"]);
         }
@@ -148,7 +151,7 @@ fn login_and_logout_mask_a_key_in_an_alias_or_a_root() {
     for json in [false, true] {
         keep(
             &p,
-            &json!({"registries": {root.clone(): {"token_env": "SPECFORGE_RR8_UNSET"}}}),
+            &json!({"format_version": 2, "registries": {root.clone(): {"token_env": "SPECFORGE_RR8_UNSET"}}}),
         );
         let mut args = vec!["logout"];
         if json {
@@ -181,7 +184,7 @@ fn add_extension_masks_a_key_in_a_root() {
                 let stored = specforge_ops_registry::RegistryRoot::parse(&url).unwrap();
                 keep(
                     &p,
-                    &json!({"registries": {stored.as_str(): {"token_env": "SPECFORGE_RR8_UNSET"}}}),
+                    &json!({"format_version": 2, "registries": {stored.as_str(): {"token_env": "SPECFORGE_RR8_UNSET"}}}),
                 );
             }
             let lines = session(&p, p.root(), ".", &[initialize(1), add.clone()], &[]);
@@ -195,5 +198,104 @@ fn add_extension_masks_a_key_in_a_root() {
                 "{url:?}: {reply}"
             );
         }
+    }
+}
+
+/// What the url crate made of a root written with a line feed before a key, as an older binary kept it in the store:
+/// each key glued to the word before it, with the run of it no output may show.
+const GLUED: [(&str, &str); 3] = [
+    (
+        "http://127.0.0.1:1/psk-21f575e1710302d99b29fac9c2b7d266",
+        "10302d99b29fac9c",
+    ),
+    (
+        "http://127.0.0.1:1/pghp_LEAKGHP0123456789abcdefghijklmnopqrs",
+        "LEAKGHP",
+    ),
+    ("http://127.0.0.1:1/pAKIALEAKAKIA01234567", "LEAKAKIA"),
+];
+
+/// A store an older binary wrote (no format marker), or one whose marker is another value, is refused by every reader
+/// as R012 (doctor counts it unusable), and no key, root or entry of it is shown: doctor, login, logout, add and
+/// publish, human and JSON, and `specforge.add_extension` over MCP. Nothing is written: the file is left as it was.
+#[specforge_test(requirement = "FEATURE-110")]
+fn a_store_an_older_binary_wrote_is_refused_by_every_reader_and_shows_none_of_its_keys() {
+    let mut registries = serde_json::Map::new();
+    for (root, _) in GLUED {
+        registries.insert(root.into(), json!({"token_env": "SPECFORGE_D21_UNSET"}));
+        registries.insert(
+            format!("{root}/f"),
+            json!({"token_file": "/nonexistent/specforge-d21"}),
+        );
+        registries.insert(
+            format!("{root}/x"),
+            json!({"token": "t", "expires_at": "2020-01-01T00:00:00Z"}),
+        );
+        registries.insert(format!("{root}/o"), json!({"token": "t"}));
+    }
+    registries.insert(
+        "http://127.0.0.1:1".into(),
+        json!({"token_env": "SPECFORGE_D21_UNSET"}),
+    );
+    let p = one_registry("local", "http://127.0.0.1:1")
+        .file("greet.wasm", crate::support::registry::greet_wasm());
+    let wasm = p.root().join("greet.wasm");
+    let wasm = wasm.to_str().unwrap();
+    let path = p.home().join(".specforge/credentials.json");
+    let shows = |text: &str| {
+        text.contains("127.0.0.1:1/p") || GLUED.iter().any(|(_, mark)| text.contains(mark))
+    };
+    let add = request(
+        2,
+        "tools/call",
+        json!({"name": "specforge.add_extension", "arguments": {"specifiers": ["@acme/x"]}}),
+    );
+    for marker in [None, Some(json!(1)), Some(json!("2"))] {
+        let mut store = json!({"registries": registries.clone()});
+        if let Some(marker) = &marker {
+            store["format_version"] = marker.clone();
+        }
+        let runs: [&[&str]; 6] = [
+            &["doctor"],
+            &["login", "--token", "t"],
+            &["logout"],
+            &["logout", "--url", "http://127.0.0.1:1"],
+            &["add", "@acme/x"],
+            &["publish", wasm],
+        ];
+        for args in runs {
+            for json in [false, true] {
+                keep(&p, &store);
+                let mut args = args.to_vec();
+                if json {
+                    args.extend(["--format", "json"]);
+                }
+                let run = Cli::on(&p).run(&args);
+                let all = format!("{}{}", run.stdout, run.stderr);
+                let refused = if args[0] == "doctor" {
+                    all.contains("invalid credentials file format")
+                } else {
+                    all.contains("R012")
+                };
+                assert!(
+                    refused && !shows(&all) && run.code == 1,
+                    "{marker:?} {args:?}:\n{all}"
+                );
+                let left: Value =
+                    serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+                assert_eq!(left, store, "{marker:?} {args:?}: the store was rewritten");
+            }
+        }
+        keep(&p, &store);
+        let lines = session(&p, p.root(), ".", &[initialize(1), add.clone()], &[]);
+        let reply = lines
+            .iter()
+            .find(|line| line["id"] == 2)
+            .unwrap_or_else(|| panic!("no reply: {lines:?}"))
+            .to_string();
+        assert!(
+            reply.contains("R012") && !shows(&reply),
+            "{marker:?}: {reply}"
+        );
     }
 }
