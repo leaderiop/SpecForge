@@ -13,7 +13,7 @@ struct FileId(String);
 
 impl std::fmt::Display for FileId {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&super::file_name(&self.0))
+        write!(f, "{}", super::file_name(&self.0))
     }
 }
 
@@ -34,7 +34,7 @@ pub fn render_diagnostics<S: AsRef<str>>(
     let mut cache = ariadne::sources(sources.iter().map(|(k, v)| {
         (
             FileId(k.clone()),
-            remedy::printable_lines(v.as_ref()).into_owned(),
+            String::from(remedy::printable_lines(v.as_ref())),
         )
     }));
 
@@ -302,8 +302,11 @@ mod tests {
         )
         .with_suggestion(format!("add \"{quoted}\"\nor remove it"));
         // E072's builder quotes an `extensions` entry that is no package name.
-        let entry =
-            crate::package::invalid(&specforge_package::PackageName::parse(key).unwrap_err());
+        let entry = crate::package::invalid(
+            &specforge_package::PackageName::parse(key)
+                .unwrap_err()
+                .to_string(),
+        );
         let spanned = diag.clone().with_span(crate::SourceSpan {
             file: "specforge.json".into(),
             start_line: 1,

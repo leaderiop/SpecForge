@@ -494,7 +494,7 @@ impl<'r> ExtensionCalls<'r> {
                 } else {
                     CallFailure::Trapped {
                         kind: trap.kind,
-                        message: printable(&trap.message).into_owned(),
+                        message: printable(&trap.message).to_string(),
                     }
                 };
                 Err(CallError::new(operation, extension, export, failure))
@@ -571,7 +571,7 @@ fn malformed(
     expected: &'static str,
     error: &serde_json::Error,
 ) -> CallError {
-    let reason = printable(&error.to_string()).into_owned();
+    let reason = printable(&error.to_string()).to_string();
     CallError::new(
         operation,
         extension,

@@ -57,7 +57,7 @@ pub(crate) fn package(declaration: &ExtensionDeclaration) -> Result<PackageName,
     PackageName::declared_by(declaration).map_err(|why| {
         OpError::of(
             OpErrorKind::InvalidInput,
-            specforge_common::package::invalid(&why),
+            specforge_common::package::invalid(&why.to_string()),
         )
     })
 }

@@ -93,7 +93,7 @@ fn run(
     let package = DeclaredPackage::of(&declaration).map_err(|why| {
         OpError::of(
             OpErrorKind::InvalidInput,
-            specforge_common::package::invalid(&why),
+            specforge_common::package::invalid(&why.to_string()),
         )
     })?;
     let published = registry.publish(&package, &wasm)?;
@@ -102,10 +102,11 @@ fn run(
         extension: package.name().to_string(),
         version: package.version().to_string(),
         // The registry's alias, specforge.json's text: a credential's shape masked, then escaped (D-19).
-        registry: specforge_common::credential_shape::redacted_printable(&published.registry),
+        registry: specforge_common::credential_shape::redacted_printable(&published.registry)
+            .to_string(),
         // The version's address, the registry's root as the user wrote it: a credential's shape masked, then
         // escaped (D-19).
-        url: specforge_common::credential_shape::redacted_printable(&published.url),
+        url: specforge_common::credential_shape::redacted_printable(&published.url).to_string(),
         size_bytes: wasm.len(),
         key_id: published.key_id,
         key_created: published.key_created,
@@ -212,7 +213,7 @@ fn declared(
     // E072 after the load warnings, before the registry build's (ADR 0223 D4).
     let name = specforge_package::PackageName::declared_by(&declaration)
         .err()
-        .map(|why| specforge_common::package::invalid(&why));
+        .map(|why| specforge_common::package::invalid(&why.to_string()));
     let diagnostics = diagnostics_of(&declaration, warnings.into_iter().chain(name).collect());
     (declaration, diagnostics)
 }

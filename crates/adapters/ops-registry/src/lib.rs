@@ -499,7 +499,7 @@ impl Registry for ConfiguredRegistry {
                                 hit.version,
                                 &hit.description,
                                 // specforge.json's alias, shown in the listing: masked, then escaped.
-                                redacted_printable(&registry.alias),
+                                redacted_printable(&registry.alias).to_string(),
                             ));
                         }
                     }

@@ -247,7 +247,7 @@ pub fn unusable_store(error: &ConsentError) -> Diagnostic {
             "consent store {} is not usable: {}; nothing in it is approved here",
             error.store, error.why
         ))
-        .into_owned(),
+        .to_string(),
     )
 }
 

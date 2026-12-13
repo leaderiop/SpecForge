@@ -172,8 +172,8 @@ fn login(
         OutputFormat::Json => {
             terminal.json(&json!({
                 "action": "login",
-                "registry": masked_line(&logged_in.alias),
-                "root": masked_line(logged_in.root.written()),
+                "registry": masked_line(&logged_in.alias).to_string(),
+                "root": masked_line(logged_in.root.written()).to_string(),
                 "status": "authenticated",
                 "source": match logged_in.kept {
                     Kept::Secret => "file",
@@ -233,11 +233,11 @@ fn logout(
         OutputFormat::Json => {
             let mut document = json!({
                 "action": "logout",
-                "root": masked_line(root.written()),
+                "root": masked_line(root.written()).to_string(),
                 "status": if removed { "removed" } else { "not_found" },
             });
             if let Some(alias) = &alias {
-                document["registry"] = json!(masked_line(alias));
+                document["registry"] = json!(masked_line(alias).to_string());
             }
             terminal.json(&document);
         }

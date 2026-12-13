@@ -444,14 +444,14 @@ impl Grant {
                     self.extension,
                     what.join(", ")
                 ))
-                .into_owned(),
+                .to_string(),
             )
             .with_suggestion(
                 printable(&format!(
                     "approve with `{}`, or allow them for one run when asked",
                     commands.join("` and `")
                 ))
-                .into_owned(),
+                .to_string(),
             ),
         )
     }

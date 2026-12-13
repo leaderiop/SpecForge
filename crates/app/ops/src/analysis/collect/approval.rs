@@ -123,7 +123,7 @@ fn e059(argv: &[String], extension: &str, kept: &str, store: Option<&str>) -> Op
     fail(
         OpErrorKind::PermissionDenied,
         codes::E059,
-        printable(&message).into_owned(),
+        printable(&message).to_string(),
     )
     .with_suggestion(format!(
         "approve it with `{}` (kept in {kept}), once with `specforge collect` in a terminal, \

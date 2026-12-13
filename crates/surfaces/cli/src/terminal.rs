@@ -237,9 +237,9 @@ impl Terminal {
     pub(crate) fn write_document(&self, stream: Stream, text: &str) {
         let exact = stream == Stream::Out && !self.facts().out_terminal;
         let text = if exact {
-            text.into()
+            text.to_string()
         } else {
-            crate::shown::text(text)
+            String::from(crate::shown::text(text))
         };
         locked(self.sink(stream)).emit(|writer| writer.write_all(text.as_bytes()));
     }

@@ -698,7 +698,10 @@ pub(super) fn backslashed(value: &Value<'_>, written: &str) -> Diagnostic {
             value.entity
         ),
     )
-    .with_suggestion(format!("write '{}'", shown.replace('\\', "/")));
+    .with_suggestion(format!(
+        "write '{}'",
+        printable(&written.replace('\\', "/"))
+    ));
     placed(value, diagnostic, value.span.clone())
 }
 

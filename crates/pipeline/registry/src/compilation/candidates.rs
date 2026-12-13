@@ -174,7 +174,9 @@ impl CandidateVocabulary {
         let commands: Vec<String> = offered
             .declarers
             .iter()
-            .map(|extension| specforge_common::remedy::command("specforge add {}", &[extension]))
+            .map(|extension| {
+                specforge_common::remedy::command("specforge add {}", &[extension]).to_string()
+            })
             .collect();
         let (install, collision) = match commands.as_slice() {
             [] => return None,

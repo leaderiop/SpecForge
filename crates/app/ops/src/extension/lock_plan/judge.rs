@@ -433,7 +433,7 @@ fn published_versions(registry: &dyn Registry, peer: &str) -> Result<Vec<Version
     let name = PackageName::parse(peer).map_err(|why| {
         OpError::of(
             OpErrorKind::SchemaMismatch,
-            specforge_common::package::invalid(&why),
+            specforge_common::package::invalid(&why.to_string()),
         )
     })?;
     super::super::resolve::published(registry, &name)

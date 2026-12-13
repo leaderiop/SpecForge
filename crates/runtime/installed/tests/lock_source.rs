@@ -144,7 +144,7 @@ fn a_reinstall_command_reads_back_through_sh_as_the_recorded_path() {
         let dir = TempDir::new().unwrap();
         install(dir.path(), &runtime(), &["@acme/a"]);
         record_source(dir.path(), &format!("local:{recorded}"));
-        let command = Installed::at(dir.path()).reinstall("@acme/a");
+        let command = Installed::at(dir.path()).reinstall("@acme/a").to_string();
         let argument = command.strip_prefix("specforge add ").unwrap();
 
         // The shell reads the argument as one word; nothing in it runs.

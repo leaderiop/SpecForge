@@ -2,7 +2,7 @@
 
 use crate::{ConfiguredRegistry, TOKEN_VARIABLE, failure, unusable_credential};
 use specforge_common::codes;
-use specforge_common::credential_shape::{redacted, redacted_printable};
+use specforge_common::credential_shape::{redacted_command, redacted_printable};
 use specforge_common::{Code, Diagnostic};
 use specforge_effects::SharedGit;
 use specforge_effects::git::Located;
@@ -216,9 +216,9 @@ impl ConfiguredRegistry {
                 )
                 .with_suggestion(format!(
                     "log in with `{}`, or set {TOKEN_VARIABLE}",
-                    specforge_common::remedy::command(
+                    redacted_command(
                         "specforge login --registry {} --token <TOKEN>",
-                        &[&redacted(&registry.alias)]
+                        &[&registry.alias]
                     )
                 ))
             })

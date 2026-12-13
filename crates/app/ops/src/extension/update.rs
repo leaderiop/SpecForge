@@ -402,7 +402,7 @@ fn not_locked(name: &str) -> OpError {
     if let Err(why) = PackageName::parse(name) {
         return OpError::of(
             OpErrorKind::InvalidInput,
-            specforge_common::package::invalid(&why),
+            specforge_common::package::invalid(&why.to_string()),
         );
     }
     let error = super::not_installed(name, None);

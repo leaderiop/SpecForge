@@ -7,7 +7,7 @@
 //! as markdown ([`text`], [`prose`]), a block of lines is fenced the same way ([`fenced`]).
 
 use serde_json::Value;
-use specforge_common::remedy::{printable, printable_lines};
+use specforge_common::remedy::{Escaped, printable, printable_lines};
 use tower_lsp::lsp_types::{
     CodeAction, CodeActionOrCommand, CodeLens, CompletionResponse, Diagnostic, DocumentLink,
     DocumentSymbolResponse, GotoDefinitionResponse, Hover, Location, PrepareRenameResponse,
@@ -105,14 +105,14 @@ const OPAQUE: &[&str] = &["data", "arguments"];
 /// One text an editor shows as lines (a log line, a progress message, an error's message), held as [`Shown::held`] holds
 /// a `message`.
 pub fn held_lines(text: &str) -> String {
-    printable_lines(text).into_owned()
+    printable_lines(text).to_string()
 }
 
 fn hold(value: &mut Value, member: Option<&str>) {
     match value {
         Value::String(text) => match member {
-            Some(name) if LINE.contains(&name) => *text = printable(text).into_owned(),
-            Some(name) if LINES.contains(&name) => *text = printable_lines(text).into_owned(),
+            Some(name) if LINE.contains(&name) => *text = printable(text).to_string(),
+            Some(name) if LINES.contains(&name) => *text = printable_lines(text).to_string(),
             _ => {}
         },
         // An array holds what its member holds (a hover's `contents`, an inlay hint's label parts).
@@ -132,7 +132,13 @@ fn hold(value: &mut Value, member: Option<&str>) {
 /// of backticks it holds, and a space inside each fence when it starts or ends with a backtick or a space (CommonMark
 /// strips one space from each side of such a span), so nothing it holds can close the span early.
 pub fn code(text: &str) -> String {
-    let text = printable(text);
+    code_of(printable(text))
+}
+
+/// [`code`] for text already written printable: a value of `specforge.json` through its door
+/// (`credential_shape::redacted_printable`), masked raw and then escaped.
+pub fn code_of(text: Escaped) -> String {
+    let text = String::from(text);
     let longest = text.split(|c| c != '`').map(str::len).max().unwrap_or(0);
     let fence = "`".repeat(longest + 1);
     let padded = text.is_empty() || text.starts_with(['`', ' ']) || text.ends_with(['`', ' ']);
@@ -145,7 +151,7 @@ pub fn code(text: &str) -> String {
 /// `text` as a fenced block of lines ([`printable_lines`]) of `language`: its fence one backtick longer than any run
 /// in it, and three at least.
 pub fn fenced(language: &str, text: &str) -> String {
-    let text = printable_lines(text);
+    let text = String::from(printable_lines(text));
     let longest = text.split(|c| c != '`').map(str::len).max().unwrap_or(0);
     let fence = "`".repeat((longest + 1).max(3));
     format!("{fence}{language}\n{text}\n{fence}")
@@ -157,7 +163,7 @@ pub fn fenced(language: &str, text: &str) -> String {
 /// link, raw HTML or block.
 pub fn text(text: &str) -> String {
     let mut out = String::with_capacity(text.len() + 8);
-    escaped_line(&printable(text), true, &mut out);
+    escaped_line(&String::from(printable(text)), true, &mut out);
     out
 }
 
@@ -167,7 +173,7 @@ pub fn text(text: &str) -> String {
 /// (`\`, `*`, `_`, `[`, `]`, `<`, `>`, `&`, `|`, `~`) escaped, and a block marker at the line's start escaped, so no
 /// emphasis, link, raw HTML, table, heading, list or fence it writes pairs with the hover around it.
 pub fn prose(text: &str) -> String {
-    let text = printable_lines(text);
+    let text = String::from(printable_lines(text));
     let mut out = String::with_capacity(text.len() + 8);
     for (i, line) in text.split('\n').enumerate() {
         if i > 0 {
@@ -278,9 +284,9 @@ fn escaped_line(line: &str, every_backtick: bool, out: &mut String) {
 /// as written when it holds no space, parenthesis or angle bracket, else in angle brackets with each `<`, `>` and
 /// space percent-encoded, so no character of it ends the link.
 pub fn link_target(href: &str) -> String {
-    let href = printable(href);
+    let href = String::from(printable(href));
     if !href.contains([' ', '(', ')', '<', '>']) {
-        return href.into_owned();
+        return href;
     }
     let encoded = href
         .replace('<', "%3C")

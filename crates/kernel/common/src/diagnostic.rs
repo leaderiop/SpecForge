@@ -114,10 +114,23 @@ impl DiagnosticText {
 
 impl From<String> for DiagnosticText {
     fn from(text: String) -> Self {
-        match crate::remedy::printable_lines(&text) {
+        match crate::remedy::escaped(&text, true) {
             Cow::Borrowed(_) => DiagnosticText(text),
             Cow::Owned(held) => DiagnosticText(held),
         }
+    }
+}
+
+/// A diagnostic's text is escaped as it is set, so it compares with text written printable.
+impl PartialEq<crate::remedy::Escaped> for DiagnosticText {
+    fn eq(&self, other: &crate::remedy::Escaped) -> bool {
+        *other == *self.as_str()
+    }
+}
+
+impl PartialEq<DiagnosticText> for crate::remedy::Escaped {
+    fn eq(&self, other: &DiagnosticText) -> bool {
+        *self == *other.as_str()
     }
 }
 

@@ -117,7 +117,7 @@ pub(crate) fn machine_roots_here(
                      grants revoke --root {} --machine`",
                     root.root, root.root
                 ))
-                .into_owned(),
+                .to_string(),
             ));
             continue;
         }

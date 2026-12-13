@@ -355,8 +355,10 @@ fn a_value_is_redacted_raw_then_escaped() {
             format!("a{written}****")
         );
     }
-    // Escaped first, the `n` of `\n` starts the run, which is no token: the key would be shown whole.
-    let escaped_first = redacted(&crate::remedy::printable(&format!("a\n{KEY}"))).into_owned();
+    // Escaped first, the `n` of `\n` starts the run, which is no token: the key would be shown whole. (The order the
+    // types forbid outside this crate, turned back into text by hand to show why.)
+    let escaped_first =
+        redacted(&crate::remedy::printable(&format!("a\n{KEY}")).to_string()).into_owned();
     assert!(escaped_first.contains(KEY), "{escaped_first}");
     assert_eq!(
         redacted_printable("sk-learn-pipeline\u{202e}x"),

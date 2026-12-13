@@ -120,7 +120,7 @@ impl Installed {
     /// whole argument quoted as one shell word when it needs it), `specforge add
     /// <name>@<version>` for a registry one (the name alone when the
     /// version is not semver).
-    pub fn reinstall(&self, name: &str) -> String {
+    pub fn reinstall(&self, name: &str) -> specforge_common::remedy::Escaped {
         let version = self
             .lock
             .entries()
@@ -132,7 +132,7 @@ impl Installed {
 
     /// [`Self::reinstall`] at `version`: the version its module declares when that is not the one
     /// the entry records, so the command fetches the right one.
-    pub fn reinstall_at(&self, name: &str, version: &str) -> String {
+    pub fn reinstall_at(&self, name: &str, version: &str) -> specforge_common::remedy::Escaped {
         let entry = self.lock.entries().iter().find(|e| e.name.as_str() == name);
         let specifier = match entry {
             Some(e) => match e.source.local_path() {
@@ -143,10 +143,7 @@ impl Installed {
             None => name.to_string(),
         };
         // The command quotes the specifier, a credential's shape masked on its raw text first (D-19).
-        specforge_common::remedy::command(
-            "specforge add {}",
-            &[specforge_common::credential_shape::redacted(&specifier).as_ref()],
-        )
+        specforge_common::credential_shape::redacted_command("specforge add {}", &[&specifier])
     }
 
     /// The lock's entry for `name`'s registry install; `None` when the lock holds no registry

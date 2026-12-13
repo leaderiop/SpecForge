@@ -9,7 +9,7 @@
 
 use std::path::{Path, PathBuf};
 
-use specforge_common::credential_shape::{redacted, redacted_printable};
+use specforge_common::credential_shape::{redacted_command, redacted_printable};
 use specforge_common::retired::RetiredExtension;
 use specforge_common::{Diagnostic, ExtensionEntry, codes};
 use specforge_protocol_types::ExtensionDeclaration;
@@ -275,7 +275,7 @@ impl LoadProblem {
             )
             .with_suggestion(format!(
                 "install it with: {}",
-                specforge_common::remedy::command("specforge add {}", &[redacted(name).as_ref()])
+                redacted_command("specforge add {}", &[name])
             )),
             LoadProblem::LockUnreadable => refusal::said(
                 codes::E028,
@@ -285,7 +285,7 @@ impl LoadProblem {
             )
             .with_suggestion(format!(
                 "fix specforge.lock, or delete it and install the extension again: {}",
-                specforge_common::remedy::command("specforge add {}", &[redacted(name).as_ref()])
+                redacted_command("specforge add {}", &[name])
             )),
             LoadProblem::ModuleMissing { path } => refusal::said(
                 codes::E028,

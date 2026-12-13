@@ -53,7 +53,7 @@ pub(super) fn write_failed(error: GitError) -> OpError {
     OpError::new(
         OpErrorKind::PreconditionFailed,
         super::GIT_REFUSED,
-        printable(&error.0).into_owned(),
+        printable(&error.0).to_string(),
     )
 }
 
@@ -510,7 +510,7 @@ impl<'v> Hooks<'v> {
             output_cap: OUTPUT_CAP,
             ..ProcessRequest::default()
         };
-        let shown = printable(&hook.to_string_lossy()).into_owned();
+        let shown = printable(&hook.to_string_lossy()).to_string();
         self.verbs
             .permit(&EffectRequest::Process(request.clone()))
             .map_err(advice)?;

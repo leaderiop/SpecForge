@@ -21,7 +21,7 @@
 //! (`McpDoctorReport`) is about the project, does not.
 
 use serde::Serialize;
-use specforge_common::credential_shape::redacted;
+use specforge_common::credential_shape::redacted_printable;
 use specforge_common::shape::Shape;
 use specforge_common::{Codebook, Diagnostic, DiagnosticData, Severity, codes};
 use specforge_installed::Health;
@@ -443,9 +443,9 @@ pub fn diagnose(view: &ProjectView, solver: &dyn Solver) -> DoctorReport {
         .iter()
         // What the project wrote in `extensions` is listed masked where its shape is a credential.
         .map(|extension| ExtensionHealth {
-            name: redacted(extension.name).into_owned(),
+            name: redacted_printable(extension.name).to_string(),
             version: extension.version(),
-            source: redacted(&extension.origin.source()).into_owned(),
+            source: redacted_printable(&extension.origin.source()).to_string(),
             status: extension.status,
             enhancement_count: extension.declaration.map_or(0, |d| d.enhancements.len()),
             inputs: extension

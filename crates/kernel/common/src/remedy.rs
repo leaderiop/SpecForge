@@ -4,14 +4,117 @@
 //! is held printable once, where it is read ([`hold_printable`], ADR 0244).
 
 use std::borrow::Cow;
+use std::fmt;
+
+/// Text written printable ([`printable`], [`printable_lines`], [`command`], and the doors
+/// [`crate::credential_shape::redacted_printable`] and [`crate::credential_shape::redacted_command`]): every control
+/// character and bidirectional control written as its escape, so it can neither act on a terminal nor reorder what is
+/// shown (ADR 0230).
+///
+/// It writes itself out ([`fmt::Display`], so a message formats it and a diagnostic takes it as its text) and compares
+/// with text, and that is all: it is no `&str` (no `Deref`, `AsRef<str>` or `Borrow<str>`), so no entry point that
+/// masks a credential takes it. Masking escaped text misses a key right after an escape (the `n` of `\n` joins the key's
+/// run), so a value of `specforge.json` is masked raw first, through the door, and the order is the type's, not each
+/// caller's (D-24). Each of these fails to compile:
+///
+/// ```compile_fail,E0308
+/// let escaped = specforge_common::remedy::printable("a\nsk-21f575e1710302d99b29fac9c2b7d266");
+/// specforge_common::credential_shape::redacted_printable(&escaped);
+/// ```
+///
+/// ```compile_fail,E0308
+/// let escaped = specforge_common::remedy::printable_lines("a\nsk-21f575e1710302d99b29fac9c2b7d266");
+/// specforge_common::credential_shape::redacted_authority(&escaped);
+/// ```
+///
+/// ```compile_fail,E0308
+/// let escaped = specforge_common::credential_shape::redacted_printable("a");
+/// specforge_common::credential_shape::holds_a_credential(&escaped);
+/// ```
+///
+/// ```compile_fail,E0308
+/// let escaped = specforge_common::remedy::command("specforge add {}", &["x"]);
+/// specforge_common::credential_shape::redacted_command("specforge add {}", &[&escaped]);
+/// ```
+///
+/// ```compile_fail,E0308
+/// let escaped = specforge_common::remedy::printable("x");
+/// specforge_common::package::invalid(&escaped);
+/// ```
+///
+/// ```compile_fail,E0308
+/// let escaped = specforge_common::remedy::printable("x");
+/// specforge_common::credential_shape::redacted_value(&escaped);
+/// ```
+///
+/// Redaction that writes raw text is private to this crate:
+///
+/// ```compile_fail,E0603
+/// specforge_common::credential_shape::redacted("x");
+/// ```
+///
+/// What turns it back into text by hand (`to_string()`, `format!`, `String::from`) to hand it to a door is the CLI
+/// guard's to find (`tests/printed_text/redaction_order.rs`).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct Escaped(String);
+
+impl fmt::Display for Escaped {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+/// The text a diagnostic or a row holds (`Diagnostic::new(code, printable(..))`): escaping it again changes nothing.
+impl From<Escaped> for String {
+    fn from(escaped: Escaped) -> String {
+        escaped.0
+    }
+}
+
+impl PartialEq<str> for Escaped {
+    fn eq(&self, other: &str) -> bool {
+        self.0 == other
+    }
+}
+
+impl PartialEq<&str> for Escaped {
+    fn eq(&self, other: &&str) -> bool {
+        self.0 == *other
+    }
+}
+
+impl PartialEq<String> for Escaped {
+    fn eq(&self, other: &String) -> bool {
+        self.0 == *other
+    }
+}
+
+impl PartialEq<Escaped> for str {
+    fn eq(&self, other: &Escaped) -> bool {
+        self == other.0
+    }
+}
+
+impl PartialEq<Escaped> for &str {
+    fn eq(&self, other: &Escaped) -> bool {
+        *self == other.0
+    }
+}
+
+impl PartialEq<Escaped> for String {
+    fn eq(&self, other: &Escaped) -> bool {
+        *self == other.0
+    }
+}
 
 /// `template` (a `specforge …` command, its `{}` standing for `values` in order) with each value
 /// written as one shell word: bare when it is non-empty and only `A-Z a-z 0-9 @ % + = : , . / _ -`,
 /// else single-quoted with each `'` as `'\''`. A control character is written as its escape
 /// ([`printable`]), so no value starts a line or a terminal sequence; such a value is none the host
 /// records (the lock refuses it, a package name has none). A `{}` with no value left stays `{}`.
-/// A value is never scanned again, so one holding `{}` is not substituted.
-pub fn command(template: &str, values: &[&str]) -> String {
+/// A value is never scanned again, so one holding `{}` is not substituted. A value of `specforge.json` goes through
+/// [`crate::credential_shape::redacted_command`], which masks it first.
+pub fn command(template: &str, values: &[&str]) -> Escaped {
     let mut values = values.iter();
     let mut parts = template.split("{}");
     let mut out = parts.next().unwrap_or_default().to_string();
@@ -22,7 +125,7 @@ pub fn command(template: &str, values: &[&str]) -> String {
         }
         out.push_str(part);
     }
-    out
+    Escaped(out)
 }
 
 /// `text` with each control character (`char::is_control`: C0, DEL, C1) and each bidirectional
@@ -30,14 +133,16 @@ pub fn command(template: &str, values: &[&str]) -> String {
 /// U+2066-U+2069) written as its escape (`\n`, `\u{1b}`);
 /// the text itself when it holds none. The form of any text another program supplies (a lock, a
 /// registry's reply or error) in a message or a listing: it cannot move a terminal's cursor, set its
-/// title, write a line of its own or reorder what is shown (ADR 0230, 0231).
-pub fn printable(text: &str) -> Cow<'_, str> {
-    escaped(text, false)
+/// title, write a line of its own or reorder what is shown (ADR 0230, 0231). A value of `specforge.json` is shown
+/// through [`crate::credential_shape::redacted_printable`] instead, which masks it first.
+pub fn printable(text: &str) -> Escaped {
+    Escaped(escaped(text, false).into_owned())
 }
 
 /// [`printable`], a newline, a tab and a return directly before a newline kept when `keep_lines`
-/// (a file's text).
-fn escaped(text: &str, keep_lines: bool) -> Cow<'_, str> {
+/// (a file's text); the text itself, borrowed, when it holds none (this crate's own readers, which keep it raw
+/// otherwise).
+pub(crate) fn escaped(text: &str, keep_lines: bool) -> Cow<'_, str> {
     if !text
         .char_indices()
         .any(|(at, c)| escapes(text, at, c, keep_lines))
@@ -78,7 +183,7 @@ pub fn printable_json(json: &str) -> Cow<'_, str> {
     if valid {
         escaped_in_strings(json)
     } else {
-        printable_lines(json)
+        escaped(json, true)
     }
 }
 
@@ -132,8 +237,8 @@ pub fn unprintable_in_lines(text: &str) -> Option<(usize, char)> {
 }
 
 /// A file's `text` with each character [`unprintable_in_lines`] finds written as its escape.
-pub fn printable_lines(text: &str) -> Cow<'_, str> {
-    escaped(text, true)
+pub fn printable_lines(text: &str) -> Escaped {
+    Escaped(escaped(text, true).into_owned())
 }
 
 /// Where byte `at` of `text` lands in [`printable_lines`]`(text)`: `at` plus the widening of every escaped
@@ -183,7 +288,7 @@ fn hold(value: &mut serde_json::Value, keep_lines: bool, lines: &[&str], parent:
                 .collect();
             for key in renamed {
                 if let Some(item) = map.remove(&key) {
-                    map.insert(printable(&key).into_owned(), item);
+                    map.insert(escaped(&key, false).into_owned(), item);
                 }
             }
             for (key, item) in map.iter_mut() {
@@ -213,7 +318,7 @@ fn word(value: &str) -> String {
     if bare {
         return value.to_string();
     }
-    format!("'{}'", printable(value).replace('\'', "'\\''"))
+    format!("'{}'", escaped(value, false).replace('\'', "'\\''"))
 }
 
 #[cfg(test)]
@@ -263,8 +368,9 @@ mod tests {
     fn a_control_character_is_written_as_its_escape() {
         let shown = printable("a\nb\u{1b}[8m");
         assert_eq!(shown, "a\\nb\\u{1b}[8m");
-        assert!(!shown.contains(char::is_control));
-        assert!(matches!(printable("plain"), Cow::Borrowed("plain")));
+        assert!(!shown.0.contains(char::is_control));
+        assert!(matches!(escaped("plain", false), Cow::Borrowed("plain")));
+        assert_eq!(printable("plain"), "plain");
         let word = command("specforge add {}", &["x\ny"]);
         assert_eq!(word, "specforge add 'x\\ny'");
     }
@@ -273,7 +379,7 @@ mod tests {
     fn a_bidirectional_control_is_written_as_its_escape() {
         let shown = printable("a\u{202e}b\u{2066}c");
         assert_eq!(shown, "a\\u{202e}b\\u{2066}c");
-        assert!(!shown.contains(is_unprintable));
+        assert!(!shown.0.contains(is_unprintable));
     }
 
     #[test]
@@ -391,7 +497,7 @@ mod tests {
     #[test]
     fn printable_is_idempotent() {
         let once = printable("nice \u{1b}[2J\u{1b}]0;pwned\u{7}\n\u{202e}");
-        assert_eq!(printable(&once), once);
+        assert_eq!(printable(&once.0), once);
     }
 
     #[test]
@@ -474,7 +580,7 @@ mod tests {
     #[test]
     fn printable_lines_at_moves_a_byte_past_each_escape() {
         let text = "a\u{1b}b\r\nc\u{202e}d";
-        let shown = printable_lines(text);
+        let shown = printable_lines(text).0;
         for (at, c) in text.char_indices() {
             let there = shown[printable_lines_at(text, at)..].chars().next();
             assert!(there == Some(c) || there == Some('\\'), "{at}");
@@ -488,7 +594,7 @@ mod tests {
         assert_eq!(unprintable_in_lines("a\r\n\t\u{a0}\u{feff}"), None);
         assert_eq!(unprintable_in_lines("a\rb"), Some((1, '\r')));
         let held = printable_lines("x\u{1b}\rq\u{2028}");
-        assert_eq!(unprintable_in_lines(&held), None);
-        assert_eq!(printable_lines(&held), held);
+        assert_eq!(unprintable_in_lines(&held.0), None);
+        assert_eq!(printable_lines(&held.0), held);
     }
 }

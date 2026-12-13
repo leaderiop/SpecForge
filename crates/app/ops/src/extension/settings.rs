@@ -5,7 +5,7 @@
 use crate::view::ProjectView;
 use serde::Serialize;
 use serde_json::Value;
-use specforge_common::credential_shape::{redacted, redacted_value};
+use specforge_common::credential_shape::{redacted_printable, redacted_value};
 use specforge_common::shape::Shape;
 use specforge_common::{DiagnosticList, Severity};
 use specforge_project::SettingOrigin;
@@ -79,9 +79,10 @@ pub struct SettingsDocument {
 fn origin(origin: &SettingOrigin) -> (&'static str, Option<String>) {
     match origin {
         SettingOrigin::Explicit => ("explicit", None),
-        SettingOrigin::Preset { source, value } => {
-            ("preset", Some(format!("{source} = {}", redacted(value))))
-        }
+        SettingOrigin::Preset { source, value } => (
+            "preset",
+            Some(format!("{source} = {}", redacted_printable(value))),
+        ),
         SettingOrigin::Default => ("default", None),
         SettingOrigin::Unset => ("unset", None),
     }

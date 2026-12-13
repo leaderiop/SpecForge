@@ -17,6 +17,7 @@
 //! [`masked_line`] is [`line`] for `specforge.json`'s text, its credential's shape masked first.
 //! No other CLI source escapes (`tests/printed_text.rs`).
 
+use specforge_common::remedy::Escaped;
 use std::borrow::Cow;
 use std::fmt;
 
@@ -30,27 +31,26 @@ pub(crate) fn held(line: fmt::Arguments<'_>) -> String {
         Some(literal) => Cow::Borrowed(literal),
         None => Cow::Owned(line.to_string()),
     };
-    specforge_common::continued(&text(&formatted), INDENT).into_owned()
+    specforge_common::continued(&String::from(text(&formatted)), INDENT).into_owned()
 }
 
 /// A message, a help, or a file's text, which may lay out its own lines: each control character (ESC, C1) and
 /// bidirectional control (U+202E) written as its escape, its line breaks and tabs kept. Project-written text a
 /// message quotes is already on one line: its builder escaped it ([`specforge_common::remedy::printable`]).
-pub(crate) fn text(text: &str) -> Cow<'_, str> {
+pub(crate) fn text(text: &str) -> Escaped {
     specforge_common::remedy::printable_lines(text)
 }
 
 /// One line of written text (a name, an alias, a scheme, a value, a path, a note): [`text`]'s escapes, a line break
 /// and a tab escaped too, so it can never start a line of its own.
-pub(crate) fn line(text: &str) -> Cow<'_, str> {
+pub(crate) fn line(text: &str) -> Escaped {
     specforge_common::remedy::printable(text)
 }
 
-/// One line of `specforge.json`'s text (a spec root): a credential's shape masked on the raw text, then [`line`]'s
-/// escapes, so a key right after an escaped character is masked too (D-19).
-pub(crate) fn masked_line(text: &str) -> String {
-    specforge_common::credential_shape::redacted_printable(text)
-}
+/// One line of `specforge.json`'s text (a spec root, a registry's alias or root): the door itself, a credential's
+/// shape masked on the raw text, then [`line`]'s escapes, so a key right after an escaped character is masked too
+/// (D-19). Its input is text and its output [`Escaped`], so what it shows never comes back to it (D-24).
+pub(crate) use specforge_common::credential_shape::redacted_printable as masked_line;
 
 #[cfg(test)]
 mod tests {
@@ -61,8 +61,8 @@ mod tests {
         let written = "a\u{1b}[31m\u{202e}b\nerror[E001]: c\td";
         assert_eq!(text(written), "a\\u{1b}[31m\\u{202e}b\nerror[E001]: c\td");
         assert_eq!(line(written), "a\\u{1b}[31m\\u{202e}b\\nerror[E001]: c\\td");
-        assert!(matches!(text("plain"), Cow::Borrowed("plain")));
-        assert!(matches!(line("plain"), Cow::Borrowed("plain")));
+        assert_eq!(text("plain"), "plain");
+        assert_eq!(line("plain"), "plain");
     }
 
     #[test]

@@ -328,7 +328,7 @@ impl Found {
         Found {
             name,
             version,
-            description: printable(description).into_owned(),
+            description: printable(description).to_string(),
             registry,
         }
     }

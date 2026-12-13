@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use serde_json::{Map, Value};
 use specforge_common::credential_shape::redacted_printable;
-use specforge_common::remedy::printable;
+use specforge_common::remedy::{Escaped, printable};
 use specforge_common::{ChecksConfig, Diagnostic, SourceSpan, codes};
 use specforge_diagnostics::{Codebook, letter_level};
 use specforge_graph::FieldForm;
@@ -252,10 +252,10 @@ impl Resolving<'_> {
 
     /// `message`, built from the raw text it quotes, on one line: every control character escaped, and when it quotes
     /// `specforge.json` (a key, a checker, an argument) a credential's shape masked first (D-19).
-    fn shown(&self, message: &str) -> String {
+    fn shown(&self, message: &str) -> Escaped {
         match self.manifest {
             true => redacted_printable(message),
-            false => printable(message).into_owned(),
+            false => printable(message),
         }
     }
 

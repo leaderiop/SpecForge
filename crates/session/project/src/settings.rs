@@ -204,10 +204,7 @@ fn read(
                         ),
                         None => format!(
                             "add \"{quoted}\" to \"extensions\" (`{}`), or remove its settings",
-                            specforge_common::remedy::command(
-                                "specforge add {}",
-                                &[credential_shape::redacted(extension).as_ref()]
-                            ),
+                            credential_shape::redacted_command("specforge add {}", &[extension]),
                         ),
                     },
                 ),

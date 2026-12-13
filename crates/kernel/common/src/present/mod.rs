@@ -85,7 +85,7 @@ fn location(span: &SourceSpan) -> String {
 /// A source file's name as a human renderer prints it: on one line, every control character and bidirectional
 /// control escaped ([`crate::remedy::printable`]). A name is project-written (a cloned repository chooses it, and a
 /// Unix name may hold ESC or a line feed), so it can no more colour a terminal or forge a line than a message can.
-fn file_name(name: &str) -> Cow<'_, str> {
+fn file_name(name: &str) -> crate::remedy::Escaped {
     crate::remedy::printable(name)
 }
 

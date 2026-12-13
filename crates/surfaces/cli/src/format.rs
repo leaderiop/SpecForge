@@ -109,7 +109,7 @@ impl Args {
                 true => ProjectPath::of(project_root.dir(), path).to_string(),
                 false => path.display().to_string(),
             };
-            crate::shown::line(&name).into_owned()
+            crate::shown::line(&name).to_string()
         };
         for failure in &outcome.failures {
             let _ =
@@ -122,9 +122,9 @@ impl Args {
                 // The file's own text: its lines kept, every other control character escaped.
                 terminal.write_document(
                     Stream::Out,
-                    &crate::shown::text(
+                    &String::from(crate::shown::text(
                         &unified_diff(&shown, &change.before, &change.after).diff_text,
-                    ),
+                    )),
                 );
             } else if change.written || !mode.writes() {
                 outln!(terminal, "{shown}");

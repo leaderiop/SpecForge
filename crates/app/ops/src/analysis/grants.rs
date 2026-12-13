@@ -267,13 +267,13 @@ fn row(grant: &Grant, granted: &Granted, uses: &Uses, held: &Approvals) -> Capab
 
 /// `text` as a listing holds it.
 fn shown(text: &str) -> String {
-    printable(text).into_owned()
+    printable(text).to_string()
 }
 
 /// A root's name or target as a listing or a message holds it: `specforge.json`'s text (or a root named on this
 /// machine for it), a credential it holds masked as its diagnostic masks it, on the raw text, then printable (D-19).
 fn reported(text: &str) -> String {
-    redacted_printable(text)
+    redacted_printable(text).to_string()
 }
 
 fn keyed(keyed: &KeyedBy) -> String {

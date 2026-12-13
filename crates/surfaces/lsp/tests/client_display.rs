@@ -736,10 +736,10 @@ fn host_table() -> Table {
         let text = c.to_string();
         let display = specforge_common::remedy::printable(&text);
         if code != 0x09 && display != text {
-            escaped.push((code, display.into_owned()));
+            escaped.push((code, display.to_string()));
         }
     }
-    let tab = specforge_common::remedy::printable("\t").into_owned();
+    let tab = specforge_common::remedy::printable("\t").to_string();
     Table {
         escaped,
         tab: (tab, "\t".to_string()),

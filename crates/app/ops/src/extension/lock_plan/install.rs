@@ -292,7 +292,7 @@ fn not_semver(text: &str, why: &dyn std::fmt::Display) -> OpError {
     };
     OpError::of(
         OpErrorKind::InvalidInput,
-        specforge_common::package::invalid(&specforge_common::remedy::printable(&why.to_string())),
+        specforge_common::package::invalid(&why.to_string()),
     )
     .with_suggestion(
         "fix the extension's declared version (its SDK `version`) and rebuild, or enable the file \
@@ -305,9 +305,9 @@ fn not_semver(text: &str, why: &dyn std::fmt::Display) -> OpError {
 fn unrecordable_peers(name: &PackageName, why: &str) -> OpError {
     OpError::of(
         OpErrorKind::InvalidInput,
+        // Raw text: the door masks the sentence, then escapes it.
         specforge_common::package::invalid(&format!(
-            "extension '{name}' declares a peer specforge.lock cannot record: {}",
-            specforge_common::remedy::printable(why)
+            "extension '{name}' declares a peer specforge.lock cannot record: {why}"
         )),
     )
 }

@@ -63,7 +63,7 @@ pub(super) fn unread_paths(paths: &[String]) -> String {
     let mut named: Vec<String> = paths
         .iter()
         .take(UNREAD_SHOWN)
-        .map(|path| printable(path).into_owned())
+        .map(|path| printable(path).to_string())
         .collect();
     if paths.len() > UNREAD_SHOWN {
         named.push(format!("and {} more", paths.len() - UNREAD_SHOWN));

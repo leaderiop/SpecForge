@@ -207,7 +207,7 @@ fn nothing_named(name: &str, installed: &Installed) -> OpError {
     if let Err(why) = PackageName::parse(name) {
         return OpError::of(
             OpErrorKind::InvalidInput,
-            specforge_common::package::invalid(&why),
+            specforge_common::package::invalid(&why.to_string()),
         );
     }
     if let Err(refused) = writable_lock(installed) {

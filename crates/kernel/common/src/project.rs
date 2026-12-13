@@ -259,11 +259,10 @@ impl ConfigProblem {
             format!("specforge.json: {self}; it is ignored")
         };
         // One line: an entry it quotes is decoded JSON, whose `\n` would otherwise forge a line of its own.
-        Diagnostic::new(codes::E069, crate::remedy::printable(&message).into_owned())
-            .with_suggestion(format!(
-                "fix specforge.json; `{}` says what it must be",
-                crate::remedy::command("specforge explain {}", &[codes::E069.id()])
-            ))
+        Diagnostic::new(codes::E069, crate::remedy::printable(&message)).with_suggestion(format!(
+            "fix specforge.json; `{}` says what it must be",
+            crate::remedy::command("specforge explain {}", &[codes::E069.id()])
+        ))
     }
 }
 

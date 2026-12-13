@@ -58,7 +58,7 @@ pub(super) fn probe(view: &ProjectView, process: &dyn Process) -> Vec<Finding> {
             continue;
         }
         for program in lacking {
-            let entry = missing.entry(printable(&program).into_owned()).or_default();
+            let entry = missing.entry(printable(&program).to_string()).or_default();
             entry.collectors.insert(format!(
                 "{} ({})",
                 printable(&collector.name),
@@ -66,7 +66,7 @@ pub(super) fn probe(view: &ProjectView, process: &dyn Process) -> Vec<Finding> {
             ));
             entry.kinds.extend(collector.answers.iter().cloned());
             if let Some(line) = collector.install.as_deref().filter(|l| is_install_line(l)) {
-                let line = printable(line).into_owned();
+                let line = printable(line).to_string();
                 if !entry.installs.contains(&line) {
                     entry.installs.push(line);
                 }
