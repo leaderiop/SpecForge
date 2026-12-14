@@ -13,7 +13,7 @@ impl Timestamp {
     pub fn parse(text: &str) -> Result<Timestamp, String> {
         chrono::DateTime::parse_from_rfc3339(text)
             .map(Timestamp)
-            .map_err(|_| format!("{text:?} is not an RFC 3339 timestamp"))
+            .map_err(|_| format!("\"{text}\" is not an RFC 3339 timestamp"))
     }
 
     /// `at` as a timestamp.

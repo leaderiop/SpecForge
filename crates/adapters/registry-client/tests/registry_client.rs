@@ -208,7 +208,7 @@ fn a_registry_diagnostic_writes_the_registrys_text_printable() {
 
 #[specforge_test_macros::test(requirement = "FEATURE-030")]
 fn every_text_a_registry_error_carries_is_written_printable() {
-    use specforge_common::remedy::printable;
+    use specforge_common::remedy::{holds_unprintable, printable};
     use specforge_registry_wire::ErrorCode;
     let odd = || format!("{ODD}\u{202e}");
     let errors = [
@@ -254,7 +254,7 @@ fn every_text_a_registry_error_carries_is_written_printable() {
             diagnostic
                 .suggestion
                 .as_deref()
-                .is_none_or(|s| printable(s) == s),
+                .is_none_or(|s| !holds_unprintable(s)),
             "{error:?}"
         );
     }

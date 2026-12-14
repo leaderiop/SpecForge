@@ -157,7 +157,7 @@ fn pattern(what: &str, source: &str) -> Result<regex::bytes::Regex, GitError> {
         .multi_line(true)
         .size_limit(PATTERN_CAP)
         .build()
-        .map_err(|e| GitError(format!("the {what} pattern {source:?} is no regex: {e}")))
+        .map_err(|e| GitError(format!("the {what} pattern \"{source}\" is no regex: {e}")))
 }
 
 /// What a log keeps of each commit besides its paths: `--grep`, `--since`, `--until`, `--no-merges` and `-S`.

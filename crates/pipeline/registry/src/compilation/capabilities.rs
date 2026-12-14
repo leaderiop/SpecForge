@@ -55,7 +55,7 @@ pub(crate) fn problems(declaration: &ExtensionDeclaration) -> Vec<String> {
                         "extension '{name}': collector '{}': its `requires` program '{}' is no bare program name \
                          (non-empty, no path separator, whitespace or control character)",
                         collector.name,
-                        program.escape_debug()
+                        specforge_common::remedy::printable(program)
                     )
                 })
         }))

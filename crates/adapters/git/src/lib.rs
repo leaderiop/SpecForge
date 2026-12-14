@@ -437,7 +437,7 @@ impl Git for Gix {
     fn date(&self, text: &str) -> Result<i64, GitError> {
         gix::date::parse(text, Some(std::time::SystemTime::now()))
             .map(|time| time.seconds)
-            .map_err(|e| GitError(format!("{text:?} is no date git reads: {e}")))
+            .map_err(|e| GitError(format!("\"{text}\" is no date git reads: {e}")))
     }
 
     fn diff(&self, place: &GitPlace, query: &DiffQuery) -> Result<Vec<GitFileDiff>, GitError> {

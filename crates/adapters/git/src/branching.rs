@@ -12,7 +12,7 @@ use crate::{failed, id};
 /// `refs/heads/<name>`, refused when it is no valid branch name.
 fn branch_ref(name: &str) -> Result<gix::refs::FullName, GitError> {
     gix::refs::FullName::try_from(format!("refs/heads/{name}"))
-        .map_err(|e| failed(&format!("name a branch {name:?}"), &e))
+        .map_err(|e| failed(&format!("name a branch \"{name}\""), &e))
 }
 
 pub(crate) fn branch_create(place: &GitPlace, name: &str, at: &Sha) -> Result<(), GitError> {

@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 use specforge_common::credential_shape::redacted_printable;
-use specforge_common::remedy::printable;
+use specforge_common::remedy::holds_unprintable;
 use specforge_common::{Code, Diagnostic, codes};
 use specforge_package::Scope;
 use specforge_registry_wire::RegistryRoot;
@@ -187,7 +187,7 @@ fn read_entry(entry: &serde_json::Value) -> Result<RegistryConfig, String> {
         }
     };
     let alias = text("alias", true)?.unwrap_or_default();
-    if printable(alias) != alias {
+    if holds_unprintable(alias) {
         return Err(format!("its alias '{alias}' holds a control character"));
     }
     let url =

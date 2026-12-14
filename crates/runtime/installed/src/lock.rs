@@ -1,5 +1,5 @@
 use serde::{Deserialize, Serialize};
-use specforge_common::remedy::printable;
+use specforge_common::remedy::holds_unprintable;
 use specforge_common::{Diagnostic, codes};
 use specforge_package::{PackageName, Sha256, Version};
 use specforge_registry::Disk;
@@ -117,9 +117,9 @@ impl LocalPath {
     pub fn new(path: String) -> Result<LocalPath, String> {
         if path.is_empty() {
             Err("a local source names no path".to_string())
-        } else if printable(&path) != path.as_str() {
+        } else if holds_unprintable(&path) {
             Err(format!(
-                "a local source holds a character a terminal acts on: {path:?}"
+                "a local source holds a character a terminal acts on: \"{path}\""
             ))
         } else {
             Ok(LocalPath(path))
@@ -169,7 +169,7 @@ impl LockSource {
             LockSource::local(path)
         } else {
             Err(format!(
-                "unknown source {text:?} (a lock entry's source is \"registry\" or \"local:<path>\")"
+                "unknown source \"{text}\" (a lock entry's source is \"registry\" or \"local:<path>\")"
             ))
         }
     }

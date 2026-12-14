@@ -1,9 +1,9 @@
 //! Text whose shape is a credential, whatever key holds it (ADR 0230): the user information of a URL's authority
 //! (`https://user:pass@host`, or a user name alone that looks like a token), and a token of a known issuer in its real
 //! format (`ghp_…`, `github_pat_…`, `glpat-…`, Slack's `xoxb-…`, `sk-…`, `AKIA…`). A snippet of `specforge.json` masks
-//! such a value even where the schema or an extension declares its member, and a message or a row that repeats a value
-//! of `specforge.json` shows it through the door, [`redacted_printable`] (masked raw, then escaped). Text a `.spec` file
-//! wrote is never redacted: its own snippet shows it whole.
+//! such a value even where the schema or an extension declares its member, and every escape masks it on the raw text
+//! before it escapes (`crate::remedy`, D-25), so a message, a row, a log line or a snippet shows none, whoever wrote the
+//! text (`specforge.json` or a `.spec` file).
 //!
 //! Each shape is precise, so a value that only resembles one is shown whole: user information exists only inside a
 //! `scheme://` authority (RFC 3986), so `npm:x@1`, `cov:js:@scope/…`, `image:tag@sha256:…` and `mailto:` hold none; and a
@@ -59,24 +59,39 @@ pub fn holds_a_credential(text: &str) -> bool {
 }
 
 /// `text` with each credential it holds written as `****`: a URL keeps its scheme and host (`https://****@host`), a
-/// token is replaced whole. The text itself when it holds none. Private to this crate (D-24): outside it a value of
-/// `specforge.json` reaches display text through the door, [`redacted_printable`], which masks then escapes.
+/// token is replaced whole. The text itself when it holds none. The single mask: private to this crate (D-24), and
+/// the first step of every escape ([`crate::remedy::printable`] and its family, D-25), so outside this crate text
+/// is masked only by being escaped.
 pub(crate) fn redacted(text: &str) -> Cow<'_, str> {
     masked(text, credentials(text, false))
 }
 
-/// The door: a value of `specforge.json` as a message, a row or a log line shows it, [`redacted`] on its raw text,
-/// then written printable ([`crate::remedy::printable`]: one line, each control, bidirectional and C1 character
-/// escaped). The order is the point (D-19): escaped first, the `n` of a `\n` or the `t` of a `\t` joins the letters
-/// after it, so a credential right after one starts no token and would be shown whole. A text that joins several
-/// values is built from their raw text and shown through this once; a diagnostic's text is escaped as it is set, so it
-/// is built from this. It takes text and returns [`Escaped`], which no entry point that masks takes back.
-pub fn redacted_printable(text: &str) -> Escaped {
-    crate::remedy::printable(&redacted(text))
+/// [`redacted`] `text`, and where its byte `at` lands in what that writes: moved by each credential that ends at or
+/// before it; one inside a credential lands as far into its `****` as it was into the credential, at most its end.
+pub(crate) fn redacted_at(text: &str, at: usize) -> (Cow<'_, str>, usize) {
+    let found = credentials(text, false);
+    let mut moved = at;
+    for range in &found {
+        if range.end <= at {
+            moved = moved + REDACTED.len() - range.len();
+        } else if range.start < at {
+            let into = at - range.start;
+            moved = moved + into.min(REDACTED.len()) - into;
+        }
+    }
+    (masked(text, found), moved)
 }
 
-/// A `specforge …` command a remedy names ([`crate::remedy::command`]) whose values are `specforge.json`'s: each
-/// [`redacted`] on its raw text, then quoted and escaped as a shell word. Its template is a literal (`&'static str`),
+/// A value of `specforge.json` as a message, a row or a log line shows it: [`crate::remedy::printable`], which masks
+/// it on its raw text and then escapes it, as every escape does (D-25). The name says where its text comes from; a
+/// text that joins several values is built from their raw text and shown through this once. It takes text and
+/// returns [`Escaped`].
+pub fn redacted_printable(text: &str) -> Escaped {
+    crate::remedy::printable(text)
+}
+
+/// A `specforge …` command a remedy names whose values are `specforge.json`'s: [`crate::remedy::command`], which masks
+/// each value on its raw text, then quotes and escapes it as a shell word. Its template is a literal (`&'static str`),
 /// so no value reaches the command but through `values`, masked:
 ///
 /// ```compile_fail,E0716
@@ -84,9 +99,7 @@ pub fn redacted_printable(text: &str) -> Escaped {
 /// specforge_common::credential_shape::redacted_command(&format!("specforge login --registry {alias}"), &[]);
 /// ```
 pub fn redacted_command(template: &'static str, values: &[&str]) -> Escaped {
-    let masked: Vec<Cow<'_, str>> = values.iter().map(|value| redacted(value)).collect();
-    let masked: Vec<&str> = masked.iter().map(|value| value.as_ref()).collect();
-    crate::remedy::command(template, &masked)
+    crate::remedy::command(template, values)
 }
 
 /// [`redacted`] for a value that is an authority by its place (a host of `effects.http.hosts`): its user information

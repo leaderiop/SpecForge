@@ -318,7 +318,7 @@ pub fn read_exact(verbs: &Verbs, typed: &Path) -> Result<ReadAnswer, OpError> {
     if let Some((at, c)) = specforge_common::remedy::unprintable_in_lines(&answer.text) {
         return whole(format!(
             "holds {} at byte {at}, which the human form escapes",
-            c.escape_default()
+            specforge_common::remedy::printable(&c.to_string())
         ));
     }
     Ok(answer)

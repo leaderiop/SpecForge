@@ -189,14 +189,28 @@ fn a_diagnostic_s_text_is_terminal_safe_when_it_is_set() {
     }
 }
 
-/// A diagnostic's text is escaped, never redacted (D-13): what a `.spec` file wrote (a decision's `origin`, say) is
-/// quoted whole, its own snippet showing the line anyway, credential-shaped or not, however the diagnostic is set.
+/// A diagnostic's text is masked, then escaped, whoever wrote it (D-25, escaping always masks): what a `.spec` file
+/// wrote (a decision's `origin`, say) is quoted whole when it only resembles a credential, and with each credential
+/// `****` when it holds one, however the diagnostic is set.
 #[specforge_test(requirement = "INVARIANT-017")]
-fn a_diagnostic_s_text_quotes_what_a_spec_file_wrote_whole() {
-    for written in [
-        "the origin \"docker.io/library/nginx:1.25@sha256:abc\" names no file",
-        "'cov:js:@acme/core/src/index.ts::add' names no item, nor 'npm:lodash@4.17.21'",
-        "'ghp_LEAKTOKEN0123456789abcdefghijklmnopq' and 'https://u:LEAKPW1@LEAKPW2@h.example/x' were given",
+fn a_diagnostic_s_text_masks_a_credential_whoever_wrote_it() {
+    for (written, shown) in [
+        (
+            "the origin \"docker.io/library/nginx:1.25@sha256:abc\" names no file",
+            "the origin \"docker.io/library/nginx:1.25@sha256:abc\" names no file",
+        ),
+        (
+            "'cov:js:@acme/core/src/index.ts::add' names no item, nor 'npm:lodash@4.17.21'",
+            "'cov:js:@acme/core/src/index.ts::add' names no item, nor 'npm:lodash@4.17.21'",
+        ),
+        (
+            "'ghp_LEAKTOKEN0123456789abcdefghijklmnopq' and 'https://u:LEAKPW1@LEAKPW2@h.example/x' were given",
+            "'****' and 'https://****@h.example/x' were given",
+        ),
+        (
+            "a\nsk-21f575e1710302d99b29fac9c2b7d266\u{1b}",
+            "a\n****\\u{1b}",
+        ),
     ] {
         let json = serde_json::json!({
             "code": "E061", "severity": "Error", "message": written, "span": null, "suggestion": written,
@@ -208,8 +222,8 @@ fn a_diagnostic_s_text_quotes_what_a_spec_file_wrote_whole() {
                 .with_suggestion(written),
             read,
         ] {
-            assert_eq!(&*diagnostic.message, written);
-            assert_eq!(diagnostic.suggestion.as_deref(), Some(written));
+            assert_eq!(&*diagnostic.message, shown);
+            assert_eq!(diagnostic.suggestion.as_deref(), Some(shown));
         }
     }
 }

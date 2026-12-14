@@ -362,11 +362,19 @@ fn a_value_is_redacted_raw_then_escaped() {
             format!("a{written}****")
         );
     }
-    // Escaped first, the `n` of `\n` starts the run, which is no token: the key would be shown whole. (The order the
-    // types forbid outside this crate, turned back into text by hand to show why.)
-    let escaped_first =
-        redacted(&crate::remedy::printable(&format!("a\n{KEY}")).to_string()).into_owned();
-    assert!(escaped_first.contains(KEY), "{escaped_first}");
+    // Escaped first, the `n` of `\n` would start the run, which is no token, and a later mask would find no key; but
+    // the escape masked first (D-25), so escaped text turned back by hand and masked again is the same masked text.
+    for escape in [crate::remedy::printable, crate::remedy::printable_lines] {
+        let escaped_first =
+            redacted(&escape(&format!("a\n\u{202e}{KEY}")).to_string()).into_owned();
+        assert!(!escaped_first.contains(KEY), "{escaped_first}");
+        assert_eq!(escaped_first, escape(&format!("a\n\u{202e}{KEY}")));
+    }
+    let by_hand = format!("a\n{KEY}").escape_default().to_string();
+    assert!(
+        redacted(&by_hand).contains(KEY),
+        "an escape that skips the mask: {by_hand}"
+    );
     assert_eq!(
         redacted_printable("sk-learn-pipeline\u{202e}x"),
         r"sk-learn-pipeline\u{202e}x"

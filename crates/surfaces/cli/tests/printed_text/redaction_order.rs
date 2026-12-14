@@ -1,89 +1,46 @@
-//! A value of `specforge.json` is masked on its RAW text, then escaped, never the other way round (ADR 0230): once
-//! text is escaped, the letter of a `\n` or the hex of a `\u{202e}` joins the run that follows it, so a token right
-//! after an escaped character starts no run of its own and is shown whole.
+//! Escaping always masks (D-25): every escape of `specforge_common` (`remedy::printable` and its family, `command`,
+//! `printable_json`, `json_document`, `hold_printable`, a diagnostic's text, and the names a value of `specforge.json`
+//! is shown by, `credential_shape::redacted_printable` and `redacted_command`) masks each credential on the raw text
+//! before it writes an escape, inside itself, through common's one mask. Once escaped, the letter of a `\n` or the hex
+//! of a `\u{202e}` would join the run after it, so a key right after an escaped character would start no token and a
+//! later mask would miss it; since the mask is the escape's own first step, masking what an escape wrote finds nothing
+//! more, and no order a caller takes (escaped text turned back by `to_string()` and masked again, a wrapper, a closure,
+//! a macro) shows a key. The language server's escapes (`display::code`, `text`, `prose`, `fenced`, `link_target`,
+//! `held_lines`) and the CLI's (`shown::held`, `text`, `line`, `masked_line`) are common's, called.
 //!
-//! Types hold the rule (D-24(2)). Masking is private to `specforge_common`; outside it a value reaches display text
-//! through its doors, which mask raw text first and escape after (`credential_shape::redacted_printable`,
-//! `redacted_command`), or through the typed entry points that mask without escaping (`redacted_value` on a JSON
-//! value, `redacted_authority` on a host, `holds_a_credential`). Escaping returns `remedy::Escaped`, which is no
-//! `&str` (no `Deref`, `AsRef<str>` or `Borrow<str>`), so `redacted_printable(&printable(text))` does not compile: the
-//! `compile_fail` doc-tests on `Escaped` prove it for every entry point.
+//! What types cannot see, [`own_escapes`] checks over the production code of every crate but `specforge_common` (each
+//! file read as Rust lexes it, [`Lexed`]): no function escapes text by itself, past common's masking escape.
 //!
-//! What types cannot see, [`redaction_order`] checks over the production code of every crate (each file read as Rust
-//! lexes it, [`Lexed`], a crate's files together): what an entry point reads (its whole argument; when that is one
-//! name, the `let` that binds it in its function, followed through each `let` that binds it to another one name, and
-//! every write into those names before the call: `write!`, `push_str`, `push`, `+=`) is no escaped text turned back
-//! into a `String` by hand:
+//! - Rust's own escapes, called after `.` (`escape_default`, `escape_debug`, `escape_unicode`), on text or a character.
+//! - Debug's escapes: a `{:?}` placeholder (`{:?}`, `{:#?}`, `{name:?}`, `{0:?}`, `{:>8?}`) in a macro's format literal
+//!   whose argument is text: a name its function types with `str`, `String`, `Path`, `PathBuf`, `OsStr` or `OsString`
+//!   (a parameter, a closure's parameter or a `let`, alone or inside another type: `Option<&str>`, `Vec<String>`), or
+//!   binds to text (`format!`, a string literal, `String::from`, `.to_string()`, `.to_owned()`). Debug writes the text
+//!   escaped and masks nothing; the argument goes through `specforge_common::remedy::printable` instead.
 //!
-//! - an escape called by its name, its path or a `use … as` alias of the crate (a `pub use … as` re-export in one
-//!   file reaches every file): `printable`, `printable_lines`, `printable_json`, `json_document`, `hold_printable`,
-//!   `remedy::command`, the doors themselves (`redacted_printable`, `redacted_command`, the CLI's `masked_line`),
-//!   W204's `place`, and a library that escapes as it writes (`serde_json::to_string`, `to_string_pretty`, `to_vec`,
-//!   `to_vec_pretty`, `to_writer`, `Url::parse`'s serialization, a JSON value's `to_string()`: `json!(…)`, or a name
-//!   its function types or binds as a `Value`), the language server's `display::`;
-//! - a method that escapes (`escape_default`, `escape_debug`, `escape_unicode`), or `{:?}`/`{:#?}` in a format;
-//! - a diagnostic's text (`.message`, `.help`, `.suggestion`), escaped from the moment it is set.
-//!
-//! A name matches as a whole word, and a free function's only as a call not after `.`: `printable_text`,
-//! `subcommand(`, `self.command(` and `describe_printable_width(` are none of them. `with_credentials_redacted`, which
-//! masked a diagnostic's text after it was escaped, is gone, and no source names it.
-//!
-//! What the scan does not follow, each written down as a plant it must not find: escaped text turned back by hand and
-//! handed to a function of the crate that masks its parameter (a wrapper, one that formats or rebinds its parameter, a
-//! closure, an iterator's closure, a macro, a method called by its path). The conversion is explicit at the call
-//! (`.to_string()`, `format!`), where a review reads it; with none, each fails to compile. An escape a library's
-//! `Display` does inside a value passed whole (serde's error quotes a string with `{:?}`, the `url` crate writes a URL
-//! percent-encoded) is pinned end to end: the registry tests read E067 for a wrong-typed member
-//! (`a_wrong_typed_member_is_named_with_its_type_and_its_value_unquoted`) and a root after every escape
-//! (`a_registries_root_masks_a_key_after_any_escape`, `a_key_after_any_escape_in_a_root_is_masked_in_r005_and_r004`),
-//! and the CLI test `registry_keys` reads them through every command that names a registry, human and JSON, and over
-//! MCP.
+//! A name matches as a whole word: `.escape_default_width(`, `escape_debug_text(` and a field named `escape_default` are
+//! none of Rust's escapes. A `{:?}` of what a function types otherwise (an index, a count, an error, a `SettingValue`)
+//! is Debug of no text, and is no escape of text.
 
 use super::lexed::{self, Lexed};
 use super::{call_args, sources};
 use std::collections::BTreeMap;
 
-/// The entry points that mask what they read: common's, by name (a path's last name), and one by its path.
-const ENTRIES: &[&str] = &[
-    "redacted",
-    "redacted_printable",
-    "redacted_command",
-    "redacted_authority",
-    "redacted_value",
-    "holds_a_credential",
-    "package::invalid",
-];
-
-/// The free functions whose text is escaped: a call of one (a whole word, not after `.`) may not stand in what an
-/// entry point reads.
-const ESCAPES: &[&str] = &[
-    "printable",
-    "printable_lines",
-    "printable_json",
-    "json_document",
-    "hold_printable",
-    "command",
-    "redacted_printable",
-    "redacted_command",
-    "place",
-    "to_string",
-    "to_string_pretty",
-    "to_vec",
-    "to_vec_pretty",
-    "to_writer",
-];
-
-/// The methods that escape a value's text (after `.`).
+/// Rust's own escapes, called after `.`: none masks.
 const METHODS: &[&str] = &["escape_default", "escape_debug", "escape_unicode"];
 
-/// A diagnostic's text, escaped as it is set: a field (after `.`, never called).
-const FIELDS: &[&str] = &["message", "help", "suggestion"];
+/// The types that hold text, by their whole name in a type.
+const TEXT_TYPES: &[&str] = &["str", "String", "Path", "PathBuf", "OsStr", "OsString"];
 
-/// Paths that escape: the language server's display door, and the `url` crate's writing of a URL.
-const PATHS: &[&str] = &["display::", "Url::parse"];
-
-/// The macros whose literal formats its arguments: a `?}` placeholder in one writes a value with `{:?}`'s escapes.
-const FORMATTING: &[&str] = &["format!", "write!", "writeln!", "format_args!"];
+/// What a `let` binds to text, read on its right side.
+const TEXT_VALUES: &[&str] = &[
+    "format!(",
+    "String::from(",
+    "String::new(",
+    ".to_string()",
+    ".to_owned()",
+    ".into_owned()",
+];
 
 /// Whether `c` may stand in an identifier.
 fn ident_char(c: char) -> bool {
@@ -96,146 +53,47 @@ fn head(text: &str) -> &str {
     &text[..end]
 }
 
-/// Each place `name` (a name, or a path such as `package::invalid`) stands in `code` as a whole word: not the tail
-/// of a longer name, nor the head of one.
+/// Each place `name` stands in `code` as a whole word: not the tail of a longer name, nor the head of one.
 fn words<'a>(code: &'a str, name: &'a str) -> impl Iterator<Item = usize> + 'a {
     code.match_indices(name)
         .map(|(at, _)| at)
         .filter(move |at| {
             !code[..*at].chars().next_back().is_some_and(ident_char)
-                && !(name.ends_with(ident_char)
-                    && code[at + name.len()..]
-                        .chars()
-                        .next()
-                        .is_some_and(ident_char))
+                && !code[at + name.len()..]
+                    .chars()
+                    .next()
+                    .is_some_and(ident_char)
         })
 }
 
-/// Where `name` is called as a free function in `code` (a whole word, not after `.`, its `(` next): the offset of
-/// the `(`'s end, where its arguments start.
-fn calls<'a>(code: &'a str, name: &'a str) -> impl Iterator<Item = usize> + 'a {
-    words(code, name).filter_map(move |at| {
-        let after_dot =
-            code[..at].trim_end().ends_with('.') && !code[..at].trim_end().ends_with("..");
-        let rest = &code[at + name.len()..];
-        let open = rest.len() - rest.trim_start().len();
-        // Its own `fn` line is no call.
-        let defined = code[..at].trim_end().ends_with("fn");
-        (!after_dot && !defined && rest[open..].starts_with('('))
-            .then_some(at + name.len() + open + 1)
-    })
-}
-
-/// Each `use … as …` of `code` (`use a::printable as shown;`, `pub(crate) use a::{redacted as mask, b}`): the alias
-/// and the name it stands for.
-fn renames(code: &str) -> Vec<(String, String)> {
-    let mut found = Vec::new();
-    for at in words(code, "use") {
-        let statement = &code[at..code[at..].find(';').map_or(code.len(), |n| at + n)];
-        for (n, _) in statement.match_indices(" as ") {
-            let before = statement[..n].trim_end();
-            let name = &before[before.rfind(|c: char| !ident_char(c)).map_or(0, |b| b + 1)..];
-            let alias = head(statement[n + " as ".len()..].trim_start());
-            if !name.is_empty() && !alias.is_empty() && alias != "_" {
-                found.push((alias.to_string(), name.to_string()));
+/// `args` split at each comma outside a bracket: each argument with its offset in `args`.
+fn top_level(args: &str) -> Vec<(usize, &str)> {
+    let (mut found, mut depth, mut from) = (Vec::new(), 0i64, 0);
+    for (i, c) in args.char_indices() {
+        match c {
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => depth -= 1,
+            '<' if args[..i].ends_with(ident_char) => depth += 1,
+            '>' if !args[..i].ends_with(['-', '=']) && depth > 0 => depth -= 1,
+            ',' if depth == 0 => {
+                found.push((from, &args[from..i]));
+                from = i + 1;
             }
+            _ => {}
         }
+    }
+    if !args[from..].trim().is_empty() {
+        found.push((from, &args[from..]));
     }
     found
 }
 
-/// What a crate calls each of `names` by: the name, and every alias a `use … as` of any of its files gives it,
-/// followed through an alias of an alias (a re-export renamed again).
-fn called(names: &[&str], renames: &[(String, String)]) -> Vec<String> {
-    let mut found: Vec<String> = names.iter().map(|n| n.to_string()).collect();
-    loop {
-        let known = found.len();
-        for (alias, name) in renames {
-            let last = |n: &String| n.rsplit("::").next().unwrap_or(n).to_string();
-            if found.iter().any(|f| last(f) == *name) && !found.contains(alias) {
-                found.push(alias.clone());
-            }
-        }
-        if found.len() == known {
-            return found;
-        }
-    }
+/// Whether `kind`, a type as written, holds text: one of [`TEXT_TYPES`] as a whole word in it.
+fn holds_text(kind: &str) -> bool {
+    TEXT_TYPES.iter().any(|t| words(kind, t).next().is_some())
 }
 
-/// Where the function holding byte `at` of `code` starts: its last `fn ` before `at`.
-fn function_start(code: &str, at: usize) -> usize {
-    words(code, "fn").filter(|n| *n < at).last().unwrap_or(0)
-}
-
-/// The names the function holding byte `at` of `code` holds a JSON value in, up to `at`: a parameter typed `Value`,
-/// and a `let` that types one or binds `json!(…)`, a `serde_json::` call or a `Value::`.
-fn json_values(code: &str, at: usize) -> Vec<String> {
-    let start = function_start(code, at);
-    let mut found = Vec::new();
-    if let Some(open) = code[start..at].find('(').map(|n| start + n + 1) {
-        for parameter in call_args(code, open).split(',') {
-            if let Some((name, kind)) = parameter.split_once(':')
-                && kind.contains("Value")
-            {
-                found.push(name.trim().trim_start_matches("mut ").trim().to_string());
-            }
-        }
-    }
-    for n in words(&code[start..at], "let") {
-        let statement = &code[start + n..at];
-        let statement = &statement[..statement.find(';').unwrap_or(statement.len())];
-        let rest = &statement["let".len()..];
-        let name = head(rest.trim_start().trim_start_matches("mut ")).to_string();
-        let (left, right) = rest.split_once('=').unwrap_or((rest, ""));
-        let bound =
-            right.contains("json!(") || right.contains("serde_json::") || right.contains("Value::");
-        if !name.is_empty() && (left.contains("Value") || bound) {
-            found.push(name);
-        }
-    }
-    found
-}
-
-/// The nearest `let name` statement of the function holding byte `at` of `code` that ends before `at`: from its
-/// `let` to its `;`.
-fn binding<'a>(code: &'a str, at: usize, name: &str) -> Option<(usize, &'a str)> {
-    let scope = function_start(code, at);
-    let start = words(&code[scope..at], "let")
-        .map(|n| scope + n)
-        .filter(|n| {
-            let rest = code[n + "let".len()..].trim_start();
-            head(rest.trim_start_matches("mut ")) == name && code[*n..at].contains(';')
-        })
-        .last()?;
-    let end = start + code[start..at].find(';')?;
-    Some((start, &code[start..end]))
-}
-
-/// Each statement of the function holding byte `at` of `code`, before `at`, that writes into `name`: `write!(name`,
-/// `writeln!(name` (`&mut name` too), `name.push_str(`, `name.push(` and `name +=`.
-fn writes_into<'a>(code: &'a str, at: usize, name: &str) -> Vec<(usize, &'a str)> {
-    let scope = function_start(code, at);
-    let starts = [
-        format!("write!({name}"),
-        format!("write!(&mut {name}"),
-        format!("writeln!({name}"),
-        format!("writeln!(&mut {name}"),
-        format!("{name}.push_str("),
-        format!("{name}.push("),
-        format!("{name} +="),
-    ];
-    let mut found = Vec::new();
-    for start in &starts {
-        for n in words(&code[scope..at], start) {
-            let from = scope + n;
-            let end = code[from..at].find(';').map_or(at, |e| from + e);
-            found.push((from, &code[from..end]));
-        }
-    }
-    found
-}
-
-/// The one name `argument` reads, when it is one (`&name`, `name.as_str()`, `*name`, `name.clone()`).
+/// The one name `argument` reads, when it is one (`name`, `&name`, `*name`, `name.as_str()`, `name.clone()`).
 fn one_name(argument: &str) -> Option<&str> {
     let name = argument
         .trim()
@@ -250,7 +108,7 @@ fn one_name(argument: &str) -> Option<&str> {
     .then_some(name)
 }
 
-/// One production file of a crate as the scan reads it.
+/// One production file as the scan reads it.
 struct Scan<'a> {
     name: &'a str,
     source: &'a str,
@@ -270,112 +128,157 @@ impl<'a> Scan<'a> {
         }
     }
 
-    /// Why `text` (code, from byte `offset`) is escaped text, if it is: it calls one of `escapes`, an escaping
-    /// method, reads a diagnostic's text, names an escaping path, formats with `{:?}` or writes a JSON value
-    /// (`values`, the names its function holds one in) with `to_string`.
-    fn escaped(
-        &self,
-        text: &str,
-        offset: usize,
-        escapes: &[String],
-        values: &[String],
-    ) -> Option<String> {
-        if let Some(escape) = escapes.iter().find(|e| calls(text, e).next().is_some()) {
-            return Some(format!("it reads `{escape}`"));
+    fn line_of(&self, at: usize) -> usize {
+        self.code[..at].matches('\n').count() + 1
+    }
+
+    /// Whether the function holding byte `at` gives `name` text: a parameter (of the `fn`, or of a closure before
+    /// `at`) typed with text, or the last `let name` before `at`, typed with text or bound to text.
+    fn is_text(&self, at: usize, name: &str) -> bool {
+        let code = &self.code;
+        let start = words(code, "fn").filter(|n| *n < at).last().unwrap_or(0);
+        let scope = &code[start..at];
+        let typed = |parameter: &str| {
+            parameter.split_once(':').is_some_and(|(pattern, kind)| {
+                pattern.trim().trim_start_matches("mut ").trim() == name && holds_text(kind)
+            })
+        };
+        if let Some(open) = scope.find('(')
+            && top_level(call_args(code, start + open + 1))
+                .iter()
+                .any(|(_, parameter)| typed(parameter))
+        {
+            return true;
         }
-        let after_dot = |at: usize| text[..at].ends_with('.');
+        let closure = scope.split('|').skip(1).step_by(2);
+        if closure
+            .flat_map(|parameters| parameters.split(','))
+            .any(typed)
+        {
+            return true;
+        }
+        let Some(bound) = words(scope, "let")
+            .filter(|n| {
+                head(
+                    scope[n + "let".len()..]
+                        .trim_start()
+                        .trim_start_matches("mut "),
+                ) == name
+            })
+            .last()
+        else {
+            return false;
+        };
+        let statement = &scope[bound + "let".len()..];
+        let statement = &statement[..statement.find(';').unwrap_or(statement.len())];
+        let (left, right) = statement.split_once('=').unwrap_or((statement, ""));
+        let right = right.trim_start();
+        let literal = ["\"", "r\"", "r#"].iter().any(|q| right.starts_with(q));
+        left.split_once(':')
+            .is_some_and(|(_, kind)| holds_text(kind))
+            || TEXT_VALUES.iter().any(|v| right.contains(v))
+            || literal
+    }
+
+    /// Each `{…?}` placeholder of the format literal in the macro call whose arguments `args` start at `open`, and
+    /// the argument it writes, when that is one name: its text and the offset it stands at.
+    fn debug_arguments(&self, open: usize) -> Vec<(String, usize)> {
+        let args = call_args(&self.code, open);
+        let parts = top_level(args);
+        let Some(index) = parts.iter().position(|(_, a)| {
+            let a = a.trim_start();
+            a.starts_with('"') || a.starts_with("r\"") || a.starts_with("r#")
+        }) else {
+            return Vec::new();
+        };
+        let Some(literal) = self.lexed.literal_after(open + parts[index].0) else {
+            return Vec::new();
+        };
+        let format = &self.source[literal.start..literal.end];
+        let after = &parts[index + 1..];
+        let named = |name: &str| {
+            after.iter().find_map(|(at, a)| {
+                let (key, value) = a.split_once('=')?;
+                (key.trim() == name && !value.starts_with('=')).then_some((open + at, value))
+            })
+        };
+        let mut found = Vec::new();
+        let (mut next, mut chars) = (0usize, format.char_indices().peekable());
+        while let Some((i, c)) = chars.next() {
+            if c == '}' && chars.peek().is_some_and(|(_, c)| *c == '}') {
+                chars.next();
+                continue;
+            }
+            if c != '{' {
+                continue;
+            }
+            if chars.peek().is_some_and(|(_, c)| *c == '{') {
+                chars.next();
+                continue;
+            }
+            let Some(close) = format[i..].find('}') else {
+                break;
+            };
+            let inside = &format[i + 1..i + close];
+            let (argument, spec) = inside.split_once(':').unwrap_or((inside, ""));
+            let argument = argument.trim();
+            let (written, at) = if argument.is_empty() {
+                next += 1;
+                match after.get(next - 1) {
+                    Some((at, a)) => (a.to_string(), open + at),
+                    None => continue,
+                }
+            } else if let Ok(n) = argument.parse::<usize>() {
+                match after.get(n) {
+                    Some((at, a)) => (a.to_string(), open + at),
+                    None => continue,
+                }
+            } else {
+                match named(argument) {
+                    Some((at, value)) => (value.to_string(), at),
+                    None => (argument.to_string(), open + parts[index].0),
+                }
+            };
+            if spec.ends_with('?') {
+                found.push((written, at));
+            }
+        }
+        found
+    }
+
+    /// Every place this file escapes text by itself, one line each.
+    fn found(&self) -> Vec<String> {
+        let code = &self.code;
+        let mut found = Vec::new();
         for method in METHODS {
-            if words(text, method).any(after_dot) {
-                return Some(format!("it reads `.{method}`"));
-            }
-        }
-        for field in FIELDS {
-            let read = words(text, field)
-                .any(|at| after_dot(at) && !text[at + field.len()..].trim_start().starts_with('('));
-            if read {
-                return Some(format!("it reads a diagnostic's `.{field}`"));
-            }
-        }
-        if let Some(path) = PATHS.iter().find(|p| words(text, p).next().is_some()) {
-            return Some(format!("it reads `{path}`"));
-        }
-        for macro_name in FORMATTING {
-            for at in words(text, macro_name) {
-                if let Some(literal) = self.lexed.literal_after(offset + at)
-                    && self.source[literal.start..literal.end].contains("?}")
-                {
-                    return Some("it formats with `{:?}`".to_string());
+            for at in words(code, method) {
+                let after_dot = code[..at].trim_end().ends_with('.');
+                let called = code[at + method.len()..].trim_start().starts_with('(');
+                if after_dot && called {
+                    found.push(format!(
+                        "{}:{}: `.{method}()` escapes by itself and masks nothing: write it through \
+                         specforge_common::remedy::printable",
+                        self.name,
+                        self.line_of(at)
+                    ));
                 }
             }
         }
-        if words(text, "json!").next().is_some() && text.contains(".to_string()") {
-            return Some("it writes a JSON value with `to_string`".to_string());
-        }
-        for name in values {
-            if words(text, name).any(|at| text[at + name.len()..].starts_with(".to_string()")) {
-                return Some(format!(
-                    "it writes the JSON value `{name}` with `to_string`"
-                ));
+        for (bang, _) in code.match_indices("!(") {
+            let name = &code[..bang];
+            let name = &name[name.rfind(|c: char| !ident_char(c)).map_or(0, |n| n + 1)..];
+            if name.is_empty() {
+                continue;
             }
-        }
-        None
-    }
-
-    /// Why what an entry point called at `call` reads (its arguments, `argument`, from `start`) is escaped, if it is:
-    /// the argument itself, or, when it is one name, the `let` that binds it, followed through each `let` that binds it
-    /// to another one name, and every write into each of those names.
-    fn reads_escaped(
-        &self,
-        call: usize,
-        start: usize,
-        argument: &str,
-        escapes: &[String],
-    ) -> Option<String> {
-        let code = &self.code;
-        let values = json_values(code, call);
-        if let Some(why) = self.escaped(argument, start, escapes, &values) {
-            return Some(why);
-        }
-        let (mut name, mut at) = (one_name(argument)?, call);
-        loop {
-            if let Some(why) = writes_into(code, at, name)
-                .into_iter()
-                .find_map(|(w, write)| self.escaped(write, w, escapes, &values))
-            {
-                return Some(format!("`{name}` is written where {why}"));
-            }
-            let (bound_at, bound) = binding(code, at, name)?;
-            if let Some(why) = self.escaped(bound, bound_at, escapes, &values) {
-                return Some(format!("`{name}` is bound where {why}"));
-            }
-            // `let again = escaped;`: what `again` reads is what `escaped` was bound to, before this `let`.
-            name = one_name(bound.split_once('=')?.1)?;
-            at = bound_at;
-        }
-    }
-
-    /// Every place this file hands escaped text to one of `entries`, or names `with_credentials_redacted`, one line
-    /// each; `escapes` are the escapes by every name the crate calls them.
-    fn found(&self, entries: &[String], escapes: &[String]) -> Vec<String> {
-        let code = &self.code;
-        let line_of = |at: usize| code[..at].matches('\n').count() + 1;
-        let mut found: Vec<String> = words(code, "with_credentials_redacted")
-            .map(|at| {
-                format!(
-                    "{}:{}: `with_credentials_redacted` masks a diagnostic's escaped text: mask each value raw",
-                    self.name,
-                    line_of(at)
-                )
-            })
-            .collect();
-        for entry in entries {
-            for open in calls(code, entry) {
-                let argument = call_args(code, open);
-                if let Some(why) = self.reads_escaped(open, open, argument, escapes) {
+            for (written, at) in self.debug_arguments(bang + 2) {
+                if let Some(argument) = one_name(&written)
+                    && self.is_text(at, argument)
+                {
                     found.push(format!(
-                        "{}:{}: `{entry}(..)` reads escaped text: {why}",
+                        "{}:{}: `{name}!` writes the text `{argument}` with `{{:?}}`, whose escapes mask nothing: \
+                         write it through specforge_common::remedy::printable",
                         self.name,
-                        line_of(open)
+                        self.line_of(at)
                     ));
                 }
             }
@@ -384,25 +287,16 @@ impl<'a> Scan<'a> {
     }
 }
 
-/// Every place the production code of a crate's `files` (each by its name) hands escaped text to an entry point
-/// that masks it, or names `with_credentials_redacted`, one line each.
-pub(super) fn redaction_order(files: &BTreeMap<String, String>) -> Vec<String> {
-    let scans: Vec<Scan> = files
+/// Every place the production code of a crate's `files` (each by its name) escapes text by itself, one line each.
+pub(super) fn own_escapes(files: &BTreeMap<String, String>) -> Vec<String> {
+    files
         .iter()
-        .map(|(name, source)| Scan::of(name, source))
-        .collect();
-    let renamed: Vec<(String, String)> = scans.iter().flat_map(|s| renames(&s.code)).collect();
-    // The CLI's door is `redacted_printable` re-exported as `masked_line`: the alias stands for it.
-    let entries = called(ENTRIES, &renamed);
-    let escapes = called(ESCAPES, &renamed);
-    scans
-        .iter()
-        .flat_map(|scan| scan.found(&entries, &escapes))
+        .flat_map(|(name, source)| Scan::of(name, source).found())
         .collect()
 }
 
 #[specforge_test_macros::test(requirement = "FEATURE-017")]
-fn every_crate_redacts_a_value_on_its_raw_text() {
+fn no_crate_escapes_text_past_common_s_masking_escape() {
     let root = specforge_repo_root::repo_root();
     let mut found = Vec::new();
     let mut read = 0;
@@ -412,8 +306,10 @@ fn every_crate_redacts_a_value_on_its_raw_text() {
             continue;
         }
         for krate in std::fs::read_dir(&layer).unwrap() {
-            let src = krate.unwrap().path().join("src");
-            if !src.is_dir() {
+            let krate = krate.unwrap().path();
+            let src = krate.join("src");
+            // common holds the escapes, each masking first.
+            if !src.is_dir() || krate.ends_with("kernel/common") {
                 continue;
             }
             let mut files = Vec::new();
@@ -441,157 +337,94 @@ fn every_crate_redacts_a_value_on_its_raw_text() {
                 .map(|(name, text)| (format!("{shown}/{name}"), text))
                 .collect();
             read += production.len();
-            found.extend(redaction_order(&production));
+            found.extend(own_escapes(&production));
         }
     }
     assert!(read > 500, "the scan read {read} sources: crates/ moved");
     assert!(found.is_empty(), "{}", found.join("\n"));
 }
 
-/// The planted file: each line marked `// found` must be found, and no other. `shown.rs` re-exports the door as the
-/// CLI's `masked_line`, and `reexport.rs` renames it and an escape again, as one file of a crate can for another.
+/// The planted file: each line marked `// found` must be found, and no other.
 const PLANTED: &str = r#"
-use crate::shown::masked_line;
-use crate::reexport::{door, safe};
-use specforge_common::remedy::printable as shown_safe;
-use specforge_common::credential_shape::{redacted_printable as mask, holds_a_credential};
+use specforge_common::credential_shape::{holds_a_credential, redacted_printable};
 
-fn a(text: &str, entry: &Entry, d: Diagnostic, value: &Value) {
-    let one = redacted_printable(&printable(text).to_string()); // found
-    let two = credential_shape::redacted_printable(&format!("{}", specforge_common::remedy::printable(text))); // found
-    let three = redacted_authority(&String::from(printable_lines(text))); // found
-    let four = redacted_printable(&format!("'{:?}' is no host", text)); // found
-    let five = redacted_printable(d.message.as_str()); // found
-    let six = redacted_printable(&json_document(&entry.alias, false).unwrap()); // found
-    let seven = redacted_printable(&remedy::command("specforge remove {}", &[text]).to_string()); // found
-    let eight = d.with_credentials_redacted(); // found
-    let nine = holds_a_credential(&place(&[(text, false)])); // found
-    let ten = redacted_authority(&text.escape_default().to_string()); // found
-    let eleven = redacted_printable(&display::code(text)); // found
-    let twelve = redacted_printable(&format!("{:#?}", entry)); // found
-    let thirteen = redacted_printable(&serde_json::to_string(&value).unwrap()); // found
-    let fourteen = redacted_printable(&value.to_string()); // found
-    let mut written = String::new();
-    write!(written, "{} is no root", printable(text));
-    let fifteen = redacted_printable(&written); // found
-    let sixteen = redacted_command("specforge remove {}", &[&redacted_printable(text).to_string()]); // found
-    let seventeen = specforge_common::package::invalid(&printable_json(text)); // found
-    let eighteen = redacted_printable(Url::parse(text).unwrap().as_str()); // found
-    let json = serde_json::json!({ "a": text });
-    let nineteen = redacted_printable(&json.to_string()); // found
-    let mut pushed = String::new();
-    pushed.push_str(&printable(text).to_string());
-    let twenty = redacted_printable(&pushed); // found
-    let pretty = redacted_printable(&serde_json::to_string_pretty(&value).unwrap()); // found
-    let bytes = redacted_printable(std::str::from_utf8(&serde_json::to_vec(value).unwrap()).unwrap()); // found
-    let more = redacted_printable(std::str::from_utf8(&serde_json::to_vec_pretty(value).unwrap()).unwrap()); // found
-    let writer = redacted_printable(&{ serde_json::to_writer(&mut sink, value).unwrap(); String::from_utf8(sink).unwrap() }); // found
-    let unicode = redacted_printable(&text.escape_unicode().to_string()); // found
-    let debug = redacted_printable(&text.escape_debug().to_string()); // found
-    let suggested = redacted_printable(&d.suggestion.unwrap_or_default()); // found
-    let helped = redacted_printable(&d.help.clone().unwrap_or_default()); // found
-    let held = redacted_value(&{ let mut v = value.clone(); hold_printable(&mut v, &[]); v }); // found
-    let valued = redacted_value(&serde_json::json!({ "a": printable(text).to_string() })); // found
-    let commanded = holds_a_credential(&redacted_command("x {}", &[text]).to_string()); // found
-    let redacted_again = redacted(&masked_line(text).to_string()); // found
-    // A rename of an escape or of an entry point is that escape or entry point, in its file or re-exported.
-    let renamed = redacted_printable(&shown_safe(text).to_string()); // found
-    let masked = mask(&printable(text).to_string()); // found
-    let reexported = door(&safe(text).to_string()); // found
-    // A `let` that binds a name to another one name: what the first was bound to.
-    let escaped = printable(text).to_string();
-    let rebound = redacted_printable(&escaped); // found
-    let again = escaped;
-    let rebound_again = holds_a_credential(&again); // found
-    let cloned = again.clone();
-    let rebound_twice = redacted_printable(&cloned); // found
-    // The CLI's door, imported and called by its path.
-    let door_call = masked_line(&printable(text).to_string()); // found
-    let path = crate::shown::masked_line(&format!("{:?}", text)); // found
-    // Raw text through an entry point, or masked and then escaped: none is found.
-    let fine = redacted_printable(text);
-    let fine = printable(&redacted_printable(text).to_string());
-    let raw = entry.alias.clone();
-    let fine = redacted_printable(&raw);
-    let fine = redacted_value(value);
-    let fine = redacted_printable(&format!("{}/{}", entry.root, entry.path));
-    let fine = redacted_command("specforge remove {}", &[text]);
-    let fine = holds_a_credential(&why.to_string());
-    let fine = redacted_printable(&retired.message());
-    let mut kept = String::new();
-    write!(kept, "{} is no root", text);
-    let fine = redacted_printable(&kept);
-    let fine = mask(&raw);
-    let fine = shown_safe(&mask(text).to_string());
-    let kept_again = raw;
-    let fine = redacted_printable(&kept_again);
-    let fine = masked_line(text);
-    // Names that only hold an escape's name, and a method named like a free one: none is found.
-    let printable_text = text;
-    let fine = redacted_printable(&printable_text);
-    let fine = redacted_printable(&subcommand(text));
-    let fine = redacted_printable(&self.command(text));
-    let fine = redacted_printable(&describe_printable_width(text));
-    let message = text.to_string();
-    let fine = redacted_printable(&message);
+fn escapes(text: &str, c: char, path: &Path, name: Option<&str>, names: &[String], owned: String, index: usize) {
+    let a = text.escape_default().to_string(); // found
+    let b = c.escape_debug().to_string(); // found
+    let c2 = text.escape_unicode().collect::<String>(); // found
+    let d = format!("{text:?} is no root"); // found
+    let e = format!("{:?} is no root", owned); // found
+    let f = format!("{0:?} at {1}", path, index); // found
+    let g = format!("{:#?}", names); // found
+    let h = format!("{shown:?}", shown = &owned); // found
+    let i = format!("name {:>12?}", name); // found
+    let mut out = String::new();
+    write!(out, "{} then {:?}", index, text); // found
+    writeln!(out, "{text:?}"); // found
+    println!("{owned:?}"); // found
+    outln!(terminal, "registry {text:?} refused"); // found
+    let typed: PathBuf = path.to_path_buf();
+    let j = format!("{typed:?}"); // found
+    let built = format!("a{text}");
+    let k = format!("{built:?}"); // found
+    let literal = "sk-21f575e1710302d99b29fac9c2b7d266";
+    let l = format!("{literal:?}"); // found
+    let m = names.iter().map(|n: &String| format!("{n:?}")).collect::<Vec<_>>(); // found
+    let n = panic!("{text:?} is no root"); // found
+    let os: &OsStr = path.as_os_str();
+    let o = format!("{os:?}"); // found
+    let os_owned: OsString = os.to_os_string();
+    let p = format!("{:?}", &os_owned); // found
+    // Through common's escape, which masks first: none is found.
+    let fine = format!("{} is no root", specforge_common::remedy::printable(text));
+    let fine = format!("{text} at index {index:?}");
+    let fine = format!("{:?} entries", names.len());
+    let fine = format!("{{:?}} is a placeholder, {text}");
+    let fine = escape_debug_text(text);
+    let fine = self.escape_default_width(text);
+    let fine = shown.escape_default;
 }
 
-fn b(name: &str) {
-    // `name` is this function's raw parameter: the `let name` of `a` binds another.
-    let fine = redacted_printable(name);
+// What re-review 11 planted as correct code (RR11-08): none is found.
+struct NetworkError {
+    message: String,
+    help: Option<String>,
 }
 
-// What the scan does not follow, each turned back into text by hand at its call, where a review reads it (with no
-// `.to_string()` each fails to compile): none is found.
-fn unseen(text: &str, door: &Door) {
-    let wrapper = refused(&printable(text).to_string());
-    let rebinds = relayed(printable(text).to_string());
-    let hide = |t: &str| redacted_printable(t);
-    let closure = hide(&printable(text).to_string());
-    let iterated: Vec<_> = [printable(text).to_string()].iter().map(|s| redacted_printable(s)).collect();
-    let passed: Vec<_> = [printable(text).to_string()].iter().map(|s| s.as_str()).map(redacted_printable).collect();
-    let by_macro = masked!(&printable(text).to_string());
-    let by_path = Door::show(door, &printable(text).to_string());
-    let by_method = door.show(&printable(text).to_string());
+fn place(root: &str) -> String {
+    format!("registries[{root}]")
 }
 
-fn refused(root: &str) -> Escaped {
-    redacted_printable(&format!("registry '{root}' refused the call"))
+fn command(alias: &str) -> String {
+    format!("login {alias}")
 }
 
-fn relayed(message: String) -> Escaped {
-    let kept = message;
-    redacted_printable(&kept)
+fn one(error: &NetworkError, root: &str, index: usize) {
+    let a = redacted_printable(&error.message);
+    let b = redacted_printable(&error.help.clone().unwrap_or_default());
+    let c = redacted_printable(&place(root));
+    let d = holds_a_credential(&command(root));
+    let e = redacted_printable(&format!("{root} at index {:?}", index));
+}
+
+fn two(setting: &SettingValue, root: &str) {
+    let f = redacted_printable(&setting.to_string());
+    let g = format!("{setting:?} under {root}");
 }
 
 #[cfg(test)]
 mod tests {
-    fn quiet() {
-        let in_a_test = redacted_printable(&printable("x").to_string());
-        let d = d.with_credentials_redacted();
+    fn quiet(text: &str) {
+        let in_a_test = format!("{text:?}");
+        let also = text.escape_default().to_string();
     }
 }
 "#;
 
-/// The CLI's door, in another file: `redacted_printable` re-exported under the name the CLI calls it.
-const SHOWN: &str = r#"
-pub(crate) use specforge_common::credential_shape::redacted_printable as masked_line;
-"#;
-
-/// A file that renames the CLI's door and an escape again, for the files that import them.
-const REEXPORT: &str = r#"
-pub(crate) use crate::shown::masked_line as door;
-pub(crate) use specforge_common::remedy::printable as safe;
-"#;
-
 #[specforge_test_macros::test(requirement = "FEATURE-017")]
-fn the_redaction_order_scan_finds_every_escape_turned_back_into_text() {
-    let files = BTreeMap::from([
-        ("planted.rs".to_string(), PLANTED.to_string()),
-        ("shown.rs".to_string(), SHOWN.to_string()),
-        ("reexport.rs".to_string(), REEXPORT.to_string()),
-    ]);
-    let found = redaction_order(&files);
+fn the_scan_finds_every_escape_a_crate_writes_by_itself_and_no_correct_code() {
+    let files = BTreeMap::from([("planted.rs".to_string(), PLANTED.to_string())]);
+    let found = own_escapes(&files);
     let mut lines: Vec<usize> = found
         .iter()
         .map(|f| {
@@ -608,19 +441,21 @@ fn the_redaction_order_scan_finds_every_escape_turned_back_into_text() {
         .map(|(n, _)| n + 1)
         .collect();
     assert_eq!(lines, marked, "{}", found.join("\n"));
-    // Every escape and every entry point the scan knows is planted, so a typo in one fails here.
-    let tokens = ESCAPES
-        .iter()
-        .chain(METHODS)
-        .chain(FIELDS)
-        .chain(PATHS)
-        .chain(ENTRIES);
-    for token in tokens {
+    // Every escape the scan knows is planted, so a typo in one fails here.
+    for method in METHODS {
         assert!(
             PLANTED
                 .lines()
-                .any(|line| words(line, token).next().is_some() && line.ends_with("// found")),
-            "no planted line found for `{token}`"
+                .any(|line| line.contains(&format!(".{method}(")) && line.ends_with("// found")),
+            "no planted line found for `{method}`"
+        );
+    }
+    for kind in TEXT_TYPES {
+        assert!(
+            PLANTED
+                .lines()
+                .any(|line| words(line, kind).next().is_some()),
+            "no planted parameter or let of type `{kind}`"
         );
     }
 }

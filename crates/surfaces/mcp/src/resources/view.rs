@@ -241,7 +241,7 @@ pub(super) fn check_entity_id(entity_id: &str) -> Result<(), Box<McpError>> {
     Err(refuse(
         "entity_id",
         format!(
-            "Malformed entity_id: {entity_id:?} is no entity ID: a name (words of letters, digits and '_', \
+            "Malformed entity_id: \"{entity_id}\" is no entity ID: a name (words of letters, digits and '_', \
              joined by single '-' or '.') or a scheme ref ID (scheme.kind:id)"
         ),
     ))

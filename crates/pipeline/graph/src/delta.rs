@@ -99,7 +99,9 @@ impl GraphDelta {
             let missing: Vec<&String> = expected.difference(&nodes).collect();
             let unexpected: Vec<&String> = nodes.difference(&expected).collect();
             return Err(format!(
-                "node mismatch after applying the delta: missing {missing:?}, unexpected {unexpected:?}"
+                "node mismatch after applying the delta: missing [{}], unexpected [{}]",
+                quoted(&missing),
+                quoted(&unexpected)
             ));
         }
         if let Some(change) = self
@@ -130,7 +132,9 @@ impl GraphDelta {
             let missing: Vec<String> = expected.difference(&applied).map(show).collect();
             let unexpected: Vec<String> = applied.difference(&expected).map(show).collect();
             return Err(format!(
-                "edge mismatch after applying the delta: missing {missing:?}, unexpected {unexpected:?}"
+                "edge mismatch after applying the delta: missing [{}], unexpected [{}]",
+                quoted(&missing),
+                quoted(&unexpected)
             ));
         }
         Ok(())
@@ -306,6 +310,15 @@ fn outgoing(edges: &BTreeSet<EdgeKey>) -> BTreeMap<Sym, BTreeSet<(Sym, Sym)>> {
         map.entry(*source).or_default().insert((*label, *target));
     }
     map
+}
+
+/// Each of `names` in double quotes, joined by `, `: its raw text, which the sink that shows it masks and escapes.
+fn quoted(names: &[impl std::fmt::Display]) -> String {
+    names
+        .iter()
+        .map(|name| format!("\"{name}\""))
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 fn edge_change((source, target, label): &EdgeKey) -> EdgeChange {

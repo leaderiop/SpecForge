@@ -103,10 +103,10 @@ fn a_silent_child_fails_at_the_deadline() {
 }
 
 /// The human ready line names `specforge.json`'s spec root as a person reads it: a credential it holds (an OpenRouter
-/// key naming its directory) is masked. The JSON `ready` event is data a program acts on: its `spec_root` is the path
-/// as written.
+/// key naming its directory) is masked. The JSON `ready` event masks it too: the safe serializer masks every string it
+/// writes, as every escape does (D-25).
 #[specforge_test(requirement = "FEATURE-050")]
-fn the_ready_line_masks_a_credential_the_spec_root_holds_and_the_event_keeps_it() {
+fn the_ready_line_and_the_ready_event_mask_a_credential_the_spec_root_holds() {
     const KEY: &str = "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";
     let project = TestProject::new().raw_config(format!(r#"{{"spec_root":"{KEY}"}}"#));
     project.write(&format!("{KEY}/a.spec"), "entity one \"One\" {}\n");
@@ -124,9 +124,10 @@ fn the_ready_line_masks_a_credential_the_spec_root_holds_and_the_event_keeps_it(
     assert!(
         event["spec_root"]
             .as_str()
-            .is_some_and(|root| root.ends_with(&format!("/{KEY}"))),
+            .is_some_and(|root| root.ends_with("/****")),
         "{ready}"
     );
+    assert!(!ready.contains("9849dd7b"), "{ready}");
 }
 
 /// The human ready line masks a credential right after an escaped character in the spec root (a line feed, a

@@ -194,6 +194,20 @@ fn run_stdin(root: &ProjectRoot, dir: &Path, runtime: SharedRuntime, terminal: &
         print_diagnostic(d, terminal);
     }
 
+    // The terminal masks every text it writes (D-25): written, a credential would come back as `****` and an editor
+    // formatting through stdin would write that into the file.
+    if specforge_common::credential_shape::holds_a_credential(&result.formatted) {
+        return Refusal::fixed().report(
+            terminal,
+            &OpError::new(
+                OpErrorKind::InvalidInput,
+                OpErrorKind::InvalidInput.as_str(),
+                "the formatted text holds a credential's shape, which the terminal writes as ****, so --stdin \
+                 prints nothing rather than text that would replace it in the file",
+            )
+            .with_suggestion("format the file itself: specforge format <file>"),
+        );
+    }
     terminal.write_document(Stream::Out, &result.formatted);
     terminal.flush();
 

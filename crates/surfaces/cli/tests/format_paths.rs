@@ -51,6 +51,33 @@ fn format_names_a_file_it_found_from_the_project_root() {
     assert_eq!(typed.stdout, "spec/bad.spec\n");
 }
 
+/// The terminal masks every text it writes (D-25): `--stdin` prints nothing for a formatted text that holds a
+/// credential, rather than `****` an editor would write into the file; the file itself is formatted whole.
+#[specforge_test(requirement = "FEATURE-009")]
+fn stdin_prints_nothing_for_a_text_that_holds_a_credential() {
+    let project = project();
+    let keyed = "behavior bar \"Bar\" {\ncontract \"The system MUST use sk-21f575e1710302d99b29fac9c2b7d266\"\n}\n";
+    let run = Cli::on(&project)
+        .stdin(keyed)
+        .run(&["format", "--stdin"])
+        .exits(1);
+    assert_eq!(run.stdout, "");
+    assert!(
+        run.stderr.contains("holds a credential's shape"),
+        "{}",
+        run.stderr
+    );
+    assert!(!run.stderr.contains("21f575e1"), "{}", run.stderr);
+    fs::write(project.root().join("spec/bad.spec"), keyed).unwrap();
+    Cli::on(&project).run(&["format", "spec/bad.spec"]);
+    let formatted = fs::read_to_string(project.root().join("spec/bad.spec")).unwrap();
+    assert!(
+        formatted
+            .contains("  contract \"The system MUST use sk-21f575e1710302d99b29fac9c2b7d266\""),
+        "{formatted}"
+    );
+}
+
 #[specforge_test(requirement = "FEATURE-009")]
 fn stdin_refuses_a_path_check_and_diff() {
     let project = project();

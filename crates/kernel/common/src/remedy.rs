@@ -6,16 +6,17 @@
 use std::borrow::Cow;
 use std::fmt;
 
-/// Text written printable ([`printable`], [`printable_lines`], [`command`], and the doors
-/// [`crate::credential_shape::redacted_printable`] and [`crate::credential_shape::redacted_command`]): every control
-/// character and bidirectional control written as its escape, so it can neither act on a terminal nor reorder what is
-/// shown (ADR 0230).
+/// Text written printable ([`printable`], [`printable_lines`], [`command`], and the names a value of `specforge.json`
+/// is shown through, [`crate::credential_shape::redacted_printable`] and [`crate::credential_shape::redacted_command`]):
+/// each credential masked on the raw text, then every control character and bidirectional control written as its
+/// escape, so it can neither show a key, act on a terminal nor reorder what is shown (ADR 0230).
 ///
-/// It writes itself out ([`fmt::Display`], so a message formats it and a diagnostic takes it as its text) and compares
-/// with text, and that is all: it is no `&str` (no `Deref`, `AsRef<str>` or `Borrow<str>`), so no entry point that
-/// masks a credential takes it. Masking escaped text misses a key right after an escape (the `n` of `\n` joins the key's
-/// run), so a value of `specforge.json` is masked raw first, through the door, and the order is the type's, not each
-/// caller's (D-24). Each of these fails to compile:
+/// Every escape masks first, inside itself ([`escaped`], D-25): masking escaped text misses a key right after an escape
+/// (the `n` of `\n` joins the key's run), so the mask is never left to a caller. Masking what an escape wrote finds
+/// nothing more, so text turned back by hand (`to_string()`, `format!`, `String::from`) and masked again shows no key
+/// either. It writes itself out ([`fmt::Display`], so a message formats it and a diagnostic takes it as its text) and
+/// compares with text: it is no `&str` (no `Deref`, `AsRef<str>` or `Borrow<str>`), so no function that reads text
+/// takes it without that conversion. Each of these fails to compile:
 ///
 /// ```compile_fail,E0308
 /// let escaped = specforge_common::remedy::printable("a\nsk-21f575e1710302d99b29fac9c2b7d266");
@@ -53,8 +54,8 @@ use std::fmt;
 /// specforge_common::credential_shape::redacted("x");
 /// ```
 ///
-/// What turns it back into text by hand (`to_string()`, `format!`, `String::from`) to hand it to a door is the CLI
-/// guard's to find (`tests/printed_text/redaction_order.rs`).
+/// What a crate outside this one escapes by itself, past these escapes and their mask, is the CLI guard's to find
+/// (`tests/printed_text/redaction_order.rs`).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Escaped(String);
 
@@ -129,21 +130,32 @@ pub fn command(template: &'static str, values: &[&str]) -> Escaped {
     Escaped(out)
 }
 
-/// `text` with each control character (`char::is_control`: C0, DEL, C1) and each bidirectional
-/// control or line separator (U+061C, U+200E, U+200F, U+2028, U+2029, U+202A-U+202E,
-/// U+2066-U+2069) written as its escape (`\n`, `\u{1b}`);
-/// the text itself when it holds none. The form of any text another program supplies (a lock, a
-/// registry's reply or error) in a message or a listing: it cannot move a terminal's cursor, set its
-/// title, write a line of its own or reorder what is shown (ADR 0230, 0231). A value of `specforge.json` is shown
-/// through [`crate::credential_shape::redacted_printable`] instead, which masks it first.
+/// `text` with each credential it holds masked on its raw text (`https://****@host`, a token as `****`), then each
+/// control character (`char::is_control`: C0, DEL, C1) and each bidirectional control or line separator (U+061C,
+/// U+200E, U+200F, U+2028, U+2029, U+202A-U+202E, U+2066-U+2069) written as its escape (`\n`, `\u{1b}`); the text
+/// itself when it holds neither. The form of any text in a message or a listing, whoever wrote it (a `.spec` file,
+/// `specforge.json`, a lock, a registry's reply or error): it cannot show a key, move a terminal's cursor, set its
+/// title, write a line of its own or reorder what is shown (ADR 0230, 0231). Escaping always masks (D-25), so no
+/// order of masking and escaping can show a key: [`escaped`].
 pub fn printable(text: &str) -> Escaped {
     Escaped(escaped(text, false).into_owned())
 }
 
-/// [`printable`], a newline, a tab and a return directly before a newline kept when `keep_lines`
-/// (a file's text); the text itself, borrowed, when it holds none (this crate's own readers, which keep it raw
-/// otherwise).
+/// The one escape of this crate, behind every other ([`printable`], [`printable_lines`], [`command`], [`hold_printable`],
+/// a diagnostic's text): each credential `text` holds masked on its raw text ([`crate::credential_shape`]'s mask),
+/// then each character [`printable`] escapes written as its escape, a newline, a tab and a return directly before a
+/// newline kept when `keep_lines` (a file's text); the text itself, borrowed, when it holds neither. Masked first,
+/// because once escaped the `n` of a `\n` joins the key after it and starts no token (D-19); masking it again finds
+/// nothing, so a later mask of what this writes changes nothing, whatever the order (D-25).
 pub(crate) fn escaped(text: &str, keep_lines: bool) -> Cow<'_, str> {
+    match crate::credential_shape::redacted(text) {
+        Cow::Borrowed(raw) => escape_each(raw, keep_lines),
+        Cow::Owned(masked) => Cow::Owned(escape_each(&masked, keep_lines).into_owned()),
+    }
+}
+
+/// `text` with each character [`escapes`] picks written as its escape; the text itself when it holds none.
+fn escape_each(text: &str, keep_lines: bool) -> Cow<'_, str> {
     if !text
         .char_indices()
         .any(|(at, c)| escapes(text, at, c, keep_lines))
@@ -173,19 +185,68 @@ fn escapes(text: &str, at: usize, c: char, keep_lines: bool) -> bool {
                 || (c == '\r' && text[at + c.len_utf8()..].starts_with('\n'))))
 }
 
-/// `json`, the text of JSON another program wrote (one document, or several in a row), with each character
-/// [`printable`] escapes inside its strings written as a JSON escape (`\u009b`, which a terminal does not act on), so
-/// it parses to the same values; the bytes between its tokens, JSON's own whitespace (a space, a tab, a carriage
-/// return, a line feed), are left as they are. Text that is not JSON is escaped as a document is ([`printable_lines`]).
+/// `json`, the text of JSON another program wrote (one document, or several in a row), with each string that holds a
+/// credential written again from its value masked ([`masked_in_strings`]), then each character [`printable`] escapes
+/// inside its strings written as a JSON escape (`\u009b`, which a terminal does not act on), so it parses to the same
+/// values but each key masked; the bytes between its tokens, JSON's own whitespace (a space, a tab, a carriage return,
+/// a line feed), are left as they are. Text that is not JSON is escaped as a document is ([`printable_lines`]).
 pub fn printable_json(json: &str) -> Cow<'_, str> {
     let valid = serde_json::Deserializer::from_str(json)
         .into_iter::<serde::de::IgnoredAny>()
         .all(|read| read.is_ok());
     if valid {
-        escaped_in_strings(json)
+        held_json(json)
     } else {
         escaped(json, true)
     }
+}
+
+/// `json`, valid JSON, masked in its strings ([`masked_in_strings`]), then escaped in them ([`escaped_in_strings`]).
+fn held_json(json: &str) -> Cow<'_, str> {
+    match masked_in_strings(json) {
+        Cow::Borrowed(_) => escaped_in_strings(json),
+        Cow::Owned(masked) => Cow::Owned(escaped_in_strings(&masked).into_owned()),
+    }
+}
+
+/// `json`, valid JSON, with each string (a value or an object key) whose value holds a credential written again as the
+/// JSON of that value masked on its raw text (`"a\nsk-…"` reads as `a`, a line feed and the key, and is written
+/// `"a\n****"`): the mask reads the value, never its JSON escapes, whose letters would join the key after them. In
+/// valid JSON a `"` outside a string only opens one, and inside one only a `\` escapes it.
+fn masked_in_strings(json: &str) -> Cow<'_, str> {
+    let bytes = json.as_bytes();
+    let (mut out, mut copied, mut at) = (String::new(), 0, 0);
+    while at < bytes.len() {
+        if bytes[at] != b'"' {
+            at += 1;
+            continue;
+        }
+        let start = at;
+        at += 1;
+        while at < bytes.len() && bytes[at] != b'"' {
+            at += if bytes[at] == b'\\' { 2 } else { 1 };
+        }
+        at = (at + 1).min(bytes.len());
+        let literal = &json[start..at];
+        let inside = &literal[1..literal.len().saturating_sub(1).max(1)];
+        let value: Cow<'_, str> = match inside.contains('\\') {
+            false => Cow::Borrowed(inside),
+            true => match serde_json::from_str::<String>(literal) {
+                Ok(value) => Cow::Owned(value),
+                Err(_) => continue,
+            },
+        };
+        if let Cow::Owned(masked) = crate::credential_shape::redacted(&value) {
+            out.push_str(&json[copied..start]);
+            out.push_str(&serde_json::to_string(&masked).expect("a string is JSON"));
+            copied = at;
+        }
+    }
+    if copied == 0 {
+        return Cow::Borrowed(json);
+    }
+    out.push_str(&json[copied..]);
+    Cow::Owned(out)
 }
 
 /// `json`, valid JSON, with each character [`printable`] escapes written as a JSON escape. In valid JSON a raw tab,
@@ -211,8 +272,9 @@ fn escaped_in_strings(json: &str) -> Cow<'_, str> {
 /// `value` as the text of a JSON document (pretty when `pretty`, else one line): the one serializer of every JSON document
 /// the host writes for a reader (ADR 0230). Each character a terminal acts on that JSON itself leaves raw (DEL, C1, the
 /// bidirectional controls and the line separators; serde_json escapes C0) is written as a `\uXXXX` escape
-/// (as [`printable_json`] escapes a string's characters), so the bytes are valid JSON, parse to `value` unchanged, and
-/// carry no raw control or bidirectional character into a pipe or onto a terminal.
+/// (as [`printable_json`] escapes a string's characters), and each string's credential is masked on its value first
+/// ([`masked_in_strings`]), so the bytes are valid JSON, parse to `value` with each key masked, and carry no key and no
+/// raw control or bidirectional character into a pipe or onto a terminal.
 pub fn json_document<T: serde::Serialize + ?Sized>(
     value: &T,
     pretty: bool,
@@ -223,10 +285,16 @@ pub fn json_document<T: serde::Serialize + ?Sized>(
         serde_json::to_string(value)?
     };
     // serde_json's text is valid JSON: no need to read it again.
-    Ok(match escaped_in_strings(&text) {
+    Ok(match held_json(&text) {
         Cow::Borrowed(_) => text,
         Cow::Owned(held) => held,
     })
+}
+
+/// Whether `text` holds a character [`printable`] writes as its escape (a control, C1 or bidirectional character):
+/// what a record that must hold none asks, since [`printable`] also masks and so differs from a credential too.
+pub fn holds_unprintable(text: &str) -> bool {
+    text.contains(is_unprintable)
 }
 
 /// The first character of a file's `text` that [`printable_lines`] escapes, with its byte offset: a control
@@ -237,18 +305,21 @@ pub fn unprintable_in_lines(text: &str) -> Option<(usize, char)> {
         .find(|&(at, c)| escapes(text, at, c, true))
 }
 
-/// A file's `text` with each character [`unprintable_in_lines`] finds written as its escape.
+/// A file's `text` with each credential it holds masked, then each character [`unprintable_in_lines`] finds written as
+/// its escape ([`escaped`]).
 pub fn printable_lines(text: &str) -> Escaped {
     Escaped(escaped(text, true).into_owned())
 }
 
-/// Where byte `at` of `text` lands in [`printable_lines`]`(text)`: `at` plus the widening of every escaped
-/// character before it. `at` past the end is moved by every escape.
+/// Where byte `at` of `text` lands in [`printable_lines`]`(text)`: moved by each credential masked before it (one
+/// inside a credential lands inside its mask, at most its end), then by the widening of every escaped character
+/// before it. `at` past the end is moved by every mask and every escape.
 pub fn printable_lines_at(text: &str, at: usize) -> usize {
-    at + text
+    let (masked, at) = crate::credential_shape::redacted_at(text, at);
+    at + masked
         .char_indices()
         .take_while(|&(i, _)| i < at)
-        .filter(|&(i, c)| escapes(text, i, c, true))
+        .filter(|&(i, c)| escapes(&masked, i, c, true))
         .map(|(_, c)| c.escape_default().count() - c.len_utf8())
         .sum::<usize>()
 }
@@ -258,8 +329,8 @@ pub fn printable_lines_at(text: &str, at: usize) -> usize {
 /// tabs (ADR 0244).
 pub const DECLARED_LINES: &[&str] = &["starter_template", "config.template"];
 
-/// Every string of `value`, and every object key, held [`printable`]; a string under a key `lines`
-/// names keeps its newlines and tabs, every other control and bidirectional character escaped. A line
+/// Every string of `value`, and every object key, held [`printable`] (masked, then escaped); a string under a key
+/// `lines` names keeps its newlines and tabs, every other control and bidirectional character escaped. A line
 /// `key` names that key wherever it is; `parent.key` names it only directly in an object held at the key
 /// `parent` (or in an array's object there).
 /// Text another program sends as JSON is held here once, where it is read (an extension's answer,
@@ -311,7 +382,11 @@ fn is_unprintable(c: char) -> bool {
         || matches!(c, '\u{061C}' | '\u{200E}' | '\u{200F}' | '\u{2028}' | '\u{2029}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}')
 }
 
+/// `value` as one shell word: masked on its raw text first, as every escape masks ([`escaped`]), so a key that is a
+/// bare word (`sk-…`) is never written bare.
 fn word(value: &str) -> String {
+    let value = crate::credential_shape::redacted(value);
+    let value = value.as_ref();
     let bare = !value.is_empty()
         && value
             .chars()
@@ -599,3 +674,6 @@ mod tests {
         assert_eq!(printable_lines(&held.0), held);
     }
 }
+
+#[cfg(test)]
+mod masked;

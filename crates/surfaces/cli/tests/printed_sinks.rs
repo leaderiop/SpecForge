@@ -405,10 +405,11 @@ const LOOK_ALIKES: [&str; 7] = [
 ];
 
 #[specforge_test_macros::test(requirement = "FEATURE-017")]
-fn what_a_spec_file_wrote_is_quoted_whole_and_a_look_alike_is_shown_whole_everywhere() {
-    // A decision's `origin` (E061 quotes it) holding each look-alike, a real token and a URL with a password: a
-    // `.spec` file's text is never redacted, its own snippet showing the line whole (D-13). Each look-alike is a
-    // declared setting's value too: `settings` lists it whole.
+fn what_a_spec_file_wrote_is_masked_where_it_holds_a_credential_and_a_look_alike_is_shown_whole_everywhere()
+ {
+    // A decision's `origin` (E061 quotes it) holding each look-alike, a real token and a URL with a password: every
+    // escape masks (D-25), so the token and the password are `****` in the message and the snippet alike, whoever wrote
+    // them, and each look-alike is whole. Each look-alike is a declared setting's value too: `settings` lists it whole.
     let token = "ghp_SPECTOKEN0123456789abcdefghijklmnopq";
     let url = "https://u:SPECPW1@SPECPW2@h.example/x";
     let origins: Vec<&str> = LOOK_ALIKES.iter().copied().chain([token, url]).collect();
@@ -431,12 +432,16 @@ fn what_a_spec_file_wrote_is_quoted_whole_and_a_look_alike_is_shown_whole_everyw
         .file("spec/d.spec", &decisions);
     for args in [&["check"][..], &["check", "--format", "json"][..]] {
         let out = run(&project, args);
-        for origin in &origins {
+        for origin in LOOK_ALIKES {
             assert!(
                 out.contains(origin),
                 "{args:?}: {origin} not whole in {out}"
             );
         }
+        for leak in ["SPECTOKEN", "SPECPW1", "SPECPW2"] {
+            assert!(!out.contains(leak), "{args:?}: {leak} in {out}");
+        }
+        assert!(out.contains("https://****@h.example/x"), "{args:?}: {out}");
     }
     for args in [&["settings"][..], &["settings", "--format", "json"][..]] {
         let out = run(&project, args);

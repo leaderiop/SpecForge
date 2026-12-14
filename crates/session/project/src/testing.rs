@@ -338,7 +338,9 @@ impl TestProject {
             .collect();
         assert!(
             missing.is_empty(),
-            "enabled but not loaded: {missing:?} (loaded: {declared:?}); diagnostics: {:?}",
+            "enabled but not loaded: [{}] (loaded: [{}]); diagnostics: {:?}",
+            missing.join(", "),
+            declared.join(", "),
             compiled.diagnostics()
         );
         compiled

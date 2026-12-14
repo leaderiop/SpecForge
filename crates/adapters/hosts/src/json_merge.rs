@@ -643,7 +643,9 @@ pub fn merge(
             .as_deref()
             .is_some_and(|n| scaffold.iter().any(|(k, _)| *k == n))
     };
-    let key = |keys: &[String], name: &str, value: &Value| format!("{keys:?} {name} {value}");
+    let key = |keys: &[String], name: &str, value: &Value| {
+        format!("{} {name} {value}", Value::from(keys.to_vec()))
+    };
     let mut have: Vec<String> = ours
         .named
         .iter()

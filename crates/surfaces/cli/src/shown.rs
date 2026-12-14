@@ -14,8 +14,9 @@
 //!   (`remedy::json_document`), the same bytes into a pipe and before a terminal, and never escaped again.
 //!
 //! [`text`] and [`line`] write project text inside a line or a document: a message keeps its lines, a name keeps one;
-//! [`masked_line`] is [`line`] for `specforge.json`'s text, its credential's shape masked first.
-//! No other CLI source escapes (`tests/printed_text.rs`).
+//! [`masked_line`] is [`line`] for `specforge.json`'s text. Each masks a credential's shape on the raw text first, as
+//! every escape of `specforge_common::remedy` does (D-25), so no line, document or JSON the terminal writes shows a
+//! key. No other CLI source escapes (`tests/printed_text.rs`).
 
 use specforge_common::remedy::Escaped;
 use std::borrow::Cow;
@@ -47,9 +48,9 @@ pub(crate) fn line(text: &str) -> Escaped {
     specforge_common::remedy::printable(text)
 }
 
-/// One line of `specforge.json`'s text (a spec root, a registry's alias or root): the door itself, a credential's
-/// shape masked on the raw text, then [`line`]'s escapes, so a key right after an escaped character is masked too
-/// (D-19). Its input is text and its output [`Escaped`], so what it shows never comes back to it (D-24).
+/// One line of `specforge.json`'s text (a spec root, a registry's alias or root): [`line`] under the name of its
+/// source, a credential's shape masked on the raw text, then escaped, as every escape does (D-25), so a key right after
+/// an escaped character is masked too. Its input is text and its output [`Escaped`].
 pub(crate) use specforge_common::credential_shape::redacted_printable as masked_line;
 
 #[cfg(test)]

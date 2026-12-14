@@ -63,6 +63,47 @@ async fn lsp_format_matches_cli_format() {
     assert!(edited.contains("\n    contract"), "{edited}");
 }
 
+/// Every text the server sends is masked (D-25), so a formatting edit that holds a credential would write `****` into
+/// the file: the server sends no edit and tells the editor why, and the CLI, which writes the file itself, formats it.
+#[specforge_test(requirement = "FEATURE-061")]
+#[tokio::test]
+async fn a_document_whose_formatted_text_holds_a_credential_is_not_edited() {
+    // The line changes on both sides of the key, so the edit that rewrites it holds it.
+    let messy = "behavior login \"Login\" {\n  contract   \"The system MUST use sk-21f575e1710302d99b29fac9c2b7d266\"   \n}\n";
+    let (_dir, root) = format_project(&[("spec/a.spec", messy)]);
+    let (mut session, uri) = open_in(&root, "spec/a.spec").await;
+
+    assert_eq!(session.format(&uri).await, serde_json::Value::Null);
+    let shown = session
+        .notification("window/showMessage", |p| {
+            p["message"]
+                .as_str()
+                .is_some_and(|m| m.contains("did not format"))
+        })
+        .await
+        .expect("the editor is told why");
+    assert_eq!(shown["type"], 2, "{shown}");
+    let outcome =
+        specforge_ops::authoring::format::run(&specforge_ops::authoring::format::Request {
+            root: &specforge_common::ProjectRoot::of(&root).unwrap(),
+            paths: &[],
+            mode: specforge_ops::authoring::format::Mode::Check,
+            caller: specforge_ops::Caller::new(
+                &specforge_ops::Containment::unbounded(),
+                specforge_ops::asking::Asking::Nobody,
+            ),
+            forms: specforge_ops::authoring::format::Forms::none(),
+        })
+        .unwrap();
+    assert!(
+        outcome.changes[0]
+            .after
+            .contains("contract \"The system MUST use sk-21f575e1710302d99b29fac9c2b7d266\""),
+        "{}",
+        outcome.changes[0].after
+    );
+}
+
 /// The round-7 probe rows (A-C1), as files of one project.
 const CONVERGE: [(&str, &str); 7] = [
     (

@@ -87,16 +87,15 @@ pub struct Diagnostic {
 }
 
 /// A diagnostic's text (its message, its help): terminal-safe from the moment it is set, whoever sets it (a builder,
-/// an extension's report, a diagnostic read back from JSON). Every control character but a line feed and a tab (ESC,
-/// the rest of C0, DEL, C1) and every bidirectional control is written as its escape
-/// ([`crate::remedy::printable_lines`]), so every sink (a human renderer, `--format json`, MCP, an editor) carries the
-/// same harmless text: none can colour a terminal, move its cursor, set its title or reorder what is shown. A line
-/// break the text lays out stays one; every human renderer prints a line after the first indented under its
-/// diagnostic, so none starts a line of its own (`error[...]` at column 0). It is escaped, never redacted: a value of
-/// `specforge.json` shaped like a credential is masked on its raw text before the diagnostic that quotes it is built
-/// ([`crate::credential_shape::redacted_printable`], D-19: once escaped, the letter of a `\n` would join the token
-/// after it), and text a `.spec` file wrote is quoted whole (D-13).
-/// Made only through `From`, which escapes; read as a `str`. Idempotent: text already held is kept as it is.
+/// an extension's report, a diagnostic read back from JSON). Each credential it holds is masked on the raw text, then
+/// every control character but a line feed and a tab (ESC, the rest of C0, DEL, C1) and every bidirectional control
+/// is written as its escape ([`crate::remedy::printable_lines`]), so every sink (a human renderer, `--format json`,
+/// MCP, an editor) carries the same harmless text: none can show a key, colour a terminal, move its cursor, set its
+/// title or reorder what is shown. A line break the text lays out stays one; every human renderer prints a line after
+/// the first indented under its diagnostic, so none starts a line of its own (`error[...]` at column 0). Escaping
+/// always masks (D-25), whoever wrote the text (`specforge.json` or a `.spec` file), and text built from a value
+/// already shown through an escape is masked again to no effect.
+/// Made only through `From`, which masks and escapes; read as a `str`. Idempotent: text already held is kept as it is.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct DiagnosticText(String);
 

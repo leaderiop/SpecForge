@@ -551,7 +551,7 @@ fn checked(pattern: String) -> Result<String, OpError> {
     match regex::Regex::new(&pattern) {
         Ok(_) => Ok(pattern),
         Err(error) => Err(invalid(GitError(format!(
-            "{pattern:?} is no regex: {error}"
+            "\"{pattern}\" is no regex: {error}"
         )))),
     }
 }

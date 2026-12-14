@@ -189,7 +189,7 @@ pub(crate) use crate::shown::line as shown;
 
 /// A duration as `timeout` reads one: `10` (seconds) or jiff's friendly form, `10s`, `500ms`, `2m`, `1h`, `1h30m`.
 pub(crate) fn parse_duration(text: &str) -> Result<Duration, String> {
-    let refused = || format!("{text:?} is no duration: write 10, 10s, 500ms, 2m or 1h");
+    let refused = || format!("\"{text}\" is no duration: write 10, 10s, 500ms, 2m or 1h");
     // A bare number is seconds, as `timeout` reads one; jiff reads every form with a unit.
     if let Ok(seconds) = text.parse::<u64>() {
         return Ok(Duration::from_secs(seconds));

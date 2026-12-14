@@ -81,7 +81,7 @@ impl TryFrom<String> for RecordDigest {
 
     fn try_from(text: String) -> Result<Self, String> {
         Self::parse(&text)
-            .ok_or_else(|| format!("{text:?} is not sha256: and 64 lowercase hex characters"))
+            .ok_or_else(|| format!("\"{text}\" is not sha256: and 64 lowercase hex characters"))
     }
 }
 

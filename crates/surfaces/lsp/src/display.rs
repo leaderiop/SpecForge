@@ -1,10 +1,12 @@
 //! What the language server hands the editor to show (ADR 0230): every text of an answer, a published diagnostic,
 //! a log line and a progress report passes [`Shown::held`] ([`held_lines`]), the escaping door of every other sink
-//! ([`specforge_common::remedy::printable`]): a control, C1 or bidirectional character in a name, a value, a message
-//! or a guest's description is written as its escape, so the editor shows what the text holds and nothing it would
-//! act on. A hover's markdown is built from the parts here, so no text it quotes can break it: a value is a code span
-//! whose fence is longer than any backtick run in it ([`code`]), a line of quoted text and a guest's prose are escaped
-//! as markdown ([`text`], [`prose`]), a block of lines is fenced the same way ([`fenced`]).
+//! ([`specforge_common::remedy::printable`]): each credential in a name, a value, a message or a guest's description
+//! is masked on its raw text, then each control, C1 or bidirectional character is written as its escape, so the editor
+//! shows what the text holds and nothing it would act on. Every escape here is common's, which masks first (D-25), so
+//! none shows a key, whatever is masked or escaped after it. A hover's markdown is built from the parts here, so no
+//! text it quotes can break it: a value is a code span whose fence is longer than any backtick run in it ([`code`]), a
+//! line of quoted text and a guest's prose are escaped as markdown ([`text`], [`prose`]), a block of lines is fenced
+//! the same way ([`fenced`]).
 
 use serde_json::Value;
 use specforge_common::remedy::{Escaped, printable, printable_lines};
@@ -135,8 +137,8 @@ pub fn code(text: &str) -> String {
     code_of(printable(text))
 }
 
-/// [`code`] for text already written printable: a value of `specforge.json` through its door
-/// (`credential_shape::redacted_printable`), masked raw and then escaped.
+/// [`code`] for text already written printable (masked and escaped): a value of `specforge.json` through
+/// `credential_shape::redacted_printable`.
 pub fn code_of(text: Escaped) -> String {
     let text = String::from(text);
     let longest = text.split(|c| c != '`').map(str::len).max().unwrap_or(0);

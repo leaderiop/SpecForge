@@ -110,7 +110,7 @@ fn parse_for(text: &str) -> Result<Duration, String> {
     let span = super::parse_duration(text)?;
     if span > waited::LONGEST {
         return Err(format!(
-            "{text:?} is longer than a wait may be: {}h the most",
+            "\"{text}\" is longer than a wait may be: {}h the most",
             waited::LONGEST.as_secs() / 3600
         ));
     }
