@@ -194,7 +194,7 @@ pub fn executable_of(messages: &str, bin: &str) -> Option<PathBuf> {
 }
 
 /// Whether a crate's sources hold a runnable doctest (was `gate.sh:54-66`'s awk): a `///` or `//!` fence opening with
-/// no language, `rust`, `compile_fail`, `should_panic` or `no_run`. A closing fence never reopens.
+/// attributes rustdoc runs ([`runs`]: none, or `compile_fail,E0308` and the like). A closing fence never reopens.
 pub fn has_runnable_doctest(sources: &[&str]) -> bool {
     sources.iter().any(|source| {
         let mut open = false;
@@ -207,12 +207,25 @@ pub fn has_runnable_doctest(sources: &[&str]) -> bool {
                 return false;
             }
             open = true;
-            matches!(
-                after.trim_end_matches([' ', '\t']),
-                "" | "rust" | "compile_fail" | "should_panic" | "no_run"
-            )
+            runs(after)
         })
     })
+}
+
+/// Whether rustdoc runs a block whose fence holds `info`: each of its attributes, split on `,` and blanks as rustdoc
+/// splits them, is one that tests Rust (`rust`, `compile_fail`, `should_panic`, `no_run`, `test_harness`, an
+/// `editionNNNN`, an error code `E0308`); `ignore`, another language or any other word leaves it untested.
+fn runs(info: &str) -> bool {
+    let digits = |text: &str| !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit());
+    info.split([',', ' ', '\t'])
+        .filter(|attribute| !attribute.is_empty())
+        .all(|attribute| {
+            matches!(
+                attribute,
+                "rust" | "compile_fail" | "should_panic" | "no_run" | "test_harness"
+            ) || attribute.strip_prefix("edition").is_some_and(digits)
+                || (attribute.len() == 5 && attribute.strip_prefix('E').is_some_and(digits))
+        })
 }
 
 /// The text after the backticks of a doc-comment fence line (`/// ```rust` gives `rust`).
@@ -228,11 +241,33 @@ mod tests {
 
     #[test]
     fn a_runnable_fence_marks_a_doctest_crate() {
-        for lang in ["", "rust", "no_run", "compile_fail", "should_panic"] {
+        // A fence's attributes, split on `,` (rustdoc's own list): an error code and an edition run too.
+        for lang in [
+            "",
+            "rust",
+            "no_run",
+            "compile_fail",
+            "should_panic",
+            "compile_fail,E0308",
+            "compile_fail, E0603",
+            "rust,no_run",
+            "should_panic,edition2021",
+            "test_harness",
+        ] {
             let source = format!("/// Doc.\n/// ```{lang}\n/// let a = 1;\n/// ```\nfn f() {{}}\n");
             assert!(has_runnable_doctest(&[&source]), "```{lang}");
         }
-        for lang in ["text", "ignore", "json", "rust,ignore"] {
+        for lang in [
+            "text",
+            "ignore",
+            "json",
+            "rust,ignore",
+            "compile_fail,ignore",
+            "text,E0308",
+            "E0308x",
+            "edition",
+            "bash block runs as words",
+        ] {
             let source = format!("//! ```{lang}\n//! x\n//! ```\n");
             assert!(!has_runnable_doctest(&[&source]), "```{lang}");
         }
