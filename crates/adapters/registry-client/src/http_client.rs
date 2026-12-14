@@ -276,7 +276,13 @@ fn unanswered(class: OutcomeClass, cause: Option<Cause>) -> String {
         Some(Cause::NotTls) => {
             return "the server does not speak TLS, though the address is https://".into();
         }
-        Some(Cause::NotHttp) => return "the server answered with something other than HTTP".into(),
+        Some(Cause::NotHttp) => {
+            return format!(
+                "the server answered with something this client cannot read as HTTP: no HTTP, or a head larger than \
+                 the {} KiB it reads",
+                specforge_effects::http::MAX_HEAD_BYTES / 1024
+            );
+        }
         Some(Cause::LocationNoUrl) => {
             return "it was redirected to a Location that is no URL".into();
         }

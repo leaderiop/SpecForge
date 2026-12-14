@@ -178,7 +178,10 @@ fn an_unanswered_call_names_its_address_as_written_and_its_class() {
             None,
             Some(Cause::NotHttp),
             SENT,
-            format!("{sending}the server answered with something other than HTTP"),
+            format!(
+                "{sending}the server answered with something this client cannot read as HTTP: no HTTP, or a head \
+                 larger than the 256 KiB it reads"
+            ),
         ),
         (
             tls,
@@ -310,7 +313,8 @@ fn r005_names_the_hop_a_redirect_led_to_and_an_answer_that_is_not_http() {
         said(banner),
         format!(
             "Registry network error: error sending request for http://127.0.0.1:{banner}/r/v1/packages/@acme%2Fx: the \
-             server answered with something other than HTTP"
+             server answered with something this client cannot read as HTTP: no HTTP, or a head larger than the 256 \
+             KiB it reads"
         )
     );
     // A `Location` the url crate refuses after `http::Uri` took it: the server answered with a redirect.

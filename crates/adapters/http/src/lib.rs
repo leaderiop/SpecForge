@@ -6,7 +6,6 @@
 //! holds the whole request to one timeout and reads at most the body cap. A transport failure is an outcome class,
 //! never a panic.
 
-use std::error::Error as StdError;
 use std::io::Read as _;
 use std::net::IpAddr;
 use std::sync::{Arc, Condvar, Mutex, OnceLock, PoisonError};
@@ -17,7 +16,7 @@ use reqwest::blocking::{Client as Reqwest, Response};
 use reqwest::header::{HeaderValue, LOCATION};
 use reqwest::{Method, Url};
 use specforge_effects::http::{
-    BODY_CEILING, CONNECT_TIMEOUT, TIMEOUT_CEILING, hop_method, status_class,
+    BODY_CEILING, CONNECT_TIMEOUT, MAX_HEAD_BYTES, TIMEOUT_CEILING, hop_method, status_class,
 };
 use specforge_effects::{
     Cause, Http, HttpOutcome, HttpRequest, OutcomeClass, Private, Redirected, Redirects,
@@ -25,10 +24,12 @@ use specforge_effects::{
 };
 
 mod address;
+mod failure;
 mod handshake;
 
 pub use address::public;
-use address::{Failed, PublicOnly, destination};
+use address::{PublicOnly, destination};
+use failure::{cause_of, chain, class_of, head_bytes};
 
 /// The `Http` port over the network. Its two reqwest clients (one that refuses private addresses, one that allows
 /// them) and the TLS configuration both they and a handshake use are built on first use, so a command that never
@@ -412,6 +413,19 @@ impl Http for Client {
                 asked = asked.body(body.clone());
             }
             let response = match asked.send() {
+                // hyper parses a head that arrived in one read before it weighs it, and refuses one that arrived in
+                // pieces past its buffer: weighed here, a head past the bound reads the same every time (D-26(5)).
+                Ok(response) if head_bytes(&response) > MAX_HEAD_BYTES => {
+                    return HttpOutcome::unreachable(
+                        &url,
+                        Unreachable::Reset,
+                        format!(
+                            "the answer's head is {} bytes, more than the {MAX_HEAD_BYTES} this client reads",
+                            head_bytes(&response)
+                        ),
+                    )
+                    .caused_by(Some(Cause::NotHttp));
+                }
                 Ok(response) => response,
                 Err(e) => {
                     let cause = cause_of(&e);
@@ -636,86 +650,6 @@ fn body_of(
             return Err((Unreachable::Timeout, "the body was still arriving".into()));
         }
     }
-}
-
-/// Why a request got no answer, the same on every OS: any rustls or verifier rejection is `tls`.
-fn class_of(error: &reqwest::Error) -> Unreachable {
-    let mut source: Option<&(dyn StdError + 'static)> = Some(error);
-    while let Some(e) = source {
-        match e.downcast_ref::<Failed>() {
-            Some(Failed::Dns(_)) => return Unreachable::Dns,
-            Some(Failed::Refused(_)) => return Unreachable::RefusedAddress,
-            None => {}
-        }
-        if e.is::<rustls::Error>() {
-            return Unreachable::Tls;
-        }
-        // An `io::Error`'s `source` skips the error it wraps: step into it.
-        source = match e
-            .downcast_ref::<std::io::Error>()
-            .and_then(|io| io.get_ref())
-        {
-            Some(inner) => Some(inner as &(dyn StdError + 'static)),
-            None => e.source(),
-        };
-    }
-    if error.is_timeout() {
-        Unreachable::Timeout
-    } else if error.is_connect() {
-        Unreachable::Connect
-    } else {
-        Unreachable::Reset
-    }
-}
-
-/// What `error` met, finer than [`class_of`], when it is a cause a person must tell apart to fix it (ADR 0335), each
-/// known by its type in the error's chain: a certificate this machine does not trust (rustls's `InvalidCertificate`,
-/// whatever the verifier's reason), an `https://` server that answered in something other than TLS (rustls could not
-/// read its record: `InvalidMessage`), an answer that is not HTTP (hyper could not parse it: any of hyper's parse
-/// errors, a head, a status, a header, a URI or its own), or a redirect whose `Location` the url crate refused (a port
-/// past 65535, an IPv4 address past 255: reqwest reads it before any policy).
-fn cause_of(error: &reqwest::Error) -> Option<Cause> {
-    let mut source: Option<&(dyn StdError + 'static)> = Some(error);
-    while let Some(e) = source {
-        match e.downcast_ref::<rustls::Error>() {
-            Some(rustls::Error::InvalidCertificate(_)) => return Some(Cause::UntrustedCertificate),
-            Some(rustls::Error::InvalidMessage(_)) => return Some(Cause::NotTls),
-            Some(_) => return None,
-            None => {}
-        }
-        if e.downcast_ref::<hyper::Error>()
-            .is_some_and(hyper::Error::is_parse)
-        {
-            return Some(Cause::NotHttp);
-        }
-        if e.is::<url::ParseError>() {
-            return Some(Cause::LocationNoUrl);
-        }
-        // An `io::Error`'s `source` skips the error it wraps: step into it.
-        source = match e
-            .downcast_ref::<std::io::Error>()
-            .and_then(|io| io.get_ref())
-        {
-            Some(inner) => Some(inner as &(dyn StdError + 'static)),
-            None => e.source(),
-        };
-    }
-    None
-}
-
-/// `error` and its causes, for a person.
-fn chain(error: &dyn StdError) -> String {
-    let mut text = error.to_string();
-    let mut source = error.source();
-    while let Some(e) = source {
-        let cause = e.to_string();
-        if !text.contains(&cause) {
-            text.push_str(": ");
-            text.push_str(&cause);
-        }
-        source = e.source();
-    }
-    text
 }
 
 #[cfg(test)]

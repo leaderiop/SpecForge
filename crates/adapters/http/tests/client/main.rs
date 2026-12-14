@@ -21,6 +21,7 @@ use specforge_effects::{
 use specforge_http::{Build, Client};
 use specforge_protocol_types::{HttpMethod, Operation};
 
+mod head;
 mod tls;
 
 /// How long a test waits for what must come: a wait ends as soon as it does, so only a failing test spends it, and it

@@ -18,6 +18,10 @@ pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(10);
 pub const TIMEOUT_CEILING: Duration = Duration::from_secs(60);
 /// The most redirects a request may follow.
 pub const MAX_REDIRECTS: u32 = 5;
+/// The largest head (status line and headers) of an answer an adapter reads: 256 KiB, under what hyper buffers before
+/// it parses (8 KiB and 400 KiB), so every head past it is refused ([`Cause::NotHttp`]) whether it arrives in one read
+/// (hyper parses it, the adapter weighs it) or in pieces (hyper refuses it).
+pub const MAX_HEAD_BYTES: usize = 256 * 1024;
 /// The most body bytes any request reads.
 pub const BODY_CEILING: u64 = MAX_PACKAGE_BYTES;
 
@@ -216,7 +220,10 @@ pub enum Cause {
     UntrustedCertificate,
     /// The server at an `https://` address answered in something other than TLS.
     NotTls,
-    /// The server answered with something other than HTTP.
+    /// The server answered with something this client cannot read as HTTP: no HTTP, or a head (its status line and
+    /// headers) larger than it reads ([`MAX_HEAD_BYTES`]). hyper tells the two apart only with its `server` feature,
+    /// which no binary here builds, so a head past its buffer and an answer that is no HTTP are one cause, and a head
+    /// hyper parsed whole is refused past the bound as the same one: a head reads the same in one read or in pieces.
     NotHttp,
     /// A redirect's `Location` is no URL.
     LocationNoUrl,
