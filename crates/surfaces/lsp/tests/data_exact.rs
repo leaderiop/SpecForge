@@ -139,3 +139,57 @@ async fn the_editor_acts_on_exact_uris_edits_and_globs_and_a_hover_masks_a_key()
         "{shown}"
     );
 }
+
+/// A type id shaped like a GitHub token, which a reference names.
+const TOKEN_ID: &str = "ghp_IDENT4vUCsMehGAkWvj7FAc9QeWJKY40uvSw";
+
+/// The tree's and the graph's views (D-27(4)): each node and edge carries its data exact (what the client navigates
+/// and matches by) and, beside it, its `display` members, masked by the display door before any cut (what the client
+/// shows): an id, a title and each field's name and value; an edge's source, target and label.
+#[tokio::test]
+async fn the_views_carry_display_members_masked_beside_their_exact_data() {
+    let dir = tempfile::TempDir::new().unwrap();
+    let root = dir.path().join("p");
+    std::fs::create_dir_all(root.join("spec")).unwrap();
+    std::fs::write(root.join("specforge.json"), "{}").unwrap();
+    let text = format!(
+        "behavior bar \"Bar {KEY}\" {{\n  contract \"use {KEY}\"\n  types [{TOKEN_ID}]\n}}\n\ntype {TOKEN_ID} \"Tok\" {{\n}}\n"
+    );
+    std::fs::write(root.join("spec/a.spec"), &text).unwrap();
+    let (mut session, _) = Session::start(Some(&root)).await;
+
+    let graph = session.request("specforge/graph", Value::Null).await;
+    let nodes = graph["result"]["graph"]["nodes"].as_array().unwrap();
+    let node = |id: &str| nodes.iter().find(|n| n["id"] == id).unwrap().clone();
+    let bar = node("bar");
+    assert_eq!(bar["title"], format!("Bar {KEY}"), "{bar}");
+    assert_eq!(bar["fields"]["contract"], format!("use {KEY}"), "{bar}");
+    assert_eq!(
+        bar["display"],
+        json!({"id": "bar", "kind": "behavior", "title": "Bar ****",
+               "fields": [["contract", "use ****"], ["types", "****"]]}),
+        "{bar}"
+    );
+    let token = node(TOKEN_ID);
+    assert_eq!(token["display"]["id"], "****", "{token}");
+    let edges = graph["result"]["graph"]["edges"].as_array().unwrap();
+    let edge = edges.iter().find(|e| e["source"] == "bar").unwrap();
+    assert_eq!(edge["target"], TOKEN_ID, "{edge}");
+    assert_eq!(
+        edge["display"],
+        json!({"source": "bar", "target": "****", "label": "types"}),
+        "{edge}"
+    );
+
+    // The entity under the cursor (`bar`, line 0) carries the same members.
+    let uri = uri_of(&root.join("spec/a.spec"));
+    session.open(&uri, &text).await;
+    let entity = session
+        .request(
+            "specforge/entity",
+            json!({"textDocument": {"uri": uri}, "position": {"line": 0, "character": 10}}),
+        )
+        .await;
+    assert_eq!(entity["result"]["display"], bar["display"], "{entity}");
+    assert_eq!(entity["result"]["title"], format!("Bar {KEY}"), "{entity}");
+}

@@ -20,6 +20,7 @@ mod cursor;
 mod data_exact;
 mod defaults;
 mod display_hover;
+mod display_table;
 mod document;
 mod document_links;
 mod duplicates;

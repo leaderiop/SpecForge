@@ -1,7 +1,10 @@
 //! The VS Code client hands a person text through one door, `shown` (`integrations/vscode/src/display.ts`): each C0
 //! control but a tab, DEL, each C1 control and each bidirectional control or line separator written as its visible
 //! escape, as `remedy::printable` writes it. The views `specforge/graph` and `specforge/entity` answer data, ids and
-//! paths the client navigates by and sends back raw; what the client shows of them is its own to escape. The guard
+//! paths the client navigates by and sends back raw, and beside them each node's and edge's `display` members, which
+//! the server masked and escaped (D-27(4)): the client shows only those, so a sink's text that reads a view's data
+//! member ([`DATA`]: `.id`, `.title`, `.label`, …) and not a display member (`.display.id`, `.shown.title`,
+//! `.shownLabel`) is not through the door either, nor are the lines handed to the webview's `showTooltip`. The guard
 //! reads the client's sources (the graph webview's script among them, `graph-script.ts`, which the panel's page runs
 //! with the same `shown`) as code, comments and the inside of literals blanked, and fails on each display sink whose
 //! text is not a literal, `shown(…)` or `….map(shown).join(<literal>)`: an assigned or appended (`+=`) member, a
@@ -10,8 +13,8 @@
 //! called, whose text it cannot read. Its self-test plants each sink.
 //!
 //! The door's escapes are the host's: `display-table.json` (`integrations/vscode/test/fixtures`) holds what
-//! `remedy::printable` writes for each character it changes; a test here proves the host against it, and the client's
-//! `node:test` proves `shown` against the same file.
+//! `remedy::printable` writes for each character it changes; `display_table.rs` proves the host against it, and the
+//! client's `node:test` proves `shown` against the same file.
 
 use std::path::{Path, PathBuf};
 
@@ -27,6 +30,17 @@ const ASSIGNED: &[&str] = &[
     "text",
     "placeholder",
 ];
+
+/// The data members of a view's node or edge: what the client navigates and matches by, never what it shows. A read of
+/// one in a display sink's text is a read of data; its display member is read under `display` or `shown`.
+const DATA: &[&str] = &["id", "kind", "title", "label", "source", "target", "fields"];
+
+/// What a display member is read under: `node.display.id`, `n.shown.title`.
+const DISPLAY: &[&str] = &["display", "shown"];
+
+/// The calls whose argument (by index) is the lines a person reads, which the call itself puts through the door: the
+/// webview's tooltip.
+const LINE_SINKS: &[(&str, usize)] = &[("showTooltip(", 2)];
 
 /// Members whose assigned text is markup: only a literal may be written there.
 const MARKUP: &[&str] = &["innerHTML", "outerHTML"];
@@ -246,8 +260,34 @@ fn literal(expression: &str) -> bool {
         && e[1..e.len() - 1].trim().is_empty()
 }
 
-/// Whether `expression` (as code) is text the door wrote: a literal, `shown(…)` whole, or `….map(shown).join(<literal>)`.
+/// Whether `expression` (as code) reads a view's data member ([`DATA`]) other than under a display member
+/// ([`DISPLAY`]): `node.id`, `${e.label}`, but not `node.display.id` or `n.shown.title`.
+fn reads_data(expression: &str) -> bool {
+    let bytes = expression.as_bytes();
+    DATA.iter().any(|member| {
+        let dotted = format!(".{member}");
+        expression.match_indices(&dotted).any(|(at, _)| {
+            let end = at + dotted.len();
+            if bytes.get(end).is_some_and(|&b| ident(b)) {
+                return false;
+            }
+            let start = bytes[..at]
+                .iter()
+                .rposition(|&b| !ident(b))
+                .map_or(0, |p| p + 1);
+            !DISPLAY.contains(&&expression[start..at])
+        })
+    })
+}
+
+/// Whether `expression` (as code) is text the door wrote: a literal, `shown(…)` whole, or `….map(shown).join(<literal>)`,
+/// none of them reading a view's data member ([`reads_data`]).
 fn through_the_door(expression: &str) -> bool {
+    !reads_data(expression) && door_form(expression)
+}
+
+/// Whether `expression` (as code) has the door's form: a literal, `shown(…)` whole, or `….map(shown).join(<literal>)`.
+fn door_form(expression: &str) -> bool {
     let e = expression.trim();
     if literal(e) {
         return true;
@@ -479,6 +519,17 @@ fn sinks(name: &str, source: &str, code: &str, line: usize, api: bool) -> Vec<St
             }
         }
     }
+    for (call, which) in LINE_SINKS {
+        for (at, _) in code.match_indices(call) {
+            let lines = arguments(code, at + call.len());
+            if lines
+                .get(*which)
+                .is_some_and(|(_, lines)| reads_data(lines))
+            {
+                report(at, &format!("`{call}…)` line"));
+            }
+        }
+    }
     for function in SINK_FUNCTIONS {
         for (at, _) in code.match_indices(function) {
             let bytes = code.as_bytes();
@@ -631,17 +682,23 @@ const say = vscode.window.showErrorMessage;
 say(entity.id);
 errors.forEach(vscode.window.showWarningMessage);
 el.textContent += entity.id;
-const safe = new vscode.TreeItem(shown(entity.id), vscode.TreeItemCollapsibleState.None);
-safe.description = shown(entity.title);
-safe.tooltip = [entity.kind + ": " + entity.id, entity.title].filter(Boolean).map(shown).join("\n");
+const safe = new vscode.TreeItem(shown(entity.display.id), vscode.TreeItemCollapsibleState.None);
+safe.description = shown(entity.display.title);
+safe.tooltip = [entity.display.kind + ": " + entity.display.id, entity.display.title].filter(Boolean).map(shown).join("\n");
 vscode.window.showInformationMessage("SpecForge language server restarted.", "OK");
-vscode.window.showQuickPick(nodes.map((node) => ({ label: shown(node.id), description: shown(node.kind), node })));
+vscode.window.showQuickPick(nodes.map((node) => ({ label: shown(node.display.id), description: shown(node.display.kind), node })));
 vscode.window.showQuickPick(ids.map(shown));
 const { label: picked } = item; const { description } = item;
 function f({ title }: Shape) { return title; }
 interface Shape { label: string; title?: string | undefined }
-el.textContent += shown(entity.id);
+el.textContent += shown(entity.display.id);
 // item.description = entity.title;
+const data = new vscode.TreeItem(shown(entity.id), vscode.TreeItemCollapsibleState.None);
+data.description = shown(entity.title);
+data.tooltip = [entity.kind + ": " + entity.id, entity.title].filter(Boolean).map(shown).join("\n");
+vscode.window.showInformationMessage(shown(`Copied ${node.id} JSON to clipboard.`));
+detail.description = shown(`${e.label}: ${e.target}`);
+shownLabel.textContent = shown(e.shownLabel + n.shown.kind + edge.display.target + node.identity);
 const words = "item.tooltip = entity.title";
 if (item.label === entity.id) { vscode.commands.executeCommand("specforge.focusInGraph", entity.id); }
 const html = `<div id="tooltip"></div>
@@ -656,8 +713,10 @@ const html = `<div id="tooltip"></div>
   el.setAttribute('aria-label', n.id);
   el.appendChild(document.createTextNode(n.id));
   el.insertAdjacentHTML('beforeend', n.id);
-  ok.textContent = shown(n.label);
+  ok.textContent = shown(n.caption);
   tooltip.textContent = lines.filter(Boolean).map(shown).join('\\n');
+  showTooltip(ev.clientX, ev.clientY, [n.kind + ': ' + n.id, n.title]);
+  showTooltip(ev.clientX, ev.clientY, [n.shown.kind + ': ' + n.shown.id, n.shown.title, 'Click']);
   el.innerHTML = '';
   el.setAttribute('transform', 'translate(' + n.x + ')');
   </script>`;
@@ -685,17 +744,24 @@ const html = `<div id="tooltip"></div>
         "planted.ts:28: `showWarningMessage` aliased or passed, not called, shows text not through `shown`",
         "planted.ts:29: `.textContent +=` shows text not through `shown`",
         "planted.ts:3: `new vscode.TreeItem(…)` shows text not through `shown`",
-        "planted.ts:46: `.textContent =` shows text not through `shown`",
-        "planted.ts:47: `.innerText =` shows text not through `shown`",
-        "planted.ts:48: `.title =` shows text not through `shown`",
-        "planted.ts:49: `.innerHTML =` shows text not through `shown`",
+        // A view's data member read in a sink's text, through `shown` or not (D-27(4)).
+        "planted.ts:41: `new vscode.TreeItem(…)` shows text not through `shown`",
+        "planted.ts:42: `.description =` shows text not through `shown`",
+        "planted.ts:43: `.tooltip =` shows text not through `shown`",
+        "planted.ts:44: `showInformationMessage(…)` shows text not through `shown`",
+        "planted.ts:45: `.description =` shows text not through `shown`",
         "planted.ts:4: `.label =` shows text not through `shown`",
-        "planted.ts:50: `.outerHTML =` shows text not through `shown`",
-        "planted.ts:51: `setAttribute(title…)` shows text not through `shown`",
-        "planted.ts:52: `setAttribute(title…)` shows text not through `shown`",
-        "planted.ts:53: `createTextNode(…)` shows text not through `shown`",
-        "planted.ts:54: `insertAdjacentHTML(…)` shows text not through `shown`",
+        "planted.ts:52: `.textContent =` shows text not through `shown`",
+        "planted.ts:53: `.innerText =` shows text not through `shown`",
+        "planted.ts:54: `.title =` shows text not through `shown`",
+        "planted.ts:55: `.innerHTML =` shows text not through `shown`",
+        "planted.ts:56: `.outerHTML =` shows text not through `shown`",
+        "planted.ts:57: `setAttribute(title…)` shows text not through `shown`",
+        "planted.ts:58: `setAttribute(title…)` shows text not through `shown`",
+        "planted.ts:59: `createTextNode(…)` shows text not through `shown`",
         "planted.ts:5: `.description =` shows text not through `shown`",
+        "planted.ts:60: `insertAdjacentHTML(…)` shows text not through `shown`",
+        "planted.ts:63: `showTooltip(…)` line shows text not through `shown`",
         "planted.ts:6: `.tooltip =` shows text not through `shown`",
         "planted.ts:7: `.detail =` shows text not through `shown`",
         "planted.ts:8: `.text =` shows text not through `shown`",
@@ -709,90 +775,4 @@ const html = `<div id="tooltip"></div>
         violations("bare.ts", bare),
         ["bare.ts:1: the webview's script does not get `shown` (${shown.toString()})"]
     );
-}
-
-/// The display table: what `remedy::printable` writes for each character it changes, a tab apart (the host writes
-/// `\t`, the client's door keeps it), and characters it keeps.
-struct Table {
-    escaped: Vec<(u32, String)>,
-    tab: (String, String),
-    kept: Vec<u32>,
-}
-
-/// The characters the table names as kept: each side of every range the host escapes, and a few that only look like
-/// controls (a no-break space, a zero-width space and joiner, a word joiner, a byte-order mark, an emoji).
-const KEPT: &[u32] = &[
-    0x20, 0x41, 0x7e, 0xa0, 0xe9, 0x61b, 0x61d, 0x200b, 0x200d, 0x2010, 0x2027, 0x202f, 0x2060,
-    0x2065, 0x206a, 0xfeff, 0x1f600,
-];
-
-/// The table as the host writes it, from `remedy::printable` over every character below U+10000.
-fn host_table() -> Table {
-    let mut escaped = Vec::new();
-    for code in 0..0x10000u32 {
-        let Some(c) = char::from_u32(code) else {
-            continue;
-        };
-        let text = c.to_string();
-        let display = specforge_common::remedy::printable(&text);
-        if code != 0x09 && display != text {
-            escaped.push((code, display.to_string()));
-        }
-    }
-    let tab = specforge_common::remedy::printable("\t").to_string();
-    Table {
-        escaped,
-        tab: (tab, "\t".to_string()),
-        kept: KEPT.to_vec(),
-    }
-}
-
-/// `table` as `display-table.json` holds it: one row a line.
-fn written(table: &Table) -> String {
-    let json = |text: &str| serde_json::to_string(text).unwrap();
-    let rows: Vec<String> = table
-        .escaped
-        .iter()
-        .map(|(code, display)| format!("    [{code}, {}]", json(display)))
-        .collect();
-    let kept: Vec<String> = table.kept.iter().map(u32::to_string).collect();
-    format!(
-        "{{\n  \"about\": \"What the host's remedy::printable writes for each character below U+10000 it changes (code, display); \
-         a tab, which the host writes as \\\\t and the client's shown keeps; and characters both keep. The lsp crate's \
-         client_display.rs proves the host against it, test/display.test.ts proves shown.\",\n  \"tab\": {{\"code\": 9, \
-         \"host\": {}, \"client\": {}}},\n  \"kept\": [{}],\n  \"escaped\": [\n{}\n  ]\n}}\n",
-        json(&table.tab.0),
-        json(&table.tab.1),
-        kept.join(", "),
-        rows.join(",\n")
-    )
-}
-
-#[specforge_test_macros::test(requirement = "FEATURE-028")]
-fn the_display_table_is_what_the_host_writes() {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../../integrations/vscode/test/fixtures/display-table.json");
-    let host = host_table();
-    let checked: serde_json::Value =
-        serde_json::from_str(&std::fs::read_to_string(&path).unwrap_or_default())
-            .unwrap_or_default();
-    let expected: serde_json::Value = serde_json::from_str(&written(&host)).unwrap();
-    for member in ["escaped", "tab", "kept"] {
-        assert_eq!(
-            checked[member],
-            expected[member],
-            "{} differs from remedy::printable in `{member}`; the table it writes:\n{}",
-            path.display(),
-            written(&host)
-        );
-    }
-    // Every kept character is kept, by the host as by the table.
-    for code in KEPT {
-        let text = char::from_u32(*code).unwrap().to_string();
-        assert_eq!(
-            specforge_common::remedy::printable(&text),
-            text,
-            "U+{code:x}"
-        );
-    }
 }

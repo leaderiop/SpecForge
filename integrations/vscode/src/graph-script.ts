@@ -12,35 +12,47 @@ export interface GraphHost {
   postMessage(message: unknown): void;
 }
 
-/** An entity of the graph, as the script keeps it. */
+/** What a person reads of an entity: the server's display members, masked and escaped before any cut (D-27(4)). */
+interface Shown {
+  id: string;
+  kind: string;
+  title: string;
+}
+
+/** An entity of the graph, as the script keeps it: its data (`id`, `kind`, `title`, `file`, `line`), what it navigates
+ * and matches by, and `shown`, what it shows. */
 interface Entity {
   id: string;
   kind: string;
   title: string;
   file: string;
   line: number;
+  shown: Shown;
 }
 
-/** A relationship between two entities. */
+/** A relationship between two entities: data it matches nodes by, and `shownLabel`, what it shows. */
 interface Edge {
   source: string;
   target: string;
   label: string;
+  shownLabel: string;
 }
 
 type NodeType = "group" | "groupExp" | "entity" | "badge" | "egoCenter" | "egoNeighbor" | "egoNeighborExp";
 
-/** A node drawn: a kind's group, an entity, a "+N more" badge or an ego card. */
+/** A node drawn: a kind's group, an entity, a "+N more" badge or an ego card. `shown` is what it shows of an entity
+ * (of a group, its kind), `caption` a group's or a badge's own text. */
 interface VisNode {
   id: string;
   kind: string;
   nodeType: NodeType;
   x: number;
   y: number;
+  shown: Shown;
   title?: string;
   file?: string;
   line?: number;
-  label?: string;
+  caption?: string;
   count?: number;
 }
 
@@ -79,6 +91,7 @@ interface RawNode {
   source_file?: string;
   line?: number;
   source_line?: number;
+  display?: { id?: string; kind?: string; title?: string };
 }
 
 /** An edge of the `specforge/graph` answer, in any of the spellings the script reads. */
@@ -90,6 +103,7 @@ interface RawEdge {
   label?: string;
   edge_type?: string;
   type?: string;
+  display?: { label?: string };
 }
 
 /** The `specforge/graph` answer. */
@@ -151,6 +165,7 @@ export function graphScript(vscode: GraphHost, shown: (text: unknown) => string)
   let allEdges: Edge[] = [];
   let nodeMap = new Map<string, Entity>();       // id -> node
   let nodeKindMap = new Map<string, string>();   // id -> kind string
+  const kindShown = new Map<string, string>();   // kind -> what a person reads of it (the server's display member)
   let kindGroups = new Map<string, Entity[]>();  // kind -> [node, ...]
   let entityDegree = new Map<string, number>();  // id -> degree count
   let expandedKinds = new Set<string>();
@@ -254,6 +269,7 @@ export function graphScript(vscode: GraphHost, shown: (text: unknown) => string)
     allEdges = [];
     nodeMap.clear();
     nodeKindMap.clear();
+    kindShown.clear();
     kindGroups.clear();
     entityDegree.clear();
 
@@ -272,8 +288,14 @@ export function graphScript(vscode: GraphHost, shown: (text: unknown) => string)
         title: n.title || n.description || '',
         file: n.file || n.source_file || '',
         line: n.line || n.source_line || 0,
+        shown: {
+          id: (n.display && n.display.id) || '',
+          kind: ((n.display && n.display.kind) || '').toLowerCase(),
+          title: (n.display && n.display.title) || '',
+        },
       };
       allNodes.push(node);
+      kindShown.set(node.kind, node.shown.kind);
       nodeMap.set(node.id, node);
       nodeKindMap.set(node.id, node.kind);
       const group = kindGroups.get(node.kind) ?? [];
@@ -286,6 +308,7 @@ export function graphScript(vscode: GraphHost, shown: (text: unknown) => string)
         source: e.source || e.from || '',
         target: e.target || e.to || '',
         label: e.label || e.edge_type || e.type || '',
+        shownLabel: (e.display && e.display.label) || '',
       });
     }
 
@@ -309,9 +332,10 @@ export function graphScript(vscode: GraphHost, shown: (text: unknown) => string)
       const chip = document.createElement('button');
       chip.className = 'filter-chip' + (hiddenKinds.has(kind) ? ' filter-chip-off' : '');
       chip.dataset.kind = kind;
-      chip.title = shown(capitalize(kind) + ' (' + count + ')');
+      const kindText = capitalize(kindShown.get(kind) || '');
+      chip.title = shown(kindText + ' (' + count + ')');
       chip.style.setProperty('--chip-color', color);
-      chip.textContent = shown(capitalize(kind) + ' ' + count);
+      chip.textContent = shown(kindText + ' ' + count);
       chip.addEventListener('click', function() {
         if (hiddenKinds.has(kind)) {
           hiddenKinds.delete(kind);
@@ -465,7 +489,7 @@ export function graphScript(vscode: GraphHost, shown: (text: unknown) => string)
       var isExpanded = egoExpanded.has(id);
       visNodes.push({
         id: node.id, kind: node.kind, title: node.title,
-        file: node.file, line: node.line,
+        file: node.file, line: node.line, shown: node.shown,
         nodeType: isCenter ? 'egoCenter' : (isExpanded ? 'egoNeighborExp' : 'egoNeighbor'),
         x: pos.x, y: pos.y,
       });
@@ -474,7 +498,7 @@ export function graphScript(vscode: GraphHost, shown: (text: unknown) => string)
     // Edges between visible entities
     for (var e of allEdges) {
       if (visibleIds.has(e.source) && visibleIds.has(e.target)) {
-        visEdges.push({ source: e.source, target: e.target, label: e.label, etype: 'entity' });
+        visEdges.push({ source: e.source, target: e.target, label: e.label, shownLabel: e.shownLabel, etype: 'entity' });
       }
     }
 
@@ -496,7 +520,8 @@ export function graphScript(vscode: GraphHost, shown: (text: unknown) => string)
       const groupNode: VisNode = {
         id: gid,
         kind: kind,
-        label: capitalize(kind),
+        shown: { id: '', kind: kindShown.get(kind) || '', title: '' },
+        caption: capitalize(kindShown.get(kind) || ''),
         count: ents.length,
         nodeType: expanded ? 'groupExp' : 'group',
         x: pos.x,
@@ -525,6 +550,7 @@ export function graphScript(vscode: GraphHost, shown: (text: unknown) => string)
             title: ent.title,
             file: ent.file,
             line: ent.line,
+            shown: ent.shown,
             nodeType: 'entity',
             x: 0,
             y: 0,
@@ -546,7 +572,8 @@ export function graphScript(vscode: GraphHost, shown: (text: unknown) => string)
           visNodes.push({
             id: '__badge_' + kind,
             kind: kind,
-            label: '+' + remaining,
+            shown: groupNode.shown,
+            caption: '+' + remaining,
             nodeType: 'badge',
             x: groupNode.x,
             y: groupNode.y + GH / 2 + 24,
@@ -563,6 +590,7 @@ export function graphScript(vscode: GraphHost, shown: (text: unknown) => string)
           source: e.source,
           target: e.target,
           label: e.label,
+          shownLabel: e.shownLabel,
           etype: 'entity',
         });
         entityEdgeCount++;
@@ -592,6 +620,7 @@ export function graphScript(vscode: GraphHost, shown: (text: unknown) => string)
         source: '__grp_' + parts[0],
         target: '__grp_' + parts[1],
         label: String(cnt),
+        shownLabel: String(cnt),
         etype: 'group',
         count: cnt,
       });
@@ -768,7 +797,7 @@ export function graphScript(vscode: GraphHost, shown: (text: unknown) => string)
         class: 'edge-hit',
       });
       hitEl.addEventListener('mouseenter', function(ev) {
-        const text = isGroup ? (e.count + ' relationships') : (e.label || '');
+        const text = isGroup ? (e.count + ' relationships') : e.shownLabel;
         showTooltip(ev.clientX, ev.clientY, [text]);
         pathEl.classList.add('edge-hover');
       });
@@ -786,7 +815,7 @@ export function graphScript(vscode: GraphHost, shown: (text: unknown) => string)
           class: 'edge-label',
           'text-anchor': 'middle',
         });
-        labelEl.textContent = shown(e.label);
+        labelEl.textContent = shown(e.shownLabel);
         edgesGroup.appendChild(labelEl);
       }
 
@@ -878,7 +907,7 @@ export function graphScript(vscode: GraphHost, shown: (text: unknown) => string)
       x: -hw + 8, y: -hh + 13,
       class: 'ego-card-kind',
     });
-    kindLabel.textContent = shown(capitalize(n.kind));
+    kindLabel.textContent = shown(capitalize(n.shown.kind));
     g.appendChild(kindLabel);
 
     // Entity ID
@@ -887,17 +916,18 @@ export function graphScript(vscode: GraphHost, shown: (text: unknown) => string)
       x: -hw + 8, y: yPos,
       class: 'ego-card-id',
     });
-    idLabel.textContent = shown(n.id);
+    idLabel.textContent = shown(n.shown.id);
     g.appendChild(idLabel);
 
     // Title (if present)
-    if (n.title) {
+    if (n.shown.title) {
       yPos += 14;
       const titleLabel = mkSvg('text', {
         x: -hw + 8, y: yPos,
         class: 'ego-card-title',
       });
-      var displayTitle = n.title.length > 28 ? n.title.slice(0, 26) + '..' : n.title;
+      var title = n.shown.title;
+      var displayTitle = title.length > 28 ? title.slice(0, 26) + '..' : title;
       titleLabel.textContent = shown(displayTitle);
       g.appendChild(titleLabel);
     }
@@ -916,19 +946,9 @@ export function graphScript(vscode: GraphHost, shown: (text: unknown) => string)
       var nd = nodeMap.get(n.id); vscode.postMessage({ type: 'openEntity', file: nd && nd.file, line: nd && nd.line });
     });
     g.addEventListener('mouseenter', function(ev) {
-      showTooltip(ev.clientX, ev.clientY, [n.kind + ': ' + n.id, n.title, 'Double-click: go to definition']);
+      showTooltip(ev.clientX, ev.clientY, [n.shown.kind + ': ' + n.shown.id, n.shown.title, 'Double-click: go to definition']);
     });
     g.addEventListener('mouseleave', hideTooltip);
-    nodesGroup.appendChild(g);
-  }
-
-  function renderEgoLabel(n: VisNode) {
-    const g = mkSvg('g', { transform: 'translate(' + n.x + ',' + n.y + ')' });
-    const color = KIND_COLORS[n.kind] || '#888';
-    const t = mkSvg('text', { y: 0, 'text-anchor': 'middle', class: 'group-count' });
-    t.textContent = shown(n.label);
-    t.style.fill = color; t.style.fontSize = '10px'; t.style.fontWeight = '600'; t.style.opacity = '0.5';
-    g.appendChild(t);
     nodesGroup.appendChild(g);
   }
 
@@ -975,7 +995,7 @@ export function graphScript(vscode: GraphHost, shown: (text: unknown) => string)
       x: -hw + 7, y: -hh + 13,
       class: 'ego-card-kind',
     });
-    kindLabel.textContent = shown(capitalize(n.kind));
+    kindLabel.textContent = shown(capitalize(n.shown.kind));
     g.appendChild(kindLabel);
 
     // Expanded indicator in header (right side)
@@ -995,17 +1015,18 @@ export function graphScript(vscode: GraphHost, shown: (text: unknown) => string)
       x: -hw + 7, y: yPos,
       class: 'ego-card-id',
     });
-    idLabel.textContent = shown(n.id);
+    idLabel.textContent = shown(n.shown.id);
     g.appendChild(idLabel);
 
     // Title (if present)
-    if (n.title) {
+    if (n.shown.title) {
       yPos += 13;
       const titleLabel = mkSvg('text', {
         x: -hw + 7, y: yPos,
         class: 'ego-card-title',
       });
-      var displayTitle = n.title.length > 24 ? n.title.slice(0, 22) + '..' : n.title;
+      var title = n.shown.title;
+      var displayTitle = title.length > 24 ? title.slice(0, 22) + '..' : title;
       titleLabel.textContent = shown(displayTitle);
       g.appendChild(titleLabel);
     }
@@ -1021,8 +1042,8 @@ export function graphScript(vscode: GraphHost, shown: (text: unknown) => string)
 
     g.addEventListener('mouseenter', function(ev) {
       showTooltip(ev.clientX, ev.clientY, [
-        n.kind + ': ' + n.id,
-        n.title,
+        n.shown.kind + ': ' + n.shown.id,
+        n.shown.title,
         'Click: ' + (isExp ? 'collapse' : 'expand') + ' neighbors',
         'Double-click: go to definition',
       ]);
@@ -1129,7 +1150,7 @@ export function graphScript(vscode: GraphHost, shown: (text: unknown) => string)
       y: -GH / 2 + 15,
       class: 'group-kind-abbr',
     });
-    abbr.textContent = shown(n.kind.slice(0, 3).toUpperCase());
+    abbr.textContent = shown(n.shown.kind.slice(0, 3).toUpperCase());
     abbr.style.fill = color;
 
     // Toggle icon in top-right
@@ -1148,7 +1169,7 @@ export function graphScript(vscode: GraphHost, shown: (text: unknown) => string)
       'text-anchor': 'middle',
       class: 'group-text',
     });
-    label.textContent = shown(n.label);
+    label.textContent = shown(n.caption);
     label.style.fill = color;
 
     // Count
@@ -1167,7 +1188,7 @@ export function graphScript(vscode: GraphHost, shown: (text: unknown) => string)
 
     g.addEventListener('mouseenter', function(ev) {
       showTooltip(ev.clientX, ev.clientY, [
-        capitalize(n.kind) + ': ' + n.count + ' entities',
+        capitalize(n.shown.kind) + ': ' + n.count + ' entities',
         'Click to ' + (expanded ? 'collapse' : 'expand'),
       ]);
     });
@@ -1212,7 +1233,7 @@ export function graphScript(vscode: GraphHost, shown: (text: unknown) => string)
       'text-anchor': 'middle',
       class: 'entity-kind-abbr',
     });
-    abbr.textContent = shown((n.kind || '?')[0].toUpperCase());
+    abbr.textContent = shown((n.shown.kind || '?')[0].toUpperCase());
 
     // Label below
     const lbl = mkSvg('text', {
@@ -1220,7 +1241,8 @@ export function graphScript(vscode: GraphHost, shown: (text: unknown) => string)
       'text-anchor': 'middle',
       class: 'entity-label',
     });
-    const displayId = n.id.length > 20 ? n.id.slice(0, 18) + '..' : n.id;
+    const id = n.shown.id;
+    const displayId = id.length > 20 ? id.slice(0, 18) + '..' : id;
     lbl.textContent = shown(displayId);
 
     g.appendChild(circle);
@@ -1229,8 +1251,8 @@ export function graphScript(vscode: GraphHost, shown: (text: unknown) => string)
 
     g.addEventListener('mouseenter', function(ev) {
       showTooltip(ev.clientX, ev.clientY, [
-        n.kind + ': ' + n.id,
-        n.title,
+        n.shown.kind + ': ' + n.shown.id,
+        n.shown.title,
         'Click: highlight connections',
         'Double-click: focus entity graph',
       ]);
@@ -1288,7 +1310,7 @@ export function graphScript(vscode: GraphHost, shown: (text: unknown) => string)
       'text-anchor': 'middle',
       class: 'badge-text',
     });
-    t.textContent = shown(n.label);
+    t.textContent = shown(n.caption);
     t.style.fill = color;
 
     g.appendChild(rect);
@@ -1297,7 +1319,7 @@ export function graphScript(vscode: GraphHost, shown: (text: unknown) => string)
     g.addEventListener('click', function(ev) {
       ev.stopPropagation();
       // Clicking badge could expand more — for now, tooltip
-      showTooltip(ev.clientX, ev.clientY, [n.label + ' more ' + capitalize(n.kind) + ' entities']);
+      showTooltip(ev.clientX, ev.clientY, [n.caption + ' more ' + capitalize(n.shown.kind) + ' entities']);
     });
     g.addEventListener('mousedown', function(ev) {
       if (ev.button === 0) {

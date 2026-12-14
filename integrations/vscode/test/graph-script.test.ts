@@ -78,7 +78,7 @@ function nodes(root: Stub, name: string): Stub[] {
   return found.concat(...root.children.map((child) => nodes(child, name)));
 }
 
-test("hovering a kind's group and an entity shows each tooltip through the door", () => {
+test("hovering a kind's group and an entity shows each tooltip's display members through the door", () => {
   const { element, window } = page();
   // The page runs the script from its source, with the door from its source, as the panel writes both.
   const script = new Function("return (" + graphScript.toString() + ");")() as typeof graphScript;
@@ -90,7 +90,18 @@ test("hovering a kind's group and an entity shows each tooltip through the door"
     data: {
       type: "graphData",
       colors: { decision: "red" },
-      data: { nodes: [{ id: "D-01", kind: "decision", title: "Use \u202eSQL" }], edges: [] },
+      // The data holds a key; what is shown is the server's display member, masked, its bidi control still escaped here.
+      data: {
+        nodes: [
+          {
+            id: "D-01",
+            kind: "decision",
+            title: "Use ghp_TITLEu8jzPde0IgxLd6GncfBAepfJBd0Kh8o\u202eSQL",
+            display: { id: "D-01", kind: "decision", title: "Use ****\u202eSQL" },
+          },
+        ],
+        edges: [],
+      },
       degrees: {},
     },
   });
@@ -109,7 +120,7 @@ test("hovering a kind's group and an entity shows each tooltip through the door"
   entity.fire("mouseenter", { clientX: 10, clientY: 50 });
   assert.equal(
     tooltip.textContent,
-    "decision: D-01\nUse \\u{202e}SQL\nClick: highlight connections\nDouble-click: focus entity graph"
+    "decision: D-01\nUse ****\\u{202e}SQL\nClick: highlight connections\nDouble-click: focus entity graph"
   );
   group.fire("mouseleave", {});
   assert.ok(tooltip.classes.has("hidden"));

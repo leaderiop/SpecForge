@@ -211,7 +211,11 @@ export function getClient(): LanguageClient | undefined {
   return client;
 }
 
-/** A node of the Graph Protocol document the language server answers. */
+/**
+ * A node of the Graph Protocol document the language server answers. Its `id`, `kind`, `file`, `line` and `fields`
+ * are data: what the extension navigates by and sends back, exact. What a person reads of it is its `display`, which
+ * the server wrote through its display door (each credential masked, each control escaped) before any cut (D-27(4)).
+ */
 export interface GraphNode {
   id: string;
   kind: string;
@@ -220,13 +224,30 @@ export interface GraphNode {
   line?: number;
   fields?: Record<string, unknown>;
   verify?: unknown[];
+  display: NodeDisplay;
+}
+
+/** What a person reads of a node: its id, kind and title, and each field as `[name, value]` on one line. */
+export interface NodeDisplay {
+  id: string;
+  kind: string;
+  title: string;
+  fields: [string, string][];
+}
+
+/** A relationship of the Graph Protocol document: `source`, `target` and `label` data, `display` what a person reads. */
+export interface GraphEdge {
+  source: string;
+  target: string;
+  label: string;
+  display: { source: string; target: string; label: string };
 }
 
 /** What `specforge/graph` answers, with each kind's symbol kind in VS Code's numbering. */
 export interface SessionGraph {
   graph: {
     nodes: GraphNode[];
-    edges: { source: string; target: string; label: string }[];
+    edges: GraphEdge[];
   };
   kinds: Record<string, vscode.SymbolKind>;
   /** Each node's edges to and from other entities (a self-edge counts for nothing). */

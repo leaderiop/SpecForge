@@ -8,9 +8,10 @@ function errorText(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
-/** One entity as JSON: the graph node the language server answers. */
+/** One entity as JSON: the graph node the language server answers, its data only (its display members left out). */
 function entityJson(node: GraphNode): string {
-  return JSON.stringify(node, null, 2);
+  const { display: _display, ...data } = node;
+  return JSON.stringify(data, null, 2);
 }
 
 /** The entity the cursor names; else one picked from the session's entities. */
@@ -21,7 +22,7 @@ async function entityOrPick(
   if (named) return named;
   const nodes = (await sessionGraph()).graph.nodes;
   const picked = await vscode.window.showQuickPick(
-    nodes.map((node) => ({ label: shown(node.id), description: shown(node.kind), node })),
+    nodes.map((node) => ({ label: shown(node.display.id), description: shown(node.display.kind), node })),
     { placeHolder: "The cursor names no entity: pick one", matchOnDescription: true }
   );
   return picked?.node;
@@ -307,7 +308,7 @@ export function registerCommands(
           return;
         }
         await vscode.env.clipboard.writeText(entityJson(node));
-        vscode.window.showInformationMessage(shown(`Copied ${node.id} JSON to clipboard.`));
+        vscode.window.showInformationMessage(shown(`Copied ${node.display.id} JSON to clipboard.`));
       } catch (err) {
         vscode.window.showErrorMessage(shown(errorText(err)));
       }
