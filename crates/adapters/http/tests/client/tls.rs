@@ -54,6 +54,9 @@ fn tls_rejection_is_one_class() {
 /// A server that answers in neither TLS nor HTTP (an SSH banner): `https://` to it met no TLS, `http://` no HTTP,
 /// each its own cause beside the class (`tls`, and the `reset` every other failure to read an answer is), so a
 /// person reads which.
+/// A server that speaks first (an SSH banner on accept) and holds the connection until the client has written: an
+/// `https://` call reads it as no TLS, an `http://` one as no HTTP, on every run, whether hyper read the banner before
+/// it wrote the request (its unexpected message) or after (a head it cannot parse).
 #[test]
 fn a_server_that_speaks_neither_tls_nor_http_is_told_apart() {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
@@ -66,6 +69,27 @@ fn a_server_that_speaks_neither_tls_nor_http_is_told_apart() {
             let _ = stream.read(&mut byte);
         }
     });
+    // The banner first, then a pause before the server reads: hyper sees bytes while no request is in flight.
+    let early = TcpListener::bind("127.0.0.1:0").unwrap();
+    let early_port = early.local_addr().unwrap().port();
+    std::thread::spawn(move || {
+        for stream in early.incoming() {
+            let Ok(mut stream) = stream else { continue };
+            let _ = stream.write_all(b"SSH-2.0-OpenSSH_9.6\r\n");
+            std::thread::sleep(std::time::Duration::from_millis(50));
+            let mut byte = [0u8; 64];
+            let _ = stream.read(&mut byte);
+        }
+    });
+    for _ in 0..20 {
+        let http =
+            Client::new().request(&private(&format!("http://127.0.0.1:{early_port}/")), &Any);
+        assert_eq!(
+            http.cause,
+            Some(specforge_effects::Cause::NotHttp),
+            "{http:?}"
+        );
+    }
     let https = Client::new().request(&private(&format!("https://127.0.0.1:{port}/")), &Any);
     assert_eq!(
         (https.class, https.cause),
@@ -75,16 +99,18 @@ fn a_server_that_speaks_neither_tls_nor_http_is_told_apart() {
         ),
         "{https:?}"
     );
-    let http = Client::new().request(&private(&format!("http://127.0.0.1:{port}/")), &Any);
-    assert_eq!(
-        http.cause,
-        Some(specforge_effects::Cause::NotHttp),
-        "{http:?}"
-    );
-    assert!(
-        matches!(http.class, OutcomeClass::Unreachable(_)),
-        "{http:?}"
-    );
+    for _ in 0..20 {
+        let http = Client::new().request(&private(&format!("http://127.0.0.1:{port}/")), &Any);
+        assert_eq!(
+            http.cause,
+            Some(specforge_effects::Cause::NotHttp),
+            "{http:?}"
+        );
+        assert!(
+            matches!(http.class, OutcomeClass::Unreachable(_)),
+            "{http:?}"
+        );
+    }
 }
 
 /// A TLS server on loopback answering each connection as [`serve`] does, under the certificate for `localhost` and

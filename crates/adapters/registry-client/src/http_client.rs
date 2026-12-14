@@ -278,8 +278,9 @@ fn unanswered(class: OutcomeClass, cause: Option<Cause>) -> String {
         }
         Some(Cause::NotHttp) => {
             return format!(
-                "the server answered with something this client cannot read as HTTP: no HTTP, or a head larger than \
-                 the {} KiB it reads",
+                "the server answered with something this client cannot read as HTTP: no HTTP, more than {} headers, \
+                 or a head larger than the {} KiB it reads",
+                specforge_effects::http::MAX_HEADERS,
                 specforge_effects::http::MAX_HEAD_BYTES / 1024
             );
         }

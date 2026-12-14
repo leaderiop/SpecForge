@@ -65,9 +65,10 @@ pub(crate) fn class_of(error: &reqwest::Error) -> Unreachable {
 /// known by its type in the error's chain: a certificate this machine does not trust (rustls's `InvalidCertificate`,
 /// whatever the verifier's reason), an `https://` server that answered in something other than TLS (rustls could not
 /// read its record: `InvalidMessage`), an answer this client cannot read as HTTP (any of hyper's parse errors, a head,
-/// a status, a header, a URI, its own, or a head past its buffer: hyper names that one apart only with its `server`
-/// feature, so it is the same cause, [`Cause::NotHttp`]), or a redirect whose `Location` the url crate refused (a port
-/// past 65535, an IPv4 address past 255: reqwest reads it before any policy).
+/// a status, a header, a URI, its own, a head past its buffer or with more header lines than
+/// [`specforge_effects::http::MAX_HEADERS`]: hyper names those apart only with its `server` feature; and bytes the
+/// server sent before the request, [`unexpected_message`]: all one cause, [`Cause::NotHttp`]), or a redirect whose
+/// `Location` the url crate refused (a port past 65535, an IPv4 address past 255: reqwest reads it before any policy).
 pub(crate) fn cause_of(error: &reqwest::Error) -> Option<Cause> {
     let mut source: Option<&(dyn StdError + 'static)> = Some(error);
     while let Some(e) = source {
@@ -78,7 +79,7 @@ pub(crate) fn cause_of(error: &reqwest::Error) -> Option<Cause> {
             None => {}
         }
         if e.downcast_ref::<hyper::Error>()
-            .is_some_and(hyper::Error::is_parse)
+            .is_some_and(|hyper| hyper.is_parse() || unexpected_message(hyper))
         {
             return Some(Cause::NotHttp);
         }
@@ -95,6 +96,23 @@ pub(crate) fn cause_of(error: &reqwest::Error) -> Option<Cause> {
         };
     }
     None
+}
+
+/// Whether `error` is hyper's unexpected message: bytes the server sent while the client had no request in flight
+/// (an SSH, SMTP or FTP server speaks first). Whether hyper reads them before it writes the request, or reads them as a
+/// head it cannot parse after, is the scheduling's, so both are one cause ([`cause_of`]). hyper names that kind by no
+/// predicate: it is the one kind none of them names that carries no source (an I/O, a body's or a write's error
+/// carries the error it met).
+fn unexpected_message(error: &hyper::Error) -> bool {
+    let named = error.is_parse()
+        || error.is_user()
+        || error.is_canceled()
+        || error.is_closed()
+        || error.is_incomplete_message()
+        || error.is_body_write_aborted()
+        || error.is_shutdown()
+        || error.is_timeout();
+    !named && error.source().is_none()
 }
 
 /// `error` and its causes, for a person.

@@ -179,8 +179,8 @@ fn an_unanswered_call_names_its_address_as_written_and_its_class() {
             Some(Cause::NotHttp),
             SENT,
             format!(
-                "{sending}the server answered with something this client cannot read as HTTP: no HTTP, or a head \
-                 larger than the 256 KiB it reads"
+                "{sending}the server answered with something this client cannot read as HTTP: no HTTP, more than \
+                 100 headers, or a head larger than the 256 KiB it reads"
             ),
         ),
         (
@@ -269,7 +269,7 @@ fn an_unanswered_call_names_its_address_as_written_and_its_class() {
 #[specforge_test_macros::test(requirement = "FEATURE-030")]
 fn r005_names_the_hop_a_redirect_led_to_and_an_answer_that_is_not_http() {
     use std::io::{Read as _, Write as _};
-    let serve = |answer: &'static [u8]| {
+    let serve = |answer: Vec<u8>| {
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let port = listener.local_addr().unwrap().port();
         std::thread::spawn(move || {
@@ -277,15 +277,19 @@ fn r005_names_the_hop_a_redirect_led_to_and_an_answer_that_is_not_http() {
                 let Ok(mut stream) = stream else { continue };
                 let mut head = [0u8; 4096];
                 let _ = stream.read(&mut head);
-                let _ = stream.write_all(answer);
+                let _ = stream.write_all(&answer);
             }
         });
         port
     };
     let hop = serve(
-        b"HTTP/1.1 302 Found\r\nLocation: http://127.0.0.1:1/cdn/x\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+        b"HTTP/1.1 302 Found\r\nLocation: http://127.0.0.1:1/cdn/x\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+            .to_vec(),
     );
-    let banner = serve(b"SSH-2.0-OpenSSH_9.6\r\n");
+    let banner = serve(b"SSH-2.0-OpenSSH_9.6\r\n".to_vec());
+    // An HTTP answer of 150 small headers (about 1.5 KB): more header lines than hyper's client reads.
+    let headers: String = (0..150).map(|n| format!("X-{n}: a\r\n")).collect();
+    let many = serve(format!("HTTP/1.1 200 OK\r\n{headers}Content-Length: 0\r\n\r\n").into_bytes());
     let name = PackageName::parse("@acme/x").unwrap();
     let client = HttpRegistryClient::new(std::sync::Arc::new(specforge_http::Client::new()));
     let said = |port: u16| {
@@ -309,21 +313,23 @@ fn r005_names_the_hop_a_redirect_led_to_and_an_answer_that_is_not_http() {
              redirected to http://127.0.0.1:1/cdn/x, where no connection could be made"
         )
     );
-    assert_eq!(
-        said(banner),
-        format!(
-            "Registry network error: error sending request for http://127.0.0.1:{banner}/r/v1/packages/@acme%2Fx: the \
-             server answered with something this client cannot read as HTTP: no HTTP, or a head larger than the 256 \
-             KiB it reads"
-        )
-    );
+    for port in [banner, many] {
+        assert_eq!(
+            said(port),
+            format!(
+                "Registry network error: error sending request for http://127.0.0.1:{port}/r/v1/packages/@acme%2Fx: \
+                 the server answered with something this client cannot read as HTTP: no HTTP, more than 100 headers, \
+                 or a head larger than the 256 KiB it reads"
+            )
+        );
+    }
     // A `Location` the url crate refuses after `http::Uri` took it: the server answered with a redirect.
     for answer in [
         &b"HTTP/1.1 302 Found\r\nLocation: http://127.0.0.1:99999/x\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"[..],
         b"HTTP/1.1 302 Found\r\nLocation: http://127.0.0.1:65536/x\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
         b"HTTP/1.1 302 Found\r\nLocation: http://300.1.1.1/x\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
     ] {
-        let port = serve(answer);
+        let port = serve(answer.to_vec());
         assert_eq!(
             said(port),
             format!(
@@ -332,6 +338,50 @@ fn r005_names_the_hop_a_redirect_led_to_and_an_answer_that_is_not_http() {
             )
         );
     }
+}
+
+/// A server that takes an `https://` connection and closes it exactly when the client's connect timeout ends
+/// (`CONNECT_TIMEOUT`, the TLS handshake waiting for its answer): which of the two comes first is the scheduling's, so
+/// either reading is true, and the call reads as exactly one of the two, each in its own words: R004, it timed out, or
+/// R005, the connection was closed.
+#[specforge_test_macros::test(requirement = "FEATURE-030")]
+fn a_server_that_closes_at_the_connect_timeout_reads_as_one_of_two() {
+    use std::io::Read as _;
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    std::thread::spawn(move || {
+        for stream in listener.incoming() {
+            let Ok(mut stream) = stream else { continue };
+            let mut hello = [0u8; 4096];
+            let _ = stream.read(&mut hello);
+            std::thread::sleep(specforge_effects::http::CONNECT_TIMEOUT);
+        }
+    });
+    let registry = RegistryConfig {
+        alias: "main".into(),
+        url: RegistryRoot::parse(&format!("https://127.0.0.1:{port}/r")).unwrap(),
+        scope_filter: None,
+        default_registry: true,
+    };
+    let client = HttpRegistryClient::new(std::sync::Arc::new(specforge_http::Client::new()));
+    let name = PackageName::parse("@acme/x").unwrap();
+    let said = client
+        .versions(&name, &registry, None)
+        .unwrap_err()
+        .to_diagnostic();
+    let url = format!("https://127.0.0.1:{port}/r/v1/packages/@acme%2Fx");
+    let timed_out = (
+        specforge_common::codes::R004.to_string(),
+        format!("Registry request timed out: {url}"),
+    );
+    let closed = (
+        specforge_common::codes::R005.to_string(),
+        format!(
+            "Registry network error: error sending request for {url}: the connection was closed"
+        ),
+    );
+    let read = (said.code.to_string(), said.message.into_string());
+    assert!(read == timed_out || read == closed, "{read:?}");
 }
 
 #[specforge_test_macros::test(requirement = "FEATURE-110")]

@@ -115,6 +115,24 @@ fn a_head_under_the_bound_is_read_in_one_read_and_in_pieces() {
     }
 }
 
+/// A head of more header lines than hyper's client reads (150 of `X-n: a`, about 1.5 KB): no HTTP this client reads,
+/// the cause [`Cause::NotHttp`] whose words name the header count beside the bound, in one read and in pieces.
+#[test]
+fn a_head_of_more_headers_than_the_client_reads_is_not_http() {
+    let headers: String = (0..150).map(|n| format!("X-{n}: a\r\n")).collect();
+    let answer =
+        format!("HTTP/1.1 200 OK\r\n{headers}Content-Length: 0\r\nConnection: close\r\n\r\n");
+    assert!(answer.len() < 2048 && 150 > specforge_effects::http::MAX_HEADERS);
+    for pieces in [false, true] {
+        let port = serve(answer.clone().into_bytes(), pieces);
+        for _ in 0..5 {
+            let outcome =
+                Client::new().request(&private(&format!("http://127.0.0.1:{port}/")), &Any);
+            assert_eq!(outcome.cause, Some(Cause::NotHttp), "{pieces}: {outcome:?}");
+        }
+    }
+}
+
 /// A server that takes the connection, reads what the client sends first (a TLS ClientHello holds no `\r\n\r\n`) and
 /// closes it: a connection was made, and closed, before any answer.
 #[test]

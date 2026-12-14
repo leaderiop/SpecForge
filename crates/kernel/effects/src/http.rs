@@ -22,6 +22,9 @@ pub const MAX_REDIRECTS: u32 = 5;
 /// it parses (8 KiB and 400 KiB), so every head past it is refused ([`Cause::NotHttp`]) whether it arrives in one read
 /// (hyper parses it, the adapter weighs it) or in pieces (hyper refuses it).
 pub const MAX_HEAD_BYTES: usize = 256 * 1024;
+/// The most header lines an answer's head may hold: what hyper's client reads (its `DEFAULT_MAX_HEADERS`); a head with
+/// more is refused as one past its buffer is ([`Cause::NotHttp`]), however few bytes it weighs.
+pub const MAX_HEADERS: usize = 100;
 /// The most body bytes any request reads.
 pub const BODY_CEILING: u64 = MAX_PACKAGE_BYTES;
 
@@ -220,10 +223,12 @@ pub enum Cause {
     UntrustedCertificate,
     /// The server at an `https://` address answered in something other than TLS.
     NotTls,
-    /// The server answered with something this client cannot read as HTTP: no HTTP, or a head (its status line and
-    /// headers) larger than it reads ([`MAX_HEAD_BYTES`]). hyper tells the two apart only with its `server` feature,
-    /// which no binary here builds, so a head past its buffer and an answer that is no HTTP are one cause, and a head
-    /// hyper parsed whole is refused past the bound as the same one: a head reads the same in one read or in pieces.
+    /// The server answered with something this client cannot read as HTTP: no HTTP (bytes that are no answer, or a
+    /// server that speaks before the request, as an SSH, SMTP or FTP server does), a head with more header lines than
+    /// it reads ([`MAX_HEADERS`]), or a head (its status line and headers) larger than it reads ([`MAX_HEAD_BYTES`]).
+    /// hyper tells these apart only with its `server` feature, which no binary here builds, so they are one cause, and
+    /// a head hyper parsed whole is refused past the bound as the same one: a head reads the same in one read or in
+    /// pieces.
     NotHttp,
     /// A redirect's `Location` is no URL.
     LocationNoUrl,
