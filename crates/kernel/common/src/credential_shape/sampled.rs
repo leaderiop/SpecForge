@@ -1,13 +1,18 @@
 //! Random keys of every real format, drawn from a fixed seed, every one masked: what the table in `tests.rs` pins
 //! for a few fixed keys, held over 100,000 bodies per family in its issuer's characters and length.
 //!
-//! The chance that a random body is read as a phrase (shown whole), exact, from the word rule (`odds.py` in the
-//! re-review-10 fixes: a dynamic programme over segment lengths, checked by a Monte Carlo on short bodies):
+//! The chance that a random body is shown whole, exact, from the word rule (`odds.py` in the re-review-11 fixes: a
+//! dynamic programme over segment lengths, the reviewer's, checked by a Monte Carlo on short bodies). A bare body is a
+//! key when either reading says so (the family reading, when it starts with a family word, or the bare one), so it is
+//! shown whole only when it is a phrase, whatever its first word: the family-word path is in these figures. Before,
+//! a bare body that started with a family word was read only as a family's, and was shown whole below 32 after the
+//! word (22: 1 in 2.93 million, 32: 1 in 16.2 million).
 //!
 //! | family | body | chance it is shown whole |
 //! |---|---|---|
 //! | bare `sk-` (LiteLLM, `token_urlsafe(16)`) | 22 base64url | 1 in 3.58 million |
 //! | bare `sk-` (`token_urlsafe(24)`) | 32 base64url | 1 in 4.73 billion |
+//! | bare `sk-`, 32 base64url that start with a family word | `svcacct-` and 24 | 1 in 14.7 million (the likeliest) |
 //! | bare `sk-` | 48 base64url | 1 in 4.8 * 10^14 |
 //! | `sk-None-` | 48 base64url | 1 in 4.8 * 10^14 |
 //! | `sk-proj-`, `sk-svcacct-`, `sk-admin-` | 156 base64url | 1 in 3.1 * 10^48 |
@@ -86,6 +91,11 @@ fn every_sampled_bare_sk_key_is_masked() {
             format!("sk-{}", r.body(ALPHANUMERIC, 48))
         }),
         ("DeepSeek sk-", |r| format!("sk-{}", r.body(HEX, 32))),
+        // A bare body that happens to start with a family word: the bare reading masks it.
+        ("sk- 32 base64url starting with a family word", |r| {
+            let family = SECRET_KEY_FAMILIES[(r.next() % 6) as usize];
+            format!("sk-{family}{}", r.body(BASE64URL, 32 - family.len()))
+        }),
     ];
     let whole = shown_whole(20261213, families);
     assert!(whole.is_empty(), "{} shown whole: {whole:#?}", whole.len());

@@ -113,8 +113,9 @@ impl PartialEq<Escaped> for String {
 /// ([`printable`]), so no value starts a line or a terminal sequence; such a value is none the host
 /// records (the lock refuses it, a package name has none). A `{}` with no value left stays `{}`.
 /// A value is never scanned again, so one holding `{}` is not substituted. A value of `specforge.json` goes through
-/// [`crate::credential_shape::redacted_command`], which masks it first.
-pub fn command(template: &str, values: &[&str]) -> Escaped {
+/// [`crate::credential_shape::redacted_command`], which masks it first. The template is a literal (`&'static str`):
+/// what varies is a value, written as a word.
+pub fn command(template: &'static str, values: &[&str]) -> Escaped {
     let mut values = values.iter();
     let mut parts = template.split("{}");
     let mut out = parts.next().unwrap_or_default().to_string();

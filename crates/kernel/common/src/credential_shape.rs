@@ -76,8 +76,14 @@ pub fn redacted_printable(text: &str) -> Escaped {
 }
 
 /// A `specforge …` command a remedy names ([`crate::remedy::command`]) whose values are `specforge.json`'s: each
-/// [`redacted`] on its raw text, then quoted and escaped as a shell word.
-pub fn redacted_command(template: &str, values: &[&str]) -> Escaped {
+/// [`redacted`] on its raw text, then quoted and escaped as a shell word. Its template is a literal (`&'static str`),
+/// so no value reaches the command but through `values`, masked:
+///
+/// ```compile_fail,E0716
+/// let alias = String::from("sk-21f575e1710302d99b29fac9c2b7d266");
+/// specforge_common::credential_shape::redacted_command(&format!("specforge login --registry {alias}"), &[]);
+/// ```
+pub fn redacted_command(template: &'static str, values: &[&str]) -> Escaped {
     let masked: Vec<Cow<'_, str>> = values.iter().map(|value| redacted(value)).collect();
     let masked: Vec<&str> = masked.iter().map(|value| value.as_ref()).collect();
     crate::remedy::command(template, &masked)
@@ -313,20 +319,19 @@ const BARE_BODY: usize = 20;
 /// What joins the words of a phrase: `-` and `_`.
 const JOINERS: [char; 2] = ['-', '_'];
 
-/// A secret key's body after `sk-`: a family word ([`SECRET_KEY_FAMILIES`]) and 32 or more characters, or with no
-/// family word 20 or more, that are no phrase ([`phrase`]). A random body of a real key is never words: the chance
-/// is pinned per family in `credential_shape/sampled.rs`. So `Fraud-Model-2024-Q3-v1`, `Release_Notes_2024_Q3_Final`
+/// A secret key's body after `sk-`, by either of two readings: a family word ([`SECRET_KEY_FAMILIES`]) and 32 or more
+/// characters that are no phrase ([`phrase`]), or, whatever word it starts with, 20 or more that are no phrase (a bare
+/// key's random body can start with `ant-` or `proj-`). A random body of a real key is never words: the chance is
+/// pinned per family in `credential_shape/sampled.rs`. So `Fraud-Model-2024-Q3-v1`, `Release_Notes_2024_Q3_Final`
 /// or, after a family word, `admin-Dashboard-Release-Notes-2024-Q3-Final` and
-/// `proj-Quarterly_Roadmap_Review_2024_Q3_Notes` are words, and `pUcvUHI2TNjrIO_NemOX6G` is a key.
+/// `proj-Quarterly_Roadmap_Review_2024_Q3_Notes` are words, and `pUcvUHI2TNjrIO_NemOX6G` and
+/// `ant-TTti5OO-Wgx3YvCnErV2lNbTjlsi` are keys.
 fn secret_key(body: &str) -> bool {
-    let (random, fewest) = match SECRET_KEY_FAMILIES
+    let family = SECRET_KEY_FAMILIES
         .iter()
         .find_map(|family| body.strip_prefix(family))
-    {
-        Some(random) => (random, FAMILY_BODY),
-        None => (body, BARE_BODY),
-    };
-    random.len() >= fewest && !phrase(random)
+        .is_some_and(|random| random.len() >= FAMILY_BODY && !phrase(random));
+    family || (body.len() >= BARE_BODY && !phrase(body))
 }
 
 /// Whether `body` is a phrase: two or more segments joined by `-` or `_`, every one of them [`a_word`].

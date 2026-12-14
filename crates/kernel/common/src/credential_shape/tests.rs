@@ -331,8 +331,15 @@ const SECRET_KEYS: &[(&str, bool)] = &[
     ),
     ("sk-21f575e1710302d99b29fac9c2b7d26", true),
     ("sk-abcdefabcdefabcdefabcdefabcdefabcdef", true),
-    // one short of a family's length: a body of 31 after a family word, 19 after a bare `sk-`
-    ("sk-proj-A1b2A1b2A1b2A1b2A1b2A1b2A1b2A1b", false),
+    // A bare key whose random body starts with a family word is a key by the bare reading (RR11-01): either reading
+    // that says key masks it. A body of 31 after a family word is 36 after `sk-`, so it is one.
+    ("sk-proj-A1b2A1b2A1b2A1b2A1b2A1b2A1b2A1b", true),
+    ("sk-ant-TTti5OO-Wgx3YvCnErV2lNbTjlsi", true),
+    ("sk-ant-29QJGy6e-c1nob-irS", true),
+    ("sk-None-_xyRuo-Xu4YdV5H9jgngvEewc27", true),
+    ("sk-proj-Zld52zOKkpNMYvJL_", true),
+    // one short of both readings' length: 19 after a bare `sk-`, family word included
+    ("sk-ant-A1b2A1b2A1b2A1b", false),
     ("sk-A1b2A1b2A1b2A1b2A1b", false),
     ("sk-A1b2A1b2A1b2A1b2A1b2", true),
 ];
