@@ -4,7 +4,7 @@
 use crate::notes::Notes;
 use crate::outcome::{Exit, OutputArg, OutputFormat, Refusal};
 use crate::project::ProjectArg;
-use crate::shown::masked_line;
+use crate::shown::line;
 use crate::terminal::{Terminal, outln};
 use serde_json::json;
 use specforge_common::codes;
@@ -77,7 +77,7 @@ impl clap::builder::TypedValueParser for RootParser {
         RegistryRoot::parse(&value.to_string_lossy()).map_err(|why| {
             cmd.clone().error(
                 clap::error::ErrorKind::ValueValidation,
-                format!("--url: {}", masked_line(&why.to_string())),
+                format!("--url: {}", line(&why.to_string())),
             )
         })
     }
@@ -146,11 +146,10 @@ fn login(
     };
     // What the store keeps, as the user named it: through the door.
     let from = match &source {
-        TokenSource::Env(var) => format!(" (token from ${})", masked_line(var)),
-        TokenSource::File(file) => format!(
-            " (token from file {})",
-            masked_line(&file.display().to_string())
-        ),
+        TokenSource::Env(var) => format!(" (token from ${})", line(var)),
+        TokenSource::File(file) => {
+            format!(" (token from file {})", line(&file.display().to_string()))
+        }
         TokenSource::Given(_) => String::new(),
     };
 
@@ -172,8 +171,8 @@ fn login(
         OutputFormat::Json => {
             terminal.json(&json!({
                 "action": "login",
-                "registry": masked_line(&logged_in.alias).to_string(),
-                "root": masked_line(logged_in.root.written()).to_string(),
+                "registry": line(&logged_in.alias).to_string(),
+                "root": line(logged_in.root.written()).to_string(),
                 "status": "authenticated",
                 "source": match logged_in.kept {
                     Kept::Secret => "file",
@@ -186,7 +185,7 @@ fn login(
             outln!(
                 terminal,
                 "logged in to registry '{}'{from}",
-                masked_line(&logged_in.alias)
+                line(&logged_in.alias)
             );
         }
     }
@@ -227,17 +226,17 @@ fn logout(
         Err(error) => return refuse(&error),
     };
     // The alias specforge.json names, else the root as the user wrote it: through the door.
-    let label = masked_line(alias.as_deref().unwrap_or(root.written()));
+    let label = line(alias.as_deref().unwrap_or(root.written()));
 
     match format {
         OutputFormat::Json => {
             let mut document = json!({
                 "action": "logout",
-                "root": masked_line(root.written()).to_string(),
+                "root": line(root.written()).to_string(),
                 "status": if removed { "removed" } else { "not_found" },
             });
             if let Some(alias) = &alias {
-                document["registry"] = json!(masked_line(alias).to_string());
+                document["registry"] = json!(line(alias).to_string());
             }
             terminal.json(&document);
         }

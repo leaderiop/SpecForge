@@ -1,8 +1,10 @@
-//! The language server's JSON-RPC writer (ADR 0230): every message the server writes reaches its output as the safe
-//! serializer writes JSON ([`specforge_common::remedy::printable_json`]), each C1 and bidirectional character inside a
-//! string written as a `\uXXXX` escape, so no raw control or bidirectional character goes out on the transport (a file
-//! name holding U+202E in `specforge/graph`, say), and the message parses to the same value. `tower-lsp` serializes with
-//! serde_json, which escapes C0 only: its frames are read here and written again with the body held and its
+//! The language server's JSON-RPC writer (ADR 0230): every message the server writes reaches its output through the
+//! data door ([`specforge_common::remedy::exact_json`]), each C1 and bidirectional character inside a string written as
+//! a `\uXXXX` escape, so no raw control or bidirectional character goes out on the transport (a file name holding
+//! U+202E in `specforge/graph`, say), and the message parses to the same value. Nothing is masked here: a message holds
+//! what the editor acts on (a URI, a range, an edit's `newText`, a watcher's glob), which stays exact (D-26); the text
+//! it shows a person was masked where the answer was built ([`crate::display::Shown::held`]). `tower-lsp` serializes
+//! with serde_json, which escapes C0 only: its frames are read here and written again with the body held and its
 //! `Content-Length` counted anew.
 
 use std::io;
@@ -29,7 +31,7 @@ where
 }
 
 /// Copy the frames of `server` (`Content-Length: n`, a blank line, `n` bytes of JSON) to `output`, each body
-/// [`printable_json`](specforge_common::remedy::printable_json) and its length counted again, every other header as
+/// [`exact_json`](specforge_common::remedy::exact_json) and its length counted again, every other header as
 /// it was; until `server` ends or `output` fails.
 async fn held_frames(
     server: impl AsyncRead + Unpin,
@@ -64,14 +66,14 @@ async fn held_frames(
         server.read_exact(&mut body).await?;
         let body = String::from_utf8(body)
             .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
-        let held = specforge_common::remedy::printable_json(&body);
+        let held = specforge_common::remedy::exact_json(&body);
         let mut frame = format!("Content-Length: {}\r\n", held.len());
         for header in headers {
             frame.push_str(&header);
         }
         frame.push_str("\r\n");
-        frame.push_str(&held);
         output.write_all(frame.as_bytes()).await?;
+        output.write_all(held.as_bytes()).await?;
         output.flush().await?;
     }
 }

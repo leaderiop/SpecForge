@@ -6,7 +6,7 @@
 use crate::view::ProjectView;
 use serde::Serialize;
 use specforge_common::DiagnosticList;
-use specforge_common::credential_shape::redacted_printable;
+use specforge_common::remedy::printable;
 use specforge_common::shape::Shape;
 use std::collections::BTreeSet;
 
@@ -78,9 +78,9 @@ pub fn list(view: &ProjectView) -> ExtensionsDocument {
             let entity_count = super::entities_of(view.graph(), kinds, extension.name).count();
             // What the project wrote in `extensions` is listed masked where its shape is a credential.
             ExtensionInfo {
-                name: redacted_printable(extension.name).to_string(),
+                name: printable(extension.name).to_string(),
                 version: extension.version(),
-                source: redacted_printable(&extension.origin.source()).to_string(),
+                source: printable(&extension.origin.source()).to_string(),
                 status: extension.status,
                 entity_kinds,
                 entity_count,
@@ -156,9 +156,9 @@ pub fn providers(view: &ProjectView) -> ProvidersDocument {
         .iter()
         .map(|p| ProviderRow {
             // As specforge.json writes them, a credential's shape masked.
-            scheme: redacted_printable(&p.scheme).to_string(),
-            alias: redacted_printable(&p.alias).to_string(),
-            extension: redacted_printable(&p.extension).to_string(),
+            scheme: printable(&p.scheme).to_string(),
+            alias: printable(&p.alias).to_string(),
+            extension: printable(&p.extension).to_string(),
             status: p.status,
         })
         .collect();

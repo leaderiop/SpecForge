@@ -6,7 +6,7 @@
 use std::collections::HashSet;
 
 use serde_json::{Map, Value};
-use specforge_common::credential_shape::redacted_printable;
+use specforge_common::remedy::printable;
 use specforge_common::{Diagnostic, codes};
 use specforge_protocol_types::ExtensionDeclaration;
 
@@ -88,9 +88,9 @@ impl Providers {
             // What a message quotes of the entry: a credential's shape masked on the raw text, then on one line, every
             // control character escaped (D-19).
             let (alias, extension, scheme) = (
-                redacted_printable(&entry.alias),
-                redacted_printable(&entry.extension),
-                redacted_printable(&entry.scheme),
+                printable(&entry.alias),
+                printable(&entry.extension),
+                printable(&entry.scheme),
             );
             let status = match declaration {
                 None => {
@@ -122,8 +122,8 @@ impl Providers {
                                 codes::E057,
                                 format!(
                                     "scheme '{scheme}' of provider '{alias}' ({extension}) is already registered by provider '{}' ({})",
-                                    redacted_printable(first_alias),
-                                    redacted_printable(first_extension)
+                                    printable(first_alias),
+                                    printable(first_extension)
                                 ),
                             )
                             .with_suggestion(

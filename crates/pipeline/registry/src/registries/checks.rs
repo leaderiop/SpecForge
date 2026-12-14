@@ -6,7 +6,6 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use serde_json::{Map, Value};
-use specforge_common::credential_shape::redacted_printable;
 use specforge_common::remedy::{Escaped, printable};
 use specforge_common::{ChecksConfig, Diagnostic, SourceSpan, codes};
 use specforge_diagnostics::{Codebook, letter_level};
@@ -160,9 +159,6 @@ struct Resolving<'a> {
     candidates: &'a CandidateVocabulary,
     registry: CheckRegistry,
     diagnostics: Vec<Diagnostic>,
-    /// What it resolves is `specforge.json`'s (`checks`), not a declaration's: what a diagnostic quotes is shown
-    /// through the door, a credential's shape masked on the raw text.
-    manifest: bool,
 }
 
 impl<'a> Resolving<'a> {
@@ -180,7 +176,6 @@ impl<'a> Resolving<'a> {
             candidates,
             registry,
             diagnostics: Vec::new(),
-            manifest: false,
         }
     }
 }
@@ -224,7 +219,6 @@ pub(crate) fn attach(
     at: &dyn Fn(&[&str]) -> Option<SourceSpan>,
 ) -> (CheckRegistry, Vec<Diagnostic>) {
     let mut resolving = Resolving::new(declarations, candidates, registry);
-    resolving.manifest = true;
     for (key, checks) in &config.fields {
         let from = resolving.diagnostics.len();
         resolving.attach(key, checks, fields, kinds);
@@ -250,13 +244,11 @@ impl Resolving<'_> {
         self.diagnostics.push(Diagnostic::new(codes::W189, shown));
     }
 
-    /// `message`, built from the raw text it quotes, on one line: every control character escaped, and when it quotes
-    /// `specforge.json` (a key, a checker, an argument) a credential's shape masked first (D-19).
+    /// `message`, built from the raw text it quotes (a key, a checker, an argument of `specforge.json` or a
+    /// declaration), on one line through the display door: a credential's shape masked first, then every control
+    /// character escaped (D-19, D-25).
     fn shown(&self, message: &str) -> Escaped {
-        match self.manifest {
-            true => redacted_printable(message),
-            false => printable(message),
-        }
+        printable(message)
     }
 
     /// The owner gate `field` declares on `kind` at `path` (ADR 0350), kept, or refused with W199 (the gate is dropped,

@@ -4,7 +4,7 @@
 use crate::credentials::{CredentialEntry, CredentialStore};
 use serde::Serialize;
 use specforge_common::codes;
-use specforge_common::credential_shape::redacted_printable;
+use specforge_common::remedy::printable;
 use specforge_registry_wire::Timestamp;
 use std::path::Path;
 
@@ -64,7 +64,7 @@ pub fn credential_health(
     roots.sort_by(|a, b| a.as_str().cmp(b.as_str()));
     for root in roots {
         // The root as the store writes it, masked then escaped: a line names it, in doctor's human and JSON reports.
-        let named = redacted_printable(root.written());
+        let named = printable(root.written());
         match store.credential(&root) {
             // A reference resolves in the shell that runs a command, which need not be
             // doctor's: a variable not set here, or a file not readable here, is a warning.

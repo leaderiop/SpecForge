@@ -1,4 +1,4 @@
-use specforge_common::credential_shape::redacted_printable;
+use specforge_common::remedy::printable;
 use specforge_common::{Code, Diagnostic, codes};
 
 use super::registry_config::{RegistryConfig, RegistryCredential};
@@ -49,14 +49,14 @@ pub enum RegistryError {
 
 impl RegistryError {
     /// This error as a diagnostic: its variant's sentence, built from its raw fields and written through the door
-    /// ([`redacted_printable`]): a credential it repeats (a registry URL's user information, in a timeout or a network
+    /// ([`printable`]): a credential it repeats (a registry URL's user information, in a timeout or a network
     /// error) written `****` on the raw text, then the whole sentence printable (`remedy::printable`, ADR 0245), so
     /// every field of every variant reaches each surface as harmless text and a key right after an escaped character
     /// is masked too (D-19). Every suggestion is the host's own sentence.
     pub fn to_diagnostic(&self) -> Diagnostic {
         /// The variant's sentence, through the door.
         fn said(code: Code, sentence: String) -> Diagnostic {
-            Diagnostic::new(code, redacted_printable(&sentence))
+            Diagnostic::new(code, printable(&sentence))
         }
         match self {
             RegistryError::Unauthorized { guidance } => said(

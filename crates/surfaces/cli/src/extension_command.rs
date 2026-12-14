@@ -347,7 +347,7 @@ fn written(error: &RunError, format: CommandFormat) -> String {
                 }
                 _ => specforge_common::remedy::json_document(&error.to_command_error(), false),
             };
-            let mut line = line.expect("command error serialization cannot fail");
+            let mut line = String::from(line.expect("command error serialization cannot fail"));
             line.push('\n');
             line
         }
@@ -707,8 +707,11 @@ fn declared_arg(declared: &ExtensionArg) -> Arg {
     if let Some(default) = &declared.default {
         let shown = match default {
             Value::String(s) => s.clone(),
-            other => specforge_common::remedy::json_document(other, false)
-                .expect("a JSON value serializes"),
+            // The value the command gets when none is given: data, exact (D-26).
+            other => String::from(
+                specforge_common::remedy::json_document(other, false)
+                    .expect("a JSON value serializes"),
+            ),
         };
         arg = arg.default_value(shown);
     }

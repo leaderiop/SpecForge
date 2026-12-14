@@ -152,7 +152,8 @@ fn format_names_a_file_escaped() {
     let out = run(&project, &["format"]);
     clean("format", &out);
     assert!(out.contains(r"spec/a\u{1b}[31mRED\u{202e}.spec: "), "{out}");
-    // A file it would change is named by `--check`, and by `--diff` in the diff's header.
+    // A file it would change is named by `--check`, and by `--diff` in the diff's header: into a pipe data, through the
+    // data door, whose escapes each end a token (`\u{a}`, D-26).
     let project = TestProject::new()
         .raw_config(r#"{"name": "f", "spec_root": "spec"}"#)
         .file(
@@ -163,7 +164,7 @@ fn format_names_a_file_escaped() {
         let out = run(&project, args);
         clean(&args.join(" "), &out);
         assert!(
-            out.contains(r"spec/b\u{1b}[31mRED\u{202e}\nerror[E001]: forged.spec"),
+            out.contains(r"spec/b\u{1b}[31mRED\u{202e}\u{a}error[E001]: forged.spec"),
             "{out}"
         );
     }
@@ -453,7 +454,8 @@ fn what_a_spec_file_wrote_is_masked_where_it_holds_a_credential_and_a_look_alike
 
 #[specforge_test_macros::test(requirement = "FEATURE-017")]
 fn a_markdown_export_names_a_file_on_its_one_line() {
-    // A file name holding a line feed, ESC and U+202E: the export's location line holds it escaped, into a pipe too.
+    // A file name holding a line feed, ESC and U+202E: the export's location line holds it escaped, into a pipe too,
+    // through the data door (`\u{a}`, D-26).
     let project = TestProject::new()
         .raw_config(r#"{"name": "m", "spec_root": "spec", "extensions": ["@gsd/core"]}"#)
         .file(
@@ -465,7 +467,7 @@ fn a_markdown_export_names_a_file_on_its_one_line() {
         .stdout;
     clean("export --format markdown", &out);
     assert!(
-        out.contains(r"`spec/a\nerror[E001]: forged\u{1b}[31m\u{202e}.spec:1`"),
+        out.contains(r"`spec/a\u{a}error[E001]: forged\u{1b}[31m\u{202e}.spec:1`"),
         "{out}"
     );
 }

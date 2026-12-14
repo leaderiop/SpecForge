@@ -10,14 +10,10 @@ use crate::{Diagnostic, codes};
 /// of the same shape for a version.
 /// The message is one line: the text it names (an `extensions` entry, decoded JSON) has a credential's shape masked
 /// (the entry is specforge.json's) and then every control character escaped, so its `\n` forges no line of its own
-/// ([`crate::credential_shape::redacted_printable`]). It takes raw text: an escaped one ([`crate::remedy::Escaped`])
+/// ([`crate::remedy::printable`]). It takes raw text: an escaped one ([`crate::remedy::Escaped`])
 /// is no `&str`.
 pub fn invalid(why: &str) -> Diagnostic {
-    Diagnostic::new(
-        codes::E072,
-        crate::credential_shape::redacted_printable(why),
-    )
-    .with_suggestion(
+    Diagnostic::new(codes::E072, crate::remedy::printable(why)).with_suggestion(
         "fix the extension's declared name or version (its SDK `name` and `version`) and rebuild, \
          or fix the specforge.json entry"
             .to_string(),

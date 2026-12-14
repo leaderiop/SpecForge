@@ -10,7 +10,6 @@
 mod reports;
 
 use reports::PolicyReports;
-use specforge_common::credential_shape::redacted_printable;
 use specforge_common::remedy::printable;
 use specforge_common::{Code, Diagnostic, codes};
 use specforge_ops::registry::{
@@ -87,7 +86,7 @@ impl Configured {
         Err(OpError::coded(
             OpErrorKind::PreconditionFailed,
             NO_REGISTRY_FOR_NAME,
-            redacted_printable(&message),
+            printable(&message),
         )
         .with_suggestion(suggestion))
     }
@@ -123,7 +122,7 @@ impl Configured {
             OpError::coded(
                 OpErrorKind::PreconditionFailed,
                 NO_REGISTRY,
-                redacted_printable(&message),
+                printable(&message),
             )
             .with_suggestion(suggestion)
         })
@@ -453,7 +452,7 @@ impl Registry for ConfiguredRegistry {
                     OpErrorKind::ExtensionNotFound,
                     Diagnostic::new(
                         codes::R_RES_001,
-                        redacted_printable(&format!(
+                        printable(&format!(
                             "package '{name}' not found in registry '{}'",
                             registry.alias
                         )),
@@ -499,7 +498,7 @@ impl Registry for ConfiguredRegistry {
                                 hit.version,
                                 &hit.description,
                                 // specforge.json's alias, shown in the listing: masked, then escaped.
-                                redacted_printable(&registry.alias).to_string(),
+                                printable(&registry.alias).to_string(),
                             ));
                         }
                     }
@@ -507,7 +506,7 @@ impl Registry for ConfiguredRegistry {
                 Err(mut diagnostic) => {
                     diagnostic.message = format!(
                         "search failed on registry '{}': {}",
-                        redacted_printable(&registry.alias),
+                        printable(&registry.alias),
                         diagnostic.message
                     )
                     .into();

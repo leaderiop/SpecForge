@@ -9,8 +9,9 @@
 use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value};
-use specforge_common::credential_shape::{redacted_authority, redacted_printable};
+use specforge_common::credential_shape::redacted_authority;
 use specforge_common::json_span::{self, JsonIndex};
+use specforge_common::remedy::printable;
 use specforge_common::{Diagnostic, PROJECT_FILE, SourceSpan, codes};
 use specforge_effects::{
     EffectsCeiling, FsCeiling, GitCeiling, HttpCeiling, Narrow, RealFs, Roots,
@@ -78,7 +79,7 @@ impl Reader<'_> {
     fn e109(&mut self, path: &[&str], why: impl Into<String>) {
         let mut diagnostic = Diagnostic::new(
             codes::E109,
-            redacted_printable(&format!(
+            printable(&format!(
                 "`{}` in specforge.json is not used: {}",
                 path.join("."),
                 why.into()
@@ -270,7 +271,7 @@ impl ResolvedEffects {
                 };
                 let mut diagnostic = Diagnostic::new(
                     codes::W171,
-                    redacted_printable(&format!(
+                    printable(&format!(
                         "capability '{}' of '{}' is narrowed by the project's effects ceiling: {}{nothing}",
                         capability.name,
                         declaration.name(),
@@ -313,7 +314,7 @@ impl ResolvedEffects {
             // The root as specforge.json wrote it: a credential's shape masked on the raw text, then escaped.
             let mut diagnostic = Diagnostic::new(
                 codes::E109,
-                redacted_printable(&format!(
+                printable(&format!(
                     "`roots.{name}` in specforge.json is not used: '{written}' is no directory"
                 )),
             );

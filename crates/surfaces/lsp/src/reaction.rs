@@ -173,7 +173,7 @@ impl<E: Editor> Reaction<E> {
         // A line a person reads: specforge.json's spec root with a credential it holds masked on the raw text, then
         // on one line, every control character escaped (D-19; the watchers keep it as written: a path the editor
         // acts on).
-        let spec_root = specforge_common::credential_shape::redacted_printable(&spec_root);
+        let spec_root = specforge_common::remedy::printable(&spec_root);
         self.editor.log(
             MessageType::INFO,
             format!("specforge-lsp: indexed {file_count} .spec files from {spec_root}"),

@@ -169,10 +169,11 @@ fn print_migration(
         }
         OutputFormat::Human => {
             if document.dry_run {
+                // A dry run's diff is what stdout's reader acts on: into a pipe data, exact (D-26).
                 for d in &document.diffs {
                     terminal.write_document(
                         Stream::Out,
-                        &format!("{}\n", crate::shown::text(&d.unified_text)),
+                        &format!("{}\n", terminal.out_text(&d.unified_text)),
                     );
                 }
             }

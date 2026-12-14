@@ -149,13 +149,12 @@ impl Literals {
         for tree in tokens {
             match &tree {
                 TokenTree::Group(group) => {
-                    let template =
-                        trail.ends_with(&[
-                            "remedy".into(),
-                            ":".into(),
-                            ":".into(),
-                            "command".into(),
-                        ]) || trail.last().is_some_and(|name| name == "redacted_command");
+                    let template = trail.ends_with(&[
+                        "remedy".into(),
+                        ":".into(),
+                        ":".into(),
+                        "command".into(),
+                    ]) || trail.last().is_some_and(|name| name == "command");
                     if template {
                         // The writer's template is not a hand-written command: skip its first literal.
                         let mut rest = group.stream().into_iter();
@@ -183,7 +182,7 @@ impl Literals {
     }
 }
 
-/// Whether `func` is `…remedy::command`, or `redacted_command` (by any path), which writes a command of
+/// Whether `func` is `…remedy::command`, or `command` (by any path), which writes a command of
 /// `specforge.json`'s values through it, each masked first.
 fn is_remedy_command(func: &syn::Expr) -> bool {
     let syn::Expr::Path(path) = func else {
@@ -196,7 +195,7 @@ fn is_remedy_command(func: &syn::Expr) -> bool {
         .map(|s| s.ident.to_string())
         .collect();
     names.ends_with(&["remedy".into(), "command".into()])
-        || names.last().is_some_and(|name| name == "redacted_command")
+        || names.last().is_some_and(|name| name == "command")
 }
 
 impl<'ast> Visit<'ast> for Literals {
@@ -365,9 +364,9 @@ fn the_remedy_writers_templates_are_not_literals() {
             let a = specforge_common::remedy::command("specforge add {}", &[x]);
             let b = format!("run `{}`", remedy::command("specforge login --registry {} --token <TOKEN>", &[x]));
             let c = "specforge add {x}";
-            let d = redacted_command("specforge add {}", &[x]);
-            let e = credential_shape::redacted_command("specforge remove {}", &[x]);
-            let f = format!("run `{}`", redacted_command("specforge add {}", &[x]));
+            let d = command("specforge add {}", &[x]);
+            let e = specforge_common::remedy::command("specforge remove {}", &[x]);
+            let f = format!("run `{}`", command("specforge add {}", &[x]));
             a + &b + c
         }
     "#;

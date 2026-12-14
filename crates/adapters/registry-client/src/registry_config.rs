@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
-use specforge_common::credential_shape::redacted_printable;
 use specforge_common::remedy::holds_unprintable;
+use specforge_common::remedy::printable;
 use specforge_common::{Code, Diagnostic, codes};
 use specforge_package::Scope;
 use specforge_registry_wire::RegistryRoot;
@@ -70,9 +70,9 @@ pub fn parse_registries_from_config(config_json: &str) -> (Vec<RegistryConfig>, 
 }
 
 /// A diagnostic whose message quotes `specforge.json`'s registries, built from the raw text and written through the
-/// door ([`redacted_printable`]).
+/// door ([`printable`]).
 fn said(code: Code, message: String) -> Diagnostic {
-    Diagnostic::new(code, redacted_printable(&message))
+    Diagnostic::new(code, printable(&message))
 }
 
 fn read_registries(config_json: &str) -> (Vec<RegistryConfig>, Vec<Diagnostic>) {

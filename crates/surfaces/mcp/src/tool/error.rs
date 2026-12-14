@@ -124,10 +124,12 @@ pub struct McpError {
 }
 
 impl McpError {
+    /// An error with `message`, text the agent shows a person: through the display door (masked, then escaped, D-26),
+    /// whoever wrote what it quotes.
     pub fn new(code: ErrorCode, message: impl Into<String>) -> Self {
         Self {
             code,
-            message: message.into(),
+            message: specforge_common::remedy::printable_lines(&message.into()).to_string(),
             tool: None,
             prompt: None,
             uri: None,
@@ -221,7 +223,9 @@ impl From<OpError> for McpError {
             }
             mcp_error = mcp_error.with_diagnostic(&diagnostic);
         } else if let Some(suggestion) = error.suggestion {
-            data["suggestion"] = Value::from(suggestion);
+            // Text a person reads: the display door, as the message.
+            data["suggestion"] =
+                Value::from(specforge_common::remedy::printable_lines(&suggestion).to_string());
         }
         // A write the host refused an agent, or a gate it refused, keeps its slug: it is what the agent acts on
         // (ADR 0289, ADR 0291).

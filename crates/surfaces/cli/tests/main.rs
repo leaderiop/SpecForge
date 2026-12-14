@@ -21,6 +21,7 @@ mod coverage_gate;
 mod credential_root;
 mod credential_store;
 mod cycle_agreement;
+mod data_exact;
 mod determinism;
 mod diff;
 mod docs_relations;

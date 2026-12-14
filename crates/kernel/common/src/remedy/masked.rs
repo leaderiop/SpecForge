@@ -46,36 +46,39 @@ fn every_escape_masks_a_key_right_after_any_character_it_escapes() {
 }
 
 #[test]
-fn json_is_masked_on_each_string_s_value_not_on_its_escapes() {
+fn display_json_is_masked_on_each_string_s_value_not_on_its_escapes() {
     // serde_json writes the line feed as `\n` and leaves U+202E raw: the key follows `n` in the text.
     let value = serde_json::json!({ "a\n": [format!("x\n{KEY}"), format!("y\u{202e}{KEY}"), "sk-learn"], KEY: 1 });
-    for pretty in [false, true] {
-        let text = json_document(&value, pretty).unwrap();
-        assert!(!text.contains(KEY), "{text}");
-        let read: serde_json::Value = serde_json::from_str(&text).unwrap();
-        assert_eq!(
-            read,
-            serde_json::json!({ "a\n": ["x\n****", "y\u{202e}****", "sk-learn"], "****": 1 })
-        );
-    }
-    // Another program's JSON keeps its layout, but a string that held a key, written again from its masked value.
-    let written = format!(
-        "{{\n\t\"a\": \"x\\n{KEY}\",\r\n\t\"b\": \"y\u{202e}{KEY}\", \"c\": \"\\u00e9\"\n}}\n"
-    );
-    let held = printable_json(&written);
+    let text = printable_json(&value).unwrap().0;
+    assert!(!text.contains(KEY), "{text}");
+    assert!(!text.contains('\u{202e}'), "{text}");
+    let read: serde_json::Value = serde_json::from_str(&text).unwrap();
     assert_eq!(
-        held,
-        "{\n\t\"a\": \"x\\n****\",\r\n\t\"b\": \"y\\u202e****\", \"c\": \"\\u00e9\"\n}\n"
+        read,
+        serde_json::json!({ "a\n": ["x\n****", "y\u{202e}****", "sk-learn"], "****": 1 })
     );
-    // Text that is no JSON is a document: masked, then escaped.
     assert_eq!(
-        printable_json(&format!("not json\n{KEY}\u{1b}")),
-        "not json\n****\\u{1b}"
+        printable_json(&serde_json::json!({"a": "sk-learn"})).unwrap(),
+        "{\"a\":\"sk-learn\"}"
     );
-    assert!(matches!(
-        printable_json("{\"a\": \"sk-learn\"}"),
-        Cow::Borrowed(_)
-    ));
+}
+
+/// The data door is the display door's other half (D-26): what a program acts on keeps every key, escaped only.
+#[test]
+fn data_json_keeps_each_key_a_display_line_masks() {
+    let value =
+        serde_json::json!({ "file": format!("spec/{KEY}/a.spec"), "text": format!("x\n{KEY}") });
+    let data = String::from(json_document(&value, false).unwrap());
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(&data).unwrap(),
+        value
+    );
+    let shown = printable_json(&value).unwrap();
+    assert!(!shown.0.contains(KEY), "{shown}");
+    assert_eq!(
+        String::from(exact_json(&format!("{{\"a\": \"x\\n{KEY}\"}}"))),
+        format!("{{\"a\": \"x\\n{KEY}\"}}")
+    );
 }
 
 #[test]

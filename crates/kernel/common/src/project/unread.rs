@@ -99,7 +99,7 @@ fn place(segments: &[(&str, bool)]) -> String {
             }
             place.push_str(&shown);
         } else {
-            let quoted = crate::remedy::json_document(&*shown, false).expect("a string is JSON");
+            let quoted = crate::remedy::printable_json(&*shown).expect("a string is JSON");
             place.push_str(&format!("[{quoted}]"));
         }
     }

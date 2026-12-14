@@ -23,9 +23,10 @@ pub const GRAPH_CHANGED: &str = "specforge/graphChanged";
 /// The experimental client capability that asks for [`GRAPH_CHANGED`].
 pub const GRAPH_CHANGED_CAPABILITY: &str = "specforgeGraphChanged";
 
+/// A view the server could not build, its message text the editor shows a person: the display door (D-26).
 fn failed(message: impl std::fmt::Display) -> Error {
     let mut error = Error::internal_error();
-    error.message = message.to_string().into();
+    error.message = crate::display::held_lines(&message.to_string()).into();
     error
 }
 

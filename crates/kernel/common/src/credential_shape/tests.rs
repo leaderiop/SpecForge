@@ -358,7 +358,7 @@ fn a_value_is_redacted_raw_then_escaped() {
         ("\u{9b}", r"\u{9b}"),
     ] {
         assert_eq!(
-            redacted_printable(&format!("a{before}{KEY}")),
+            crate::remedy::printable(&format!("a{before}{KEY}")),
             format!("a{written}****")
         );
     }
@@ -376,7 +376,7 @@ fn a_value_is_redacted_raw_then_escaped() {
         "an escape that skips the mask: {by_hand}"
     );
     assert_eq!(
-        redacted_printable("sk-learn-pipeline\u{202e}x"),
+        crate::remedy::printable("sk-learn-pipeline\u{202e}x"),
         r"sk-learn-pipeline\u{202e}x"
     );
 }
@@ -426,7 +426,7 @@ fn a_url_right_after_a_wide_character_is_masked() {
         assert!(holds_a_credential(&text), "{before}");
     }
     assert_eq!(
-        redacted_printable("d\u{202e}https://u:LEAKUIP1@LEAKUIP2@h.example/x"),
+        crate::remedy::printable("d\u{202e}https://u:LEAKUIP1@LEAKUIP2@h.example/x"),
         r"d\u{202e}https://****@h.example/x"
     );
 }
@@ -471,7 +471,7 @@ fn a_credential_behind_a_percent_escape_is_masked() {
         );
         assert!(holds_a_credential(&text), "{escape}");
         assert_eq!(
-            redacted_printable(&text),
+            crate::remedy::printable(&text),
             format!("http://127.0.0.1:1/p{escape}****/v1/packages/@acme%2Fx")
         );
     }

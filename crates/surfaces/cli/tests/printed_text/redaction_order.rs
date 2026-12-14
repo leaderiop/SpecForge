@@ -1,12 +1,13 @@
-//! Escaping always masks (D-25): every escape of `specforge_common` (`remedy::printable` and its family, `command`,
-//! `printable_json`, `json_document`, `hold_printable`, a diagnostic's text, and the names a value of `specforge.json`
-//! is shown by, `credential_shape::redacted_printable` and `redacted_command`) masks each credential on the raw text
+//! Display escapes always mask (D-25, D-26): every display escape of `specforge_common` (`remedy::printable` and its
+//! family, `command`, `printable_json`, `hold_printable`, a diagnostic's text) masks each credential on the raw text
 //! before it writes an escape, inside itself, through common's one mask. Once escaped, the letter of a `\n` or the hex
 //! of a `\u{202e}` would join the run after it, so a key right after an escaped character would start no token and a
 //! later mask would miss it; since the mask is the escape's own first step, masking what an escape wrote finds nothing
 //! more, and no order a caller takes (escaped text turned back by `to_string()` and masked again, a wrapper, a closure,
 //! a macro) shows a key. The language server's escapes (`display::code`, `text`, `prose`, `fenced`, `link_target`,
-//! `held_lines`) and the CLI's (`shown::held`, `text`, `line`, `masked_line`) are common's, called.
+//! `held_lines`) and the CLI's (`shown::held`, `text`, `line`, `message`, `json`) are common's, called. Data a
+//! program acts on goes through common's data door (`remedy::exact`, `exact_lines`, `json_document`, `exact_json`),
+//! which never masks.
 //!
 //! What types cannot see, [`own_escapes`] checks over the production code of every crate but `specforge_common` (each
 //! file read as Rust lexes it, [`Lexed`]): no function escapes text by itself, past common's masking escape.
@@ -346,7 +347,8 @@ fn no_crate_escapes_text_past_common_s_masking_escape() {
 
 /// The planted file: each line marked `// found` must be found, and no other.
 const PLANTED: &str = r#"
-use specforge_common::credential_shape::{holds_a_credential, redacted_printable};
+use specforge_common::credential_shape::holds_a_credential;
+use specforge_common::remedy::printable;
 
 fn escapes(text: &str, c: char, path: &Path, name: Option<&str>, names: &[String], owned: String, index: usize) {
     let a = text.escape_default().to_string(); // found
@@ -400,15 +402,15 @@ fn command(alias: &str) -> String {
 }
 
 fn one(error: &NetworkError, root: &str, index: usize) {
-    let a = redacted_printable(&error.message);
-    let b = redacted_printable(&error.help.clone().unwrap_or_default());
-    let c = redacted_printable(&place(root));
+    let a = printable(&error.message);
+    let b = printable(&error.help.clone().unwrap_or_default());
+    let c = printable(&place(root));
     let d = holds_a_credential(&command(root));
-    let e = redacted_printable(&format!("{root} at index {:?}", index));
+    let e = printable(&format!("{root} at index {:?}", index));
 }
 
 fn two(setting: &SettingValue, root: &str) {
-    let f = redacted_printable(&setting.to_string());
+    let f = printable(&setting.to_string());
     let g = format!("{setting:?} under {root}");
 }
 

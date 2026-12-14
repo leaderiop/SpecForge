@@ -91,8 +91,9 @@ fn section(graph: &Graph, node: &Node, options: &EmitOptions<'_>) -> String {
     }
     // A collected fact is shown where it is written, not at its store (ADR 0346).
     let span = node.place();
-    // The file's name on its one line, each control and bidirectional character written as its escape.
-    let file = specforge_common::remedy::printable(span.file.as_str());
+    // The file's name on its one line, each control and bidirectional character written as its escape: data, exact
+    // (D-26), a program follows it to the file; a terminal masks the whole export as a person reads it.
+    let file = String::from(specforge_common::remedy::exact(span.file.as_str()));
     let mut blocks = vec![heading, format!("`{file}:{}`", span.start_line)];
 
     let members = crate::emit::members_of(node, options.computed);

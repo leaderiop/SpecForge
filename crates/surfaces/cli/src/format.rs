@@ -1,5 +1,5 @@
 use crate::outcome::{Exit, OutputArg, OutputFormat, Refusal, Written};
-use crate::terminal::{Stream, Terminal, errln, outln};
+use crate::terminal::{Stream, Terminal, errln};
 use specforge_common::{Diagnostic, ProjectPath, ProjectRoot};
 use specforge_formatter::unified_diff;
 use specforge_ops::authoring::format::{self, Mode, Request};
@@ -101,33 +101,28 @@ impl Args {
         // A failed file is reported as every operation's failure is
         // (`error[CODE]: …`), its code and kind the OS-given ones.
         // The run's exit is its verdict (`outcome.ok()`), not this report's.
-        // A file the user typed is shown as typed; one the run found, from the project root as
-        // the document names it (ADR 0102 D4, ADR 0242). Either way on one line: a name is the project's, and may
-        // hold ESC or a line feed.
-        let shown = |path: &Path| {
-            let name = match self.paths.is_empty() {
-                true => ProjectPath::of(project_root.dir(), path).to_string(),
-                false => path.display().to_string(),
-            };
-            crate::shown::line(&name).to_string()
+        // A file the user typed is named as typed; one the run found, from the project root as the document names it
+        // (ADR 0102 D4, ADR 0242). Either way on one line: a name is the project's, and may hold ESC or a line feed.
+        let name = |path: &Path| match self.paths.is_empty() {
+            true => ProjectPath::of(project_root.dir(), path).to_string(),
+            false => path.display().to_string(),
         };
         for failure in &outcome.failures {
-            let _ =
-                Refusal::of(format).report(terminal, &failure.to_op_error(shown(failure.path())));
+            // A refusal is a line a person reads on stderr: the display door.
+            let shown = crate::shown::line(&name(failure.path())).to_string();
+            let _ = Refusal::of(format).report(terminal, &failure.to_op_error(shown));
         }
 
+        // The names a check lists and a diff are what stdout's reader acts on (`patch`, a script): into a pipe data,
+        // exact; before a terminal a person reads them, masked (D-26).
         for change in &outcome.changes {
-            let shown = shown(&change.path);
+            let named = terminal.out_line(&name(&change.path));
             if self.diff {
                 // The file's own text: its lines kept, every other control character escaped.
-                terminal.write_document(
-                    Stream::Out,
-                    &String::from(crate::shown::text(
-                        &unified_diff(&shown, &change.before, &change.after).diff_text,
-                    )),
-                );
+                let diff = unified_diff(&named, &change.before, &change.after).diff_text;
+                terminal.write_document(Stream::Out, &terminal.out_text(&diff));
             } else if change.written || !mode.writes() {
-                outln!(terminal, "{shown}");
+                terminal.write_document(Stream::Out, &format!("{named}\n"));
             }
         }
 

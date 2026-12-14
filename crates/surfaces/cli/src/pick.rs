@@ -427,11 +427,14 @@ impl Fields {
     }
 }
 
-/// `value` (a boolean, a number, an object or an array) as compact JSON from the safe serializer
-/// (`remedy::json_document`): valid JSON with no raw control or bidirectional character, so a pipe and a terminal get
-/// the same text and `write_document`'s terminal escape changes nothing (serde's own `Display` leaves C1 and bidi raw).
+/// `value` (a boolean, a number, an object or an array) as compact JSON from the data door
+/// (`remedy::json_document`): exact, valid JSON with no raw control or bidirectional character, so a pipe gets the
+/// value a program acts on (a picked `span` names its file as written, D-26) and a terminal the same text, which
+/// `write_document` writes as a person reads it (serde's own `Display` leaves C1 and bidi raw).
 fn json_text(value: &Value) -> String {
-    specforge_common::remedy::json_document(value, false).expect("a JSON value serializes")
+    String::from(
+        specforge_common::remedy::json_document(value, false).expect("a JSON value serializes"),
+    )
 }
 
 /// What `c` is, when a row cannot carry it on one line.

@@ -4,8 +4,9 @@
 //! environment, and the buffer is checked again against it. The file is never compiled as a source.
 
 use serde_json::Value;
-use specforge_common::credential_shape::{redacted_printable, redacted_value};
+use specforge_common::credential_shape::redacted_value;
 use specforge_common::json_span;
+use specforge_common::remedy::printable;
 use specforge_project::{ResolvedSettings, SettingOrigin};
 use specforge_protocol_types::Family;
 use tower_lsp::lsp_types::{
@@ -275,7 +276,7 @@ pub fn hover(state: &LspState, uri: &Url, position: Position) -> Option<Hover> {
                     format!(
                         "preset by {} = {}",
                         display::text(source),
-                        display::code_of(redacted_printable(value))
+                        display::code_of(printable(value))
                     )
                 }
                 SettingOrigin::Default => "the default".to_string(),

@@ -229,16 +229,16 @@ fn a_diagnostic_s_text_masks_a_credential_whoever_wrote_it() {
 }
 
 /// A diagnostic built from values of `specforge.json` quotes them through the door
-/// ([`specforge_common::credential_shape::redacted_printable`]): its message and help write each credential shape
+/// ([`specforge_common::remedy::printable`]): its message and help write each credential shape
 /// `****` and keep the rest, a value that only resembles one included, a key right after a line feed too.
 #[specforge_test(requirement = "INVARIANT-017")]
 fn a_diagnostic_about_specforge_json_writes_a_credential_masked() {
-    use specforge_common::credential_shape::redacted_printable;
+    use specforge_common::remedy::printable;
     let written = "'ghp_LEAKTOKEN0123456789abcdefghijklmnopq' is not a setting of '@gsd/core', \
                    nor 'https://u:LEAKPW1@LEAKPW2@h.example/x', nor 'npm:lodash@4.17.21', nor 'z\nsk-21f575e1710302d99b29fac9c2b7d266'";
     let shown = r"'****' is not a setting of '@gsd/core', nor 'https://****@h.example/x', nor 'npm:lodash@4.17.21', nor 'z\n****'";
-    let diagnostic = Diagnostic::new(codes::E086, redacted_printable(written))
-        .with_suggestion(redacted_printable(written));
+    let diagnostic =
+        Diagnostic::new(codes::E086, printable(written)).with_suggestion(printable(written));
     assert_eq!(&*diagnostic.message, shown);
     assert_eq!(diagnostic.suggestion.as_deref(), Some(shown));
 }

@@ -138,7 +138,7 @@ pub fn code(text: &str) -> String {
 }
 
 /// [`code`] for text already written printable (masked and escaped): a value of `specforge.json` through
-/// `credential_shape::redacted_printable`.
+/// `remedy::printable`.
 pub fn code_of(text: Escaped) -> String {
     let text = String::from(text);
     let longest = text.split(|c| c != '`').map(str::len).max().unwrap_or(0);

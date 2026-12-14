@@ -16,6 +16,7 @@ mod concurrency;
 mod config_document;
 mod contracts;
 mod cursor;
+mod data_exact;
 mod defaults;
 mod display_hover;
 mod document;

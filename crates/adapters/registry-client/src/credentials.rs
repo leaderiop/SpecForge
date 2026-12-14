@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
-use specforge_common::credential_shape::redacted_printable;
+use specforge_common::remedy::printable;
 use specforge_common::{Diagnostic, codes};
 
 use specforge_registry_wire::{RegistryRoot, Timestamp, sha256_hex};
@@ -149,7 +149,7 @@ impl CredentialStore {
         let registries = read_store(&content).map_err(|why| {
             Diagnostic::new(
                 codes::R012,
-                redacted_printable(&format!("invalid credentials file format: {why}")),
+                printable(&format!("invalid credentials file format: {why}")),
             )
             .with_suggestion(format!(
                 "delete '{}' and run `specforge login` again",
@@ -202,7 +202,7 @@ impl CredentialStore {
         // written through the door: masked, then escaped.
         let root = registry.written();
         let relogin = || {
-            redacted_printable(&format!(
+            printable(&format!(
                 "run: specforge login --registry <alias> --token <NEW_TOKEN> (for {root})"
             ))
         };
@@ -212,11 +212,11 @@ impl CredentialStore {
                 _ => {
                     return Err(Diagnostic::new(
                         codes::R010,
-                        redacted_printable(&format!(
+                        printable(&format!(
                             "environment variable '{token_env}' is not set for registry '{root}'"
                         )),
                     )
-                    .with_suggestion(redacted_printable(&format!(
+                    .with_suggestion(printable(&format!(
                         "set it (export {token_env}=<token>), or log in again with `specforge login --registry <alias>`"
                     ))));
                 }
@@ -226,7 +226,7 @@ impl CredentialStore {
                 Ok(_) => {
                     return Err(Diagnostic::new(
                         codes::R011,
-                        redacted_printable(&format!(
+                        printable(&format!(
                             "token file '{}' for registry '{root}' is empty",
                             token_file.display()
                         )),
@@ -238,7 +238,7 @@ impl CredentialStore {
                 Err(e) => {
                     return Err(Diagnostic::new(
                         codes::R011,
-                        redacted_printable(&format!(
+                        printable(&format!(
                             "cannot read token file '{}' for registry '{root}': {e}",
                             token_file.display()
                         )),
@@ -254,7 +254,7 @@ impl CredentialStore {
                 if let Some(expires_at) = expires_at.filter(|e| e.is_past(chrono::Utc::now())) {
                     return Err(Diagnostic::new(
                         codes::R_AUTH_020,
-                        redacted_printable(&format!(
+                        printable(&format!(
                             "stored token for registry '{root}' expired at {expires_at}"
                         )),
                     )
@@ -270,7 +270,7 @@ impl CredentialStore {
                         Ok(_) => {
                             return Err(Diagnostic::new(
                                 codes::R_AUTH_021,
-                                redacted_printable(&format!(
+                                printable(&format!(
                                     "the secret kept for registry '{root}' is missing or unreadable"
                                 )),
                             )

@@ -143,7 +143,7 @@ impl Installed {
             None => name.to_string(),
         };
         // The command quotes the specifier, a credential's shape masked on its raw text first (D-19).
-        specforge_common::credential_shape::redacted_command("specforge add {}", &[&specifier])
+        specforge_common::remedy::command("specforge add {}", &[&specifier])
     }
 
     /// The lock's entry for `name`'s registry install; `None` when the lock holds no registry

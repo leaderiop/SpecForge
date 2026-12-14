@@ -182,13 +182,14 @@ impl<D> Written<D> {
 
 /// `{error, code}`, `suggestion` when the refusal has one, `files_written` when it left files
 /// written ([`OpError::writes`], named from `root` when given): a refusal printed under
-/// `--format json`.
+/// `--format json`. The message and the suggestion are text a person reads, through the display door (masked, then
+/// escaped, D-26); the code and the files written are data, exact.
 #[derive(Debug, serde::Serialize)]
 pub(crate) struct ErrorDocument<'a> {
-    error: &'a str,
+    error: String,
     code: &'a str,
     #[serde(skip_serializing_if = "Option::is_none")]
-    suggestion: Option<&'a str>,
+    suggestion: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     files_written: Option<Vec<ProjectPath>>,
 }
@@ -196,9 +197,12 @@ pub(crate) struct ErrorDocument<'a> {
 /// The document a refusal prints under `--format json`.
 pub(crate) fn error_document<'a>(error: &'a OpError, root: Option<&Path>) -> ErrorDocument<'a> {
     ErrorDocument {
-        error: &error.message,
+        error: crate::shown::message(&error.message).to_string(),
         code: &error.code,
-        suggestion: error.suggestion.as_deref(),
+        suggestion: error
+            .suggestion
+            .as_deref()
+            .map(|suggestion| crate::shown::message(suggestion).to_string()),
         files_written: (!error.writes.is_empty()).then(|| error.writes.named(root)),
     }
 }

@@ -8,7 +8,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{Map, Value};
-use specforge_common::credential_shape::redacted_printable;
+use specforge_common::remedy::printable;
 use specforge_common::{Diagnostic, PROJECT_FILE, Severity, codes, find_close_match};
 use specforge_common::{config_schema, credential_shape, json_span};
 use specforge_diagnostics::qualify;
@@ -164,7 +164,7 @@ fn read(
         let place = at(key);
         // The key as a message quotes it: a credential's shape masked on the raw key, then on one line, every control
         // character escaped (a decoded `\n` forges none).
-        let quoted = redacted_printable(extension);
+        let quoted = printable(extension);
         // An extension that is not read has no declared secrets to name, but a credential written under it is
         // still one in the file.
         let credentials = |found: &mut Vec<Diagnostic>| {
@@ -204,7 +204,7 @@ fn read(
                         ),
                         None => format!(
                             "add \"{quoted}\" to \"extensions\" (`{}`), or remove its settings",
-                            credential_shape::redacted_command("specforge add {}", &[extension]),
+                            specforge_common::remedy::command("specforge add {}", &[extension]),
                         ),
                     },
                 ),
@@ -269,7 +269,7 @@ pub fn admit(
     let Some(declared) = registry.of(extension) else {
         return Err(Diagnostic::new(
             codes::E086,
-            format!("'{}' declares no settings", redacted_printable(extension)),
+            format!("'{}' declares no settings", printable(extension)),
         ));
     };
     match value {
@@ -418,7 +418,7 @@ fn secret(extension: &str, key: &str, declared: &Declared) -> Option<Diagnostic>
 
 /// E087 for `key`, which looks like a credential and is no declared secret or setting of `extension`.
 fn credential(extension: &str, key: &str) -> Diagnostic {
-    let (extension, key) = (redacted_printable(extension), redacted_printable(key));
+    let (extension, key) = (printable(extension), printable(key));
     Diagnostic::new(
         codes::E087,
         format!(
@@ -463,7 +463,7 @@ fn check(
     let Some(setting) = declared.find(name) else {
         return Err(unknown(extension, name, declared, registry));
     };
-    let name = redacted_printable(name);
+    let name = printable(name);
     if value.is_null() {
         return match &setting.descriptor.default {
             Some(default) => Err(Diagnostic::new(
@@ -506,7 +506,7 @@ fn unknown(
     declared: &Declared,
     registry: &SettingsRegistry,
 ) -> Diagnostic {
-    let quoted = redacted_printable(name);
+    let quoted = printable(name);
     if let Some(family) = declared
         .settings
         .iter()
@@ -530,10 +530,7 @@ fn unknown(
     }
     let diagnostic = Diagnostic::new(
         codes::E086,
-        format!(
-            "'{quoted}' is not a setting of '{}'",
-            redacted_printable(extension)
-        ),
+        format!("'{quoted}' is not a setting of '{}'", printable(extension)),
     );
     if let Some((other, _)) = registry
         .iter()

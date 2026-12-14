@@ -5,7 +5,6 @@
 
 use serde::Serialize;
 use specforge_common::DiagnosticList;
-use specforge_common::credential_shape::redacted_printable;
 use specforge_common::remedy::printable;
 use specforge_common::shape::Shape;
 use specforge_effects::grant::project_key;
@@ -273,7 +272,7 @@ fn shown(text: &str) -> String {
 /// A root's name or target as a listing or a message holds it: `specforge.json`'s text (or a root named on this
 /// machine for it), a credential it holds masked as its diagnostic masks it, on the raw text, then printable (D-19).
 fn reported(text: &str) -> String {
-    redacted_printable(text).to_string()
+    printable(text).to_string()
 }
 
 fn keyed(keyed: &KeyedBy) -> String {

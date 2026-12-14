@@ -1,22 +1,25 @@
 //! The CLI's output module (ADR 0230, ADR 0231): what a command writes reaches a terminal only through
 //! [`crate::terminal::Terminal`], and only in one of four forms: three held here, and JSON.
 //!
-//! - A line (`outln!`, `errln!`, `out!`, `err!`, a note): [`held`], every control character (ESC, C1) and
-//!   bidirectional control (U+202E) written as its escape, and every line after the first indented under it. Whatever
-//!   a line interpolates (a message, a name, a path, an error) can neither act on a terminal nor start a line of its
-//!   own, so an `error[...]` it holds is never at column 0.
+//! - A line (`outln!`, `errln!`, `out!`, `err!`, a note): [`held`], every credential's shape masked, every control
+//!   character (ESC, C1) and bidirectional control (U+202E) written as its escape, and every line after the first
+//!   indented under it. Whatever a line interpolates (a message, a name, a path, an error) can neither show a key, act
+//!   on a terminal nor start a line of its own, so an `error[...]` it holds is never at column 0.
 //! - A document ([`crate::terminal::Terminal::write_document`]): text that lays out its own lines (a diff, a file, a
-//!   markdown or DOT export, a rendered report): escaped as a line is, its lines kept. Never JSON. `tests/printed_text.rs` allows it only where the
-//!   text is a document, each place with its reason.
+//!   markdown or DOT export, a rendered report): into a pipe exact, data a program acts on; before a terminal a person
+//!   reads it, masked and escaped as a line is, its lines kept. Never JSON. `tests/printed_text.rs` allows it only
+//!   where the text is a document, each place with its reason.
 //! - Rendered colour ([`crate::terminal::Terminal::write_rendered`]): what a renderer that escapes on its own coloured
 //!   (`render_diagnostics`, clap's styled help, `explain`'s bold code), written as it is; allowed the same way.
-//! - JSON ([`crate::terminal::Terminal::json`], `json_line`, `write_json_text`): the safe serializer's text
-//!   (`remedy::json_document`), the same bytes into a pipe and before a terminal, and never escaped again.
+//! - JSON ([`crate::terminal::Terminal::json`], `json_line`, `write_json_text`): data, the data door's text
+//!   (`remedy::json_document`, `remedy::exact_json`): exact, the same bytes into a pipe and before a terminal, never
+//!   masked or escaped again (D-26).
 //!
-//! [`text`] and [`line`] write project text inside a line or a document: a message keeps its lines, a name keeps one;
-//! [`masked_line`] is [`line`] for `specforge.json`'s text. Each masks a credential's shape on the raw text first, as
-//! every escape of `specforge_common::remedy` does (D-25), so no line, document or JSON the terminal writes shows a
-//! key. No other CLI source escapes (`tests/printed_text.rs`).
+//! [`text`] and [`line`] are the display door for project text a person reads inside a line (a message keeps its
+//! lines, a name keeps one), whoever wrote it (`specforge.json`, a `.spec` file, a registry): each masks a credential's
+//! shape on the raw text first, as every display escape of `specforge_common::remedy` does (D-25). What a program acts
+//! on goes through the data door (`remedy::exact`, `exact_lines`) and is never masked (D-26). No other CLI source
+//! escapes (`tests/printed_text.rs`).
 
 use specforge_common::remedy::Escaped;
 use std::borrow::Cow;
@@ -48,10 +51,17 @@ pub(crate) fn line(text: &str) -> Escaped {
     specforge_common::remedy::printable(text)
 }
 
-/// One line of `specforge.json`'s text (a spec root, a registry's alias or root): [`line`] under the name of its
-/// source, a credential's shape masked on the raw text, then escaped, as every escape does (D-25), so a key right after
-/// an escaped character is masked too. Its input is text and its output [`Escaped`].
-pub(crate) use specforge_common::credential_shape::redacted_printable as masked_line;
+/// A message a person reads that a JSON document carries as a string (a refusal's `error` and `suggestion` under
+/// `--format json`): the display door, its lines kept, as [`text`] holds a document's; the document itself is data.
+pub(crate) fn message(text: &str) -> Escaped {
+    specforge_common::remedy::printable_lines(text)
+}
+
+/// A JSON value a person reads on one line (a value a setting was set to, a summary's member): display JSON
+/// (`remedy::printable_json`), each string masked on its value, then escaped.
+pub(crate) fn json(value: &serde_json::Value) -> Escaped {
+    specforge_common::remedy::printable_json(value).expect("a JSON value serializes")
+}
 
 #[cfg(test)]
 mod tests {

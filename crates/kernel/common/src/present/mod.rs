@@ -152,11 +152,13 @@ pub fn diagnostics_json<'a>(
         .collect()
 }
 
-/// [`diagnostics_json`] as compact JSON text, from the safe serializer ([`crate::remedy::json_document`]): a C1 or
-/// bidirectional character a file name holds is its `\uXXXX` escape.
+/// [`diagnostics_json`] as compact JSON text, from the data door ([`crate::remedy::json_document`]): a file name is
+/// exact, a C1 or bidirectional character it holds its `\uXXXX` escape; a message was masked when it was set.
 pub fn serialize_diagnostics(diagnostics: &[Diagnostic], codes: &Codebook) -> String {
-    crate::remedy::json_document(&diagnostics_json(diagnostics, codes), false)
-        .expect("diagnostic serialization cannot fail")
+    String::from(
+        crate::remedy::json_document(&diagnostics_json(diagnostics, codes), false)
+            .expect("diagnostic serialization cannot fail"),
+    )
 }
 
 /// Maximum number of diagnostics to emit before truncating.

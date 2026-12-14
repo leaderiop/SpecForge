@@ -63,26 +63,30 @@ async fn lsp_format_matches_cli_format() {
     assert!(edited.contains("\n    contract"), "{edited}");
 }
 
-/// Every text the server sends is masked (D-25), so a formatting edit that holds a credential would write `****` into
-/// the file: the server sends no edit and tells the editor why, and the CLI, which writes the file itself, formats it.
+/// A formatting edit is data the editor applies (D-26): its `newText` is exact, so a credential the file holds is
+/// written back as it was, never as `****`, and the edited text is the CLI's.
 #[specforge_test(requirement = "FEATURE-061")]
 #[tokio::test]
-async fn a_document_whose_formatted_text_holds_a_credential_is_not_edited() {
+async fn a_formatting_edit_writes_a_credential_back_exactly() {
     // The line changes on both sides of the key, so the edit that rewrites it holds it.
     let messy = "behavior login \"Login\" {\n  contract   \"The system MUST use sk-21f575e1710302d99b29fac9c2b7d266\"   \n}\n";
     let (_dir, root) = format_project(&[("spec/a.spec", messy)]);
     let (mut session, uri) = open_in(&root, "spec/a.spec").await;
 
-    assert_eq!(session.format(&uri).await, serde_json::Value::Null);
-    let shown = session
-        .notification("window/showMessage", |p| {
-            p["message"]
-                .as_str()
-                .is_some_and(|m| m.contains("did not format"))
-        })
-        .await
-        .expect("the editor is told why");
-    assert_eq!(shown["type"], 2, "{shown}");
+    let edits = session.format(&uri).await;
+    let edits = edits.as_array().expect("an edit list");
+    assert!(
+        edits.iter().any(|edit| edit["newText"]
+            .as_str()
+            .is_some_and(|text| text.contains("sk-21f575e1710302d99b29fac9c2b7d266"))),
+        "{edits:?}"
+    );
+    assert!(!edits.iter().any(|edit| {
+        edit["newText"]
+            .as_str()
+            .is_some_and(|text| text.contains("****"))
+    }));
+    let edited = apply_edits(messy, edits);
     let outcome =
         specforge_ops::authoring::format::run(&specforge_ops::authoring::format::Request {
             root: &specforge_common::ProjectRoot::of(&root).unwrap(),
@@ -95,12 +99,10 @@ async fn a_document_whose_formatted_text_holds_a_credential_is_not_edited() {
             forms: specforge_ops::authoring::format::Forms::none(),
         })
         .unwrap();
+    assert_eq!(edited, outcome.changes[0].after);
     assert!(
-        outcome.changes[0]
-            .after
-            .contains("contract \"The system MUST use sk-21f575e1710302d99b29fac9c2b7d266\""),
-        "{}",
-        outcome.changes[0].after
+        edited.contains("contract \"The system MUST use sk-21f575e1710302d99b29fac9c2b7d266\""),
+        "{edited}"
     );
 }
 

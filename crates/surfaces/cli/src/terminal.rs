@@ -230,10 +230,10 @@ impl Terminal {
 
     /// Write a document to `stream`: text that lays out its own lines (a file, a diff, a markdown or DOT export, a
     /// program's output passed through, a report whose builder quotes project text on one line), its lines kept. Never
-    /// a JSON document: one goes through a JSON door ([`Self::json`], [`Self::json_line`], [`Self::write_json_text`]). On stdout exact into
-    /// a pipe or a file, which a program reads; before a terminal, and always on stderr, which a person reads, each
-    /// control character and bidirectional control written as its escape ([`crate::shown::text`]). Only where
-    /// `tests/printed_text.rs` allows it.
+    /// a JSON document: one goes through a JSON door ([`Self::json`], [`Self::json_line`], [`Self::write_json_text`]).
+    /// On stdout exact into a pipe or a file, data a program reads (D-26); before a terminal, and always on stderr,
+    /// which a person reads, through the display door ([`crate::shown::text`]: each credential masked, each control
+    /// character and bidirectional control written as its escape). Only where `tests/printed_text.rs` allows it.
     pub(crate) fn write_document(&self, stream: Stream, text: &str) {
         let exact = stream == Stream::Out && !self.facts().out_terminal;
         let text = if exact {
@@ -242,6 +242,32 @@ impl Terminal {
             String::from(crate::shown::text(text))
         };
         locked(self.sink(stream)).emit(|writer| writer.write_all(text.as_bytes()));
+    }
+
+    /// Whether stdout's reader is a program: a pipe or a file, not a terminal. What it reads there is data (D-26).
+    fn data_out(&self) -> bool {
+        !self.facts().out_terminal
+    }
+
+    /// `text` as one line of a stdout document a program acts on (a file name a check lists or a diff names, D-26):
+    /// into a pipe or a file, data, exact through the data door (`remedy::exact`: never masked, a line break and a tab
+    /// escaped so it stays one line); before a terminal, a line a person reads ([`crate::shown::line`], masked on its
+    /// raw text). For [`Self::write_document`] on [`Stream::Out`].
+    pub(crate) fn out_line(&self, text: &str) -> String {
+        match self.data_out() {
+            true => String::from(specforge_common::remedy::exact(text)),
+            false => crate::shown::line(text).to_string(),
+        }
+    }
+
+    /// `text`, lines of a stdout document a program acts on (a diff, a patch, a blob's text, D-26): into a pipe or a
+    /// file, data, exact with its lines through the data door (`remedy::exact_lines`); before a terminal, text a person
+    /// reads ([`crate::shown::text`], masked on its raw text). For [`Self::write_document`] on [`Stream::Out`].
+    pub(crate) fn out_text(&self, text: &str) -> String {
+        match self.data_out() {
+            true => String::from(specforge_common::remedy::exact_lines(text)),
+            false => crate::shown::text(text).to_string(),
+        }
     }
 
     /// Write what a renderer that escapes on its own coloured (`render_diagnostics`, clap's styled output, `explain`'s
@@ -257,38 +283,40 @@ impl Terminal {
         locked(&self.0.out).closed
     }
 
-    /// `document` as pretty JSON and a newline on stdout: every JSON document a core command answers with, made by the
-    /// safe serializer (`remedy::json_document`) and written through the JSON door ([`Self::write_json`]).
+    /// `document` as pretty JSON and a newline on stdout: every JSON document a core command answers with, data a
+    /// program acts on, made by the data door (`remedy::json_document`: exact, never masked, D-26) and written through
+    /// the JSON door ([`Self::write_json`]).
     pub(crate) fn json(&self, document: &impl Serialize) {
-        let mut text =
+        let text =
             specforge_common::remedy::json_document(document, true).expect("serialize JSON output");
-        text.push('\n');
-        self.write_json(Stream::Out, &text);
+        self.write_json(Stream::Out, &text, b"\n");
     }
 
     /// `document` as one line of compact JSON and a newline on `stream` (a `watch` event, a refusal under
     /// `--format json`), made and written as [`Self::json`] makes and writes it.
     pub(crate) fn json_line(&self, stream: Stream, document: &impl Serialize) {
-        let mut text = specforge_common::remedy::json_document(document, false)
+        let text = specforge_common::remedy::json_document(document, false)
             .expect("serialize JSON output");
-        text.push('\n');
-        self.write_json(stream, &text);
+        self.write_json(stream, &text, b"\n");
     }
 
     /// `json`, the text of a JSON document an emitter or another program made (an export, a query, a model, a hook's
     /// answer, a command's output under `--format json`), as it ends, through the JSON door ([`Self::write_json`]):
-    /// each character the safe serializer escapes written as a JSON escape first (`remedy::printable_json`), so it
-    /// parses to the same value. Only where `tests/printed_text.rs` allows it.
+    /// data, each character the data door escapes written as a JSON escape first (`remedy::exact_json`), so it parses
+    /// to the same value. Only where `tests/printed_text.rs` allows it.
     pub(crate) fn write_json_text(&self, stream: Stream, json: &str) {
-        self.write_json(stream, &specforge_common::remedy::printable_json(json));
+        self.write_json(stream, &specforge_common::remedy::exact_json(json), b"");
     }
 
-    /// The JSON door: `json`, a document's text as the safe serializer wrote it (DEL, C1, the bidirectional controls
-    /// and the line separators as `\uXXXX`), written as it is: the same bytes into a pipe and before a terminal, valid
-    /// JSON that parses to the document, with no raw control or bidirectional character for a terminal or a reader to
-    /// act on. A terminal never escapes it again: that would make it no JSON.
-    fn write_json(&self, stream: Stream, json: &str) {
-        locked(self.sink(stream)).emit(|writer| writer.write_all(json.as_bytes()));
+    /// The JSON door: `json`, a document as the data door wrote it (DEL, C1, the bidirectional controls and the line
+    /// separators as `\uXXXX`), then `end`, written as it is: the same bytes into a pipe and before a terminal,
+    /// valid JSON that parses to the document, with no raw control or bidirectional character for a terminal or a
+    /// reader to act on. A terminal never escapes or masks it again: that would make it no JSON, and no data.
+    fn write_json(&self, stream: Stream, json: &specforge_common::remedy::Exact, end: &[u8]) {
+        locked(self.sink(stream)).emit(|writer| {
+            writer.write_all(json.as_bytes())?;
+            writer.write_all(end)
+        });
     }
 
     /// Ask `question` (written to stderr as it is, then flushed) and read one

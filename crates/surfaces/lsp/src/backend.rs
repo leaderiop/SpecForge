@@ -35,12 +35,6 @@ pub fn service(ports: Ports, parse_deadline: Deadline) -> (LspService<Backend>, 
         .finish()
 }
 
-/// What the editor is shown when a document's formatted text holds a credential's shape: every text the server sends
-/// is masked (D-25), so the edit would replace the credential with `****` in the file; the CLI writes the file itself.
-const UNFORMATTED_CREDENTIAL: &str = "specforge did not format this document: its formatted text holds \
-     a credential's shape, which the server masks in everything it sends, so the edit would write `****` into the \
-     file; format it with `specforge format <file>`, which writes the file itself";
-
 /// The reaction, behind the queue every change waits in (ADR 0043 D4).
 type Shared = Arc<Mutex<Reaction<ClientEditor>>>;
 
@@ -525,17 +519,7 @@ impl Backend {
                 .log_message(MessageType::INFO, crate::display::held_lines(&message))
                 .await;
         }
-        // Every text the server sends is masked (D-25), an edit's too: applied, it would write `****` into the file.
-        if formatted
-            .edits
-            .iter()
-            .any(|edit| specforge_common::credential_shape::holds_a_credential(&edit.new_text))
-        {
-            self.client
-                .show_message(MessageType::WARNING, UNFORMATTED_CREDENTIAL)
-                .await;
-            return Ok(None);
-        }
+        // An edit is data the editor applies: exact, a credential's shape included (D-26).
         Ok(Some(formatted.edits))
     }
 }

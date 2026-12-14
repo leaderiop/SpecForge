@@ -129,8 +129,8 @@ const DOORS: &[(&str, &str, usize, &str)] = &[
     (
         "crates/surfaces/cli/src/format.rs",
         "write_document",
-        2,
-        "the unified diff of a file, and a formatted file",
+        3,
+        "the unified diff of a file, a file a check names (data into a pipe, D-26), and a formatted file",
     ),
     (
         "crates/surfaces/cli/src/harness.rs",
@@ -261,8 +261,8 @@ const DOORS: &[(&str, &str, usize, &str)] = &[
     (
         "crates/surfaces/cli/src/verbs/git.rs",
         "write_document",
-        2,
-        "a blob's text and a file's patch, escaped",
+        3,
+        "a blob's text, and a file's patch with its header or a binary file's: data into a pipe (D-26)",
     ),
     (
         "crates/surfaces/cli/src/watch.rs",

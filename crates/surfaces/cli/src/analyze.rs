@@ -194,10 +194,7 @@ fn summary_lines(value: &serde_json::Value, prefix: &str, out: &mut Vec<String>)
             }
         }
         serde_json::Value::String(s) => out.push(format!("{prefix}: {s}")),
-        other => out.push(format!(
-            "{prefix}: {}",
-            specforge_common::remedy::json_document(other, false).expect("a JSON value serializes")
-        )),
+        other => out.push(format!("{prefix}: {}", crate::shown::json(other))),
     }
 }
 

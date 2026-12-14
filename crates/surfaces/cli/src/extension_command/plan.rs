@@ -127,9 +127,12 @@ fn refused(refusal: &OpError, format: CommandFormat) -> String {
                 suggestion: refusal.suggestion.clone(),
                 ..CommandError::new(refusal.code.to_string(), refusal.message.clone())
             };
-            let line = specforge_common::remedy::json_document(&error, false)
-                .expect("a command error serializes");
-            format!("{line}\n")
+            let mut line = String::from(
+                specforge_common::remedy::json_document(&error, false)
+                    .expect("a command error serializes"),
+            );
+            line.push('\n');
+            line
         }
     }
 }

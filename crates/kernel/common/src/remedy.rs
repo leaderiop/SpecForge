@@ -1,26 +1,36 @@
-//! The commands a remedy names (ADR 0135, ADR 0230): a `specforge` command whose values come from
-//! somewhere the host does not decide (a lock entry, a specforge.json entry, a declaration) is written
-//! so a POSIX shell reads each value back as one word, unchanged. The JSON another program sends
-//! is held printable once, where it is read ([`hold_printable`], ADR 0244).
+//! The two doors every text a surface writes goes through (ADR 0230, D-26). The display door writes text a person
+//! reads (a message, a help, a hover, a terminal line, a log line, a report row): each credential masked on the raw
+//! text, then each control and bidirectional character escaped ([`printable`], [`printable_lines`], [`command`],
+//! [`printable_json`], [`hold_printable`]). The data door writes what a program acts on (a path, a URI, a file's
+//! text, a diff, an edit, every JSON document a surface answers with): exact, never masked, only escaped ([`exact`],
+//! [`exact_lines`], [`json_document`], [`exact_json`]). A value is one or the other by what consumes it, never both.
+//!
+//! The commands a remedy names (ADR 0135): a `specforge` command whose values come from somewhere the host does not
+//! decide (a lock entry, a specforge.json entry, a declaration) is written so a POSIX shell reads each value back as
+//! one word, unchanged. The JSON another program sends is held printable once, where it is read ([`hold_printable`],
+//! ADR 0244).
 
 use std::borrow::Cow;
 use std::fmt;
 
-/// Text written printable ([`printable`], [`printable_lines`], [`command`], and the names a value of `specforge.json`
-/// is shown through, [`crate::credential_shape::redacted_printable`] and [`crate::credential_shape::redacted_command`]):
-/// each credential masked on the raw text, then every control character and bidirectional control written as its
-/// escape, so it can neither show a key, act on a terminal nor reorder what is shown (ADR 0230).
+mod data;
+
+pub use data::{Exact, exact, exact_json, exact_lines, json_document};
+
+/// Text written by the display door ([`printable`], [`printable_lines`], [`command`], [`printable_json`]): each
+/// credential masked on the raw text, then every control character and bidirectional control written as its escape,
+/// so it can neither show a key, act on a terminal nor reorder what is shown (ADR 0230).
 ///
-/// Every escape masks first, inside itself ([`escaped`], D-25): masking escaped text misses a key right after an escape
-/// (the `n` of `\n` joins the key's run), so the mask is never left to a caller. Masking what an escape wrote finds
-/// nothing more, so text turned back by hand (`to_string()`, `format!`, `String::from`) and masked again shows no key
-/// either. It writes itself out ([`fmt::Display`], so a message formats it and a diagnostic takes it as its text) and
-/// compares with text: it is no `&str` (no `Deref`, `AsRef<str>` or `Borrow<str>`), so no function that reads text
-/// takes it without that conversion. Each of these fails to compile:
+/// Every escape of this door masks first, inside itself ([`escaped`], D-25): masking escaped text misses a key right
+/// after an escape (the `n` of `\n` joins the key's run), so the mask is never left to a caller. Masking what an escape
+/// wrote finds nothing more, so text turned back by hand (`to_string()`, `format!`, `String::from`) and masked again
+/// shows no key either. It writes itself out ([`fmt::Display`], so a message formats it and a diagnostic takes it as its
+/// text) and compares with text: it is no `&str` (no `Deref`, `AsRef<str>` or `Borrow<str>`), so no function that
+/// reads text takes it without that conversion, and it is no data ([`Exact`]). Each of these fails to compile:
 ///
 /// ```compile_fail,E0308
 /// let escaped = specforge_common::remedy::printable("a\nsk-21f575e1710302d99b29fac9c2b7d266");
-/// specforge_common::credential_shape::redacted_printable(&escaped);
+/// specforge_common::remedy::printable(&escaped);
 /// ```
 ///
 /// ```compile_fail,E0308
@@ -29,13 +39,13 @@ use std::fmt;
 /// ```
 ///
 /// ```compile_fail,E0308
-/// let escaped = specforge_common::credential_shape::redacted_printable("a");
+/// let escaped = specforge_common::remedy::printable("a");
 /// specforge_common::credential_shape::holds_a_credential(&escaped);
 /// ```
 ///
 /// ```compile_fail,E0308
 /// let escaped = specforge_common::remedy::command("specforge add {}", &["x"]);
-/// specforge_common::credential_shape::redacted_command("specforge add {}", &[&escaped]);
+/// specforge_common::remedy::command("specforge add {}", &[&escaped]);
 /// ```
 ///
 /// ```compile_fail,E0308
@@ -54,7 +64,8 @@ use std::fmt;
 /// specforge_common::credential_shape::redacted("x");
 /// ```
 ///
-/// What a crate outside this one escapes by itself, past these escapes and their mask, is the CLI guard's to find
+/// What a crate outside this one escapes by itself, past these escapes and their mask, is stopped by clippy
+/// (`clippy.toml`'s `disallowed-methods`) and, for a `{:?}` of text, by the CLI guard
 /// (`tests/printed_text/redaction_order.rs`).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Escaped(String);
@@ -113,9 +124,14 @@ impl PartialEq<Escaped> for String {
 /// else single-quoted with each `'` as `'\''`. A control character is written as its escape
 /// ([`printable`]), so no value starts a line or a terminal sequence; such a value is none the host
 /// records (the lock refuses it, a package name has none). A `{}` with no value left stays `{}`.
-/// A value is never scanned again, so one holding `{}` is not substituted. A value of `specforge.json` goes through
-/// [`crate::credential_shape::redacted_command`], which masks it first. The template is a literal (`&'static str`):
-/// what varies is a value, written as a word.
+/// A value is never scanned again, so one holding `{}` is not substituted. Each value is masked on its raw text first,
+/// as every display escape masks. The template is a literal (`&'static str`): what varies is a value, written as a
+/// word, so no value reaches the command but through `values`, masked:
+///
+/// ```compile_fail,E0716
+/// let alias = String::from("sk-21f575e1710302d99b29fac9c2b7d266");
+/// specforge_common::remedy::command(&format!("specforge login --registry {alias}"), &[]);
+/// ```
 pub fn command(template: &'static str, values: &[&str]) -> Escaped {
     let mut values = values.iter();
     let mut parts = template.split("{}");
@@ -185,28 +201,16 @@ fn escapes(text: &str, at: usize, c: char, keep_lines: bool) -> bool {
                 || (c == '\r' && text[at + c.len_utf8()..].starts_with('\n'))))
 }
 
-/// `json`, the text of JSON another program wrote (one document, or several in a row), with each string that holds a
-/// credential written again from its value masked ([`masked_in_strings`]), then each character [`printable`] escapes
-/// inside its strings written as a JSON escape (`\u009b`, which a terminal does not act on), so it parses to the same
-/// values but each key masked; the bytes between its tokens, JSON's own whitespace (a space, a tab, a carriage return,
-/// a line feed), are left as they are. Text that is not JSON is escaped as a document is ([`printable_lines`]).
-pub fn printable_json(json: &str) -> Cow<'_, str> {
-    let valid = serde_json::Deserializer::from_str(json)
-        .into_iter::<serde::de::IgnoredAny>()
-        .all(|read| read.is_ok());
-    if valid {
-        held_json(json)
-    } else {
-        escaped(json, true)
-    }
-}
-
-/// `json`, valid JSON, masked in its strings ([`masked_in_strings`]), then escaped in them ([`escaped_in_strings`]).
-fn held_json(json: &str) -> Cow<'_, str> {
-    match masked_in_strings(json) {
-        Cow::Borrowed(_) => escaped_in_strings(json),
-        Cow::Owned(masked) => Cow::Owned(escaped_in_strings(&masked).into_owned()),
-    }
+/// `value` as one line of JSON a person reads (a value a message quotes, `Wrote x y = {"a": "…"}`; a name a message
+/// writes as a JSON string): each string (a value or an object key) masked on its value ([`masked_in_strings`]), then
+/// each character [`printable`] escapes inside it written as a JSON escape, so it parses to `value` with each key
+/// masked. Display text: JSON a program acts on is data ([`json_document`]).
+pub fn printable_json<T: serde::Serialize + ?Sized>(value: &T) -> serde_json::Result<Escaped> {
+    let text = String::from(json_document(value, false)?);
+    Ok(Escaped(match masked_in_strings(&text) {
+        Cow::Borrowed(_) => text,
+        Cow::Owned(masked) => escaped_in_strings(&masked).into_owned(),
+    }))
 }
 
 /// `json`, valid JSON, with each string (a value or an object key) whose value holds a credential written again as the
@@ -249,7 +253,8 @@ fn masked_in_strings(json: &str) -> Cow<'_, str> {
     Cow::Owned(out)
 }
 
-/// `json`, valid JSON, with each character [`printable`] escapes written as a JSON escape. In valid JSON a raw tab,
+/// `json`, valid JSON, with each character [`printable`] escapes written as a JSON escape (the data door's only
+/// change to a JSON document, and the display door's after it masks). In valid JSON a raw tab,
 /// carriage return or line feed stands only between tokens (a string holds each escaped), and every other character
 /// `printable` escapes only inside a string, so this escapes exactly a string's characters.
 fn escaped_in_strings(json: &str) -> Cow<'_, str> {
@@ -267,28 +272,6 @@ fn escaped_in_strings(json: &str) -> Cow<'_, str> {
         }
     }
     Cow::Owned(held)
-}
-
-/// `value` as the text of a JSON document (pretty when `pretty`, else one line): the one serializer of every JSON document
-/// the host writes for a reader (ADR 0230). Each character a terminal acts on that JSON itself leaves raw (DEL, C1, the
-/// bidirectional controls and the line separators; serde_json escapes C0) is written as a `\uXXXX` escape
-/// (as [`printable_json`] escapes a string's characters), and each string's credential is masked on its value first
-/// ([`masked_in_strings`]), so the bytes are valid JSON, parse to `value` with each key masked, and carry no key and no
-/// raw control or bidirectional character into a pipe or onto a terminal.
-pub fn json_document<T: serde::Serialize + ?Sized>(
-    value: &T,
-    pretty: bool,
-) -> serde_json::Result<String> {
-    let text = if pretty {
-        serde_json::to_string_pretty(value)?
-    } else {
-        serde_json::to_string(value)?
-    };
-    // serde_json's text is valid JSON: no need to read it again.
-    Ok(match held_json(&text) {
-        Cow::Borrowed(_) => text,
-        Cow::Owned(held) => held,
-    })
 }
 
 /// Whether `text` holds a character [`printable`] writes as its escape (a control, C1 or bidirectional character):
@@ -462,7 +445,7 @@ mod tests {
     fn json_text_is_escaped_and_stays_the_same_json() {
         let value = serde_json::json!({"a\u{9b}": "x\u{1b}\u{7f}\u{202e}\u{2028}y\n", "é": "é"});
         let text = serde_json::to_string_pretty(&value).unwrap();
-        let held = printable_json(&text);
+        let held = String::from(exact_json(&text));
         assert!(
             !held.chars().any(|c| is_unprintable(c) && c != '\n'),
             "{held}"
@@ -475,7 +458,10 @@ mod tests {
             serde_json::from_str::<serde_json::Value>(&held).unwrap(),
             value
         );
-        assert_eq!(printable_json("{\n  \"a\": 1\n}"), "{\n  \"a\": 1\n}");
+        assert_eq!(
+            String::from(exact_json("{\n  \"a\": 1\n}")),
+            "{\n  \"a\": 1\n}"
+        );
     }
 
     /// Another program's JSON keeps its layout: a tab, a carriage return and a line feed between tokens are JSON's
@@ -494,7 +480,7 @@ mod tests {
             ),
             ("{\"a\": 1}\n{\"b\": \"\u{9b}\"}\n", serde_json::json!(null)),
         ] {
-            let held = printable_json(text);
+            let held = String::from(exact_json(text));
             assert!(
                 !held
                     .chars()
@@ -523,7 +509,7 @@ mod tests {
         }
         // Text that is no JSON is escaped as a document: its lines kept, every other control character escaped.
         assert_eq!(
-            printable_json("not json\t\u{1b}[31m\r\n"),
+            String::from(exact_json("not json\t\u{1b}[31m\r\n")),
             "not json\t\\u{1b}[31m\r\n"
         );
     }
@@ -543,7 +529,7 @@ mod tests {
         let all: String = classes.iter().collect();
         let value = serde_json::json!({ format!("k{all}"): [format!("v{all}"), {"é": "é"}] });
         for pretty in [true, false] {
-            let text = json_document(&value, pretty).unwrap();
+            let text = String::from(json_document(&value, pretty).unwrap());
             let raw: Vec<char> = text
                 .chars()
                 .filter(|&c| is_unprintable(c) && !(pretty && c == '\n'))
@@ -565,7 +551,7 @@ mod tests {
             );
         }
         assert_eq!(
-            json_document(&serde_json::json!({"a": 1}), true).unwrap(),
+            String::from(json_document(&serde_json::json!({"a": 1}), true).unwrap()),
             "{\n  \"a\": 1\n}"
         );
     }

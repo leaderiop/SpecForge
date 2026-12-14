@@ -21,7 +21,9 @@ impl CoreResource for SchemaResource {
         let schema = read::schema::schema(&view, &SchemaRequest::default())
             .map_err(|refusal| Box::new(McpError::from(refusal.into_error())))?;
         let text = schema
-            .try_map(|outcome| specforge_common::remedy::json_document(&outcome, false))
+            .try_map(|outcome| {
+                specforge_common::remedy::json_document(&outcome, false).map(String::from)
+            })
             .map_err(|err| {
                 Box::new(McpError::new(
                     ErrorCode::InternalError,

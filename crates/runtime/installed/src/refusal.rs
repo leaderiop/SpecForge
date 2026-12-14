@@ -3,7 +3,7 @@
 
 use std::path::Path;
 
-use specforge_common::credential_shape::redacted_printable;
+use specforge_common::remedy::printable;
 use specforge_common::{Code, Diagnostic, codes};
 use specforge_protocol_types::{PROTOCOL_VERSION, ProtocolError};
 use specforge_wasm::LoadError;
@@ -15,10 +15,10 @@ use crate::LoadProblem;
 const REBUILD: &str = "build it with specforge-extension-sdk for wasm32-wasip2";
 
 /// A diagnostic whose message quotes an entry of specforge.json or what a binary declared, written through the door
-/// (`credential_shape::redacted_printable`): a credential's shape masked on the raw text, then every control character
+/// (`remedy::printable`): a credential's shape masked on the raw text, then every control character
 /// escaped, so the message is one line and a key right after an escaped character is masked (D-19).
 pub(crate) fn said(code: Code, text: impl AsRef<str>) -> Diagnostic {
-    Diagnostic::new(code, redacted_printable(text.as_ref()))
+    Diagnostic::new(code, printable(text.as_ref()))
 }
 
 /// What a problem is about, for its message.
@@ -139,7 +139,7 @@ pub(crate) fn diagnostic(problem: &LoadProblem, subject: &Subject) -> Option<Dia
                      so it is not loaded"
                 ),
             )
-            .with_suggestion(redacted_printable(&format!(
+            .with_suggestion(printable(&format!(
                 "update specforge to a release that speaks protocol {declared} (`specforge --version` \
                  names it), or install a version of the extension built for protocol {host}"
             ))),
@@ -151,7 +151,7 @@ pub(crate) fn diagnostic(problem: &LoadProblem, subject: &Subject) -> Option<Dia
                      is not loaded"
                 ),
             )
-            .with_suggestion(redacted_printable(&format!(
+            .with_suggestion(printable(&format!(
                 "install a version of the extension built for protocol {}.x, or rebuild it with a \
                  specforge-extension-sdk of that protocol",
                 semver::Version::parse(host).map_or_else(|_| host.clone(), |host| host.major.to_string())
@@ -164,7 +164,7 @@ pub(crate) fn diagnostic(problem: &LoadProblem, subject: &Subject) -> Option<Dia
                     unprovided(ports, &format!(" (extension protocol {host})"))
                 ),
             )
-            .with_suggestion(redacted_printable(&format!(
+            .with_suggestion(printable(&format!(
                 "update specforge to a release that provides {} (`specforge --version` names the protocol a \
                  binary speaks), or install a version of the extension built for protocol {host}",
                 listed(ports)

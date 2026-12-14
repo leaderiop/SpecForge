@@ -293,10 +293,11 @@ impl Action {
                     terminal,
                     ports,
                     |v| git::show(v, &object),
+                    // A blob's text is what stdout's reader acts on: into a pipe data, exact (D-26).
                     |t, a| match &a.text {
                         Some(text) => t.write_document(
                             Stream::Out,
-                            &format!("{}\n", crate::shown::text(text.trim_end_matches('\n'))),
+                            &format!("{}\n", t.out_text(text.trim_end_matches('\n'))),
                         ),
                         None => outln!(t, "{} ({} bytes, binary)", a.sha, a.bytes),
                     },
@@ -647,29 +648,38 @@ fn diff_human(t: &Terminal, a: &git::DiffAnswer, (patch, stat, shortstat): (bool
     if !patch {
         return;
     }
+    // A patch is what stdout's reader acts on (`git apply`, `patch`): into a pipe data, its names and text exact;
+    // before a terminal a person reads it, masked (D-26).
     for git::DiffFile { file, .. } in &a.files {
         let old = file.old_path.as_deref().unwrap_or(&file.path);
         let side = |prefix: &str, path: &str, absent: bool| match absent {
             true => "/dev/null".to_string(),
-            false => format!("{prefix}{}", shown(path)),
+            false => format!("{prefix}{}", t.out_line(path)),
         };
         let (from, to) = (
             side("a/", old, file.status == DiffStatus::Added),
             side("b/", &file.path, file.status == DiffStatus::Deleted),
         );
-        outln!(t, "diff --git a/{} b/{}", shown(old), shown(&file.path));
+        let header = format!(
+            "diff --git a/{} b/{}",
+            t.out_line(old),
+            t.out_line(&file.path)
+        );
         if file.binary {
-            outln!(t, "Binary files {from} and {to} differ");
-            continue;
-        }
-        outln!(t, "--- {from}");
-        outln!(t, "+++ {to}");
-        if let Some(text) = &file.patch {
             t.write_document(
                 Stream::Out,
-                &format!("{}\n", crate::shown::text(text.trim_end_matches('\n'))),
+                &format!("{header}\nBinary files {from} and {to} differ\n"),
             );
+            continue;
         }
+        let patch = match &file.patch {
+            Some(text) => format!("{}\n", t.out_text(text.trim_end_matches('\n'))),
+            None => String::new(),
+        };
+        t.write_document(
+            Stream::Out,
+            &format!("{header}\n--- {from}\n+++ {to}\n{patch}"),
+        );
     }
 }
 

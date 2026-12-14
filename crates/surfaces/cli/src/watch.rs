@@ -197,7 +197,7 @@ fn print_ready(session: &ProjectSession, format: OutputFormat, terminal: &Termin
         outln!(
             terminal,
             "specforge watch: {} ({} files, {} nodes, {} edges, {} errors, {} warnings)",
-            crate::shown::masked_line(&spec_root.display().to_string()),
+            crate::shown::line(&spec_root.display().to_string()),
             session.project().file_count(),
             session.project().graph().node_count(),
             session.project().graph().edge_count(),
@@ -221,7 +221,9 @@ enum Line<'a> {
 impl Line<'_> {
     /// The line as the JSON text it prints.
     fn json(&self) -> String {
-        specforge_common::remedy::json_document(self, false).expect("a watch line serializes")
+        String::from(
+            specforge_common::remedy::json_document(self, false).expect("a watch line serializes"),
+        )
     }
 }
 
