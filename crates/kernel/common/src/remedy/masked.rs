@@ -123,6 +123,30 @@ fn a_password_after_a_character_the_url_crate_strips_is_masked_by_one_escape() {
     );
 }
 
+/// Masking across a line break stays (D-27(3), the safe side): in a file's text a URL whose authority a line feed or a
+/// tab splits from an `@` on the next line or after the tab reads as one user information, as the url crate would
+/// read it, so the mask writes one line and the host before the break is gone. Intended, as `user_information` says.
+#[test]
+fn a_user_information_across_a_line_break_is_masked_as_one() {
+    assert_eq!(
+        printable_lines("see http://localhost:8080\nops@example.com"),
+        "see http://****@example.com"
+    );
+    assert_eq!(
+        printable_lines("https://h.example:443\tadmin@corp.example"),
+        "https://****@corp.example"
+    );
+    assert_eq!(
+        printable("see http://localhost:8080\nops@example.com"),
+        "see http://****@example.com"
+    );
+    // With no `@` after the break, the line break and both lines stay.
+    assert_eq!(
+        printable_lines("see http://localhost:8080\nops"),
+        "see http://localhost:8080\nops"
+    );
+}
+
 /// Masking what an escape wrote finds nothing more (D-26(3)): every display escape of the module, over each escaped
 /// character before, inside and after a URL's user information and a token, written by hand and generated.
 #[test]

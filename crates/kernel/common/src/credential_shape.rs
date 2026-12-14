@@ -12,7 +12,9 @@
 //! `xoxo-hugs`, `sk-learn-pipeline` and `sk-admin-Dashboard-v2-Final` are words (a phrase after `sk-` is shown whole
 //! when every segment between `-` and `_` is a word). A URL is read wherever it starts in a
 //! token (`+https://…`), and a credential behind a percent-escape (`%E2%80%AEsk-…`, as the `url` crate writes a
-//! registry address) is found in the decoded text.
+//! registry address) is found in the decoded text; one behind a backslash escape another writer made (`\tghp_…`, by
+//! Rust's Debug, serde_json or a guest) is found with the escape read as a boundary, so masking what any escape wrote
+//! finds every key the raw text held (D-27(2)).
 
 use std::borrow::Cow;
 use std::ops::Range;
@@ -123,20 +125,25 @@ pub fn redacted_value(value: &serde_json::Value) -> serde_json::Value {
     }
 }
 
-/// The byte ranges of the credentials in `text`, in order and disjoint: those [`found_in`] the text as written, and
-/// those found in its percent-decoded form, each widened to the escapes it was decoded from. A URL the `url` crate
-/// wrote (a registry address) percent-encodes a control, a bidirectional character, a space or a letter wider than a
-/// byte, so a key right after one (`p%E2%80%AEsk-…`) starts no token as written, and does once decoded (D-20(1)).
+/// The byte ranges of the credentials in `text`, in order and disjoint: those [`found_in`] the text as written, those
+/// found in its percent-decoded form, and those found with each backslash escape read as a boundary, each widened to
+/// the bytes it was read from. A URL the `url` crate wrote (a registry address) percent-encodes a control, a
+/// bidirectional character, a space or a letter wider than a byte, so a key right after one (`p%E2%80%AEsk-…`) starts
+/// no token as written, and does once decoded (D-20(1)). An escape another writer made (Rust's Debug, `escape_debug`,
+/// serde_json, a guest's message) joins its letters to a key after it (`\tghp_…`), so that key starts no token as
+/// written, and does once the escape is a boundary (D-27(2)).
 fn credentials(text: &str, authority: bool) -> Vec<Range<usize>> {
     let mut found = found_in(text, authority);
-    let Some((decoded, origin)) = percent_decoded(text) else {
-        return found;
-    };
-    found.extend(
-        found_in(&decoded, authority)
-            .into_iter()
-            .map(|range| origin[range.start].start..origin[range.end - 1].end),
-    );
+    for (read, origin) in [percent_decoded(text), escapes_as_boundaries(text)]
+        .into_iter()
+        .flatten()
+    {
+        found.extend(
+            found_in(&read, authority)
+                .into_iter()
+                .map(|range| origin[range.start].start..origin[range.end - 1].end),
+        );
+    }
     found.sort_by_key(|r| r.start);
     let mut merged: Vec<Range<usize>> = Vec::with_capacity(found.len());
     for range in found {
@@ -203,6 +210,53 @@ fn percent_decoded(text: &str) -> Option<(String, Vec<Range<usize>>)> {
     Some((decoded, origin))
 }
 
+/// `text` with each backslash escape read as one boundary, and for each byte of the result the byte range of `text` it
+/// came from; `None` when `text` holds no backslash. An escape is a run of backslashes (an escape escaped again,
+/// `\\t`, is one too) and what the escape names after it: `\u{…}`, `\uXXXX`, `\xXX`, or one of `t n r 0 b f v a e " '
+/// /` (Rust's, JSON's and C's); it reads as a tab, which starts no token and, as the url crate strips it, ends no
+/// user information. The text as written is read too ([`credentials`]), so a reading that splits finds only more.
+fn escapes_as_boundaries(text: &str) -> Option<(String, Vec<Range<usize>>)> {
+    if !text.contains('\\') {
+        return None;
+    }
+    let bytes = text.as_bytes();
+    let hex = |from: usize, count: usize| {
+        bytes
+            .get(from..from + count)
+            .is_some_and(|digits| digits.iter().all(u8::is_ascii_hexdigit))
+    };
+    let mut read = String::with_capacity(text.len());
+    let mut origin: Vec<Range<usize>> = Vec::with_capacity(text.len());
+    let mut at = 0;
+    while at < text.len() {
+        if bytes[at] != b'\\' {
+            let c = text[at..].chars().next().expect("a character starts here");
+            read.push(c);
+            origin.extend(std::iter::repeat_n(at..at + c.len_utf8(), c.len_utf8()));
+            at += c.len_utf8();
+            continue;
+        }
+        let start = at;
+        while bytes.get(at) == Some(&b'\\') {
+            at += 1;
+        }
+        let braced = (bytes.get(at + 1) == Some(&b'{'))
+            .then(|| text.get(at + 2..)?.find('}'))
+            .flatten()
+            .filter(|&n| (1..=6).contains(&n) && hex(at + 2, n));
+        at += match (bytes.get(at), braced) {
+            (Some(b'u'), Some(n)) => n + 3,
+            (Some(b'u'), _) if hex(at + 1, 4) => 5,
+            (Some(b'x'), _) if hex(at + 1, 2) => 3,
+            (Some(named), _) if b"tnr0bfvae\"'/".contains(named) => 1,
+            _ => 0,
+        };
+        read.push('\t');
+        origin.push(start..at);
+    }
+    Some((read, origin))
+}
+
 /// The byte ranges of the credentials in `text` as written, in order and disjoint: the user information of each
 /// `scheme://` authority (and of `text` itself when `authority`, a value that is one by its place), then each known
 /// issuer's token.
@@ -254,6 +308,11 @@ fn found_in(text: &str, authority: bool) -> Vec<Range<usize>> {
 /// none of them is whitespace, so the mask on the raw text reads past them as the mask on the escaped text does, and
 /// masking what an escape wrote finds nothing more. It counts when it holds a password (`user:pass`, the password not
 /// empty once what the url crate strips is gone) or is a token itself (a `git@` user is none).
+///
+/// A line feed ends nothing in a file's text either (D-27(3), the safe side): `see http://localhost:8080` on one line
+/// and `ops@example.com` on the next read as one authority, so the mask writes `see http://****@example.com`, the
+/// host and the line break gone, rather than tell a URL the url crate would read across lines from two lines.
+/// Intended; pinned by `remedy/masked.rs`.
 fn user_information(text: &str, start: usize) -> Option<Range<usize>> {
     let end = text[start..]
         .find(|c: char| {
@@ -382,6 +441,8 @@ fn looks_like_a_token(user: &str) -> bool {
             && user.chars().any(|c| c.is_ascii_alphabetic()))
 }
 
+#[cfg(test)]
+mod escaped;
 #[cfg(test)]
 mod sampled;
 #[cfg(test)]

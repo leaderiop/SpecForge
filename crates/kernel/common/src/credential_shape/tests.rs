@@ -370,12 +370,9 @@ fn a_value_is_redacted_raw_then_escaped() {
         assert!(!escaped_first.contains(KEY), "{escaped_first}");
         assert_eq!(escaped_first, escape(&format!("a\n\u{202e}{KEY}")));
     }
-    // What an escape outside common writes: the letter of `\n` before the key.
-    let by_hand = format!("a\\n{KEY}");
-    assert!(
-        redacted(&by_hand).contains(KEY),
-        "an escape that skips the mask: {by_hand}"
-    );
+    // What an escape outside common writes, the letter of `\n` before the key, is masked too: the mask reads the
+    // escape as a boundary (D-27(2)).
+    assert_eq!(redacted(&format!("a\\n{KEY}")), "a\\n****");
     assert_eq!(
         crate::remedy::printable("sk-learn-pipeline\u{202e}x"),
         r"sk-learn-pipeline\u{202e}x"

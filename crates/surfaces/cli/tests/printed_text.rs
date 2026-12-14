@@ -17,8 +17,8 @@
 //!   safe serializer; and no source writes a `serde_json::Value` by its `Display` (`v.to_string()`, `{v}`, a `{}` given
 //!   `v`), serde's own text, whichever door then writes it.
 
+mod clippy_escapes;
 mod lexed;
-mod redaction_order;
 mod value_display;
 
 use lexed::Lexed;

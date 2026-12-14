@@ -28,6 +28,7 @@ mod docs_relations;
 mod docs_truth;
 mod doctor_tools;
 mod edit;
+mod escaped_text;
 mod examples;
 mod expected_publisher;
 mod explain;

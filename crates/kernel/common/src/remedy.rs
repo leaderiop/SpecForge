@@ -21,10 +21,10 @@ pub use data::{Exact, exact, exact_json, exact_lines, json_document};
 /// credential masked on the raw text, then every control character and bidirectional control written as its escape,
 /// so it can neither show a key, act on a terminal nor reorder what is shown (ADR 0230).
 ///
-/// Every escape of this door masks first, inside itself ([`escaped`], D-25): masking escaped text misses a key right
-/// after an escape (the `n` of `\n` joins the key's run), so the mask is never left to a caller. Masking what an escape
-/// wrote finds nothing more, so text turned back by hand (`to_string()`, `format!`, `String::from`) and masked again
-/// shows no key either. It writes itself out ([`fmt::Display`], so a message formats it and a diagnostic takes it as its
+/// Every escape of this door masks first, inside itself ([`escaped`], D-25), on the raw text that holds the key, so the
+/// mask is never left to a caller; the mask reads a backslash escape as a boundary too (D-27(2)), so masking what an
+/// escape wrote finds nothing more, and text turned back by hand (`to_string()`, `format!`, `String::from`) and
+/// masked again shows no key either. It writes itself out ([`fmt::Display`], so a message formats it and a diagnostic takes it as its
 /// text) and compares with text: it is no `&str` (no `Deref`, `AsRef<str>` or `Borrow<str>`), so no function that
 /// reads text takes it without that conversion, and it is no data ([`Exact`]). Each of these fails to compile:
 ///
@@ -65,8 +65,9 @@ pub use data::{Exact, exact, exact_json, exact_lines, json_document};
 /// ```
 ///
 /// What a crate outside this one escapes by itself, past these escapes and their mask, is stopped by clippy
-/// (`clippy.toml`'s `disallowed-methods`) and, for a `{:?}` of text, by the CLI guard
-/// (`tests/printed_text/redaction_order.rs`).
+/// (`clippy.toml`'s `disallowed-methods`); an escape no lint sees (a `{:?}` of text, serde_json's quoting, a
+/// dependency's error text, a guest's message) is read by the mask, which takes each backslash escape for a boundary,
+/// so the display door masks a key behind it when the text reaches the door (D-27(2), `credential_shape/escaped.rs`).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Escaped(String);
 
@@ -160,9 +161,9 @@ pub fn printable(text: &str) -> Escaped {
 /// The one escape of this crate, behind every other ([`printable`], [`printable_lines`], [`command`], [`hold_printable`],
 /// a diagnostic's text): each credential `text` holds masked on its raw text ([`crate::credential_shape`]'s mask),
 /// then each character [`printable`] escapes written as its escape, a newline, a tab and a return directly before a
-/// newline kept when `keep_lines` (a file's text); the text itself, borrowed, when it holds neither. Masked first,
-/// because once escaped the `n` of a `\n` joins the key after it and starts no token (D-19); masking it again finds
-/// nothing, so a later mask of what this writes changes nothing, whatever the order (D-25).
+/// newline kept when `keep_lines` (a file's text); the text itself, borrowed, when it holds neither. Masked first, on
+/// the raw text (D-19); the mask reads an escape as a boundary too (D-27(2)), so masking it again finds nothing and a
+/// later mask of what this writes changes nothing, whatever the order (D-25).
 pub(crate) fn escaped(text: &str, keep_lines: bool) -> Cow<'_, str> {
     match crate::credential_shape::redacted(text) {
         Cow::Borrowed(raw) => escape_each(raw, keep_lines),
@@ -219,7 +220,7 @@ pub fn printable_json<T: serde::Serialize + ?Sized>(value: &T) -> serde_json::Re
 
 /// `json`, valid JSON, with each string (a value or an object key) whose value holds a credential written again as the
 /// JSON of that value masked on its raw text (`"a\nsk-…"` reads as `a`, a line feed and the key, and is written
-/// `"a\n****"`): the mask reads the value, never its JSON escapes, whose letters would join the key after them. In
+/// `"a\n****"`): the mask reads the value, as a reader of the JSON does (a `\u0041` is the letter it names). In
 /// valid JSON a `"` outside a string only opens one, and inside one only a `\` escapes it.
 fn masked_in_strings(json: &str) -> Cow<'_, str> {
     let bytes = json.as_bytes();

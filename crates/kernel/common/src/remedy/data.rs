@@ -82,8 +82,10 @@ pub fn exact_lines(text: &str) -> Exact {
 /// `text` with each character the display door escapes ([`super::printable`]; with `keep_lines` a tab, a line feed and
 /// a carriage return before a line feed kept) written as its Unicode escape, `\u{a}`, never a letter's (`\n`): every
 /// escape ends in `}`, which ends a token, so a key right after an escaped character is still a token in what this
-/// writes. Data shown to a person later (a markdown export on a terminal) is masked by the display door over it, and
-/// that mask still finds the key: masking what this writes masks every key the raw text holds.
+/// writes. Data shown to a person later (a markdown export on a terminal, a picked JSON value) is masked by the display
+/// door over it, and that mask still finds the key: masking what this door writes ([`exact`], [`exact_lines`],
+/// [`json_document`], [`exact_json`]) masks every key the raw text holds, since the mask reads a JSON escape
+/// (`\t`, `\u001b`) as a boundary too (D-27(2)).
 #[expect(
     clippy::disallowed_methods,
     reason = "the data door's escape: each ends in a brace, so a later display still masks a key after it"
@@ -163,13 +165,24 @@ mod tests {
         assert_eq!(text(exact("a\nb\tc")), "a\\u{a}b\\u{9}c");
     }
 
-    /// Data a person later reads is masked by the display door over it (a markdown export on a terminal): each escape
-    /// ends a token, so that mask finds a key right after any escaped character, as it would on the raw text.
+    /// Data a person later reads is masked by the display door over it (a markdown export on a terminal, a picked JSON
+    /// value): the mask reads each escape this door writes as a boundary, a JSON one (`\t`, `\b`, `\u001b`) too, so it
+    /// finds a key right after any escaped character, as it would on the raw text.
     #[test]
     fn masking_what_the_data_door_wrote_finds_every_key_the_raw_text_holds() {
-        for before in ["\n", "\t", "\r", "\u{202e}", "\u{1b}", "\u{9b}", "\u{7f}"] {
+        let befores = (0u32..0x20)
+            .chain([0x7f, 0x9b, 0x202e, 0x2028])
+            .filter_map(char::from_u32);
+        for before in befores {
             let raw = format!("spec/a{before}{KEY}/b.spec");
-            for data in [text(exact(&raw)), text(exact_lines(&raw))] {
+            let span = serde_json::json!({ "file": raw, "start_line": 2 });
+            for data in [
+                text(exact(&raw)),
+                text(exact_lines(&raw)),
+                text(json_document(&raw, false).unwrap()),
+                text(json_document(&span, true).unwrap()),
+                text(exact_json(&serde_json::to_string(&span).unwrap())),
+            ] {
                 assert!(data.contains(KEY), "{data}");
                 let shown = crate::credential_shape::redacted(&data);
                 assert!(

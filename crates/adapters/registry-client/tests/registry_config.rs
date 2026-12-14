@@ -340,7 +340,7 @@ fn a_registries_root_masks_a_key_after_any_escape() {
 }
 
 /// E067 names a member of the wrong type and the type it must have, never serde's text, which quotes a string with
-/// Rust's escapes: the `n` of a `\n` would join the key after it before the door reads it.
+/// Rust's escapes (the door would mask a key behind one, D-27(2), but the member and its type are what a user fixes).
 #[specforge_test_macros::test(requirement = "FEATURE-030")]
 fn a_wrong_typed_member_is_named_with_its_type_and_its_value_unquoted() {
     for json in [r"\n", r"\t", r"\r", r"\u202e", " ", ""] {
