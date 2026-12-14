@@ -157,7 +157,12 @@ impl LspState {
         let mut fields: Vec<(&str, &str, String)> = self
             .field_registry()
             .iter()
-            .map(|(kind, field, entry)| (kind, field, format!("{:?}", entry.field_type())))
+            .map(|(kind, field, entry)| {
+                let field_type = serde_json::to_value(entry.field_type())
+                    .map(|value| value.to_string())
+                    .unwrap_or_default();
+                (kind, field, field_type)
+            })
             .collect();
         fields.sort();
         fields.hash(&mut hasher);

@@ -153,7 +153,11 @@ impl Rule {
     pub fn describe(&self) -> serde_json::Value {
         let mut described = serde_json::json!({
             "code": self.code,
-            "severity": format!("{:?}", self.severity),
+            "severity": match self.severity {
+                specforge_common::Severity::Error => "Error",
+                specforge_common::Severity::Warning => "Warning",
+                specforge_common::Severity::Info => "Info",
+            },
             "message_template": self.template,
             "check": self.check_kind.as_str(),
             "target_kind": self.target,

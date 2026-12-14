@@ -74,7 +74,14 @@ pub fn publish_to_registry(
     if receipt != expected {
         return Err(PublishError::Registry(RegistryError::InvalidReply {
             subject: format!("{name}@{version}"),
-            message: format!("its receipt describes another upload than the one sent: {receipt:?}"),
+            message: format!(
+                "its receipt describes another upload than the one sent: {}@{}, {} bytes, sha256 {}, key {}",
+                specforge_common::remedy::printable(&receipt.name),
+                receipt.version,
+                receipt.size_bytes,
+                specforge_common::remedy::printable(&receipt.sha256),
+                specforge_common::remedy::printable(&receipt.key_id),
+            ),
         }));
     }
     Ok(registry

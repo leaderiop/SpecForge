@@ -356,6 +356,15 @@ fn strip(
     (cuts, false)
 }
 
+/// A flattened handler as a key two sets of them are compared by: its event, matcher and value as JSON.
+fn handler_key((event, matcher, value): &Flat) -> String {
+    format!(
+        "{} {} {value}",
+        Value::from(event.as_str()),
+        Value::from(matcher.clone())
+    )
+}
+
 /// The handlers `entries` would write, flattened as [`Ours::handlers`] is.
 fn wanted_handlers(entries: &[&MergedEntry]) -> Vec<Flat> {
     let mut out = Vec::new();
@@ -650,13 +659,13 @@ pub fn merge(
         .named
         .iter()
         .map(|(k, n, v)| key(k, n, v))
-        .chain(ours.handlers.iter().map(|h| format!("{h:?}")))
+        .chain(ours.handlers.iter().map(handler_key))
         .collect();
     let mut want: Vec<String> = wanted
         .iter()
         .filter(|e| e.name.is_some() && !is_scaffold(e))
         .map(|e| key(&e.keys, e.name.as_deref().unwrap_or_default(), &e.value))
-        .chain(wanted_handlers(&wanted).iter().map(|h| format!("{h:?}")))
+        .chain(wanted_handlers(&wanted).iter().map(handler_key))
         .collect();
     have.sort();
     want.sort();

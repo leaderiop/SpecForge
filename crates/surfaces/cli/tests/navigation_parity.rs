@@ -264,7 +264,7 @@ fn workspace_edit_keys(project: &Project, edit: &Value) -> Vec<String> {
                 keys.push(format!(
                     "{} {}",
                     range_key(&file, &e["range"]),
-                    e["newText"].as_str().unwrap().escape_debug()
+                    crate::support::debug_text(e["newText"].as_str().unwrap())
                 ));
             }
         }
@@ -336,7 +336,7 @@ fn mcp_fixes(result: &Value) -> Vec<String> {
                     format!(
                         "{} {}",
                         mcp_span_key(&range),
-                        e["new_text"].as_str().unwrap().escape_debug()
+                        crate::support::debug_text(e["new_text"].as_str().unwrap())
                     )
                 })
                 .collect();

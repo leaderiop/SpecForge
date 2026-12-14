@@ -62,6 +62,20 @@ pub enum NodeAspect {
     Edges,
 }
 
+impl NodeAspect {
+    /// Its name, as its JSON writes it.
+    pub fn name(self) -> &'static str {
+        match self {
+            NodeAspect::Kind => "kind",
+            NodeAspect::Title => "title",
+            NodeAspect::Methods => "methods",
+            NodeAspect::Obligations => "obligations",
+            NodeAspect::Verdicts => "verdicts",
+            NodeAspect::Edges => "edges",
+        }
+    }
+}
+
 /// One edge in a [`GraphDelta`].
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Shape)]
 #[shape(define)]

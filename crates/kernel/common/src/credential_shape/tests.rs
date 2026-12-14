@@ -370,7 +370,8 @@ fn a_value_is_redacted_raw_then_escaped() {
         assert!(!escaped_first.contains(KEY), "{escaped_first}");
         assert_eq!(escaped_first, escape(&format!("a\n\u{202e}{KEY}")));
     }
-    let by_hand = format!("a\n{KEY}").escape_default().to_string();
+    // What an escape outside common writes: the letter of `\n` before the key.
+    let by_hand = format!("a\\n{KEY}");
     assert!(
         redacted(&by_hand).contains(KEY),
         "an escape that skips the mask: {by_hand}"

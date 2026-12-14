@@ -274,7 +274,9 @@ pub fn output_schema<R: MutationReply>() -> &'static Value {
         assert!(
             !own.contains(FILES_WRITTEN) && own.is_disjoint(&added),
             "a mutation reply declares a key the mutation pipeline adds: \
-             {own:?} against {FILES_WRITTEN} and {added:?}"
+             [{}] against {FILES_WRITTEN} and [{}]",
+            own.iter().cloned().collect::<Vec<_>>().join(", "),
+            added.iter().cloned().collect::<Vec<_>>().join(", ")
         );
     }
     specforge_common::shape::document::<WrittenReply<R, R::After>>()
@@ -382,8 +384,8 @@ fn previewed<R: MutationReply>(tool: &str, schema: &Value, mutation: Mutation<R>
         Ok(Mutated { answer, written }) => {
             debug_assert!(
                 written.files.is_empty(),
-                "{tool}: a preview wrote {:?}",
-                written.files
+                "{tool}: a preview wrote {} files",
+                written.files.len()
             );
             crate::reply::conforming(
                 tool,

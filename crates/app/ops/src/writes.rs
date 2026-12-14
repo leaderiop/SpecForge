@@ -85,7 +85,7 @@ impl Wrote {
     /// panic.
     pub fn of(dry_run: bool, writes: Writes) -> Wrote {
         if dry_run {
-            debug_assert!(writes.is_empty(), "a preview wrote: {writes:?}");
+            debug_assert!(writes.is_empty(), "a preview wrote {} files", writes.len());
             Wrote::Previewed
         } else {
             Wrote::Ran(writes)

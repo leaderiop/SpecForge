@@ -347,15 +347,11 @@ fn subset<T: PartialEq>(stored: &[T], current: &[T]) -> bool {
     stored.is_empty() || (!current.is_empty() && current.iter().all(|c| stored.contains(c)))
 }
 
-fn lowercase_list<T: std::fmt::Debug>(items: &[T]) -> String {
+fn lowercase_list<T: serde::Serialize>(items: &[T]) -> String {
     if items.is_empty() {
         return "no op".to_string();
     }
-    items
-        .iter()
-        .map(|item| format!("{item:?}").to_lowercase())
-        .collect::<Vec<_>>()
-        .join(",")
+    names(items).join(",")
 }
 
 /// Whether `argv` names a placeholder the host fills (`{report}`, `{config}`): a command only the host runs.
@@ -377,7 +373,7 @@ fn off(port: &str, removed: &mut Vec<Removed>) -> Option<PortScope> {
 
 /// Keep of `declared` what `ceiling` lists (all of `ceiling` when `declared` is empty, which means any); note what
 /// went. False when nothing is left.
-fn meet<T: Clone + PartialEq + std::fmt::Debug>(
+fn meet<T: Clone + PartialEq + serde::Serialize>(
     declared: &mut Vec<T>,
     ceiling: &[T],
     key: &str,
@@ -395,9 +391,9 @@ fn meet<T: Clone + PartialEq + std::fmt::Debug>(
     };
     if kept != *declared {
         let gone: Vec<String> = if declared.is_empty() {
-            vec![format!("{what} other than {}", or_none(&debug_list(&kept)))]
+            vec![format!("{what} other than {}", or_none(&names(&kept)))]
         } else {
-            debug_list(
+            names(
                 &declared
                     .iter()
                     .filter(|d| !kept.contains(d))
@@ -414,10 +410,15 @@ fn meet<T: Clone + PartialEq + std::fmt::Debug>(
     !declared.is_empty()
 }
 
-fn debug_list<T: std::fmt::Debug>(items: &[T]) -> Vec<String> {
+/// Each item by its name, lowercased: an op as its JSON names it, a string itself (raw: the message that quotes it is
+/// shown through the display door).
+fn names<T: serde::Serialize>(items: &[T]) -> Vec<String> {
     items
         .iter()
-        .map(|item| format!("{item:?}").trim_matches('"').to_lowercase())
+        .map(|item| match serde_json::to_value(item) {
+            Ok(serde_json::Value::String(name)) => name.to_lowercase(),
+            _ => String::new(),
+        })
         .collect()
 }
 

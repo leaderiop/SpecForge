@@ -21,6 +21,28 @@ pub(super) enum Tok {
     RParen,
 }
 
+/// A token as an expression writes it.
+impl std::fmt::Display for Tok {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Tok::Num(_, written) | Tok::Var(written) => written,
+            Tok::And => "and",
+            Tok::Or => "or",
+            Tok::Not => "not",
+            Tok::Le => "<=",
+            Tok::Ge => ">=",
+            Tok::Lt => "<",
+            Tok::Gt => ">",
+            Tok::Eq => "=",
+            Tok::Ne => "!=",
+            Tok::Plus => "+",
+            Tok::Minus => "-",
+            Tok::LParen => "(",
+            Tok::RParen => ")",
+        })
+    }
+}
+
 #[derive(Debug, Clone)]
 pub(super) struct SpannedTok {
     pub(super) tok: Tok,

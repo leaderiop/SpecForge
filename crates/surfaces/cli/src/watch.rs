@@ -127,7 +127,19 @@ fn watch_project(
             let changes = watch
                 .session()
                 .changes(batch.iter().map(std::path::PathBuf::as_path));
-            errln!(terminal, "[watch] batch: {batch:?} -> {changes:?}");
+            // A line a person reads: each path raw, held (masked, then escaped) by the line itself.
+            let paths: Vec<String> = batch
+                .iter()
+                .map(|path| path.display().to_string())
+                .collect();
+            errln!(
+                terminal,
+                "[watch] batch: [{}] -> {} sources, {} environment inputs, {} check inputs",
+                paths.join(", "),
+                changes.sources().len(),
+                changes.environment().len(),
+                changes.check_inputs().len()
+            );
         }
         for event in watch.changed(&batch) {
             match event {

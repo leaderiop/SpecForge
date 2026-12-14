@@ -1,8 +1,10 @@
 //! A CLI source read as Rust lexes it, so the rules of `printed_text.rs` look at code only: comments (a line comment, a
 //! block comment however nested) and the inside of every literal (a string, a byte or C string, a raw string `r"…"` or
 //! `r#"…"#` whose `\` escapes nothing, a character or byte literal, not a lifetime) are blanked, each byte a space and
-//! every line break kept, so an offset and a line number still hold. An item under `#[cfg(test)]` is an attribute on
-//! that item, found in the code and never in a comment or a string.
+//! every line break kept, so an offset and a line number still hold. An item compiled only for tests is one under
+//! `#[cfg(test)]`, or under a `cfg` that holds only when tests are built (`feature = "testing"`, which only a
+//! dev-dependency enables, `any(..)` of such predicates, `all(..)` holding one): an attribute on that item, found in
+//! the code and never in a comment or a string.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -18,6 +20,8 @@ pub(super) struct Literal {
 pub(super) struct Lexed {
     pub(super) code: String,
     pub(super) literals: Vec<Literal>,
+    /// The source itself: what a literal of a `cfg` says.
+    source: String,
 }
 
 fn ident(byte: u8) -> bool {
@@ -139,6 +143,7 @@ impl Lexed {
         Lexed {
             code: String::from_utf8(code).expect("blanking writes ASCII over whole characters"),
             literals,
+            source: source.to_string(),
         }
     }
 
@@ -147,13 +152,13 @@ impl Lexed {
         self.literals.iter().copied().find(|l| l.start >= at)
     }
 
-    /// Where each item under `#[cfg(test)]` lies, its attribute included: to its `;` or the bracket that closes its
-    /// body; `#![cfg(test)]` makes the whole file one.
+    /// Where each item compiled only for tests lies, its attribute included: to its `;` or the bracket that closes its
+    /// body; an inner `#![cfg(…)]` of that kind makes the whole file one.
     pub(super) fn test_items(&self) -> Vec<(usize, usize)> {
         let code = self.code.as_bytes();
         let mut found = Vec::new();
         for (at, _) in self.code.match_indices('#') {
-            let Some((inner, after)) = cfg_test(&self.code, at) else {
+            let Some((inner, after)) = cfg_test(&self.code, &self.source, at) else {
                 continue;
             };
             if inner {
@@ -208,19 +213,68 @@ impl Lexed {
     }
 }
 
-/// Whether `#` at `at` starts `#[cfg(test)]` (any spacing), whether it is the inner `#![…]`, and where it ends.
-fn cfg_test(code: &str, at: usize) -> Option<(bool, usize)> {
+/// Whether `#` at `at` starts a `cfg` attribute that holds only when tests are built (any spacing): `#[cfg(test)]`,
+/// `#[cfg(feature = "testing")]`, `#[cfg(any(test, feature = "testing"))]`, `#[cfg(all(test, …))]`; whether it is the
+/// inner `#![…]`, and where it ends. `code` is the blanked code, `source` the source a feature's name is read from.
+fn cfg_test(code: &str, source: &str, at: usize) -> Option<(bool, usize)> {
     let mut rest = code[at + 1..].trim_start();
     let inner = rest.starts_with('!');
     if inner {
         rest = rest[1..].trim_start();
     }
-    for token in ["[", "cfg", "(", "test", ")", "]"] {
+    for token in ["[", "cfg", "("] {
         rest = rest.strip_prefix(token)?.trim_start();
     }
-    let after = code.len() - rest.len();
-    // `cfg(test)` followed by more of a word is another name (`cfg(tests)` fails the `)` above).
-    Some((inner, after))
+    let (only_tests, rest) = predicate(code, source, rest)?;
+    let rest = rest.trim_start().strip_prefix(')')?.trim_start();
+    let rest = rest.strip_prefix(']')?;
+    only_tests.then_some((inner, code.len() - rest.len()))
+}
+
+/// The `cfg` predicate `rest` starts with, read: whether it holds only when tests are built, and what follows it.
+/// `test` and `feature = "testing"` do; `any(..)` does when each of its predicates does, `all(..)` when one does;
+/// any other name, feature or `not(..)` does not. `None` when it is no predicate.
+fn predicate<'c>(code: &'c str, source: &str, rest: &'c str) -> Option<(bool, &'c str)> {
+    let rest = rest.trim_start();
+    let name_end = rest
+        .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+        .unwrap_or(rest.len());
+    let (name, after) = rest.split_at(name_end);
+    let after = after.trim_start();
+    match name {
+        "any" | "all" | "not" => {
+            let mut inside = after.strip_prefix('(')?;
+            let mut each = Vec::new();
+            loop {
+                inside = inside.trim_start();
+                if let Some(closed) = inside.strip_prefix(')') {
+                    let only_tests = match name {
+                        "any" => !each.is_empty() && each.iter().all(|t| *t),
+                        "all" => each.iter().any(|t| *t),
+                        _ => false,
+                    };
+                    return Some((only_tests, closed));
+                }
+                let (only_tests, next) = predicate(code, source, inside)?;
+                each.push(only_tests);
+                inside = next.trim_start();
+                inside = inside.strip_prefix(',').unwrap_or(inside);
+            }
+        }
+        "test" => Some((true, after)),
+        "" => None,
+        _ => match after.strip_prefix('=') {
+            // `feature = "…"`: the literal is blanked in `code`; its text is the source's at the same place.
+            Some(value) => {
+                let value = value.trim_start();
+                let open = code.len() - value.len();
+                let close = open + 1 + value.get(1..)?.find('"')?;
+                let text = source.get(open + 1..close)?;
+                Some((name == "feature" && text == "testing", &code[close + 1..]))
+            }
+            None => Some((false, after)),
+        },
+    }
 }
 
 /// Where the item that starts at `at` ends: after its `;` at depth 0, or after the `}` that closes its first `{`.

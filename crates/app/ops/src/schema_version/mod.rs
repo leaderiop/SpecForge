@@ -88,7 +88,8 @@ impl SchemaCache {
                 debug_assert_eq!(
                     changes.is_empty(),
                     canonical(&recorded) == canonical(&generated),
-                    "the diff compares every attribute: {changes:?}"
+                    "the diff compares every attribute: {} changes",
+                    changes.len()
                 );
                 generated.schema_version = diff::bumped(&recorded.schema_version, &changes);
                 Since::Recorded {

@@ -35,7 +35,7 @@ impl fmt::Display for Holder {
 }
 
 /// How a token is written: what a typed edit can do about it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Form {
     /// The value of a declared `reference` field: `unset` removes it.
     Single,

@@ -250,12 +250,16 @@ fn overrides(start: &Path, globs: &[String]) -> Result<ignore::overrides::Overri
         let pattern = glob.strip_prefix('!').unwrap_or(glob);
         if pattern.trim().trim_matches('/').is_empty() || glob.starts_with('#') {
             return Err(format!(
-                "the glob {glob:?} names nothing: is a shell variable unset?"
+                "the glob '{}' names nothing: is a shell variable unset?",
+                specforge_common::remedy::printable(glob)
             ));
         }
-        built
-            .add(glob)
-            .map_err(|error| format!("the glob {glob:?} does not parse: {error}"))?;
+        built.add(glob).map_err(|error| {
+            format!(
+                "the glob '{}' does not parse: {error}",
+                specforge_common::remedy::printable(glob)
+            )
+        })?;
     }
     built.build().map_err(|error| error.to_string())
 }

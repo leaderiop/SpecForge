@@ -385,8 +385,9 @@ impl ComponentRuntime {
             Ok(None) => runtime,
             Err(value) => {
                 eprintln!(
-                    "warning: {WORK_BUDGET_ENV}={value:?} is not a positive number of \
-                     instructions; it is ignored"
+                    "warning: {WORK_BUDGET_ENV}='{}' is not a positive number of \
+                     instructions; it is ignored",
+                    specforge_common::remedy::printable(&value.to_string_lossy())
                 );
                 runtime
             }

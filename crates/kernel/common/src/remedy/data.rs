@@ -84,6 +84,10 @@ pub fn exact_lines(text: &str) -> Exact {
 /// escape ends in `}`, which ends a token, so a key right after an escaped character is still a token in what this
 /// writes. Data shown to a person later (a markdown export on a terminal) is masked by the display door over it, and
 /// that mask still finds the key: masking what this writes masks every key the raw text holds.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the data door's escape: each ends in a brace, so a later display still masks a key after it"
+)]
 fn escaped_exact(text: &str, keep_lines: bool) -> Cow<'_, str> {
     let escapes = |at: usize, c: char| super::escapes(text, at, c, keep_lines);
     if !text.char_indices().any(|(at, c)| escapes(at, c)) {

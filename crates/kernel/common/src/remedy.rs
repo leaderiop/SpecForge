@@ -171,6 +171,10 @@ pub(crate) fn escaped(text: &str, keep_lines: bool) -> Cow<'_, str> {
 }
 
 /// `text` with each character [`escapes`] picks written as its escape; the text itself when it holds none.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the display door's escape: it runs on text this crate's mask has already masked"
+)]
 fn escape_each(text: &str, keep_lines: bool) -> Cow<'_, str> {
     if !text
         .char_indices()
@@ -297,6 +301,10 @@ pub fn printable_lines(text: &str) -> Escaped {
 /// Where byte `at` of `text` lands in [`printable_lines`]`(text)`: moved by each credential masked before it (one
 /// inside a credential lands inside its mask, at most its end), then by the widening of every escaped character
 /// before it. `at` past the end is moved by every mask and every escape.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "it counts the width the display door's escape gives a character, and writes nothing"
+)]
 pub fn printable_lines_at(text: &str, at: usize) -> usize {
     let (masked, at) = crate::credential_shape::redacted_at(text, at);
     at + masked

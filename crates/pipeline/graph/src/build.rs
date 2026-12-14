@@ -292,16 +292,21 @@ impl GraphBuild {
         for i in 0..length {
             let (ours, theirs) = (self.diagnostics.get(i), cold.diagnostics.get(i));
             if ours != theirs {
+                let shown = |d: Option<&Diagnostic>| {
+                    d.map_or_else(|| "none".to_string(), ToString::to_string)
+                };
                 return Err(format!(
-                    "graph-build diagnostics differ from a cold build at {i}: incremental {ours:?}, cold {theirs:?}"
+                    "graph-build diagnostics differ from a cold build at {i}: incremental {}, cold {}",
+                    shown(ours),
+                    shown(theirs)
                 ));
             }
         }
         let full = delta::compute_graph_delta(previous, &self.graph);
         if &full != delta {
-            return Err(format!(
-                "incremental delta differs from the full comparison: incremental {delta:?}, full {full:?}"
-            ));
+            return Err(
+                "incremental delta differs from the full comparison of the two graphs".to_string(),
+            );
         }
         delta.applies(previous, &self.graph)
     }
@@ -427,39 +432,27 @@ fn partition_by_file(diagnostics: &[Diagnostic]) -> HashMap<String, Vec<Diagnost
 /// wrong even when nothing changed (ADR 0032, as amended). Where names are written is not the graph's: the
 /// finder reads the build's own parses (ADR 0176).
 fn compare_graph_contents(incremental: &Graph, cold: &Graph) -> Result<(), String> {
-    let node_sigs = |g: &Graph| -> BTreeMap<String, String> {
+    fn by_id(g: &Graph) -> BTreeMap<String, &Node> {
         g.nodes()
             .iter()
-            .map(|n| {
-                let sig = format!(
-                    "{} in {}:{}:{} scope={:?} title={:?} fields={:?} methods={:?} obligations={:?} verdicts={:?}",
-                    n.kind.raw,
-                    n.source_span.file,
-                    n.source_span.start_line,
-                    n.source_span.start_col,
-                    n.scope,
-                    n.title,
-                    n.fields,
-                    n.methods,
-                    n.obligations,
-                    n.verdicts,
-                );
-                (n.id.raw.to_string(), sig)
-            })
+            .map(|n| (n.id.raw.to_string(), *n))
             .collect()
-    };
-    let (inc, cold_nodes) = (node_sigs(incremental), node_sigs(cold));
-    if let Some(id) = inc
-        .keys()
-        .chain(cold_nodes.keys())
-        .find(|id| inc.get(*id) != cold_nodes.get(*id))
-    {
-        return Err(format!(
-            "incremental/cold mismatch on node '{}': incremental {:?}, cold {:?}",
-            id,
-            inc.get(id),
-            cold_nodes.get(id)
-        ));
+    }
+    let (inc, cold_nodes) = (by_id(incremental), by_id(cold));
+    for id in inc.keys().chain(cold_nodes.keys()) {
+        let mismatch = match (inc.get(id), cold_nodes.get(id)) {
+            (Some(ours), Some(theirs)) => {
+                differs(ours, theirs).map(|what| format!("its {what} differs"))
+            }
+            (Some(_), None) => Some("only in incremental".to_string()),
+            (None, Some(_)) => Some("only in cold".to_string()),
+            (None, None) => None,
+        };
+        if let Some(mismatch) = mismatch {
+            return Err(format!(
+                "incremental/cold mismatch on node '{id}': {mismatch}"
+            ));
+        }
     }
     let (inc, cold) = (delta::edge_keys(incremental), delta::edge_keys(cold));
     if let Some((s, t, l)) = inc.symmetric_difference(&cold).next() {
@@ -473,6 +466,31 @@ fn compare_graph_contents(incremental: &Graph, cold: &Graph) -> Result<(), Strin
         ));
     }
     Ok(())
+}
+
+/// The first member two builds of one node write differently, its place and the spans in its expressions and
+/// methods included (the graph delta ignores positions by contract): what a mismatch names, never the values.
+fn differs(ours: &Node, theirs: &Node) -> Option<&'static str> {
+    let place = |n: &Node| {
+        (
+            n.source_span.file.to_string(),
+            n.source_span.start_line,
+            n.source_span.start_col,
+        )
+    };
+    [
+        ("kind", ours.kind.raw == theirs.kind.raw),
+        ("place", place(ours) == place(theirs)),
+        ("scope", ours.scope == theirs.scope),
+        ("title", ours.title == theirs.title),
+        ("fields", ours.fields == theirs.fields),
+        ("methods", ours.methods == theirs.methods),
+        ("obligations", ours.obligations == theirs.obligations),
+        ("verdicts", ours.verdicts == theirs.verdicts),
+    ]
+    .into_iter()
+    .find(|(_, same)| !same)
+    .map(|(what, _)| what)
 }
 
 /// The edges no token of `files` holds (source, target, field): empty after every build, the finder reading each
@@ -538,8 +556,11 @@ mod tests {
 
         assert_eq!(applied.files, ["a.spec"], "b.spec not re-applied");
         let err = applied.verification.unwrap().unwrap_err();
+        // The mismatch names the node and its member, never the values (a title is a .spec file's text).
         assert!(
-            err.contains("'other'") && err.contains("Stale Title"),
+            err.contains("'other'")
+                && err.contains("its title differs")
+                && !err.contains("Stale Title"),
             "{err}"
         );
     }
@@ -592,7 +613,10 @@ mod tests {
         )]);
 
         let err = applied.verification.unwrap().unwrap_err();
-        assert!(err.contains("'other'") && err.contains("b.spec:"), "{err}");
+        assert!(
+            err.contains("'other'") && err.contains("its place differs"),
+            "{err}"
+        );
     }
 
     /// The diagnostics are compared too, in order.

@@ -11,7 +11,10 @@ use specforge_protocol_types::PeerDependency;
 pub(super) fn version<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Version, D::Error> {
     let text = String::deserialize(deserializer)?;
     Version::parse(&text).map_err(|why| {
-        serde::de::Error::custom(format!("version {text:?} is not a SemVer version: {why}"))
+        serde::de::Error::custom(format!(
+            "version '{}' is not a SemVer version: {why}",
+            specforge_common::remedy::printable(&text)
+        ))
     })
 }
 

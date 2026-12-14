@@ -284,11 +284,7 @@ fn undeclared(beyond: &GraphDelta) -> Refusal<EditField> {
             .changed_fields
             .iter()
             .map(|f| format!("field {f}"))
-            .chain(
-                n.changed_aspects
-                    .iter()
-                    .map(|a| format!("{a:?}").to_lowercase()),
-            )
+            .chain(n.changed_aspects.iter().map(|a| a.name().to_string()))
             .collect();
         message.push_str(&format!("\n  entity '{}': {}", n.id, what.join(", ")));
     }

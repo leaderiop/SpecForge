@@ -180,12 +180,15 @@ fn unavailable(why: Unrunnable) -> Diagnostic {
             format!("the SMT solver z3 does not run (`z3 --version` {class}): {SKIPPED}"),
             REINSTALL,
         ),
-        Unrunnable::ProbeTimedOut(after) => (
-            format!(
-                "the SMT solver z3 does not run (`z3 --version` did not answer within {after:?}): {SKIPPED}"
-            ),
-            REINSTALL,
-        ),
+        Unrunnable::ProbeTimedOut(after) => {
+            let after: std::time::Duration = after;
+            (
+                format!(
+                    "the SMT solver z3 does not run (`z3 --version` did not answer within {after:?}): {SKIPPED}"
+                ),
+                REINSTALL,
+            )
+        }
     };
     Diagnostic::new(codes::W098, message).with_suggestion(suggestion)
 }

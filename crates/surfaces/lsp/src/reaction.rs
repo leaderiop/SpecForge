@@ -292,7 +292,11 @@ impl<E: Editor> Reaction<E> {
             self.editor.log(MessageType::WARNING, told.clone());
         }
         self.publish(&applied);
-        debug_assert!(applied.divergences.is_empty(), "{:?}", applied.divergences);
+        debug_assert!(
+            applied.divergences.is_empty(),
+            "{} divergences",
+            applied.divergences.len()
+        );
         Some(applied)
     }
 
