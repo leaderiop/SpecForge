@@ -281,7 +281,8 @@ impl From<McpError> for ToolOutcome {
 /// `isError` result whose text is its `McpError`, never `structuredContent`
 /// (ADR 0275). With `structured` (a 2025-06-18 or later session), a success's
 /// JSON object payload is also sent as `structuredContent`, beside the text
-/// block holding its JSON.
+/// block holding its JSON. Both are what a model reads: prose masked, ids,
+/// paths, URIs and spans exact ([`crate::for_model`], D-27(1)).
 pub fn envelope(
     outcome: ToolOutcome,
     codes: &Codebook,
@@ -305,10 +306,12 @@ pub fn envelope(
         } => (payload, false, diagnostics, meta),
     };
     let content: Vec<Value> = match &payload {
-        Payload::Json(value) => vec![json!({ "type": "text", "text": crate::json_text(value) })],
+        Payload::Json(value) => {
+            vec![json!({ "type": "text", "text": crate::json_text(&crate::for_model(value)) })]
+        }
         Payload::Text(blocks) => blocks
             .iter()
-            .map(|text| json!({ "type": "text", "text": crate::shown_text(text) }))
+            .map(|text| json!({ "type": "text", "text": crate::model_text(text) }))
             .collect(),
     };
     let mut result = json!({ "content": content, "isError": is_error });
@@ -316,7 +319,7 @@ pub fn envelope(
         && structured
         && !is_error
     {
-        result["structuredContent"] = object;
+        result["structuredContent"] = crate::for_model(&object);
     }
     if !diagnostics.is_empty() {
         meta.insert(

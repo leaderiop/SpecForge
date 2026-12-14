@@ -147,6 +147,19 @@ impl McpError {
         McpError::new(ErrorCode::InvalidInput, message).with_argument(argument)
     }
 
+    /// A writing call refused before it runs (E125, D-27(1)): its argument `argument` (a path into the call's
+    /// arguments, `edits[0].text`) holds the mask a reply writes for a credential, so the write would put the mask
+    /// where the credential stood. The message names the argument.
+    pub fn masked_argument(argument: &str) -> Self {
+        let message = format!(
+            "the argument `{argument}` holds `{}`, the mask a reply writes for a credential: written, the mask would \
+             replace what the project holds; send the value itself",
+            specforge_common::credential_shape::MASK
+        );
+        let diagnostic = Diagnostic::new(specforge_common::codes::E125, message.clone());
+        McpError::invalid_input(argument, message).with_diagnostic(&diagnostic)
+    }
+
     pub fn with_entity(mut self, entity_id: impl Into<String>) -> Self {
         self.entity_id = Some(entity_id.into());
         self

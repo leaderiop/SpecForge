@@ -1,9 +1,10 @@
 //! The text an MCP reply hands a client to show (a tool's `content[].text`, a resource's `contents[].text`, a prompt
 //! message's text) holds no raw C1 or bidirectional character once the client decodes the JSON-RPC line: a JSON value
 //! is written by the safe serializer (`remedy::json_document`), never by its `Display` or serde's own text, and every
-//! such text member passes the crate's door (`json_text` for a value, `shown_text` for text another crate or an
-//! extension wrote). The guard reads `crates/surfaces/mcp/src` as code (comments, the inside of literals and every
-//! `#[cfg(test)]` item blanked); its self-test plants each rule's case.
+//! such text member passes the crate's door (`json_text` for a value, `model_text` for text another crate or an
+//! extension wrote, which masks its prose and keeps its ids, paths and spans exact, D-27(1)). The guard reads
+//! `crates/surfaces/mcp/src` as code (comments, the inside of literals and every `#[cfg(test)]` item blanked); its
+//! self-test plants each rule's case.
 
 use std::path::{Path, PathBuf};
 
@@ -19,7 +20,7 @@ const SERDE_TEXT: &[&str] = &[
 ];
 
 /// The doors a text member of a reply is written through.
-const DOORS: &[&str] = &["json_text(", "shown_text("];
+const DOORS: &[&str] = &["json_text(", "model_text("];
 
 fn ident(byte: u8) -> bool {
     byte.is_ascii_alphanumeric() || byte == b'_'
@@ -255,7 +256,7 @@ fn violations(name: &str, source: &str) -> Vec<String> {
         let member = member.strip_prefix("crate::").unwrap_or(member);
         if !DOORS.iter().any(|door| member.starts_with(door)) {
             found.push(format!(
-                "{name}:{}: a reply's text member not through `json_text` or `shown_text`",
+                "{name}:{}: a reply's text member not through `json_text` or `model_text`",
                 line_of(at)
             ));
         }
@@ -315,7 +316,7 @@ fn safe(value: &Value, word: &str) -> Value {
     // serde_json::to_string(value) and value.to_string() in a comment
     let _ = "serde_json::to_string(value) \"text\": value.to_string()";
     let _ = word.to_string();
-    json!({ "text": json_text(value), "more": [{ "text": shown_text(word) }] })
+    json!({ "text": json_text(value), "more": [{ "text": model_text(word) }] })
 }
 
 #[cfg(test)]
@@ -330,8 +331,8 @@ mod tests {
         "planted.rs:10: serde's own JSON text (`serde_json::to_string`): write it with `json_text`",
         "planted.rs:11: a `Value` written by its `Display` (`schema` in `format!..)`)",
         "planted.rs:4: a `Value` written by its `Display` (`value.to_string()`)",
-        "planted.rs:4: a reply's text member not through `json_text` or `shown_text`",
-        "planted.rs:5: a reply's text member not through `json_text` or `shown_text`",
+        "planted.rs:4: a reply's text member not through `json_text` or `model_text`",
+        "planted.rs:5: a reply's text member not through `json_text` or `model_text`",
     ];
     assert_eq!(violations("planted.rs", planted), expected);
 }

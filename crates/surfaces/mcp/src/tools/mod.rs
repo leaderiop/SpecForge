@@ -136,6 +136,13 @@ impl Surface for Tools {
         }
     }
 
+    fn writes(found: &Found<&'static dyn ToolSpec, ToolEntry>) -> bool {
+        match found {
+            Found::Core(spec) => !spec.annotations().read_only_hint,
+            Found::Extension(entry) => entry.writes(),
+        }
+    }
+
     fn invoked(
         found: &Found<&'static dyn ToolSpec, ToolEntry>,
         invocation: &Invocation,

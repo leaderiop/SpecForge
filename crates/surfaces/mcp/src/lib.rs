@@ -304,9 +304,107 @@ pub(crate) fn json_text<T: serde::Serialize + ?Sized>(value: &T) -> String {
     )
 }
 
-/// `text`, which another crate or an extension wrote, as a reply hands it a client: data (`remedy::exact_json`), JSON
-/// with each C1 and bidirectional character inside its strings written as its `\uXXXX` escape, other text with each
-/// control and bidirectional character escaped but its line breaks and tabs.
-pub(crate) fn shown_text(text: &str) -> String {
-    String::from(specforge_common::remedy::exact_json(text))
+/// The members of a reply a later call acts on (D-27(1)): an entity's id and kind, a reference's source and target, a
+/// path, a URI, a span or a range, a code, a field's or a name's own word. Each is kept exact (the data door), so a
+/// model calls back with what the project holds; every other string is prose a model reads ([`for_model`]).
+const DATA_MEMBERS: &[&str] = &[
+    "id",
+    "ids",
+    "entity",
+    "entity_id",
+    "entity_kind",
+    "kind",
+    "source",
+    "target",
+    "refers_to",
+    "referenced_by",
+    "upstream",
+    "downstream",
+    "file",
+    "file_path",
+    "files",
+    "path",
+    "paths",
+    "uri",
+    "changed_files",
+    "files_written",
+    "span",
+    "source_span",
+    "name_span",
+    "name_range",
+    "range",
+    "code",
+    "field",
+    "match_field",
+    "name",
+    "version",
+    "tool",
+];
+
+/// `value` as a reply hands it a model (D-27(1), prose masked, ids exact): a string under a member [`DATA_MEMBERS`]
+/// names, at any depth below it, as it is; every other string (a title, a field's value, a message, a description, a
+/// markdown export) through the display door (`remedy::printable_lines`: each credential masked on its raw text, each
+/// control and bidirectional character but a line break and a tab escaped). An object's keys stay as written: a field's
+/// name is what an edit names.
+pub(crate) fn for_model(value: &Value) -> Value {
+    match value {
+        Value::String(text) => {
+            Value::String(specforge_common::remedy::printable_lines(text).to_string())
+        }
+        Value::Array(items) => Value::Array(items.iter().map(for_model).collect()),
+        Value::Object(map) => Value::Object(
+            map.iter()
+                .map(|(key, item)| {
+                    let item = match DATA_MEMBERS.contains(&key.as_str()) {
+                        true => item.clone(),
+                        false => for_model(item),
+                    };
+                    (key.clone(), item)
+                })
+                .collect(),
+        ),
+        other => other.clone(),
+    }
+}
+
+/// `text` a reply hands a model (a tool's text block, a resource's or a prompt message's text, whoever wrote it): JSON
+/// read as [`for_model`] reads it, written by the data door (`json_text`) where it masked something and else kept as
+/// written, its strings' C1 and bidirectional characters escaped (`remedy::exact_json`), so a resource is its export
+/// byte for byte when it holds no credential; other text, prose, through the display door with its lines
+/// (`remedy::printable_lines`).
+pub(crate) fn model_text(text: &str) -> String {
+    match serde_json::from_str::<Value>(text) {
+        Ok(value) => match for_model(&value) {
+            shown if shown == value => String::from(specforge_common::remedy::exact_json(text)),
+            shown => json_text(&shown),
+        },
+        Err(_) => specforge_common::remedy::printable_lines(text).to_string(),
+    }
+}
+
+/// The first string of `arguments` (a call's, at any depth) that holds the mask a reply writes for a credential
+/// (`credential_shape::MASK`), named by its path from the arguments (`edits[0].text`): a write of it would put the
+/// mask in a file (D-27(1)).
+pub(crate) fn masked_argument(arguments: &Value) -> Option<String> {
+    fn find(value: &Value, at: &str) -> Option<String> {
+        match value {
+            Value::String(text) => text
+                .contains(specforge_common::credential_shape::MASK)
+                .then(|| at.to_string()),
+            Value::Array(items) => items
+                .iter()
+                .enumerate()
+                .find_map(|(n, item)| find(item, &format!("{at}[{n}]"))),
+            Value::Object(map) => map.iter().find_map(|(key, item)| {
+                let named = if at.is_empty() {
+                    key.clone()
+                } else {
+                    format!("{at}.{key}")
+                };
+                find(item, &named)
+            }),
+            _ => None,
+        }
+    }
+    find(arguments, "")
 }

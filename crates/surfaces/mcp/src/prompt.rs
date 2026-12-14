@@ -181,7 +181,7 @@ pub fn prompt_envelope(
                 "description": description,
                 "messages": messages
                     .iter()
-                    .map(|m| json!({ "role": m.role, "content": { "type": "text", "text": crate::shown_text(&m.text) } }))
+                    .map(|m| json!({ "role": m.role, "content": { "type": "text", "text": crate::model_text(&m.text) } }))
                     .collect::<Vec<_>>(),
             }),
         ),

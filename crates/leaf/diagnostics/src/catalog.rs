@@ -227,6 +227,9 @@ catalog! {
     E124: Error core,
         "Context route's agent cannot be bound",
         "A context route (ADR 0356) names an `agent` its extension does not declare, or one an earlier context route (in load order) already binds. The message names the extension, the route and the agent. The route stays registered and serves on the CLI and MCP, but the binding is dropped: the agent's body carries no Context section for it. An agent reads one route, written by its own extension. Name an agent of the route's extension that no other context route names, or leave `agent` out.";
+    E125: Error core,
+        "A write's value holds the mask",
+        "An MCP tool that writes (an edit, a rename, a format, a setting, an extension's writing command) was called with an argument whose text holds `****`, the mask the display door writes for a credential (ADR 0230). A reply hands a model its prose masked, ids, paths, URIs and spans exact, so a value copied from a title, a field's value or a file's text may hold the mask where the project holds a key; written, the mask would replace the key. The call is refused before it runs and writes nothing; the message names the argument, as a path into the call's arguments (`edits[0].text`). Send the value as the project holds it, or leave that part unchanged.";
     I002: Info core,
         "Structural-only mode",
         "Emitted when no extensions are installed, or when every installed extension failed to load, so the compiler falls back to structural-only validation. Install an extension to enable kind-specific checks: for example `specforge add @gsd/core`, and a code pack (`@code/core` with `@rust/*` or `@javascript/*`).";

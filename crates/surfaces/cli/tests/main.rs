@@ -72,6 +72,7 @@ mod lock_records;
 mod manifest_spans;
 mod mcp;
 mod mcp_add;
+mod mcp_masking;
 mod migrate;
 mod navigation_parity;
 mod one_spelling;

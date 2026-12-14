@@ -52,8 +52,9 @@ const FORMATS: &[(&str, Body)] = &[
     ("ASIA", aws_key_id),
 ];
 
-/// What a masked part of a value is written as in a message.
-const REDACTED: &str = "****";
+/// What a masked part of a value is written as in a message: what a reply hands a model or a person for a credential,
+/// so a write that would put it in a file is refused (MCP, E125).
+pub const MASK: &str = "****";
 
 /// Whether `text` holds a credential: a URL's user information or a known issuer's token.
 pub fn holds_a_credential(text: &str) -> bool {
@@ -75,10 +76,10 @@ pub(crate) fn redacted_at(text: &str, at: usize) -> (Cow<'_, str>, usize) {
     let mut moved = at;
     for range in &found {
         if range.end <= at {
-            moved = moved + REDACTED.len() - range.len();
+            moved = moved + MASK.len() - range.len();
         } else if range.start < at {
             let into = at - range.start;
-            moved = moved + into.min(REDACTED.len()) - into;
+            moved = moved + into.min(MASK.len()) - into;
         }
     }
     (masked(text, found), moved)
@@ -100,7 +101,7 @@ fn masked(text: &str, found: Vec<Range<usize>>) -> Cow<'_, str> {
     let mut at = 0;
     for range in found {
         out.push_str(&text[at..range.start]);
-        out.push_str(REDACTED);
+        out.push_str(MASK);
         at = range.end;
     }
     out.push_str(&text[at..]);

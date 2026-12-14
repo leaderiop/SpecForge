@@ -22,7 +22,7 @@ fn a_url_s_user_information_and_a_known_token_are_credentials() {
         "ASIAIOSFODNN7EXAMPLE",
     ] {
         assert!(holds_a_credential(text), "{text}");
-        assert!(redacted(text).contains(REDACTED), "{text}");
+        assert!(redacted(text).contains(MASK), "{text}");
     }
     assert_eq!(
         redacted("https://bob:pw@reg.example/v1"),

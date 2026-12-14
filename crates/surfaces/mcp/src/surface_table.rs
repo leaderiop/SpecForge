@@ -138,7 +138,7 @@ impl ToolEntry {
     }
 
     /// Whether it is a writing command's tool: a mutation (ADR 0289).
-    fn writes(&self) -> bool {
+    pub(crate) fn writes(&self) -> bool {
         matches!(&self.kind, ToolKind::Command(command) if command.writes())
     }
 
