@@ -474,7 +474,7 @@ fn a(text: &str, entry: &Entry, d: Diagnostic, value: &Value) {
     let mut written = String::new();
     write!(written, "{} is no root", printable(text));
     let fifteen = redacted_printable(&written); // found
-    let sixteen = redacted_command("specforge add {}", &[&redacted_printable(text).to_string()]); // found
+    let sixteen = redacted_command("specforge remove {}", &[&redacted_printable(text).to_string()]); // found
     let seventeen = specforge_common::package::invalid(&printable_json(text)); // found
     let eighteen = redacted_printable(Url::parse(text).unwrap().as_str()); // found
     let json = serde_json::json!({ "a": text });
