@@ -212,20 +212,33 @@ pub fn has_runnable_doctest(sources: &[&str]) -> bool {
     })
 }
 
-/// Whether rustdoc runs a block whose fence holds `info`: each of its attributes, split on `,` and blanks as rustdoc
-/// splits them, is one that tests Rust (`rust`, `compile_fail`, `should_panic`, `no_run`, `test_harness`, an
-/// `editionNNNN`, an error code `E0308`); `ignore`, another language or any other word leaves it untested.
+/// Whether rustdoc runs a block whose fence holds `info`, its attributes split on `,` and blanks and read in order as
+/// rustdoc reads them: the block is Rust when it saw no other word, or saw a Rust one. `rust` is Rust wherever it
+/// stands; `compile_fail`, `should_panic`, `no_run`, `test_harness`, `standalone_crate`, `ignore` and an
+/// `ignore-<target>` are Rust only before any other word; an `edition…` is neither; any other word (another language,
+/// an error code like `E0308`, which counts only beside `compile_fail`) is other. `ignore` leaves the block untested;
+/// `ignore-<target>` does not (it is unstable: stable rustdoc runs the block on every target).
 fn runs(info: &str) -> bool {
-    let digits = |text: &str| !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit());
-    info.split([',', ' ', '\t'])
+    let (mut rust, mut other, mut ignored) = (false, false, false);
+    for attribute in info
+        .split([',', ' ', '\t'])
         .filter(|attribute| !attribute.is_empty())
-        .all(|attribute| {
-            matches!(
-                attribute,
-                "rust" | "compile_fail" | "should_panic" | "no_run" | "test_harness"
-            ) || attribute.strip_prefix("edition").is_some_and(digits)
-                || (attribute.len() == 5 && attribute.strip_prefix('E').is_some_and(digits))
-        })
+    {
+        match attribute {
+            "rust" => rust = true,
+            "compile_fail" | "should_panic" | "no_run" | "test_harness" | "standalone_crate" => {
+                rust |= !other;
+            }
+            "ignore" => {
+                ignored = true;
+                rust |= !other;
+            }
+            _ if attribute.starts_with("ignore-") => rust |= !other,
+            _ if attribute.starts_with("edition") => {}
+            _ => other = true,
+        }
+    }
+    (rust || !other) && !ignored
 }
 
 /// The text after the backticks of a doc-comment fence line (`/// ```rust` gives `rust`).
@@ -241,31 +254,54 @@ mod tests {
 
     #[test]
     fn a_runnable_fence_marks_a_doctest_crate() {
-        // A fence's attributes, split on `,` (rustdoc's own list): an error code and an edition run too.
+        // A fence's attributes as rustdoc 1.98 reads them (each row a reading of `cargo test --doc`,
+        // S/232rr12/fences/readings.txt), one class at a time: none; `rust` anywhere; a Rust attribute before any
+        // other word; an error code or an unknown word after one; an edition, neither Rust nor other; an
+        // `ignore-<target>`, which stable rustdoc does not ignore.
         for lang in [
             "",
             "rust",
+            "rust,text",
+            "text,rust",
+            "E0308,rust",
             "no_run",
+            "no_run,text",
             "compile_fail",
-            "should_panic",
             "compile_fail,E0308",
             "compile_fail, E0603",
-            "rust,no_run",
+            "compile_fail,E0308x",
+            "should_panic",
             "should_panic,edition2021",
             "test_harness",
+            "standalone_crate",
+            "rust,no_run",
+            "edition",
+            "edition2021",
+            "ignore-windows",
+            "ignore-windows,text",
         ] {
             let source = format!("/// Doc.\n/// ```{lang}\n/// let a = 1;\n/// ```\nfn f() {{}}\n");
             assert!(has_runnable_doctest(&[&source]), "```{lang}");
         }
+        // Not run: another word with no Rust attribute before it, an error code alone, and `ignore`.
         for lang in [
             "text",
-            "ignore",
             "json",
+            "custom",
+            "E0308",
+            "E0308x",
+            "text,E0308",
+            "text,compile_fail,E0308",
+            "foo,no_run",
+            "text,standalone_crate",
+            "text,ignore-windows",
+            "text,edition2021",
+            "edition2021,text",
+            "ignore",
+            "ignore,text",
+            "text,ignore",
             "rust,ignore",
             "compile_fail,ignore",
-            "text,E0308",
-            "E0308x",
-            "edition",
             "bash block runs as words",
         ] {
             let source = format!("//! ```{lang}\n//! x\n//! ```\n");
