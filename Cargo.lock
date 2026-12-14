@@ -4520,6 +4520,7 @@ name = "specforge-http"
 version = "0.3.0"
 dependencies = [
  "http",
+ "hyper",
  "hyper-util",
  "reqwest",
  "rustls",
