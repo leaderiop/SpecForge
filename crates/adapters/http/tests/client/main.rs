@@ -158,16 +158,25 @@ fn redirects_past_the_limit_are_refused() {
 /// names itself as the outcome's `final_url`, not the address first called.
 #[test]
 fn a_location_that_is_no_url_is_its_own_cause_and_a_failed_hop_is_named() {
-    let base = Server::reply(|_, _| moved("http://[::1")).base;
-    let outcome = Client::new().request(&private(&format!("{base}/")), &Any);
-    assert_eq!(
-        (outcome.class, outcome.cause),
-        (
-            OutcomeClass::Redirect(Redirected::Refused),
-            Some(specforge_effects::Cause::LocationNoUrl)
-        ),
-        "{outcome:?}"
-    );
+    // `http::Uri` refuses the first; the url crate refuses the rest after `http::Uri` took them (a port past 65535,
+    // an IPv4 address past 255), when reqwest reads the `Location` before any policy: the server answered all.
+    for location in [
+        "http://[::1",
+        "http://127.0.0.1:99999/x",
+        "http://127.0.0.1:65536/x",
+        "http://300.1.1.1/x",
+    ] {
+        let base = Server::reply(move |_, _| moved(location)).base;
+        let outcome = Client::new().request(&private(&format!("{base}/")), &Any);
+        assert_eq!(
+            (outcome.class, outcome.cause),
+            (
+                OutcomeClass::Redirect(Redirected::Refused),
+                Some(specforge_effects::Cause::LocationNoUrl)
+            ),
+            "{location}: {outcome:?}"
+        );
+    }
     let policy = Server::reply(|_, _| moved("https://127.0.0.1:1/")).base;
     let refused = Client::new().request(
         &private(&format!("{policy}/")),

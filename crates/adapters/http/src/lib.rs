@@ -414,6 +414,17 @@ impl Http for Client {
             let response = match asked.send() {
                 Ok(response) => response,
                 Err(e) => {
+                    let cause = cause_of(&e);
+                    // reqwest reads a redirect's `Location` with the url crate before any policy (none included), and
+                    // fails the request when it is no URL there: the server answered, with a redirect.
+                    if cause == Some(Cause::LocationNoUrl) {
+                        return HttpOutcome::failed(
+                            &url,
+                            OutcomeClass::Redirect(Redirected::Refused),
+                            chain(&e),
+                        )
+                        .caused_by(cause);
+                    }
                     // Through a proxy, no connection made is the proxy's: it was the one connected to.
                     let class = match class_of(&e) {
                         Unreachable::Connect if self.proxy_host(&parsed).is_some() => {
@@ -421,8 +432,7 @@ impl Http for Client {
                         }
                         class => class,
                     };
-                    return HttpOutcome::unreachable(&url, class, chain(&e))
-                        .caused_by(cause_of(&e));
+                    return HttpOutcome::unreachable(&url, class, chain(&e)).caused_by(cause);
                 }
             };
             let status = response.status().as_u16();
@@ -658,10 +668,12 @@ fn class_of(error: &reqwest::Error) -> Unreachable {
     }
 }
 
-/// What `error` met, finer than [`class_of`], when it is a cause a person must tell apart to fix it (ADR 0335): a
-/// certificate this machine does not trust (rustls's `InvalidCertificate`, whatever the verifier's reason), an
-/// `https://` server that answered in something other than TLS (rustls could not read its record:
-/// `InvalidMessage`), or an answer that is not HTTP (hyper could not parse its head).
+/// What `error` met, finer than [`class_of`], when it is a cause a person must tell apart to fix it (ADR 0335), each
+/// known by its type in the error's chain: a certificate this machine does not trust (rustls's `InvalidCertificate`,
+/// whatever the verifier's reason), an `https://` server that answered in something other than TLS (rustls could not
+/// read its record: `InvalidMessage`), an answer that is not HTTP (hyper could not parse it: any of hyper's parse
+/// errors, a head, a status, a header, a URI or its own), or a redirect whose `Location` the url crate refused (a port
+/// past 65535, an IPv4 address past 255: reqwest reads it before any policy).
 fn cause_of(error: &reqwest::Error) -> Option<Cause> {
     let mut source: Option<&(dyn StdError + 'static)> = Some(error);
     while let Some(e) = source {
@@ -671,15 +683,13 @@ fn cause_of(error: &reqwest::Error) -> Option<Cause> {
             Some(_) => return None,
             None => {}
         }
-        // shortcut: hyper, which reqwest reads an answer with, is no dependency of this crate (no Cargo change), so
-        // its parse error is known by the words it is written with (`invalid HTTP version parsed`, `message head is
-        // too large`, hyper 1's `Kind::Parse`); a dependency on hyper would read `hyper::Error::is_parse` instead.
-        let said = e.to_string();
-        if said.ends_with(" parsed")
-            || said.contains(" parsed (")
-            || said == "message head is too large"
+        if e.downcast_ref::<hyper::Error>()
+            .is_some_and(hyper::Error::is_parse)
         {
             return Some(Cause::NotHttp);
+        }
+        if e.is::<url::ParseError>() {
+            return Some(Cause::LocationNoUrl);
         }
         // An `io::Error`'s `source` skips the error it wraps: step into it.
         source = match e

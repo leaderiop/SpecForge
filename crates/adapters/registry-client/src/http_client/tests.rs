@@ -313,6 +313,21 @@ fn r005_names_the_hop_a_redirect_led_to_and_an_answer_that_is_not_http() {
              server answered with something other than HTTP"
         )
     );
+    // A `Location` the url crate refuses after `http::Uri` took it: the server answered with a redirect.
+    for answer in [
+        &b"HTTP/1.1 302 Found\r\nLocation: http://127.0.0.1:99999/x\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"[..],
+        b"HTTP/1.1 302 Found\r\nLocation: http://127.0.0.1:65536/x\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+        b"HTTP/1.1 302 Found\r\nLocation: http://300.1.1.1/x\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+    ] {
+        let port = serve(answer);
+        assert_eq!(
+            said(port),
+            format!(
+                "Registry network error: error sending request for http://127.0.0.1:{port}/r/v1/packages/@acme%2Fx: \
+                 it was redirected to a Location that is no URL"
+            )
+        );
+    }
 }
 
 #[specforge_test_macros::test(requirement = "FEATURE-110")]
