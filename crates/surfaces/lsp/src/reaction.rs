@@ -92,7 +92,8 @@ impl<E: Editor> Reaction<E> {
     }
 
     /// Publish the settings diagnostics of `specforge.json` `uri`: the open buffer's, else the file's. The one
-    /// publisher of them ([`crate::config_document::is_finding`]).
+    /// publisher of them ([`crate::config_document::is_finding`]), recorded as the file's config part and sent
+    /// with its compile part ([`crate::LspState::publish_config`]), so neither replaces the other (D-26(4)).
     fn publish_config(&mut self, uri: &Url) {
         let (diagnostics, version) = {
             let state = self.state.blocking_read();
@@ -105,7 +106,12 @@ impl<E: Editor> Reaction<E> {
         if !diagnostics.is_empty() {
             self.shown.insert(uri.clone());
         }
-        self.editor.publish(uri.clone(), diagnostics, version);
+        let send = self
+            .state
+            .blocking_write()
+            .publish_config(uri, diagnostics, version);
+        self.editor
+            .publish(send.uri, send.diagnostics, send.version);
     }
 
     /// The workspace opens (`initialized`) at `root`, or with no root: the project `root` is in

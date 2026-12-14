@@ -14,6 +14,7 @@ mod completion;
 mod computed;
 mod concurrency;
 mod config_document;
+mod config_publication;
 mod contracts;
 mod cursor;
 mod data_exact;

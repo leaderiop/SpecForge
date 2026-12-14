@@ -360,6 +360,17 @@ impl LspState {
         self.files.publish_compile(publication)
     }
 
+    /// Record `specforge.json`'s settings findings and answer the file's whole list
+    /// ([`Files::publish_config`]).
+    pub fn publish_config(
+        &mut self,
+        uri: &Url,
+        sent: Vec<tower_lsp::lsp_types::Diagnostic>,
+        version: Option<i32>,
+    ) -> Publish {
+        self.files.publish_config(uri, sent, version)
+    }
+
     /// Record what formatting reported and answer what to send now
     /// ([`Files::publish_formatter`]).
     pub fn publish_formatting(&mut self, findings: Findings) -> Option<Publish> {

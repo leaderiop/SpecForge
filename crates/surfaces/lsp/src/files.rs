@@ -1,7 +1,8 @@
 //! What the server and the editor share about each file, by the file's session key
 //! (ADR 0056): the open document (the editor's buffer), the URI the client names the file
-//! by, and the diagnostics last published for it in two parts, each labelled with the buffer
-//! version it belongs to. Everything is found by the key ([`Files::key_of`] is the one rule from a URI to
+//! by, and the diagnostics last published for it in parts, each labelled with the buffer
+//! version it belongs to: what the project reports, what formatting reported, and for
+//! `specforge.json` what its settings are found to hold. Everything is found by the key ([`Files::key_of`] is the one rule from a URI to
 //! it); the URI is kept only to name the file back to the client. It is the one writer of what
 //! the editor is shown: a publish is what one of its writes answers.
 
@@ -38,6 +39,9 @@ struct Entry {
     compile: Part,
     /// What formatting the open document reported, at the version it formatted.
     formatter: Option<Part>,
+    /// What `specforge.json`'s settings are found to hold (W204, E086, E087, W166: its own publisher,
+    /// [`Files::publish_config`]), at the version of the buffer they were read from.
+    config: Option<Part>,
 }
 
 /// One writer's diagnostics for a file, labelled with the version of the buffer they are
@@ -240,6 +244,32 @@ impl Files {
         sends
     }
 
+    /// Record `sent`, the settings findings of `specforge.json` `uri` read from its buffer at `version` (or from the
+    /// file, `None`), as the file's config part, and answer what to send: the file's whole list, its compile part
+    /// with it. One list per file (D-26(4)): a publication of either part never replaces the other.
+    pub(crate) fn publish_config(
+        &mut self,
+        uri: &Url,
+        sent: Vec<lsp::Diagnostic>,
+        version: Option<i32>,
+    ) -> Publish {
+        let key = self.key_of(uri);
+        let entry = self
+            .by_key
+            .entry(key.clone())
+            .or_insert_with(|| Entry::named(uri.clone(), uri::path_of(uri)));
+        entry.config = (!sent.is_empty()).then_some(Part {
+            placed: Vec::new(),
+            sent,
+            version,
+        });
+        let send = entry.publish();
+        if entry.open.is_none() && entry.listed().is_empty() {
+            self.by_key.remove(&key);
+        }
+        send
+    }
+
     /// Record `findings` as its open document's formatter part, and answer what to send now.
     /// `None` when the document is no longer at `findings.version` (it moved since it was
     /// formatted), when the part did not change, or when the compile part belongs to another
@@ -298,13 +328,17 @@ impl Entry {
             open: None,
             compile: Part::default(),
             formatter: None,
+            config: None,
         }
     }
 
-    /// The whole list the client is shown: the compile part, then the formatter part of the
-    /// same version.
+    /// The whole list the client is shown: the compile part, then the config part (read from the
+    /// buffer as it is now), then the formatter part of the same version.
     fn listed(&self) -> Vec<lsp::Diagnostic> {
         let mut list = self.compile.sent.clone();
+        if let Some(config) = &self.config {
+            list.extend(config.sent.iter().cloned());
+        }
         if let Some(formatter) = self
             .formatter
             .as_ref()
@@ -315,11 +349,17 @@ impl Entry {
         list
     }
 
+    /// The file's whole list, labelled with the buffer version its config part was read from when it has one, else
+    /// its compile part's.
     fn publish(&self) -> Publish {
         Publish {
             uri: self.uri.clone(),
             diagnostics: self.listed(),
-            version: self.compile.version,
+            version: self
+                .config
+                .as_ref()
+                .and_then(|config| config.version)
+                .or(self.compile.version),
         }
     }
 }

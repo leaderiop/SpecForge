@@ -64,7 +64,8 @@ impl Publication {
         let mut by_file: BTreeMap<String, FilePublication> = BTreeMap::new();
         let mut anchor = None;
         for diagnostic in &diagnostics {
-            // `specforge.json`'s settings findings have their own publisher, which places them in its text.
+            // `specforge.json`'s settings findings have their own publisher, which places them in its text; the file's
+            // config part in `Files`, they are sent with this compile part, never instead of it.
             if crate::config_document::is_finding(diagnostic) {
                 continue;
             }
