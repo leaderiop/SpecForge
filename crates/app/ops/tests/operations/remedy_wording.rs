@@ -8,7 +8,8 @@
 //! A command a remedy names with a value is written by `specforge_common::remedy::command`, never by hand
 //! (ADR 0230): a literal below the surfaces holding `specforge <subcommand> … {value}` is refused, since the value
 //! it pastes may be a lock entry, a `specforge.json` entry or a declaration. The template of a `remedy::command`
-//! call is the one literal allowed to hold a `{}`.
+//! call is the one literal allowed to hold a `{}`: a call by that path, or a bare `command(…)` in a file that imports
+//! `specforge_common::remedy::command`; any other function named `command` is read as any call is.
 //!
 //! A command's declared description is read from the committed `describe_surfaces.json` of each builtin (ADR 0135 D5);
 //! an `argument_hint`, a command's own usage line, is its syntax and is not read (ADR 0373 D6).
@@ -138,23 +139,34 @@ fn bare_flags(text: &str) -> Vec<&str> {
     flags
 }
 
-/// The string literals outside attributes and `#[cfg(test)]` modules, macro arguments included.
+/// The string literals outside attributes and `#[cfg(test)]` modules, macro arguments included. `bare` when the file
+/// imports `specforge_common::remedy::command`, so a bare `command(…)` is the writer.
 #[derive(Default)]
-struct Literals(Vec<String>);
+struct Literals {
+    found: Vec<String>,
+    bare: bool,
+}
 
 impl Literals {
     fn tokens(&mut self, tokens: TokenStream) {
-        // The last four trees before this one: `remedy :: command` then its argument group.
+        // The last five trees before this one: `remedy :: command`, or a bare `command`, then its argument group.
         let mut trail: Vec<String> = Vec::new();
         for tree in tokens {
             match &tree {
                 TokenTree::Group(group) => {
+                    let bare = self.bare
+                        && trail.last().is_some_and(|name| name == "command")
+                        && !trail
+                            .iter()
+                            .rev()
+                            .nth(1)
+                            .is_some_and(|before| before == ":" || before == ".");
                     let template = trail.ends_with(&[
                         "remedy".into(),
                         ":".into(),
                         ":".into(),
                         "command".into(),
-                    ]) || trail.last().is_some_and(|name| name == "command");
+                    ]) || bare;
                     if template {
                         // The writer's template is not a hand-written command: skip its first literal.
                         let mut rest = group.stream().into_iter();
@@ -169,7 +181,7 @@ impl Literals {
                 }
                 TokenTree::Literal(literal) => {
                     if let syn::Lit::Str(text) = syn::Lit::new(literal.clone()) {
-                        self.0.push(text.value());
+                        self.found.push(text.value());
                     }
                 }
                 _ => {}
@@ -182,9 +194,9 @@ impl Literals {
     }
 }
 
-/// Whether `func` is `…remedy::command`, or `command` (by any path), which writes a command of
-/// `specforge.json`'s values through it, each masked first.
-fn is_remedy_command(func: &syn::Expr) -> bool {
+/// Whether `func` is `…remedy::command` by its path, or a bare `command` where the file imports it (`bare`), which
+/// writes a command of `specforge.json`'s values through it, each masked first.
+fn is_remedy_command(func: &syn::Expr, bare: bool) -> bool {
     let syn::Expr::Path(path) = func else {
         return false;
     };
@@ -194,8 +206,25 @@ fn is_remedy_command(func: &syn::Expr) -> bool {
         .iter()
         .map(|s| s.ident.to_string())
         .collect();
-    names.ends_with(&["remedy".into(), "command".into()])
-        || names.last().is_some_and(|name| name == "command")
+    names.ends_with(&["remedy".into(), "command".into()]) || (bare && names == ["command"])
+}
+
+/// Whether `tree`, a `use` under `prefix`, brings `specforge_common::remedy::command` in by its own name (by name, in a
+/// group, or by a glob of `remedy`).
+fn imports_command(tree: &syn::UseTree, prefix: &mut Vec<String>) -> bool {
+    let remedy = |prefix: &[String]| prefix == ["specforge_common", "remedy"];
+    match tree {
+        syn::UseTree::Path(path) => {
+            prefix.push(path.ident.to_string());
+            let found = imports_command(&path.tree, prefix);
+            prefix.pop();
+            found
+        }
+        syn::UseTree::Name(name) => name.ident == "command" && remedy(prefix),
+        syn::UseTree::Glob(_) => remedy(prefix),
+        syn::UseTree::Group(group) => group.items.iter().any(|tree| imports_command(tree, prefix)),
+        syn::UseTree::Rename(_) => false,
+    }
 }
 
 impl<'ast> Visit<'ast> for Literals {
@@ -214,7 +243,7 @@ impl<'ast> Visit<'ast> for Literals {
     }
 
     fn visit_expr_call(&mut self, call: &'ast syn::ExprCall) {
-        if is_remedy_command(&call.func) {
+        if is_remedy_command(&call.func, self.bare) {
             // The first argument is the template; the values after it are visited as any expression.
             for value in call.args.iter().skip(1) {
                 self.visit_expr(value);
@@ -225,7 +254,7 @@ impl<'ast> Visit<'ast> for Literals {
     }
 
     fn visit_lit_str(&mut self, literal: &'ast syn::LitStr) {
-        self.0.push(literal.value());
+        self.found.push(literal.value());
     }
 
     fn visit_macro(&mut self, mac: &'ast syn::Macro) {
@@ -235,9 +264,15 @@ impl<'ast> Visit<'ast> for Literals {
 
 fn literals(source: &str) -> Result<Vec<String>, syn::Error> {
     let file = syn::parse_file(source)?;
-    let mut found = Literals::default();
+    let bare = file.items.iter().any(
+        |item| matches!(item, syn::Item::Use(used) if imports_command(&used.tree, &mut Vec::new())),
+    );
+    let mut found = Literals {
+        found: Vec::new(),
+        bare,
+    };
     found.visit_file(&file);
-    Ok(found.0)
+    Ok(found.found)
 }
 
 fn source_files() -> Vec<PathBuf> {
@@ -360,6 +395,7 @@ fn a_command_clause_holding_a_placeholder_is_written_by_hand() {
 #[test]
 fn the_remedy_writers_templates_are_not_literals() {
     let source = r#"
+        use specforge_common::remedy::{command, printable};
         fn f(x: &str) -> String {
             let a = specforge_common::remedy::command("specforge add {}", &[x]);
             let b = format!("run `{}`", remedy::command("specforge login --registry {} --token <TOKEN>", &[x]));
@@ -373,6 +409,30 @@ fn the_remedy_writers_templates_are_not_literals() {
     let found = literals(source).unwrap();
     // Only the hand-written literals are read: the templates (and their --flags) are the writer's.
     assert_eq!(found, ["run `{}`", "specforge add {x}", "run `{}`"]);
+    // Another function named `command`, by a path or called as a method, and a bare one in a file that does not import
+    // the writer, are read as any call is.
+    let others = r#"
+        use other::command;
+        fn f(x: &str, cli: Cli) {
+            let a = command("specforge add {x}", &[x]);
+            let b = shell::command("specforge add {y}");
+            let c = cli.command("specforge add {z}");
+            let d = format!("{}", command("specforge add {w}", &[x]));
+        }
+    "#;
+    assert_eq!(
+        literals(others).unwrap(),
+        [
+            "specforge add {x}",
+            "specforge add {y}",
+            "specforge add {z}",
+            "{}",
+            "specforge add {w}"
+        ]
+    );
+    // A glob of `remedy` imports the writer.
+    let glob = "use specforge_common::remedy::*;\nfn f(x: &str) { let a = command(\"specforge add {}\", &[x]); }\n";
+    assert!(literals(glob).unwrap().is_empty());
     assert!(bare_flags("specforge login --registry {} --token <TOKEN>").is_empty());
 }
 

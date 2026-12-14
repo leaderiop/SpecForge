@@ -212,29 +212,50 @@ pub fn has_runnable_doctest(sources: &[&str]) -> bool {
     })
 }
 
-/// Whether rustdoc runs a block whose fence holds `info`, its attributes split on `,` and blanks and read in order as
-/// rustdoc reads them: the block is Rust when it saw no other word, or saw a Rust one. `rust` is Rust wherever it
-/// stands; `compile_fail`, `should_panic`, `no_run`, `test_harness`, `standalone_crate`, `ignore` and an
-/// `ignore-<target>` are Rust only before any other word; an `edition…` is neither; any other word (another language,
-/// an error code like `E0308`, which counts only beside `compile_fail`) is other. `ignore` leaves the block untested;
-/// `ignore-<target>` does not (it is unstable: stable rustdoc runs the block on every target).
+/// Whether rustdoc runs a block whose fence holds `info`, its attributes read in order as rustdoc 1.98 reads them (its
+/// `LangString::parse`): the block is Rust when it saw no other word, or saw a Rust one. `rust` makes it Rust wherever
+/// it stands; `compile_fail`, `test_harness` and `standalone_crate` make it Rust if no other word came before, and keep
+/// an earlier `rust`; `no_run`, `should_panic`, `ignore` and an `ignore-<target>` set it to whether no other word came
+/// before, so one after `rust` and another word takes the `rust` back (`rust,text,no_run` is no doctest); an
+/// `edition…`, a `rust<edition>` (`rust2021`) and a `{…}` group of classes and attributes (`{.foo}`) are neither; any
+/// other word (another language, an error code like `E0308`, which counts only beside `compile_fail`) is other.
+/// `ignore` leaves the block untested; `ignore-<target>` does not (it is unstable: stable rustdoc runs the block on
+/// every target).
 fn runs(info: &str) -> bool {
     let (mut rust, mut other, mut ignored) = (false, false, false);
-    for attribute in info
+    // A `{…}` group holds classes and attributes, never a language: read as none.
+    let (mut words, mut depth) = (String::with_capacity(info.len()), 0usize);
+    for c in info.chars() {
+        match c {
+            '{' | '}' => {
+                depth = if c == '{' {
+                    depth + 1
+                } else {
+                    depth.saturating_sub(1)
+                };
+                words.push(',');
+            }
+            _ if depth == 0 => words.push(c),
+            _ => {}
+        }
+    }
+    for attribute in words
         .split([',', ' ', '\t'])
         .filter(|attribute| !attribute.is_empty())
     {
         match attribute {
             "rust" => rust = true,
-            "compile_fail" | "should_panic" | "no_run" | "test_harness" | "standalone_crate" => {
-                rust |= !other;
-            }
+            "compile_fail" | "test_harness" | "standalone_crate" => rust |= !other,
+            "no_run" | "should_panic" => rust = !other,
             "ignore" => {
                 ignored = true;
-                rust |= !other;
+                rust = !other;
             }
-            _ if attribute.starts_with("ignore-") => rust |= !other,
+            _ if attribute.starts_with("ignore-") => rust = !other,
             _ if attribute.starts_with("edition") => {}
+            _ if attribute
+                .strip_prefix("rust")
+                .is_some_and(|edition| matches!(edition, "2015" | "2018" | "2021" | "2024")) => {}
             _ => other = true,
         }
     }
@@ -255,9 +276,9 @@ mod tests {
     #[test]
     fn a_runnable_fence_marks_a_doctest_crate() {
         // A fence's attributes as rustdoc 1.98 reads them (each row a reading of `cargo test --doc`,
-        // S/232rr12/fences/readings.txt), one class at a time: none; `rust` anywhere; a Rust attribute before any
-        // other word; an error code or an unknown word after one; an edition, neither Rust nor other; an
-        // `ignore-<target>`, which stable rustdoc does not ignore.
+        // S/232rr12/fences/readings.txt and S/232rr13/fences/readings.txt), one class at a time: none; `rust` anywhere;
+        // a Rust attribute before any other word; an error code or an unknown word after one; an edition, neither Rust
+        // nor other; an `ignore-<target>`, which stable rustdoc does not ignore.
         for lang in [
             "",
             "rust",
@@ -279,6 +300,22 @@ mod tests {
             "edition2021",
             "ignore-windows",
             "ignore-windows,text",
+            // A Rust attribute that keeps an earlier `rust`, an edition after `rust`, a class group (S/232rr13/fences).
+            "text no_run rust",
+            "rust,text,compile_fail",
+            "rust,text,test_harness",
+            "rust,text,standalone_crate",
+            "no_run,rust,text",
+            "should_panic,text,rust",
+            "rust2015",
+            "rust2021",
+            "rust2024",
+            "{.foo}",
+            "{.foo .bar}",
+            "{ .foo }",
+            "rust,{.foo}",
+            "rust {.foo}",
+            "{.foo} rust,text",
         ] {
             let source = format!("/// Doc.\n/// ```{lang}\n/// let a = 1;\n/// ```\nfn f() {{}}\n");
             assert!(has_runnable_doctest(&[&source]), "```{lang}");
@@ -303,6 +340,19 @@ mod tests {
             "rust,ignore",
             "compile_fail,ignore",
             "bash block runs as words",
+            // `no_run`, `should_panic` and `ignore-<target>` after another word take an earlier `rust` back; an edition
+            // after `rust` is no language; a class group beside another word, and a class written bare, are other.
+            "rust,text,no_run",
+            "text,rust,no_run",
+            "rust,text,should_panic",
+            "text,rust,should_panic",
+            "rust,text,ignore-windows",
+            "rust2018,text",
+            "rust2021,text",
+            "text,rust2021",
+            "{.foo},text",
+            ".foo",
+            "rust,ignore,text",
         ] {
             let source = format!("//! ```{lang}\n//! x\n//! ```\n");
             assert!(!has_runnable_doctest(&[&source]), "```{lang}");
