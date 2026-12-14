@@ -73,6 +73,34 @@ fn a_head_past_the_bound_reads_the_same_in_one_read_and_in_pieces() {
     }
 }
 
+/// A head past the bound but under hyper's buffer (8 KiB and 400 KiB): hyper parses it whole on every run, in one read
+/// or in pieces, and the adapter weighs it and refuses it as hyper refuses a head past its buffer.
+#[test]
+fn a_head_hyper_parses_past_the_bound_reads_as_one_hyper_refuses() {
+    for pieces in [false, true] {
+        let port = serve(head_of(300_000), pieces);
+        for _ in 0..3 {
+            let outcome =
+                Client::new().request(&private(&format!("http://127.0.0.1:{port}/")), &Any);
+            assert_eq!(
+                (outcome.class, outcome.cause),
+                (
+                    OutcomeClass::Unreachable(Unreachable::Reset),
+                    Some(Cause::NotHttp)
+                ),
+                "pieces {pieces}: {outcome:?}"
+            );
+            assert!(
+                outcome
+                    .detail
+                    .as_deref()
+                    .is_some_and(|d| d.contains(&format!("more than the {MAX_HEAD_BYTES}"))),
+                "{outcome:?}"
+            );
+        }
+    }
+}
+
 #[test]
 fn a_head_under_the_bound_is_read_in_one_read_and_in_pieces() {
     for pieces in [false, true] {
