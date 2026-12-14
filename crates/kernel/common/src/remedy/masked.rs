@@ -81,6 +81,86 @@ fn data_json_keeps_each_key_a_display_line_masks() {
     );
 }
 
+/// The four user informations whose tab, line feed or carriage return the url crate strips (D-26(3)): one escape
+/// masks the password, as a second one would.
+const STRIPPED: [&str; 4] = [
+    "https://bob:\nLEAKPW@reg.example/x",
+    "https://bob:\tLEAKPW@reg.example/x",
+    "https://bob:\rLEAKPW@reg.example/x",
+    "https://bob\n:LEAKPW@reg.example/x",
+];
+
+#[test]
+fn a_password_after_a_character_the_url_crate_strips_is_masked_by_one_escape() {
+    for text in STRIPPED {
+        for (name, shown) in [
+            ("printable", printable(text).0),
+            ("printable_lines", printable_lines(text).0),
+            (
+                "command",
+                crate::remedy::command("specforge login {}", &[text]).0,
+            ),
+            ("printable_json", printable_json(text).unwrap().0),
+        ] {
+            assert!(!shown.contains("LEAKPW"), "{name}: {shown}");
+            assert!(
+                shown.contains("https://****@reg.example/x"),
+                "{name}: {shown}"
+            );
+        }
+    }
+    // A user name alone, its token split by what the url crate strips, is still a token.
+    let split = format!(
+        "https://ghp_{}\n{}@h.example/x",
+        "A1b2C3d4E5".repeat(2),
+        &"f6G7h8".repeat(3)[..16]
+    );
+    assert_eq!(printable(&split), "https://****@h.example/x");
+    // Nothing else changes: a line feed after a URL's host still ends nothing a mask reads, and no `@` follows.
+    assert_eq!(
+        printable("see https://h.example\nnext"),
+        "see https://h.example\\nnext"
+    );
+}
+
+/// Masking what an escape wrote finds nothing more (D-26(3)): every display escape of the module, over each escaped
+/// character before, inside and after a URL's user information and a token, written by hand and generated.
+#[test]
+fn masking_what_an_escape_wrote_finds_nothing_more() {
+    const ESCAPED: [&str; 14] = [
+        "\n", "\t", "\r", "\u{202e}", "\u{1b}", "\u{9b}", "\u{7f}", "\u{2028}", " ", "\u{e9}",
+        "\u{b}", "\u{c}", "\u{85}", "\u{2029}",
+    ];
+    let mut texts: Vec<String> = STRIPPED.iter().map(|text| text.to_string()).collect();
+    for a in ESCAPED {
+        for b in ESCAPED {
+            texts.push(format!("https://u{a}:{b}p@h.example/x"));
+            texts.push(format!("x{a}https://u:p{b}w@h.example/{a}y"));
+            texts.push(format!("see https://bob:{a}LEAK{b}PW@reg.example/x"));
+            texts.push(format!("{a}{KEY}{b}"));
+            texts.push(format!("a{a}AKIA{}{b}", "LEAKAKIA01234567"));
+            texts.push(format!("p%E2%80%AE{a}{KEY}%1B{b}"));
+        }
+    }
+    for text in &texts {
+        for (name, shown) in [
+            ("printable", printable(text).0),
+            ("printable_lines", printable_lines(text).0),
+            (
+                "command",
+                crate::remedy::command("specforge login {}", &[text]).0,
+            ),
+            ("printable_json", printable_json(text).unwrap().0),
+        ] {
+            assert_eq!(
+                crate::credential_shape::redacted(&shown),
+                shown.as_str(),
+                "{name} of {text:?}"
+            );
+        }
+    }
+}
+
 #[test]
 fn a_held_value_is_masked_in_every_string_and_key() {
     let mut value = serde_json::json!({ format!("k\n{KEY}"): [format!("v\u{1b}{KEY}")], "starter_template": format!("a\n{KEY}\n") });

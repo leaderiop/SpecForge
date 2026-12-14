@@ -248,18 +248,30 @@ fn found_in(text: &str, authority: bool) -> Vec<Range<usize>> {
 
 /// The user information of the authority starting at byte `start` of `text`: up to the LAST `@` before the authority
 /// ends (a `/`, `?`, `#`, a space or a quote), as a URL parser reads it (RFC 3986 3.2.1: a password may hold an `@`).
-/// It counts when it holds a password (`user:pass`, the password non-empty) or is a token itself (a `git@` user is
-/// none).
+/// A character the display door escapes ends nothing (D-26(3)): the url crate (WHATWG URL) strips a tab, a line feed
+/// and a carriage return before it reads a URL, so `https://bob:<LF>LEAKPW@host` holds the user `bob` and the password
+/// `LEAKPW`, and it reads a vertical tab, a form feed, U+0085, U+2028 and U+2029 into the user information; escaped,
+/// none of them is whitespace, so the mask on the raw text reads past them as the mask on the escaped text does, and
+/// masking what an escape wrote finds nothing more. It counts when it holds a password (`user:pass`, the password not
+/// empty once what the url crate strips is gone) or is a token itself (a `git@` user is none).
 fn user_information(text: &str, start: usize) -> Option<Range<usize>> {
     let end = text[start..]
-        .find(|c: char| matches!(c, '/' | '?' | '#') || ends_a_word(c))
+        .find(|c: char| {
+            matches!(c, '/' | '?' | '#') || (ends_a_word(c) && !crate::remedy::is_unprintable(c))
+        })
         .map_or(text.len(), |n| start + n);
     let last = start + text[start..end].rfind('@')?;
     let user = &text[start..last];
     let password = user
         .split_once(':')
-        .is_some_and(|(_, password)| !password.is_empty());
-    (!user.is_empty() && (password || looks_like_a_token(user))).then_some(start..last)
+        .is_some_and(|(_, password)| password.chars().any(|c| !stripped(c)));
+    (user.chars().any(|c| !stripped(c)) && (password || looks_like_a_token(user)))
+        .then_some(start..last)
+}
+
+/// Whether the url crate strips `c` wherever it stands in a URL: an ASCII tab, line feed or carriage return.
+fn stripped(c: char) -> bool {
+    matches!(c, '\t' | '\n' | '\r')
 }
 
 /// Whether `c` ends a word of a message or a value: a space, a quote or an angle bracket.
@@ -359,6 +371,7 @@ fn aws_key_id(body: &str) -> bool {
 /// Whether a URL's user name (with no password) looks like a token: a known issuer's, or twenty or more letters,
 /// digits, `_` and `-` mixing letters and digits (a `git@` user is none).
 fn looks_like_a_token(user: &str) -> bool {
+    let user: String = user.chars().filter(|&c| !stripped(c)).collect();
     let user = user.trim();
     is_a_token(user)
         || (user.len() >= 20

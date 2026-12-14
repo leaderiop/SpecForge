@@ -360,7 +360,7 @@ fn hold(value: &mut serde_json::Value, keep_lines: bool, lines: &[&str], parent:
 
 /// A character a terminal acts on, or one that reorders how the text around it is shown
 /// ("Trojan Source").
-fn is_unprintable(c: char) -> bool {
+pub(crate) fn is_unprintable(c: char) -> bool {
     c.is_control()
         || matches!(c, '\u{061C}' | '\u{200E}' | '\u{200F}' | '\u{2028}' | '\u{2029}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}')
 }
