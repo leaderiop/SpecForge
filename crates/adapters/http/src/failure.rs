@@ -70,6 +70,11 @@ pub(crate) fn class_of(error: &reqwest::Error) -> Unreachable {
 /// server sent before the request, [`unexpected_message`]: all one cause, [`Cause::NotHttp`]), or a redirect whose
 /// `Location` the url crate refused (a port past 65535, an IPv4 address past 255: reqwest reads it before any policy).
 pub(crate) fn cause_of(error: &reqwest::Error) -> Option<Cause> {
+    cause_in(error)
+}
+
+/// [`cause_of`] over any error and its chain: what a test makes of hyper's own error reads as reqwest's would.
+fn cause_in(error: &(dyn StdError + 'static)) -> Option<Cause> {
     let mut source: Option<&(dyn StdError + 'static)> = Some(error);
     while let Some(e) = source {
         match e.downcast_ref::<rustls::Error>() {
@@ -128,4 +133,54 @@ pub(crate) fn chain(error: &dyn StdError) -> String {
         source = e.source();
     }
     text
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Write;
+
+    /// hyper's unexpected message, made for sure: a server that writes an SSH banner on accept, and an HTTP/1
+    /// connection over it whose dispatcher is polled with no request ever sent, so hyper reads the banner while
+    /// nothing is in flight. The error is no parse error (no predicate of hyper's names it) and carries no source;
+    /// [`cause_in`] reads it as no HTTP only through [`unexpected_message`]. The end-to-end loops in
+    /// `tests/client/tls.rs` race the same bytes against the request; this one does not race.
+    #[test]
+    fn bytes_before_any_request_are_hyper_s_unexpected_message_and_read_as_no_http() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("a local port");
+        let address = listener.local_addr().expect("its address");
+        let server = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().expect("the client connects");
+            stream
+                .write_all(b"SSH-2.0-OpenSSH_9.6\r\n")
+                .expect("the banner is written");
+            // Held open until the client has read the banner and closed.
+            let mut rest = Vec::new();
+            let _ = std::io::Read::read_to_end(&mut stream, &mut rest);
+        });
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("a runtime");
+        let error = runtime.block_on(async {
+            let stream = tokio::net::TcpStream::connect(address)
+                .await
+                .expect("the server listens");
+            let (sender, connection) = hyper::client::conn::http1::handshake::<_, String>(
+                hyper_util::rt::TokioIo::new(stream),
+            )
+            .await
+            .expect("an HTTP/1 handshake needs no bytes");
+            // No request is sent: the connection is driven until it fails on the banner.
+            let ended = tokio::time::timeout(std::time::Duration::from_secs(10), connection)
+                .await
+                .expect("the connection ends on the banner");
+            drop(sender);
+            ended.expect_err("bytes with no request in flight are an error")
+        });
+        server.join().expect("the server ends");
+        assert!(!error.is_parse(), "{error:?}");
+        assert!(unexpected_message(&error), "{error:?}");
+        assert_eq!(cause_in(&error), Some(Cause::NotHttp), "{error:?}");
+    }
 }
