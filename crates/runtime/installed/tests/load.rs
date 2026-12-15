@@ -631,7 +631,7 @@ fn a_credential_right_after_an_escaped_character_in_an_entry_is_masked() {
         let e028 = all_reported.iter().find(|d| d.code == "E028").unwrap();
         assert!(
             e028.message.starts_with(&format!(
-                "extension entry 'n{written}****=missing.wasm' in specforge.json"
+                "extension entry 'n{written}‹masked›=missing.wasm' in specforge.json"
             )),
             "{}",
             e028.message.as_str()
@@ -649,7 +649,7 @@ fn a_credential_right_after_an_escaped_character_in_an_entry_is_masked() {
         assert_eq!(reports[0].code, "E072");
         assert!(
             reports[0].message.starts_with(&format!(
-                "extension entry 'k{written}****.wasm' in specforge.json: 'Bad' is not a package name"
+                "extension entry 'k{written}‹masked›.wasm' in specforge.json: 'Bad' is not a package name"
             )),
             "{}",
             reports[0].message.as_str()

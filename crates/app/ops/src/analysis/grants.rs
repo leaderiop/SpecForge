@@ -669,8 +669,8 @@ mod tests {
             }))
             .unwrap();
         let listing = list_store(&consent).unwrap();
-        assert_eq!(listing.roots[0].root, "****");
-        assert_eq!(listing.roots[0].target, "/v/****");
+        assert_eq!(listing.roots[0].root, "‹masked›");
+        assert_eq!(listing.roots[0].target, "/v/‹masked›");
         assert_eq!(listing.roots[0].project, "/p");
     }
 
@@ -694,8 +694,8 @@ mod tests {
                 }))
                 .unwrap();
             let listing = list_store(&consent).unwrap();
-            assert_eq!(listing.roots[0].root, format!("r{written}****"));
-            assert_eq!(listing.roots[0].target, format!("/v/d{written}****"));
+            assert_eq!(listing.roots[0].root, format!("r{written}‹masked›"));
+            assert_eq!(listing.roots[0].target, format!("/v/d{written}‹masked›"));
         }
     }
 

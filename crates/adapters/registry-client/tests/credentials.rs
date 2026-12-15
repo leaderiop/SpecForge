@@ -236,7 +236,7 @@ fn a_current_store_round_trips() {
 fn a_credentials_debug_never_shows_its_token() {
     let credential = RegistryCredential::new(root("a"), "secret-token-value");
     let shown = format!("{credential:?}");
-    assert!(shown.contains("****"), "{shown}");
+    assert!(shown.contains("‹masked›"), "{shown}");
     assert!(!shown.contains("secret"), "{shown}");
 }
 
@@ -311,7 +311,7 @@ fn every_credential_refusal_and_health_line_masks_a_key_in_its_root() {
                     refusal.suggestion.as_deref().unwrap_or_default()
                 );
                 assert!(
-                    !shown.contains(MARK) && shown.contains("****"),
+                    !shown.contains(MARK) && shown.contains("‹masked›"),
                     "{asked:?} {entry}: {shown}"
                 );
             }
@@ -322,7 +322,7 @@ fn every_credential_refusal_and_health_line_masks_a_key_in_its_root() {
             );
             assert_eq!(health.lines.len(), 1, "{health:?}");
             assert!(
-                !health.lines[0].text.contains(MARK) && health.lines[0].text.contains("****"),
+                !health.lines[0].text.contains(MARK) && health.lines[0].text.contains("‹masked›"),
                 "{stored:?} {entry}: {health:?}"
             );
         }

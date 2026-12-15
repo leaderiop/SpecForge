@@ -64,7 +64,7 @@ async fn lsp_format_matches_cli_format() {
 }
 
 /// A formatting edit is data the editor applies (D-26): its `newText` is exact, so a credential the file holds is
-/// written back as it was, never as `****`, and the edited text is the CLI's.
+/// written back as it was, never as `‹masked›`, and the edited text is the CLI's.
 #[specforge_test(requirement = "FEATURE-061")]
 #[tokio::test]
 async fn a_formatting_edit_writes_a_credential_back_exactly() {
@@ -84,7 +84,7 @@ async fn a_formatting_edit_writes_a_credential_back_exactly() {
     assert!(!edits.iter().any(|edit| {
         edit["newText"]
             .as_str()
-            .is_some_and(|text| text.contains("****"))
+            .is_some_and(|text| text.contains("‹masked›"))
     }));
     let edited = apply_edits(messy, edits);
     let outcome =

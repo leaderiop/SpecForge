@@ -12,9 +12,21 @@
 //! `xoxo-hugs`, `sk-learn-pipeline` and `sk-admin-Dashboard-v2-Final` are words (a phrase after `sk-` is shown whole
 //! when every segment between `-` and `_` is a word). A URL is read wherever it starts in a
 //! token (`+https://…`), and a credential behind a percent-escape (`%E2%80%AEsk-…`, as the `url` crate writes a
-//! registry address) is found in the decoded text; one behind a backslash escape another writer made (`\tghp_…`, by
-//! Rust's Debug, serde_json or a guest) is found with the escape read as a boundary, so masking what any escape wrote
-//! finds every key the raw text held (D-27(2)).
+//! registry address) is found in the decoded text; one behind an escape another writer made (`\tghp_…`) is found with
+//! the escape read as a boundary ([`escapes`] names each form read: a backslash and what follows it, Rust's Debug and
+//! `escape_*`, bstr's, serde_json's, toml's, YAML's, C's octal and Python's `\U`, and caret notation; in the decoded
+//! text too, `%5Ct`), so masking what any of those writers wrote finds every key the raw text held (D-27(2),
+//! D-28(6)). A form no reading names (an HTML entity, `M-` notation) is read only by the characters around it.
+//!
+//! The readings cost time and memory linear in the text (D-28(5)): each reads every byte a bounded number of times
+//! (a braced `\u{…}` looks at most 7 bytes for its `}`), and they are built in turn, each dropped before the next, so
+//! one mask holds at most two readings of the text beside it (`tests/mask_cost.rs` bounds both).
+//!
+//! The reading is on the safe side (D-27(3), D-28(3)): it masks text that holds no key when an escape's letter
+//! joined a key's prefix, so `C:\work\ask-ProjectAlphaNotes2024Report\x.txt` is `C:\work\a‹masked›\x.txt` (the `\a`
+//! read as an escape leaves `sk-` and a 27-character body, a bare key's shape), and an escaped JSON array
+//! `[\"http://localhost:8080\",\"ops@example.com\"]` reads its escaped quotes as boundaries that end no user
+//! information, so the URL and the address are masked as one. Intended; pinned by `credential_shape/escaped.rs`.
 
 use std::borrow::Cow;
 use std::ops::Range;
@@ -53,16 +65,18 @@ const FORMATS: &[(&str, Body)] = &[
 ];
 
 /// What a masked part of a value is written as in a message: what a reply hands a model or a person for a credential,
-/// so a write that would put it in a file is refused (MCP, E125).
-pub const MASK: &str = "****";
+/// so a write that would put it in a file is refused (MCP, E125). Distinctive (D-28(2)): ordinary text never holds it
+/// (`‹masked›` is a rating, a card's mask, a glob or markdown's bold), and it is no token and no user information, so
+/// masking it again changes nothing.
+pub const MASK: &str = "‹masked›";
 
 /// Whether `text` holds a credential: a URL's user information or a known issuer's token.
 pub fn holds_a_credential(text: &str) -> bool {
     !credentials(text, false).is_empty()
 }
 
-/// `text` with each credential it holds written as `****`: a URL keeps its scheme and host (`https://****@host`), a
-/// token is replaced whole. The text itself when it holds none. The single mask: private to this crate (D-24), and
+/// `text` with each credential it holds written as [`MASK`]: a URL keeps its scheme and host
+/// (`https://‹masked›@host`), a token is replaced whole. The text itself when it holds none. The single mask: private to this crate (D-24), and
 /// the first step of every escape ([`crate::remedy::printable`] and its family, D-25), so outside this crate text
 /// is masked only by being escaped.
 pub(crate) fn redacted(text: &str) -> Cow<'_, str> {
@@ -70,7 +84,8 @@ pub(crate) fn redacted(text: &str) -> Cow<'_, str> {
 }
 
 /// [`redacted`] `text`, and where its byte `at` lands in what that writes: moved by each credential that ends at or
-/// before it; one inside a credential lands as far into its `****` as it was into the credential, at most its end.
+/// before it; one inside a credential lands as far into its [`MASK`] as it was into the credential, at most its end,
+/// on a character of the mask (it is wider than a byte at each end).
 pub(crate) fn redacted_at(text: &str, at: usize) -> (Cow<'_, str>, usize) {
     let found = credentials(text, false);
     let mut moved = at;
@@ -79,20 +94,20 @@ pub(crate) fn redacted_at(text: &str, at: usize) -> (Cow<'_, str>, usize) {
             moved = moved + MASK.len() - range.len();
         } else if range.start < at {
             let into = at - range.start;
-            moved = moved + into.min(MASK.len()) - into;
+            moved = moved + MASK.floor_char_boundary(into.min(MASK.len())) - into;
         }
     }
     (masked(text, found), moved)
 }
 
 /// [`redacted`] for a value that is an authority by its place (a host of `effects.http.hosts`): its user information
-/// is masked with no scheme written (`u:p1@p2@h` is `****@h`). Its raw text masked and kept raw, for a message that
+/// is masked with no scheme written (`u:p1@p2@h` is `‹masked›@h`). Its raw text masked and kept raw, for a message that
 /// quotes it and then goes through the door whole; it takes text, which an [`crate::remedy::Escaped`] is not.
 pub fn redacted_authority(text: &str) -> Cow<'_, str> {
     masked(text, credentials(text, true))
 }
 
-/// `text` with each of `found` (in order, disjoint) written as `****`.
+/// `text` with each of `found` (in order, disjoint) written as [`MASK`].
 fn masked(text: &str, found: Vec<Range<usize>>) -> Cow<'_, str> {
     if found.is_empty() {
         return Cow::Borrowed(text);
@@ -126,24 +141,37 @@ pub fn redacted_value(value: &serde_json::Value) -> serde_json::Value {
     }
 }
 
-/// The byte ranges of the credentials in `text`, in order and disjoint: those [`found_in`] the text as written, those
-/// found in its percent-decoded form, and those found with each backslash escape read as a boundary, each widened to
-/// the bytes it was read from. A URL the `url` crate wrote (a registry address) percent-encodes a control, a
-/// bidirectional character, a space or a letter wider than a byte, so a key right after one (`p%E2%80%AEsk-…`) starts
-/// no token as written, and does once decoded (D-20(1)). An escape another writer made (Rust's Debug, `escape_debug`,
-/// serde_json, a guest's message) joins its letters to a key after it (`\tghp_…`), so that key starts no token as
-/// written, and does once the escape is a boundary (D-27(2)).
+/// The byte ranges of the credentials in `text`, in order and disjoint: those [`found_in`] the text as written, and
+/// those found in each reading of it, widened to the bytes they were read from: its percent-decoded form, its escapes
+/// read as boundaries ([`escapes`]), and the escapes of its percent-decoded form. A URL the `url` crate wrote (a
+/// registry address) percent-encodes a control, a bidirectional character, a space or a letter wider than a byte, so a
+/// key right after one (`p%E2%80%AEsk-…`) starts no token as written, and does once decoded (D-20(1)). An escape
+/// another writer made (Rust's Debug, `escape_debug`, serde_json, a guest's message) joins its letters to a key after
+/// it (`\tghp_…`), so that key starts no token as written, and does once the escape is a boundary (D-27(2)); a
+/// percent-encoded escape (`%5Ctghp_…`) does once decoded and read (D-28(6)).
+///
+/// Each reading is built, read and dropped in turn, and maps a credential back by reading the text again
+/// ([`origins`]), never by a table of where each byte came from: one mask holds at most the decoded text and its
+/// reading beside `text` (D-28(5)).
 fn credentials(text: &str, authority: bool) -> Vec<Range<usize>> {
     let mut found = found_in(text, authority);
-    for (read, origin) in [percent_decoded(text), escapes_as_boundaries(text)]
-        .into_iter()
-        .flatten()
-    {
-        found.extend(
-            found_in(&read, authority)
-                .into_iter()
-                .map(|range| origin[range.start].start..origin[range.end - 1].end),
-        );
+    if !text.contains(['%', '\\', '^']) {
+        return found;
+    }
+    if let Some(decoded) = reading(text, percent_escapes) {
+        found.extend(origins(
+            text,
+            percent_escapes,
+            found_in(&decoded, authority),
+        ));
+        if let Some(read) = reading(&decoded, escapes) {
+            let within = origins(&decoded, escapes, found_in(&read, authority));
+            drop(read);
+            found.extend(origins(text, percent_escapes, within));
+        }
+    }
+    if let Some(read) = reading(text, escapes) {
+        found.extend(origins(text, escapes, found_in(&read, authority)));
     }
     found.sort_by_key(|r| r.start);
     let mut merged: Vec<Range<usize>> = Vec::with_capacity(found.len());
@@ -156,106 +184,154 @@ fn credentials(text: &str, authority: bool) -> Vec<Range<usize>> {
     merged
 }
 
-/// `text` with each percent-escape (`%` and two hex digits) decoded, and for each byte of the result the byte range of
-/// `text` it came from; `None` when `text` holds no escape. A run of escapes that is no UTF-8 is decoded as U+FFFD
-/// (no letter, so a key after it starts a token), as a URL reader shows it.
-fn percent_decoded(text: &str) -> Option<(String, Vec<Range<usize>>)> {
-    let escape_at = |at: usize| {
-        let bytes = text.as_bytes();
-        (bytes.get(at) == Some(&b'%')
-            && bytes.get(at + 1).is_some_and(u8::is_ascii_hexdigit)
-            && bytes.get(at + 2).is_some_and(u8::is_ascii_hexdigit))
+/// A reading of a text: it walks the text once, in order, and hands each character it reads with the bytes of the
+/// text that character was read from, every byte read once (the bytes of consecutive characters are consecutive).
+type Reader = fn(&str, &mut dyn FnMut(char, Range<usize>));
+
+/// What `reader` reads of `text`; `None` when it reads `text` as written (nothing to find there that [`found_in`]
+/// did not). No reading is longer than its text (each reads what it reads in as many bytes or fewer), so it is
+/// allocated once.
+fn reading(text: &str, reader: Reader) -> Option<String> {
+    let mut read = String::with_capacity(text.len());
+    let mut changed = false;
+    reader(text, &mut |c, from| {
+        changed |= text.get(from.clone()).and_then(|s| s.chars().next()) != Some(c)
+            || from.len() != c.len_utf8();
+        read.push(c);
+    });
+    changed.then_some(read)
+}
+
+/// The byte ranges of `text` that `found` (ranges of what `reader` reads of it, in order and disjoint, on its
+/// characters) were read from: `reader` walked again, each range's first character mapped to where its bytes start
+/// and its last to where they end. Linear in `text`, and it holds no table.
+fn origins(text: &str, reader: Reader, found: Vec<Range<usize>>) -> Vec<Range<usize>> {
+    if found.is_empty() {
+        return found;
+    }
+    let mut out = Vec::with_capacity(found.len());
+    let (mut next, mut start, mut at) = (0, 0, 0);
+    reader(text, &mut |c, from| {
+        let Some(range) = found.get(next) else {
+            return;
+        };
+        if at == range.start {
+            start = from.start;
+        }
+        at += c.len_utf8();
+        if at == range.end {
+            out.push(start..from.end);
+            next += 1;
+        }
+    });
+    out
+}
+
+/// The percent-escape (`%` and two hex digits) at byte `at` of `text`: the byte it names.
+fn percent_escape(text: &str, at: usize) -> Option<u8> {
+    let bytes = text.as_bytes();
+    let hex = bytes.get(at + 1..at + 3)?;
+    (bytes[at] == b'%' && hex.iter().all(u8::is_ascii_hexdigit))
         .then(|| u8::from_str_radix(&text[at + 1..at + 3], 16).ok())
         .flatten()
-    };
-    if !(0..text.len()).any(|at| escape_at(at).is_some()) {
-        return None;
-    }
-    let mut decoded = String::with_capacity(text.len());
-    let mut origin: Vec<Range<usize>> = Vec::with_capacity(text.len());
+}
+
+/// [`Reader`]: `text` with each run of percent-escapes decoded as one byte string (a character may take several) and
+/// read as UTF-8; a part that is no UTF-8 reads as U+FFFD (no letter, so a key after it starts a token), as a URL
+/// reader shows it. Every other character is read as written.
+fn percent_escapes(text: &str, emit: &mut dyn FnMut(char, Range<usize>)) {
     let mut at = 0;
     while at < text.len() {
-        // A run of escapes, decoded as one byte string: a character may take several.
+        let run = at;
         let mut bytes = Vec::new();
-        let mut from = Vec::new();
-        while let Some(byte) = escape_at(at) {
+        while let Some(byte) = percent_escape(text, at) {
             bytes.push(byte);
-            from.push(at..at + 3);
             at += 3;
         }
-        let mut byte = 0;
+        // Byte `n` of the run was written at `run + 3 * n`.
+        let mut n = 0;
         for chunk in bytes.utf8_chunks() {
             for c in chunk.valid().chars() {
-                let width = c.len_utf8();
-                decoded.push(c);
-                origin.extend(from[byte..byte + width].iter().cloned());
-                byte += width;
+                emit(c, run + 3 * n..run + 3 * (n + c.len_utf8()));
+                n += c.len_utf8();
             }
             let invalid = chunk.invalid().len();
             if invalid > 0 {
-                let span = from[byte].start..from[byte + invalid - 1].end;
-                decoded.push(char::REPLACEMENT_CHARACTER);
-                origin.extend(std::iter::repeat_n(
-                    span,
-                    char::REPLACEMENT_CHARACTER.len_utf8(),
-                ));
-                byte += invalid;
+                emit(
+                    char::REPLACEMENT_CHARACTER,
+                    run + 3 * n..run + 3 * (n + invalid),
+                );
+                n += invalid;
             }
         }
         if let Some(c) = text[at..].chars().next() {
-            decoded.push(c);
-            origin.extend(std::iter::repeat_n(at..at + c.len_utf8(), c.len_utf8()));
+            emit(c, at..at + c.len_utf8());
             at += c.len_utf8();
         }
     }
-    Some((decoded, origin))
 }
 
-/// `text` with each backslash escape read as one boundary, and for each byte of the result the byte range of `text` it
-/// came from; `None` when `text` holds no backslash. An escape is a run of backslashes (an escape escaped again,
-/// `\\t`, is one too) and what the escape names after it: `\u{…}`, `\uXXXX`, `\xXX`, or one of `t n r 0 b f v a e " '
-/// /` (Rust's, JSON's and C's); it reads as a tab, which starts no token and, as the url crate strips it, ends no
-/// user information. The text as written is read too ([`credentials`]), so a reading that splits finds only more.
-fn escapes_as_boundaries(text: &str) -> Option<(String, Vec<Range<usize>>)> {
-    if !text.contains('\\') {
-        return None;
+/// [`Reader`]: `text` with each escape read as one tab, which starts no token and, as the url crate strips it, ends
+/// no user information; every other character as written. The forms read, and no other:
+/// - a run of backslashes (an escape escaped again, `\\t`, is one) and what it names after it: `u{` and 1 to 6 hex
+///   digits and `}` (Rust's, the data door's), `u` and 4 hex digits (JSON's, serde_json's, toml's, YAML's, any case),
+///   `U` and 8 hex digits (Python's, TOML's, YAML's), `x` and 2 hex digits (Rust's, bstr's, C's), 1 to 3 octal digits
+///   (C's, git's quoted paths: `\033`, `\342\200\256`), or else any one character (a named escape, `\t \n \r \0 \e
+///   \" \' \/`, YAML's `\L \N \P \_`, an unknown letter, a space); a backslash at the end is a run alone;
+/// - caret notation: `^` and one of `@`, `A`-`Z`, `[`, `\`, `]`, `^`, `_` or `?` (`^I`, `^[`).
+///
+/// Each look ahead is bounded (a braced escape looks at most 7 bytes past its `{`), so the walk is linear.
+fn escapes(text: &str, emit: &mut dyn FnMut(char, Range<usize>)) {
+    let bytes = text.as_bytes();
+    let mut at = 0;
+    while at < bytes.len() {
+        let start = at;
+        match bytes[at] {
+            b'\\' => {
+                while bytes.get(at) == Some(&b'\\') {
+                    at += 1;
+                }
+                at += named(text, at);
+                emit('\t', start..at);
+            }
+            b'^' if matches!(bytes.get(at + 1), Some(b'@'..=b'_' | b'?')) => {
+                at += 2;
+                emit('\t', start..at);
+            }
+            _ => {
+                let c = text[at..].chars().next().expect("a character starts here");
+                at += c.len_utf8();
+                emit(c, start..at);
+            }
+        }
     }
+}
+
+/// How many bytes the escape whose backslashes end at byte `at` of `text` names after them ([`escapes`]).
+fn named(text: &str, at: usize) -> usize {
     let bytes = text.as_bytes();
     let hex = |from: usize, count: usize| {
         bytes
             .get(from..from + count)
             .is_some_and(|digits| digits.iter().all(u8::is_ascii_hexdigit))
     };
-    let mut read = String::with_capacity(text.len());
-    let mut origin: Vec<Range<usize>> = Vec::with_capacity(text.len());
-    let mut at = 0;
-    while at < text.len() {
-        if bytes[at] != b'\\' {
-            let c = text[at..].chars().next().expect("a character starts here");
-            read.push(c);
-            origin.extend(std::iter::repeat_n(at..at + c.len_utf8(), c.len_utf8()));
-            at += c.len_utf8();
-            continue;
-        }
-        let start = at;
-        while bytes.get(at) == Some(&b'\\') {
-            at += 1;
-        }
-        let braced = (bytes.get(at + 1) == Some(&b'{'))
-            .then(|| text.get(at + 2..)?.find('}'))
-            .flatten()
-            .filter(|&n| (1..=6).contains(&n) && hex(at + 2, n));
-        at += match (bytes.get(at), braced) {
-            (Some(b'u'), Some(n)) => n + 3,
-            (Some(b'u'), _) if hex(at + 1, 4) => 5,
-            (Some(b'x'), _) if hex(at + 1, 2) => 3,
-            (Some(named), _) if b"tnr0bfvae\"'/".contains(named) => 1,
-            _ => 0,
-        };
-        read.push('\t');
-        origin.push(start..at);
+    match bytes.get(at) {
+        None => 0,
+        Some(b'u') if bytes.get(at + 1) == Some(&b'{') => bytes[at + 2..(at + 9).min(bytes.len())]
+            .iter()
+            .position(|&b| b == b'}')
+            .filter(|&n| (1..=6).contains(&n) && hex(at + 2, n))
+            .map_or(1, |n| n + 3),
+        Some(b'u') if hex(at + 1, 4) => 5,
+        Some(b'U') if hex(at + 1, 8) => 9,
+        Some(b'x') if hex(at + 1, 2) => 3,
+        Some(b'0'..=b'7') => bytes[at..]
+            .iter()
+            .take(3)
+            .take_while(|b| (b'0'..=b'7').contains(b))
+            .count(),
+        Some(_) => text[at..].chars().next().map_or(1, char::len_utf8),
     }
-    Some((read, origin))
 }
 
 /// The byte ranges of the credentials in `text` as written, in order and disjoint: the user information of each
@@ -281,15 +357,24 @@ fn found_in(text: &str, authority: bool) -> Vec<Range<usize>> {
             found.extend(user_information(text, at + "://".len()));
         }
     }
-    // A token: a whole run of letters, digits, `_` and `-` (a token boundary on each side) in an issuer's format.
+    // A token: a whole run of letters, digits, `_` and `-` (a token boundary on each side) in an issuer's format, unless
+    // it starts inside a user information. Those are in order and disjoint (each ends before the `/` that starts the
+    // next `://`), and the runs come in order, so one cursor walks them: linear, however many there are.
+    let informations = found.len();
+    let mut cursor = 0;
     let mut run_start = None;
     for (at, c) in text.char_indices().chain([(text.len(), ' ')]) {
         let in_run = c.is_ascii_alphanumeric() || c == '_' || c == '-';
         match (in_run, run_start) {
             (true, None) => run_start = Some(at),
             (false, Some(start)) => {
-                if is_a_token(&text[start..at]) && !found.iter().any(|r| r.contains(&start)) {
-                    found.push(start..at);
+                if is_a_token(&text[start..at]) {
+                    while cursor < informations && found[cursor].end <= start {
+                        cursor += 1;
+                    }
+                    if !(cursor < informations && found[cursor].contains(&start)) {
+                        found.push(start..at);
+                    }
                 }
                 run_start = None;
             }
@@ -311,7 +396,7 @@ fn found_in(text: &str, authority: bool) -> Vec<Range<usize>> {
 /// empty once what the url crate strips is gone) or is a token itself (a `git@` user is none).
 ///
 /// A line feed ends nothing in a file's text either (D-27(3), the safe side): `see http://localhost:8080` on one line
-/// and `ops@example.com` on the next read as one authority, so the mask writes `see http://****@example.com`, the
+/// and `ops@example.com` on the next read as one authority, so the mask writes `see http://‹masked›@example.com`, the
 /// host and the line break gone, rather than tell a URL the url crate would read across lines from two lines.
 /// Intended; pinned by `remedy/masked.rs`.
 fn user_information(text: &str, start: usize) -> Option<Range<usize>> {

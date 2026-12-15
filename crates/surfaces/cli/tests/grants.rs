@@ -692,15 +692,15 @@ fn a_root_s_name_and_target_are_listed_with_a_credential_masked() {
         for key in ["9849dd7b7fa51192", "21f575e1710302d9"] {
             assert!(!text.contains(key), "{args:?}: {key} in {text}");
         }
-        assert!(text.contains("****"), "{args:?}: {text}");
+        assert!(text.contains("‹masked›"), "{args:?}: {text}");
     }
     let listed = fx.json(&["grants", "--format", "json"]);
-    assert_eq!(listed["roots"][0]["name"], "****", "{listed}");
+    assert_eq!(listed["roots"][0]["name"], "‹masked›", "{listed}");
     assert!(
         listed["roots"][0]["target"]
             .as_str()
             .unwrap()
-            .ends_with("/****"),
+            .ends_with("/‹masked›"),
         "{listed}"
     );
 }

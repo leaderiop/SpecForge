@@ -186,7 +186,7 @@ mod tests {
                 assert!(data.contains(KEY), "{data}");
                 let shown = crate::credential_shape::redacted(&data);
                 assert!(
-                    !shown.contains(KEY) && shown.contains("****"),
+                    !shown.contains(KEY) && shown.contains("‹masked›"),
                     "{before:?}: {shown}"
                 );
             }

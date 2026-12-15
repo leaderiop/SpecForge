@@ -455,7 +455,7 @@ fn a_publish_names_a_registry_alias_with_a_credential_masked() {
 
     let published = report(&binary(dir.path(), &wasm), &registry, &runtime);
 
-    assert_eq!(published.result.expect("published").registry, "****");
+    assert_eq!(published.result.expect("published").registry, "‹masked›");
 }
 
 /// The version's address a publish names is under the registry's root as the user wrote it: a key right after any
@@ -476,7 +476,7 @@ fn a_publish_masks_a_key_in_the_address_it_names() {
             .url;
 
         assert!(
-            !url.contains("10302d99b29fac9c") && url.contains("****"),
+            !url.contains("10302d99b29fac9c") && url.contains("‹masked›"),
             "{before:?}: {url}"
         );
         assert!(

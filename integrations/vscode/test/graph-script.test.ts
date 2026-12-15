@@ -97,7 +97,7 @@ test("hovering a kind's group and an entity shows each tooltip's display members
             id: "D-01",
             kind: "decision",
             title: "Use ghp_TITLEu8jzPde0IgxLd6GncfBAepfJBd0Kh8o\u202eSQL",
-            display: { id: "D-01", kind: "decision", title: "Use ****\u202eSQL" },
+            display: { id: "D-01", kind: "decision", title: "Use ‹masked›\u202eSQL" },
           },
         ],
         edges: [],
@@ -120,7 +120,7 @@ test("hovering a kind's group and an entity shows each tooltip's display members
   entity.fire("mouseenter", { clientX: 10, clientY: 50 });
   assert.equal(
     tooltip.textContent,
-    "decision: D-01\nUse ****\\u{202e}SQL\nClick: highlight connections\nDouble-click: focus entity graph"
+    "decision: D-01\nUse ‹masked›\\u{202e}SQL\nClick: highlight connections\nDouble-click: focus entity graph"
   );
   group.fire("mouseleave", {});
   assert.ok(tooltip.classes.has("hidden"));

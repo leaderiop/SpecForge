@@ -1,6 +1,6 @@
 //! What a model reads over MCP (D-27(1)): prose (a title, a field's value, a markdown export, the graph, brief and
 //! context resources) is masked through the display door; what a later call acts on (an entity's id, a path, a URI, a
-//! span) stays exact. A tool that writes refuses a value that holds the mask (E125), naming the argument, so `****`
+//! span) stays exact. A tool that writes refuses a value that holds the mask (E125), naming the argument, so `‹masked›`
 //! never lands in a file in place of a key.
 
 use crate::support::mcp_process::{initialize, request};
@@ -63,7 +63,7 @@ fn a_model_reads_prose_masked_and_ids_paths_and_spans_exact() {
     for id in 2..=10 {
         let text = reply(&replies, id);
         assert!(
-            !text.contains(KEY) && text.contains("****"),
+            !text.contains(KEY) && text.contains("‹masked›"),
             "reply {id}: {text}"
         );
     }
@@ -107,26 +107,26 @@ fn a_writing_tool_refuses_a_value_that_holds_the_mask_and_names_it() {
         tool(
             2,
             "specforge.edit",
-            json!({"edits": [{"op": "retitle", "entity_id": "bar", "title": "Bar ****"}]}),
+            json!({"edits": [{"op": "retitle", "entity_id": "bar", "title": "Bar ‹masked›"}]}),
         ),
         tool(
             3,
             "specforge.edit",
-            json!({"edits": [{"op": "set", "entity_id": "bar", "field": "contract", "value": "use ****"}],
+            json!({"edits": [{"op": "set", "entity_id": "bar", "field": "contract", "value": "use ‹masked›"}],
                    "dry_run": true}),
         ),
         tool(
             4,
             "specforge.rename",
-            json!({"entity_id": "bar", "new_name": "bar_****"}),
+            json!({"entity_id": "bar", "new_name": "bar_‹masked›"}),
         ),
         tool(
             5,
             "specforge.settings_set",
-            json!({"extension": "@gsd/core", "name": "x", "value": "****"}),
+            json!({"extension": "@gsd/core", "name": "x", "value": "‹masked›"}),
         ),
         // A read takes the mask as any text: a search for it is no write.
-        tool(6, "specforge.search", json!({"query": "****"})),
+        tool(6, "specforge.search", json!({"query": "‹masked›"})),
     ]);
     for (id, argument) in [
         (2, "edits[0].title"),

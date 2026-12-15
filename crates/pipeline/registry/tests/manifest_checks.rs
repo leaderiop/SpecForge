@@ -26,6 +26,6 @@ fn a_credential_right_after_an_escaped_character_in_a_checks_key_is_masked() {
             w019[0]
         );
         assert!(w019[0].contains("'gadget.k"), "{before:?}: {}", w019[0]);
-        assert!(w019[0].contains("****'"), "{before:?}: {}", w019[0]);
+        assert!(w019[0].contains("‹masked›'"), "{before:?}: {}", w019[0]);
     }
 }

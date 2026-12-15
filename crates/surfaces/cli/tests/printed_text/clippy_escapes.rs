@@ -2,9 +2,10 @@
 //! `disallowed-methods` names every escape (`str`, `char`, `u8` and `[u8]`'s `escape_*`, `std::ascii::escape_default`),
 //! as a method, a path call or a function value; only common's door functions carry an `#[expect]` of it (the gate's
 //! clippy row). An escape no lint names (a `{:?}` of text, serde_json's quoting, a dependency's error text, a guest's
-//! message) is no longer looked for here: the mask reads each backslash escape as a boundary, so the display door
-//! masks a key behind any escape when the text reaches it (D-27(2)), as common's property test proves for every key
-//! shape, every control and bidirectional character and every escape form (`credential_shape/escaped.rs`).
+//! message) is no longer looked for here: the mask reads each escape of the forms its reading names as a boundary,
+//! so the display door masks a key behind one when the text reaches it (D-27(2), D-28(6)), as common's property test
+//! proves for every key shape, every control and bidirectional character and every form it reads
+//! (`credential_shape/escaped.rs`).
 
 /// Every escape Rust has, which `crates/clippy.toml` names for every crate under `crates/`.
 const ESCAPES: &[&str] = &[

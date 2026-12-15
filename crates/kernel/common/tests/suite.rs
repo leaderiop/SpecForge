@@ -5,6 +5,8 @@
 mod diagnostic;
 #[path = "json_span.rs"]
 mod json_span;
+#[path = "mask_cost.rs"]
+mod mask_cost;
 #[path = "present.rs"]
 mod present;
 #[path = "project_files.rs"]

@@ -50,7 +50,7 @@ impl std::fmt::Debug for RegistryCredential {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("RegistryCredential")
             .field("root", &self.root)
-            .field("token", &"****")
+            .field("token", &specforge_common::credential_shape::MASK)
             .finish()
     }
 }
@@ -64,7 +64,7 @@ impl std::fmt::Debug for RegistryCredential {
 /// holds a control character) is E067 and is left out;
 /// the caller refuses the configuration (`specforge_ops_registry::configured`).
 /// An entry's text is quoted printable in every diagnostic (ADR 0245), a credential it holds redacted (a URL's user
-/// information, `https://****@host`) on the raw text first ([`said`], D-19).
+/// information, `https://‹masked›@host`) on the raw text first ([`said`], D-19).
 pub fn parse_registries_from_config(config_json: &str) -> (Vec<RegistryConfig>, Vec<Diagnostic>) {
     read_registries(config_json)
 }

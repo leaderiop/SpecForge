@@ -55,7 +55,7 @@ mod tests {
             assert!(
                 diagnostic
                     .message
-                    .starts_with(&format!("'@acme/x{written}****' is not a package name")),
+                    .starts_with(&format!("'@acme/x{written}‹masked›' is not a package name")),
                 "{}",
                 diagnostic.message.as_str()
             );

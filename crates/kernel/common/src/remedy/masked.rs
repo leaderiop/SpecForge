@@ -23,7 +23,7 @@ fn every_escape_masks_a_key_right_after_any_character_it_escapes() {
             ("escaped", escaped(&text, true).into_owned()),
         ] {
             assert!(!shown.contains(KEY), "{name}: {shown}");
-            assert!(shown.contains("****"), "{name}: {shown}");
+            assert!(shown.contains("‹masked›"), "{name}: {shown}");
             // Masked again (a later mask of escaped text turned back by hand): nothing changes.
             assert_eq!(
                 crate::credential_shape::redacted(&shown),
@@ -35,7 +35,7 @@ fn every_escape_masks_a_key_right_after_any_character_it_escapes() {
     // A key that is a bare shell word is never written bare.
     assert_eq!(
         crate::remedy::command("specforge login {}", &[KEY]),
-        "specforge login '****'"
+        "specforge login '‹masked›'"
     );
     // Text that holds no credential is written as before.
     assert_eq!(
@@ -55,7 +55,7 @@ fn display_json_is_masked_on_each_string_s_value_not_on_its_escapes() {
     let read: serde_json::Value = serde_json::from_str(&text).unwrap();
     assert_eq!(
         read,
-        serde_json::json!({ "a\n": ["x\n****", "y\u{202e}****", "sk-learn"], "****": 1 })
+        serde_json::json!({ "a\n": ["x\n‹masked›", "y\u{202e}‹masked›", "sk-learn"], "‹masked›": 1 })
     );
     assert_eq!(
         printable_json(&serde_json::json!({"a": "sk-learn"})).unwrap(),
@@ -104,7 +104,7 @@ fn a_password_after_a_character_the_url_crate_strips_is_masked_by_one_escape() {
         ] {
             assert!(!shown.contains("LEAKPW"), "{name}: {shown}");
             assert!(
-                shown.contains("https://****@reg.example/x"),
+                shown.contains("https://‹masked›@reg.example/x"),
                 "{name}: {shown}"
             );
         }
@@ -115,7 +115,7 @@ fn a_password_after_a_character_the_url_crate_strips_is_masked_by_one_escape() {
         "A1b2C3d4E5".repeat(2),
         &"f6G7h8".repeat(3)[..16]
     );
-    assert_eq!(printable(&split), "https://****@h.example/x");
+    assert_eq!(printable(&split), "https://‹masked›@h.example/x");
     // Nothing else changes: a line feed after a URL's host still ends nothing a mask reads, and no `@` follows.
     assert_eq!(
         printable("see https://h.example\nnext"),
@@ -130,15 +130,15 @@ fn a_password_after_a_character_the_url_crate_strips_is_masked_by_one_escape() {
 fn a_user_information_across_a_line_break_is_masked_as_one() {
     assert_eq!(
         printable_lines("see http://localhost:8080\nops@example.com"),
-        "see http://****@example.com"
+        "see http://‹masked›@example.com"
     );
     assert_eq!(
         printable_lines("https://h.example:443\tadmin@corp.example"),
-        "https://****@corp.example"
+        "https://‹masked›@corp.example"
     );
     assert_eq!(
         printable("see http://localhost:8080\nops@example.com"),
-        "see http://****@example.com"
+        "see http://‹masked›@example.com"
     );
     // With no `@` after the break, the line break and both lines stay.
     assert_eq!(
@@ -191,7 +191,7 @@ fn a_held_value_is_masked_in_every_string_and_key() {
     hold_printable(&mut value, DECLARED_LINES);
     assert_eq!(
         value,
-        serde_json::json!({ "k\\n****": ["v\\u{1b}****"], "starter_template": "a\n****\n" })
+        serde_json::json!({ "k\\n‹masked›": ["v\\u{1b}‹masked›"], "starter_template": "a\n‹masked›\n" })
     );
 }
 
@@ -212,7 +212,9 @@ fn printable_lines_at_moves_a_byte_past_each_mask_and_each_escape() {
         );
         if inside {
             assert!(
-                there.is_some_and(|t| t == '*' || t == ' ' || t == '@'),
+                there.is_some_and(|t| crate::credential_shape::MASK.contains(t)
+                    || t == ' '
+                    || t == '@'),
                 "{at} -> {there:?}"
             );
         }

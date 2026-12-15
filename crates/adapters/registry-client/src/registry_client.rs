@@ -50,7 +50,7 @@ pub enum RegistryError {
 impl RegistryError {
     /// This error as a diagnostic: its variant's sentence, built from its raw fields and written through the door
     /// ([`printable`]): a credential it repeats (a registry URL's user information, in a timeout or a network
-    /// error) written `****` on the raw text, then the whole sentence printable (`remedy::printable`, ADR 0245), so
+    /// error) written `‹masked›` on the raw text, then the whole sentence printable (`remedy::printable`, ADR 0245), so
     /// every field of every variant reaches each surface as harmless text and a key right after an escaped character
     /// is masked too (D-19). Every suggestion is the host's own sentence.
     pub fn to_diagnostic(&self) -> Diagnostic {

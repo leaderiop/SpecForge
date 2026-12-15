@@ -73,7 +73,7 @@ fn timeout_error_produces_diagnostic() {
     assert!(diag.message.contains("registry.specforge.dev"));
 }
 
-// A registry URL a timeout or a network error repeats keeps its host, its user information written `****`.
+// A registry URL a timeout or a network error repeats keeps its host, its user information written `‹masked›`.
 #[test]
 fn a_registry_url_s_user_information_is_redacted_in_every_message() {
     let timeout = RegistryError::Timeout {
@@ -86,7 +86,9 @@ fn a_registry_url_s_user_information_is_redacted_in_every_message() {
         timeout.message
     );
     assert!(
-        timeout.message.contains("https://****@reg.example/v1/x"),
+        timeout
+            .message
+            .contains("https://‹masked›@reg.example/v1/x"),
         "{}",
         timeout.message
     );
@@ -366,7 +368,7 @@ fn an_error_masks_a_credential_right_after_an_escaped_character() {
         .to_diagnostic();
         assert_eq!(
             diagnostic.message.as_str(),
-            format!("Registry network error: refused at r{written}****")
+            format!("Registry network error: refused at r{written}‹masked›")
         );
     }
 }
@@ -417,7 +419,7 @@ fn a_key_after_any_escape_in_a_root_is_masked_in_r005_and_r004() {
         assert!(!diagnostic.message.contains(MARK), "{before:?}");
         assert_eq!(
             diagnostic.message.as_str(),
-            refused(&format!("http://127.0.0.1:1/p{written}****")),
+            refused(&format!("http://127.0.0.1:1/p{written}‹masked›")),
             "{before:?}"
         );
     }
@@ -458,7 +460,7 @@ fn a_key_after_any_escape_in_a_root_is_masked_in_r005_and_r004() {
         assert_eq!(
             diagnostic.message.as_str(),
             format!(
-                "Registry request timed out: http://127.0.0.1:{port}/p{written}****/v1/packages/@acme%2Fx"
+                "Registry request timed out: http://127.0.0.1:{port}/p{written}‹masked›/v1/packages/@acme%2Fx"
             )
         );
     }

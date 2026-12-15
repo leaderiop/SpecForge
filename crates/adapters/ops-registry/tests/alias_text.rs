@@ -32,7 +32,7 @@ fn aliases() -> Vec<String> {
 /// `text` holds no run of the key and no raw control or bidirectional character, and something in it was masked.
 fn masked(text: &str, what: &str) {
     assert!(
-        !text.contains(MARK) && text.contains("****"),
+        !text.contains(MARK) && text.contains("‹masked›"),
         "{what}: {text}"
     );
     assert!(

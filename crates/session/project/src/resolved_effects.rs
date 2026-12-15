@@ -75,7 +75,7 @@ impl Reader<'_> {
     }
 
     /// E109 at `path`: one line, as the written keys and values it quotes are escaped (a decoded `\n` forges none),
-    /// a credential they hold redacted (`https://****@host`) on the raw text first (D-19).
+    /// a credential they hold redacted (`https://‹masked›@host`) on the raw text first (D-19).
     fn e109(&mut self, path: &[&str], why: impl Into<String>) {
         let mut diagnostic = Diagnostic::new(
             codes::E109,

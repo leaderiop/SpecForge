@@ -25,7 +25,7 @@ fn the_indexing_log_masks_a_credential_the_spec_root_holds_and_the_watchers_keep
     let logs = logs(served.opening());
     assert!(
         logs.contains(&format!(
-            "specforge-lsp: indexed 1 .spec files from {root}/****"
+            "specforge-lsp: indexed 1 .spec files from {root}/‹masked›"
         )),
         "{logs:?}"
     );
@@ -65,7 +65,7 @@ fn the_indexing_log_masks_a_credential_right_after_an_escaped_character() {
         let logs = logs(served.opening());
         assert!(
             logs.contains(&format!(
-                "specforge-lsp: indexed 1 .spec files from {root}/s{written}****"
+                "specforge-lsp: indexed 1 .spec files from {root}/s{written}‹masked›"
             )),
             "{before:?}: {logs:?}"
         );

@@ -692,7 +692,7 @@ fn a_member_s_name_is_written_escaped_and_a_credential_shaped_one_masked() {
         "{found:#?}"
     );
     assert!(
-        found.iter().any(|(_, m, _)| m.starts_with("'****'")),
+        found.iter().any(|(_, m, _)| m.starts_with("'‹masked›'")),
         "{found:#?}"
     );
 }
@@ -711,7 +711,7 @@ fn a_credential_right_after_an_escaped_character_in_a_member_s_name_is_masked() 
         for text in [message, help] {
             assert!(!text.contains("10302d99b29fac9c"), "{before}: {text}");
         }
-        let name = format!(r#"'["top{before}****"]'"#);
+        let name = format!(r#"'["top{before}‹masked›"]'"#);
         assert_eq!(
             *message,
             format!(
@@ -738,7 +738,9 @@ fn a_non_string_item_masks_a_credential_right_after_an_escaped_character() {
         let message = diagnostic.message.as_str();
         assert!(!message.contains("10302d99b29fac9c"), "{before}: {message}");
         assert!(
-            message.contains(&format!(r#"found {{"o":"v{written}****"}}; it is ignored"#)),
+            message.contains(&format!(
+                r#"found {{"o":"v{written}‹masked›"}}; it is ignored"#
+            )),
             "{before}: {message}"
         );
     }

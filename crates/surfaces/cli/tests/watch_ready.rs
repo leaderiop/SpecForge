@@ -113,7 +113,7 @@ fn the_ready_line_masks_a_credential_the_spec_root_holds_and_the_ready_event_nam
 
     let human = first_line(&project, &["watch"], "specforge watch:");
     assert!(!human.contains("9849dd7b"), "{human}");
-    assert!(human.contains("/**** (1 files"), "{human}");
+    assert!(human.contains("/‹masked› (1 files"), "{human}");
 
     let ready = first_line(
         &project,
@@ -127,7 +127,7 @@ fn the_ready_line_masks_a_credential_the_spec_root_holds_and_the_ready_event_nam
             .is_some_and(|root| root.ends_with(&format!("/{KEY}"))),
         "{ready}"
     );
-    assert!(!ready.contains("****"), "{ready}");
+    assert!(!ready.contains("‹masked›"), "{ready}");
 }
 
 /// The human ready line masks a credential right after an escaped character in the spec root (a line feed, a
@@ -148,7 +148,7 @@ fn the_ready_line_masks_a_credential_right_after_an_escaped_character() {
         let human = first_line(&project, &["watch"], "specforge watch:");
         assert!(!human.contains("10302d99b29fac9c"), "{before:?}: {human}");
         assert!(
-            human.contains(&format!("/s{written}**** (1 files")),
+            human.contains(&format!("/s{written}‹masked› (1 files")),
             "{before:?}: {human}"
         );
     }

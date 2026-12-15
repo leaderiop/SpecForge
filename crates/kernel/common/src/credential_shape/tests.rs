@@ -26,9 +26,9 @@ fn a_url_s_user_information_and_a_known_token_are_credentials() {
     }
     assert_eq!(
         redacted("https://bob:pw@reg.example/v1"),
-        "https://****@reg.example/v1"
+        "https://‹masked›@reg.example/v1"
     );
-    assert_eq!(redacted(&format!("x {classic} y")), "x **** y");
+    assert_eq!(redacted(&format!("x {classic} y")), "x ‹masked› y");
 }
 
 /// Each issuer's real token format: its prefix and the length of the body that follows it in a token it issues
@@ -60,14 +60,17 @@ fn every_issuer_s_real_token_is_a_credential_and_every_slack_token_type_is() {
         };
         let token = format!("{prefix}{}", body.get(..*real).unwrap());
         assert!(holds_a_credential(&token), "{token}");
-        assert_eq!(redacted(&format!("v={token};")), "v=****;", "{token}");
+        assert_eq!(redacted(&format!("v={token};")), "v=‹masked›;", "{token}");
     }
     // Slack: `xox` and the token type (a, b, e, p, r, s), or `xapp`, then a numeric id ended by `-`.
     for kind in ["xoxa", "xoxb", "xoxe", "xoxp", "xoxr", "xoxs", "xapp"] {
         let token = format!("{kind}-1234567890-LEAKSLACKTOKEN");
         assert!(holds_a_credential(&token), "{token}");
     }
-    assert_eq!(redacted("xoxe.xoxp-1-LEAKREFRESH0123456789"), "xoxe.****");
+    assert_eq!(
+        redacted("xoxe.xoxp-1-LEAKREFRESH0123456789"),
+        "xoxe.‹masked›"
+    );
     for plain in [
         "xox-1234567890-abc",
         "xoxB-1234567890-abc",
@@ -89,19 +92,25 @@ fn every_issuer_s_real_token_is_a_credential_and_every_slack_token_type_is() {
 #[test]
 fn a_url_s_user_information_runs_to_the_last_at_of_its_authority() {
     for (text, shown) in [
-        ("https://bob:p@ss@h.example/x", "https://****@h.example/x"),
+        (
+            "https://bob:p@ss@h.example/x",
+            "https://‹masked›@h.example/x",
+        ),
         (
             "'https://u:p1@p2@h' is not a host",
-            "'https://****@h' is not a host",
+            "'https://‹masked›@h' is not a host",
         ),
         (
             "https://bob:LEAKA@LEAKB@reg.example?q=a@b#c@d",
-            "https://****@reg.example?q=a@b#c@d",
+            "https://‹masked›@reg.example?q=a@b#c@d",
         ),
-        ("https://u:p@h.example/a@b", "https://****@h.example/a@b"),
+        (
+            "https://u:p@h.example/a@b",
+            "https://‹masked›@h.example/a@b",
+        ),
         (
             "a http://u:p@h and git+ssh://v:q@w@k",
-            "a http://****@h and git+ssh://****@k",
+            "a http://‹masked›@h and git+ssh://‹masked›@k",
         ),
     ] {
         assert_eq!(redacted(text), shown, "{text}");
@@ -149,7 +158,7 @@ fn a_value_is_redacted_at_every_depth_and_kept_otherwise() {
     assert_eq!(
         redacted_value(&value),
         serde_json::json!({
-            "****": ["main", {"url": "https://****@h.example/x"}],
+            "‹masked›": ["main", {"url": "https://‹masked›@h.example/x"}],
             "image": "nginx:1.25@sha256:abc",
             "n": 1,
             "b": true,
@@ -359,7 +368,7 @@ fn a_value_is_redacted_raw_then_escaped() {
     ] {
         assert_eq!(
             crate::remedy::printable(&format!("a{before}{KEY}")),
-            format!("a{written}****")
+            format!("a{written}‹masked›")
         );
     }
     // Escaped first, the `n` of `\n` would start the run, which is no token, and a later mask would find no key; but
@@ -372,7 +381,7 @@ fn a_value_is_redacted_raw_then_escaped() {
     }
     // What an escape outside common writes, the letter of `\n` before the key, is masked too: the mask reads the
     // escape as a boundary (D-27(2)).
-    assert_eq!(redacted(&format!("a\\n{KEY}")), "a\\n****");
+    assert_eq!(redacted(&format!("a\\n{KEY}")), "a\\n‹masked›");
     assert_eq!(
         crate::remedy::printable("sk-learn-pipeline\u{202e}x"),
         r"sk-learn-pipeline\u{202e}x"
@@ -386,7 +395,7 @@ fn every_sk_family_is_masked_and_every_look_alike_is_whole() {
         .filter_map(|(text, key)| {
             let quoted = format!("\"!{text}\"");
             let shown = redacted(&quoted);
-            let masked = shown == "\"!****\"";
+            let masked = shown == "\"!‹masked›\"";
             (masked != *key || holds_a_credential(text) != *key)
                 .then(|| format!("{text} -> {shown}"))
         })
@@ -400,13 +409,13 @@ fn every_sk_family_is_masked_and_every_look_alike_is_whole() {
 fn an_authority_s_user_information_is_masked_without_a_scheme() {
     assert_eq!(
         redacted_authority("u:LEAKPW1@LEAKPW2@h.example"),
-        "****@h.example"
+        "‹masked›@h.example"
     );
     assert_eq!(redacted_authority("git@github.com"), "git@github.com");
     assert_eq!(redacted_authority("a.example"), "a.example");
     assert_eq!(
         redacted_authority("https://u:p@h.example/x"),
-        "https://****@h.example/x"
+        "https://‹masked›@h.example/x"
     );
 }
 
@@ -419,13 +428,13 @@ fn a_url_right_after_a_wide_character_is_masked() {
         let text = format!("d{before}https://u:LEAKUIP1@LEAKUIP2@h.example/x");
         assert_eq!(
             redacted(&text),
-            format!("d{before}https://****@h.example/x")
+            format!("d{before}https://‹masked›@h.example/x")
         );
         assert!(holds_a_credential(&text), "{before}");
     }
     assert_eq!(
         crate::remedy::printable("d\u{202e}https://u:LEAKUIP1@LEAKUIP2@h.example/x"),
-        r"d\u{202e}https://****@h.example/x"
+        r"d\u{202e}https://‹masked›@h.example/x"
     );
 }
 
@@ -438,7 +447,7 @@ fn a_url_after_any_prefix_in_its_token_is_masked() {
         let text = format!("{before}https://u:LEAKUIP1@h.example/x");
         assert_eq!(
             redacted(&text),
-            format!("{before}https://****@h.example/x"),
+            format!("{before}https://‹masked›@h.example/x"),
             "{before:?}"
         );
         assert!(holds_a_credential(&text), "{before:?}");
@@ -464,23 +473,23 @@ fn a_credential_behind_a_percent_escape_is_masked() {
         let text = format!("http://127.0.0.1:1/p{escape}{KEY}/v1/packages/@acme%2Fx");
         assert_eq!(
             redacted(&text),
-            format!("http://127.0.0.1:1/p{escape}****/v1/packages/@acme%2Fx"),
+            format!("http://127.0.0.1:1/p{escape}‹masked›/v1/packages/@acme%2Fx"),
             "{escape}"
         );
         assert!(holds_a_credential(&text), "{escape}");
         assert_eq!(
             crate::remedy::printable(&text),
-            format!("http://127.0.0.1:1/p{escape}****/v1/packages/@acme%2Fx")
+            format!("http://127.0.0.1:1/p{escape}‹masked›/v1/packages/@acme%2Fx")
         );
     }
     // A key whose own letter is escaped is a key once decoded: the escape is masked with it.
-    assert_eq!(redacted(&format!("p/%73{}", &KEY[1..])), "p/****");
+    assert_eq!(redacted(&format!("p/%73{}", &KEY[1..])), "p/‹masked›");
     // An escape that is no UTF-8 is no letter: the key after it starts a token.
-    assert_eq!(redacted(&format!("p%FF{KEY}")), "p%FF****");
+    assert_eq!(redacted(&format!("p%FF{KEY}")), "p%FF‹masked›");
     // A URL's user information written with an escaped `:`.
     assert_eq!(
         redacted("https://u%3ALEAKUIP1@h.example/x"),
-        "https://****@h.example/x"
+        "https://‹masked›@h.example/x"
     );
     for text in [
         "http://127.0.0.1:1/p%E2%80%AEx/v1",

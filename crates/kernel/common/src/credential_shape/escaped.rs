@@ -1,8 +1,9 @@
-//! The mask reads escapes (D-27(2)): whatever escape another writer made of a text (Rust's Debug, `escape_debug`,
-//! `escape_default`, `[u8]::escape_ascii`, serde_json, JSON's `\uXXXX`, the data door, an escape escaped again), one
-//! mask of what it wrote finds every key the raw text held, after, before or between any control or bidirectional
-//! character. This takes the place of a text guard over `{:?}`: what is written past common's doors is masked when it
-//! reaches one, whoever escaped it.
+//! The mask reads escapes (D-27(2), D-28(6)): whatever escape a writer made of a text in a form the mask reads (Rust's
+//! Debug, `escape_debug`, `escape_default`, `[u8]::escape_ascii`, serde_json, JSON's `\uXXXX`, the data door, C's and
+//! git's octal, Python's `\U`, YAML's named escapes, caret notation, a backslash escape percent-encoded, an escape
+//! escaped again), one mask of what it wrote finds every key the raw text held, after, before or between any control
+//! or bidirectional character. This takes the place of a text guard over `{:?}`: what is written past common's doors
+//! is masked when it reaches one, whoever escaped it.
 
 use super::*;
 
@@ -39,17 +40,59 @@ fn controls() -> Vec<char> {
         .collect()
 }
 
-/// Each escape a writer outside common's doors makes of a whole text, by name.
+/// `text` with each character outside printable ASCII written by `escape`, and a backslash written `\\`.
+fn each(text: &str, escape: impl Fn(char) -> String) -> String {
+    text.chars()
+        .map(|c| match c {
+            '\\' => "\\\\".to_string(),
+            ' '..='~' => c.to_string(),
+            _ => escape(c),
+        })
+        .collect()
+}
+
+/// YAML's escape of `c` (YAML 1.2, 5.7): a named escape where it has one, else `\x`, `\u` or `\U`.
+fn yaml(c: char) -> String {
+    match c {
+        '\0' => "\\0".into(),
+        '\u{7}' => "\\a".into(),
+        '\u{8}' => "\\b".into(),
+        '\t' => "\\t".into(),
+        '\n' => "\\n".into(),
+        '\u{b}' => "\\v".into(),
+        '\u{c}' => "\\f".into(),
+        '\r' => "\\r".into(),
+        '\u{1b}' => "\\e".into(),
+        '\u{85}' => "\\N".into(),
+        '\u{a0}' => "\\_".into(),
+        '\u{2028}' => "\\L".into(),
+        '\u{2029}' => "\\P".into(),
+        c if (c as u32) < 0x100 => format!("\\x{:02x}", c as u32),
+        c => format!("\\u{:04x}", c as u32),
+    }
+}
+
+/// Caret notation of `c`: a C0 character as `^@`..`^_`, DEL as `^?`; any other character as it is.
+fn caret(c: char) -> String {
+    match c as u32 {
+        code @ 0..0x20 => format!("^{}", char::from(b'@' + code as u8)),
+        0x7f => "^?".into(),
+        _ => c.to_string(),
+    }
+}
+
+/// Each escape a writer outside common's doors makes of a whole text, by name: one per form the mask reads.
 #[expect(
     clippy::disallowed_methods,
     reason = "the escapes the mask must read: each is what another writer makes of a text"
 )]
 fn forms(text: &str) -> Vec<(&'static str, String)> {
-    let json_ascii: String = text
-        .chars()
-        .map(|c| match c {
-            ' '..='~' => c.to_string(),
-            _ => format!("\\u{:04x}", c as u32),
+    let octal: String = text
+        .bytes()
+        .map(|b| match b {
+            b'\\' => "\\\\".to_string(),
+            b' '..=b'~' => char::from(b).to_string(),
+            _ => format!("\\{b:03o}"),
         })
         .collect();
     vec![
@@ -62,17 +105,34 @@ fn forms(text: &str) -> Vec<(&'static str, String)> {
             "serde_json",
             serde_json::to_string(text).expect("a string is JSON"),
         ),
-        ("JSON \\uXXXX", json_ascii),
+        (
+            "JSON \\uXXXX",
+            each(text, |c| format!("\\u{:04x}", c as u32)),
+        ),
         ("exact", String::from(crate::remedy::exact(text))),
         (
             "json_document",
             String::from(crate::remedy::json_document(text, false).expect("a string is JSON")),
         ),
+        ("C and git octal \\NNN", octal),
+        (
+            "Python \\UXXXXXXXX",
+            each(text, |c| format!("\\U{:08x}", c as u32)),
+        ),
+        ("YAML", each(text, yaml)),
+        ("caret ^X", text.chars().map(caret).collect::<String>()),
+        (
+            "Debug percent-encoded %5C",
+            format!("{text:?}").replace('\\', "%5C"),
+        ),
     ]
 }
 
+/// How many forms [`forms`] writes.
+const FORMS: usize = 14;
+
 #[test]
-fn one_mask_of_any_escape_finds_every_key_after_before_or_between_any_control() {
+fn one_mask_of_each_form_read_finds_every_key_after_before_or_between_any_control() {
     let keys = keys();
     let controls = controls();
     let mut checked = 0;
@@ -84,7 +144,9 @@ fn one_mask_of_any_escape_finds_every_key_after_before_or_between_any_control() 
                 format!("{c}{key}{c}"),
                 format!("see https://bob:{c}{key}@reg.example/x"),
             ] {
-                for (form, written) in forms(&raw) {
+                let forms = forms(&raw);
+                assert_eq!(forms.len(), FORMS);
+                for (form, written) in forms {
                     assert!(
                         written.contains(key.as_str()),
                         "{form} of {raw:?} hides the key itself"
@@ -104,7 +166,52 @@ fn one_mask_of_any_escape_finds_every_key_after_before_or_between_any_control() 
             }
         }
     }
-    assert_eq!(checked, keys.len() * controls.len() * 4 * 9);
+    assert_eq!(checked, keys.len() * controls.len() * 4 * FORMS);
+}
+
+/// Every form RR14-05 named that no writer of the product makes, a key right after each: masked by one mask, through
+/// [`redacted`], `printable` and `printable_lines` alike.
+#[test]
+fn every_escape_form_the_doc_names_masks_a_key_right_after_it() {
+    let key = &keys()[0];
+    for form in [
+        "\\011",
+        "\\033",
+        "\\342\\200\\256",
+        "\\0",
+        "\\U0000202e",
+        "\\U0000001B",
+        "\\L",
+        "\\N",
+        "\\P",
+        "\\_",
+        "\\c",
+        "\\k",
+        "\\ ",
+        "\\é",
+        "^I",
+        "^@",
+        "^_",
+        "^?",
+        "%5Ct",
+        "%5Cu202e",
+        "%5C%5Cn",
+        "%5Cx1b",
+        "\\u{1b}",
+        "\\u001B",
+        "\\x1B",
+        "\\\\\\t",
+    ] {
+        let text = format!("a{form}{key}");
+        let masked = format!("a{form}{MASK}");
+        assert_eq!(redacted(&text), masked.as_str(), "{form}");
+        assert_eq!(crate::remedy::printable(&text), masked.as_str(), "{form}");
+        assert_eq!(
+            crate::remedy::printable_lines(&text),
+            masked.as_str(),
+            "{form}"
+        );
+    }
 }
 
 /// What the escape reading adds is only more: text that holds no key is shown as it was, and a key the text as written
@@ -112,11 +219,20 @@ fn one_mask_of_any_escape_finds_every_key_after_before_or_between_any_control() 
 #[test]
 fn reading_escapes_as_boundaries_masks_only_the_key() {
     let key = &keys()[0];
-    assert_eq!(redacted(&format!("a\\t{key}")), "a\\t****");
-    assert_eq!(redacted(&format!("a\\u{{202e}}{key}")), "a\\u{202e}****");
-    assert_eq!(redacted(&format!("a\\u001b{key}\\n")), "a\\u001b****\\n");
-    assert_eq!(redacted(&format!("a\\\\t{key}")), "a\\\\t****");
-    assert_eq!(redacted(&format!("C:\\tools\\{key}")), "C:\\tools\\****");
+    assert_eq!(redacted(&format!("a\\t{key}")), "a\\t‹masked›");
+    assert_eq!(
+        redacted(&format!("a\\u{{202e}}{key}")),
+        "a\\u{202e}‹masked›"
+    );
+    assert_eq!(
+        redacted(&format!("a\\u001b{key}\\n")),
+        "a\\u001b‹masked›\\n"
+    );
+    assert_eq!(redacted(&format!("a\\\\t{key}")), "a\\\\t‹masked›");
+    assert_eq!(
+        redacted(&format!("C:\\tools\\{key}")),
+        "C:\\tools\\‹masked›"
+    );
     for plain in [
         "C:\\tools\\new\\x.txt",
         "a\\tsk-learn-pipeline",
@@ -124,7 +240,68 @@ fn reading_escapes_as_boundaries_masks_only_the_key() {
         "\\",
         "x\\u{",
         "\\uZZZZ",
+        "\\bsk-[A-Za-z0-9]{20,}\\b",
+        "\\textbf{sk-learn-pipeline} \\newline",
+        "a\\tsk-admin-Dashboard-Release-Notes-2024-Q3-Final",
+        "a\\nsk-proj-Quarterly_Roadmap_Review_2024_Q3_Notes",
+        "\\task-sk-1",
+        "C:\\users\\u2024Q3sk-Notes",
+        "x^2 + y^3 = z^Q",
+        "100%5C of it",
+        "\\u{1F600}",
+        "\\u{   }",
     ] {
         assert!(matches!(redacted(plain), Cow::Borrowed(_)), "{plain}");
     }
+}
+
+/// The reading's false matches stay (D-27(3), D-28(3), the safe side), as the module's doc says: an escape's letter
+/// joined to a key's prefix reads as a key, and an escaped quote reads as a boundary that ends no user information.
+#[test]
+fn what_the_reading_masks_that_holds_no_key_is_masked_on_the_safe_side() {
+    for (text, shown) in [
+        (
+            "C:\\work\\ask-ProjectAlphaNotes2024Report\\x.txt",
+            "C:\\work\\a‹masked›\\x.txt",
+        ),
+        (
+            "C:\\x\\esk-a1b2c3d4e5f6g7h8i9j0k1l2\\y",
+            "C:\\x\\e‹masked›\\y",
+        ),
+        (
+            "[\\\"http://localhost:8080\\\",\\\"ops@example.com\\\"]",
+            "[\\\"http://‹masked›@example.com\\\"]",
+        ),
+        (
+            "\\u0022http://localhost:8080\\u0022,\\u0022ops@example.com\\u0022",
+            "\\u0022http://‹masked›@example.com\\u0022",
+        ),
+    ] {
+        assert_eq!(redacted(text), shown, "{text}");
+        assert_eq!(crate::remedy::printable(text), shown, "{text}");
+    }
+    // The same text unescaped holds no key and no user information: whole.
+    for text in [
+        "C:/work/ask-ProjectAlphaNotes2024Report/x.txt",
+        "[\"http://localhost:8080\",\"ops@example.com\"]",
+    ] {
+        assert!(matches!(redacted(text), Cow::Borrowed(_)), "{text}");
+    }
+}
+
+/// The readings map a credential back to every byte it was read from, its escape included, wherever the reading
+/// widened or narrowed the text before it.
+#[test]
+fn a_credential_found_in_a_reading_is_masked_on_the_bytes_it_was_read_from() {
+    let key = &keys()[0];
+    assert_eq!(
+        redacted(&format!("é%E2%80%AE\\n{key} and \\U0000202e{key}%20x")),
+        "é%E2%80%AE\\n‹masked› and \\U0000202e‹masked›%20x"
+    );
+    // A key whose own letters are escaped is masked with its escapes.
+    assert_eq!(redacted(&format!("p/%67{}", &key[1..])), "p/‹masked›");
+    assert_eq!(
+        redacted(&format!("p/%5Ct%67{}", &key[1..])),
+        "p/%5Ct‹masked›"
+    );
 }

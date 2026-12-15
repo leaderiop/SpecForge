@@ -40,7 +40,7 @@ fn a_spec() -> String {
 /// `text` names the folder and holds no mask.
 fn exact(what: &str, text: &str) {
     assert!(
-        text.contains(&format!("spec/{FOLDER}/")) && !text.contains("****"),
+        text.contains(&format!("spec/{FOLDER}/")) && !text.contains("‹masked›"),
         "{what}: {text}"
     );
 }
@@ -123,7 +123,7 @@ fn documents_and_a_picked_span_name_the_file_exactly_and_the_report_masks_it() {
     let human = cli.run(&["check"]);
     let shown = format!("{}{}", human.stdout, human.stderr);
     assert!(
-        shown.contains("spec/****/auth.spec") && !shown.contains(FOLDER),
+        shown.contains("spec/‹masked›/auth.spec") && !shown.contains(FOLDER),
         "{shown}"
     );
 }

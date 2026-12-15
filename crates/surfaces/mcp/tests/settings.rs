@@ -116,10 +116,10 @@ fn specforge_settings_lists_a_value_shaped_like_a_credential_masked() {
             .find(|s| s["name"] == name)
             .map(|s| s["value"].clone())
     };
-    assert_eq!(value("notes"), Some(json!("****")), "{document}");
+    assert_eq!(value("notes"), Some(json!("‹masked›")), "{document}");
     assert_eq!(
         value("tiers.a.b"),
-        Some(json!({"model": "https://****@h.example/x", "effort": "low"})),
+        Some(json!({"model": "https://‹masked›@h.example/x", "effort": "low"})),
         "{document}"
     );
 }

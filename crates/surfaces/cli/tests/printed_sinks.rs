@@ -212,7 +212,7 @@ fn the_extension_command_names_a_missing_project_escaped() {
 #[specforge_test_macros::test(requirement = "FEATURE-028")]
 fn a_value_shaped_like_a_credential_is_written_masked_in_every_command() {
     // A known issuer's token under a declared setting that is no secret, and a registry URL's and `$schema`'s user
-    // information: `settings` lists the value as `****`, and no snippet, message or help shows any of them.
+    // information: `settings` lists the value as `‹masked›`, and no snippet, message or help shows any of them.
     let project = project(
         r#"{"$schema": "https://u:LEAK_SCHEMAPASS@schema.example/s.json", "name": "t", "spec_root": "spec",
   "extensions": ["@gsd/core"],
@@ -223,7 +223,7 @@ fn a_value_shaped_like_a_credential_is_written_masked_in_every_command() {
     );
     let settings = run(&project, &["settings"]);
     assert!(
-        settings.contains(r#"external_job.artifact_dir = "****""#),
+        settings.contains(r#"external_job.artifact_dir = "‹masked›""#),
         "{settings}"
     );
     // The listing carries the masked value itself: its JSON writes what the human listing does.
@@ -239,9 +239,9 @@ fn a_value_shaped_like_a_credential_is_written_masked_in_every_command() {
         .iter()
         .map(|row| &row["value"])
         .collect();
-    assert!(values.contains(&&serde_json::json!("****")), "{json}");
+    assert!(values.contains(&&serde_json::json!("‹masked›")), "{json}");
     assert!(
-        values.contains(&&serde_json::json!("https://****@h.example/x")),
+        values.contains(&&serde_json::json!("https://‹masked›@h.example/x")),
         "{json}"
     );
     for args in [
@@ -409,7 +409,7 @@ const LOOK_ALIKES: [&str; 7] = [
 fn what_a_spec_file_wrote_is_masked_where_it_holds_a_credential_and_a_look_alike_is_shown_whole_everywhere()
  {
     // A decision's `origin` (E061 quotes it) holding each look-alike, a real token and a URL with a password: every
-    // escape masks (D-25), so the token and the password are `****` in the message and the snippet alike, whoever wrote
+    // escape masks (D-25), so the token and the password are `‹masked›` in the message and the snippet alike, whoever wrote
     // them, and each look-alike is whole. Each look-alike is a declared setting's value too: `settings` lists it whole.
     let token = "ghp_SPECTOKEN0123456789abcdefghijklmnopq";
     let url = "https://u:SPECPW1@SPECPW2@h.example/x";
@@ -442,7 +442,10 @@ fn what_a_spec_file_wrote_is_masked_where_it_holds_a_credential_and_a_look_alike
         for leak in ["SPECTOKEN", "SPECPW1", "SPECPW2"] {
             assert!(!out.contains(leak), "{args:?}: {leak} in {out}");
         }
-        assert!(out.contains("https://****@h.example/x"), "{args:?}: {out}");
+        assert!(
+            out.contains("https://‹masked›@h.example/x"),
+            "{args:?}: {out}"
+        );
     }
     for args in [&["settings"][..], &["settings", "--format", "json"][..]] {
         let out = run(&project, args);

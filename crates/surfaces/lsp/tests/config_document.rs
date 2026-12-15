@@ -128,7 +128,7 @@ fn config_hover_shows_a_value_shaped_like_a_credential_masked() {
         tower_lsp::lsp_types::HoverContents::Markup(m) => m.value,
         other => panic!("{other:?}"),
     };
-    assert!(shown.contains("value: `\"****\"`"), "{shown}");
+    assert!(shown.contains("value: `\"‹masked›\"`"), "{shown}");
     assert!(!shown.contains("LEAKTOKENVALUE"), "{shown}");
 }
 

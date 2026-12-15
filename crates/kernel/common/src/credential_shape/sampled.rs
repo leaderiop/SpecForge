@@ -67,7 +67,7 @@ fn shown_whole(seed: u64, families: &[Family]) -> Vec<String> {
     for (name, draw) in families {
         for _ in 0..DRAWS {
             let key = draw(&mut rng);
-            if redacted(&format!("\"!{key}\"")) != "\"!****\"" {
+            if redacted(&format!("\"!{key}\"")) != "\"!‹masked›\"" {
                 whole.push(format!("{name}: {key}"));
             }
         }

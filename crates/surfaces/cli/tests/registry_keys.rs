@@ -46,7 +46,7 @@ fn shows_it_masked(project: &TestProject, args: &[&str], code: &str) {
         let run = Cli::on(project).run(&args);
         let all = format!("{}{}", run.stdout, run.stderr);
         assert!(
-            !all.contains(MARK) && all.contains("****") && all.contains(code),
+            !all.contains(MARK) && all.contains("‹masked›") && all.contains(code),
             "{args:?} ({code}):\n{all}"
         );
     }
@@ -151,8 +151,8 @@ fn login_and_logout_mask_a_key_in_an_alias_or_a_root() {
     // Nothing kept: publish is refused before it asks (R001), naming the alias and the login that would fix it.
     shows_it_masked(&p, &["publish", wasm.to_str().unwrap()], "R001");
     // Nothing kept: logout says so, naming the alias, or the root it was given.
-    shows_it_masked(&p, &["logout"], "****");
-    shows_it_masked(&p, &["logout", "--url", &root], "****");
+    shows_it_masked(&p, &["logout"], "‹masked›");
+    shows_it_masked(&p, &["logout", "--url", &root], "‹masked›");
     // A root logout refuses is named through the door, never quoted raw by the argument parser.
     for refused in [
         format!("http://127.0.0.1:1/p\u{1b}{KEY}"),
@@ -162,7 +162,10 @@ fn login_and_logout_mask_a_key_in_an_alias_or_a_root() {
         let run = Cli::on(&p).run(&["logout", "--url", &refused]);
         let all = format!("{}{}", run.stdout, run.stderr);
         assert!(
-            !all.contains(MARK) && all.contains("****") && !all.contains('\u{1b}') && run.code == 2,
+            !all.contains(MARK)
+                && all.contains("‹masked›")
+                && !all.contains('\u{1b}')
+                && run.code == 2,
             "{refused:?}: {all}"
         );
     }
@@ -179,7 +182,7 @@ fn login_and_logout_mask_a_key_in_an_alias_or_a_root() {
         let run = Cli::on(&p).run(&args);
         let all = format!("{}{}", run.stdout, run.stderr);
         assert!(
-            !all.contains(MARK) && all.contains("****") && run.code == 0,
+            !all.contains(MARK) && all.contains("‹masked›") && run.code == 0,
             "{args:?}:\n{all}"
         );
     }
@@ -213,7 +216,7 @@ fn add_extension_masks_a_key_in_a_root() {
                 .unwrap_or_else(|| panic!("no reply: {lines:?}"))
                 .to_string();
             assert!(
-                !reply.contains(MARK) && reply.contains("****"),
+                !reply.contains(MARK) && reply.contains("‹masked›"),
                 "{url:?}: {reply}"
             );
         }

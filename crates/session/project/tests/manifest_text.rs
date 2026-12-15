@@ -148,7 +148,7 @@ fn a_value_shaped_like_a_credential_is_masked_where_it_is_declared_and_redacted_
  {
     // Declared members, each holding a credential by its shape: a registry URL's and `$schema`'s user information, an
     // effects host's, and a known issuer's token under a declared non-secret setting. A snippet masks each; E109's
-    // message, which repeats the host, writes its user information as `****`.
+    // message, which repeats the host, writes its user information as `‹masked›`.
     let config = r#"{"$schema": "https://u:LEAK_SCHEMAPASS@schema.example/s.json", "name": "p", "version": "0.1.0",
   "extensions": ["@t/s", "@t/f"],
   "registries": [{"alias": "a", "url": "https://bob:LEAK_REGPASS@reg.example"}],
@@ -193,12 +193,12 @@ fn a_value_shaped_like_a_credential_is_masked_where_it_is_declared_and_redacted_
         .map(|d| d.message.to_string())
         .collect();
     assert!(
-        e109.iter().any(|m| m.contains("****@h.example")),
+        e109.iter().any(|m| m.contains("‹masked›@h.example")),
         "{e109:?}"
     );
     // A password holding `@`: the user information runs to the last `@` before the host.
     assert!(
-        e109.iter().any(|m| m.contains("'****@h2.example'")),
+        e109.iter().any(|m| m.contains("'‹masked›@h2.example'")),
         "{e109:?}"
     );
 }
@@ -238,7 +238,7 @@ fn a_credential_right_after_an_escaped_character_is_masked_in_every_message() {
                     "{before} {}: {text}",
                     d.code
                 );
-                if text.contains("****") {
+                if text.contains("‹masked›") {
                     masked.insert(d.code.clone());
                 }
             }
@@ -278,7 +278,7 @@ fn a_settings_value_s_help_masks_a_credential_it_quotes() {
         assert!(!help.contains("LEAKGHP"), "{before}: {help}");
         assert_eq!(
             help,
-            format!("\x27m:{written}****\x27 is no member of this block"),
+            format!("\x27m:{written}‹masked›\x27 is no member of this block"),
             "{before}"
         );
     }

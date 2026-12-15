@@ -59,7 +59,7 @@ fn exact_uris(what: &str, value: &Value) -> Vec<String> {
     assert!(!uris.is_empty(), "{what}: no URI in {value}");
     for uri in &uris {
         assert!(
-            uri.contains(&format!("/{FOLDER}/spec/{FOLDER}/")) && !uri.contains("****"),
+            uri.contains(&format!("/{FOLDER}/spec/{FOLDER}/")) && !uri.contains("‹masked›"),
             "{what}: {uri}"
         );
     }
@@ -89,7 +89,7 @@ async fn the_editor_acts_on_exact_uris_edits_and_globs_and_a_hover_masks_a_key()
     assert!(!absolute.is_empty(), "{globs:?}");
     for glob in absolute {
         assert!(
-            glob.contains(&format!("/{FOLDER}/")) && !glob.contains("****"),
+            glob.contains(&format!("/{FOLDER}/")) && !glob.contains("‹masked›"),
             "{glob}"
         );
     }
@@ -133,9 +133,9 @@ async fn the_editor_acts_on_exact_uris_edits_and_globs_and_a_hover_masks_a_key()
     let mut shown = Vec::new();
     strings(&hover["result"], &mut shown);
     let shown = shown.join("\n");
-    // The mask, as the hover's markdown writes it (each `*` escaped).
+    // The mask, as the hover's markdown writes it (no character of it is markdown's).
     assert!(
-        shown.contains(r"Token \*\*\*\*") && !shown.contains(KEY),
+        shown.contains("Token ‹masked›") && !shown.contains(KEY),
         "{shown}"
     );
 }
@@ -166,18 +166,18 @@ async fn the_views_carry_display_members_masked_beside_their_exact_data() {
     assert_eq!(bar["fields"]["contract"], format!("use {KEY}"), "{bar}");
     assert_eq!(
         bar["display"],
-        json!({"id": "bar", "kind": "behavior", "title": "Bar ****",
-               "fields": [["contract", "use ****"], ["types", "****"]]}),
+        json!({"id": "bar", "kind": "behavior", "title": "Bar ‹masked›",
+               "fields": [["contract", "use ‹masked›"], ["types", "‹masked›"]]}),
         "{bar}"
     );
     let token = node(TOKEN_ID);
-    assert_eq!(token["display"]["id"], "****", "{token}");
+    assert_eq!(token["display"]["id"], "‹masked›", "{token}");
     let edges = graph["result"]["graph"]["edges"].as_array().unwrap();
     let edge = edges.iter().find(|e| e["source"] == "bar").unwrap();
     assert_eq!(edge["target"], TOKEN_ID, "{edge}");
     assert_eq!(
         edge["display"],
-        json!({"source": "bar", "target": "****", "label": "types"}),
+        json!({"source": "bar", "target": "‹masked›", "label": "types"}),
         "{edge}"
     );
 

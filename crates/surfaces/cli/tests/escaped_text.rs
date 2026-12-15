@@ -1,7 +1,7 @@
 //! A key behind another writer's escape is masked where a person reads it (D-27(2)): serde's Debug of a lock's
 //! value (`invalid type: string "\tghp_…"`), the `@gsd/core` guest's `escape_debug` of a criterion, and a picked JSON
 //! value written on a terminal each hold `\t` right before the key, whose `t` would join it; the display door reads
-//! the escape as a boundary, so the key is `****` in every line, human and JSON, CLI and MCP.
+//! the escape as a boundary, so the key is `‹masked›` in every line, human and JSON, CLI and MCP.
 
 use crate::support::mcp_process::{initialize, request};
 use crate::support::{Cli, TestProject};
@@ -14,7 +14,7 @@ const KEY: &str = "ghp_SERDEu8jzPde0IgxLd6GncfBAepfJBd0Kh8o";
 /// `text` shows no key and shows its mask.
 fn masked(what: &str, text: &str) {
     assert!(
-        !text.contains(KEY) && text.contains("****"),
+        !text.contains(KEY) && text.contains("‹masked›"),
         "{what}: {text}"
     );
 }

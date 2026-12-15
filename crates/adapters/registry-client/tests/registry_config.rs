@@ -273,7 +273,7 @@ fn a_registries_alias_masks_a_credential_right_after_an_escaped_character() {
             .expect("an alias holding a control character is E067");
         assert!(
             e067.message
-                .contains(&format!("its alias 'a{written}****'")),
+                .contains(&format!("its alias 'a{written}‹masked›'")),
             "{before}: {}",
             e067.message.as_str()
         );
@@ -309,9 +309,9 @@ fn a_registries_root_masks_a_key_after_any_escape() {
         let message = e067.message.as_str();
         assert!(!message.contains(MARK), "{before:?}: {message}");
         let expected = if before.chars().any(char::is_control) {
-            format!("'http://127.0.0.1:1/p{written}****/v1' holds a control character")
+            format!("'http://127.0.0.1:1/p{written}‹masked›/v1' holds a control character")
         } else {
-            format!("name the registry's root: 'http://127.0.0.1:1/p{written}****'")
+            format!("name the registry's root: 'http://127.0.0.1:1/p{written}‹masked›'")
         };
         assert!(message.contains(&expected), "{before:?}: {message}");
     }
@@ -332,7 +332,7 @@ fn a_registries_root_masks_a_key_after_any_escape() {
         assert!(
             !message.contains(MARK)
                 && message.ends_with(&format!(
-                    "name the registry's root: 'http://127.0.0.1:1/p{encoded}****'"
+                    "name the registry's root: 'http://127.0.0.1:1/p{encoded}‹masked›'"
                 )),
             "{json}: {message}"
         );
@@ -413,7 +413,7 @@ fn an_alias_refused_for_its_control_character_is_named_masked() {
         assert_eq!(
             e067.message.as_str(),
             format!(
-                "Failed to parse registry entry at index 0: its alias 'a{written}****' holds a control character"
+                "Failed to parse registry entry at index 0: its alias 'a{written}‹masked›' holds a control character"
             )
         );
     }
