@@ -667,7 +667,26 @@ pub(crate) fn doctest_members(repo: &Repo) -> Vec<String> {
 pub(crate) fn member_has_doctest(repo: &Repo, dir: &str) -> bool {
     let mut sources = Vec::new();
     collect_rust_sources(&repo.root.join(dir).join("src"), &mut sources);
-    judge::has_runnable_doctest(&sources.iter().map(String::as_str).collect::<Vec<_>>())
+    judge::has_runnable_doctest(
+        &sources.iter().map(String::as_str).collect::<Vec<_>>(),
+        host_triple(),
+    )
+}
+
+/// The target triple of the host the doctests run on, as `rustc -vV` names it (`$RUSTC` when set): rustdoc leaves a
+/// block an `ignore-<target>` names untested where the triple holds `<target>`. `None` when rustc cannot say; the
+/// judge then counts such a block as run.
+fn host_triple() -> Option<&'static str> {
+    static HOST: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+    HOST.get_or_init(|| {
+        let rustc = std::env::var_os("RUSTC").unwrap_or_else(|| "rustc".into());
+        let out = std::process::Command::new(rustc).arg("-vV").output().ok()?;
+        String::from_utf8(out.stdout)
+            .ok()?
+            .lines()
+            .find_map(|line| line.strip_prefix("host: ").map(str::to_string))
+    })
+    .as_deref()
 }
 
 fn collect_rust_sources(dir: &Path, out: &mut Vec<String>) {

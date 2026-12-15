@@ -193,9 +193,10 @@ pub fn executable_of(messages: &str, bin: &str) -> Option<PathBuf> {
         .next_back()
 }
 
-/// Whether a crate's sources hold a runnable doctest (was `gate.sh:54-66`'s awk): a `///` or `//!` fence opening with
-/// attributes rustdoc runs ([`runs`]: none, or `compile_fail,E0308` and the like). A closing fence never reopens.
-pub fn has_runnable_doctest(sources: &[&str]) -> bool {
+/// Whether a crate's sources hold a doctest rustdoc runs on the host `host` (its target triple; `None` when it is not
+/// known), as was `gate.sh:54-66`'s awk: a `///` or `//!` fence opening with attributes rustdoc runs ([`runs`]: none,
+/// or `compile_fail,E0308` and the like). A closing fence never reopens.
+pub fn has_runnable_doctest(sources: &[&str], host: Option<&str>) -> bool {
     sources.iter().any(|source| {
         let mut open = false;
         source.lines().any(|line| {
@@ -207,59 +208,167 @@ pub fn has_runnable_doctest(sources: &[&str]) -> bool {
                 return false;
             }
             open = true;
-            runs(after)
+            runs(after, host)
         })
     })
 }
 
-/// Whether rustdoc runs a block whose fence holds `info`, its attributes read in order as rustdoc 1.98 reads them (its
-/// `LangString::parse`): the block is Rust when it saw no other word, or saw a Rust one. `rust` makes it Rust wherever
-/// it stands; `compile_fail`, `test_harness` and `standalone_crate` make it Rust if no other word came before, and keep
-/// an earlier `rust`; `no_run`, `should_panic`, `ignore` and an `ignore-<target>` set it to whether no other word came
+/// Whether rustdoc runs a block whose fence holds `info` on the host `host`, its attributes read as rustdoc 1.98 reads
+/// them (its `TagIterator` and `LangString::parse`).
+///
+/// The words ([`words`]): a separator is a space, a tab or a `,`; a word is letters, digits, `_`, `-` and `:`, or a
+/// `"…"` string; a `(…)` is a comment, read as nothing, and ends the word before it; a `{…}` block holds classes
+/// (`.foo`) and `key=value` attributes, which are no word, and a `{` drops the word it ends (`text{.foo}` is the class
+/// alone). Any other character, an unclosed block, string or comment, or a key with no `=` or no value is an error, and
+/// a fence with an error is no Rust.
+///
+/// The block is Rust when it saw no other word, or saw a Rust one, and no `custom`. `rust` makes it Rust wherever it
+/// stands; `compile_fail`, `test_harness` and `standalone_crate` make it Rust if no other word came before, and keep an
+/// earlier `rust`; `no_run`, `should_panic`, `ignore` and an `ignore-<target>` set it to whether no other word came
 /// before, so one after `rust` and another word takes the `rust` back (`rust,text,no_run` is no doctest); an
-/// `edition…`, a `rust<edition>` (`rust2021`) and a `{…}` group of classes and attributes (`{.foo}`) are neither; any
-/// other word (another language, an error code like `E0308`, which counts only beside `compile_fail`) is other.
-/// `ignore` leaves the block untested; `ignore-<target>` does not (it is unstable: stable rustdoc runs the block on
-/// every target).
-fn runs(info: &str) -> bool {
-    let (mut rust, mut other, mut ignored) = (false, false, false);
-    // A `{…}` group holds classes and attributes, never a language: read as none.
-    let (mut words, mut depth) = (String::with_capacity(info.len()), 0usize);
-    for c in info.chars() {
-        match c {
-            '{' | '}' => {
-                depth = if c == '{' {
-                    depth + 1
-                } else {
-                    depth.saturating_sub(1)
-                };
-                words.push(',');
-            }
-            _ if depth == 0 => words.push(c),
-            _ => {}
-        }
-    }
-    for attribute in words
-        .split([',', ' ', '\t'])
-        .filter(|attribute| !attribute.is_empty())
-    {
-        match attribute {
+/// `edition…` and a `rust<edition>` of an edition rustc knows (`rust2021`, `rustfuture`) are neither; `custom` makes
+/// it no Rust; any other word (another language, `Rust`, an error code like `E0308`, `rust2027`) is other.
+///
+/// `ignore` leaves the block untested. An `ignore-<target>` replaces it (`ignore-x,ignore` runs where `x` is not in the
+/// target) and leaves the block untested on a host whose target triple holds `<target>`: on `aarch64-apple-darwin`,
+/// `ignore-darwin`, `ignore-apple` and `ignore-aarch64`, not `ignore-macos` or `ignore-windows`; an empty `ignore-` on
+/// every host. So a crate's doctests depend on the host, and with no host known a block an `ignore-<target>` might
+/// leave untested counts as run, so its crate is selected.
+fn runs(info: &str, host: Option<&str>) -> bool {
+    let Some(words) = words(info) else {
+        return false;
+    };
+    let (mut rust, mut other, mut custom, mut ignore_all) = (false, false, false, false);
+    let mut targets: Vec<&str> = Vec::new();
+    for word in words {
+        match word {
             "rust" => rust = true,
+            "custom" => custom = true,
             "compile_fail" | "test_harness" | "standalone_crate" => rust |= !other,
             "no_run" | "should_panic" => rust = !other,
             "ignore" => {
-                ignored = true;
+                ignore_all = true;
                 rust = !other;
             }
-            _ if attribute.starts_with("ignore-") => rust = !other,
-            _ if attribute.starts_with("edition") => {}
-            _ if attribute
+            _ if word.starts_with("ignore-") => {
+                targets.push(&word["ignore-".len()..]);
+                rust = !other;
+            }
+            _ if word.starts_with("edition") => {}
+            _ if word
                 .strip_prefix("rust")
-                .is_some_and(|edition| matches!(edition, "2015" | "2018" | "2021" | "2024")) => {}
+                .is_some_and(|edition| EDITIONS.contains(&edition)) => {}
             _ => other = true,
         }
     }
-    (rust || !other) && !ignored
+    let ignored = match host {
+        _ if targets.is_empty() => ignore_all,
+        Some(host) => targets.iter().any(|target| host.contains(target)),
+        None => targets.contains(&""),
+    };
+    !custom && (rust || !other) && !ignored
+}
+
+/// The editions rustc 1.98 knows, as a `rust<edition>` attribute names them.
+const EDITIONS: [&str; 5] = ["2015", "2018", "2021", "2024", "future"];
+
+/// The words of a fence's `info`, as rustdoc's `TagIterator` reads them ([`runs`]), classes, attributes and comments
+/// left out; `None` on an error.
+fn words(info: &str) -> Option<Vec<&str>> {
+    let separator = |c: char| matches!(c, ' ' | ',' | '\t');
+    let bare = |c: char| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | ':');
+    let mut chars = info.char_indices().peekable();
+    let mut words = Vec::new();
+    let mut in_block = false;
+    loop {
+        while chars.next_if(|&(_, c)| separator(c)).is_some() {}
+        let Some((start, c)) = chars.next() else {
+            return (!in_block).then_some(words);
+        };
+        if in_block {
+            match c {
+                '}' => in_block = false,
+                '.' => {
+                    let mut empty = true;
+                    while chars.next_if(|&(_, c)| bare(c)).is_some() {
+                        empty = false;
+                    }
+                    if empty || !ends_a_token(chars.peek()) {
+                        return None;
+                    }
+                }
+                '"' | '_' | 'a'..='z' | 'A'..='Z' | '0'..='9' => {
+                    // A key (a word or a string), `=`, and a value (a word or a string).
+                    if c == '"' {
+                        quoted(&mut chars)?;
+                    } else {
+                        while chars.next_if(|&(_, c)| bare(c)).is_some() {}
+                    }
+                    chars.next_if(|&(_, c)| c == '=')?;
+                    match chars.next() {
+                        Some((_, '"')) => {
+                            quoted(&mut chars)?;
+                        }
+                        Some((_, c)) if bare(c) => {
+                            while chars.next_if(|&(_, c)| bare(c)).is_some() {}
+                        }
+                        _ => return None,
+                    }
+                    if !ends_a_token(chars.peek()) {
+                        return None;
+                    }
+                }
+                _ => return None,
+            }
+            continue;
+        }
+        match c {
+            '"' => {
+                let end = quoted(&mut chars)?;
+                words.push(&info[start + 1..end]);
+            }
+            '{' => in_block = true,
+            '(' => comment(&mut chars)?,
+            _ if bare(c) => {
+                let mut end = info.len();
+                while let Some(&(at, c)) = chars.peek() {
+                    if separator(c) || c == '(' {
+                        end = at;
+                        break;
+                    }
+                    chars.next();
+                    if c == '{' {
+                        // A `{` right after a word opens a block, and the word is dropped.
+                        in_block = true;
+                        end = start;
+                        break;
+                    }
+                    if !bare(c) {
+                        return None;
+                    }
+                }
+                if end > start {
+                    words.push(&info[start..end]);
+                }
+            }
+            _ => return None,
+        }
+    }
+}
+
+/// Whether what follows a class or an attribute in a `{…}` block ends it: a `}`, a separator, or the end.
+fn ends_a_token(next: Option<&(usize, char)>) -> bool {
+    next.is_none_or(|&(_, c)| matches!(c, '}' | ' ' | ',' | '\t'))
+}
+
+/// Past a `"…"` string whose opening quote was read: the byte where its closing quote stands; `None` when it has none.
+fn quoted(chars: &mut std::iter::Peekable<std::str::CharIndices<'_>>) -> Option<usize> {
+    chars.find(|&(_, c)| c == '"').map(|(at, _)| at)
+}
+
+/// Past a `(…)` comment whose opening parenthesis was read, to its first `)`; `None` when it has none.
+fn comment(chars: &mut std::iter::Peekable<std::str::CharIndices<'_>>) -> Option<()> {
+    chars.find(|&(_, c)| c == ')').map(|_| ())
 }
 
 /// The text after the backticks of a doc-comment fence line (`/// ```rust` gives `rust`).
@@ -273,95 +382,201 @@ fn fence_language(line: &str) -> Option<&str> {
 mod tests {
     use super::*;
 
+    /// Every fence rustdoc 1.98.1 was asked about (`cargo test --doc` on a scratch crate on aarch64-apple-darwin:
+    /// S/232rr13/fences, S/rr232n/fences and S/232rr14/fences), 141 of them, as it read each: runs, or
+    /// not (no doctest, or ignored).
+    const READINGS: &[(&str, bool)] = &[
+        ("", true),
+        ("rust", true),
+        ("rust,text", true),
+        ("text,rust", true),
+        ("E0308,rust", true),
+        ("no_run", true),
+        ("no_run,text", true),
+        ("compile_fail", true),
+        ("compile_fail,E0308", true),
+        ("compile_fail, E0603", true),
+        ("compile_fail,E0308x", true),
+        ("should_panic", true),
+        ("should_panic,edition2021", true),
+        ("test_harness", true),
+        ("standalone_crate", true),
+        ("rust,no_run", true),
+        ("edition", true),
+        ("edition2021", true),
+        ("ignore-windows", true),
+        ("ignore-macos", true),
+        ("ignore-windows,text", true),
+        ("text", false),
+        ("json", false),
+        ("custom", false),
+        ("E0308", false),
+        ("E0308x", false),
+        ("text,E0308", false),
+        ("text,compile_fail,E0308", false),
+        ("foo,no_run", false),
+        ("text,standalone_crate", false),
+        ("text,ignore-windows", false),
+        ("text,edition2021", false),
+        ("edition2021,text", false),
+        ("ignore", false),
+        ("ignore,text", false),
+        ("text,ignore", false),
+        ("rust,ignore", false),
+        ("compile_fail,ignore", false),
+        ("bash block runs as words", false),
+        ("rust,text,no_run", false),
+        ("text,rust,no_run", false),
+        ("rust,text,should_panic", false),
+        ("text,rust,should_panic", false),
+        ("rust,text,ignore-windows", false),
+        ("rust2021", true),
+        ("rust2018,text", false),
+        ("{.foo}", true),
+        ("rust,{.foo}", true),
+        ("{.foo},text", false),
+        (".foo", false),
+        ("text no_run rust", true),
+        ("rust,text,compile_fail", true),
+        ("rust,text,test_harness", true),
+        ("rust,text,standalone_crate", true),
+        ("rust2015", true),
+        ("rust2024", true),
+        ("rust2021,text", false),
+        ("text,rust2021", false),
+        ("{.foo .bar}", true),
+        ("{ .foo }", true),
+        ("rust {.foo}", true),
+        ("{.foo} rust,text", true),
+        ("rust,ignore,text", false),
+        ("no_run,rust,text", true),
+        ("should_panic,text,rust", true),
+        ("E0308,compile_fail", false),
+        ("rust2027", false),
+        ("rustfuture", true),
+        ("rust2030", false),
+        ("edition2027,rust,text", true),
+        ("rust{.foo}", true),
+        ("{.foo}text", false),
+        ("text{.foo}", true),
+        ("{class=foo}", true),
+        ("{key=value}", true),
+        ("{.foo", false),
+        (".foo}", false),
+        ("{rust}", false),
+        ("{ rust }", false),
+        ("text,{rust}", false),
+        ("Rust", false),
+        ("RUST", false),
+        (",rust", true),
+        ("rust,", true),
+        ("rust;text", false),
+        ("compile_fail,text,should_panic", false),
+        ("test_harness,text", true),
+        ("standalone_crate,text,no_run", false),
+        ("ignore-windows,rust,text", true),
+        ("custom,rust", false),
+        ("rust\u{3000}x", false),
+        ("text\u{3000}rust", false),
+        ("rust\u{a0}x", false),
+        ("compile-fail", false),
+        ("should-panic", false),
+        ("no-run", false),
+        ("compile_fail,E0308,text", true),
+        ("text,compile_fail", false),
+        ("rust,E0308", true),
+        ("edition2018 rust2021 text", false),
+        ("ignore-", false),
+        ("ignore-x,ignore", true),
+        ("no_run,ignore-x,text", true),
+        ("{.foo} {.bar}", true),
+        ("{.a}{.b}", true),
+        ("rust,text,ignore", false),
+        ("standalone_crate,rust,text,should_panic", false),
+        ("rust,text,compile_fail,no_run", false),
+        ("ignore-darwin", false),
+        ("ignore-apple", false),
+        ("ignore-aarch64", false),
+        ("ignore-x,ignore-darwin", false),
+        ("text,ignore-darwin", false),
+        ("ignore (needs net)", false),
+        ("rust (comment)", true),
+        ("(comment)", true),
+        ("text (c)", false),
+        ("\"rust\"", true),
+        ("rust,\"text\"", true),
+        ("{key=\"v w\"}", true),
+        ("{\"k\"=v}", true),
+        ("{.a .b}rust", true),
+        ("rust{", false),
+        ("x:y", false),
+        ("rust x:y", true),
+        ("{key=}", false),
+        ("{=v}", false),
+        ("rust ,, text", true),
+        ("{ .foo key=v }", true),
+        ("\"text\"", false),
+        ("text (rust)", false),
+        ("(x", false),
+        ("rust (a) text", true),
+        ("rust(x)", true),
+        ("text(x)", false),
+        ("\"text", false),
+        ("te\"xt\"", false),
+        ("(a)(b)", true),
+        ("rust (a (b) c)", false),
+        ("{.a (c)}", false),
+        ("ignore (x),text", false),
+    ];
+
     #[test]
-    fn a_runnable_fence_marks_a_doctest_crate() {
-        // A fence's attributes as rustdoc 1.98 reads them (each row a reading of `cargo test --doc`,
-        // S/232rr12/fences/readings.txt and S/232rr13/fences/readings.txt), one class at a time: none; `rust` anywhere;
-        // a Rust attribute before any other word; an error code or an unknown word after one; an edition, neither Rust
-        // nor other; an `ignore-<target>`, which stable rustdoc does not ignore.
-        for lang in [
-            "",
-            "rust",
-            "rust,text",
-            "text,rust",
-            "E0308,rust",
-            "no_run",
-            "no_run,text",
-            "compile_fail",
-            "compile_fail,E0308",
-            "compile_fail, E0603",
-            "compile_fail,E0308x",
-            "should_panic",
-            "should_panic,edition2021",
-            "test_harness",
-            "standalone_crate",
-            "rust,no_run",
-            "edition",
-            "edition2021",
-            "ignore-windows",
-            "ignore-windows,text",
-            // A Rust attribute that keeps an earlier `rust`, an edition after `rust`, a class group (S/232rr13/fences).
-            "text no_run rust",
-            "rust,text,compile_fail",
-            "rust,text,test_harness",
-            "rust,text,standalone_crate",
-            "no_run,rust,text",
-            "should_panic,text,rust",
-            "rust2015",
-            "rust2021",
-            "rust2024",
-            "{.foo}",
-            "{.foo .bar}",
-            "{ .foo }",
-            "rust,{.foo}",
-            "rust {.foo}",
-            "{.foo} rust,text",
-        ] {
-            let source = format!("/// Doc.\n/// ```{lang}\n/// let a = 1;\n/// ```\nfn f() {{}}\n");
-            assert!(has_runnable_doctest(&[&source]), "```{lang}");
+    fn a_fence_runs_where_rustdoc_runs_it() {
+        let host = Some("aarch64-apple-darwin");
+        let wrong: Vec<String> = READINGS
+            .iter()
+            .filter(|(fence, read)| runs(fence, host) != *read)
+            .map(|(fence, read)| {
+                format!(
+                    "```{fence}: rustdoc {}",
+                    if *read { "runs" } else { "does not" }
+                )
+            })
+            .collect();
+        assert!(wrong.is_empty(), "{wrong:#?}");
+        // Through the crate's sources: a fence that runs marks the crate, a closing fence opens nothing, a plain comment
+        // is no doc comment.
+        for (fence, read) in READINGS {
+            let source =
+                format!("/// Doc.\n/// ```{fence}\n/// let a = 1;\n/// ```\nfn f() {{}}\n");
+            assert_eq!(has_runnable_doctest(&[&source], host), *read, "```{fence}");
         }
-        // Not run: another word with no Rust attribute before it, an error code alone, and `ignore`.
-        for lang in [
-            "text",
-            "json",
-            "custom",
-            "E0308",
-            "E0308x",
-            "text,E0308",
-            "text,compile_fail,E0308",
-            "foo,no_run",
-            "text,standalone_crate",
-            "text,ignore-windows",
-            "text,edition2021",
-            "edition2021,text",
-            "ignore",
-            "ignore,text",
-            "text,ignore",
-            "rust,ignore",
-            "compile_fail,ignore",
-            "bash block runs as words",
-            // `no_run`, `should_panic` and `ignore-<target>` after another word take an earlier `rust` back; an edition
-            // after `rust` is no language; a class group beside another word, and a class written bare, are other.
-            "rust,text,no_run",
-            "text,rust,no_run",
-            "rust,text,should_panic",
-            "text,rust,should_panic",
-            "rust,text,ignore-windows",
-            "rust2018,text",
-            "rust2021,text",
-            "text,rust2021",
-            "{.foo},text",
-            ".foo",
-            "rust,ignore,text",
+        assert!(!has_runnable_doctest(
+            &["/// ```text\n/// x\n/// ```\n"],
+            host
+        ));
+        assert!(!has_runnable_doctest(&["// ```\n// x\n// ```\n"], host));
+        assert!(!has_runnable_doctest(&[], host));
+    }
+
+    /// An `ignore-<target>` reads the host's target triple, as rustdoc does: what `aarch64-apple-darwin` leaves untested
+    /// another host runs, and the other way round; with no host known, only an empty `ignore-` is untested.
+    #[test]
+    fn an_ignore_target_is_matched_against_the_host_triple() {
+        let linux = Some("x86_64-unknown-linux-gnu");
+        let mac = Some("aarch64-apple-darwin");
+        for (fence, on_mac, on_linux, unknown) in [
+            ("ignore-darwin", false, true, true),
+            ("ignore-linux", true, false, true),
+            ("ignore-x86_64", true, false, true),
+            ("ignore-x,ignore", true, false, true),
+            ("ignore-windows", true, true, true),
+            ("ignore-", false, false, false),
+            ("ignore", false, false, false),
         ] {
-            let source = format!("//! ```{lang}\n//! x\n//! ```\n");
-            assert!(!has_runnable_doctest(&[&source]), "```{lang}");
+            assert_eq!(runs(fence, mac), on_mac, "{fence} on mac");
+            assert_eq!(runs(fence, linux), on_linux, "{fence} on linux");
+            assert_eq!(runs(fence, None), unknown, "{fence} on no host");
         }
-        // The closing fence of a text block does not open a runnable one.
-        assert!(!has_runnable_doctest(&["/// ```text\n/// x\n/// ```\n"]));
-        // A plain comment is not a doc comment.
-        assert!(!has_runnable_doctest(&["// ```\n// x\n// ```\n"]));
-        assert!(!has_runnable_doctest(&[]));
     }
 
     use serde_json::json;
