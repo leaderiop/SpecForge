@@ -304,93 +304,74 @@ pub(crate) fn json_text<T: serde::Serialize + ?Sized>(value: &T) -> String {
     )
 }
 
-/// The members of a reply a later call acts on (D-27(1)): an entity's id and kind, a reference's source and target, a
-/// path, a URI, a span or a range, a code, a field's or a name's own word. Each is kept exact (the data door), so a
-/// model calls back with what the project holds; every other string is prose a model reads ([`for_model`]).
-const DATA_MEMBERS: &[&str] = &[
-    "id",
-    "ids",
-    "entity",
-    "entity_id",
-    "entity_kind",
-    "kind",
-    "source",
-    "target",
-    "refers_to",
-    "referenced_by",
-    "upstream",
-    "downstream",
-    "file",
-    "file_path",
-    "files",
-    "path",
-    "paths",
-    "uri",
-    "changed_files",
-    "files_written",
-    "span",
-    "source_span",
-    "name_span",
-    "name_range",
-    "range",
-    "code",
-    "field",
-    "match_field",
-    "name",
-    "version",
-    "tool",
-];
+/// `value` as a reply hands it a model (D-28(1), typed at the source): each member as its type says it is made, a
+/// [`specforge_common::remedy::Data`] member (an id, a path, a span, an edit and the text it writes) exact, every other
+/// string prose through the display door ([`specforge_common::remedy::for_model`]); an object's keys as written. No
+/// list of member names decides.
+pub(crate) fn for_model<T: serde::Serialize + ?Sized>(value: &T) -> Value {
+    specforge_common::remedy::for_model(value).expect("a reply serializes")
+}
 
-/// `value` as a reply hands it a model (D-27(1), prose masked, ids exact): a string under a member [`DATA_MEMBERS`]
-/// names, at any depth below it, as it is; every other string (a title, a field's value, a message, a description, a
-/// markdown export) through the display door (`remedy::printable_lines`: each credential masked on its raw text, each
-/// control and bidirectional character but a line break and a tab escaped). An object's keys stay as written: a field's
-/// name is what an edit names.
-pub(crate) fn for_model(value: &Value) -> Value {
-    match value {
-        Value::String(text) => {
-            Value::String(specforge_common::remedy::printable_lines(text).to_string())
+/// A text a reply hands a model (a tool's text block, a resource's or a prompt message's text), by what made it
+/// (D-28(1)).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ModelText {
+    /// A document made for a model where its values were made: an export or a pack written for
+    /// [`specforge_common::remedy::Reader::Model`], or a typed value written by [`for_model`]. Its prose is masked and
+    /// its data exact already; it is written by the data door ([`specforge_common::remedy::exact_json`]), its C1 and
+    /// bidirectional characters escaped.
+    Made(String),
+    /// Text no type describes: prose the host wrote (an instruction, a message), or an extension's output. A JSON
+    /// text keeps its shape, each of its strings through the display door and each key as written ([`for_model`] of
+    /// the value, which holds no [`specforge_common::remedy::Data`]); any other text through the display door with its
+    /// lines ([`specforge_common::remedy::printable_lines`]).
+    Prose(String),
+}
+
+impl ModelText {
+    /// A typed `value` made for a model now: [`ModelText::Made`] of its JSON for a model, its members in the order
+    /// its type writes them ([`specforge_common::remedy::Reader::json`]).
+    pub(crate) fn of<T: serde::Serialize + ?Sized>(value: &T) -> Self {
+        ModelText::Made(
+            specforge_common::remedy::Reader::Model
+                .json(value)
+                .expect("a reply serializes"),
+        )
+    }
+
+    /// The text as the reply writes it.
+    pub(crate) fn written(&self) -> String {
+        match self {
+            ModelText::Made(text) => String::from(specforge_common::remedy::exact_json(text)),
+            ModelText::Prose(text) => match serde_json::from_str::<Value>(text) {
+                Ok(value) => match for_model(&value) {
+                    shown if shown == value => {
+                        String::from(specforge_common::remedy::exact_json(text))
+                    }
+                    shown => json_text(&shown),
+                },
+                Err(_) => specforge_common::remedy::printable_lines(text).to_string(),
+            },
         }
-        Value::Array(items) => Value::Array(items.iter().map(for_model).collect()),
-        Value::Object(map) => Value::Object(
-            map.iter()
-                .map(|(key, item)| {
-                    let item = match DATA_MEMBERS.contains(&key.as_str()) {
-                        true => item.clone(),
-                        false => for_model(item),
-                    };
-                    (key.clone(), item)
-                })
-                .collect(),
-        ),
-        other => other.clone(),
+    }
+
+    /// The text as it was made, before it is written.
+    pub fn text(&self) -> &str {
+        match self {
+            ModelText::Made(text) | ModelText::Prose(text) => text,
+        }
     }
 }
 
-/// `text` a reply hands a model (a tool's text block, a resource's or a prompt message's text, whoever wrote it): JSON
-/// read as [`for_model`] reads it, written by the data door (`json_text`) where it masked something and else kept as
-/// written, its strings' C1 and bidirectional characters escaped (`remedy::exact_json`), so a resource is its export
-/// byte for byte when it holds no credential; other text, prose, through the display door with its lines
-/// (`remedy::printable_lines`).
-pub(crate) fn model_text(text: &str) -> String {
-    match serde_json::from_str::<Value>(text) {
-        Ok(value) => match for_model(&value) {
-            shown if shown == value => String::from(specforge_common::remedy::exact_json(text)),
-            shown => json_text(&shown),
-        },
-        Err(_) => specforge_common::remedy::printable_lines(text).to_string(),
-    }
-}
-
-/// The first string of `arguments` (a call's, at any depth) that holds the mask a reply writes for a credential
-/// (`credential_shape::MASK`), named by its path from the arguments (`edits[0].text`): a write of it would put the
-/// mask in a file (D-27(1)).
+/// The first place in `arguments` (a call's, at any depth) whose text holds the mask a reply writes for a credential
+/// (`credential_shape::MASK`, `‹masked›`), a string value or an object's key, named by its path from the arguments
+/// (`edits[0].text`, `value.‹masked›`): a write of it would put the mask in a file (D-27(1), D-28(2)). Text that only
+/// resembles a mask (`****`, `**bold****text**`) is no mask.
 pub(crate) fn masked_argument(arguments: &Value) -> Option<String> {
     fn find(value: &Value, at: &str) -> Option<String> {
+        let mask = specforge_common::credential_shape::MASK;
         match value {
-            Value::String(text) => text
-                .contains(specforge_common::credential_shape::MASK)
-                .then(|| at.to_string()),
+            Value::String(text) => text.contains(mask).then(|| at.to_string()),
             Value::Array(items) => items
                 .iter()
                 .enumerate()
@@ -401,6 +382,9 @@ pub(crate) fn masked_argument(arguments: &Value) -> Option<String> {
                 } else {
                     format!("{at}.{key}")
                 };
+                if key.contains(mask) {
+                    return Some(named);
+                }
                 find(item, &named)
             }),
             _ => None,

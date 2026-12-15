@@ -8,6 +8,7 @@
 
 use serde::Serialize;
 use specforge_common::coverage::Status;
+use specforge_common::remedy::Data;
 use specforge_common::shape::Shape;
 use specforge_registry::{EntityRecord, Standing};
 
@@ -53,8 +54,8 @@ impl CoverageRow {
     /// `entity_id`, `kind`, `status`, `declared`, `obligations`.
     pub fn document(&self) -> CoverageRowDocument {
         CoverageRowDocument {
-            entity_id: self.entity_id.clone(),
-            kind: self.kind.clone(),
+            entity_id: specforge_common::remedy::Data(self.entity_id.clone()),
+            kind: specforge_common::remedy::Data(self.kind.clone()),
             status: self.status,
             declared: self.declared(),
             obligations: self.obligations,
@@ -70,8 +71,8 @@ impl CoverageRow {
 /// One row as every surface writes it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Shape)]
 pub struct CoverageRowDocument {
-    pub entity_id: String,
-    pub kind: String,
+    pub entity_id: Data<String>,
+    pub kind: Data<String>,
     pub status: Status,
     pub declared: bool,
     pub obligations: usize,

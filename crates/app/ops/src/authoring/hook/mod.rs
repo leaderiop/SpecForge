@@ -9,6 +9,7 @@ pub mod human_guard;
 pub mod patch;
 pub mod spec_guard;
 
+use specforge_common::remedy::Data;
 use specforge_protocol_types::{Decision, HookInput, HookOutput, HookTool, OnFailure, RawGraph};
 use specforge_wasm::ExtensionCalls;
 
@@ -325,6 +326,7 @@ fn apply(
                 .affected_files
                 .into_iter()
                 .filter(|f| f.ends_with(".spec"))
+                .map(Data::into_inner)
                 .collect();
         }
         Err(refusal) => {

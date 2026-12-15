@@ -72,12 +72,14 @@ impl CoreTool for Tool {
             schema_version: args.schema_version.as_deref(),
             coverage: false,
             with_checks: args.with_checks,
+            // A model reads the export (D-28(1), D-28(4)).
+            reader: specforge_common::remedy::Reader::Model,
         };
 
         Ok(Answer::noticed(
             export::export(&view, &request)
                 .map_err(Self::refused)?
-                .map(Text),
+                .map(|text| Text(crate::ModelText::Made(text))),
         ))
     }
 }

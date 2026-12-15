@@ -97,9 +97,8 @@ impl CoreTool for Tool {
         let outcome = check(&view, &options).map_err(Self::refused)?;
         let shown: Vec<specforge_common::Diagnostic> =
             outcome.shown().into_iter().cloned().collect();
-        Ok(Answer::new(Text(specforge_common::serialize_diagnostics(
-            &shown,
-            view.registries().codes(),
+        Ok(Answer::new(Text(crate::ModelText::of(
+            &specforge_common::diagnostics_json(&shown, view.registries().codes()),
         )))
         .with_meta(VERDICT_META, outcome.verdict_json()))
     }

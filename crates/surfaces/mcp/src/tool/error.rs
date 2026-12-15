@@ -1,6 +1,7 @@
 use crate::protocol::{JsonRpcError, error_codes};
 use serde::Serialize;
 use serde_json::{Value, json};
+use specforge_common::remedy::data;
 use specforge_common::shape::Shape;
 use specforge_common::{Codebook, Diagnostic, DiagnosticDocument, Severity};
 use specforge_graph::Graph;
@@ -88,34 +89,44 @@ impl From<OpErrorKind> for ErrorCode {
 /// `isError` tool result (never its structuredContent), and the
 /// `data` of a prompt's or a resource read's JSON-RPC error; serialized from
 /// this one definition everywhere. The diagnostic code, when there is one,
-/// is `diagnostic.code`, never only message text.
+/// is `diagnostic.code`, never only message text. A model reads its message as prose (masked where it is made,
+/// [`McpError::new`]) and every other member as data, exact ([`Written`], D-28(1)): the tool, prompt, URI, entity,
+/// file and argument a later call names, and `data`, whose prose (a suggestion, a schema's violations, a command's
+/// output) is masked where it is put there.
 #[derive(Debug, Clone, Serialize, Shape)]
 pub struct McpError {
     pub code: ErrorCode,
     pub message: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none", serialize_with = "data")]
+    #[shape(as = Option<String>)]
     pub tool: Option<String>,
     /// The prompt that refused: a `prompts/get` answered with an error.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none", serialize_with = "data")]
+    #[shape(as = Option<String>)]
     pub prompt: Option<String>,
     /// The URI of the resource whose read failed: a `resources/read`
     /// answered with an error (the URI read).
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none", serialize_with = "data")]
+    #[shape(as = Option<String>)]
     pub uri: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none", serialize_with = "data")]
+    #[shape(as = Option<String>)]
     pub entity_id: Option<String>,
     /// The spec file the failure is about, as the request spelled it
     /// (`file_not_found`, `not_a_source`): what the no-project refusal names,
     /// rather than reading it back out of the message.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none", serialize_with = "data")]
+    #[shape(as = Option<String>)]
     pub file: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none", serialize_with = "data")]
+    #[shape(as = Option<String>)]
     pub argument: Option<String>,
     /// The diagnostic behind the failure, as every surface presents one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub diagnostic: Option<DiagnosticDocument>,
     /// More about the failure: the open value `McpError` reserves.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none", serialize_with = "data")]
+    #[shape(as = Option<Value>)]
     pub data: Option<Value>,
     /// Other diagnostics the call reported on its way to failing; they
     /// ride in `_meta.diagnostics`, as a successful call's do.

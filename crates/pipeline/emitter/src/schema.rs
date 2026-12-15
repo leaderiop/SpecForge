@@ -4,6 +4,7 @@ use std::str::FromStr;
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+use specforge_common::remedy::Data;
 use specforge_common::shape::Shape;
 use specforge_protocol_types::FieldDescriptor;
 use specforge_registry::{
@@ -106,7 +107,7 @@ impl PartialOrd for SchemaVersion {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Shape)]
 #[shape(define)]
 pub struct SchemaField {
-    pub name: String,
+    pub name: Data<String>,
     /// The field's type, named as its extension declares it (ADR 0034). A
     /// schema an older host wrote reads its older names (`"boolean"`).
     pub field_type: FieldType,
@@ -114,24 +115,24 @@ pub struct SchemaField {
     /// An enum field's declared values (present, possibly empty, exactly for
     /// enum fields).
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub enum_values: Option<Vec<String>>,
+    pub enum_values: Option<Vec<Data<String>>>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub edge: Option<String>,
+    pub edge: Option<Data<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub target_kind: Option<String>,
+    pub target_kind: Option<Data<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub default_value: Option<String>,
     /// Extension that contributed this field (may differ from the entity's owning extension
     /// when the field comes from an entity enhancement).
-    pub source_extension: String,
+    pub source_extension: Data<String>,
     /// A typed `block` or `block_list`'s members, each described as a field is (ADR 0285).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub members: Vec<SchemaField>,
     /// The kinds a reference may name when it names a union of them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub target_kinds: Vec<String>,
+    pub target_kinds: Vec<Data<String>>,
     /// An integer's or a number's least and greatest value, inclusive, as declared: whole numbers for an `integer`,
     /// exact decimals for a `number` (ADR 0361).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -144,11 +145,11 @@ pub struct SchemaField {
     /// When its checks run, by its holder's owner state (ADR 0350): `complete`, once the owner is complete; `pending`,
     /// only while it is pending; absent, on every value. The gate the registry kept.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub checks_while: Option<String>,
+    pub checks_while: Option<Data<String>>,
     /// Who writes the field besides its author: `computed`, `harness`, `human`, `verdict` or `context` (ADR 0287,
     /// ADR 0356).
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub writer: Option<String>,
+    pub writer: Option<Data<String>>,
     /// A value set at the baseline never changes (ADR 0287).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub immutable: bool,
@@ -163,7 +164,7 @@ pub struct SchemaField {
 pub struct SchemaCheck {
     /// `<extension>:<checker>`; absent for an `any_of`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub checker: Option<String>,
+    pub checker: Option<Data<String>>,
     #[serde(default, skip_serializing_if = "serde_json::Map::is_empty")]
     pub args: serde_json::Map<String, serde_json::Value>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -173,7 +174,7 @@ pub struct SchemaCheck {
 impl SchemaCheck {
     fn of(check: &ResolvedCheck) -> Self {
         let call = |call: &CheckCall| SchemaCheck {
-            checker: Some(call.qualified().to_string()),
+            checker: Some(Data(call.qualified().to_string())),
             args: call.args.clone(),
             any_of: Vec::new(),
         };
@@ -192,7 +193,7 @@ impl SchemaCheck {
 impl Default for SchemaField {
     fn default() -> Self {
         Self {
-            name: String::new(),
+            name: Data(String::new()),
             field_type: FieldType::String,
             required: false,
             enum_values: None,
@@ -200,7 +201,7 @@ impl Default for SchemaField {
             target_kind: None,
             description: None,
             default_value: None,
-            source_extension: String::new(),
+            source_extension: Data(String::new()),
             members: Vec::new(),
             target_kinds: Vec::new(),
             minimum: None,
@@ -220,18 +221,24 @@ impl SchemaField {
     pub fn form(&self) -> specforge_graph::FieldForm {
         let mut form = specforge_graph::FieldForm::new(
             self.field_type,
-            self.enum_values.clone().unwrap_or_default(),
+            self.enum_values
+                .clone()
+                .unwrap_or_default()
+                .into_iter()
+                .map(Data::into_inner)
+                .collect(),
         )
         .bounded(self.minimum.clone(), self.maximum.clone())
         .requiring(self.required);
         if !self.target_kinds.is_empty() {
-            form = form.targeting_any(&self.target_kinds);
+            let kinds: Vec<String> = self.target_kinds.iter().map(ToString::to_string).collect();
+            form = form.targeting_any(&kinds);
         }
         if !self.members.is_empty() {
             let members = self
                 .members
                 .iter()
-                .map(|member| (member.name.clone(), member.form()))
+                .map(|member| (member.name.to_string(), member.form()))
                 .collect();
             form = form.with_members(specforge_graph::field_form::BlockMembers::new(members));
         }
@@ -260,16 +267,17 @@ impl SchemaField {
     ) -> Self {
         let field_type = FieldType::parse(&declared.field_type).unwrap_or(FieldType::String);
         SchemaField {
-            name: declared.name.clone(),
+            name: Data(declared.name.clone()),
             field_type,
             required: declared.required,
             enum_values: matches!(field_type, FieldType::Enum | FieldType::EnumList)
-                .then(|| declared.enum_values.clone()),
-            edge: declared.edge.clone(),
-            target_kind: declared.target_kind.clone(),
+                .then(|| declared.enum_values.clone())
+                .map(|all| all.into_iter().map(Data).collect()),
+            edge: declared.edge.clone().map(Data),
+            target_kind: declared.target_kind.clone().map(Data),
             description: declared.description.clone(),
             default_value: declared.default_value.clone(),
-            source_extension: source_extension.to_string(),
+            source_extension: Data(source_extension.to_string()),
             members: declared
                 .members
                 .iter()
@@ -278,14 +286,20 @@ impl SchemaField {
                     Self::described(member, source_extension, (kind, &path), checks)
                 })
                 .collect(),
-            target_kinds: declared.target_kinds.clone(),
+            target_kinds: declared
+                .target_kinds
+                .clone()
+                .into_iter()
+                .map(Data)
+                .collect(),
             minimum: declared.minimum.clone(),
             maximum: declared.maximum.clone(),
             checks: checks.on(kind, path).iter().map(SchemaCheck::of).collect(),
             checks_while: checks
                 .gate(kind, path)
-                .map(|gate| gate.as_str().to_string()),
-            writer: declared.writer.clone(),
+                .map(|gate| gate.as_str().to_string())
+                .map(Data),
+            writer: declared.writer.clone().map(Data),
             immutable: declared.immutable,
             append_only: declared.append_only,
         }
@@ -294,8 +308,8 @@ impl SchemaField {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Shape)]
 pub struct SchemaEntityKind {
-    pub name: String,
-    pub source_extension: String,
+    pub name: Data<String>,
+    pub source_extension: Data<String>,
     pub testable: bool,
     /// Registry-declared DOT color for model renderers (C13-03). Absent when
     /// the extension declares none; renderers fall back to palette colors.
@@ -306,18 +320,18 @@ pub struct SchemaEntityKind {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Shape)]
 pub struct SchemaEdgeType {
-    pub label: String,
-    pub source_extension: String,
+    pub label: Data<String>,
+    pub source_extension: Data<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub source_kinds: Option<Vec<String>>,
+    pub source_kinds: Option<Vec<Data<String>>>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub target_kinds: Option<Vec<String>>,
+    pub target_kinds: Option<Vec<Data<String>>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Shape)]
 pub struct SchemaExtensionInfo {
-    pub name: String,
-    pub version: String,
+    pub name: Data<String>,
+    pub version: Data<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Shape)]
@@ -346,15 +360,15 @@ impl GraphProtocolSchema {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Shape)]
 #[shape(define)]
 pub struct SchemaRefBlock {
-    pub url: String,
-    pub content_hash: String,
+    pub url: Data<String>,
+    pub content_hash: Data<String>,
 }
 
 impl SchemaRefBlock {
     pub fn for_schema(schema: &GraphProtocolSchema) -> Self {
         Self {
-            url: schema_url(schema, None),
-            content_hash: content_hash(schema),
+            url: Data(schema_url(schema, None)),
+            content_hash: Data(content_hash(schema)),
         }
     }
 }
@@ -393,8 +407,8 @@ pub fn generate_schema(build: &RegistryBuild) -> GraphProtocolSchema {
     let ext_infos: Vec<SchemaExtensionInfo> = build
         .extension_info()
         .map(|(name, version)| SchemaExtensionInfo {
-            name: name.to_string(),
-            version: version.to_string(),
+            name: Data(name.to_string()),
+            version: Data(version.to_string()),
         })
         .collect();
 
@@ -409,8 +423,8 @@ pub fn generate_schema(build: &RegistryBuild) -> GraphProtocolSchema {
             kind_fields.sort_by(|a, b| a.name.cmp(&b.name));
 
             SchemaEntityKind {
-                name: entry.kind_name.clone(),
-                source_extension: entry.source_extension.clone(),
+                name: Data(entry.kind_name.clone()),
+                source_extension: Data(entry.source_extension.clone()),
                 testable: entry.testable,
                 dot_color: entry.declared.dot_color.clone(),
                 fields: kind_fields,
@@ -425,10 +439,14 @@ pub fn generate_schema(build: &RegistryBuild) -> GraphProtocolSchema {
     let mut edge_types: Vec<SchemaEdgeType> = edges
         .iter()
         .map(|entry| SchemaEdgeType {
-            label: entry.label().to_string(),
-            source_extension: entry.source_extension().to_string(),
-            source_kinds: (!entry.sources().is_empty()).then(|| entry.sources().to_vec()),
-            target_kinds: (!entry.targets().is_empty()).then(|| entry.targets().to_vec()),
+            label: Data(entry.label().to_string()),
+            source_extension: Data(entry.source_extension().to_string()),
+            source_kinds: (!entry.sources().is_empty())
+                .then(|| entry.sources().to_vec())
+                .map(|all| all.into_iter().map(Data).collect()),
+            target_kinds: (!entry.targets().is_empty())
+                .then(|| entry.targets().to_vec())
+                .map(|all| all.into_iter().map(Data).collect()),
         })
         .collect();
 

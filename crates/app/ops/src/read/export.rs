@@ -16,6 +16,7 @@ use crate::schema_version::{NotAdmitted, VersionedSchema};
 use crate::view::{ProjectView, Select};
 use crate::{Caller, Noticed, OpError, OpErrorKind, Refusal};
 use specforge_common::ProjectPath;
+use specforge_common::remedy::Reader;
 use specforge_emitter::{EmitFormat, EmitOptions, EmitterError, SchemaVersion, emit};
 use std::path::{Path, PathBuf};
 
@@ -164,6 +165,9 @@ pub struct Request<'a> {
     /// Give every exported node its checked values' outcomes as `checks` (graph and context); plain values otherwise
     /// (`--with-checks`, ADR 0336).
     pub with_checks: bool,
+    /// Who reads the export (D-28(1)): a program (a file, a pipe, the CLI) every value as written; a model (MCP) its
+    /// prose masked and its data exact, DOT's ids generated and its labels masked, markdown as prose.
+    pub reader: Reader,
 }
 
 impl Request<'_> {
@@ -340,6 +344,7 @@ fn export_versioned(
         computed: Some(view.computed()),
         judgements: Some(&judgements),
         checks: checks.as_ref(),
+        reader: request.reader,
     };
     let document = emit(view.graph(), &options).map_err(failure)?;
     Ok(Noticed::new(document, selection.into_notices()))

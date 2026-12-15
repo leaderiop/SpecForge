@@ -2,6 +2,7 @@
 //! id with the digests of its content, and each edge added or removed. `specforge diff` renders it. A revision is
 //! resolved by the git port in process; the working tree is the project as compiled.
 
+use specforge_common::remedy::Data;
 use std::collections::BTreeMap;
 
 use serde::Serialize;
@@ -113,7 +114,7 @@ pub struct DiffSummary {
 /// The node changes of one kind.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Shape)]
 pub struct KindCount {
-    pub kind: String,
+    pub kind: Data<String>,
     pub added: usize,
     pub removed: usize,
     pub modified: usize,
@@ -130,7 +131,7 @@ impl DiffSummary {
         };
         for node in &payload.nodes {
             let count = by_kind.entry(&node.kind).or_insert_with(|| KindCount {
-                kind: node.kind.clone(),
+                kind: specforge_common::remedy::Data(node.kind.clone()),
                 ..KindCount::default()
             });
             let (total, of_kind) = match node.change {
@@ -151,21 +152,21 @@ impl DiffSummary {
 #[shape(define)]
 pub struct DiffSide {
     /// The revision as written, or `working tree`.
-    pub name: String,
+    pub name: Data<String>,
     /// The commit's sha, or the key the working tree's facts are filed by.
-    pub key: String,
+    pub key: Data<String>,
 }
 
 /// One changed node.
 #[derive(Debug, Clone, PartialEq, Serialize, Shape)]
 pub struct DiffNode {
-    pub kind: String,
-    pub id: String,
+    pub kind: Data<String>,
+    pub id: Data<String>,
     /// `added`, `removed` or `modified`.
     pub change: String,
     /// A modified node's changed fields.
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub fields: Vec<String>,
+    pub fields: Vec<Data<String>>,
     /// What else about a modified node changed: `title`, `methods`, `obligations`, `verdicts`, `edges`.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub aspects: Vec<String>,
@@ -180,9 +181,9 @@ pub struct DiffNode {
 /// One changed edge.
 #[derive(Debug, Clone, PartialEq, Serialize, Shape)]
 pub struct DiffEdge {
-    pub source: String,
-    pub target: String,
-    pub label: String,
+    pub source: Data<String>,
+    pub target: Data<String>,
+    pub label: Data<String>,
     /// `added` or `removed`.
     pub change: String,
 }
@@ -191,11 +192,11 @@ pub struct DiffEdge {
 #[derive(Debug, Clone, PartialEq, Serialize, Shape)]
 pub struct DiffNote {
     /// `from` or `to`.
-    pub side: String,
+    pub side: Data<String>,
     /// `extensions_differ`, `config_unreadable`, `facts_not_collected` or `facts_unrecorded`.
     pub about: String,
     /// What it is about: the extensions that differ, comma-separated, `specforge.json`, or a collector's name.
-    pub subject: String,
+    pub subject: Data<String>,
     pub message: String,
 }
 
@@ -235,9 +236,9 @@ pub fn diff(
         edges
             .iter()
             .map(|e| DiffEdge {
-                source: e.source.clone(),
-                target: e.target.clone(),
-                label: e.label.clone(),
+                source: specforge_common::remedy::Data(e.source.clone()),
+                target: specforge_common::remedy::Data(e.target.clone()),
+                label: specforge_common::remedy::Data(e.label.clone()),
                 change: change.to_string(),
             })
             .collect::<Vec<_>>()
@@ -251,10 +252,10 @@ pub fn diff(
             .nodes
             .iter()
             .map(|n| DiffNode {
-                kind: n.kind.clone(),
-                id: n.id.clone(),
+                kind: specforge_common::remedy::Data(n.kind.clone()),
+                id: specforge_common::remedy::Data(n.id.clone()),
                 change: change_name(n.change).to_string(),
-                fields: n.fields.clone(),
+                fields: n.fields.clone().into_iter().map(Data).collect(),
                 aspects: n
                     .aspects
                     .iter()
@@ -269,11 +270,13 @@ pub fn diff(
         notes: notes
             .into_iter()
             .map(|note| DiffNote {
-                side: match note.side {
-                    Side::From => "from",
-                    Side::To => "to",
-                }
-                .to_string(),
+                side: specforge_common::remedy::Data(
+                    match note.side {
+                        Side::From => "from",
+                        Side::To => "to",
+                    }
+                    .to_string(),
+                ),
                 about: match note.about {
                     NoteAbout::ExtensionsDiffer => "extensions_differ",
                     NoteAbout::ConfigUnreadable => "config_unreadable",
@@ -281,7 +284,7 @@ pub fn diff(
                     NoteAbout::FactsUnrecorded => "facts_unrecorded",
                 }
                 .to_string(),
-                subject: note.subject,
+                subject: specforge_common::remedy::Data(note.subject),
                 message: note.message,
             })
             .collect(),
@@ -292,12 +295,12 @@ pub fn diff(
 fn side(snapshot: &Snapshot) -> DiffSide {
     match &snapshot.key {
         SnapshotKey::Revision { name, sha } => DiffSide {
-            name: name.clone(),
-            key: sha.as_str().to_string(),
+            name: specforge_common::remedy::Data(name.clone()),
+            key: specforge_common::remedy::Data(sha.as_str().to_string()),
         },
         SnapshotKey::WorkingTree { key } => DiffSide {
-            name: WORKING_TREE.to_string(),
-            key: key.clone(),
+            name: specforge_common::remedy::Data(WORKING_TREE.to_string()),
+            key: specforge_common::remedy::Data(key.clone()),
         },
     }
 }

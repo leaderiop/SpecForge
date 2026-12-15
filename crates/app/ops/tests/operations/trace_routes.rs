@@ -2,6 +2,7 @@
 //! `@gsd/core`, its one-line and tree renderings, complete and partial threads, the reach kept for every other kind,
 //! a named route, and the step an unloaded optional peer skips.
 
+use specforge_common::remedy::Data;
 use std::sync::Arc;
 
 use serde_json::json;
@@ -357,8 +358,8 @@ fn every_entity_is_traced_as_its_own_trace_and_a_route_traces_its_start_kind() {
             .traces()
             .iter()
             .map(|trace| match trace {
-                Trace::Chain(chain) => (chain.entity_id.clone(), false),
-                Trace::Route(route) => (route.entity_id.clone(), true),
+                Trace::Chain(chain) => (chain.entity_id.to_string(), false),
+                Trace::Route(route) => (route.entity_id.to_string(), true),
             })
             .collect()
     };
@@ -494,6 +495,7 @@ fn traced_ids(outcome: &TraceOutcome) -> Vec<String> {
             Trace::Chain(chain) => chain.entity_id.clone(),
             Trace::Route(route) => route.entity_id.clone(),
         })
+        .map(Data::into_inner)
         .collect()
 }
 

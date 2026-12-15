@@ -6,6 +6,7 @@ use crate::view::ProjectView;
 use serde::Serialize;
 use specforge_common::Counts;
 use specforge_common::Diagnostic;
+use specforge_common::remedy::Data;
 use specforge_common::shape::Shape;
 
 /// The project's statistics: what `specforge stats --format json` and
@@ -36,7 +37,7 @@ pub struct Stats {
 /// One kind and how many of the graph's entities are written with it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Shape)]
 pub struct KindCount {
-    pub kind: String,
+    pub kind: Data<String>,
     pub count: usize,
 }
 
@@ -60,7 +61,7 @@ fn tally(view: &ProjectView, diagnostics: &[Diagnostic]) -> Stats {
         .entities_by_kind()
         .into_iter()
         .map(|(kind, count)| KindCount {
-            kind: kind.to_string(),
+            kind: specforge_common::remedy::Data(kind.to_string()),
             count,
         })
         .collect();

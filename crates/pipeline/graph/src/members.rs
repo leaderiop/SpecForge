@@ -39,7 +39,7 @@ impl Obligation {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Shape)]
 #[shape(define = "AnnotationJson")]
 pub struct AnnotationJson {
-    pub name: String,
+    pub name: specforge_common::remedy::Data<String>,
     /// Absent when the annotation writes no value.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub value: Option<String>,
@@ -48,7 +48,7 @@ pub struct AnnotationJson {
 impl AnnotationJson {
     fn of(annotation: &Annotation) -> Self {
         Self {
-            name: annotation.name.clone(),
+            name: specforge_common::remedy::Data(annotation.name.clone()),
             value: annotation.value.clone(),
         }
     }
@@ -66,7 +66,7 @@ impl AnnotationJson {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Shape)]
 #[shape(define = "ParameterJson")]
 pub struct ParameterJson {
-    pub name: String,
+    pub name: specforge_common::remedy::Data<String>,
     #[serde(rename = "type")]
     pub ty: String,
     /// Present, true, when it is written `name?: Type`.
@@ -79,7 +79,7 @@ pub struct ParameterJson {
 impl ParameterJson {
     fn of(parameter: &Parameter) -> Self {
         Self {
-            name: parameter.name.clone(),
+            name: specforge_common::remedy::Data(parameter.name.clone()),
             ty: parameter.ty.clone(),
             optional: parameter.optional,
             annotations: parameter
@@ -105,7 +105,7 @@ impl ParameterJson {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Shape)]
 #[shape(define = "MethodJson")]
 pub struct MethodJson {
-    pub name: String,
+    pub name: specforge_common::remedy::Data<String>,
     pub params: Vec<ParameterJson>,
     /// Absent when the method writes no return type.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -116,7 +116,7 @@ impl MethodJson {
     /// The one conversion from the parse: the span and every position stay behind.
     pub fn of(method: &MethodDecl) -> Self {
         Self {
-            name: method.name.clone(),
+            name: specforge_common::remedy::Data(method.name.clone()),
             params: method.params.iter().map(ParameterJson::of).collect(),
             returns: method.returns.clone(),
         }

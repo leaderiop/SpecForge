@@ -65,6 +65,7 @@ impl Args {
             subject: &self.subject,
             max_tokens: self.max_tokens,
             format: self.format,
+            reader: specforge_common::remedy::Reader::Program,
         };
         let pack = match context::context(view, &request) {
             Ok(pack) => pack,

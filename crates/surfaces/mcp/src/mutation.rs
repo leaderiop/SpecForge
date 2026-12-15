@@ -463,7 +463,7 @@ fn sent<R: Object + Serialize, A: AfterWrite>(
         after,
     };
     ToolOutcome::Done {
-        payload: Payload::Json(serde_json::to_value(&payload).expect("a reply serializes")),
+        payload: Payload::Json(crate::for_model(&payload)),
         diagnostics,
         meta,
     }

@@ -10,11 +10,11 @@ fn a_record_for_an_unknown_entity_is_stray_with_a_close_match() {
         outcome.stray_records,
         vec![
             StrayRecord {
-                entity_id: "wodget".to_string(),
-                near: Some("widget".to_string()),
+                entity_id: specforge_common::remedy::Data("wodget".to_string()),
+                near: Some(specforge_common::remedy::Data("widget".to_string())),
             },
             StrayRecord {
-                entity_id: "zzzzzzzz".to_string(),
+                entity_id: specforge_common::remedy::Data("zzzzzzzz".to_string()),
                 near: None,
             },
         ]

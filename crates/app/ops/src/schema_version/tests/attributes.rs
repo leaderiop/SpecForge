@@ -1,4 +1,5 @@
 use super::*;
+use specforge_common::remedy::Data;
 
 fn edge_type(schema: &mut GraphProtocolSchema) -> &mut SchemaEdgeType {
     &mut schema.edge_types[0]
@@ -6,6 +7,11 @@ fn edge_type(schema: &mut GraphProtocolSchema) -> &mut SchemaEdgeType {
 
 fn strings(values: &[&str]) -> Vec<String> {
     values.iter().map(|v| v.to_string()).collect()
+}
+
+/// `values` as a schema's data members hold them.
+fn data(values: &[&str]) -> Vec<Data<String>> {
+    values.iter().map(|v| Data(v.to_string())).collect()
 }
 
 fn changed(attribute: Scalar, before: Option<&str>, after: Option<&str>) -> AttributeChange {
@@ -54,8 +60,8 @@ fn rows() -> Vec<Row> {
             name: "an extension is added",
             mutate: |s| {
                 s.extensions.push(SchemaExtensionInfo {
-                    name: "@x/new".to_string(),
-                    version: "1.0.0".to_string(),
+                    name: "@x/new".into(),
+                    version: "1.0.0".into(),
                 })
             },
             change: SchemaChange::ExtensionAdded("@x/new".to_string()),
@@ -73,7 +79,7 @@ fn rows() -> Vec<Row> {
         },
         Row {
             name: "an extension's version changes",
-            mutate: |s| s.extensions[0].version = "1.1.0".to_string(),
+            mutate: |s| s.extensions[0].version = "1.1.0".into(),
             change: SchemaChange::ExtensionVersion {
                 name: "@gsd/core".to_string(),
                 before: "1.0.0".to_string(),
@@ -93,8 +99,8 @@ fn rows() -> Vec<Row> {
             name: "a kind is added",
             mutate: |s| {
                 s.entity_kinds.push(SchemaEntityKind {
-                    name: "event".to_string(),
-                    source_extension: "@gsd/core".to_string(),
+                    name: "event".into(),
+                    source_extension: "@gsd/core".into(),
                     testable: true,
                     dot_color: None,
                     fields: vec![],
@@ -113,7 +119,7 @@ fn rows() -> Vec<Row> {
         },
         Row {
             name: "a kind's source extension changes",
-            mutate: |s| requirement(s).source_extension = "@specforge/other".to_string(),
+            mutate: |s| requirement(s).source_extension = "@specforge/other".into(),
             change: kind_change(changed(
                 Scalar::SourceExtension,
                 Some("@gsd/core"),
@@ -200,7 +206,7 @@ fn rows() -> Vec<Row> {
                     .enum_values
                     .as_mut()
                     .unwrap()
-                    .push("c".to_string())
+                    .push("c".into())
             },
             change: field_change(
                 "status",
@@ -248,7 +254,7 @@ fn rows() -> Vec<Row> {
         },
         Row {
             name: "a field's target kind changes",
-            mutate: |s| field(s, "owner").target_kind = Some("team".to_string()),
+            mutate: |s| field(s, "owner").target_kind = Some("team".into()),
             change: field_change(
                 "owner",
                 changed(Scalar::TargetKind, Some("person"), Some("team")),
@@ -272,7 +278,7 @@ fn rows() -> Vec<Row> {
         },
         Row {
             name: "a field's source extension changes",
-            mutate: |s| field(s, "contract").source_extension = "@specforge/other".to_string(),
+            mutate: |s| field(s, "contract").source_extension = "@specforge/other".into(),
             change: field_change(
                 "contract",
                 changed(
@@ -288,8 +294,8 @@ fn rows() -> Vec<Row> {
             name: "an edge type is added",
             mutate: |s| {
                 s.edge_types.push(SchemaEdgeType {
-                    label: "F".to_string(),
-                    source_extension: "@gsd/core".to_string(),
+                    label: "F".into(),
+                    source_extension: "@gsd/core".into(),
                     source_kinds: None,
                     target_kinds: None,
                 })
@@ -312,7 +318,7 @@ fn rows() -> Vec<Row> {
                     .target_kinds
                     .as_mut()
                     .unwrap()
-                    .push("port".to_string())
+                    .push("port".into())
             },
             change: edge_change(AttributeChange::Gained {
                 attribute: Members::TargetKinds,
@@ -364,7 +370,7 @@ fn rows() -> Vec<Row> {
         },
         Row {
             name: "an edge type's source extension changes",
-            mutate: |s| edge_type(s).source_extension = "@specforge/other".to_string(),
+            mutate: |s| edge_type(s).source_extension = "@specforge/other".into(),
             change: edge_change(changed(
                 Scalar::SourceExtension,
                 Some("@gsd/core"),
@@ -443,8 +449,8 @@ fn the_cached_record_reads_back_each_extension_with_its_version_and_kinds() {
 fn a_record_in_another_order_is_no_change() {
     let mut generated = rich_schema();
     generated.edge_types.push(SchemaEdgeType {
-        label: "A".to_string(),
-        source_extension: "@gsd/core".to_string(),
+        label: "A".into(),
+        source_extension: "@gsd/core".into(),
         source_kinds: None,
         target_kinds: None,
     });
@@ -472,10 +478,10 @@ fn the_changes_come_in_schema_order() {
     let mut generated = rich_schema();
     // Written against the order: an edge type, a field, a kind, an extension.
     generated.edge_types.clear();
-    field(&mut generated, "owner").target_kind = Some("team".to_string());
+    field(&mut generated, "owner").target_kind = Some("team".into());
     requirement(&mut generated).testable = false;
     generated.entity_kinds.retain(|k| k.name != "item");
-    generated.extensions[0].version = "2.0.0".to_string();
+    generated.extensions[0].version = "2.0.0".into();
 
     let changes = diff(&recorded, &generated);
 
@@ -518,18 +524,18 @@ fn an_enum_field_losing_a_value_is_breaking_and_gaining_one_is_an_addition() {
     let recorded = rich_schema();
 
     let mut lost = rich_schema();
-    field(&mut lost, "status").enum_values = Some(strings(&["a"]));
+    field(&mut lost, "status").enum_values = Some(data(&["a"]));
     let lost = diff(&recorded, &lost);
     assert!(breaking(&lost), "{lost:?}");
 
     let mut gained = rich_schema();
-    field(&mut gained, "status").enum_values = Some(strings(&["a", "b", "c"]));
+    field(&mut gained, "status").enum_values = Some(data(&["a", "b", "c"]));
     let gained = diff(&recorded, &gained);
     assert!(!breaking(&gained) && additions(&gained), "{gained:?}");
 
     // One value swapped for another loses one and gains one: breaking.
     let mut swapped = rich_schema();
-    field(&mut swapped, "status").enum_values = Some(strings(&["a", "c"]));
+    field(&mut swapped, "status").enum_values = Some(data(&["a", "c"]));
     let swapped = diff(&recorded, &swapped);
     assert_eq!(swapped.len(), 2, "{swapped:?}");
     assert!(breaking(&swapped));
@@ -540,7 +546,7 @@ fn a_fields_edge_type_or_target_kind_changing_is_breaking() {
     let recorded = rich_schema();
 
     let mut edge = rich_schema();
-    field(&mut edge, "owner").edge = Some("Other".to_string());
+    field(&mut edge, "owner").edge = Some("Other".into());
     assert!(breaking(&diff(&recorded, &edge)));
 
     let mut target = rich_schema();
@@ -549,7 +555,7 @@ fn a_fields_edge_type_or_target_kind_changing_is_breaking() {
 
     // Setting one on a field that had none is a change too.
     let mut set = rich_schema();
-    field(&mut set, "contract").edge = Some("Writes".to_string());
+    field(&mut set, "contract").edge = Some("Writes".into());
     assert!(breaking(&diff(&recorded, &set)));
 }
 
@@ -571,7 +577,7 @@ fn an_edge_type_losing_an_end_is_breaking_and_gaining_one_is_an_addition() {
     let recorded = rich_schema();
 
     let mut lost = rich_schema();
-    edge_type(&mut lost).target_kinds = Some(strings(&["item"]));
+    edge_type(&mut lost).target_kinds = Some(data(&["item"]));
     assert!(breaking(&diff(&recorded, &lost)));
 
     let mut gained = rich_schema();
@@ -582,7 +588,7 @@ fn an_edge_type_losing_an_end_is_breaking_and_gaining_one_is_an_addition() {
     let mut open = rich_schema();
     open.edge_types[0].source_kinds = None;
     let mut closed = rich_schema();
-    closed.edge_types[0].source_kinds = Some(strings(&["requirement"]));
+    closed.edge_types[0].source_kinds = Some(data(&["requirement"]));
     // From no ends to some is a gain.
     let changes = diff(&open, &closed);
     assert!(!breaking(&changes) && additions(&changes), "{changes:?}");
@@ -696,7 +702,7 @@ fn a_bound_is_compared_by_value() {
 #[specforge_test(requirement = "FEATURE-048")]
 fn an_added_check_is_major_and_a_removed_one_minor() {
     let check = |level: i64| specforge_emitter::SchemaCheck {
-        checker: Some("@acme/checks:url".to_string()),
+        checker: Some("@acme/checks:url".into()),
         args: serde_json::json!({"level": level})
             .as_object()
             .unwrap()
@@ -727,9 +733,9 @@ fn an_added_check_is_major_and_a_removed_one_minor() {
 fn a_gained_owner_gate_is_minor_and_a_lost_one_major() {
     let version = |before: Option<&str>, after: Option<&str>| {
         let mut recorded = rich_schema();
-        field(&mut recorded, "contract").checks_while = before.map(str::to_string);
+        field(&mut recorded, "contract").checks_while = before.map(str::to_string).map(Data);
         let mut generated = rich_schema();
-        field(&mut generated, "contract").checks_while = after.map(str::to_string);
+        field(&mut generated, "contract").checks_while = after.map(str::to_string).map(Data);
         let dir = tempfile::tempdir().unwrap();
         let cache = SchemaCache::in_dir(dir.path());
         cache.seed(&recorded);

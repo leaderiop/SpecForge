@@ -1,3 +1,4 @@
+use specforge_common::remedy::Reader;
 use specforge_ops::read::context::{ContextRequest, context};
 use specforge_ops::read::export::Format;
 use specforge_ops::view::ProjectView;
@@ -31,9 +32,10 @@ impl CoreResource for ContextEntityResource {
             subject: entity_id,
             max_tokens: query.max_tokens,
             format: Format::Context,
+            reader: Reader::Model,
         };
         context(&view, &request)
-            .map(|pack| ResourceText::new("application/json", pack.text))
+            .map(|pack| ResourceText::json(crate::ModelText::Made(pack.text)))
             .map_err(|refusal| Box::new(McpError::refused(refusal, ViewQuery::context_argument)))
     }
 }

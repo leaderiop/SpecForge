@@ -10,6 +10,7 @@ mod judged;
 
 use serde::Serialize;
 use serde_json::Value;
+use specforge_common::remedy::Data;
 use specforge_package::Sha256;
 use specforge_protocol_types::Operation;
 use specforge_protocol_types::command_args::option_name;
@@ -153,14 +154,14 @@ pub struct RenderedStep {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct ExtensionPromptPayload {
     /// `@ext@version:id`.
-    pub prompt: String,
+    pub prompt: Data<String>,
     /// `sha256:` of the export's message texts, in order.
-    pub digest: String,
+    pub digest: Data<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub attribution: Option<Attribution>,
     /// The entity the gates were scoped to, as its full path.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub subject: Option<String>,
+    pub subject: Option<Data<String>>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub steps: Vec<RenderedStep>,
     /// The judged rules whose judge is this prompt (`prompt:<id>`, ADR 0295).
@@ -296,12 +297,12 @@ pub fn render(
     .messages;
     let texts: String = messages.iter().map(|m| m.text.as_str()).collect();
     let payload = ExtensionPromptPayload {
-        prompt: prompt.qualified(),
-        digest: format!("sha256:{}", Sha256::of(texts.as_bytes())),
+        prompt: Data(prompt.qualified()),
+        digest: format!("sha256:{}", Sha256::of(texts.as_bytes())).into(),
         attribution: declared.attribution.clone(),
         steps: steps(view, prompt, subject.as_deref(), host),
         judged: judged::of(view, prompt),
-        subject,
+        subject: subject.map(Data),
     };
     Ok(RenderedPrompt { messages, payload })
 }

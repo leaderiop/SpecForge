@@ -12,6 +12,7 @@ use crate::authoring::rename::{self, RenameField};
 use crate::read::navigate::Navigator;
 use crate::view::ProjectView;
 use specforge_common::DiagnosticList;
+use specforge_common::remedy::Data;
 use specforge_parser::LineBreak;
 use specforge_project::harness::{Harness, LedgerChange, compose};
 use std::collections::BTreeMap;
@@ -279,9 +280,13 @@ fn conclude(
         validate::check(view, &change, &declared, lands)?
     };
     let report = EditReport {
-        entities: change.entities(),
-        affected_files: change.affected_files().map(String::from).collect(),
-        diff: change.diff(),
+        entities: change.entities().into_iter().map(Data).collect(),
+        affected_files: change
+            .affected_files()
+            .map(String::from)
+            .map(Data)
+            .collect(),
+        diff: Data(change.diff()),
         added: DiagnosticList::new(added, view.registries().codes()),
     };
     Ok(EditPlan::made(change, report))

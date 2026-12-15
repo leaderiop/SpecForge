@@ -6,6 +6,7 @@ use crate::view::ProjectView;
 use crate::{Caller, OpError, OpErrorKind, Refusal, Writes, Wrote};
 use serde::Serialize;
 use specforge_common::ExtensionEntry;
+use specforge_common::remedy::Data;
 use specforge_common::shape::Shape;
 use specforge_graph::Graph;
 use specforge_installed::Origin;
@@ -44,8 +45,8 @@ struct Removing<'a> {
 /// extension declares; the next compile reports it E024.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Shape)]
 pub struct StrandedEntity {
-    pub entity_id: String,
-    pub kind: String,
+    pub entity_id: Data<String>,
+    pub kind: Data<String>,
 }
 
 impl StrandedEntity {
@@ -84,10 +85,10 @@ impl RemoveOutcome {
     /// The document both surfaces print.
     pub fn document(&self) -> RemoveDocument {
         RemoveDocument {
-            extension: self.name.clone(),
+            extension: specforge_common::remedy::Data(self.name.clone()),
             dry_run: self.dry_run,
-            source: self.origin.source(),
-            version: self.version.clone(),
+            source: specforge_common::remedy::Data(self.origin.source()),
+            version: self.version.clone().map(Data),
             stranded: self.stranded.clone(),
         }
     }
@@ -97,16 +98,16 @@ impl RemoveOutcome {
 /// print (`McpRemoveExtensionResult`).
 #[derive(Debug, Clone, PartialEq, Serialize, Shape)]
 pub struct RemoveDocument {
-    pub extension: String,
+    pub extension: Data<String>,
     /// The removal only previewed: nothing changed.
     pub dry_run: bool,
     /// `builtin`, the lock entry's source, `file:<path>` or `unknown`
     /// ([`Origin::source`]).
-    pub source: String,
+    pub source: Data<String>,
     /// The locked version; for a builtin, the loaded one. Absent when
     /// neither is known.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub version: Option<String>,
+    pub version: Option<Data<String>>,
     /// The entities the removal strands, in id order.
     pub stranded: Vec<StrandedEntity>,
 }
@@ -320,8 +321,8 @@ fn remove_file(
 fn stranded(graph: &Graph, kinds: &KindRegistry, extension: &str) -> Vec<StrandedEntity> {
     super::entities_of(graph, kinds, extension)
         .map(|node| StrandedEntity {
-            entity_id: node.id.raw.to_string(),
-            kind: node.kind.raw.to_string(),
+            entity_id: specforge_common::remedy::Data(node.id.raw.to_string()),
+            kind: specforge_common::remedy::Data(node.kind.raw.to_string()),
         })
         .collect()
 }

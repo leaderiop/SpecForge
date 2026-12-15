@@ -6,6 +6,7 @@
 
 use serde::Serialize;
 use serde_json::Value;
+use specforge_common::remedy::Data;
 use specforge_common::shape::Shape;
 use specforge_diagnostics::qualify;
 use specforge_emitter::{SchemaEdgeType, SchemaEntityKind, SchemaExtensionInfo, SchemaVersion};
@@ -224,8 +225,9 @@ pub fn schema(
 /// Whether an edge type can start or end at `kind`. An edge that names no
 /// kinds on a side is open on that side.
 fn touches(edge: &SchemaEdgeType, kind: &str) -> bool {
-    let on =
-        |kinds: &Option<Vec<String>>| kinds.as_ref().is_none_or(|k| k.iter().any(|k| k == kind));
+    let on = |kinds: &Option<Vec<Data<String>>>| {
+        kinds.as_ref().is_none_or(|k| k.iter().any(|k| k == kind))
+    };
     on(&edge.source_kinds) || on(&edge.target_kinds)
 }
 

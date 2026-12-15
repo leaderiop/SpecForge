@@ -63,7 +63,8 @@ impl CoreTool for Tool {
         Ok(Answer::noticed(
             model::model(&view, &options)
                 .map_err(Self::refused)?
-                .map(Text),
+                // A diagram of what the loaded extensions declare, in the format asked: prose to a model.
+                .map(|text| Text(crate::ModelText::Prose(text))),
         ))
     }
 }

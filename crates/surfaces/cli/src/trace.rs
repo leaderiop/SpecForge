@@ -240,15 +240,15 @@ mod tests {
     fn plan(ok: bool, resolved: &[&str], gaps: Vec<PlanGap>) -> PlanOutcome {
         PlanOutcome {
             ok,
-            resolved_entries: resolved.iter().map(ToString::to_string).collect(),
+            resolved_entries: resolved.iter().map(|id| (*id).into()).collect(),
             gaps,
         }
     }
 
     fn gap(kind: PlanGapKind, context: &str) -> PlanGap {
         PlanGap {
-            source: String::new(),
-            target: String::new(),
+            source: specforge_common::remedy::Data(String::new()),
+            target: specforge_common::remedy::Data(String::new()),
             kind,
             context: context.into(),
         }

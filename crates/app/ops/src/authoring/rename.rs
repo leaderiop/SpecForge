@@ -18,6 +18,7 @@ use crate::view::EntityField;
 use crate::{Caller, OpError, OpErrorKind, Refusal, Wrote};
 use serde::Serialize;
 use specforge_common::Sym;
+use specforge_common::remedy::Data;
 use specforge_common::shape::Shape;
 use specforge_graph::{Form, Holder, Node, written_tokens};
 use specforge_parser::lex::lex;
@@ -364,10 +365,10 @@ pub fn run_revised(
 /// spell, flattened beside it (ADR 0164 D3, ADR 0052 D2).
 #[derive(Debug, Clone, Serialize, Shape)]
 pub struct RenameDocument {
-    pub old_name: String,
-    pub new_name: String,
+    pub old_name: Data<String>,
+    pub new_name: Data<String>,
     /// The files the edits touch, relative to the project root, sorted.
-    pub affected_files: Vec<String>,
+    pub affected_files: Vec<Data<String>>,
     /// The rename was only planned: nothing was written.
     pub dry_run: bool,
 }
@@ -376,13 +377,14 @@ impl Renamed {
     /// The document `specforge.rename` answers.
     pub fn document(&self) -> RenameDocument {
         RenameDocument {
-            old_name: self.plan.old_id.clone(),
-            new_name: self.plan.new_id.clone(),
+            old_name: specforge_common::remedy::Data(self.plan.old_id.clone()),
+            new_name: specforge_common::remedy::Data(self.plan.new_id.clone()),
             affected_files: self
                 .plan
                 .change()
                 .affected_files()
                 .map(String::from)
+                .map(Data)
                 .collect(),
             dry_run: self.wrote.previewed(),
         }

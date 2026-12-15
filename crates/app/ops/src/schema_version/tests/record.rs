@@ -124,8 +124,8 @@ fn detect_breaking_with_cached_schema() {
     // cache there is no previous schema and nothing can be "removed".
     let mut old_schema = sample_schema();
     old_schema.entity_kinds.push(SchemaEntityKind {
-        name: "legacy".to_string(),
-        source_extension: "@gsd/core".to_string(),
+        name: specforge_common::remedy::Data("legacy".to_string()),
+        source_extension: specforge_common::remedy::Data("@gsd/core".to_string()),
         testable: false,
         dot_color: None,
         fields: vec![],
@@ -359,7 +359,7 @@ fn a_version_names_the_document_the_record_holds() {
 
     // A patch change: 1.2.3 becomes 1.2.4, and the export records it.
     let mut patched = rich_schema();
-    patched.extensions[0].version = "1.0.1".to_string();
+    patched.extensions[0].version = specforge_common::remedy::Data("1.0.1".to_string());
     let first = cache.version(patched.clone(), &PlainDisk);
     assert_eq!(first.version(), &SchemaVersion::new(1, 2, 4));
     cache.record(&first).unwrap();
@@ -372,7 +372,7 @@ fn a_version_names_the_document_the_record_holds() {
     // Other content is another version, so another hash: 1.2.4 keeps naming
     // the document it was recorded for.
     let mut other = rich_schema();
-    other.extensions[0].version = "1.0.2".to_string();
+    other.extensions[0].version = specforge_common::remedy::Data("1.0.2".to_string());
     let next = cache.version(other, &PlainDisk);
     assert_eq!(next.version(), &SchemaVersion::new(1, 2, 5));
     assert_ne!(next.content_hash(), first.content_hash());

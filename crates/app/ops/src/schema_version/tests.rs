@@ -12,17 +12,17 @@ fn sample_schema() -> GraphProtocolSchema {
     GraphProtocolSchema {
         schema_version: SchemaVersion::new(1, 2, 3),
         extensions: vec![SchemaExtensionInfo {
-            name: "@gsd/core".to_string(),
-            version: "1.0.0".to_string(),
+            name: specforge_common::remedy::Data("@gsd/core".to_string()),
+            version: specforge_common::remedy::Data("1.0.0".to_string()),
         }],
         entity_kinds: vec![
             SchemaEntityKind {
-                name: "requirement".to_string(),
-                source_extension: "@gsd/core".to_string(),
+                name: specforge_common::remedy::Data("requirement".to_string()),
+                source_extension: specforge_common::remedy::Data("@gsd/core".to_string()),
                 testable: true,
                 dot_color: None,
                 fields: vec![SchemaField {
-                    name: "contract".to_string(),
+                    name: specforge_common::remedy::Data("contract".to_string()),
                     field_type: FieldType::String,
                     required: false,
                     enum_values: None,
@@ -30,7 +30,7 @@ fn sample_schema() -> GraphProtocolSchema {
                     target_kind: None,
                     description: None,
                     default_value: None,
-                    source_extension: "@gsd/core".to_string(),
+                    source_extension: specforge_common::remedy::Data("@gsd/core".to_string()),
                     members: Vec::new(),
                     target_kinds: Vec::new(),
                     minimum: None,
@@ -39,25 +39,27 @@ fn sample_schema() -> GraphProtocolSchema {
                 }],
             },
             SchemaEntityKind {
-                name: "item".to_string(),
-                source_extension: "@code/core".to_string(),
+                name: specforge_common::remedy::Data("item".to_string()),
+                source_extension: specforge_common::remedy::Data("@code/core".to_string()),
                 testable: false,
                 dot_color: None,
                 fields: vec![],
             },
         ],
         edge_types: vec![SchemaEdgeType {
-            label: "implements".to_string(),
-            source_extension: "@gsd/core".to_string(),
-            source_kinds: Some(vec!["requirement".to_string()]),
-            target_kinds: Some(vec!["item".to_string()]),
+            label: specforge_common::remedy::Data("implements".to_string()),
+            source_extension: specforge_common::remedy::Data("@gsd/core".to_string()),
+            source_kinds: Some(vec![specforge_common::remedy::Data(
+                "requirement".to_string(),
+            )]),
+            target_kinds: Some(vec![specforge_common::remedy::Data("item".to_string())]),
         }],
     }
 }
 
 fn optional_field(name: &str) -> SchemaField {
     SchemaField {
-        name: name.to_string(),
+        name: specforge_common::remedy::Data(name.to_string()),
         field_type: FieldType::String,
         required: false,
         enum_values: None,
@@ -65,7 +67,7 @@ fn optional_field(name: &str) -> SchemaField {
         target_kind: None,
         description: None,
         default_value: None,
-        source_extension: "@gsd/core".to_string(),
+        source_extension: specforge_common::remedy::Data("@gsd/core".to_string()),
         members: Vec::new(),
         target_kinds: Vec::new(),
         minimum: None,
@@ -95,18 +97,18 @@ fn rich_schema() -> GraphProtocolSchema {
         schema_version: SchemaVersion::new(1, 2, 3),
         extensions: vec![
             SchemaExtensionInfo {
-                name: gsd.clone(),
-                version: "1.0.0".to_string(),
+                name: specforge_common::remedy::Data(gsd.clone()),
+                version: specforge_common::remedy::Data("1.0.0".to_string()),
             },
             SchemaExtensionInfo {
-                name: "@code/core".to_string(),
-                version: "1.0.0".to_string(),
+                name: specforge_common::remedy::Data("@code/core".to_string()),
+                version: specforge_common::remedy::Data("1.0.0".to_string()),
             },
         ],
         entity_kinds: vec![
             SchemaEntityKind {
-                name: "requirement".to_string(),
-                source_extension: gsd.clone(),
+                name: specforge_common::remedy::Data("requirement".to_string()),
+                source_extension: specforge_common::remedy::Data(gsd.clone()),
                 testable: true,
                 dot_color: Some("#111".to_string()),
                 fields: vec![
@@ -116,31 +118,40 @@ fn rich_schema() -> GraphProtocolSchema {
                     },
                     SchemaField {
                         field_type: FieldType::Enum,
-                        enum_values: Some(vec!["a".to_string(), "b".to_string()]),
+                        enum_values: Some(vec![
+                            specforge_common::remedy::Data("a".to_string()),
+                            specforge_common::remedy::Data("b".to_string()),
+                        ]),
                         description: Some("d".to_string()),
                         default_value: Some("a".to_string()),
                         ..optional_field("status")
                     },
                     SchemaField {
-                        edge: Some("OwnedBy".to_string()),
-                        target_kind: Some("person".to_string()),
+                        edge: Some(specforge_common::remedy::Data("OwnedBy".to_string())),
+                        target_kind: Some(specforge_common::remedy::Data("person".to_string())),
                         ..optional_field("owner")
                     },
                 ],
             },
             SchemaEntityKind {
-                name: "item".to_string(),
-                source_extension: "@code/core".to_string(),
+                name: specforge_common::remedy::Data("item".to_string()),
+                source_extension: specforge_common::remedy::Data("@code/core".to_string()),
                 testable: false,
                 dot_color: None,
                 fields: vec![],
             },
         ],
         edge_types: vec![SchemaEdgeType {
-            label: "E".to_string(),
-            source_extension: gsd,
-            source_kinds: Some(vec!["requirement".to_string(), "item".to_string()]),
-            target_kinds: Some(vec!["item".to_string(), "requirement".to_string()]),
+            label: specforge_common::remedy::Data("E".to_string()),
+            source_extension: specforge_common::remedy::Data(gsd),
+            source_kinds: Some(vec![
+                specforge_common::remedy::Data("requirement".to_string()),
+                specforge_common::remedy::Data("item".to_string()),
+            ]),
+            target_kinds: Some(vec![
+                specforge_common::remedy::Data("item".to_string()),
+                specforge_common::remedy::Data("requirement".to_string()),
+            ]),
         }],
     }
 }

@@ -1,6 +1,7 @@
 //! Inference progress: the source files the item facts locate against
 //! `specforge-infer.json`'s index.
 
+use specforge_common::remedy::Data;
 use std::collections::{BTreeMap, HashSet};
 use std::path::Path;
 
@@ -137,14 +138,14 @@ impl Progress {
                 files_analyzed: self.summary.files_analyzed,
                 entities_produced: self.summary.entities_produced,
             },
-            unanalyzed: self.unanalyzed.clone(),
-            stale: self.stale.clone(),
-            deleted: self.deleted.clone(),
+            unanalyzed: self.unanalyzed.clone().into_iter().map(Data).collect(),
+            stale: self.stale.clone().into_iter().map(Data).collect(),
+            deleted: self.deleted.clone().into_iter().map(Data).collect(),
             sessions: self
                 .sessions
                 .iter()
                 .map(|session| SessionRow {
-                    session_id: session.session_id.clone(),
+                    session_id: specforge_common::remedy::Data(session.session_id.clone()),
                     agent: session.agent.clone(),
                     status: session.status.name().to_string(),
                     started_at: session.started_at.clone(),
@@ -160,9 +161,9 @@ impl Progress {
 #[derive(Debug, Clone, PartialEq, Serialize, Shape)]
 pub struct ProgressDocument {
     pub summary: ProgressSummary,
-    pub unanalyzed: Vec<String>,
-    pub stale: Vec<String>,
-    pub deleted: Vec<String>,
+    pub unanalyzed: Vec<Data<String>>,
+    pub stale: Vec<Data<String>>,
+    pub deleted: Vec<Data<String>>,
     pub sessions: Vec<SessionRow>,
 }
 
@@ -177,7 +178,7 @@ pub struct ProgressSummary {
 /// One inference session.
 #[derive(Debug, Clone, PartialEq, Serialize, Shape)]
 pub struct SessionRow {
-    pub session_id: String,
+    pub session_id: Data<String>,
     pub agent: String,
     pub status: String,
     pub started_at: String,

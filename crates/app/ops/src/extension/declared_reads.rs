@@ -3,6 +3,7 @@
 //! be able to see, so each is named with what it asks for.
 
 use serde::Serialize;
+use specforge_common::remedy::Data;
 use specforge_common::shape::Shape;
 use specforge_protocol_types::{ExtensionDeclaration, Input};
 
@@ -10,18 +11,18 @@ use specforge_protocol_types::{ExtensionDeclaration, Input};
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Shape)]
 pub struct DeclaredRead {
     /// The call that declares it: `pass:<name>`, `command:<id>`, `prompt:<id>`, `hook:<id>` or `collector:<name>`.
-    pub owner: String,
+    pub owner: Data<String>,
     /// The input's tag: `files`, `tests`, `state`, `graph`, `slash_commands`, `git` or `setting`.
-    pub input: String,
+    pub input: Data<String>,
     /// A `files` input's read name, a `setting`'s `<extension>:<name>`, `status` for a `git` input that asks for it;
     /// else empty.
-    pub name: String,
+    pub name: Data<String>,
     /// The `kind.field` whose paths are read.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub field: Option<String>,
+    pub field: Option<Data<String>>,
     /// The project-relative glob that is read.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub glob: Option<String>,
+    pub glob: Option<Data<String>>,
     /// Whether the file's text, not only its facts, is handed to the extension.
     pub text: bool,
 }
@@ -48,22 +49,24 @@ impl DeclaredRead {
 pub fn declared_inputs(declaration: &ExtensionDeclaration) -> Vec<DeclaredRead> {
     let row = |owner: &str, input: &Input| {
         let mut row = DeclaredRead {
-            owner: owner.to_string(),
-            input: input.tag().to_string(),
-            name: String::new(),
+            owner: specforge_common::remedy::Data(owner.to_string()),
+            input: specforge_common::remedy::Data(input.tag().to_string()),
+            name: specforge_common::remedy::Data(String::new()),
             field: None,
             glob: None,
             text: false,
         };
         match input {
             Input::Files(read) => {
-                row.name = read.name.clone();
-                row.field = read.field.clone();
-                row.glob = read.glob.clone();
+                row.name = specforge_common::remedy::Data(read.name.clone());
+                row.field = read.field.clone().map(Data);
+                row.glob = read.glob.clone().map(Data);
                 row.text = read.text;
             }
-            Input::Setting { extension, name } => row.name = format!("{extension}:{name}"),
-            Input::Git { status: true, .. } => row.name = "status".to_string(),
+            Input::Setting { extension, name } => row.name = format!("{extension}:{name}").into(),
+            Input::Git { status: true, .. } => {
+                row.name = specforge_common::remedy::Data("status".to_string())
+            }
             _ => {}
         }
         row
@@ -92,9 +95,9 @@ pub fn declared_inputs(declaration: &ExtensionDeclaration) -> Vec<DeclaredRead> 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Shape)]
 pub struct DeclaredCapability {
     /// Its scope name.
-    pub name: String,
+    pub name: Data<String>,
     /// Its port and scope in one line (`process cargo test`, `http GET api.example.com`).
-    pub scope: String,
+    pub scope: Data<String>,
     pub why: String,
 }
 
@@ -111,8 +114,10 @@ pub fn declared_capabilities(declaration: &ExtensionDeclaration) -> Vec<Declared
         .sound_capabilities()
         .into_iter()
         .map(|c| DeclaredCapability {
-            name: c.name.clone(),
-            scope: specforge_effects::scope::rules(&c.port).summary(),
+            name: specforge_common::remedy::Data(c.name.clone()),
+            scope: specforge_common::remedy::Data(
+                specforge_effects::scope::rules(&c.port).summary(),
+            ),
             why: c.why.clone(),
         })
         .collect()
@@ -121,15 +126,15 @@ pub fn declared_capabilities(declaration: &ExtensionDeclaration) -> Vec<Declared
 /// One checker an extension declares (`McpDeclaredChecker`, ADR 0336).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Shape)]
 pub struct DeclaredChecker {
-    pub name: String,
+    pub name: Data<String>,
     /// The field types it reads.
-    pub applies_to: Vec<String>,
+    pub applies_to: Vec<Data<String>>,
     /// The capabilities its probes ask under; absent for a pure checker.
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub scopes: Vec<String>,
+    pub scopes: Vec<Data<String>>,
     /// The codes its findings may carry; absent when it declares none.
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub codes: Vec<String>,
+    pub codes: Vec<Data<String>>,
 }
 
 impl DeclaredChecker {
@@ -150,10 +155,10 @@ pub fn declared_checkers(declaration: &ExtensionDeclaration) -> Vec<DeclaredChec
         .checkers
         .iter()
         .map(|c| DeclaredChecker {
-            name: c.name.clone(),
-            applies_to: c.applies_to.clone(),
-            scopes: c.scopes.clone(),
-            codes: c.codes.clone(),
+            name: specforge_common::remedy::Data(c.name.clone()),
+            applies_to: c.applies_to.clone().into_iter().map(Data).collect(),
+            scopes: c.scopes.clone().into_iter().map(Data).collect(),
+            codes: c.codes.clone().into_iter().map(Data).collect(),
         })
         .collect()
 }

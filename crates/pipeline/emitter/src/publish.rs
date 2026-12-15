@@ -184,7 +184,7 @@ fn fields_schema(kind: &SchemaEntityKind, defs: &mut Definitions) -> Value {
     let mut properties = Map::new();
     let mut required = Vec::new();
     for field in &kind.fields {
-        properties.insert(field.name.clone(), field.form().json_schema(defs));
+        properties.insert(field.name.to_string(), field.form().json_schema(defs));
         if field.required {
             required.push(json!(field.name));
         }

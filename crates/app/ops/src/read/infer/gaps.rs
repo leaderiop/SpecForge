@@ -1,6 +1,7 @@
 //! Inference gaps: the public items the compiled graph's item facts hold that nothing covers (`specforge
 //! infer-status --gaps-detail`, the MCP `specforge.infer_gaps` tool).
 
+use specforge_common::remedy::Data;
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
@@ -128,19 +129,19 @@ impl Gaps {
             covered_items: self.covered_items,
             gap_count: self.gap_count(),
             approximate: self.approximate,
-            collectors: self.collectors.clone(),
+            collectors: self.collectors.clone().into_iter().map(Data).collect(),
             by_directory: self
                 .by_directory
                 .iter()
                 .map(|(dir, gaps)| DirectoryGaps {
-                    directory: dir.clone(),
+                    directory: specforge_common::remedy::Data(dir.clone()),
                     count: gaps.len(),
                     items: gaps
                         .iter()
                         .map(|g| GapItem {
-                            name: g.name.clone(),
-                            item_kind: g.item_kind.clone(),
-                            file: g.file.clone(),
+                            name: specforge_common::remedy::Data(g.name.clone()),
+                            item_kind: specforge_common::remedy::Data(g.item_kind.clone()),
+                            file: specforge_common::remedy::Data(g.file.clone()),
                             line: g.line,
                         })
                         .collect(),
@@ -160,14 +161,14 @@ pub struct GapsDocument {
     pub covered_items: usize,
     pub gap_count: usize,
     pub approximate: bool,
-    pub collectors: Vec<String>,
+    pub collectors: Vec<Data<String>>,
     pub by_directory: Vec<DirectoryGaps>,
 }
 
 /// The gaps of one directory.
 #[derive(Debug, Clone, PartialEq, Serialize, Shape)]
 pub struct DirectoryGaps {
-    pub directory: String,
+    pub directory: Data<String>,
     pub count: usize,
     pub items: Vec<GapItem>,
 }
@@ -175,9 +176,9 @@ pub struct DirectoryGaps {
 /// One public item nothing covers.
 #[derive(Debug, Clone, PartialEq, Serialize, Shape)]
 pub struct GapItem {
-    pub name: String,
-    pub item_kind: String,
-    pub file: String,
+    pub name: Data<String>,
+    pub item_kind: Data<String>,
+    pub file: Data<String>,
     pub line: usize,
 }
 

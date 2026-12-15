@@ -5,6 +5,7 @@
 
 use serde::Serialize;
 use specforge_common::DiagnosticList;
+use specforge_common::remedy::Data;
 use specforge_common::remedy::printable;
 use specforge_common::shape::Shape;
 use specforge_effects::grant::project_key;
@@ -40,14 +41,14 @@ pub enum GrantState {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Shape)]
 pub struct CapabilityRow {
     /// Its scope name.
-    pub name: String,
+    pub name: Data<String>,
     /// `http`, `fs`, `git` or `process`.
-    pub port: String,
+    pub port: Data<String>,
     /// What the ceiling left of it, in one line; the declared scope when it left nothing.
     pub scope: String,
     pub why: String,
     /// The call kinds it is declared for; none: every kind the gate lets use its port.
-    pub call_kinds: Vec<String>,
+    pub call_kinds: Vec<Data<String>>,
     /// What the project's effects ceiling removed (W171).
     pub narrowed: Vec<String>,
     /// A run here uses it: a detected collector's command.
@@ -248,14 +249,15 @@ fn row(grant: &Grant, granted: &Granted, uses: &Uses, held: &Approvals) -> Capab
         .and_then(|key| held.capabilities.iter().find(|a| a.covers(&key)))
         .map(|a| shown(&a.approved_at.0));
     CapabilityRow {
-        name: shown(&declared.name),
-        port: declared.port.port().to_string(),
+        name: specforge_common::remedy::Data(shown(&declared.name)),
+        port: specforge_common::remedy::Data(declared.port.port().to_string()),
         scope: shown(&granted.summary()),
         why: shown(&declared.why),
         call_kinds: declared
             .call_kinds
             .iter()
             .map(ToString::to_string)
+            .map(Data)
             .collect(),
         narrowed: granted.removed.iter().map(|r| shown(&r.what)).collect(),
         in_use: uses.iter().any(|(_, name)| *name == declared.name),

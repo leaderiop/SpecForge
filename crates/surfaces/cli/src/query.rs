@@ -70,6 +70,7 @@ impl Args {
             kinds: specforge_ops::view::kinds_of_texts(&self.kinds).collect(),
             format: Some(self.format),
             include_coverage: self.include_coverage,
+            reader: specforge_common::remedy::Reader::Program,
         }
     }
 

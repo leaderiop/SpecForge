@@ -2,6 +2,7 @@
 //! entity, and what in it owes proof.
 
 use serde::Serialize;
+use specforge_common::remedy::Data;
 use specforge_common::shape::Shape;
 use specforge_ops::read::plan::AgentPlan;
 use specforge_ops::read::trace::{self, Ask, Gap, Target, TraceField, TraceRequest};
@@ -54,8 +55,8 @@ impl CorePrompt for Prompt {
 #[derive(Debug, Serialize, Shape)]
 pub struct Payload {
     pub coverage_gaps: Vec<Gap>,
-    pub owing_entities: Vec<String>,
-    pub affected_entities: Vec<String>,
+    pub owing_entities: Vec<Data<String>>,
+    pub affected_entities: Vec<Data<String>>,
 }
 
 /// `specforge://prompts/trace`'s arguments.
@@ -80,7 +81,12 @@ fn render(view: ProjectView<'_>, args: Args) -> Result<Prompted<Payload>, Box<Mc
         Ask::Plan(plan) => {
             let outcome = specforge_ops::read::plan::check(&view, plan);
             let gaps = outcome.gaps.iter().map(Gap::from).collect();
-            (outcome.resolved_entries, gaps, "the plan".to_string())
+            let resolved = outcome
+                .resolved_entries
+                .into_iter()
+                .map(String::from)
+                .collect();
+            (resolved, gaps, "the plan".to_string())
         }
         Ask::Trace(Target::Entity(entity_id), _) => {
             // As the trace tool traces it: its chain and missing links.
@@ -106,8 +112,8 @@ fn render(view: ProjectView<'_>, args: Args) -> Result<Prompted<Payload>, Box<Mc
         .map_err(|error| Box::new(McpError::from(error)))?;
     let payload = Payload {
         coverage_gaps,
-        owing_entities: affected.owing,
-        affected_entities: affected.entities,
+        owing_entities: affected.owing.into_iter().map(Data).collect(),
+        affected_entities: affected.entities.into_iter().map(Data).collect(),
     };
 
     let instruction = format!(

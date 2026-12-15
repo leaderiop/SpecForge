@@ -1,5 +1,6 @@
 //! Search (`specforge_ops::read::query::search`): the entities a text and filters select, ranked once.
 
+use specforge_common::remedy::Data;
 use specforge_extension_sdk::prelude::FieldType;
 use specforge_ops::read::query::{FieldHolds, SearchRequest, search};
 use specforge_test::prelude::*;
@@ -50,6 +51,7 @@ fn ids(project: &Assembled, request: &SearchRequest) -> Vec<String> {
         .results
         .into_iter()
         .map(|hit| hit.entity_id)
+        .map(Data::into_inner)
         .collect()
 }
 

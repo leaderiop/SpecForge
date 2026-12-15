@@ -1,6 +1,7 @@
 use serde::Serialize;
 use specforge_common::Sym;
 use specforge_common::coverage::Status;
+use specforge_common::remedy::Data;
 use specforge_common::shape::Shape;
 use specforge_graph::Node;
 use specforge_graph::field_form::FieldJson;
@@ -11,8 +12,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Serialize, Shape)]
 pub(crate) struct ContextNode {
-    id: String,
-    kind: String,
+    id: Data<String>,
+    kind: Data<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     title: Option<String>,
     /// The fields an extension declares `headline` (a contract, a status),
@@ -36,7 +37,7 @@ pub(crate) struct ContextNode {
     coverage_status: Option<Status>,
     /// The written paths of the fields and members in `fields` a compute pass gave (ADR 0287); omitted when none.
     #[serde(skip_serializing_if = "BTreeSet::is_empty")]
-    computed: BTreeSet<String>,
+    computed: BTreeSet<Data<String>>,
     /// Each checked value's outcome (ADR 0336), when the export was asked for them; omitted when none.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     checks: Vec<crate::json::ValueCheckJson>,
@@ -125,8 +126,8 @@ pub(crate) fn context_node(
     // A lifted field is not written twice.
     fields.retain(|name, _| !headline.contains_key(name));
     ContextNode {
-        id: n.id.raw.to_string(),
-        kind: n.kind.raw.to_string(),
+        id: Data(n.id.raw.to_string()),
+        kind: Data(n.kind.raw.to_string()),
         title: n.title.clone(),
         annotations,
         methods,
@@ -137,7 +138,7 @@ pub(crate) fn context_node(
         },
         fields,
         coverage_status,
-        computed,
+        computed: computed.into_iter().map(Data).collect(),
         checks: checks
             .and_then(|all| all.get(n.id.raw.as_str()))
             .cloned()

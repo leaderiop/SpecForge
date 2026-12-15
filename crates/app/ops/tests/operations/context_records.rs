@@ -88,6 +88,7 @@ fn read(project: &TestProject, max_tokens: Option<usize>) -> Pack {
         subject: CONTEXT_PLAN,
         max_tokens,
         format: Format::Context,
+        reader: Default::default(),
     };
     context(&ProjectView::of(&compiled), &request)
         .unwrap_or_else(|refusal| panic!("context refused: {:?}", refusal.error))

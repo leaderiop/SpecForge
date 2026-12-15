@@ -3,6 +3,7 @@
 
 use serde::Serialize;
 use serde_json::Value;
+use specforge_common::remedy::Data;
 use specforge_common::shape::Shape;
 use specforge_graph::{Node, Reading, wire};
 use specforge_project::select::Selection;
@@ -13,10 +14,10 @@ use crate::view::ProjectView;
 /// One entity traced along a route: its matches, step by step, and its thread as `--partial` prints it.
 #[derive(Debug, Clone, PartialEq, Serialize, Shape)]
 pub struct RouteTrace {
-    pub entity_id: String,
-    pub entity_kind: String,
+    pub entity_id: Data<String>,
+    pub entity_kind: Data<String>,
     /// The route's qualified name (`<extension>/<route>`, `shop/order-thread`).
-    pub route: String,
+    pub route: Data<String>,
     /// What the start entity's annotations print.
     pub annotations: Vec<Annotated>,
     /// Every step the route registered, in declared order, with every match (partial branches included).
@@ -24,12 +25,12 @@ pub struct RouteTrace {
     /// The steps and annotations the route skips, because they reach a kind no loaded extension declares, as I210
     /// names them: `step 'test'`, `annotation 'status' of step 'test'`.
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub skipped: Vec<String>,
+    pub skipped: Vec<Data<String>>,
     /// At least one path reaches every step: the default output prints the thread.
     pub complete: bool,
     /// The steps the thread falls short at, in declared order: each is reached (it goes on from the start or from a
     /// step with a match) and has no kept match, though every reached step that goes on from it has one.
-    pub missing: Vec<String>,
+    pub missing: Vec<Data<String>>,
     /// The thread over every match, `no <step>` markers included: what `--partial` prints.
     pub text: String,
     /// The start entity's name, and its name and annotations as the thread prints them.
@@ -41,11 +42,11 @@ pub struct RouteTrace {
 #[derive(Debug, Clone, PartialEq, Serialize, Shape)]
 #[shape(define)]
 pub struct StepTrace {
-    pub name: String,
+    pub name: Data<String>,
     /// `start`, or the name of the step it goes on from.
-    pub from: String,
+    pub from: Data<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub label: Option<String>,
+    pub label: Option<Data<String>>,
     pub matches: Vec<RouteMatch>,
     /// The index of the step it goes on from, when not the start.
     #[serde(skip)]
@@ -64,11 +65,11 @@ impl StepTrace {
 /// An entity a step reached from one match of the step it goes on from.
 #[derive(Debug, Clone, PartialEq, Serialize, Shape)]
 pub struct RouteMatch {
-    pub entity_id: String,
-    pub entity_kind: String,
-    pub name: String,
+    pub entity_id: Data<String>,
+    pub entity_kind: Data<String>,
+    pub name: Data<String>,
     /// The entity it was reached from.
-    pub parent: String,
+    pub parent: Data<String>,
     pub annotations: Vec<Annotated>,
     /// The index of the match it was reached from, in its parent step's matches; none for the start.
     #[serde(skip)]
@@ -85,7 +86,7 @@ pub enum Annotated {
     /// A field's values.
     Field {
         /// The field (or `block.member`).
-        name: String,
+        name: Data<String>,
         /// Its values, in order, each once.
         values: Vec<String>,
         /// What the thread prints for it; none when it prints nothing.
@@ -95,7 +96,7 @@ pub enum Annotated {
     /// A judged rule's judgement.
     Judgement {
         /// The judged rule's qualified code.
-        code: String,
+        code: Data<String>,
         /// The judgement's state (`fresh`, `stale`, `missing`, ...); none when the rule has not judged it.
         #[serde(skip_serializing_if = "Option::is_none")]
         state: Option<String>,
@@ -168,10 +169,10 @@ impl RouteTrace {
                     };
                     let annotations = annotate(view, selection, &step.annotations, node);
                     matches.push(RouteMatch {
-                        entity_id: id.clone(),
-                        entity_kind: node.kind.raw.to_string(),
-                        name: node.name().to_string(),
-                        parent: from.to_string(),
+                        entity_id: specforge_common::remedy::Data(id.clone()),
+                        entity_kind: specforge_common::remedy::Data(node.kind.raw.to_string()),
+                        name: specforge_common::remedy::Data(node.name().to_string()),
+                        parent: specforge_common::remedy::Data(from.to_string()),
                         segment: Segment::of(step.label.as_deref(), node, &annotations),
                         annotations,
                         parent_at,
@@ -179,23 +180,28 @@ impl RouteTrace {
                 }
             }
             steps.push(StepTrace {
-                name: step.name.clone(),
-                from: parent.map_or_else(
+                name: specforge_common::remedy::Data(step.name.clone()),
+                from: specforge_common::remedy::Data(parent.map_or_else(
                     || specforge_protocol_types::ROUTE_START.to_string(),
                     |at| route.steps[at].name.clone(),
-                ),
-                label: step.label.clone(),
+                )),
+                label: step.label.clone().map(Data),
                 matches,
                 parent,
                 title: step.title().to_string(),
             });
         }
         let mut trace = RouteTrace {
-            entity_id: entity.id.raw.to_string(),
-            entity_kind: entity.kind.raw.to_string(),
-            route: route.name.clone(),
+            entity_id: specforge_common::remedy::Data(entity.id.raw.to_string()),
+            entity_kind: specforge_common::remedy::Data(entity.kind.raw.to_string()),
+            route: specforge_common::remedy::Data(route.name.clone()),
             annotations,
-            skipped: route.skipped.iter().map(ToString::to_string).collect(),
+            skipped: route
+                .skipped
+                .iter()
+                .map(ToString::to_string)
+                .map(Data)
+                .collect(),
             complete: false,
             missing: Vec::new(),
             text: String::new(),
@@ -204,7 +210,7 @@ impl RouteTrace {
         };
         let kept = trace.kept();
         trace.complete = kept.start;
-        trace.missing = trace.missing(&kept);
+        trace.missing = trace.missing(&kept).into_iter().map(Data).collect();
         trace.text = trace.render(&Kept::all(&trace.steps));
         trace
     }
@@ -297,6 +303,7 @@ impl RouteTrace {
                         .all(|child| !reached(child) || !lacks(child))
             })
             .map(|at| self.steps[at].name.clone())
+            .map(Data::into_inner)
             .collect()
     }
 
@@ -432,7 +439,7 @@ fn annotate(
                     Some(format!("({})", values.join(", ")))
                 };
                 Annotated::Field {
-                    name: field.clone(),
+                    name: specforge_common::remedy::Data(field.clone()),
                     values,
                     text,
                 }
@@ -447,7 +454,7 @@ fn annotate(
                     None => absent.clone(),
                 };
                 Annotated::Judgement {
-                    code: code.clone(),
+                    code: specforge_common::remedy::Data(code.clone()),
                     state: judgement.map(|j| j.state.clone()),
                     outcome: judgement.and_then(|j| j.outcome.clone()),
                     text,

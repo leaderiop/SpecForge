@@ -173,7 +173,7 @@ fn findings(report: &DoctorReport) -> Vec<(String, String, String)> {
         .map(|f| {
             let status = serde_json::to_value(f.status).unwrap();
             (
-                f.code.clone(),
+                f.code.to_string(),
                 f.check.clone(),
                 status.as_str().unwrap().to_string(),
             )

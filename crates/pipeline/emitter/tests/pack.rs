@@ -5,6 +5,7 @@
 
 use serde_json::Value;
 use specforge_common::Sym;
+use specforge_common::remedy::Reader;
 use specforge_diagnostics::codes;
 use specforge_emitter::pack::{
     Budget, Cut, PackPlan, PackSection, Sealed, SectionBody, Served, fit, render,
@@ -145,7 +146,7 @@ fn an_allowance_serves_the_floor_whole_whatever_it_costs_and_enrich_up_to_the_al
     assert_eq!(cut.estimated_tokens, at);
     // The pack states the cap it was fitted to, which a reader passes back as a cap to read the same pack.
     let plan = plan_with(Budget::Allowance(1));
-    let pack = render(&graph, &plan, &cut, &sealed(&plan, &cut)).unwrap();
+    let pack = render(&graph, &plan, &cut, &sealed(&plan, &cut), Reader::Program).unwrap();
     let document: Value = serde_json::from_str(&pack).unwrap();
     assert_eq!(document["budget"]["budget_tokens"], at + 1);
 }
@@ -216,7 +217,7 @@ fn the_subject_is_never_cut() {
     let at = floor(&graph);
     let plan = plan_at(at);
     let cut = fit(&graph, &plan).unwrap();
-    let pack = render(&graph, &plan, &cut, &sealed(&plan, &cut)).unwrap();
+    let pack = render(&graph, &plan, &cut, &sealed(&plan, &cut), Reader::Program).unwrap();
     assert_eq!(node_ids(&pack), ["hub", "s"]);
 }
 
@@ -225,11 +226,11 @@ fn a_pack_renders_its_budget_sections_and_served_graph() {
     let graph = graph();
     let plan = plan_at(100_000);
     let cut = fit(&graph, &plan).unwrap();
-    let pack = render(&graph, &plan, &cut, &sealed(&plan, &cut)).unwrap();
+    let pack = render(&graph, &plan, &cut, &sealed(&plan, &cut), Reader::Program).unwrap();
     assert_eq!(estimate_tokens(&pack), cut.estimated_tokens);
     assert_eq!(
         pack,
-        render(&graph, &plan, &cut, &sealed(&plan, &cut)).unwrap()
+        render(&graph, &plan, &cut, &sealed(&plan, &cut), Reader::Program).unwrap()
     );
     let document: Value = serde_json::from_str(&pack).unwrap();
     assert_eq!(document["route"], "acme/reader");

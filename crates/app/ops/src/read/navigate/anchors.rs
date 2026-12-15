@@ -5,6 +5,7 @@
 //! ([`CoveredItems`]) read it, as the language server does. MCP's `specforge.find_implementation`,
 //! `specforge.find_spec_for_source`, the infer prompt's file scope and `specforge anchors` render these documents.
 
+use specforge_common::remedy::Data;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use serde::Serialize;
@@ -28,7 +29,7 @@ pub enum FileAnchorsField {
 #[derive(Debug, Clone, PartialEq, Serialize, Shape)]
 pub struct FileAnchors {
     /// The query, as asked.
-    pub file_path: String,
+    pub file_path: Data<String>,
     /// `exact` when some located fact's file is the query; else `directory` when one is under it, else
     /// `suffix_path`; `none` when none matches ([`match_file`]).
     pub match_mode: FileMatch,
@@ -62,9 +63,9 @@ impl Noticed<FileAnchors> {
 /// fact end, whose keys sit at the row's top level.
 #[derive(Debug, Clone, PartialEq, Serialize, Shape)]
 pub struct AnchoredEntity {
-    pub entity_id: String,
+    pub entity_id: Data<String>,
     /// The entity's kind.
-    pub kind: String,
+    pub kind: Data<String>,
     #[serde(flatten)]
     pub anchor: Anchor,
 }
@@ -72,7 +73,7 @@ pub struct AnchoredEntity {
 /// The located facts one entity is anchored to (`McpImplementationResult`).
 #[derive(Debug, Clone, PartialEq, Serialize, Shape)]
 pub struct EntityAnchors {
-    pub entity_id: String,
+    pub entity_id: Data<String>,
     /// By file, line, fact and `via`.
     pub implementations: Vec<Anchor>,
     pub count: usize,
@@ -82,19 +83,19 @@ pub struct EntityAnchors {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Shape)]
 pub struct Anchor {
     /// The located fact's id.
-    pub fact_id: String,
+    pub fact_id: Data<String>,
     /// The source file of the place, a key from the project root.
-    pub file: String,
+    pub file: Data<String>,
     /// The place's first and last lines (1-based).
     pub line: usize,
     pub end_line: usize,
     /// What the fact's field named `kind` lists (`function`, `struct, module`), else the fact's kind (`test`).
-    pub item_kind: String,
+    pub item_kind: Data<String>,
     /// The collector whose store holds the fact.
-    pub collector: String,
+    pub collector: Data<String>,
     /// The edge: `<holder kind>.<field>`, `item.names` when the fact names the entity, `task.items` when the
     /// entity's field names the fact.
-    pub via: String,
+    pub via: Data<String>,
 }
 
 impl Anchor {
@@ -127,18 +128,20 @@ impl AnchorEdge<'_> {
     fn row(&self, place: &SourceSpan) -> Anchor {
         let kinds = crate::read::infer::definition_kinds(self.fact);
         Anchor {
-            fact_id: self.fact.id.raw.to_string(),
-            file: place.file.to_string(),
+            fact_id: specforge_common::remedy::Data(self.fact.id.raw.to_string()),
+            file: specforge_common::remedy::Data(place.file.to_string()),
             line: place.start_line,
             end_line: place.end_line,
             item_kind: if kinds.is_empty() {
-                self.fact.kind.raw.to_string()
+                specforge_common::remedy::Data(self.fact.kind.raw.to_string())
             } else {
-                kinds
+                specforge_common::remedy::Data(kinds)
             },
-            collector: specforge_common::facts::filed(self.fact.source_span.file.as_str())
-                .map_or_else(String::new, |(collector, _)| collector.to_string()),
-            via: self.via(),
+            collector: specforge_common::remedy::Data(
+                specforge_common::facts::filed(self.fact.source_span.file.as_str())
+                    .map_or_else(String::new, |(collector, _)| collector.to_string()),
+            ),
+            via: specforge_common::remedy::Data(self.via()),
         }
     }
 }
@@ -424,8 +427,8 @@ pub fn anchors_of_file(
             continue;
         };
         let row = AnchoredEntity {
-            entity_id: edge.entity.id.raw.to_string(),
-            kind: edge.entity.kind.raw.to_string(),
+            entity_id: specforge_common::remedy::Data(edge.entity.id.raw.to_string()),
+            kind: specforge_common::remedy::Data(edge.entity.kind.raw.to_string()),
             anchor: edge.row(place),
         };
         match mode {
@@ -451,10 +454,15 @@ pub fn anchors_of_file(
         .sort_by(|a, b| (a.anchor.order(), &a.entity_id).cmp(&(b.anchor.order(), &b.entity_id)));
     let rows: Vec<(String, String)> = entities
         .iter()
-        .map(|row| (row.anchor.file.clone(), row.anchor.collector.clone()))
+        .map(|row| {
+            (
+                row.anchor.file.to_string(),
+                row.anchor.collector.to_string(),
+            )
+        })
         .collect();
     let found = FileAnchors {
-        file_path: file_path.to_string(),
+        file_path: specforge_common::remedy::Data(file_path.to_string()),
         match_mode,
         count: entities.len(),
         entities,
@@ -506,10 +514,10 @@ pub fn anchors_of_entity(
     implementations.sort_by(|a, b| a.order().cmp(&b.order()));
     let rows: Vec<(String, String)> = implementations
         .iter()
-        .map(|row| (row.file.clone(), row.collector.clone()))
+        .map(|row| (row.file.to_string(), row.collector.to_string()))
         .collect();
     let found = EntityAnchors {
-        entity_id: id.to_string(),
+        entity_id: specforge_common::remedy::Data(id.to_string()),
         count: implementations.len(),
         implementations,
     };

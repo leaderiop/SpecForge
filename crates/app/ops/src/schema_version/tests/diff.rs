@@ -24,8 +24,8 @@ fn diff_added_kind_is_non_breaking() {
     let old = sample_schema();
     let mut new = sample_schema();
     new.entity_kinds.push(SchemaEntityKind {
-        name: "event".to_string(),
-        source_extension: "@gsd/core".to_string(),
+        name: specforge_common::remedy::Data("event".to_string()),
+        source_extension: specforge_common::remedy::Data("@gsd/core".to_string()),
         testable: true,
         dot_color: None,
         fields: vec![],
@@ -86,8 +86,8 @@ fn diff_added_edge_non_breaking() {
     let old = sample_schema();
     let mut new = sample_schema();
     new.edge_types.push(SchemaEdgeType {
-        label: "enforces".to_string(),
-        source_extension: "@gsd/core".to_string(),
+        label: specforge_common::remedy::Data("enforces".to_string()),
+        source_extension: specforge_common::remedy::Data("@gsd/core".to_string()),
         source_kinds: None,
         target_kinds: None,
     });
@@ -193,11 +193,14 @@ fn detect_breaking_contract() {
 fn a_single_target_kind_widened_to_a_list_is_minor_and_narrowed_is_major() {
     let mut single = sample_schema();
     let mut field = optional_field("owner");
-    field.target_kind = Some("person".to_string());
+    field.target_kind = Some(specforge_common::remedy::Data("person".to_string()));
     single.entity_kinds[0].fields.push(field.clone());
     let mut wide = sample_schema();
     field.target_kind = None;
-    field.target_kinds = vec!["person".to_string(), "team".to_string()];
+    field.target_kinds = vec![
+        specforge_common::remedy::Data("person".to_string()),
+        specforge_common::remedy::Data("team".to_string()),
+    ];
     wide.entity_kinds[0].fields.push(field);
 
     let bump = |old, new| diff(old, new).iter().map(SchemaChange::bump).max();

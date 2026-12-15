@@ -138,7 +138,7 @@ fn render_human(
         line!(
             "  {}{version} ({}){status} — {} enhancement(s)",
             crate::shown::line(&ext.name),
-            crate::shown::line(&ext.source.to_string()),
+            crate::shown::line(&ext.source),
             ext.enhancement_count
         );
         for read in &ext.inputs {
@@ -164,9 +164,11 @@ fn render_human(
     for (kind, entries) in &report.enhancements {
         line!("  {kind}:");
         for entry in entries {
-            let mut contributed = entry.fields.clone();
+            let mut contributed: Vec<String> =
+                entry.fields.iter().map(ToString::to_string).collect();
             contributed.extend(entry.edge_types.iter().map(|e| format!("edge {e}")));
             if let Some(kinds) = &entry.verify_kinds {
+                let kinds: Vec<&str> = kinds.iter().map(|kind| kind.as_str()).collect();
                 contributed.push(format!("verify [{}]", kinds.join(", ")));
             }
             line!("    {}: {}", entry.extension, contributed.join(", "));

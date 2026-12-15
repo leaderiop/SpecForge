@@ -73,6 +73,7 @@ mod manifest_spans;
 mod mcp;
 mod mcp_add;
 mod mcp_masking;
+mod mcp_typed;
 mod migrate;
 mod navigation_parity;
 mod one_spelling;

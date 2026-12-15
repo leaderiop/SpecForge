@@ -2,6 +2,7 @@
 //! (ADR 0021 D4).
 
 use serde::Serialize;
+use specforge_common::remedy::Data;
 use specforge_common::shape::Shape;
 use specforge_common::{Diagnostic, DiagnosticList, ProjectPath, ProjectRoot, codes};
 use std::path::{Path, PathBuf};
@@ -359,8 +360,8 @@ pub struct FormatDocument {
 #[derive(Debug, Clone, Serialize, Shape)]
 pub struct FileDiff {
     pub file_path: ProjectPath,
-    pub before: String,
-    pub after: String,
+    pub before: Data<String>,
+    pub after: Data<String>,
     pub insertions: usize,
     pub deletions: usize,
 }
@@ -371,8 +372,8 @@ impl FileDiff {
             specforge_formatter::unified_diff(file_path.as_str(), &change.before, &change.after);
         FileDiff {
             file_path,
-            before: change.before.clone(),
-            after: change.after.clone(),
+            before: specforge_common::remedy::Data(change.before.clone()),
+            after: specforge_common::remedy::Data(change.after.clone()),
             insertions: stats.insertions,
             deletions: stats.deletions,
         }
@@ -384,18 +385,18 @@ impl FileDiff {
 pub struct FileFailure {
     pub file: ProjectPath,
     /// `read` or `write`.
-    pub operation: String,
+    pub operation: Data<String>,
     /// The kind of the file's failure ([`OpErrorKind::as_str`], MCP's
     /// `McpErrorCode`).
-    pub code: String,
+    pub code: Data<String>,
     pub message: String,
 }
 
 impl FileFailure {
     fn of(failure: &Failure, file: ProjectPath) -> Self {
         FileFailure {
-            operation: failure.verb().to_string(),
-            code: failure.kind().as_str().to_string(),
+            operation: specforge_common::remedy::Data(failure.verb().to_string()),
+            code: specforge_common::remedy::Data(failure.kind().as_str().to_string()),
             message: failure.naming(&file),
             file,
         }

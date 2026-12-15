@@ -37,7 +37,12 @@ impl CoreTool for Tool {
     type Returns = Answered<Text>;
 
     fn call(view: ProjectView<'_>, args: Args) -> Answered<Text> {
-        Ok(Text(model::outline(&view, &options(&args))).into())
+        // A diagram of what the loaded extensions declare, in the format asked: prose to a model.
+        Ok(Text(crate::ModelText::Prose(model::outline(
+            &view,
+            &options(&args),
+        )))
+        .into())
     }
 }
 

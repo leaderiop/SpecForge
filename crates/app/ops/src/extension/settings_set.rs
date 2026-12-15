@@ -7,6 +7,7 @@
 
 use serde::Serialize;
 use serde_json::{Value, json};
+use specforge_common::remedy::Data;
 use specforge_common::shape::Shape;
 use specforge_common::{Diagnostic, DiagnosticList, codes};
 use specforge_project::{ResolvedSettings, admit, is_secret};
@@ -43,8 +44,8 @@ pub struct SetRequest<'a> {
 /// What `specforge settings set` prints and `specforge.settings_set` answers (`McpSettingsSetResult`).
 #[derive(Debug, Clone, PartialEq, Serialize, Shape)]
 pub struct SettingsSetDocument {
-    pub extension: String,
-    pub name: String,
+    pub extension: Data<String>,
+    pub name: Data<String>,
     /// The value `specforge.json` holds now, a credential's shape masked; absent after an unset.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub value: Option<Value>,
@@ -55,7 +56,7 @@ pub struct SettingsSetDocument {
     pub changed: bool,
     pub dry_run: bool,
     /// The file that is, or would be, written.
-    pub file: String,
+    pub file: Data<String>,
     /// The E086, E087 and W166 the settings of the new file produce.
     pub diagnostics: DiagnosticList,
 }
@@ -335,15 +336,15 @@ fn write(view: &ProjectView<'_>, request: &SetRequest<'_>) -> Result<SetOutcome,
     let (_, found) = ResolvedSettings::resolve(Some(&after), registry, enabled);
     Ok(SetOutcome {
         document: SettingsSetDocument {
-            extension: request.extension.to_string(),
-            name: request.name.to_string(),
+            extension: specforge_common::remedy::Data(request.extension.to_string()),
+            name: specforge_common::remedy::Data(request.name.to_string()),
             value: current(&after),
             // A committed secret is being removed: its value is not repeated.
             previous: current(&text)
                 .filter(|_| !is_secret(request.extension, request.name, registry)),
             changed: after != text,
             dry_run: request.dry_run,
-            file: CONFIG_FILE.to_string(),
+            file: specforge_common::remedy::Data(CONFIG_FILE.to_string()),
             diagnostics: DiagnosticList::new(found, view.registries().codes()),
         },
         wrote,

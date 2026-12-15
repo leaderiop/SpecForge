@@ -3,6 +3,7 @@
 //! both surfaces print (`McpExplainResult`, ADR 0052).
 
 use serde::Serialize;
+use specforge_common::remedy::Data;
 use specforge_common::shape::Shape;
 use specforge_diagnostics::{CodeRef, Codebook, Described, retired};
 
@@ -39,7 +40,7 @@ pub struct Catalogued {
 /// one did.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Shape)]
 pub struct Retired {
-    pub code: String,
+    pub code: Data<String>,
     pub retired: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub replaced_by: Option<Entry>,
@@ -48,28 +49,28 @@ pub struct Retired {
 /// One catalogue entry as both surfaces print it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Shape)]
 pub struct Entry {
-    pub code: String,
+    pub code: Data<String>,
     pub title: String,
     /// `core`, or the extension that owns the code.
-    pub owner: String,
+    pub owner: Data<String>,
     /// The level's description (`error`, `warning`, `info`, `set by the analyze pass`).
     pub level: String,
     pub explanation: String,
     /// Its section of `docs/diagnostics.md`, or the page its extension documents it on; an
     /// extension's code may have none.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub docs: Option<String>,
+    pub docs: Option<Data<String>>,
 }
 
 impl Entry {
     fn of(described: Described<'_>) -> Self {
         Entry {
-            code: described.code.into_owned(),
+            code: specforge_common::remedy::Data(described.code.into_owned()),
             title: described.title.to_string(),
-            owner: described.owner.to_string(),
+            owner: specforge_common::remedy::Data(described.owner.to_string()),
             level: described.level.describe().to_string(),
             explanation: described.explanation.to_string(),
-            docs: described.docs.map(std::borrow::Cow::into_owned),
+            docs: described.docs.map(std::borrow::Cow::into_owned).map(Data),
         }
     }
 }
@@ -83,7 +84,7 @@ pub fn explain(code: &str, codes: &Codebook) -> Result<Explanation, Refusal<Expl
     let normalized = CodeRef::normalized(code);
     if let Some(replacement) = retired(&normalized) {
         return Ok(Explanation::Retired(Retired {
-            code: normalized,
+            code: specforge_common::remedy::Data(normalized),
             retired: true,
             replaced_by: replacement
                 .and_then(|r| codes.describes(r, None))

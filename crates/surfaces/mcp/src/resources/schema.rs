@@ -3,7 +3,7 @@ use specforge_ops::view::ProjectView;
 
 use crate::resource::{CoreResource, ReadOutcome, ResourceText};
 use crate::subscriptions::Watched;
-use crate::tool::{ErrorCode, McpError};
+use crate::tool::McpError;
 use crate::uri_template::Matched;
 
 /// `specforge://schema`: the GraphProtocolSchema a full export embeds, the
@@ -20,16 +20,8 @@ impl CoreResource for SchemaResource {
         super::view::no_query(uri)?;
         let schema = read::schema::schema(&view, &SchemaRequest::default())
             .map_err(|refusal| Box::new(McpError::from(refusal.into_error())))?;
-        let text = schema
-            .try_map(|outcome| {
-                specforge_common::remedy::json_document(&outcome, false).map(String::from)
-            })
-            .map_err(|err| {
-                Box::new(McpError::new(
-                    ErrorCode::InternalError,
-                    format!("schema serialization failed: {err}"),
-                ))
-            })?;
-        Ok(ResourceText::noticed(text))
+        Ok(ResourceText::noticed(
+            schema.map(|outcome| crate::ModelText::of(&outcome)),
+        ))
     }
 }

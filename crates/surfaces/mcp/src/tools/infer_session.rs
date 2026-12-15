@@ -1,6 +1,7 @@
 use crate::target::Project;
 use crate::tool::{CoreTool, Effect, ReplySpec, WriteHints};
 use serde::Serialize;
+use specforge_common::remedy::Data;
 use specforge_common::shape::Shape;
 use specforge_ops::read::infer::{
     self, EndStatus, Recorded, SessionAction, SessionField, SessionOutcome, SessionStatus,
@@ -52,11 +53,11 @@ pub struct Reply {
     /// session ended with.
     status: String,
     #[serde(skip_serializing_if = "Option::is_none")]
-    session_id: Option<String>,
+    session_id: Option<Data<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    source_file: Option<String>,
+    source_file: Option<Data<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    entities_produced: Option<Vec<String>>,
+    entities_produced: Option<Vec<Data<String>>>,
 }
 
 /// `specforge.infer_session`: one step of an inference session
@@ -189,7 +190,7 @@ fn reply(recorded: &Recorded) -> Reply {
     match recorded {
         Recorded::Started { session_id } => Reply {
             status: SessionStatus::Active.name().to_string(),
-            session_id: Some(session_id.to_string()),
+            session_id: Some(Data(session_id.to_string())),
             source_file: None,
             entities_produced: None,
         },
@@ -199,12 +200,12 @@ fn reply(recorded: &Recorded) -> Reply {
         } => Reply {
             status: "recorded".to_string(),
             session_id: None,
-            source_file: Some(source_file.to_string()),
-            entities_produced: Some(entities.clone()),
+            source_file: Some(Data(source_file.to_string())),
+            entities_produced: Some(entities.clone().into_iter().map(Data).collect()),
         },
         Recorded::Ended { session_id, status } => Reply {
             status: status.name().to_string(),
-            session_id: Some(session_id.to_string()),
+            session_id: Some(Data(session_id.to_string())),
             source_file: None,
             entities_produced: None,
         },

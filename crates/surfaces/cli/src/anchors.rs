@@ -47,10 +47,10 @@ impl Args {
                                 let anchor = &row.anchor;
                                 let at = (anchor.line, anchor.end_line);
                                 let fact = [
-                                    &anchor.file,
-                                    &anchor.item_kind,
-                                    &anchor.fact_id,
-                                    &anchor.via,
+                                    anchor.file.as_str(),
+                                    anchor.item_kind.as_str(),
+                                    anchor.fact_id.as_str(),
+                                    anchor.via.as_str(),
                                 ];
                                 let (kind, id) = (&row.kind, &row.entity_id);
                                 outln!(terminal, "{}  [{kind} {id}]", line(fact, at));
@@ -70,7 +70,12 @@ impl Args {
                         OutputFormat::Human => {
                             for row in &found.implementations {
                                 let at = (row.line, row.end_line);
-                                let fact = [&row.file, &row.item_kind, &row.fact_id, &row.via];
+                                let fact = [
+                                    row.file.as_str(),
+                                    row.item_kind.as_str(),
+                                    row.fact_id.as_str(),
+                                    row.via.as_str(),
+                                ];
                                 outln!(terminal, "{}", line(fact, at));
                             }
                             none(terminal, found.count, &found.entity_id);
@@ -88,7 +93,7 @@ impl Args {
 
 /// `file:line-end_line  <item_kind> <fact_id>  via <via>`, of a row's `[file, item_kind, fact_id, via]` at `(line,
 /// end_line)`.
-fn line([file, item_kind, fact_id, via]: [&String; 4], (line, end_line): (usize, usize)) -> String {
+fn line([file, item_kind, fact_id, via]: [&str; 4], (line, end_line): (usize, usize)) -> String {
     format!("{file}:{line}-{end_line}  {item_kind} {fact_id}  via {via}")
 }
 

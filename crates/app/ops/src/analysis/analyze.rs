@@ -9,6 +9,7 @@
 //! Surfaces keep rendering, exit-code or error-channel mapping, and the
 //! choice of which project to analyse.
 
+use specforge_common::remedy::Data;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -103,9 +104,9 @@ pub struct PassOutcome {
 /// it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Shape)]
 pub struct StrayRecord {
-    pub entity_id: String,
+    pub entity_id: Data<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub near: Option<String>,
+    pub near: Option<Data<String>>,
 }
 
 /// What an analysis found. Strictness is already applied.
@@ -138,7 +139,7 @@ impl AnalyzeOutcome {
                 .passes
                 .iter()
                 .map(|r| PassDocument {
-                    pass: r.name.clone(),
+                    pass: specforge_common::remedy::Data(r.name.clone()),
                     findings: DiagnosticList::new(r.findings.clone(), &self.codes),
                     summary: r.summary.clone(),
                 })
@@ -163,7 +164,7 @@ pub struct AnalyzeDocument {
 /// One pass of an analysis.
 #[derive(Debug, Clone, PartialEq, Serialize, Shape)]
 pub struct PassDocument {
-    pub pass: String,
+    pub pass: Data<String>,
     pub findings: DiagnosticList,
     /// What the pass summarizes: an open value, the pass's own.
     pub summary: Value,
@@ -290,7 +291,7 @@ fn stray_records(graph: &Graph, report: Option<&TestReport>) -> Vec<StrayRecord>
         .keys()
         .filter(|id| !matches!(graph.find(id), specforge_graph::Found::One(_)))
         .map(|id| StrayRecord {
-            entity_id: id.clone(),
+            entity_id: specforge_common::remedy::Data(id.clone()),
             near: match graph.find(id) {
                 specforge_graph::Found::Ambiguous(paths) => paths.first().map(|p| p.to_string()),
                 _ => None,
@@ -301,7 +302,8 @@ fn stray_records(graph: &Graph, report: Option<&TestReport>) -> Vec<StrayRecord>
                     graph.nodes().iter().map(|n| n.id.raw.as_str()),
                 )
                 .map(str::to_string)
-            }),
+            })
+            .map(Data),
         })
         .collect()
 }

@@ -91,7 +91,7 @@ fn print_human(terminal: &Terminal, entries: &[extension::ExtensionInfo]) {
             terminal,
             "  {}{version} ({}){status}{provides}",
             crate::shown::line(&entry.name),
-            crate::shown::line(&entry.source.to_string())
+            crate::shown::line(&entry.source)
         );
         for read in &entry.inputs {
             outln!(terminal, "      reads {}", read.line());

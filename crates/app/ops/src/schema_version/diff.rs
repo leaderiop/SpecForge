@@ -22,6 +22,10 @@ use specforge_emitter::{
 };
 use specforge_protocol_types::Decimal;
 
+mod bumps;
+
+use bumps::{bound_bump, checks_bump};
+
 /// One change between the recorded schema and the generated one. Its
 /// [`fmt::Display`] is the one text W053 and every test read.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -177,50 +181,6 @@ impl AttributeChange {
             Self::Lost { .. } => Bump::Major,
             Self::Reordered { .. } => Bump::Patch,
         }
-    }
-}
-
-/// A bound moved: removed, or moved the way that `loosens` it (`after` against `before`), is minor; set or tightened
-/// is major (ADR 0285). Bounds are compared by value: as `i64`s when both are whole, which an `integer`'s bound past
-/// 15 digits needs, else as decimals (ADR 0361); a bound neither reads is major.
-fn bound_bump(before: &Option<String>, after: &Option<String>, loosens: Ordering) -> Bump {
-    let (Some(before), Some(after)) = (before.as_deref(), after.as_deref()) else {
-        return if after.is_none() {
-            Bump::Minor
-        } else {
-            Bump::Major
-        };
-    };
-    let order = match (before.parse::<i64>(), after.parse::<i64>()) {
-        (Ok(before), Ok(after)) => Some(after.cmp(&before)),
-        _ => Decimal::parse(before)
-            .ok()
-            .zip(Decimal::parse(after).ok())
-            .map(|(before, after)| after.cmp(&before)),
-    };
-    if order == Some(loosens) {
-        Bump::Minor
-    } else {
-        Bump::Major
-    }
-}
-
-/// Checks changed: only dropped is minor, only moved a patch, and any added or changed one is major: a document valid
-/// before may now fail it.
-fn checks_bump(before: &Option<String>, after: &Option<String>) -> Bump {
-    let read = |value: &Option<String>| -> Vec<SchemaCheck> {
-        value
-            .as_deref()
-            .and_then(|json| serde_json::from_str(json).ok())
-            .unwrap_or_default()
-    };
-    let (before, after) = (read(before), read(after));
-    if after.iter().any(|check| !before.contains(check)) {
-        Bump::Major
-    } else if before.iter().any(|check| !after.contains(check)) {
-        Bump::Minor
-    } else {
-        Bump::Patch
     }
 }
 
@@ -381,9 +341,11 @@ fn bound_text(bound: &serde_json::Number) -> String {
 /// `before` and `after` as a change of `attribute`, when they differ.
 fn scalar(
     attribute: Scalar,
-    before: Option<String>,
-    after: Option<String>,
+    before: Option<impl Into<String>>,
+    after: Option<impl Into<String>>,
 ) -> Option<AttributeChange> {
+    let (before, after): (Option<String>, Option<String>) =
+        (before.map(Into::into), after.map(Into::into));
     (before != after).then_some(AttributeChange::Changed {
         attribute,
         before,
@@ -395,7 +357,14 @@ fn scalar(
 /// order), then members gained (in the generated order), then, when neither,
 /// a reordering. An absent set is the empty set (ADR 0060: a side nothing
 /// resolves is absent).
-fn members(attribute: Members, old: &[String], new: &[String]) -> Vec<AttributeChange> {
+fn members(
+    attribute: Members,
+    old: &[impl AsRef<str>],
+    new: &[impl AsRef<str>],
+) -> Vec<AttributeChange> {
+    let old: Vec<String> = old.iter().map(|m| m.as_ref().to_string()).collect();
+    let new: Vec<String> = new.iter().map(|m| m.as_ref().to_string()).collect();
+    let (old, new) = (old.as_slice(), new.as_slice());
     let lost: Vec<String> = old.iter().filter(|m| !new.contains(m)).cloned().collect();
     let gained: Vec<String> = new.iter().filter(|m| !old.contains(m)).cloned().collect();
     let mut changes = Vec::new();
@@ -488,7 +457,7 @@ fn diff_extensions(
             .iter()
             .map(|extension| {
                 let SchemaExtensionInfo { name, version } = extension;
-                (name.clone(), version.clone())
+                (name.to_string(), version.to_string())
             })
             .collect()
     };
@@ -518,8 +487,8 @@ fn diff_extensions(
     }
     let shared_order = |from: &[SchemaExtensionInfo], other: &BTreeMap<String, String>| {
         from.iter()
-            .filter(|e| other.contains_key(&e.name))
-            .map(|e| e.name.clone())
+            .filter(|e| other.contains_key(e.name.as_str()))
+            .map(|e| e.name.to_string())
             .collect::<Vec<_>>()
     };
     if shared_order(old, &new_versions) != shared_order(new, &old_versions) {
@@ -551,8 +520,8 @@ fn diff_kind(
     let attributes = [
         scalar(
             Scalar::SourceExtension,
-            Some(old_source.clone()),
-            Some(new_source.clone()),
+            Some(old_source.to_string()),
+            Some(new_source.to_string()),
         ),
         scalar(Scalar::Testable, flag(*old_testable), flag(*new_testable)),
         scalar(
@@ -686,9 +655,9 @@ fn diff_field(
     let widened = old_target_kind
         .as_ref()
         .is_some_and(|a| new_target_kind.is_none() && new_target_kinds.contains(a));
-    let mut old_set = old_target_kinds.clone();
+    let mut old_set: Vec<String> = old_target_kinds.iter().map(ToString::to_string).collect();
     if widened {
-        old_set.extend(old_target_kind.clone());
+        old_set.extend(old_target_kind.as_ref().map(ToString::to_string));
     } else {
         attributes.extend(scalar(
             Scalar::TargetKind,
@@ -732,8 +701,8 @@ fn diff_field(
     ));
     attributes.extend(scalar(
         Scalar::SourceExtension,
-        Some(old_source.clone()),
-        Some(new_source.clone()),
+        Some(old_source.to_string()),
+        Some(new_source.to_string()),
     ));
     for change in attributes {
         changes.push(SchemaChange::Field {
@@ -776,8 +745,8 @@ fn diff_edge_type(
     ));
     attributes.extend(scalar(
         Scalar::SourceExtension,
-        Some(old_source.clone()),
-        Some(new_source.clone()),
+        Some(old_source.to_string()),
+        Some(new_source.to_string()),
     ));
     for change in attributes {
         changes.push(SchemaChange::EdgeType {

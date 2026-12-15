@@ -574,7 +574,7 @@ pub fn code_lenses(state: &LspState, uri: &Url) -> Option<Vec<CodeLens>> {
     let threads: BTreeMap<String, String> =
         route_traces(&state.view(), entries.iter().map(|e| e.id.as_str()))
             .into_iter()
-            .map(|t| (t.entity_id.clone(), t.summary()))
+            .map(|t| (t.entity_id.to_string(), t.summary()))
             .collect();
     let mut lenses = Vec::new();
     for entry in entries {

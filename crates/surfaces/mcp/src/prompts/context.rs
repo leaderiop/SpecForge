@@ -1,5 +1,6 @@
 //! `specforge://prompts/context`: what implementing one entity needs.
 
+use specforge_common::remedy::Data;
 use std::collections::BTreeMap;
 
 use serde::Serialize;
@@ -45,8 +46,8 @@ impl CorePrompt for Prompt {
 /// The context prompt's payload: what implementing one entity needs.
 #[derive(Debug, Serialize, Shape)]
 pub struct Payload {
-    pub entity_id: String,
-    pub kind: String,
+    pub entity_id: Data<String>,
+    pub kind: Data<String>,
     /// The statement the extension declares (headline and normative);
     /// empty for a kind that declares none.
     pub contract_text: String,
@@ -58,8 +59,8 @@ pub struct Payload {
     /// Its methods, as the graph export writes them.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub methods: Vec<MethodJson>,
-    pub upstream_entities: Vec<String>,
-    pub downstream_entities: Vec<String>,
+    pub upstream_entities: Vec<Data<String>>,
+    pub downstream_entities: Vec<Data<String>>,
     /// Its obligations, as the graph export writes them.
     pub verify_expectations: Vec<Obligation>,
     /// The entity IDs the request named as structural constraints.
@@ -72,8 +73,8 @@ pub struct Payload {
 /// (`McpContextConstraint`).
 #[derive(Debug, Serialize, Shape)]
 pub struct ConstraintEntity {
-    pub entity_id: String,
-    pub kind: String,
+    pub entity_id: Data<String>,
+    pub kind: Data<String>,
     pub title: String,
     /// Every field it declares, by name: an open value.
     pub fields: BTreeMap<String, FieldJson>,
@@ -145,8 +146,8 @@ fn render(view: ProjectView<'_>, args: Args) -> Result<Prompted<Payload>, Box<Mc
             verdicts: _,
         } = Members::of(constraint);
         constraint_entities.push(ConstraintEntity {
-            entity_id: constraint.id.raw.to_string(),
-            kind: constraint.kind.raw.to_string(),
+            entity_id: Data(constraint.id.raw.to_string()),
+            kind: Data(constraint.kind.raw.to_string()),
             title: constraint.title.clone().unwrap_or_default(),
             fields,
             annotations,
@@ -155,16 +156,16 @@ fn render(view: ProjectView<'_>, args: Args) -> Result<Prompted<Payload>, Box<Mc
     }
 
     let payload = Payload {
-        entity_id: entity_id.to_string(),
-        kind: node.kind.raw.to_string(),
+        entity_id: Data(entity_id.to_string()),
+        kind: Data(node.kind.raw.to_string()),
         contract_text: contract_text.to_string(),
         // Every field, whatever the kind names its text: an invariant's
         // `guarantee`, a decision's `rationale`.
         fields: facts.members.fields,
         annotations: facts.members.annotations,
         methods: facts.members.methods,
-        upstream_entities: upstream,
-        downstream_entities: downstream,
+        upstream_entities: upstream.into_iter().map(Data).collect(),
+        downstream_entities: downstream.into_iter().map(Data).collect(),
         verify_expectations,
         structural_constraints: args.structural_constraints.0.clone(),
         structural_constraint_entities: constraint_entities,

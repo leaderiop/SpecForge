@@ -147,40 +147,40 @@ fn sample_schema() -> GraphProtocolSchema {
     GraphProtocolSchema {
         schema_version: SchemaVersion::new(1, 2, 3),
         extensions: vec![SchemaExtensionInfo {
-            name: "@test/software".to_string(),
-            version: "1.0.0".to_string(),
+            name: "@test/software".into(),
+            version: "1.0.0".into(),
         }],
         entity_kinds: vec![
             SchemaEntityKind {
-                name: "behavior".to_string(),
-                source_extension: "@test/software".to_string(),
+                name: "behavior".into(),
+                source_extension: "@test/software".into(),
                 testable: true,
                 dot_color: None,
                 fields: vec![SchemaField {
-                    name: "contract".to_string(),
+                    name: "contract".into(),
                     field_type: FieldType::String,
                     required: false,
                     enum_values: None,
                     edge: None,
                     target_kind: None,
                     description: None,
-                    source_extension: "@test/software".to_string(),
+                    source_extension: "@test/software".into(),
                     ..Default::default()
                 }],
             },
             SchemaEntityKind {
-                name: "feature".to_string(),
-                source_extension: "@test/product".to_string(),
+                name: "feature".into(),
+                source_extension: "@test/product".into(),
                 testable: false,
                 dot_color: None,
                 fields: vec![],
             },
         ],
         edge_types: vec![SchemaEdgeType {
-            label: "implements".to_string(),
-            source_extension: "@test/software".to_string(),
-            source_kinds: Some(vec!["behavior".to_string()]),
-            target_kinds: Some(vec!["feature".to_string()]),
+            label: "implements".into(),
+            source_extension: "@test/software".into(),
+            source_kinds: Some(vec!["behavior".into()]),
+            target_kinds: Some(vec!["feature".into()]),
         }],
     }
 }
@@ -269,11 +269,11 @@ fn generate_schema_includes_kinds_edges_fields() {
     assert_eq!(schema.edge_types[0].label, "implements");
     assert_eq!(
         schema.edge_types[0].source_kinds,
-        Some(vec!["behavior".to_string()])
+        Some(vec!["behavior".into()])
     );
     assert_eq!(
         schema.edge_types[0].target_kinds,
-        Some(vec!["feature".to_string()])
+        Some(vec!["feature".into()])
     );
 
     // The schema's extensions are the build's.
@@ -337,7 +337,7 @@ fn generate_schema_field_type_mapping() {
     assert_eq!(find_field("status").field_type, FieldType::Enum);
     assert_eq!(
         find_field("status").enum_values,
-        Some(vec!["draft".to_string(), "done".to_string()])
+        Some(vec!["draft".into(), "done".into()])
     );
 }
 
@@ -510,14 +510,14 @@ fn publish_json_schema_kinds_in_enum() {
 fn publish_json_schema_edge_labels_in_enum() {
     let mut schema = sample_schema();
     schema.entity_kinds[0].fields.push(SchemaField {
-        name: "features".to_string(),
+        name: "features".into(),
         field_type: FieldType::ReferenceList,
         required: false,
         enum_values: None,
-        edge: Some("implements".to_string()),
-        target_kind: Some("feature".to_string()),
+        edge: Some("implements".into()),
+        target_kind: Some("feature".into()),
         description: None,
-        source_extension: "@test/software".to_string(),
+        source_extension: "@test/software".into(),
         ..Default::default()
     });
     let parsed = publish(&schema, EmitFormat::Json).unwrap();
@@ -780,7 +780,7 @@ fn published_schema_describes_all_kinds() {
     let kinds = published_kinds(&json_schema);
     for ek in &schema.entity_kinds {
         assert!(
-            kinds.contains(&ek.name),
+            kinds.contains(ek.name.as_str()),
             "entity kind '{}' not in published JSON Schema",
             ek.name
         );
@@ -802,7 +802,7 @@ fn published_schema_describes_all_edge_types() {
     assert_eq!(label_enum.len(), schema.edge_types.len());
     for et in &schema.edge_types {
         assert!(
-            label_enum.contains(&serde_json::Value::String(et.label.clone())),
+            label_enum.contains(&serde_json::Value::String(et.label.to_string())),
             "edge type '{}' not in published JSON Schema",
             et.label
         );
@@ -827,7 +827,7 @@ fn generate_schema_contract() {
             schema
                 .entity_kinds
                 .iter()
-                .any(|k| k.name == entry.kind_name)
+                .any(|k| *k.name == entry.kind_name)
         );
     }
 
@@ -872,7 +872,7 @@ fn publish_schema_contract() {
     );
     // ensures: all_kinds_described
     let kinds = published_kinds(&parsed);
-    assert!(schema.entity_kinds.iter().all(|k| kinds.contains(&k.name)));
+    assert!(schema.entity_kinds.iter().all(|k| kinds.contains(&*k.name)));
     // ensures: third_party_usable
     assert!(parsed["properties"].is_object());
     assert!(parsed["required"].is_array());
@@ -1156,7 +1156,7 @@ fn a_field_type_is_named_in_the_schema_as_declared() {
     assert_eq!(field("urgent").field_type, FieldType::Bool);
     assert_eq!(
         field("priority").enum_values,
-        Some(vec!["low".to_string(), "high".to_string()])
+        Some(vec!["low".into(), "high".into()])
     );
     let written = serde_json::to_string(&schema).unwrap();
     assert!(written.contains(r#""field_type":"bool""#), "{written}");
@@ -1305,9 +1305,9 @@ fn an_undeclared_edge_two_kinds_write_names_every_writer() {
         .expect("the implicit edge type is registered");
     assert_eq!(
         links.source_kinds,
-        Some(vec!["alpha".to_string(), "beta".to_string()])
+        Some(vec!["alpha".into(), "beta".into()])
     );
-    assert_eq!(links.target_kinds, Some(vec!["gamma".to_string()]));
+    assert_eq!(links.target_kinds, Some(vec!["gamma".into()]));
 }
 
 // ===========================================================================
@@ -1351,7 +1351,7 @@ fn the_published_schema_is_the_export_documents_narrowed() {
     for kind in &schema.entity_kinds {
         for field in &kind.fields {
             assert_eq!(
-                published["$defs"][format!("fields_{}", kind.name)]["properties"][&field.name],
+                published["$defs"][format!("fields_{}", kind.name)]["properties"][&*field.name],
                 field.form().json_schema(&mut defs),
                 "{}.{}",
                 kind.name,

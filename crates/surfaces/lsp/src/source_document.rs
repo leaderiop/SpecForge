@@ -124,7 +124,7 @@ pub(crate) fn lenses(state: &LspState, uri: &Url) -> Option<Vec<CodeLens>> {
     let ids = facts.values().flatten().map(|e| e.id.raw.as_str());
     let threads: BTreeMap<String, String> = route_traces(&view, ids)
         .into_iter()
-        .map(|t| (t.entity_id.clone(), t.summary()))
+        .map(|t| (t.entity_id.to_string(), t.summary()))
         .collect();
     let mut lenses = Vec::new();
     for ((line, col, _), entities) in facts {

@@ -21,6 +21,7 @@
 //! (`McpDoctorReport`) is about the project, does not.
 
 use serde::Serialize;
+use specforge_common::remedy::Data;
 use specforge_common::remedy::printable;
 use specforge_common::shape::Shape;
 use specforge_common::{Codebook, Diagnostic, DiagnosticData, Severity, codes};
@@ -56,14 +57,14 @@ pub struct DoctorReport {
 
 #[derive(Debug, Clone, Serialize, Shape)]
 pub struct ExtensionHealth {
-    pub name: String,
+    pub name: Data<String>,
     /// The version the extensions listing gives it; none when it has none.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub version: Option<String>,
+    pub version: Option<Data<String>>,
     /// Where it comes from, as the extensions listing names it: `builtin`,
     /// the lock entry's source, `file:<path>` for a `.wasm` file entry, or
     /// `unknown`.
-    pub source: String,
+    pub source: Data<String>,
     /// Whether it is part of the compiled project, as the listing says.
     pub status: Status,
     pub enhancement_count: usize,
@@ -80,11 +81,11 @@ pub struct ExtensionHealth {
 #[derive(Debug, Clone, Serialize, Shape)]
 pub struct EnhancementEntry {
     /// The extension contributing the enhancement.
-    pub extension: String,
-    pub fields: Vec<String>,
-    pub edge_types: Vec<String>,
+    pub extension: Data<String>,
+    pub fields: Vec<Data<String>>,
+    pub edge_types: Vec<Data<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub verify_kinds: Option<Vec<String>>,
+    pub verify_kinds: Option<Vec<Data<String>>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Shape)]
@@ -135,7 +136,7 @@ pub struct Finding {
     pub about: About,
     pub check: String,
     pub status: FindingStatus,
-    pub code: String,
+    pub code: Data<String>,
     pub remediation: String,
 }
 
@@ -158,7 +159,7 @@ impl Finding {
         Finding {
             status: FindingStatus::of(diagnostic.severity),
             check: diagnostic.message.to_string(),
-            code: code.clone(),
+            code: specforge_common::remedy::Data(code.clone()),
             remediation: remediation(diagnostic, codes, || fallback),
             about,
         }
@@ -198,20 +199,20 @@ pub enum About {
     /// kind keyword registered twice names the keyword it shadows.
     Conflict {
         #[serde(skip_serializing_if = "Option::is_none")]
-        keyword: Option<String>,
+        keyword: Option<Data<String>>,
     },
     /// An entity id that is a structural keyword or an extension's kind
     /// keyword (E013).
-    Shadowing { keyword: String },
+    Shadowing { keyword: Data<String> },
     /// The SMT solver `specforge analyze --prove` asks does not run here: the
     /// W098 it reports.
     Toolchain,
     /// A program a collector detected here runs that this machine lacks (`tool_missing`, ADR 0389 D3): the
     /// collectors it stops and the codes no collector can then judge.
     Tools {
-        program: String,
-        collectors: Vec<String>,
-        codes: Vec<String>,
+        program: Data<String>,
+        collectors: Vec<Data<String>>,
+        codes: Vec<Data<String>>,
     },
     /// What the extensions may make the host do here (ADR 0335 D2): the consent store cannot be used (W186), or
     /// a run here uses effects this machine has not approved (W170).
@@ -220,7 +221,7 @@ pub enum About {
     /// would write something else now (`host_install_stale`).
     Host {
         #[serde(skip_serializing_if = "Option::is_none")]
-        path: Option<String>,
+        path: Option<Data<String>>,
     },
 }
 
@@ -335,7 +336,9 @@ impl DoctorReport {
     /// This report with what the hosts' files say: warnings, since a project works with an install out of date.
     pub fn with_hosts(mut self, found: Vec<crate::host::diagnose::HostFinding>) -> Self {
         self.findings.extend(found.into_iter().map(|f| Finding {
-            about: About::Host { path: f.path },
+            about: About::Host {
+                path: f.path.map(Data),
+            },
             check: f.message,
             status: FindingStatus::Warn,
             code: f.code.into(),
@@ -443,9 +446,11 @@ pub fn diagnose(view: &ProjectView, solver: &dyn Solver) -> DoctorReport {
         .iter()
         // What the project wrote in `extensions` is listed masked where its shape is a credential.
         .map(|extension| ExtensionHealth {
-            name: printable(extension.name).to_string(),
-            version: extension.version(),
-            source: printable(&extension.origin.source()).to_string(),
+            name: specforge_common::remedy::Data(printable(extension.name).to_string()),
+            version: extension.version().map(Data),
+            source: specforge_common::remedy::Data(
+                printable(&extension.origin.source()).to_string(),
+            ),
             status: extension.status,
             enhancement_count: extension.declaration.map_or(0, |d| d.enhancements.len()),
             inputs: extension
@@ -463,10 +468,21 @@ pub fn diagnose(view: &ProjectView, solver: &dyn Solver) -> DoctorReport {
                 .entry(enhancement.target_kind.clone())
                 .or_default()
                 .push(EnhancementEntry {
-                    extension: declaration.name().to_string(),
-                    fields: enhancement.fields.iter().map(|f| f.name.clone()).collect(),
-                    edge_types: written_edge_types(&enhancement.fields),
-                    verify_kinds: enhancement.verify_kinds.clone(),
+                    extension: specforge_common::remedy::Data(declaration.name().to_string()),
+                    fields: enhancement
+                        .fields
+                        .iter()
+                        .map(|f| f.name.clone())
+                        .map(Data)
+                        .collect(),
+                    edge_types: written_edge_types(&enhancement.fields)
+                        .into_iter()
+                        .map(Data)
+                        .collect(),
+                    verify_kinds: enhancement
+                        .verify_kinds
+                        .clone()
+                        .map(|all| all.into_iter().map(Data).collect()),
                 });
         }
     }
@@ -564,7 +580,9 @@ pub fn diagnose(view: &ProjectView, solver: &dyn Solver) -> DoctorReport {
     for diagnostic in view.reported().iter().filter(|d| d.is(codes::E013)) {
         let keyword = keyword_of(diagnostic).unwrap_or_default();
         findings.push(Finding::of(
-            About::Shadowing { keyword },
+            About::Shadowing {
+                keyword: specforge_common::remedy::Data(keyword),
+            },
             diagnostic,
             view.registries().codes(),
         ));
@@ -603,7 +621,7 @@ fn about(part: SetupPart, diagnostic: &Diagnostic) -> About {
         SetupPart::Rules => About::Rule,
         SetupPart::Surfaces => About::Surface,
         SetupPart::Collision => About::Conflict {
-            keyword: keyword_of(diagnostic),
+            keyword: keyword_of(diagnostic).map(Data),
         },
     }
 }

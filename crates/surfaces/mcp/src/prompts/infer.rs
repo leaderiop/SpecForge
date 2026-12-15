@@ -3,6 +3,7 @@
 
 use serde::Serialize;
 use specforge_common::DiagnosticList;
+use specforge_common::remedy::Data;
 use specforge_common::shape::Shape;
 use specforge_ops::read::infer::{self, InferencePlanRequest, PlanDocument};
 use specforge_ops::read::navigate::{AnchoredEntity, FileAnchorsField, FileMatch, anchors_of_file};
@@ -148,7 +149,7 @@ pub struct KindScope {
 /// What a source file already has, and the guides to infer the rest.
 #[derive(Debug, Serialize, Shape)]
 pub struct FileScope {
-    pub file: String,
+    pub file: Data<String>,
     pub match_mode: FileMatch,
     pub existing_entities_referencing_file: Vec<AnchoredEntity>,
     pub kinds: Vec<FileKind>,
@@ -166,15 +167,15 @@ fn no_notices(notices: &DiagnosticList) -> bool {
 /// One kind's guide in a file scope.
 #[derive(Debug, Serialize, Shape)]
 pub struct FileKind {
-    pub kind: String,
+    pub kind: Data<String>,
     pub inference_guide: String,
 }
 
 /// The tools the workflow protocol names, and the kinds installed.
 #[derive(Debug, Serialize, Shape)]
 pub struct Workflow {
-    pub tools: Vec<&'static str>,
-    pub installed_kinds: Vec<String>,
+    pub tools: Vec<Data<&'static str>>,
+    pub installed_kinds: Vec<Data<String>>,
 }
 
 /// The prompt over `project`.
@@ -271,13 +272,13 @@ fn get_file_scoped(project: &ProjectView, file_path: &str) -> Outcome {
         .iter()
         .filter(|kind| kind.not_inferred.is_none())
         .map(|kind| FileKind {
-            kind: kind.keyword.to_string(),
+            kind: Data(kind.keyword.to_string()),
             inference_guide: kind.guide.clone(),
         })
         .collect();
 
     let result = Payload::File(FileScope {
-        file: file_path.to_string(),
+        file: Data(file_path.to_string()),
         match_mode: found.match_mode,
         existing_entities_referencing_file: found.entities,
         kinds,
@@ -371,8 +372,8 @@ fn get_workflow(project: &ProjectView) -> Prompted<Payload> {
         )
     };
     let result = Payload::Workflow(Workflow {
-        tools: tool_names.to_vec(),
-        installed_kinds,
+        tools: tool_names.iter().copied().map(Data).collect(),
+        installed_kinds: installed_kinds.into_iter().map(Data).collect(),
     });
 
     let workflow = format!(

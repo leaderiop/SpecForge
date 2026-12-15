@@ -6,6 +6,7 @@
 
 use serde::Serialize;
 use specforge_common::Sym;
+use specforge_common::remedy::Data;
 use specforge_common::shape::Shape;
 use specforge_graph::{Direction, FieldForms, Graph, Node};
 use specforge_registry::{CandidateVocabulary, RegistryBuild};
@@ -30,8 +31,8 @@ use crate::{Noticed, OpError, OpErrorKind, Refusal};
 
 #[derive(Debug, Serialize, Shape)]
 pub struct TraceChain {
-    pub entity_id: String,
-    pub entity_kind: String,
+    pub entity_id: Data<String>,
+    pub entity_kind: Data<String>,
     pub upstream: Vec<TraceLink>,
     pub downstream: Vec<TraceLink>,
     /// Expected links the traced entity lacks. Only the traced
@@ -64,9 +65,9 @@ pub enum TraceLinkStatus {
 #[derive(Debug, Serialize, Shape)]
 #[shape(define)]
 pub struct TraceLink {
-    pub entity_id: String,
-    pub entity_kind: String,
-    pub edge_label: String,
+    pub entity_id: Data<String>,
+    pub entity_kind: Data<String>,
+    pub edge_label: Data<String>,
     pub depth: usize,
     pub status: TraceLinkStatus,
 }
@@ -78,15 +79,15 @@ pub struct TraceLink {
 #[shape(define)]
 pub struct MissingLink {
     /// The entity that lacks the edge.
-    pub from: String,
-    pub from_kind: String,
+    pub from: Data<String>,
+    pub from_kind: Data<String>,
     /// The field that would declare the edge — the graph's edge label.
-    pub edge_label: String,
+    pub edge_label: Data<String>,
     /// The registered edge type the field instantiates, if it names one.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub edge_type: Option<String>,
+    pub edge_type: Option<Data<String>>,
     /// The kind the edge would point at.
-    pub expected_kind: String,
+    pub expected_kind: Data<String>,
     /// Always 1: the link would leave the traced entity (depth 0).
     pub depth: usize,
     /// The field is required, not just declared.
@@ -561,8 +562,8 @@ fn traced(
 ) -> TraceChain {
     let entity_id = root.id.raw.as_str();
     TraceChain {
-        entity_id: entity_id.to_string(),
-        entity_kind: root.kind.raw.to_string(),
+        entity_id: Data(entity_id.to_string()),
+        entity_kind: Data(root.kind.raw.to_string()),
         upstream: links(graph, entity_id, Direction::Incoming),
         downstream: links(graph, entity_id, Direction::Outgoing),
         missing: missing_links(graph, forms, root, expectations),
@@ -577,9 +578,9 @@ fn traced(
 /// exist is neither: it is E003, `check`'s business (ADR 0232).
 #[derive(Debug, Clone, PartialEq, Serialize, Shape)]
 pub struct Gap {
-    source_entity: String,
-    target_entity: String,
-    missing_link_type: String,
+    source_entity: Data<String>,
+    target_entity: Data<String>,
+    missing_link_type: Data<String>,
     gap_context: String,
 }
 
@@ -589,7 +590,7 @@ impl From<&MissingLink> for Gap {
         Gap {
             source_entity: link.from.clone(),
             target_entity: link.expected_kind.clone(),
-            missing_link_type: "missing_link".to_string(),
+            missing_link_type: "missing_link".into(),
             gap_context: format!(
                 "{} '{}' has no '{}' link to {} {}{required}",
                 link.from_kind,
@@ -616,7 +617,7 @@ impl From<&PlanGap> for Gap {
         Gap {
             source_entity: gap.source.clone(),
             target_entity: gap.target.clone(),
-            missing_link_type: gap.kind.as_str().to_string(),
+            missing_link_type: Data(gap.kind.as_str().to_string()),
             gap_context: gap.context.clone(),
         }
     }
@@ -639,11 +640,11 @@ fn missing_links(
         .iter()
         .filter(|expected| !linked.contains(&Sym::new(&expected.label)))
         .map(|expected| MissingLink {
-            from: entity_id.to_string(),
-            from_kind: kind.to_string(),
-            edge_label: expected.label.clone(),
-            edge_type: expected.edge_type.clone(),
-            expected_kind: expected.target_kind.clone(),
+            from: Data(entity_id.to_string()),
+            from_kind: Data(kind.to_string()),
+            edge_label: Data(expected.label.clone()),
+            edge_type: expected.edge_type.clone().map(Data),
+            expected_kind: Data(expected.target_kind.clone()),
             depth: 1,
             required: expected.required,
             status: TraceLinkStatus::Missing,
@@ -661,9 +662,9 @@ fn links(graph: &Graph, entity_id: &str, direction: Direction) -> Vec<TraceLink>
             let (_, label) = reached.via?; // the root has none
             let node = graph.node(reached.id.as_str())?;
             Some(TraceLink {
-                entity_id: reached.id.to_string(),
-                entity_kind: node.kind.raw.to_string(),
-                edge_label: label.to_string(),
+                entity_id: Data(reached.id.to_string()),
+                entity_kind: Data(node.kind.raw.to_string()),
+                edge_label: Data(label.to_string()),
                 depth: reached.depth,
                 status: TraceLinkStatus::Resolved,
             })

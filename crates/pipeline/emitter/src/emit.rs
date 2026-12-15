@@ -2,6 +2,7 @@ use std::borrow::Cow;
 use std::collections::BTreeMap;
 
 use specforge_common::coverage::Status;
+use specforge_common::remedy::Reader;
 use specforge_graph::{Computed, Graph, Members, Node, Selected};
 use specforge_protocol_types::Judgement;
 use specforge_registry::{FieldRegistry, RegistryBuild};
@@ -68,6 +69,10 @@ pub struct EmitOptions<'a> {
     /// Each entity's checked values by id (ADR 0336). With it, a node whose entity has some lists them as `checks`
     /// (graph and context); a token budget counts the key. Default: None.
     pub checks: Option<&'a BTreeMap<String, Vec<crate::json::ValueCheckJson>>>,
+    /// Who reads the export (D-28(1)): a program (a file, a pipe, the CLI), every value as written; a model (MCP), its
+    /// prose masked and its ids, kinds, files and edges exact, DOT's node ids generated and its labels masked, markdown
+    /// read as prose. Default: a program.
+    pub reader: Reader,
 }
 
 /// Default: graph format 1.0 of the whole graph against the unversioned
@@ -85,6 +90,7 @@ impl Default for EmitOptions<'_> {
             computed: None,
             judgements: None,
             checks: None,
+            reader: Reader::Program,
         }
     }
 }
@@ -127,13 +133,16 @@ pub fn emit(graph: &Graph, options: &EmitOptions<'_>) -> Result<String, EmitterE
             &selected,
             &crate::dot::DotOptions {
                 registries: options.registries,
+                reader: options.reader,
                 ..Default::default()
             },
         ));
     }
 
     if options.format == EmitFormat::Markdown {
-        return Ok(crate::markdown::render(graph, &selected, options));
+        return Ok(options
+            .reader
+            .prose(&crate::markdown::render(graph, &selected, options)));
     }
 
     // Scoped exports reference the published schema instead of embedding it
@@ -152,6 +161,7 @@ pub fn emit(graph: &Graph, options: &EmitOptions<'_>) -> Result<String, EmitterE
         computed: options.computed,
         judgements: options.judgements,
         checks: options.checks,
+        reader: options.reader,
     };
     match options.token_budget {
         None => shape.render(&selected, None),
@@ -205,6 +215,7 @@ pub(crate) struct Shape<'a> {
     pub(crate) computed: Option<&'a Computed>,
     pub(crate) judgements: Option<&'a BTreeMap<String, Vec<Judgement>>>,
     pub(crate) checks: Option<&'a BTreeMap<String, Vec<crate::json::ValueCheckJson>>>,
+    pub(crate) reader: Reader,
 }
 
 impl Shape<'_> {
@@ -229,7 +240,7 @@ impl Shape<'_> {
                     ),
                     budget,
                 )
-                .to_json(),
+                .to_json(self.reader),
             EmitFormat::Context => self
                 .envelope(
                     graph,
@@ -243,10 +254,10 @@ impl Shape<'_> {
                     ),
                     budget,
                 )
-                .to_json(),
+                .to_json(self.reader),
             EmitFormat::Brief => self
                 .envelope(graph, None, brief_nodes(graph, self.coverage), budget)
-                .to_json(),
+                .to_json(self.reader),
             EmitFormat::Dot | EmitFormat::Markdown => {
                 unreachable!("DOT and markdown are rendered before a Shape exists")
             }

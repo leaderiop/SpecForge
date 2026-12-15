@@ -52,8 +52,9 @@ impl CoreTool for Tool {
             subject: &args.subject,
             max_tokens: args.max_tokens,
             format: args.format,
+            reader: specforge_common::remedy::Reader::Model,
         };
         let pack = context(&view, &request).map_err(Self::refused)?;
-        Ok(Text(pack.text).into())
+        Ok(Text(crate::ModelText::Made(pack.text)).into())
     }
 }

@@ -180,14 +180,14 @@ impl ReplySpec {
     }
 }
 
-/// A tool's result body.
+/// A tool's result body, made for the model that reads it (D-28(1)).
 #[derive(Debug, Clone)]
 pub enum Payload {
-    /// A structured result, sent as its JSON text.
+    /// A structured result, as [`crate::for_model`] wrote it where it was made: its prose masked, its data exact.
+    /// Sent as its JSON text and, in a session that takes it, as `structuredContent`.
     Json(Value),
-    /// Plain text blocks, sent as they are: a message, a rendered document,
-    /// a command's stdout and stderr.
-    Text(Vec<String>),
+    /// Text blocks: a rendered document, a message, a command's stdout and stderr, each by what made it.
+    Text(Vec<crate::ModelText>),
 }
 
 /// What a tool call produced.
@@ -214,19 +214,22 @@ impl ToolOutcome {
         }
     }
 
-    /// A successful structured result.
-    pub fn ok(payload: Value) -> Self {
-        Self::done(Payload::Json(payload))
+    /// A successful structured result: `payload` as a model reads it ([`crate::for_model`]), each member as its
+    /// type says (an extension's JSON, which no type describes, is prose).
+    pub fn ok<T: Serialize + ?Sized>(payload: &T) -> Self {
+        Self::done(Payload::Json(crate::for_model(payload)))
     }
 
-    /// A successful plain-text result.
+    /// A successful result of prose: a message, or text no type describes.
     pub fn text(text: impl Into<String>) -> Self {
-        Self::done(Payload::Text(vec![text.into()]))
+        Self::done(Payload::Text(vec![crate::ModelText::Prose(text.into())]))
     }
 
-    /// Plain-text blocks: a command's output.
+    /// Blocks of prose: a command's output.
     pub fn texts(blocks: Vec<String>) -> Self {
-        Self::done(Payload::Text(blocks))
+        Self::done(Payload::Text(
+            blocks.into_iter().map(crate::ModelText::Prose).collect(),
+        ))
     }
 
     /// A failure with `code` and `message`.
@@ -281,8 +284,10 @@ impl From<McpError> for ToolOutcome {
 /// `isError` result whose text is its `McpError`, never `structuredContent`
 /// (ADR 0275). With `structured` (a 2025-06-18 or later session), a success's
 /// JSON object payload is also sent as `structuredContent`, beside the text
-/// block holding its JSON. Both are what a model reads: prose masked, ids,
-/// paths, URIs and spans exact ([`crate::for_model`], D-27(1)).
+/// block holding its JSON. Both are what a model reads, made for it where the
+/// value was made: prose masked, ids, paths, URIs, spans and edits exact
+/// ([`crate::for_model`], D-28(1)); the envelope writes them, and decides
+/// nothing by a member's name.
 pub fn envelope(
     outcome: ToolOutcome,
     codes: &Codebook,
@@ -291,7 +296,7 @@ pub fn envelope(
 ) -> JsonRpcResponse {
     let (payload, is_error, diagnostics, mut meta) = match outcome {
         ToolOutcome::Refused(error) => {
-            let json = serde_json::to_value(&*error).expect("an McpError serializes");
+            let json = crate::for_model(&*error);
             (
                 Payload::Json(json),
                 true,
@@ -307,11 +312,11 @@ pub fn envelope(
     };
     let content: Vec<Value> = match &payload {
         Payload::Json(value) => {
-            vec![json!({ "type": "text", "text": crate::json_text(&crate::for_model(value)) })]
+            vec![json!({ "type": "text", "text": crate::json_text(value) })]
         }
         Payload::Text(blocks) => blocks
             .iter()
-            .map(|text| json!({ "type": "text", "text": crate::model_text(text) }))
+            .map(|text| json!({ "type": "text", "text": text.written() }))
             .collect(),
     };
     let mut result = json!({ "content": content, "isError": is_error });
@@ -319,7 +324,7 @@ pub fn envelope(
         && structured
         && !is_error
     {
-        result["structuredContent"] = crate::for_model(&object);
+        result["structuredContent"] = object;
     }
     if !diagnostics.is_empty() {
         meta.insert(
@@ -332,6 +337,17 @@ pub fn envelope(
         result["_meta"] = Value::Object(meta);
     }
     JsonRpcResponse::success(id, result)
+}
+
+/// `text` a model reads that an [`McpError`]'s `data` holds (a suggestion, a schema's violation, a command's output):
+/// through the display door where it is put there, since `data` is written exact (D-28(1)).
+pub(crate) fn shown(text: &str) -> Value {
+    Value::from(specforge_common::remedy::printable_lines(text).to_string())
+}
+
+/// Each of `texts`, [`shown`].
+pub(crate) fn shown_all(texts: &[String]) -> Vec<Value> {
+    texts.iter().map(|text| shown(text)).collect()
 }
 
 mod core_tool;

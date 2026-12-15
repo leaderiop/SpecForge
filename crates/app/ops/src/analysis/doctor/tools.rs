@@ -6,6 +6,7 @@
 //! kind a runnable collector still answers is not named. An info note, never a failure; a program that is found says
 //! nothing. Nothing is run.
 
+use specforge_common::remedy::Data;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
@@ -234,9 +235,9 @@ fn finding(program: String, missing: Missing, codes: Vec<String>) -> Finding {
     };
     Finding {
         about: About::Tools {
-            program,
-            collectors,
-            codes,
+            program: Data(program),
+            collectors: collectors.into_iter().map(Data).collect(),
+            codes: codes.into_iter().map(Data).collect(),
         },
         check,
         status: FindingStatus::Info,

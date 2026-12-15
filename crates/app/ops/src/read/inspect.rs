@@ -4,6 +4,7 @@
 //! none of them reads the graph or the registries for it, and those that
 //! show coverage ask [`coverage`] for it.
 
+use specforge_common::remedy::Data;
 use std::collections::BTreeMap;
 
 use specforge_common::Diagnostic;
@@ -124,15 +125,15 @@ pub fn inspect<'v>(
 /// One row as every output writes it.
 fn value_check(row: &ValueRow) -> ValueCheckJson {
     ValueCheckJson {
-        field: row.field.clone(),
+        field: Data(row.field.clone()),
         item: row.item,
         value: row.value.clone(),
-        checker: row.checker.to_string(),
+        checker: Data(row.checker.to_string()),
         status: row.status,
         outcome: row.outcome_class.as_ref().map(ToString::to_string),
         observed_at: row.observed_at,
         from_cache: row.from_cache,
-        codes: row.codes.clone(),
+        codes: row.codes.clone().into_iter().map(Data).collect(),
     }
 }
 

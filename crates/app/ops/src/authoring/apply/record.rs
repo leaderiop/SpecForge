@@ -160,6 +160,7 @@ pub(crate) fn check(
         subject: &subject,
         max_tokens: op.max_tokens.map(|cap| cap as usize),
         format: Format::Context,
+        reader: specforge_common::remedy::Reader::Program,
     };
     let pack = context(view, &request)
         .map_err(|refusal| record_read_error(op.number, refusal.into_error()))?;

@@ -106,7 +106,7 @@ fn trace_contract_entity_in_graph_produces_chain() {
                     l.status,
                     specforge_ops::read::trace::TraceLinkStatus::Resolved
                 );
-                (l.entity_id.clone(), l.edge_label.clone(), l.depth)
+                (l.entity_id.to_string(), l.edge_label.to_string(), l.depth)
             })
             .collect()
     };
@@ -121,9 +121,9 @@ fn trace_contract_entity_in_graph_produces_chain() {
                         specforge_ops::read::trace::TraceLinkStatus::Missing
                     );
                     (
-                        m.from.clone(),
-                        m.edge_label.clone(),
-                        m.expected_kind.clone(),
+                        m.from.to_string(),
+                        m.edge_label.to_string(),
+                        m.expected_kind.to_string(),
                     )
                 })
                 .collect()
@@ -226,7 +226,7 @@ fn stats_contract_graph_with_diagnostics_produces_complete_stats() {
         [("behavior", 3), ("feature", 2)]
             .into_iter()
             .map(|(kind, count)| specforge_ops::read::stats::KindCount {
-                kind: kind.to_string(),
+                kind: specforge_common::remedy::Data(kind.to_string()),
                 count,
             })
             .collect::<Vec<_>>()

@@ -43,7 +43,8 @@ pub trait CoreResource: Sync + 'static {
 /// the envelope writes.
 pub struct ResourceText {
     pub mime_type: String,
-    pub text: String,
+    /// What a model reads, by what made it (D-28(1)).
+    pub text: crate::ModelText,
     /// What the read noticed (I016, W053, I020; ADR 0111): sent as the
     /// result's `_meta.diagnostics`, the shape a tool result's has. The
     /// content stays text.
@@ -51,17 +52,17 @@ pub struct ResourceText {
 }
 
 impl ResourceText {
-    /// An extension's read: its MIME type and text, no notices.
-    pub fn new(mime_type: impl Into<String>, text: impl Into<String>) -> Self {
+    /// A read of `mime_type` whose text is `text`, no notices.
+    pub fn new(mime_type: impl Into<String>, text: crate::ModelText) -> Self {
         Self {
             mime_type: mime_type.into(),
-            text: text.into(),
+            text,
             notices: Vec::new(),
         }
     }
 
     /// A JSON read that noticed: its text, its notices in `_meta.diagnostics` (ADR 0111 D2, ADR 0130).
-    pub fn noticed(read: Noticed<String>) -> Self {
+    pub fn noticed(read: Noticed<crate::ModelText>) -> Self {
         let (text, notices) = read.into_value_and_notices();
         Self {
             mime_type: "application/json".into(),
@@ -70,12 +71,9 @@ impl ResourceText {
         }
     }
 
-    pub fn json(text: impl Into<String>) -> Self {
-        Self {
-            mime_type: "application/json".into(),
-            text: text.into(),
-            notices: Vec::new(),
-        }
+    /// A JSON read, no notices.
+    pub fn json(text: crate::ModelText) -> Self {
+        Self::new("application/json", text)
     }
 }
 
@@ -164,7 +162,7 @@ pub(crate) fn resource_envelope(
                 "contents": [{
                     "uri": uri,
                     "mimeType": text.mime_type,
-                    "text": crate::model_text(&text.text),
+                    "text": text.text.written(),
                 }]
             });
             if !text.notices.is_empty() {
@@ -208,7 +206,7 @@ mod tests {
     #[test]
     fn a_noticed_read_carries_its_notices_in_its_meta() {
         let noticed = result_of(ResourceText::noticed(Noticed::new(
-            "{}".into(),
+            crate::ModelText::Made("{}".into()),
             vec![Diagnostic::new(
                 codes::I016,
                 "the schema cache could not be read",
@@ -220,7 +218,7 @@ mod tests {
         );
         assert_eq!(noticed["contents"][0]["text"], "{}");
 
-        let without = result_of(ResourceText::json("{}"));
+        let without = result_of(ResourceText::json(crate::ModelText::Made("{}".into())));
         assert!(without.get("_meta").is_none(), "{without}");
     }
 }

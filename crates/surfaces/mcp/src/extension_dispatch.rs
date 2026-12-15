@@ -131,7 +131,7 @@ fn check_input(schema: &Value, arguments: &Value) -> Result<(), ToolOutcome> {
             violations.join("; ")
         ),
     )
-    .with_data(json!({ "violations": violations }))
+    .with_data(json!({ "violations": crate::tool::shown_all(&violations) }))
     .into())
 }
 
@@ -167,9 +167,9 @@ fn mcp_tool_adapter(
                 &entry.name,
                 Source::Extension(&entry.extension),
                 schema,
-                ToolOutcome::ok(value),
+                ToolOutcome::ok(&value),
             ),
-            None => ToolOutcome::ok(value),
+            None => ToolOutcome::ok(&value),
         },
         // A failed call is the tool's error, and no dispatch is recorded.
         Err(error) => return (failed_call(&error).into(), None),
@@ -265,9 +265,10 @@ fn refused_args(error: &ArgError) -> McpError {
         refused = refused.with_argument(argument);
     }
     match error.suggestion() {
-        Some(close) => {
-            refused.with_data_field("suggestion", json!(format!("did you mean '{close}'?")))
-        }
+        Some(close) => refused.with_data_field(
+            "suggestion",
+            crate::tool::shown(&format!("did you mean '{close}'?")),
+        ),
         None => refused,
     }
 }
@@ -305,7 +306,8 @@ fn resource_adapter(
                 mime_type: read.mime_type.clone(),
                 duration_ms: elapsed_ms(started),
             };
-            let text = ResourceText::new(read.mime_type, read.content);
+            // An extension's content: text no type describes, prose to a model (D-28(1)).
+            let text = ResourceText::new(read.mime_type, crate::ModelText::Prose(read.content));
             (Ok(text), Some(event))
         }
         Err(error) => (Err(Box::new(failed_call(&error))), None),
@@ -330,9 +332,10 @@ fn own_error(error: CommandError) -> McpError {
         refused = refused.with_entity(entity);
     }
     match error.suggestion {
-        Some(close) => {
-            refused.with_data_field("suggestion", json!(format!("did you mean '{close}'?")))
-        }
+        Some(close) => refused.with_data_field(
+            "suggestion",
+            crate::tool::shown(&format!("did you mean '{close}'?")),
+        ),
         None => refused,
     }
 }
@@ -359,8 +362,8 @@ fn failed_run(command: &ExtensionCommand, output: CommandOutput) -> McpError {
     }
     McpError::new(ErrorCode::InternalError, message).with_data(json!({
         "exit_code": output.exit_code,
-        "stdout": output.stdout,
-        "stderr": output.stderr,
+        "stdout": crate::tool::shown(&output.stdout),
+        "stderr": crate::tool::shown(&output.stderr),
     }))
 }
 
@@ -375,7 +378,7 @@ fn output_result(command: &ExtensionCommand, output: CommandOutput) -> ToolOutco
     if output.stderr.is_empty()
         && let Ok(payload @ Value::Object(_)) = serde_json::from_str::<Value>(&output.stdout)
     {
-        return ToolOutcome::ok(payload);
+        return ToolOutcome::ok(&payload);
     }
     let mut blocks = vec![output.stdout];
     if !output.stderr.is_empty() {

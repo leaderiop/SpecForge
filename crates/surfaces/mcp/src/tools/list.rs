@@ -2,6 +2,7 @@ use crate::target::View;
 use crate::tool::{CoreTool, Effect, ReplySpec, ToolGroup};
 use serde::Serialize;
 use serde_json::{Map, Value};
+use specforge_common::remedy::Data;
 use specforge_common::shape::Shape;
 use specforge_graph::Node;
 use specforge_ops::read::query::{ListRequest, list};
@@ -34,8 +35,8 @@ pub struct Reply {
 /// One entity of a listing (`McpListedEntity`).
 #[derive(Debug, Serialize, Shape)]
 pub struct Listed {
-    id: String,
-    kind: String,
+    id: Data<String>,
+    kind: Data<String>,
     /// The entity's title; empty when it has none.
     title: String,
 }
@@ -46,8 +47,8 @@ pub(crate) fn rows(entities: &[&Node]) -> Vec<Listed> {
     entities
         .iter()
         .map(|node| Listed {
-            id: node.id.raw.to_string(),
-            kind: node.kind.raw.to_string(),
+            id: Data(node.id.raw.to_string()),
+            kind: Data(node.kind.raw.to_string()),
             title: node.title.as_deref().unwrap_or("").to_string(),
         })
         .collect()

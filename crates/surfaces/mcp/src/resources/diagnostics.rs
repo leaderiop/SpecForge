@@ -16,9 +16,8 @@ impl CoreResource for DiagnosticsResource {
 
     fn read(view: ProjectView<'_>, uri: &Matched<'_>) -> ReadOutcome {
         super::view::no_query(uri)?;
-        Ok(ResourceText::json(specforge_common::serialize_diagnostics(
-            &view.reported(),
-            view.registries().codes(),
+        Ok(ResourceText::json(crate::ModelText::of(
+            &specforge_common::diagnostics_json(&view.reported(), view.registries().codes()),
         )))
     }
 }

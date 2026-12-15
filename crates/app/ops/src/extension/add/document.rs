@@ -2,6 +2,7 @@
 
 use crate::registry::{Acceptance, Publisher};
 use serde::Serialize;
+use specforge_common::remedy::Data;
 use specforge_common::shape::Shape;
 
 use super::{AddOutcome, Added, AddedExtension};
@@ -16,13 +17,14 @@ impl AddedExtension {
                 changed,
                 peers_enabled,
             } => AddResult::Enabled(EnabledBuiltin {
-                specifier,
-                extension: (*name).to_string(),
+                specifier: specforge_common::remedy::Data(specifier),
+                extension: specforge_common::remedy::Data((*name).to_string()),
                 source: BuiltinSource::Builtin,
                 changed: *changed,
                 peers_enabled: peers_enabled
                     .iter()
                     .map(|peer| (*peer).to_string())
+                    .map(Data)
                     .collect(),
             }),
             AddOutcome::Installed {
@@ -33,26 +35,28 @@ impl AddedExtension {
                 origin,
                 peers_enabled,
             } => AddResult::Installed(InstalledPackage {
-                specifier,
-                extension: name.clone(),
-                version: version.clone(),
-                sha256: sha256.clone(),
-                source: origin.source(),
+                specifier: specforge_common::remedy::Data(specifier),
+                extension: specforge_common::remedy::Data(name.clone()),
+                version: specforge_common::remedy::Data(version.clone()),
+                sha256: specforge_common::remedy::Data(sha256.clone()),
+                source: specforge_common::remedy::Data(origin.source()),
                 key_id: publisher
                     .as_ref()
                     .and_then(Publisher::key_id)
-                    .map(str::to_string),
+                    .map(str::to_string)
+                    .map(Data),
                 publisher: publisher.as_ref().map(Publisher::acceptance),
                 peers_enabled: peers_enabled
                     .iter()
                     .map(|peer| (*peer).to_string())
+                    .map(Data)
                     .collect(),
             }),
             AddOutcome::AlreadyPresent { name, version } => {
                 AddResult::AlreadyPresent(PresentExtension {
-                    specifier,
-                    extension: name.clone(),
-                    version: version.clone(),
+                    specifier: specforge_common::remedy::Data(specifier),
+                    extension: specforge_common::remedy::Data(name.clone()),
+                    version: specforge_common::remedy::Data(version.clone()),
                 })
             }
             AddOutcome::Planned {
@@ -61,19 +65,20 @@ impl AddedExtension {
                 origin,
                 peers_enabled,
             } => AddResult::Planned(PlannedAdd {
-                specifier,
-                extension: name.clone(),
-                version: version.clone(),
-                source: origin.source(),
+                specifier: specforge_common::remedy::Data(specifier),
+                extension: specforge_common::remedy::Data(name.clone()),
+                version: version.clone().map(Data),
+                source: specforge_common::remedy::Data(origin.source()),
                 peers_enabled: peers_enabled
                     .iter()
                     .map(|peer| (*peer).to_string())
+                    .map(Data)
                     .collect(),
             }),
             AddOutcome::Duplicate { name, first } => AddResult::Duplicate(DuplicateSpecifier {
-                specifier,
-                extension: name.clone(),
-                duplicate_of: first.clone(),
+                specifier: specforge_common::remedy::Data(specifier),
+                extension: specforge_common::remedy::Data(name.clone()),
+                duplicate_of: specforge_common::remedy::Data(first.clone()),
             }),
         }
     }
@@ -117,62 +122,62 @@ pub enum BuiltinSource {
 /// A builtin enabled.
 #[derive(Debug, Clone, PartialEq, Serialize, Shape)]
 pub struct EnabledBuiltin {
-    pub specifier: String,
-    pub extension: String,
+    pub specifier: Data<String>,
+    pub extension: Data<String>,
     pub source: BuiltinSource,
     pub changed: bool,
     /// The required builtin peers enabled first.
-    pub peers_enabled: Vec<String>,
+    pub peers_enabled: Vec<Data<String>>,
 }
 
 /// A package installed and locked.
 #[derive(Debug, Clone, PartialEq, Serialize, Shape)]
 pub struct InstalledPackage {
-    pub specifier: String,
-    pub extension: String,
-    pub version: String,
-    pub sha256: String,
+    pub specifier: Data<String>,
+    pub extension: Data<String>,
+    pub version: Data<String>,
+    pub sha256: Data<String>,
     /// `registry`, or `local:<path>` for a local file ([`Origin::source`](specforge_installed::Origin::source)).
-    pub source: String,
+    pub source: Data<String>,
     /// The publisher key id; absent for an unsigned package or a local file.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub key_id: Option<String>,
+    pub key_id: Option<Data<String>>,
     /// How the publisher was accepted; absent for a local file.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub publisher: Option<Acceptance>,
     /// The required builtins enabled with it, dependencies first.
-    pub peers_enabled: Vec<String>,
+    pub peers_enabled: Vec<Data<String>>,
 }
 
 /// An extension already installed and enabled.
 #[derive(Debug, Clone, PartialEq, Serialize, Shape)]
 pub struct PresentExtension {
-    pub specifier: String,
-    pub extension: String,
-    pub version: String,
+    pub specifier: Data<String>,
+    pub extension: Data<String>,
+    pub version: Data<String>,
 }
 
 /// What a dry run would install or enable.
 #[derive(Debug, Clone, PartialEq, Serialize, Shape)]
 pub struct PlannedAdd {
-    pub specifier: String,
-    pub extension: String,
+    pub specifier: Data<String>,
+    pub extension: Data<String>,
     /// Absent for a builtin, which tracks the binary.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub version: Option<String>,
+    pub version: Option<Data<String>>,
     /// `builtin`, `registry` or `local:<path>`.
-    pub source: String,
+    pub source: Data<String>,
     /// The required builtins the add would enable with it, dependencies first.
-    pub peers_enabled: Vec<String>,
+    pub peers_enabled: Vec<Data<String>>,
 }
 
 /// A specifier naming an extension an earlier one of the same add names.
 #[derive(Debug, Clone, PartialEq, Serialize, Shape)]
 pub struct DuplicateSpecifier {
-    pub specifier: String,
-    pub extension: String,
+    pub specifier: Data<String>,
+    pub extension: Data<String>,
     /// The earlier specifier that adds it.
-    pub duplicate_of: String,
+    pub duplicate_of: Data<String>,
 }
 
 impl Added {

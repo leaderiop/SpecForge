@@ -576,9 +576,9 @@ pub(crate) fn unknown_argument(arguments: &Value, known: &[&str]) -> Option<McpE
     let error = invalid(name, format!("unknown argument '{name}'"));
     Some(
         match specforge_common::suggest::find_close_match(name, known.iter().copied()) {
-            Some(close) => {
-                error.with_data(json!({ "suggestion": format!("did you mean '{close}'?") }))
-            }
+            Some(close) => error.with_data(
+                json!({ "suggestion": crate::tool::shown(&format!("did you mean '{close}'?")) }),
+            ),
             None => error,
         },
     )

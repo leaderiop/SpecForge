@@ -2,6 +2,7 @@ use crate::target::View;
 use crate::tool::{CoreTool, Effect, ReplySpec, ToolGroup};
 use serde::Serialize;
 use specforge_common::SourceSpan;
+use specforge_common::remedy::Data;
 use specforge_common::shape::Shape;
 use specforge_ops::read::navigate::{Navigator, Precision};
 
@@ -21,8 +22,8 @@ pub struct Args {
 /// `specforge.find_definition`'s reply.
 #[derive(Debug, Serialize, Shape)]
 pub struct Reply {
-    entity_id: String,
-    file_path: String,
+    entity_id: Data<String>,
+    file_path: Data<String>,
     /// The position of the entity's name.
     line: usize,
     column: usize,
@@ -65,8 +66,8 @@ impl CoreTool for Tool {
             .definition(&args.entity_id)
             .map_err(Self::refused)?;
         Ok(Reply {
-            entity_id: definition.id.to_string(),
-            file_path: definition.name.file.to_string(),
+            entity_id: Data(definition.id.to_string()),
+            file_path: Data(definition.name.file.to_string()),
             line: definition.name.start_line,
             column: definition.name.start_col,
             source_span: definition.block,

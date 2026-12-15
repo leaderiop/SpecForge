@@ -18,6 +18,7 @@ use crate::extension::{self, Also, LockPlan, Names, Place};
 use crate::{Caller, Containment, OpError, OpErrorKind, Refusal, Writes};
 use serde::Serialize;
 use serde_json::{Value, json};
+use specforge_common::remedy::Data;
 use specforge_common::shape::Shape;
 use specforge_common::{PROJECT_FILE, ProjectRoot, validate_project_name};
 use specforge_graph::FieldForms;
@@ -134,12 +135,12 @@ impl Outcome {
     /// The document both surfaces print.
     pub fn document(&self) -> InitDocument {
         InitDocument {
-            project_root: self.root.display().to_string(),
-            name: self.name.clone(),
-            version: self.version.clone(),
-            config_file: crate::config::CONFIG_FILE.to_string(),
-            starter_file: self.starter.clone(),
-            extensions_installed: self.extensions.clone(),
+            project_root: specforge_common::remedy::Data(self.root.display().to_string()),
+            name: specforge_common::remedy::Data(self.name.clone()),
+            version: specforge_common::remedy::Data(self.version.clone()),
+            config_file: specforge_common::remedy::Data(crate::config::CONFIG_FILE.to_string()),
+            starter_file: specforge_common::remedy::Data(self.starter.clone()),
+            extensions_installed: self.extensions.clone().into_iter().map(Data).collect(),
         }
     }
 }
@@ -149,16 +150,16 @@ impl Outcome {
 #[derive(Debug, Clone, PartialEq, Serialize, Shape)]
 pub struct InitDocument {
     /// The new project's root, absolute and canonical.
-    pub project_root: String,
-    pub name: String,
-    pub version: String,
+    pub project_root: Data<String>,
+    pub name: Data<String>,
+    pub version: Data<String>,
     /// `specforge.json`, relative to `project_root`.
-    pub config_file: String,
+    pub config_file: Data<String>,
     /// The starter ([`STARTER_NAME`] in the spec root), relative to `project_root`.
-    pub starter_file: String,
+    pub starter_file: Data<String>,
     /// The extensions enabled: builtins by name, local installs by the name
     /// they declare.
-    pub extensions_installed: Vec<String>,
+    pub extensions_installed: Vec<Data<String>>,
 }
 
 /// Scaffold the project `req` describes: validated first, its extension specifiers read, claimed and

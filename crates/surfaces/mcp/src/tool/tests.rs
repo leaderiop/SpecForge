@@ -220,7 +220,7 @@ fn a_result_meta_titles_a_code_from_the_project_code_book() {
             }],
         )
         .unwrap();
-    let outcome = ToolOutcome::ok(json!({})).with_diagnostics(vec![Diagnostic::from_extension(
+    let outcome = ToolOutcome::ok(&json!({})).with_diagnostics(vec![Diagnostic::from_extension(
         "@sdk/greet",
         "sdk.greet/W901",
         Severity::Warning,

@@ -56,9 +56,9 @@ pub struct MigrationBackup {
 pub struct MigrationDiff {
     /// The file, named from the project root.
     pub file_path: ProjectPath,
-    pub before_hash: String,
-    pub after_hash: String,
-    pub unified_text: String,
+    pub before_hash: specforge_common::remedy::Data<String>,
+    pub after_hash: specforge_common::remedy::Data<String>,
+    pub unified_text: specforge_common::remedy::Data<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Shape)]
@@ -409,9 +409,9 @@ fn migrate_file(
         .replace(&format!("+++ a/{label}"), &format!("+++ b/{label}"));
     let diff = MigrationDiff {
         file_path: name.clone(),
-        before_hash: sha256_hash(&content),
-        after_hash: sha256_hash(&transformed),
-        unified_text,
+        before_hash: specforge_common::remedy::Data(sha256_hash(&content)),
+        after_hash: specforge_common::remedy::Data(sha256_hash(&transformed)),
+        unified_text: specforge_common::remedy::Data(unified_text),
     };
     FileMigration {
         result: MigrationResult {

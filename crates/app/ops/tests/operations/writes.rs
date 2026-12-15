@@ -501,12 +501,12 @@ fn stranded_lists_the_entities_by_id() {
         outcome.stranded,
         [
             StrandedEntity {
-                entity_id: "hello".to_string(),
-                kind: "greeting".to_string(),
+                entity_id: specforge_common::remedy::Data("hello".to_string()),
+                kind: specforge_common::remedy::Data("greeting".to_string()),
             },
             StrandedEntity {
-                entity_id: "zeta".to_string(),
-                kind: "greeting".to_string(),
+                entity_id: specforge_common::remedy::Data("zeta".to_string()),
+                kind: specforge_common::remedy::Data("greeting".to_string()),
             },
         ]
     );

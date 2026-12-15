@@ -9,9 +9,9 @@ use specforge_ops::extension::prompt::{
 };
 use specforge_ops::host::Host;
 use specforge_ops::view::ProjectView;
-use specforge_protocol_types::{PromptArgDescriptor, PromptMessage, PromptRole};
+use specforge_protocol_types::{PromptArgDescriptor, PromptRole};
 
-use crate::prompt::{PromptOutcome, Rendered};
+use crate::prompt::{Message, PromptOutcome, Rendered};
 use crate::registry::{PromptArgument, PromptDescriptor};
 use crate::tool::McpError;
 
@@ -70,18 +70,22 @@ pub(crate) fn rendered(
     })
 }
 
-/// What an extension prompt rendered, as the messages of one prompt: what its export said, then the host's payload as
-/// JSON text.
-pub(crate) fn messages(rendered: RenderedPrompt) -> Vec<PromptMessage> {
-    let RenderedPrompt {
-        mut messages,
-        payload,
-    } = rendered;
-    messages.push(PromptMessage {
+/// What an extension prompt rendered, as the messages of one prompt: what its export said (text no type describes,
+/// prose), then the host's payload as JSON text made for a model (D-28(1)).
+pub(crate) fn messages(rendered: RenderedPrompt) -> Vec<Message> {
+    let RenderedPrompt { messages, payload } = rendered;
+    let mut written: Vec<Message> = messages
+        .into_iter()
+        .map(|message| Message {
+            role: message.role,
+            text: crate::ModelText::Prose(message.text),
+        })
+        .collect();
+    written.push(Message {
         role: PromptRole::User,
-        text: crate::json_text(&payload),
+        text: crate::ModelText::of(&payload),
     });
-    messages
+    written
 }
 
 /// A `prompts/get` of an extension prompt.

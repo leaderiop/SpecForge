@@ -36,6 +36,7 @@ use evidence::{Evidence, Source};
 pub use merge::MergeStats;
 use merge::{KnownEntities, merge};
 pub use process::ProcessMachine;
+use specforge_common::remedy::Data;
 pub use specforge_source::SyntaxWork;
 
 use crate::view::ProjectView;
@@ -93,8 +94,8 @@ fn fail(kind: OpErrorKind, code: Code, message: impl Into<String>) -> OpError {
 /// What happened for one collector.
 #[derive(Debug, Clone, Serialize, Shape)]
 pub struct RunnerResult {
-    pub name: String,
-    pub extension: String,
+    pub name: Data<String>,
+    pub extension: Data<String>,
     pub ran: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub exit_code: Option<i32>,
@@ -124,8 +125,8 @@ impl RunnerResult {
     /// `collector`, skipped for `why`: nothing ran, read or recorded.
     fn skipped(collector: &Collector, why: String) -> Self {
         Self {
-            name: collector.name.clone(),
-            extension: collector.extension.clone(),
+            name: specforge_common::remedy::Data(collector.name.clone()),
+            extension: specforge_common::remedy::Data(collector.extension.clone()),
             ran: false,
             exit_code: None,
             files: 0,
@@ -413,8 +414,8 @@ pub fn collect(
             });
         }
         runners.push(RunnerResult {
-            name: collector.name.clone(),
-            extension: collector.extension.clone(),
+            name: specforge_common::remedy::Data(collector.name.clone()),
+            extension: specforge_common::remedy::Data(collector.extension.clone()),
             ran,
             exit_code,
             files: files.len(),

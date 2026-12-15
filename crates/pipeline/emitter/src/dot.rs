@@ -1,3 +1,5 @@
+use specforge_common::Sym;
+use specforge_common::remedy::{Reader, printable};
 use specforge_graph::{Graph, Node};
 use std::collections::BTreeMap;
 use std::fmt::{self, Write};
@@ -22,6 +24,10 @@ pub struct DotOptions<'a> {
     /// Emit only nodes whose kind is listed (`None` = all kinds). Edges whose
     /// endpoints were filtered out are dropped with them.
     pub kind_filter: Option<&'a [String]>,
+    /// Who reads the drawing (D-28(4)): a program draws each entity under its id; a model reads node ids generated in
+    /// the graph's order (`n0`, `n1`, …), which its edges use, and each label through the display door, so no key
+    /// reaches it and no two entities whose ids it would mask the same are drawn as one.
+    pub reader: Reader,
 }
 
 impl Default for DotOptions<'_> {
@@ -31,6 +37,7 @@ impl Default for DotOptions<'_> {
             labels: true,
             cluster_by_extension: false,
             kind_filter: None,
+            reader: Reader::Program,
         }
     }
 }
@@ -53,6 +60,33 @@ pub fn emit_dot(graph: &Graph, options: &DotOptions<'_>) -> String {
                 .kind_filter
                 .is_none_or(|f| f.iter().any(|k| k == node.kind.raw.as_str()))
         };
+        // A model's node ids: each entity's place in the graph, then each edge end no entity holds.
+        let generated: BTreeMap<Sym, String> = match options.reader {
+            Reader::Program => BTreeMap::new(),
+            Reader::Model => {
+                let mut ends: Vec<Sym> = graph.nodes().iter().map(|node| node.id.raw).collect();
+                for edge in graph.edges() {
+                    for end in [edge.source, edge.target] {
+                        if graph.node(end.as_str()).is_none() && !ends.contains(&end) {
+                            ends.push(end);
+                        }
+                    }
+                }
+                ends.into_iter()
+                    .enumerate()
+                    .map(|(at, end)| (end, format!("n{at}")))
+                    .collect()
+            }
+        };
+        // How the drawing names an entity, and writes a label.
+        let id = |raw: Sym| match generated.get(&raw) {
+            Some(generated) => generated.clone(),
+            None => escape_dot(raw.as_str()),
+        };
+        let label = |text: &str| match options.reader {
+            Reader::Program => escape_dot(text),
+            Reader::Model => escape_dot(&printable(text).to_string()),
+        };
         let write_node = |out: &mut String, node: &Node, indent: &str| -> fmt::Result {
             let mut style = String::new();
             if let Some(entry) = kind_entry(node.kind.raw.as_str()) {
@@ -67,23 +101,19 @@ pub fn emit_dot(graph: &Graph, options: &DotOptions<'_>) -> String {
                     style.push_str(" style=\"filled\"");
                 }
             }
-            let label = if options.labels {
+            let written = if options.labels {
                 match &node.title {
-                    Some(title) => format!(
-                        "{}\\n{}",
-                        escape_dot(node.id.raw.as_str()),
-                        escape_dot(title)
-                    ),
-                    None => escape_dot(node.id.raw.as_str()),
+                    Some(title) => format!("{}\\n{}", label(node.id.raw.as_str()), label(title)),
+                    None => label(node.id.raw.as_str()),
                 }
             } else {
-                escape_dot(node.id.raw.as_str())
+                label(node.id.raw.as_str())
             };
             writeln!(
                 out,
                 "{indent}\"{}\" [label=\"{}\"{}];",
-                escape_dot(node.id.raw.as_str()),
-                label,
+                id(node.id.raw),
+                written,
                 style
             )?;
             Ok(())
@@ -108,6 +138,10 @@ pub fn emit_dot(graph: &Graph, options: &DotOptions<'_>) -> String {
                 let cluster_id = cluster_id(ext);
                 writeln!(out)?;
                 writeln!(out, "  subgraph cluster_{cluster_id} {{")?;
+                let ext = match options.reader {
+                    Reader::Program => ext.to_string(),
+                    Reader::Model => label(ext),
+                };
                 writeln!(out, "    label=\"{ext}\";")?;
                 for node in nodes {
                     write_node(out, node, "    ")?;
@@ -119,6 +153,17 @@ pub fn emit_dot(graph: &Graph, options: &DotOptions<'_>) -> String {
                 if included(node) {
                     write_node(out, node, "  ")?;
                 }
+            }
+        }
+
+        // A model's edge end no entity holds is drawn with its masked id as its label.
+        for (raw, generated) in &generated {
+            if graph.node(raw.as_str()).is_none() {
+                writeln!(
+                    out,
+                    "  \"{generated}\" [label=\"{}\"];",
+                    label(raw.as_str())
+                )?;
             }
         }
 
@@ -159,9 +204,9 @@ pub fn emit_dot(graph: &Graph, options: &DotOptions<'_>) -> String {
             writeln!(
                 out,
                 "  \"{}\" -> \"{}\" [label=\"{}\"{}];",
-                escape_dot(edge.source.as_str()),
-                escape_dot(edge.target.as_str()),
-                escape_dot(edge.label.as_str()),
+                id(edge.source),
+                id(edge.target),
+                label(edge.label.as_str()),
                 style
             )?;
         }

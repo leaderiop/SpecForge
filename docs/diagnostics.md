@@ -1585,13 +1585,15 @@ Level: error
 E125: A write's value holds the mask
 
 An MCP tool that writes (an edit, a rename, a format, a setting, an extension's
-writing command) was called with an argument whose text holds `‹masked›`,
-the mask the display door writes for a credential (ADR 0230). A reply hands a
-model its prose masked, ids, paths, URIs and spans exact, so a value copied from
-a title, a field's value or a file's text may hold the mask where the project
-holds a key; written, the mask would replace the key. The call is refused before
-it runs and writes nothing; the message names the argument, as a path into the
-call's arguments (`edits[0].text`). Send the value as the project holds it, or
+writing command) was called with an argument whose text, a value's or an object
+key's, holds `‹masked›`, the mask the display door writes for a credential
+(ADR 0230). A reply hands a model its prose masked and its ids, paths, URIs,
+spans and edits exact, so a value copied from a title, a field's value or a
+message may hold the mask where the project holds a key; written, the mask would
+replace the key. Text that only holds asterisks (`****`, markdown's bold) is no
+mask. The call is refused before it runs and writes nothing; the message names
+the argument, as a path into the call's arguments (`edits[0].text`,
+`value.‹masked›` for a key). Send the value as the project holds it, or
 leave that part unchanged.
 
 Owner: core

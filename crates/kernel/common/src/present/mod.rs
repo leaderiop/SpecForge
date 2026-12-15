@@ -10,6 +10,7 @@ mod summary;
 pub use annotated::render_diagnostics;
 pub use summary::{Counts, diagnostic_summary};
 
+use crate::remedy::Data;
 use crate::{Diagnostic, DiagnosticData, Severity, SourceSpan};
 use serde::Serialize;
 use specforge_diagnostics::Codebook;
@@ -143,11 +144,11 @@ pub fn diagnostics_json<'a>(
             message: &d.message,
             span: d.span.as_ref(),
             suggestion: d.suggestion.as_deref(),
-            file: d.span.as_ref().map(|s| s.file.as_str()),
+            file: d.span.as_ref().map(|s| Data(s.file.as_str())),
             line: d.span.as_ref().map(|s| s.start_line),
             column: d.span.as_ref().map(|s| s.start_col),
-            data: d.data.as_deref(),
-            origin: d.origin(),
+            data: d.data.as_deref().map(Data),
+            origin: d.origin().map(Data),
         })
         .collect()
 }
@@ -195,18 +196,19 @@ pub struct DiagnosticJson<'a> {
     /// The location nested: file, start and end line and column.
     pub span: Option<&'a SourceSpan>,
     pub suggestion: Option<&'a str>,
-    /// The span's start, flat.
-    pub file: Option<&'a str>,
+    /// The span's start, flat. The file is data (D-28(1)), as the span is by its type.
+    pub file: Option<Data<&'a str>>,
     pub line: Option<usize>,
     pub column: Option<usize>,
     /// The diagnostic's typed payload ([`DiagnosticData`]); the key is
     /// absent when it has none.
+    /// Data a fix acts on (an id, a path, a did-you-mean), so a model reads it exact (D-28(1)).
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub data: Option<&'a DiagnosticData>,
+    pub data: Option<Data<&'a DiagnosticData>>,
     /// The extension that reported the diagnostic (a rule's or a pass's);
     /// the key is absent for the host's own.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub origin: Option<&'a str>,
+    pub origin: Option<Data<&'a str>>,
 }
 
 /// Diagnostics as every surface prints them ([`diagnostics_json`]), owned so

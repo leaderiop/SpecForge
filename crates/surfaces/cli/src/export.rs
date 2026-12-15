@@ -84,6 +84,8 @@ impl Args {
             schema_version: self.schema_version.as_deref(),
             coverage: false,
             with_checks: self.with_checks,
+            // A program reads what the CLI exports: every value as written.
+            reader: specforge_common::remedy::Reader::Program,
         })
     }
 
