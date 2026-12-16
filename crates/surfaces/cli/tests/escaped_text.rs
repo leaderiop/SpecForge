@@ -59,7 +59,7 @@ fn a_lock_value_serde_quotes_is_masked_in_doctor_remove_update_and_mcp() {
 
 /// The `@gsd/core` guest escapes a criterion it cannot read with `escape_debug` before the host shows it (W326): a key
 /// right after the control, or after a `^` and the control (`^\tghp_…`, whose `^\` is no caret notation, D-29(2)), is
-/// masked on a pipe, in JSON and over MCP (the language server's publish: `lsp/tests/publish.rs`).
+/// masked on a pipe, in JSON and over MCP (the language server's publish: `lsp/tests/published.rs`).
 #[specforge_test(requirement = "FEATURE-017")]
 fn a_criterion_the_gsd_guest_escapes_is_masked_in_its_finding() {
     let plan = specforge_repo_root::repo_root().join("gsd/core/tests/projects/plan");

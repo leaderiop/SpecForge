@@ -1,6 +1,7 @@
 //! The outline prints a rule's code as a diagnostic does (ADR 0286).
 
 use serde_json::Value;
+use specforge_common::remedy::Reader;
 use specforge_emitter::outline::{
     DependencyDepth, OutlineDetail, OutlineFormat, OutlineOptions, export,
 };
@@ -14,6 +15,7 @@ fn rules(declaration: ExtensionDeclaration) -> Value {
             detail: OutlineDetail::All,
             deps: DependencyDepth::Full,
         },
+        Reader::Program,
     );
     let outline: Value = serde_json::from_str(&outline).unwrap();
     outline["extensions"][0]["validation_rules"].clone()

@@ -67,6 +67,7 @@ impl Args {
                 .collect(),
             // clap's `requires` refuses a depth without a root first; the reading is the operation's.
             root: specforge_ops::read::model::root(self.root.clone(), self.depth)?,
+            reader: specforge_common::remedy::Reader::Program,
         })
     }
 

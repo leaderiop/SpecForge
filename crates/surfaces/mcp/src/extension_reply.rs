@@ -1,9 +1,10 @@
 //! An extension's reply as a model reads it (D-29(4), the owner's "Graph ids exact"). The host cannot type a guest's
 //! JSON, so each string it holds is prose, through the display door, except a string that is exactly an entity id or
 //! a project file path the compiled graph holds: what a later call names (`resolve_edge`'s requirement after
-//! `edge_probe` named it), and what the core tools show exact already. An object's key is read as a string is
-//! (D-30(2)). The guest is not changed: the host reads its reply. Every other reader reads the reply as the guest wrote
-//! it.
+//! `edge_probe` named it), and what the core tools show exact already. An object's key is read as a string value is
+//! (D-30(2), the owner's "Keys like values"). A JSON text is written from its parsed value, never as the guest wrote
+//! it, so what a model reads is what was checked (D-30(1)). The guest is not changed: the host reads its reply. Every
+//! other reader reads the reply as the guest wrote it.
 
 use std::collections::{BTreeSet, HashSet};
 
@@ -40,24 +41,17 @@ impl<'a> Held<'a> {
     }
 
     /// A text an extension answered (a resource's content, a prompt's message, a command's output) as a model reads
-    /// it: JSON as [`Reply`] reads its value; any other text exact when it is exactly what the project holds, else
-    /// prose.
+    /// it: JSON written from its value as [`Reply`] reads it ([`crate::ModelText::parsed`], never the guest's text);
+    /// any other text exact when it is exactly what the project holds, else prose.
     pub(crate) fn text(&self, text: String) -> crate::ModelText {
-        match serde_json::from_str::<Value>(&text) {
-            Ok(value) => {
-                let reply = self.reply(value);
-                // A reply a model reads as the guest wrote it keeps the guest's text.
-                match crate::for_model(&reply) == reply.value {
-                    true => crate::ModelText::Made(text),
-                    false => crate::ModelText::of(&reply),
-                }
-            }
-            Err(_) if self.holds(&text) => crate::ModelText::Made(text),
-            Err(_) => crate::ModelText::Prose(text),
+        match crate::ModelText::parsed(&text, |value| self.reply(value)) {
+            Some(made) => made,
+            None if self.holds(&text) => crate::ModelText::Made(text),
+            None => crate::ModelText::Prose(text),
         }
     }
 
-    /// `value`, an extension's JSON, with the strings in it this project holds.
+    /// `value`, an extension's JSON, with the strings in it (values and keys) this project holds.
     pub(crate) fn reply(&self, value: Value) -> Reply {
         let mut exact = BTreeSet::new();
         self.collect(&value, &mut exact);
@@ -66,18 +60,26 @@ impl<'a> Held<'a> {
 
     fn collect(&self, value: &Value, exact: &mut BTreeSet<String>) {
         match value {
-            Value::String(text) if self.holds(text) => {
-                exact.insert(text.clone());
-            }
+            Value::String(text) => self.hold(text, exact),
             Value::Array(items) => items.iter().for_each(|item| self.collect(item, exact)),
-            Value::Object(members) => members.values().for_each(|item| self.collect(item, exact)),
+            Value::Object(members) => members.iter().for_each(|(key, item)| {
+                self.hold(key, exact);
+                self.collect(item, exact)
+            }),
             _ => {}
+        }
+    }
+
+    /// `text` in `exact` when this project holds it.
+    fn hold(&self, text: &str, exact: &mut BTreeSet<String>) {
+        if self.holds(text) {
+            exact.insert(text.to_string());
         }
     }
 }
 
-/// An extension's JSON reply: written as the guest wrote it, each string the project holds ([`Held`]) as
-/// [`Data`], so a model reads it exact and every other string masked ([`crate::for_model`]).
+/// An extension's JSON reply: written as the guest wrote it, each string the project holds ([`Held`]), a value or a
+/// key, as [`Data`], so a model reads it exact and every other string masked ([`crate::for_model`]).
 #[derive(Debug, Clone)]
 pub(crate) struct Reply {
     value: Value,
@@ -101,7 +103,7 @@ impl Shape for Reply {
     }
 }
 
-/// A value of a [`Reply`], its strings in `exact` written as [`Data`].
+/// A value of a [`Reply`], its strings (values and keys) in `exact` written as [`Data`].
 struct Marked<'a> {
     value: &'a Value,
     exact: &'a BTreeSet<String>,
@@ -122,10 +124,14 @@ impl Serialize for Marked<'_> {
                 }
                 seq.end()
             }
+            // A key is read as a string value is (D-30(2)): data when the project holds it, else prose.
             Value::Object(members) => {
                 let mut map = serializer.serialize_map(Some(members.len()))?;
                 for (key, item) in members {
-                    map.serialize_entry(key, &below(item))?;
+                    match self.exact.contains(key) {
+                        true => map.serialize_entry(&Data(key), &below(item))?,
+                        false => map.serialize_entry(key, &below(item))?,
+                    }
                 }
                 map.end()
             }
@@ -149,14 +155,16 @@ mod tests {
         }
     }
 
-    /// A string that is exactly an id or a file the project holds is exact to a model, at any depth; one that only
-    /// holds one, and every other, is masked, a key as a value; a program reads the guest's JSON unchanged.
+    /// A string that is exactly an id or a file the project holds is exact to a model, at any depth, as a value or as
+    /// a key (D-30(2)); one that only holds one, and every other, is masked; a program reads the guest's JSON
+    /// unchanged.
     #[test]
     fn a_model_reads_what_the_graph_holds_exact_and_the_rest_masked() {
         let value = json!({
             "items": [{"requirement_id": ID, "note": format!("see {ID}"), "file": "spec/ASIAPACIFICSALES2024/a.spec"}],
             "title": format!("Bar {KEY}"),
             KEY: [KEY, 3],
+            "by_id": {ID: KEY, "spec/ASIAPACIFICSALES2024/a.spec": 1, format!("see {ID}"): 2},
         });
         let reply = held().reply(value.clone());
         let model = crate::for_model(&reply);
@@ -168,16 +176,47 @@ mod tests {
         assert_eq!(model["items"][0]["note"], "see ‹masked›", "{model}");
         assert_eq!(model["title"], "Bar ‹masked›", "{model}");
         assert_eq!(model["‹masked›"], json!(["‹masked›", 3]), "{model}");
+        assert_eq!(
+            model["by_id"],
+            json!({ID: "‹masked›", "spec/ASIAPACIFICSALES2024/a.spec": 1, "see ‹masked›": 2}),
+            "{model}"
+        );
         assert_eq!(serde_json::to_value(&reply).unwrap(), value);
         // A text: JSON read as its value, a bare id exact, other text prose.
         let text = held()
-            .text(json!({"id": ID, "t": KEY}).to_string())
+            .text(json!({"id": ID, "t": KEY, KEY: ID}).to_string())
             .written();
         assert_eq!(
             serde_json::from_str::<Value>(&text).unwrap(),
-            json!({"id": ID, "t": "‹masked›"})
+            json!({"id": ID, "t": "‹masked›", "‹masked›": ID})
         );
         assert_eq!(held().text(ID.to_string()).written(), ID);
         assert_eq!(held().text(format!("a {KEY}")).written(), "a ‹masked›");
+    }
+
+    /// A JSON text is written from its parsed value (D-30(1)): a member the text repeats, which the parse drops, holds
+    /// a key no model reads, whether an extension answered it ([`Held::text`]) or no type describes it
+    /// ([`crate::ModelText::Prose`]), at any depth.
+    #[test]
+    fn a_model_reads_a_json_text_as_its_value_never_as_written() {
+        for (text, kept) in [
+            (
+                format!(r#"{{"title":"Bar {KEY}","title":"Bar"}}"#),
+                r#"{"title":"Bar"}"#,
+            ),
+            (
+                format!(r#"{{"items":[{{"note":"see {KEY}","note":"see"}}]}}"#),
+                r#"{"items":[{"note":"see"}]}"#,
+            ),
+            (
+                format!(r#"{{ "id" : "{ID}" , "id" : "{ID}" }}"#),
+                r#"{"id":"AKIASTORE00000000001"}"#,
+            ),
+        ] {
+            assert_eq!(held().text(text.clone()).written(), kept, "{text}");
+            // No project holds the id here: prose, masked.
+            let prose = crate::ModelText::Prose(text.clone()).written();
+            assert_eq!(prose, kept.replace(ID, "‹masked›"), "{text}");
+        }
     }
 }

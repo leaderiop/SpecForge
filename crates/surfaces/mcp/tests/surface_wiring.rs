@@ -443,12 +443,12 @@ fn over_mcp_a_commands_output_is_structured_only_when_it_is_one_object() {
     assert_eq!(result["isError"], false, "{result}");
     assert_eq!(result["structuredContent"], json!({"covered": 3}));
 
-    // JSON that is not an object, or an object beside a warning, is text.
-    for stdout in ["[1, 2]", "3", "\"done\""] {
+    // JSON that is not an object, or an object beside a warning, is text: written from its parsed value (D-30(1)).
+    for (stdout, shown) in [("[1, 2]", "[1,2]"), ("3", "3"), ("\"done\"", "\"done\"")] {
         let result = ran(0, stdout, "");
         assert_eq!(
             result,
-            json!({"content": text(&[stdout]), "isError": false}),
+            json!({"content": text(&[shown]), "isError": false}),
             "{stdout}"
         );
     }

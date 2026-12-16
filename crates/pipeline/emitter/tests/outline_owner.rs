@@ -1,6 +1,7 @@
 //! An enhancement of a kind no loaded declaration declares has no owner (ADR 0096).
 
 use serde_json::Value;
+use specforge_common::remedy::Reader;
 use specforge_emitter::outline::{
     DependencyDepth, OutlineDetail, OutlineFormat, OutlineOptions, export,
 };
@@ -43,6 +44,7 @@ fn outline_of_the_enhancer_alone(format: OutlineFormat) -> String {
             detail: OutlineDetail::All,
             deps: DependencyDepth::Full,
         },
+        Reader::Program,
     )
 }
 
@@ -80,7 +82,7 @@ fn a_declared_theme_color_fills_its_outline_card() {
         detail: OutlineDetail::Keys,
         deps: DependencyDepth::Full,
     };
-    let dot = export(&[themed, plain], &options);
+    let dot = export(&[themed, plain], &options, Reader::Program);
     let card = |id: &str| {
         let start = format!("{id} [");
         let line = dot

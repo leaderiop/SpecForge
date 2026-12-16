@@ -17,6 +17,7 @@ mod events;
 mod explain_declared;
 mod export_markdown;
 mod extension_prompts;
+mod extension_text;
 mod failure_data;
 mod failure_kinds;
 mod fake_extension;

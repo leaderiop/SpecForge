@@ -60,11 +60,18 @@ impl CoreTool for Tool {
 
     fn call(view: ProjectView<'_>, args: Args) -> Answered<Text> {
         let options = options(args)?;
+        let json = options.format == ModelFormat::Json;
         Ok(Answer::noticed(
             model::model(&view, &options)
                 .map_err(Self::refused)?
-                // A diagram of what the loaded extensions declare, in the format asked: prose to a model.
-                .map(|text| Text(crate::ModelText::Prose(text))),
+                // What the loaded extensions declare, in the format asked: its JSON made for a model as it is
+                // written, a diagram prose to a model.
+                .map(|text| {
+                    Text(match json {
+                        true => crate::ModelText::Made(text),
+                        false => crate::ModelText::Prose(text),
+                    })
+                }),
         ))
     }
 }
@@ -81,5 +88,6 @@ fn options(args: Args) -> Result<ModelOptions, Box<McpError>> {
         extension: args.extension,
         kinds: args.kinds,
         root,
+        reader: specforge_common::remedy::Reader::Model,
     })
 }

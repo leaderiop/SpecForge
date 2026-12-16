@@ -29,9 +29,9 @@ fn wasm_runtime_for(ext_names: &[&str]) -> specforge_component::ComponentRuntime
     runtime
 }
 
-/// The outline of `declarations` as `options` asks.
+/// The outline of `declarations` as `options` asks, for a program (the default `Reader`).
 fn drawn(declarations: &[ExtensionDeclaration], options: OutlineOptions) -> String {
-    export(declarations, &options)
+    export(declarations, &options, Default::default())
 }
 
 /// The outline as JSON with every detail and every dependency: its whole

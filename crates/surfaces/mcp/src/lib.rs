@@ -323,8 +323,8 @@ pub enum ModelText {
     /// bidirectional characters escaped.
     Made(String),
     /// Text no type describes: prose the host wrote (an instruction, a message), or an extension's output. A JSON
-    /// text keeps its shape, each of its strings and keys through the display door ([`for_model`] of the value, which
-    /// holds no [`specforge_common::remedy::Data`]); any other text through the display door with its lines
+    /// text is written from its parsed value ([`ModelText::parsed`]), each of its strings and keys through the display
+    /// door (it holds no [`specforge_common::remedy::Data`]); any other text through the display door with its lines
     /// ([`specforge_common::remedy::printable_lines`]).
     Prose(String),
 }
@@ -340,18 +340,26 @@ impl ModelText {
         )
     }
 
+    /// A text no type describes, as a model reads it when it is JSON (D-30(1)): written from its parsed value as
+    /// `typed` types it ([`ModelText::of`]), never as the text, so a member the text repeats (which the parse drops)
+    /// reaches no model; `None` when it is no JSON. The one path of every such text, an extension's
+    /// ([`crate::extension_reply::Held::text`]) and the host's ([`ModelText::Prose`]).
+    pub(crate) fn parsed<T: serde::Serialize>(
+        text: &str,
+        typed: impl FnOnce(Value) -> T,
+    ) -> Option<Self> {
+        serde_json::from_str::<Value>(text)
+            .ok()
+            .map(|value| ModelText::of(&typed(value)))
+    }
+
     /// The text as the reply writes it.
     pub(crate) fn written(&self) -> String {
         match self {
             ModelText::Made(text) => String::from(specforge_common::remedy::exact_json(text)),
-            ModelText::Prose(text) => match serde_json::from_str::<Value>(text) {
-                Ok(value) => match for_model(&value) {
-                    shown if shown == value => {
-                        String::from(specforge_common::remedy::exact_json(text))
-                    }
-                    shown => json_text(&shown),
-                },
-                Err(_) => specforge_common::remedy::printable_lines(text).to_string(),
+            ModelText::Prose(text) => match ModelText::parsed(text, |value| value) {
+                Some(made) => made.written(),
+                None => specforge_common::remedy::printable_lines(text).to_string(),
             },
         }
     }
