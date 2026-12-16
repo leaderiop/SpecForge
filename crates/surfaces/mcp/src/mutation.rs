@@ -419,7 +419,7 @@ fn finished<R: MutationReply>(
                     // A reply its schema refuses still tells the client what the
                     // call wrote.
                     ToolOutcome::Refused(mut error) => {
-                        error.set_data_field(FILES_WRITTEN, listed(&files));
+                        error.set_data_field(FILES_WRITTEN, &files);
                         ToolOutcome::Refused(error)
                     }
                     sent => sent,
@@ -440,7 +440,7 @@ fn failure(
     events: &mut dyn EventSink,
 ) -> ToolOutcome {
     let Failed { mut error, files } = failed;
-    error.set_data_field(FILES_WRITTEN, listed(&files.named(root)));
+    error.set_data_field(FILES_WRITTEN, &files.named(root));
     record(events, tool, false, &Written::of(files));
     ToolOutcome::Refused(error)
 }
@@ -484,11 +484,6 @@ fn record(events: &mut dyn EventSink, tool: &str, success: bool, written: &Writt
         entities_affected: written.entities.len(),
         success,
     });
-}
-
-/// `files` as the JSON array a failure's `data.files_written` holds.
-fn listed(files: &[ProjectPath]) -> Value {
-    Value::from(files.iter().map(ProjectPath::as_str).collect::<Vec<_>>())
 }
 
 #[cfg(test)]

@@ -1,6 +1,7 @@
 //! The peer rule over the project peer set as the change leaves it, why it refuses, and a version diamond
 //! unified against the registry an install came from (ADR 0041, ADR 0001).
 
+use specforge_common::remedy::Data;
 use specforge_common::{Diagnostic, codes};
 use specforge_package::peers::{PeerRequirement, Verdict};
 use specforge_package::{PackageName, Version, highest_matching};
@@ -261,7 +262,10 @@ fn loaded_from_a_file(name: &str, path: &str) -> OpError {
         "remove that entry first: {}",
         specforge_common::remedy::command("specforge remove {}", &[path])
     ))
-    .with_data(serde_json::json!({ "extension": name, "file": path }))
+    .with_data(&std::collections::BTreeMap::from([
+        ("extension", Data(name)),
+        ("file", Data(path)),
+    ]))
 }
 
 /// Why `edge` refuses the touched package at `owner`.

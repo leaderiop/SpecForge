@@ -5,7 +5,8 @@
 //! text, a diff, an edit, every JSON document a surface answers with): exact, never masked, only escaped ([`exact`],
 //! [`exact_lines`], [`json_document`], [`exact_json`]). A value is one or the other by what consumes it, never both.
 //! A reply a model reads holds both, each member typed where its value is made: [`Data`] for what a later call acts
-//! on, kept exact, and every other text prose, through the display door ([`for_model`], D-28(1)).
+//! on, kept exact, and every other text prose, through the display door ([`for_model`], D-28(1)); a diff is a document,
+//! its header paths exact and its lines prose ([`Diff`], D-29(1)).
 //!
 //! The commands a remedy names (ADR 0135): a `specforge` command whose values come from somewhere the host does not
 //! decide (a lock entry, a specforge.json entry, a declaration) is written so a POSIX shell reads each value back as
@@ -16,9 +17,11 @@ use std::borrow::Cow;
 use std::fmt;
 
 mod data;
+mod diff;
 mod model;
 
 pub use data::{Exact, exact, exact_json, exact_lines, json_document};
+pub use diff::Diff;
 pub(crate) use model::DATA;
 pub use model::{Data, Reader, data, for_model};
 

@@ -3,7 +3,8 @@
 //! its full path. Both surfaces read through here: MCP's named arguments (every value a string, or any JSON value for
 //! `specforge.prompt`) and the command line's words.
 
-use serde_json::{Map, Value, json};
+use serde_json::{Map, Value};
+use specforge_common::remedy::Data;
 use specforge_graph::{FieldForm, Found};
 use specforge_protocol_types::command_args::option_name;
 use specforge_protocol_types::{FieldType, PromptArgDescriptor};
@@ -65,13 +66,18 @@ pub fn words(text: &str) -> Result<Vec<String>, OpError> {
     Ok(out)
 }
 
+/// What a refused argument's error says: the argument, by its name (data a later call names, D-29(3)).
+fn argument(name: &str) -> std::collections::BTreeMap<&'static str, Data<&str>> {
+    std::collections::BTreeMap::from([("argument", Data(name))])
+}
+
 fn bad(name: &str, message: impl std::fmt::Display) -> OpError {
     OpError::new(
         OpErrorKind::InvalidInput,
         "invalid_input",
         format!("argument '{name}': {message}"),
     )
-    .with_data(json!({ "argument": name }))
+    .with_data(&argument(name))
 }
 
 fn field_type(arg: &PromptArgDescriptor) -> FieldType {
@@ -183,9 +189,8 @@ fn resolved(
     spelling: &str,
 ) -> Result<String, OpError> {
     let around = |e: OpError| {
-        let data = json!({ "argument": arg.name });
         e.prefixed(format!("argument '{}': ", arg.name))
-            .with_data(data)
+            .with_data(&argument(&arg.name))
     };
     let path = match view.graph().find(spelling) {
         Found::One(path) => path.to_string(),

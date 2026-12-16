@@ -57,7 +57,7 @@ fn apply(project: &TestProject, origin: &Origin, ops: Value) -> String {
         Ok(_) => "applied".to_string(),
         Err(refusal) => {
             let error = refusal.into_error();
-            let data = error.data.map_or(Value::Null, |data| *data);
+            let data = error.data().cloned().unwrap_or(Value::Null);
             data["reason"]
                 .as_str()
                 .map_or_else(|| error.code.to_string(), str::to_string)

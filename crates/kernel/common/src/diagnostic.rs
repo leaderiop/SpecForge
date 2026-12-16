@@ -251,7 +251,8 @@ impl crate::shape::Shape for DiagnosticText {
 }
 
 /// A diagnostic's structured payload: the values its message names, as
-/// data. Serialized with a `kind` tag (`{"kind": "unresolved_reference",
+/// data, each member typed where it is made (D-29(3)): an id, a path, a name a fix acts on is data, exact to a model;
+/// a custom rule's error is prose. Serialized with a `kind` tag (`{"kind": "unresolved_reference",
 /// …}`); a variant exists only for a diagnostic some consumer acts on.
 #[derive(
     Debug, Clone, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize, crate::shape::Shape,
@@ -265,48 +266,90 @@ pub enum DiagnosticData {
     /// short form matches (ADR 0284), each spelled as the holder writes it: one fix
     /// each; empty (and not serialized) when there are none.
     UnresolvedReference {
+        #[serde(serialize_with = "crate::remedy::data")]
+        #[shape(as = String)]
         target: String,
+        #[serde(serialize_with = "crate::remedy::data")]
+        #[shape(as = String)]
         entity: String,
+        #[serde(serialize_with = "crate::remedy::data")]
+        #[shape(as = String)]
         field: String,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            serialize_with = "crate::remedy::data"
+        )]
+        #[shape(as = Option<String>)]
         did_you_mean: Option<String>,
-        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[serde(
+            default,
+            skip_serializing_if = "Vec::is_empty",
+            serialize_with = "crate::remedy::data"
+        )]
+        #[shape(as = Vec<String>)]
         candidates: Vec<String>,
     },
     /// E025: a `use` import names `path`, which resolves to no `.spec`
     /// file. `did_you_mean` is the closest known path, when one is close.
     UnresolvedImport {
+        #[serde(serialize_with = "crate::remedy::data")]
+        #[shape(as = String)]
         path: String,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            serialize_with = "crate::remedy::data"
+        )]
+        #[shape(as = Option<String>)]
         did_you_mean: Option<String>,
     },
     /// E013, E026: `keyword` — an entity id, or an extension's kind
     /// keyword — collides with a keyword the grammar or an earlier
     /// extension already owns.
-    ShadowedKeyword { keyword: String },
+    ShadowedKeyword {
+        #[serde(serialize_with = "crate::remedy::data")]
+        #[shape(as = String)]
+        keyword: String,
+    },
     /// W061: the entities of a reference cycle, in path order (the first
     /// one repeated last, closing the cycle).
-    ReferenceCycle { path: Vec<String> },
+    ReferenceCycle {
+        #[serde(serialize_with = "crate::remedy::data")]
+        #[shape(as = Vec<String>)]
+        path: Vec<String>,
+    },
     /// A diagnostic about `entity` that its span cannot name: an extension
     /// pass's (the pass named it), or one the graph build reports about a
     /// declaration (E002, W060, E076, E081, I005), whether or not the graph
     /// holds that block.
-    Subject { entity: String },
+    Subject {
+        #[serde(serialize_with = "crate::remedy::data")]
+        #[shape(as = String)]
+        entity: String,
+    },
     /// W148: the custom rule `rule`'s `function` failed on these entities
     /// during one check, so they were not checked: every failure, entities
     /// by id (the message names only how many and the first).
     CustomRuleFailures {
+        #[serde(serialize_with = "crate::remedy::data")]
+        #[shape(as = String)]
         rule: String,
+        #[serde(serialize_with = "crate::remedy::data")]
+        #[shape(as = String)]
         function: String,
         failures: Vec<CustomRuleFailure>,
     },
 }
 
-/// One entity a custom rule's function failed on, with the call's error.
+/// One entity a custom rule's function failed on, with the call's error: the entity by id (data), the error the
+/// guest wrote (prose, which may quote the value it failed on, D-29(3)).
 #[derive(
     Debug, Clone, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize, crate::shape::Shape,
 )]
 pub struct CustomRuleFailure {
+    #[serde(serialize_with = "crate::remedy::data")]
+    #[shape(as = String)]
     pub entity: String,
     pub error: String,
 }

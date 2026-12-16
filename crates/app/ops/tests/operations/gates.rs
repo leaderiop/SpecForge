@@ -92,7 +92,7 @@ pub fn refusal(error: RunError) -> Refused {
         },
         RunError::NoProject(error) => Refused {
             code: error.code.to_string(),
-            data: error.data.map_or(Value::Null, |data| *data),
+            data: error.data().cloned().unwrap_or(Value::Null),
         },
         RunError::Call(error) => Refused {
             code: error.diagnostic().code,
@@ -101,8 +101,9 @@ pub fn refusal(error: RunError) -> Refused {
         RunError::Gate(error) | RunError::State(error) => Refused {
             code: error.code.to_string(),
             data: error
-                .data
-                .map_or_else(|| json!({"message": error.message}), |data| *data),
+                .data()
+                .cloned()
+                .unwrap_or_else(|| json!({"message": error.message})),
         },
     }
 }

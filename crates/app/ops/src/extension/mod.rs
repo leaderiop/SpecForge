@@ -81,7 +81,14 @@ pub(crate) fn not_installed(name: &str, why: Option<&str>) -> crate::OpError {
         message.push_str(&format!(" ({why})"));
     }
     crate::OpError::new(crate::OpErrorKind::ExtensionNotFound, NOT_FOUND, message)
-        .with_data(serde_json::json!({ "extension": name }))
+        .with_data(&named(name))
+}
+
+/// What a refusal about an extension says: the extension, by its name (data a later call names, D-29(3)).
+pub(crate) fn named(
+    name: &str,
+) -> std::collections::BTreeMap<&'static str, specforge_common::remedy::Data<&str>> {
+    std::collections::BTreeMap::from([("extension", specforge_common::remedy::Data(name))])
 }
 
 /// The builtin a named `specifier` names (`@gsd/core`, optionally with an

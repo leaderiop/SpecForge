@@ -286,7 +286,7 @@ fn conclude(
             .map(String::from)
             .map(Data)
             .collect(),
-        diff: Data(change.diff()),
+        diff: specforge_common::remedy::Diff(change.diff()),
         added: DiagnosticList::new(added, view.registries().codes()),
     };
     Ok(EditPlan::made(change, report))

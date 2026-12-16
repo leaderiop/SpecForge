@@ -15,6 +15,7 @@ use crate::Refusal;
 use crate::authoring::edit::{EditField, Site};
 use crate::view::ProjectView;
 use serde_json::{Value, json};
+use specforge_common::remedy::Data;
 use specforge_protocol_types::Cite;
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -181,7 +182,7 @@ fn refused(op: &VerdictOp, reason: &str, message: String) -> OpError {
         VERDICT_REFUSED,
         format!("operation {}: {message}", op.number),
     )
-    .with_data(json!({"op": op.number, "reason": reason}))
+    .with_data(&json!({"op": op.number, "reason": reason}))
 }
 
 /// `<judge>@<version>`, or the judge alone when its extension declares no version.
@@ -225,7 +226,7 @@ pub(crate) fn check(
                 op.number, op.rule
             ),
         )
-        .with_data(json!({"op": op.number})));
+        .with_data(&json!({"op": op.number})));
     };
     let kind = match view.graph().find(&op.entity) {
         specforge_graph::Found::One(path) => view
@@ -332,10 +333,14 @@ fn stale(
     basis: &BTreeMap<String, String>,
     current: &BTreeMap<String, String>,
 ) -> Result<(), OpError> {
-    let stale: Vec<Value> = current
+    let stale: Vec<StaleInput<'_>> = current
         .iter()
         .filter(|(name, digest)| basis.get(*name) != Some(*digest))
-        .map(|(name, digest)| json!({"name": name, "basis": basis.get(name), "current": digest}))
+        .map(|(name, digest)| StaleInput {
+            basis: basis.get(name).map(|basis| Data(basis.as_str())),
+            current: Data(digest),
+            name: Data(name),
+        })
         .collect();
     if stale.is_empty() {
         return Ok(());
@@ -347,7 +352,23 @@ fn stale(
             "operation {number}: the verdict was judged over inputs that have changed; nothing was written"
         ),
     )
-    .with_data(json!({"op": number, "inputs": stale})))
+    .with_data(&StaleInputs { inputs: stale, op: number }))
+}
+
+/// What a `stale_revision` says: the operation, and each input whose digest changed (its name and both digests,
+/// data a later call compares, D-29(3)).
+#[derive(serde::Serialize)]
+struct StaleInputs<'a> {
+    inputs: Vec<StaleInput<'a>>,
+    op: usize,
+}
+
+/// One input of [`StaleInputs`].
+#[derive(serde::Serialize)]
+struct StaleInput<'a> {
+    basis: Option<Data<&'a str>>,
+    current: Data<&'a str>,
+    name: Data<&'a str>,
 }
 
 /// Under the write lock: the digests of each verdict's inputs over the disk as it is now are the ones it was judged
@@ -376,7 +397,7 @@ pub(crate) fn against_disk(
                         step.number
                     ),
                 )
-                .with_data(json!({"op": step.number, "reason": "cite"}))
+                .with_data(&json!({"op": step.number, "reason": "cite"}))
             })?;
         stale(step.number, &step.member.inputs, &current)?;
     }

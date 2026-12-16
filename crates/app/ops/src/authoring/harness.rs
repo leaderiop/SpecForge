@@ -19,7 +19,8 @@ pub struct Collected {
 #[derive(Debug, Clone, Serialize)]
 pub struct CollectedDocument {
     pub affected_files: Vec<String>,
-    pub diff: String,
+    /// A document (D-29(1)): its header paths exact to a model, the lines it quotes prose.
+    pub diff: specforge_common::remedy::Diff,
     pub dry_run: bool,
 }
 
@@ -27,7 +28,7 @@ impl Collected {
     pub fn document(&self) -> CollectedDocument {
         CollectedDocument {
             affected_files: self.change.affected_files().map(String::from).collect(),
-            diff: self.change.diff(),
+            diff: specforge_common::remedy::Diff(self.change.diff()),
             dry_run: self.wrote.previewed(),
         }
     }

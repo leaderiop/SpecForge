@@ -6,6 +6,7 @@ use super::STALE_REVISION;
 use crate::revision::{ABSENT, of_bytes, of_file};
 use crate::{Caller, OpError, OpErrorKind};
 use specforge_common::SourceRoot;
+use specforge_common::remedy::Data;
 use specforge_project::CompiledProject;
 use std::collections::BTreeMap;
 
@@ -19,7 +20,12 @@ pub(super) fn stale(file: &str, planned: &str, current: &str) -> OpError {
         ),
     )
     .with_suggestion("run the command again over the project as it is now")
-    .with_data(serde_json::json!({"file": file, "planned": planned, "current": current}))
+    // The file and its digests: data a later call compares (D-29(3)).
+    .with_data(&BTreeMap::from([
+        ("current", Data(current)),
+        ("file", Data(file)),
+        ("planned", Data(planned)),
+    ]))
 }
 
 /// Every file of `files` is, in the compile `project` holds, at the revision the plan names.

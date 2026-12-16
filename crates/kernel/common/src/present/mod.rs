@@ -147,7 +147,7 @@ pub fn diagnostics_json<'a>(
             file: d.span.as_ref().map(|s| Data(s.file.as_str())),
             line: d.span.as_ref().map(|s| s.start_line),
             column: d.span.as_ref().map(|s| s.start_col),
-            data: d.data.as_deref().map(Data),
+            data: d.data.as_deref(),
             origin: d.origin().map(Data),
         })
         .collect()
@@ -201,10 +201,10 @@ pub struct DiagnosticJson<'a> {
     pub line: Option<usize>,
     pub column: Option<usize>,
     /// The diagnostic's typed payload ([`DiagnosticData`]); the key is
-    /// absent when it has none.
-    /// Data a fix acts on (an id, a path, a did-you-mean), so a model reads it exact (D-28(1)).
+    /// absent when it has none. Typed where it is made (D-29(3)): what a fix acts on (an id, a path, a did-you-mean)
+    /// a model reads exact, a custom rule's error masked.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub data: Option<Data<&'a DiagnosticData>>,
+    pub data: Option<&'a DiagnosticData>,
     /// The extension that reported the diagnostic (a rule's or a pass's);
     /// the key is absent for the host's own.
     #[serde(skip_serializing_if = "Option::is_none")]

@@ -12,7 +12,8 @@ use specforge_common::shape::Shape;
 /// lists by (source, target, label). Source positions are ignored: an
 /// entity that only moved is not modified. Watch prints it under
 /// `--format json` and MCP sends it as `specforge/graphChanged`'s params,
-/// whole (`GraphDelta` in spec/types/graph.spec).
+/// whole (`GraphDelta` in spec/types/graph.spec). Its ids, kinds, fields, labels and files are data, exact to a model
+/// (D-29(3)): what a later call names.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Shape)]
 pub struct GraphDelta {
     pub added_nodes: Vec<NodeChange>,
@@ -23,6 +24,8 @@ pub struct GraphDelta {
     pub added_edges: Vec<EdgeChange>,
     pub removed_edges: Vec<EdgeChange>,
     /// The files of the added, removed and modified nodes (sorted).
+    #[serde(serialize_with = "specforge_common::remedy::data")]
+    #[shape(as = Vec<String>)]
     pub affected_files: Vec<String>,
 }
 
@@ -30,8 +33,14 @@ pub struct GraphDelta {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Shape)]
 #[shape(define)]
 pub struct NodeChange {
+    #[serde(serialize_with = "specforge_common::remedy::data")]
+    #[shape(as = String)]
     pub id: String,
+    #[serde(serialize_with = "specforge_common::remedy::data")]
+    #[shape(as = String)]
     pub kind: String,
+    #[serde(serialize_with = "specforge_common::remedy::data")]
+    #[shape(as = String)]
     pub file: String,
     pub line: usize,
 }
@@ -39,13 +48,19 @@ pub struct NodeChange {
 /// A node whose content changed, where it is declared now.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Shape)]
 pub struct ModifiedNodeChange {
+    #[serde(serialize_with = "specforge_common::remedy::data")]
+    #[shape(as = String)]
     pub id: String,
     /// The fields whose values differ, by name (sorted). A field is named
     /// here whatever its name, `kind` and `methods` included.
+    #[serde(serialize_with = "specforge_common::remedy::data")]
+    #[shape(as = Vec<String>)]
     pub changed_fields: Vec<String>,
     /// What else differs (sorted, each once): its kind, its title, its
     /// methods, its obligations, its verdicts, its outgoing edges.
     pub changed_aspects: Vec<NodeAspect>,
+    #[serde(serialize_with = "specforge_common::remedy::data")]
+    #[shape(as = String)]
     pub file: String,
     pub line: usize,
 }
@@ -80,8 +95,14 @@ impl NodeAspect {
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Shape)]
 #[shape(define)]
 pub struct EdgeChange {
+    #[serde(serialize_with = "specforge_common::remedy::data")]
+    #[shape(as = String)]
     pub source: String,
+    #[serde(serialize_with = "specforge_common::remedy::data")]
+    #[shape(as = String)]
     pub target: String,
+    #[serde(serialize_with = "specforge_common::remedy::data")]
+    #[shape(as = String)]
     pub label: String,
 }
 

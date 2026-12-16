@@ -282,10 +282,9 @@ impl Outcome {
     /// the run left changed ([`Self::writes`]). `None` when [`Self::failure`] is.
     pub fn failed(&self) -> Option<OpError> {
         let failure = self.failure()?;
-        let data = serde_json::to_value(self.document()).expect("a migration document serializes");
         Some(
             OpError::from(failure)
-                .with_data(data)
+                .with_data(&self.document())
                 .with_writes(self.writes.clone()),
         )
     }

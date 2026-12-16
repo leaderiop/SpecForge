@@ -71,14 +71,15 @@ pub(crate) fn rendered(
 }
 
 /// What an extension prompt rendered, as the messages of one prompt: what its export said (text no type describes,
-/// prose), then the host's payload as JSON text made for a model (D-28(1)).
-pub(crate) fn messages(rendered: RenderedPrompt) -> Vec<Message> {
+/// prose but what `view`'s project holds, D-29(4)), then the host's payload as JSON text made for a model (D-28(1)).
+pub(crate) fn messages(view: &ProjectView<'_>, rendered: RenderedPrompt) -> Vec<Message> {
+    let held = crate::extension_reply::Held::of(view);
     let RenderedPrompt { messages, payload } = rendered;
     let mut written: Vec<Message> = messages
         .into_iter()
         .map(|message| Message {
             role: message.role,
-            text: crate::ModelText::Prose(message.text),
+            text: held.text(message.text),
         })
         .collect();
     written.push(Message {
@@ -98,6 +99,6 @@ pub(crate) fn get(
     let named = arguments.as_object().cloned().unwrap_or_default();
     let rendered = rendered(view, prompt, PromptArgs::Named(&named), host)?;
     Ok(Rendered {
-        messages: messages(rendered),
+        messages: messages(view, rendered),
     })
 }

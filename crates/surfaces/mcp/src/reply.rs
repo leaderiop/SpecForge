@@ -176,7 +176,7 @@ pub(crate) fn conforming(
             violations.join("; ")
         ),
     )
-    .with_data(json!({ "violations": crate::tool::shown_all(&violations) }));
+    .with_data(&json!({ "violations": violations }));
     if let ToolOutcome::Done { diagnostics, .. } = outcome {
         refused.reported = diagnostics;
     }

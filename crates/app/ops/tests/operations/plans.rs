@@ -125,7 +125,7 @@ pub fn run_command(
     let refusal = match run.plan {
         Some(PlanOutcome::Refused(error)) => Some((
             error.code.to_string(),
-            error.data.map_or(Value::Null, |data| *data),
+            error.data().cloned().unwrap_or(Value::Null),
         )),
         _ => None,
     };

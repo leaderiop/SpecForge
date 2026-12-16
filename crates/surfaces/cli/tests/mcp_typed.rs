@@ -2,7 +2,9 @@
 //! (an id, a path, an edit and the text it writes, a did-you-mean, an old and a new name) is data, exact whatever it is
 //! called, and every other text is prose, masked, whatever it is called, a `.spec` field named `name` included. A
 //! write refuses only the distinctive mask `‹masked›` (D-28(2)), in a value or an object's key; the DOT export a model
-//! reads draws each entity under a generated id with its label masked (D-28(4)).
+//! reads draws each entity under a generated id with its label masked (D-28(4)). A diff and a file's text are
+//! documents (D-29(1)): their header paths exact, every other line masked. An extension's reply is prose but a string
+//! that is exactly an entity id or a file the project holds (D-29(4)).
 
 use crate::support::mcp_process::{initialize, request};
 use crate::support::{Cli, TestProject};
@@ -128,9 +130,15 @@ fn a_model_acts_on_every_id_path_and_edit_exactly() {
     assert_eq!(renamed["edits"][0]["new_text"], NEW_ID, "{renamed}");
     let edited = answer(&replies, 7);
     assert_eq!(edited["entities"], json!([TOKEN_ID]), "{edited}");
+    // A diff is a document (D-29(1)): its header paths exact, every line it quotes from the file masked, the type's
+    // own line too (a model acts on the entities and files above, never on the diff's text).
     let diff = edited["diff"].as_str().unwrap();
     assert!(
-        diff.contains(&format!("--- {}\n+++ {}\n", file(), file())) && diff.contains(TOKEN_ID),
+        diff.starts_with(&format!("--- {}\n+++ {}\n", file(), file())),
+        "{diff}"
+    );
+    assert!(
+        !diff.contains(KEY) && !diff.contains(TOKEN_ID) && diff.contains("+type ‹masked› \"T\" {"),
         "{diff}"
     );
     let edited = answer(&replies, 8);
@@ -256,5 +264,152 @@ fn a_model_s_dot_export_numbers_its_nodes_and_masks_their_labels() {
             && cli.stdout.contains(&format!("\"{OTHER_ID}\" [label=")),
         "{}",
         cli.stdout
+    );
+}
+
+/// Three keys a `.spec` file holds: in a title, in a contract and in a line of context.
+const TITLE: &str = "ghp_TITLEu8jzPde0IgxLd6GncfBAepfJBd0Kh8o";
+const CONTR: &str = "ghp_CONTRu8jzPde0IgxLd6GncfBAepfJBd0Kh8o";
+const DTEXT: &str = "ghp_DTEXTu8jzPde0IgxLd6GncfBAepfJBd0Kh8o";
+
+/// `text` (a reply) holds none of the three keys, and the mask instead.
+fn holds_no_key(what: &str, text: &str) {
+    for key in [TITLE, CONTR, DTEXT] {
+        assert!(!text.contains(key), "{what}: {key} whole: {text}");
+    }
+    assert!(text.contains("‹masked›"), "{what}: {text}");
+}
+
+/// An edit's diff (a real write and a dry run), a format's before and after and a migration's unified diff are
+/// documents (D-29(1)): every key the file holds in a title, a contract or a line of context is masked in each reply,
+/// and each path is exact, its folder named like an AWS key id.
+#[specforge_test(requirement = "FEATURE-050")]
+fn a_model_reads_each_diff_and_file_text_as_a_document() {
+    let a = format!("spec/{FOLDER}/a.spec");
+    let b = format!("spec/{FOLDER}/b.spec");
+    let project = TestProject::new()
+        .file(
+            &a,
+            format!(
+                "behavior bar \"Bar {TITLE}\" {{\n  contract \"The system MUST use {CONTR}\"\n}}\n\n\
+                 behavior baz \"Baz\" {{\n  contract \"The system MUST log {DTEXT}\"\n}}\n"
+            ),
+        )
+        // Written loosely, so formatting changes it.
+        .file(
+            &b,
+            format!("behavior qux   \"Qux {TITLE}\" {{\ncontract \"The system MUST keep {CONTR}\"\n}}\n"),
+        );
+    let retitle = |id: u64, dry_run: bool| {
+        tool(
+            id,
+            "specforge.edit",
+            json!({"edits": [{"op": "retitle", "entity_id": "baz", "title": "Baz two"}], "dry_run": dry_run}),
+        )
+    };
+    let replies = Cli::on(&project).mcp_session(&[
+        initialize(1),
+        retitle(2, true),
+        retitle(3, false),
+        tool(4, "specforge.format", json!({"diff": true})),
+    ]);
+    for id in [2, 3] {
+        holds_no_key(&format!("edit {id}"), &reply(&replies, id).to_string());
+        let edited = answer(&replies, id);
+        let diff = edited["diff"].as_str().unwrap();
+        assert!(
+            diff.starts_with(&format!("--- {a}\n+++ {a}\n@@ ")),
+            "{diff}"
+        );
+        assert!(
+            diff.contains("-behavior baz \"Baz\" {\n+behavior baz \"Baz two\" {"),
+            "{diff}"
+        );
+        assert_eq!(edited["affected_files"], json!([a]), "{edited}");
+    }
+    holds_no_key("format", &reply(&replies, 4).to_string());
+    let formatted = answer(&replies, 4);
+    let diffs = formatted["diffs"]
+        .as_array()
+        .unwrap_or_else(|| panic!("{formatted}"));
+    assert_eq!(diffs.len(), 1, "{formatted}");
+    assert_eq!(diffs[0]["file_path"], b, "{formatted}");
+    assert!(
+        diffs[0]["before"]
+            .as_str()
+            .unwrap()
+            .starts_with("behavior qux   \"Qux ‹masked›\""),
+        "{formatted}"
+    );
+    // A migration's unified diff: the file's paths in its header exact, its lines masked.
+    let old = format!("spec/{FOLDER}/old.spec");
+    let project = TestProject::new()
+        .enabling(&["@specforge/checks", "@gsd/core"])
+        .file(
+            &old,
+            format!(
+                "// specforge-format: 0.9\nrequirement alpha \"Alpha {TITLE}\" {{\n  text \"t {CONTR}\"\n  \
+                 category \"c {DTEXT}\"\n  tier v2\n}}\n"
+            ),
+        );
+    let replies = Cli::on(&project).mcp_session(&[
+        initialize(1),
+        tool(2, "specforge.migrate", json!({"dry_run": true})),
+    ]);
+    holds_no_key("migrate", &reply(&replies, 2).to_string());
+    let migrated = answer(&replies, 2);
+    let diff = migrated["diffs"][0]["unified_text"]
+        .as_str()
+        .unwrap_or_else(|| panic!("{migrated}"));
+    assert!(
+        diff.starts_with(&format!("--- a/{old}\n+++ b/{old}\n@@ ")),
+        "{diff}"
+    );
+    assert_eq!(migrated["diffs"][0]["file_path"], old, "{migrated}");
+}
+
+/// An extension's reply is prose to a model but a string that is exactly an entity id or a file the project holds
+/// (D-29(4)): `@gsd/core`'s `edge_probe` names a locked requirement whose id has an AWS key id's shape exact, and
+/// `resolve_edge`, given the id it named, resolves the edge (the id was `‹masked›` and the call refused as E125).
+#[specforge_test(requirement = "FEATURE-050")]
+fn a_model_acts_on_an_id_an_extension_names() {
+    const NAME: &str = "AKIALOCKED0000000001";
+    let id = format!("v1.0/02/02-SPEC/{NAME}");
+    let discuss = specforge_repo_root::repo_root().join("gsd/core/tests/projects/discuss");
+    let project = TestProject::new()
+        .copy_in(&discuss, "")
+        .enabling(&["@gsd/core"]);
+    for entry in fs::read_dir(project.root().join("spec")).unwrap() {
+        let path = entry.unwrap().path();
+        let text = fs::read_to_string(&path).unwrap();
+        fs::write(&path, text.replace("LR1", NAME)).unwrap();
+    }
+    let cli = Cli::on(&project);
+    let replies = cli.mcp_session(&[
+        initialize(1),
+        tool(
+            2,
+            "specforge.gsd.edge_probe",
+            json!({"subject": "v1.0/02/02-SPEC"}),
+        ),
+    ]);
+    let probe = answer(&replies, 2);
+    assert_eq!(probe["items"][0]["requirement_id"], id, "{probe}");
+    let named = probe["items"][0]["requirement_id"].as_str().unwrap();
+    let replies = cli.mcp_session(&[
+        initialize(1),
+        tool(
+            2,
+            "specforge.gsd.resolve_edge",
+            json!({"requirement": named, "category": "boundary", "status": "dismissed",
+                   "reason": "no boundary here", "dry_run": true}),
+        ),
+    ]);
+    let resolved = answer(&replies, 2);
+    assert_eq!(resolved["output"]["edge"]["requirement"], id, "{resolved}");
+    assert_eq!(
+        resolved["plan"]["affected_files"],
+        json!(["spec/discuss.spec"]),
+        "{resolved}"
     );
 }

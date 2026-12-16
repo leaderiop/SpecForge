@@ -334,7 +334,7 @@ fn written(error: &RunError, format: CommandFormat) -> String {
                 RunError::Gate(refusal) => specforge_common::remedy::json_document(
                     &serde_json::json!({
                         "code": refusal.code, "message": refusal.message,
-                        "suggestion": refusal.suggestion, "data": refusal.data,
+                        "suggestion": refusal.suggestion, "data": refusal.data(),
                     }),
                     false,
                 ),
@@ -397,8 +397,7 @@ pub(crate) fn failed_gate(refusal: &specforge_ops::OpError) -> String {
         refusal.code, refusal.message
     ));
     let failing: Vec<specforge_common::Diagnostic> = refusal
-        .data
-        .as_deref()
+        .data()
         .and_then(|data| data.get("failing"))
         .and_then(|failing| serde_json::from_value(failing.clone()).ok())
         .unwrap_or_default();

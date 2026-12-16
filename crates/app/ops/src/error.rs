@@ -119,6 +119,13 @@ impl OpErrorKind {
     }
 }
 
+/// What else a failure says ([`OpError::with_data`]): written once for a program and once for a model.
+#[derive(Debug, Clone, PartialEq)]
+struct ErrorData {
+    program: serde_json::Value,
+    model: serde_json::Value,
+}
+
 /// What a failure is about, behind one box: an entity or a spec file.
 #[derive(Debug, Clone, PartialEq)]
 enum Named {
@@ -136,10 +143,10 @@ pub struct OpError {
     pub code: Cow<'static, str>,
     pub message: String,
     pub suggestion: Option<String>,
-    /// What else the failure says, as the operation's own JSON. Boxed, like
-    /// `names`, so the error stays small enough to be returned whole
+    /// What else the failure says, typed where it is made ([`Self::with_data`]): [`Self::data`],
+    /// [`Self::model_data`]. Boxed, like `names`, so the error stays small enough to be returned whole
     /// (`clippy.toml`'s `large-error-threshold`).
-    pub data: Option<Box<serde_json::Value>>,
+    data: Option<Box<ErrorData>>,
     /// The entity the failure is about (`EntityNotFound`, a rename's
     /// `Conflict`) or the spec file (`file_not_found`): [`Self::entity`],
     /// [`Self::file`]. One box, so the error stays small enough
@@ -259,10 +266,25 @@ impl OpError {
         }
     }
 
-    /// The same error, carrying `data`.
-    pub fn with_data(mut self, data: serde_json::Value) -> Self {
-        self.data = Some(Box::new(data));
+    /// The same error, carrying `data`, typed where it is made (D-29(3)): as a program reads it (every value as
+    /// written) and as a model reads it ([`specforge_common::remedy::for_model`]: a [`specforge_common::remedy::Data`]
+    /// member exact, every other text masked), so no surface turns it into an untyped value that drops its marks.
+    pub fn with_data<T: serde::Serialize + ?Sized>(mut self, data: &T) -> Self {
+        self.data = Some(Box::new(ErrorData {
+            program: serde_json::to_value(data).expect("an error's data serializes"),
+            model: specforge_common::remedy::for_model(data).expect("an error's data serializes"),
+        }));
         self
+    }
+
+    /// What else the failure says, as a program reads it: the operation's own JSON, every value as written.
+    pub fn data(&self) -> Option<&serde_json::Value> {
+        self.data.as_deref().map(|data| &data.program)
+    }
+
+    /// What else the failure says, as a model reads it: its data exact, its prose masked (D-29(3)).
+    pub fn model_data(&self) -> Option<&serde_json::Value> {
+        self.data.as_deref().map(|data| &data.model)
     }
 
     /// This refusal about `field` ([`Refusal::about`]).

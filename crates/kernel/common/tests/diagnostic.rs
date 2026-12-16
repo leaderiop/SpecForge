@@ -242,3 +242,55 @@ fn a_diagnostic_about_specforge_json_writes_a_credential_masked() {
     assert_eq!(&*diagnostic.message, shown);
     assert_eq!(diagnostic.suggestion.as_deref(), Some(shown));
 }
+
+/// A diagnostic's payload is typed where it is made (D-29(3)): a model reads W148's rule, function and entities exact
+/// (a later call names them) and the error each failure quotes masked (a guest's text, which may quote the value it
+/// failed on); E003's ids, field and did-you-mean exact. A program reads all of it as written.
+#[specforge_test(requirement = "FEATURE-050")]
+fn a_model_reads_a_diagnostic_s_ids_exact_and_a_rule_s_error_masked() {
+    use specforge_common::DiagnosticList;
+    use specforge_common::remedy::for_model;
+    const KEY: &str = "ghp_u8jzPde0IgxLd6GncfBAepfJBd0Kh8oQ3wEz";
+    const ID: &str = "ghp_IDENT4vUCsMehGAkWvj7FAc9QeWJKY40uvSw";
+    let failed = Diagnostic::new(codes::W148, "m").with_data(DiagnosticData::CustomRuleFailures {
+        rule: format!("rule_{ID}"),
+        function: "check".into(),
+        failures: vec![CustomRuleFailure {
+            entity: ID.into(),
+            error: format!("cannot read {KEY}"),
+        }],
+    });
+    let unresolved =
+        Diagnostic::new(codes::E003, "m").with_data(DiagnosticData::UnresolvedReference {
+            target: format!("{ID}x"),
+            entity: ID.into(),
+            field: "types".into(),
+            did_you_mean: Some(ID.into()),
+            candidates: vec![ID.into()],
+        });
+    let list = DiagnosticList::from(vec![failed.clone(), unresolved]);
+    let model = for_model(&list).unwrap();
+    let data = &model[0]["data"];
+    assert_eq!(data["rule"], format!("rule_{ID}"), "{model}");
+    assert_eq!(data["failures"][0]["entity"], ID, "{model}");
+    assert_eq!(
+        data["failures"][0]["error"], "cannot read ‹masked›",
+        "{model}"
+    );
+    let data = &model[1]["data"];
+    for member in ["entity", "did_you_mean"] {
+        assert_eq!(data[member], ID, "{model}");
+    }
+    assert_eq!(data["target"], format!("{ID}x"), "{model}");
+    assert_eq!(data["candidates"][0], ID, "{model}");
+    // The same diagnostic as a model reads it on its own, and as a program reads it.
+    assert_eq!(
+        for_model(&failed).unwrap()["data"]["failures"][0]["error"],
+        "cannot read ‹masked›"
+    );
+    let program = serde_json::to_value(&list).unwrap();
+    assert_eq!(
+        program[0]["data"]["failures"][0]["error"],
+        format!("cannot read {KEY}")
+    );
+}

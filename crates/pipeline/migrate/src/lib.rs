@@ -58,7 +58,8 @@ pub struct MigrationDiff {
     pub file_path: ProjectPath,
     pub before_hash: specforge_common::remedy::Data<String>,
     pub after_hash: specforge_common::remedy::Data<String>,
-    pub unified_text: specforge_common::remedy::Data<String>,
+    /// A document (D-29(1)): its header paths exact to a model, the lines it quotes prose.
+    pub unified_text: specforge_common::remedy::Diff,
 }
 
 #[derive(Debug, Clone, Serialize, Shape)]
@@ -411,7 +412,7 @@ fn migrate_file(
         file_path: name.clone(),
         before_hash: specforge_common::remedy::Data(sha256_hash(&content)),
         after_hash: specforge_common::remedy::Data(sha256_hash(&transformed)),
-        unified_text: specforge_common::remedy::Data(unified_text),
+        unified_text: specforge_common::remedy::Diff(unified_text),
     };
     FileMigration {
         result: MigrationResult {

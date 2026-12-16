@@ -210,7 +210,7 @@ fn failed(error: &RenderError, format: OutputFormat, terminal: &Terminal) -> Exi
     let text = match (refusal, format) {
         (Some(e), OutputFormat::Json) => {
             let refused = serde_json::json!({
-                "code": e.code, "message": e.message, "suggestion": e.suggestion, "data": e.data,
+                "code": e.code, "message": e.message, "suggestion": e.suggestion, "data": e.data(),
             });
             terminal.json_line(Stream::Err, &refused);
             return if usage { Exit::Unjudged } else { Exit::Failed };

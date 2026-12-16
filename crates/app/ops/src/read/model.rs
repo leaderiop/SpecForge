@@ -110,7 +110,11 @@ fn loaded(declarations: &[ExtensionDeclaration], name: &str) -> Result<(), OpErr
         format!("extension '{name}' is not loaded by this project"),
     )
     .with_suggestion(suggestion)
-    .with_data(serde_json::json!({ "extension": name })))
+    // The extension, by its name: data a later call names (D-29(3)).
+    .with_data(&std::collections::BTreeMap::from([(
+        "extension",
+        specforge_common::remedy::Data(name),
+    )])))
 }
 
 /// The architecture of the view's extensions (dependencies, enhancements,

@@ -239,10 +239,9 @@ impl Outcome {
         let kind = self.failure_kind()?;
         let document = self.document(diffs);
         let message = document.message.clone().unwrap_or_default();
-        let data = serde_json::to_value(&document).expect("a format document serializes");
         Some(
             OpError::new(kind, FILE_FAILED, message)
-                .with_data(data)
+                .with_data(&document)
                 .with_writes(self.writes()),
         )
     }
@@ -356,12 +355,13 @@ pub struct FormatDocument {
     pub failures: Option<Vec<FileFailure>>,
 }
 
-/// One changed file's before and after text (`FormatDiff`).
+/// One changed file's before and after text (`FormatDiff`): its path data, its texts prose to a model, line by line
+/// (D-29(1)).
 #[derive(Debug, Clone, Serialize, Shape)]
 pub struct FileDiff {
     pub file_path: ProjectPath,
-    pub before: Data<String>,
-    pub after: Data<String>,
+    pub before: String,
+    pub after: String,
     pub insertions: usize,
     pub deletions: usize,
 }
@@ -372,8 +372,8 @@ impl FileDiff {
             specforge_formatter::unified_diff(file_path.as_str(), &change.before, &change.after);
         FileDiff {
             file_path,
-            before: specforge_common::remedy::Data(change.before.clone()),
-            after: specforge_common::remedy::Data(change.after.clone()),
+            before: change.before.clone(),
+            after: change.after.clone(),
             insertions: stats.insertions,
             deletions: stats.deletions,
         }

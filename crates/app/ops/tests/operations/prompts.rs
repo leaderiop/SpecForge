@@ -67,7 +67,10 @@ pub fn render_for(
             } else {
                 e.code.to_string()
             },
-            data: e.data.map_or_else(|| json!({"message": e.message}), |d| *d),
+            data: e
+                .data()
+                .cloned()
+                .unwrap_or_else(|| json!({"message": e.message})),
         },
         RenderError::Call(e) => Refused {
             code: e.diagnostic().code,

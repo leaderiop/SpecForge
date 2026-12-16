@@ -78,7 +78,7 @@ pub(super) fn invalid(number: usize, message: impl std::fmt::Display) -> OpError
         INVALID_PLAN,
         format!("operation {number}: {message}"),
     )
-    .with_data(serde_json::json!({"op": number}))
+    .with_data(&serde_json::json!({"op": number}))
 }
 
 /// The surface a core operation was asked on.

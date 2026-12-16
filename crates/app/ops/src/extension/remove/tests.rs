@@ -182,7 +182,7 @@ fn a_name_two_entries_enable_is_refused() {
 
     assert_eq!(error.error.code, "extension_conflict");
     assert_eq!(
-        error.error.data.unwrap()["entries"],
+        error.error.data().unwrap()["entries"],
         serde_json::json!(["@sdk/greet", "greet.wasm"])
     );
     assert_eq!(files_under(fixture.root()), before);

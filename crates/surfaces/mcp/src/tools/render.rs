@@ -8,7 +8,6 @@ use specforge_ops::read::export::ExportField;
 use std::path::Path;
 
 use serde::Serialize;
-use serde_json::json;
 use specforge_common::ProjectPath;
 use specforge_common::shape::Shape;
 
@@ -83,10 +82,12 @@ impl CoreTool for Tool {
         let format = match FORMAT.parse(&args.format) {
             Ok(format) => format,
             Err(error) => {
-                let mut refusal = McpError::from(error).with_argument("format");
-                let mut data = refusal.data.take().unwrap_or_else(|| json!({}));
-                data["available_renderers"] = json!(FORMAT.names().collect::<Vec<_>>());
-                return Err(Box::new(refusal.with_data(data)));
+                // The renderers, by the name a later call passes: data (D-29(3)).
+                let renderers: Vec<Data<&str>> = FORMAT.names().map(Data).collect();
+                let refusal = McpError::from(error)
+                    .with_argument("format")
+                    .with_data_field("available_renderers", &renderers);
+                return Err(Box::new(refusal));
             }
         };
 

@@ -116,7 +116,15 @@ impl CoreTool for Tool {
         let Some(prompt) = served.by_mcp_name(&args.name) else {
             return Err(Box::new(
                 McpError::invalid_input("name", format!("no prompt '{}'", args.name))
-                    .with_data(serde_json::json!({ "prompts": served.all().iter().map(|p| p.mcp_name()).collect::<Vec<_>>() })),
+                    // The prompts, by the name a later call passes: data (D-29(3)).
+                    .with_data_field(
+                        "prompts",
+                        &served
+                            .all()
+                            .iter()
+                            .map(|p| specforge_common::remedy::Data(p.mcp_name()))
+                            .collect::<Vec<_>>(),
+                    ),
             ));
         };
         let spelled;

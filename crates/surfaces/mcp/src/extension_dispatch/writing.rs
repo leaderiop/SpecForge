@@ -15,6 +15,7 @@ use specforge_ops::{Writes, Wrote};
 
 use super::{elapsed_ms, failed_call, failed_run, refused_args};
 use crate::events::McpEvent;
+use crate::extension_reply::{Held, Reply};
 use crate::mutation::{self, Failed, Mutated, Mutation, MutationReply, NoDiagnostics, Written};
 use crate::surface_table::ToolEntry;
 use crate::target::{Call, ProjectRef};
@@ -23,8 +24,9 @@ use crate::tool::{ErrorCode, McpError, ToolOutcome};
 /// What a writing command's tool answers beside `files_written`.
 #[derive(Debug, Serialize, Shape)]
 pub(crate) struct CommandReply {
-    /// The command's stdout: JSON when it printed JSON, else its text.
-    output: Value,
+    /// The command's stdout: JSON when it printed JSON, else its text; prose to a model but what the project holds
+    /// (D-29(4)).
+    output: Reply,
     /// The plan the command answered, as `specforge.edit` reports an edit; absent when it answered none.
     #[serde(skip_serializing_if = "Option::is_none")]
     plan: Option<EditDocument>,
@@ -107,10 +109,16 @@ fn attempt(
         exit_code: run.output.exit_code,
         duration_ms: elapsed_ms(started),
     };
-    (replied(command, run, dry_run), Some(event))
+    let held = Held::of(&project.view());
+    (replied(command, run, dry_run, &held), Some(event))
 }
 
-fn replied(command: &ExtensionCommand, run: CommandRun, dry_run: bool) -> Mutation<CommandReply> {
+fn replied(
+    command: &ExtensionCommand,
+    run: CommandRun,
+    dry_run: bool,
+    held: &Held<'_>,
+) -> Mutation<CommandReply> {
     let CommandRun {
         output,
         plan,
@@ -120,7 +128,8 @@ fn replied(command: &ExtensionCommand, run: CommandRun, dry_run: bool) -> Mutati
     if output.exit_code != 0 {
         return Err(Failed::from(failed_run(command, output)));
     }
-    let printed = serde_json::from_str(&output.stdout).unwrap_or(Value::String(output.stdout));
+    let printed =
+        held.reply(serde_json::from_str(&output.stdout).unwrap_or(Value::String(output.stdout)));
     match plan {
         None => Ok(Mutated::new(
             CommandReply {

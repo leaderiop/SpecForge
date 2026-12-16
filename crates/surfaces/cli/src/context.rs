@@ -113,7 +113,7 @@ impl Args {
                     self.route
                 ),
             )
-            .with_data(serde_json::json!({"reason": "subject_mismatch"})));
+            .with_data(&serde_json::json!({"reason": "subject_mismatch"})));
         }
         let plan = EditPlan {
             ops: vec![PlanOp::RecordContext {

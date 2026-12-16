@@ -63,8 +63,8 @@ pub struct Payload {
     pub downstream_entities: Vec<Data<String>>,
     /// Its obligations, as the graph export writes them.
     pub verify_expectations: Vec<Obligation>,
-    /// The entity IDs the request named as structural constraints.
-    pub structural_constraints: Vec<String>,
+    /// The entity IDs the request named as structural constraints: data a later call names (D-29(4)).
+    pub structural_constraints: Vec<Data<String>>,
     /// Each of them, whether or not an edge connects it to `entity_id`.
     pub structural_constraint_entities: Vec<ConstraintEntity>,
 }
@@ -167,7 +167,13 @@ fn render(view: ProjectView<'_>, args: Args) -> Result<Prompted<Payload>, Box<Mc
         upstream_entities: upstream.into_iter().map(Data).collect(),
         downstream_entities: downstream.into_iter().map(Data).collect(),
         verify_expectations,
-        structural_constraints: args.structural_constraints.0.clone(),
+        structural_constraints: args
+            .structural_constraints
+            .0
+            .iter()
+            .cloned()
+            .map(Data)
+            .collect(),
         structural_constraint_entities: constraint_entities,
     };
 

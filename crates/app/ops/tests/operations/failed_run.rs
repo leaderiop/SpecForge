@@ -19,7 +19,7 @@ fn a_file_that_could_not_migrate_is_a_failed_run() {
 
     assert_eq!(error.kind, OpErrorKind::SchemaMismatch);
     assert_eq!(error.code, "migration_file_failed");
-    let data = error.data.as_deref().expect("the document");
+    let data = error.data().expect("the document");
     assert_eq!(data["ok"], false);
     assert_eq!(data["files_failed"], 1);
     assert_eq!(*data, serde_json::to_value(outcome.document()).unwrap());
@@ -40,7 +40,7 @@ fn a_refused_migration_is_a_failed_run() {
     let error = outcome.failed().expect("a failed run");
 
     assert_eq!(error.kind, OpErrorKind::Internal);
-    assert_eq!(error.data.as_deref().unwrap()["ok"], false);
+    assert_eq!(error.data().unwrap()["ok"], false);
     assert_eq!(error.writes, outcome.writes);
     assert!(error.suggestion.is_none());
     assert!(!outcome.ok());

@@ -145,7 +145,7 @@ fn a_failed_run_is_a_target_the_run_could_not_read() {
     assert_eq!(error.code, "format_file_failed");
     assert_eq!(error.message, outcome.document(false).message.unwrap());
     assert_eq!(
-        *error.data.expect("the document"),
+        error.data().cloned().expect("the document"),
         serde_json::to_value(outcome.document(false)).unwrap()
     );
     assert_eq!(error.writes, outcome.writes());

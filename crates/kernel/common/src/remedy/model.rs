@@ -5,6 +5,8 @@
 //! and a tab escaped: [`super::printable_lines`]), [`Data`] exact, as the data door keeps it. Every other writer (a
 //! surface's JSON, a file) writes a [`Data`] as the value it holds, so a reply's bytes for a program do not change.
 //!
+//! A [`super::Diff`] is a document: its header lines exact, every other line prose (D-29(1)).
+//!
 //! The type is the routing: no list of member names decides, so a `.spec` field named `name`, `version` or `source`
 //! is prose like any other field's value, and a member that is data is exact whatever it is called.
 
@@ -191,7 +193,7 @@ impl Reader {
 pub fn for_model<T: Serialize + ?Sized>(value: &T) -> serde_json::Result<Value> {
     value.serialize(Model {
         inner: serde_json::value::Serializer,
-        exact: false,
+        route: Route::Prose,
     })
 }
 
@@ -201,39 +203,61 @@ fn model_text<T: Serialize + ?Sized>(value: &T) -> serde_json::Result<String> {
     let mut written = Vec::new();
     value.serialize(Model {
         inner: &mut serde_json::Serializer::new(&mut written),
-        exact: false,
+        route: Route::Prose,
     })?;
     Ok(String::from_utf8(written).expect("serde_json writes UTF-8"))
 }
 
-/// The serializer of [`for_model`]: `inner`'s, each string it is given shown unless `exact`, a [`Data`] and a raw
-/// value's text exact.
-struct Model<S> {
-    inner: S,
-    exact: bool,
+/// How [`Model`] writes the strings below a member: prose through the display door, a [`Data`]'s (and a raw value's)
+/// exact, a [`super::Diff`]'s as a document (its header lines exact, every other line prose).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Route {
+    Prose,
+    Exact,
+    Diff,
 }
 
-impl<S> Model<S> {
-    /// `text` as this serializer writes a string: as it is when exact, else through the display door.
-    fn text(&self, text: &str) -> String {
-        match self.exact {
-            true => text.to_string(),
-            false => super::printable_lines(text).into(),
+impl Route {
+    /// The route below a newtype struct named `name`: exact below a [`Data`], a document below a [`super::Diff`]
+    /// (unless exact already), else this one.
+    fn below(self, name: &str) -> Route {
+        match (self, name) {
+            (Route::Exact, _) | (_, DATA) => Route::Exact,
+            (_, super::diff::DIFF) => Route::Diff,
+            (route, _) => route,
         }
     }
 }
 
-/// A value serialized by [`Model`] below a member: its strings shown unless `exact`.
+/// The serializer of [`for_model`]: `inner`'s, each string it is given written as its [`Route`] says.
+struct Model<S> {
+    inner: S,
+    route: Route,
+}
+
+impl<S> Model<S> {
+    /// `text` as this serializer writes a string: as it is when exact, as a document below a diff, else through the
+    /// display door.
+    fn text(&self, text: &str) -> String {
+        match self.route {
+            Route::Exact => text.to_string(),
+            Route::Diff => super::diff::for_model(text),
+            Route::Prose => super::printable_lines(text).into(),
+        }
+    }
+}
+
+/// A value serialized by [`Model`] below a member, on its route.
 struct Routed<'a, T: ?Sized> {
     value: &'a T,
-    exact: bool,
+    route: Route,
 }
 
 impl<T: Serialize + ?Sized> Serialize for Routed<'_, T> {
     fn serialize<S: ser::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         self.value.serialize(Model {
             inner: serializer,
-            exact: self.exact,
+            route: self.route,
         })
     }
 }
@@ -241,7 +265,7 @@ impl<T: Serialize + ?Sized> Serialize for Routed<'_, T> {
 /// A sequence, a tuple, a map or a struct being written through [`Model`].
 struct Compound<C> {
     inner: C,
-    exact: bool,
+    route: Route,
 }
 
 impl<S: ser::Serializer> ser::Serializer for Model<S> {
@@ -309,8 +333,8 @@ impl<S: ser::Serializer> ser::Serializer for Model<S> {
         self.inner.serialize_none()
     }
     fn serialize_some<T: Serialize + ?Sized>(self, value: &T) -> Result<S::Ok, S::Error> {
-        let exact = self.exact;
-        self.inner.serialize_some(&Routed { value, exact })
+        let route = self.route;
+        self.inner.serialize_some(&Routed { value, route })
     }
     fn serialize_unit(self) -> Result<S::Ok, S::Error> {
         self.inner.serialize_unit()
@@ -332,9 +356,9 @@ impl<S: ser::Serializer> ser::Serializer for Model<S> {
         name: &'static str,
         value: &T,
     ) -> Result<S::Ok, S::Error> {
-        let exact = self.exact || name == DATA;
+        let route = self.route.below(name);
         self.inner
-            .serialize_newtype_struct(name, &Routed { value, exact })
+            .serialize_newtype_struct(name, &Routed { value, route })
     }
     fn serialize_newtype_variant<T: Serialize + ?Sized>(
         self,
@@ -343,20 +367,20 @@ impl<S: ser::Serializer> ser::Serializer for Model<S> {
         variant: &'static str,
         value: &T,
     ) -> Result<S::Ok, S::Error> {
-        let exact = self.exact;
+        let route = self.route;
         self.inner
-            .serialize_newtype_variant(name, index, variant, &Routed { value, exact })
+            .serialize_newtype_variant(name, index, variant, &Routed { value, route })
     }
     fn serialize_seq(self, len: Option<usize>) -> Result<Self::SerializeSeq, S::Error> {
         Ok(Compound {
             inner: self.inner.serialize_seq(len)?,
-            exact: self.exact,
+            route: self.route,
         })
     }
     fn serialize_tuple(self, len: usize) -> Result<Self::SerializeTuple, S::Error> {
         Ok(Compound {
             inner: self.inner.serialize_tuple(len)?,
-            exact: self.exact,
+            route: self.route,
         })
     }
     fn serialize_tuple_struct(
@@ -366,7 +390,7 @@ impl<S: ser::Serializer> ser::Serializer for Model<S> {
     ) -> Result<Self::SerializeTupleStruct, S::Error> {
         Ok(Compound {
             inner: self.inner.serialize_tuple_struct(name, len)?,
-            exact: self.exact,
+            route: self.route,
         })
     }
     fn serialize_tuple_variant(
@@ -380,13 +404,13 @@ impl<S: ser::Serializer> ser::Serializer for Model<S> {
             inner: self
                 .inner
                 .serialize_tuple_variant(name, index, variant, len)?,
-            exact: self.exact,
+            route: self.route,
         })
     }
     fn serialize_map(self, len: Option<usize>) -> Result<Self::SerializeMap, S::Error> {
         Ok(Compound {
             inner: self.inner.serialize_map(len)?,
-            exact: self.exact,
+            route: self.route,
         })
     }
     /// A raw value (serde_json writes one as a struct of this name) is text its maker wrote for its reader: kept.
@@ -397,7 +421,10 @@ impl<S: ser::Serializer> ser::Serializer for Model<S> {
     ) -> Result<Self::SerializeStruct, S::Error> {
         Ok(Compound {
             inner: self.inner.serialize_struct(name, len)?,
-            exact: self.exact || name == RAW_VALUE,
+            route: match name {
+                RAW_VALUE => Route::Exact,
+                _ => self.route,
+            },
         })
     }
     fn serialize_struct_variant(
@@ -411,7 +438,7 @@ impl<S: ser::Serializer> ser::Serializer for Model<S> {
             inner: self
                 .inner
                 .serialize_struct_variant(name, index, variant, len)?,
-            exact: self.exact,
+            route: self.route,
         })
     }
     fn is_human_readable(&self) -> bool {
@@ -423,8 +450,8 @@ impl<C: ser::SerializeSeq> ser::SerializeSeq for Compound<C> {
     type Ok = C::Ok;
     type Error = C::Error;
     fn serialize_element<T: Serialize + ?Sized>(&mut self, value: &T) -> Result<(), C::Error> {
-        let exact = self.exact;
-        self.inner.serialize_element(&Routed { value, exact })
+        let route = self.route;
+        self.inner.serialize_element(&Routed { value, route })
     }
     fn end(self) -> Result<C::Ok, C::Error> {
         self.inner.end()
@@ -435,8 +462,8 @@ impl<C: ser::SerializeTuple> ser::SerializeTuple for Compound<C> {
     type Ok = C::Ok;
     type Error = C::Error;
     fn serialize_element<T: Serialize + ?Sized>(&mut self, value: &T) -> Result<(), C::Error> {
-        let exact = self.exact;
-        self.inner.serialize_element(&Routed { value, exact })
+        let route = self.route;
+        self.inner.serialize_element(&Routed { value, route })
     }
     fn end(self) -> Result<C::Ok, C::Error> {
         self.inner.end()
@@ -447,8 +474,8 @@ impl<C: ser::SerializeTupleStruct> ser::SerializeTupleStruct for Compound<C> {
     type Ok = C::Ok;
     type Error = C::Error;
     fn serialize_field<T: Serialize + ?Sized>(&mut self, value: &T) -> Result<(), C::Error> {
-        let exact = self.exact;
-        self.inner.serialize_field(&Routed { value, exact })
+        let route = self.route;
+        self.inner.serialize_field(&Routed { value, route })
     }
     fn end(self) -> Result<C::Ok, C::Error> {
         self.inner.end()
@@ -459,8 +486,8 @@ impl<C: ser::SerializeTupleVariant> ser::SerializeTupleVariant for Compound<C> {
     type Ok = C::Ok;
     type Error = C::Error;
     fn serialize_field<T: Serialize + ?Sized>(&mut self, value: &T) -> Result<(), C::Error> {
-        let exact = self.exact;
-        self.inner.serialize_field(&Routed { value, exact })
+        let route = self.route;
+        self.inner.serialize_field(&Routed { value, route })
     }
     fn end(self) -> Result<C::Ok, C::Error> {
         self.inner.end()
@@ -475,8 +502,8 @@ impl<C: ser::SerializeMap> ser::SerializeMap for Compound<C> {
         self.inner.serialize_key(key)
     }
     fn serialize_value<T: Serialize + ?Sized>(&mut self, value: &T) -> Result<(), C::Error> {
-        let exact = self.exact;
-        self.inner.serialize_value(&Routed { value, exact })
+        let route = self.route;
+        self.inner.serialize_value(&Routed { value, route })
     }
     fn end(self) -> Result<C::Ok, C::Error> {
         self.inner.end()
@@ -491,8 +518,8 @@ impl<C: ser::SerializeStruct> ser::SerializeStruct for Compound<C> {
         key: &'static str,
         value: &T,
     ) -> Result<(), C::Error> {
-        let exact = self.exact;
-        self.inner.serialize_field(key, &Routed { value, exact })
+        let route = self.route;
+        self.inner.serialize_field(key, &Routed { value, route })
     }
     fn skip_field(&mut self, key: &'static str) -> Result<(), C::Error> {
         self.inner.skip_field(key)
@@ -510,8 +537,8 @@ impl<C: ser::SerializeStructVariant> ser::SerializeStructVariant for Compound<C>
         key: &'static str,
         value: &T,
     ) -> Result<(), C::Error> {
-        let exact = self.exact;
-        self.inner.serialize_field(key, &Routed { value, exact })
+        let route = self.route;
+        self.inner.serialize_field(key, &Routed { value, route })
     }
     fn skip_field(&mut self, key: &'static str) -> Result<(), C::Error> {
         self.inner.skip_field(key)

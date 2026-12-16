@@ -23,7 +23,7 @@ fn a_dangling_link_is_e080_with_the_e003_in_its_data() {
             .message
             .contains("error[E003]: unresolved reference 'nope_rule'")
     );
-    let data = error.data.unwrap();
+    let data = error.data().unwrap();
     assert_eq!(data["diagnostics"][0]["code"], "E003");
 }
 

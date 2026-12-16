@@ -171,6 +171,14 @@ pub fn remove(
     }
 }
 
+/// What an ambiguous removal's refusal says: the entries as specforge.json writes them and the extension, data a later
+/// call names (D-29(3)).
+#[derive(Serialize)]
+struct Ambiguous<'a> {
+    entries: Vec<Data<&'a str>>,
+    extension: Data<&'a str>,
+}
+
 /// The refusal for an argument that more than one entry enables, naming
 /// the entries in the order specforge.json lists them.
 fn ambiguous(name: &str, entries: &[&EnabledExtension]) -> OpError {
@@ -188,7 +196,10 @@ fn ambiguous(name: &str, entries: &[&EnabledExtension]) -> OpError {
     .with_suggestion(
         "remove one entry by its text as specforge.json writes it, or edit specforge.json",
     );
-    error.with_data(serde_json::json!({"extension": name, "entries": entries}))
+    error.with_data(&Ambiguous {
+        entries: entries.into_iter().map(Data).collect(),
+        extension: Data(name),
+    })
 }
 
 /// The refusal for an argument the project has nothing under: a file no
@@ -203,7 +214,7 @@ fn nothing_named(name: &str, installed: &Installed) -> OpError {
             format!("extension '{name}' is not enabled: no specforge.json entry names that file"),
         )
         .with_suggestion("`specforge extensions` lists what the project enables")
-        .with_data(serde_json::json!({ "extension": name }));
+        .with_data(&crate::extension::named(name));
     }
     if let Err(why) = PackageName::parse(name) {
         return OpError::of(
@@ -223,7 +234,7 @@ fn nothing_named(name: &str, installed: &Installed) -> OpError {
             ),
         )
         .with_suggestion("`specforge extensions` lists what the project enables")
-        .with_data(serde_json::json!({ "extension": name }));
+        .with_data(&crate::extension::named(name));
     }
     not_installed(
         name,

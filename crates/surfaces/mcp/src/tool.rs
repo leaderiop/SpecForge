@@ -225,11 +225,9 @@ impl ToolOutcome {
         Self::done(Payload::Text(vec![crate::ModelText::Prose(text.into())]))
     }
 
-    /// Blocks of prose: a command's output.
-    pub fn texts(blocks: Vec<String>) -> Self {
-        Self::done(Payload::Text(
-            blocks.into_iter().map(crate::ModelText::Prose).collect(),
-        ))
+    /// Blocks of text, each as what made it says: a command's output.
+    pub fn texts(blocks: Vec<crate::ModelText>) -> Self {
+        Self::done(Payload::Text(blocks))
     }
 
     /// A failure with `code` and `message`.
@@ -337,17 +335,6 @@ pub fn envelope(
         result["_meta"] = Value::Object(meta);
     }
     JsonRpcResponse::success(id, result)
-}
-
-/// `text` a model reads that an [`McpError`]'s `data` holds (a suggestion, a schema's violation, a command's output):
-/// through the display door where it is put there, since `data` is written exact (D-28(1)).
-pub(crate) fn shown(text: &str) -> Value {
-    Value::from(specforge_common::remedy::printable_lines(text).to_string())
-}
-
-/// Each of `texts`, [`shown`].
-pub(crate) fn shown_all(texts: &[String]) -> Vec<Value> {
-    texts.iter().map(|text| shown(text)).collect()
 }
 
 mod core_tool;
