@@ -8,7 +8,8 @@
 //! A [`super::Diff`] is a document: its header lines exact, every other line prose (D-29(1)).
 //!
 //! The type is the routing: no list of member names decides, so a `.spec` field named `name`, `version` or `source`
-//! is prose like any other field's value, and a member that is data is exact whatever it is called.
+//! is prose like any other field's value, and a member that is data is exact whatever it is called. A map's key is
+//! read as a string value is (D-30(2)): prose unless marked [`Data`]; a struct's field names are the code's.
 
 use serde::ser::{self, Serialize};
 use serde_json::Value;
@@ -158,6 +159,16 @@ pub fn data<T: Serialize + ?Sized, S: ser::Serializer>(
     serializer.serialize_newtype_struct(DATA, value)
 }
 
+/// A map written with each key as [`Data`] (`#[serde(serialize_with = "data_keys")]`, with the `#[shape(as = …)]` its
+/// type is): a map whose keys a later call names (a field's name, a kind, an entity's id, a path) says so where its
+/// type is kept; its values as their type says.
+pub fn data_keys<K: Serialize, V: Serialize, S: ser::Serializer>(
+    map: &std::collections::BTreeMap<K, V>,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    serializer.collect_map(map.iter().map(|(key, value)| (Data(key), value)))
+}
+
 /// Who reads a document a surface answers with, so its maker writes it for them: a program acts on every value as
 /// written (a file, a pipe, a CLI's JSON); a model reads its prose masked and its data exact ([`for_model`], D-28(1)).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -187,9 +198,9 @@ impl Reader {
 }
 
 /// `value` as a reply hands it a model: each string it holds through the display door
-/// ([`super::printable_lines`]), but a string held in a [`Data`] (at any depth below it) as it is; an object's keys
-/// as written (a field's name is what an edit names). What a program reads of the same value is its serialization,
-/// unchanged ([`super::json_document`]).
+/// ([`super::printable_lines`]), but a string held in a [`Data`] (at any depth below it) as it is; an object's key as a
+/// string value is (D-30(2)): prose, unless marked [`Data`] ([`data_keys`]). What a program reads of the same value is
+/// its serialization, unchanged ([`super::json_document`]).
 pub fn for_model<T: Serialize + ?Sized>(value: &T) -> serde_json::Result<Value> {
     value.serialize(Model {
         inner: serde_json::value::Serializer,
@@ -262,7 +273,7 @@ impl<T: Serialize + ?Sized> Serialize for Routed<'_, T> {
     }
 }
 
-/// A sequence, a tuple, a map or a struct being written through [`Model`].
+/// A sequence, a tuple or a struct being written through [`Model`].
 struct Compound<C> {
     inner: C,
     route: Route,
@@ -275,7 +286,7 @@ impl<S: ser::Serializer> ser::Serializer for Model<S> {
     type SerializeTuple = Compound<S::SerializeTuple>;
     type SerializeTupleStruct = Compound<S::SerializeTupleStruct>;
     type SerializeTupleVariant = Compound<S::SerializeTupleVariant>;
-    type SerializeMap = Compound<S::SerializeMap>;
+    type SerializeMap = Keyed<S::SerializeMap>;
     type SerializeStruct = Compound<S::SerializeStruct>;
     type SerializeStructVariant = Compound<S::SerializeStructVariant>;
 
@@ -408,9 +419,10 @@ impl<S: ser::Serializer> ser::Serializer for Model<S> {
         })
     }
     fn serialize_map(self, len: Option<usize>) -> Result<Self::SerializeMap, S::Error> {
-        Ok(Compound {
+        Ok(Keyed {
             inner: self.inner.serialize_map(len)?,
             route: self.route,
+            written: Default::default(),
         })
     }
     /// A raw value (serde_json writes one as a struct of this name) is text its maker wrote for its reader: kept.
@@ -494,12 +506,45 @@ impl<C: ser::SerializeTupleVariant> ser::SerializeTupleVariant for Compound<C> {
     }
 }
 
-/// A map's keys are written as they are (a field's name is what an edit names); its values through [`Model`].
-impl<C: ser::SerializeMap> ser::SerializeMap for Compound<C> {
+/// A map being written through [`Model`], with the keys it has written.
+struct Keyed<C> {
+    inner: C,
+    route: Route,
+    written: std::collections::HashSet<String>,
+}
+
+impl<C> Keyed<C> {
+    /// `key` as no key written before it: two keys the display door writes the same (`‹masked›`) stay two members, the
+    /// later one numbered (`‹masked› (2)`).
+    fn distinct(&mut self, key: String) -> String {
+        let mut named = key.clone();
+        let mut n = 1;
+        while !self.written.insert(named.clone()) {
+            n += 1;
+            named = format!("{key} ({n})");
+        }
+        named
+    }
+}
+
+/// A map's keys are read as its values are (D-30(2), the owner's "Keys like values"): prose through the display door
+/// unless marked [`Data`] (an id, a field's name a later call names: by its type, or by [`data_keys`]); its values
+/// through [`Model`].
+impl<C: ser::SerializeMap> ser::SerializeMap for Keyed<C> {
     type Ok = C::Ok;
     type Error = C::Error;
     fn serialize_key<T: Serialize + ?Sized>(&mut self, key: &T) -> Result<(), C::Error> {
-        self.inner.serialize_key(key)
+        let route = self.route;
+        let shown = Routed { value: key, route }
+            .serialize(serde_json::value::Serializer)
+            .map_err(ser::Error::custom)?;
+        match shown {
+            Value::String(text) => {
+                let named = self.distinct(text);
+                self.inner.serialize_key(&named)
+            }
+            other => self.inner.serialize_key(&other),
+        }
     }
     fn serialize_value<T: Serialize + ?Sized>(&mut self, value: &T) -> Result<(), C::Error> {
         let route = self.route;
@@ -590,7 +635,7 @@ mod tests {
     }
 
     /// The type routes: a model reads a [`Data`] member, a span and a path exact, every other string masked through
-    /// the display door, every key as written; a program reads the same reply as serde writes it, every key whole.
+    /// the display door, each map's key as a value; a program reads the same reply as serde writes it, every key whole.
     #[test]
     fn a_model_reads_data_exact_and_prose_masked_by_type() {
         let model = for_model(&reply()).unwrap();
@@ -603,11 +648,15 @@ mod tests {
         // A key behind a written escape is masked, and an ESC is written as its escape (the display door).
         assert_eq!(model["note"], "a\\t‹masked›\\u{1b}");
         assert_eq!(
-            model["fields"][KEY],
-            serde_json::json!(["name ‹masked›", 1])
+            model["fields"],
+            serde_json::json!({"‹masked›": ["name ‹masked›", 1]})
         );
         let program = serde_json::to_value(reply()).unwrap();
         assert_eq!(program["title"], format!("Bar {KEY}"));
+        assert_eq!(
+            program["fields"][KEY],
+            serde_json::json!([format!("name {KEY}"), 1])
+        );
         assert_eq!(program["id"], KEY);
         assert_eq!(
             program["span"],
@@ -636,6 +685,60 @@ mod tests {
             shapes,
             serde_json::json!(["Unit", {"Wrapped": "‹masked›"}, {"Pair": ["‹masked›", KEY]}, {"Named": {"text": "‹masked›", "at": 3}}, "x"])
         );
+    }
+
+    /// A map's key is read as a value is (D-30(2)): prose through the display door, at any depth, in the value and in
+    /// the text a model reads; two keys the door writes the same stay two members; a program reads every key whole.
+    #[test]
+    fn a_model_reads_a_key_as_a_value_is() {
+        let other = "ghp_Zq9kPde0IgxLd6GncfBAepfJBd0Kh8oQ3wEz";
+        let value = serde_json::json!({
+            KEY: 1,
+            other: 2,
+            format!("see {KEY}"): {"a\u{1b}": 3, "plain": [{KEY: 4}]},
+        });
+        let model = for_model(&value).unwrap();
+        let keys = |value: &Value| -> std::collections::BTreeSet<String> {
+            value.as_object().unwrap().keys().cloned().collect()
+        };
+        assert_eq!(
+            keys(&model),
+            ["‹masked›", "‹masked› (2)", "see ‹masked›"]
+                .map(String::from)
+                .into(),
+            "{model}"
+        );
+        assert_eq!(
+            model["see ‹masked›"],
+            serde_json::json!({"a\\u{1b}": 3, "plain": [{"‹masked›": 4}]}),
+            "{model}"
+        );
+        let text = Reader::Model.json(&value).unwrap();
+        assert!(!text.contains("ghp_"), "{text}");
+        assert_eq!(serde_json::from_str::<Value>(&text).unwrap(), model);
+        assert_eq!(serde_json::to_value(&value).unwrap(), value);
+    }
+
+    /// A key marked [`Data`], by its type or by [`data_keys`], is exact to a model; its value is read as its type says;
+    /// a program reads the same map.
+    #[test]
+    fn a_model_reads_a_key_marked_data_exact() {
+        #[derive(serde::Serialize)]
+        struct Typed {
+            ids: std::collections::BTreeMap<Data<String>, String>,
+            #[serde(serialize_with = "data_keys")]
+            fields: std::collections::BTreeMap<String, String>,
+            #[serde(serialize_with = "data_keys")]
+            counts: std::collections::BTreeMap<&'static str, u8>,
+        }
+        let typed = Typed {
+            ids: [(Data(KEY.to_string()), format!("see {KEY}"))].into(),
+            fields: [(KEY.to_string(), KEY.to_string())].into(),
+            counts: [(KEY, 3)].into(),
+        };
+        let expected = |shown: &str| serde_json::json!({"ids": {KEY: format!("see {shown}")}, "fields": {KEY: shown}, "counts": {KEY: 3}});
+        assert_eq!(for_model(&typed).unwrap(), expected("‹masked›"));
+        assert_eq!(serde_json::to_value(&typed).unwrap(), expected(KEY));
     }
 
     /// A document made for a model as text keeps the order its type writes (as a program's text does), and a raw

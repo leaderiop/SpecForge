@@ -307,8 +307,8 @@ pub(crate) fn json_text<T: serde::Serialize + ?Sized>(value: &T) -> String {
 
 /// `value` as a reply hands it a model (D-28(1), typed at the source): each member as its type says it is made, a
 /// [`specforge_common::remedy::Data`] member (an id, a path, a span, an edit and the text it writes) exact, every other
-/// string prose through the display door ([`specforge_common::remedy::for_model`]); an object's keys as written. No
-/// list of member names decides.
+/// string prose through the display door ([`specforge_common::remedy::for_model`]); a map's key as a string value is
+/// (prose unless marked data, D-30(2)). No list of member names decides.
 pub(crate) fn for_model<T: serde::Serialize + ?Sized>(value: &T) -> Value {
     specforge_common::remedy::for_model(value).expect("a reply serializes")
 }
@@ -323,9 +323,9 @@ pub enum ModelText {
     /// bidirectional characters escaped.
     Made(String),
     /// Text no type describes: prose the host wrote (an instruction, a message), or an extension's output. A JSON
-    /// text keeps its shape, each of its strings through the display door and each key as written ([`for_model`] of
-    /// the value, which holds no [`specforge_common::remedy::Data`]); any other text through the display door with its
-    /// lines ([`specforge_common::remedy::printable_lines`]).
+    /// text keeps its shape, each of its strings and keys through the display door ([`for_model`] of the value, which
+    /// holds no [`specforge_common::remedy::Data`]); any other text through the display door with its lines
+    /// ([`specforge_common::remedy::printable_lines`]).
     Prose(String),
 }
 

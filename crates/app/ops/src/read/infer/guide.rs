@@ -254,6 +254,8 @@ impl<'a> InferenceGuide<'a> {
 #[derive(Debug, Clone, PartialEq, Serialize, Shape)]
 pub struct GuideDocument {
     pub installed_extensions: Vec<Data<String>>,
+    #[serde(serialize_with = "specforge_common::remedy::data_keys")]
+    #[shape(as = BTreeMap<String, usize>)]
     pub existing_entities: BTreeMap<String, usize>,
     /// The guides of the kinds an agent infers.
     pub kinds: Vec<GuideKind>,

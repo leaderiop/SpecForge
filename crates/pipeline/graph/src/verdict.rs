@@ -17,6 +17,8 @@ pub struct VerdictJson {
     pub rule: specforge_common::remedy::Data<String>,
     pub outcome: String,
     /// The block's members by key, each written as a field's value is (a key written twice is its first).
+    #[serde(serialize_with = "specforge_common::remedy::data_keys")]
+    #[shape(as = BTreeMap<String, FieldJson>)]
     pub members: BTreeMap<String, FieldJson>,
 }
 

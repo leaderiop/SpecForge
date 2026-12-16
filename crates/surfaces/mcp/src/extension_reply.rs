@@ -1,8 +1,9 @@
 //! An extension's reply as a model reads it (D-29(4), the owner's "Graph ids exact"). The host cannot type a guest's
 //! JSON, so each string it holds is prose, through the display door, except a string that is exactly an entity id or
 //! a project file path the compiled graph holds: what a later call names (`resolve_edge`'s requirement after
-//! `edge_probe` named it), and what the core tools show exact already. An object's keys are written as they are. The
-//! guest is not changed: the host reads its reply. Every other reader reads the reply as the guest wrote it.
+//! `edge_probe` named it), and what the core tools show exact already. An object's key is read as a string is
+//! (D-30(2)). The guest is not changed: the host reads its reply. Every other reader reads the reply as the guest wrote
+//! it.
 
 use std::collections::{BTreeSet, HashSet};
 
@@ -149,7 +150,7 @@ mod tests {
     }
 
     /// A string that is exactly an id or a file the project holds is exact to a model, at any depth; one that only
-    /// holds one, and every other, is masked; keys as written; a program reads the guest's JSON unchanged.
+    /// holds one, and every other, is masked, a key as a value; a program reads the guest's JSON unchanged.
     #[test]
     fn a_model_reads_what_the_graph_holds_exact_and_the_rest_masked() {
         let value = json!({
@@ -166,7 +167,7 @@ mod tests {
         );
         assert_eq!(model["items"][0]["note"], "see ‹masked›", "{model}");
         assert_eq!(model["title"], "Bar ‹masked›", "{model}");
-        assert_eq!(model[KEY], json!(["‹masked›", 3]), "{model}");
+        assert_eq!(model["‹masked›"], json!(["‹masked›", 3]), "{model}");
         assert_eq!(serde_json::to_value(&reply).unwrap(), value);
         // A text: JSON read as its value, a bare id exact, other text prose.
         let text = held()

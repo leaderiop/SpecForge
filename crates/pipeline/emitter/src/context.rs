@@ -18,15 +18,20 @@ pub(crate) struct ContextNode {
     title: Option<String>,
     /// The fields an extension declares `headline` (a contract, a status),
     /// by name.
-    #[serde(flatten)]
+    #[serde(flatten, serialize_with = "specforge_common::remedy::data_keys")]
+    #[shape(as = BTreeMap<String, String>)]
     headline: BTreeMap<String, String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     verify: Option<Vec<Obligation>>,
     /// Every field it holds that is not lifted, by name.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    #[serde(serialize_with = "specforge_common::remedy::data_keys")]
+    #[shape(as = BTreeMap<String, FieldJson>)]
     fields: BTreeMap<String, FieldJson>,
     /// Each annotated field's annotations, by path (ADR 0222).
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    #[serde(serialize_with = "specforge_common::remedy::data_keys")]
+    #[shape(as = BTreeMap<String, Vec<AnnotationJson>>)]
     annotations: BTreeMap<String, Vec<AnnotationJson>>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     methods: Vec<MethodJson>,

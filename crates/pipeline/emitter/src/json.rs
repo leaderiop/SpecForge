@@ -87,10 +87,14 @@ pub(crate) struct JsonNode {
     /// and `line` stay its store's.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     located: Vec<SourceSpan>,
+    #[serde(serialize_with = "specforge_common::remedy::data_keys")]
+    #[shape(as = BTreeMap<String, FieldJson>)]
     fields: BTreeMap<String, FieldJson>,
     /// The annotations written after its fields, by field name (a block field's entry's by `outer.key`); omitted
     /// when it has none (ADR 0222).
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    #[serde(serialize_with = "specforge_common::remedy::data_keys")]
+    #[shape(as = BTreeMap<String, Vec<AnnotationJson>>)]
     annotations: BTreeMap<String, Vec<AnnotationJson>>,
     /// Its methods, in written order; omitted when it has none (ADR 0222).
     #[serde(skip_serializing_if = "Vec::is_empty")]

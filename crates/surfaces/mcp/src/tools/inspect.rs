@@ -61,12 +61,16 @@ pub struct Reply {
     contract: Option<String>,
     /// Every field, whatever the kind names its text, as every output
     /// writes it (`FieldJson`).
+    #[serde(serialize_with = "specforge_common::remedy::data_keys")]
+    #[shape(as = BTreeMap<String, FieldJson>)]
     fields: BTreeMap<String, FieldJson>,
     /// The written paths of the fields and members in `fields` a compute pass gave (ADR 0287).
     #[serde(skip_serializing_if = "BTreeSet::is_empty")]
     computed: BTreeSet<Data<String>>,
     /// Each annotated field's annotations, by its name (a block field's entry's by `outer.key`).
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    #[serde(serialize_with = "specforge_common::remedy::data_keys")]
+    #[shape(as = BTreeMap<String, Vec<AnnotationJson>>)]
     annotations: BTreeMap<String, Vec<AnnotationJson>>,
     /// Its methods, as the graph export writes them.
     #[serde(skip_serializing_if = "Vec::is_empty")]

@@ -98,6 +98,8 @@ pub struct JudgedInputs {
     pub inputs: Vec<InputRow>,
     pub cited: CitedRow,
     /// Every input's name and `cited` with its digest: what `set_verdict` names as its `basis`.
+    #[serde(serialize_with = "specforge_common::remedy::data_keys")]
+    #[shape(as = BTreeMap<String, String>)]
     pub basis: BTreeMap<String, String>,
 }
 

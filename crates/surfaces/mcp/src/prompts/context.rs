@@ -52,9 +52,13 @@ pub struct Payload {
     /// empty for a kind that declares none.
     pub contract_text: String,
     /// Every field the entity declares, by name: an open value.
+    #[serde(serialize_with = "specforge_common::remedy::data_keys")]
+    #[shape(as = BTreeMap<String, FieldJson>)]
     pub fields: BTreeMap<String, FieldJson>,
     /// Each annotated field's annotations, by its name: an open value.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    #[serde(serialize_with = "specforge_common::remedy::data_keys")]
+    #[shape(as = BTreeMap<String, Vec<AnnotationJson>>)]
     pub annotations: BTreeMap<String, Vec<AnnotationJson>>,
     /// Its methods, as the graph export writes them.
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -77,8 +81,12 @@ pub struct ConstraintEntity {
     pub kind: Data<String>,
     pub title: String,
     /// Every field it declares, by name: an open value.
+    #[serde(serialize_with = "specforge_common::remedy::data_keys")]
+    #[shape(as = BTreeMap<String, FieldJson>)]
     pub fields: BTreeMap<String, FieldJson>,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    #[serde(serialize_with = "specforge_common::remedy::data_keys")]
+    #[shape(as = BTreeMap<String, Vec<AnnotationJson>>)]
     pub annotations: BTreeMap<String, Vec<AnnotationJson>>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub methods: Vec<MethodJson>,

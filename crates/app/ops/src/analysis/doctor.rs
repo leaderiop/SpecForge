@@ -423,6 +423,8 @@ pub struct DoctorDocument {
     pub z3_available: bool,
     pub extensions: Vec<ExtensionHealth>,
     /// Entity enhancements keyed by the entity kind they target.
+    #[serde(serialize_with = "specforge_common::remedy::data_keys")]
+    #[shape(as = BTreeMap<String, Vec<EnhancementEntry>>)]
     pub enhancements: BTreeMap<String, Vec<EnhancementEntry>>,
     /// The `check` of each conflicting finding.
     pub conflicts: Vec<String>,

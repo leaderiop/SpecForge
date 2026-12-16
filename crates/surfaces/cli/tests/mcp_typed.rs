@@ -189,6 +189,38 @@ fn a_spec_field_named_name_is_prose_to_a_model() {
     );
 }
 
+/// A map's key is read as a value is (D-30(2)), but a field's name is what an edit names: data, marked where the map is
+/// made, so a field named like a token stays exact to a model in inspect, the context prompt and each export, its value
+/// masked.
+#[specforge_test(requirement = "FEATURE-050")]
+fn a_field_s_name_is_data_to_a_model() {
+    const FIELD: &str = "ghp_FIELDu8jzPde0IgxLd6GncfBAepfJBd0Kh8o";
+    let project = TestProject::new().file(
+        &file(),
+        format!("behavior bar \"Bar\" {{\n  contract \"The system MUST work\"\n  {FIELD} \"v {KEY}\"\n}}\n"),
+    );
+    let replies = Cli::on(&project).mcp_session(&[
+        initialize(1),
+        tool(2, "specforge.inspect", json!({"entity_id": "bar"})),
+        tool(3, "specforge.export", json!({"format": "json"})),
+        tool(4, "specforge.export", json!({"format": "context"})),
+        request(
+            5,
+            "prompts/get",
+            json!({"name": "specforge://prompts/context", "arguments": {"entity_id": "bar"}}),
+        ),
+    ]);
+    for id in 2..=5 {
+        let text = reply(&replies, id).to_string();
+        assert!(
+            !text.contains(KEY) && text.contains(&format!("{FIELD}\\\":\\\"v ‹masked›")),
+            "reply {id}: {text}"
+        );
+    }
+    let inspected = answer(&replies, 2);
+    assert_eq!(inspected["fields"][FIELD], "v ‹masked›", "{inspected}");
+}
+
 /// A write refuses only the distinctive mask, in a value or an object's key; text that merely holds four asterisks
 /// (markdown's bold, a rating, a card's mask, a glob) is written.
 #[specforge_test(requirement = "FEATURE-050")]
