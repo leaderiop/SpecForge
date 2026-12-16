@@ -138,11 +138,15 @@ fn one_mask_of_each_form_read_finds_every_key_after_before_or_between_any_contro
     let mut checked = 0;
     for key in &keys {
         for c in &controls {
+            // A `^` before the control is written before every escape form, and a backslash before every caret form
+            // (D-29(2)): where two forms overlap, the escape that ends where the key starts is read.
             for raw in [
                 format!("a{c}{key}"),
                 format!("{key}{c}b"),
                 format!("{c}{key}{c}"),
                 format!("see https://bob:{c}{key}@reg.example/x"),
+                format!("a^{c}{key}"),
+                format!("a\\{c}{key}"),
             ] {
                 let forms = forms(&raw);
                 assert_eq!(forms.len(), FORMS);
@@ -166,7 +170,7 @@ fn one_mask_of_each_form_read_finds_every_key_after_before_or_between_any_contro
             }
         }
     }
-    assert_eq!(checked, keys.len() * controls.len() * 4 * FORMS);
+    assert_eq!(checked, keys.len() * controls.len() * 6 * FORMS);
 }
 
 /// Every form RR14-05 named that no writer of the product makes, a key right after each: masked by one mask, through
@@ -201,6 +205,23 @@ fn every_escape_form_the_doc_names_masks_a_key_right_after_it() {
         "\\u001B",
         "\\x1B",
         "\\\\\\t",
+        // Where two forms overlap (D-29(2)): a `^` before a backslash escape or a caret form, a backslash before a
+        // caret form, and the earlier reading of each (`^\` and `^^` caret notation, an escaped `\^`).
+        "^\\t",
+        "^\\n",
+        "^\\r",
+        "^\\0",
+        "^\\u001b",
+        "^\\x1b",
+        "^\\u{1b}",
+        "^\\\\t",
+        "^^I",
+        "^^^I",
+        "\\^I",
+        "\\\\^I",
+        "^\\",
+        "^^",
+        "\\^",
     ] {
         let text = format!("a{form}{key}");
         let masked = format!("a{form}{MASK}");

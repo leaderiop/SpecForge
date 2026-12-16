@@ -57,31 +57,50 @@ fn a_lock_value_serde_quotes_is_masked_in_doctor_remove_update_and_mcp() {
     masked("MCP doctor", &doctor);
 }
 
-/// The `@gsd/core` guest escapes a criterion it cannot read with `escape_debug` before the host shows it (W326).
+/// The `@gsd/core` guest escapes a criterion it cannot read with `escape_debug` before the host shows it (W326): a key
+/// right after the control, or after a `^` and the control (`^\tghp_…`, whose `^\` is no caret notation, D-29(2)), is
+/// masked on a pipe, in JSON and over MCP (the language server's publish: `lsp/tests/publish.rs`).
 #[specforge_test(requirement = "FEATURE-017")]
 fn a_criterion_the_gsd_guest_escapes_is_masked_in_its_finding() {
     let plan = specforge_repo_root::repo_root().join("gsd/core/tests/projects/plan");
-    let project = TestProject::new()
-        .copy_in(&plan, "")
-        .enabling(&["@specforge/checks", "@gsd/core"]);
-    let plans = project.root().join("spec/plans.spec");
-    let text = fs::read_to_string(&plans).unwrap();
-    let done = "  done   \"Tasks can be added and listed\"";
-    assert!(text.contains(done), "{text}");
-    fs::write(
-        &plans,
-        text.replace(
-            done,
-            &format!("  acceptance [\"count [HEAD=1\\t{KEY} EXPEC]\"]\n{done}"),
-        ),
-    )
-    .unwrap();
-    let cli = Cli::on(&project);
-    for args in [&["check"][..], &["check", "--format", "json"]] {
-        let run = cli.run(args);
-        let all = format!("{}{}", run.stdout, run.stderr);
-        assert!(all.contains("W326"), "{args:?}: {all}");
-        masked(&format!("{args:?}"), &all);
+    for between in ["\\t", "^\\t", "^\\n", "^\\r"] {
+        let project = TestProject::new()
+            .copy_in(&plan, "")
+            .enabling(&["@specforge/checks", "@gsd/core"]);
+        let plans = project.root().join("spec/plans.spec");
+        let text = fs::read_to_string(&plans).unwrap();
+        let done = "  done   \"Tasks can be added and listed\"";
+        assert!(text.contains(done), "{text}");
+        fs::write(
+            &plans,
+            text.replace(
+                done,
+                &format!("  acceptance [\"count [HEAD=1{between}{KEY} EXPEC]\"]\n{done}"),
+            ),
+        )
+        .unwrap();
+        let cli = Cli::on(&project);
+        for args in [&["check"][..], &["check", "--format", "json"]] {
+            let run = cli.run(args);
+            let all = format!("{}{}", run.stdout, run.stderr);
+            assert!(all.contains("W326"), "{between} {args:?}: {all}");
+            masked(&format!("{between} {args:?}"), &all);
+        }
+        let replies = cli.mcp_session(&[
+            initialize(1),
+            request(
+                2,
+                "tools/call",
+                serde_json::json!({"name": "specforge.validate", "arguments": {}}),
+            ),
+        ]);
+        let validate = replies
+            .iter()
+            .find(|reply| reply["id"] == 2)
+            .unwrap_or_else(|| panic!("no validate reply: {replies:?}"))
+            .to_string();
+        assert!(validate.contains("W326"), "{between}: {validate}");
+        masked(&format!("{between} MCP validate"), &validate);
     }
 }
 

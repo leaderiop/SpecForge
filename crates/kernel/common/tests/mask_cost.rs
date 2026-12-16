@@ -3,8 +3,10 @@
 //! 0.26 s on f45e4f645), and every reading was built at once with a 16-byte range per byte (302 MB for one mask of a
 //! 10 MB line holding a backslash and a percent-escape, 33 MB plain). The bounds are the cost of a line with no escape
 //! (f45e4f645's cost for any line, which read no backslash): processor time within a fixed factor of it, and at most
-//! two texts of the input's length held at once (a reading and the decoded text it reads, or the output). The global allocator below counts the bytes each thread holds, so other tests of
-//! this binary running beside it count nothing here.
+//! two texts of the input's length held at once (a reading and the decoded text it reads, or the output), on a line
+//! dense with credentials too (D-29(5): what each reading finds is merged in as it is found, two bits a byte, where
+//! each reading's list of ranges was held). The global allocator below counts the bytes each thread holds, so other
+//! tests of this binary running beside it count nothing here.
 
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
@@ -95,10 +97,10 @@ fn spent() -> Duration {
     START.get_or_init(std::time::Instant::now).elapsed()
 }
 
-/// One mask of `text` through the display door, three times: the least time one took, and the most bytes one held
-/// beyond what this thread held before (its output included).
-fn masked(text: &str) -> (Duration, usize) {
-    let (mut least, mut most) = (Duration::MAX, 0);
+/// One mask of `text` through the display door, three times: the least time one took, the most bytes one held beyond
+/// what this thread held before (its output included), and the length of what it wrote.
+fn masked(text: &str) -> (Duration, usize, usize) {
+    let (mut least, mut most, mut written) = (Duration::MAX, 0, 0);
     for _ in 0..3 {
         let before = HELD.with(Cell::get);
         PEAK.with(|peak| peak.set(before));
@@ -106,10 +108,11 @@ fn masked(text: &str) -> (Duration, usize) {
         let shown = printable(text);
         least = least.min(spent() - started);
         let peak = PEAK.with(Cell::get) - before;
+        written = shown.to_string().len();
         drop(shown);
         most = most.max(usize::try_from(peak).expect("the peak is at least what was held before"));
     }
-    (least, most)
+    (least, most, written)
 }
 
 /// Lines no longer than a plain one cost, by escape shape: each against a plain line of the same length, in the
@@ -127,21 +130,55 @@ fn one_mask_costs_time_and_memory_linear_in_the_text_whatever_escapes_it_holds()
         ("10 MB of `\\t` pairs", "\\t".repeat(5 * MB)),
         ("10 MB of `%5Cu{` and `^I`", "%5Cu{^I".repeat(10 * MB / 7)),
     ];
+    bounded(&lines);
+}
+
+/// A line dense with user informations costs as a plain line does (D-29(5)): one every 14 bytes, behind an escape and
+/// a percent-escape, so every reading finds one there (before, each reading's list of them was held: 186 MB at the
+/// peak of one mask, 33 MB plain). Each dense line is a test of its own, so each stays well inside the runner's time
+/// limit on a loaded machine.
+#[test]
+fn one_mask_of_a_line_dense_with_user_informations_costs_as_a_plain_line_does() {
+    bounded(&[(
+        "10 MB of `a://b:c@\\t%41 `",
+        "a://b:c@\\t%41 ".repeat(10 * (1 << 20) / 14),
+    )]);
+}
+
+/// A line dense with keys costs as a plain line does (D-29(5)): an AWS key id every 26 bytes, behind an escape and a
+/// percent-escape (102 MB at the peak of one mask before, 33 MB plain).
+#[test]
+fn one_mask_of_a_line_dense_with_keys_costs_as_a_plain_line_does() {
+    bounded(&[(
+        "10 MB of `AKIA…\\t%41 `",
+        "AKIAAAAAAAAAAAAAAAAA\\t%41 ".repeat(10 * (1 << 20) / 26),
+    )]);
+}
+
+/// Each of `lines` (a name and the line) costs time within a fixed factor of a plain line of its length, and memory
+/// within two texts and two bits a byte.
+fn bounded(lines: &[(&str, String)]) {
+    const MB: usize = 1 << 20;
     let mut readings = Vec::new();
-    for (name, line) in &lines {
+    for (name, line) in lines {
         let plain = "a".repeat(line.len());
-        let (plain_time, plain_held) = masked(&plain);
-        let (time, held) = masked(line);
+        let (plain_time, plain_held, _) = masked(&plain);
+        let (time, held, written) = masked(line);
         readings.push(format!(
-            "{name}: {} bytes, {time:?} and {held} bytes held (plain {plain_time:?}, {plain_held})",
+            "{name}: {} bytes, {time:?} and {held} bytes held, {written} written (plain {plain_time:?}, {plain_held})",
             line.len()
         ));
         // Linear: within a fixed factor of a plain line's time (a quadratic reading of 1,000,000 `\u{` is thousands
         // of times slower), with a floor for a plain line too fast to time.
         let bound = (plain_time * 60).max(Duration::from_millis(250));
         assert!(time <= bound, "{readings:#?}");
-        // At most two texts of the input's length at once: the decoded text and its reading, or the output.
-        assert!(held <= 2 * line.len() + MB, "{readings:#?}");
+        // At most two texts of the input's length at once (the decoded text and its reading), or of the output's when
+        // it is longer (a mask longer than the credential it replaces), and two bits a byte of each of the three texts
+        // for what was found in it, however many credentials the line holds.
+        assert!(
+            held <= 2 * line.len().max(written) + 3 * line.len() / 4 + MB,
+            "{readings:#?}"
+        );
     }
     eprintln!("{readings:#?}");
 }

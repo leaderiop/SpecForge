@@ -20,7 +20,9 @@
 //!
 //! The readings cost time and memory linear in the text (D-28(5)): each reads every byte a bounded number of times
 //! (a braced `\u{…}` looks at most 7 bytes for its `}`), and they are built in turn, each dropped before the next, so
-//! one mask holds at most two readings of the text beside it (`tests/mask_cost.rs` bounds both).
+//! one mask holds at most two readings of the text beside it; what each finds is merged into what was found as it is
+//! read, so a line dense with credentials holds no list per reading (`tests/mask_cost.rs` bounds both, on such a line
+//! too).
 //!
 //! The reading is on the safe side (D-27(3), D-28(3)): it masks text that holds no key when an escape's letter
 //! joined a key's prefix, so `C:\work\ask-ProjectAlphaNotes2024Report\x.txt` is `C:\work\a‹masked›\x.txt` (the `\a`
@@ -30,6 +32,9 @@
 
 use std::borrow::Cow;
 use std::ops::Range;
+
+mod covered;
+use covered::Covered;
 
 /// Whether what follows an issuer's prefix in a run is a body the issuer writes.
 type Body = fn(&str) -> bool;
@@ -80,7 +85,7 @@ pub fn holds_a_credential(text: &str) -> bool {
 /// the first step of every escape ([`crate::remedy::printable`] and its family, D-25), so outside this crate text
 /// is masked only by being escaped.
 pub(crate) fn redacted(text: &str) -> Cow<'_, str> {
-    masked(text, credentials(text, false))
+    masked(text, &credentials(text, false))
 }
 
 /// [`redacted`] `text`, and where its byte `at` lands in what that writes: moved by each credential that ends at or
@@ -89,7 +94,7 @@ pub(crate) fn redacted(text: &str) -> Cow<'_, str> {
 pub(crate) fn redacted_at(text: &str, at: usize) -> (Cow<'_, str>, usize) {
     let found = credentials(text, false);
     let mut moved = at;
-    for range in &found {
+    for range in found.ranges() {
         if range.end <= at {
             moved = moved + MASK.len() - range.len();
         } else if range.start < at {
@@ -97,24 +102,24 @@ pub(crate) fn redacted_at(text: &str, at: usize) -> (Cow<'_, str>, usize) {
             moved = moved + MASK.floor_char_boundary(into.min(MASK.len())) - into;
         }
     }
-    (masked(text, found), moved)
+    (masked(text, &found), moved)
 }
 
 /// [`redacted`] for a value that is an authority by its place (a host of `effects.http.hosts`): its user information
 /// is masked with no scheme written (`u:p1@p2@h` is `‹masked›@h`). Its raw text masked and kept raw, for a message that
 /// quotes it and then goes through the door whole; it takes text, which an [`crate::remedy::Escaped`] is not.
 pub fn redacted_authority(text: &str) -> Cow<'_, str> {
-    masked(text, credentials(text, true))
+    masked(text, &credentials(text, true))
 }
 
-/// `text` with each of `found` (in order, disjoint) written as [`MASK`].
-fn masked(text: &str, found: Vec<Range<usize>>) -> Cow<'_, str> {
+/// `text` with each range of `found` written as [`MASK`].
+fn masked<'t>(text: &'t str, found: &Covered) -> Cow<'t, str> {
     if found.is_empty() {
         return Cow::Borrowed(text);
     }
     let mut out = String::with_capacity(text.len());
     let mut at = 0;
-    for range in found {
+    for range in found.ranges() {
         out.push_str(&text[at..range.start]);
         out.push_str(MASK);
         at = range.end;
@@ -151,37 +156,34 @@ pub fn redacted_value(value: &serde_json::Value) -> serde_json::Value {
 /// percent-encoded escape (`%5Ctghp_…`) does once decoded and read (D-28(6)).
 ///
 /// Each reading is built, read and dropped in turn, and maps a credential back by reading the text again
-/// ([`origins`]), never by a table of where each byte came from: one mask holds at most the decoded text and its
-/// reading beside `text` (D-28(5)).
-fn credentials(text: &str, authority: bool) -> Vec<Range<usize>> {
-    let mut found = found_in(text, authority);
+/// ([`origins`]), never by a table of where each byte came from; what each reading finds is merged into what was found
+/// as it is found ([`Covered`], two bits a byte), so one mask holds at most the decoded text and its reading beside
+/// `text`, however many credentials they hold (D-28(5), D-29(5)).
+fn credentials(text: &str, authority: bool) -> Covered {
+    let mut found = Covered::new(text.len());
+    found_in(text, authority, &mut found);
     if !text.contains(['%', '\\', '^']) {
         return found;
     }
     if let Some(decoded) = reading(text, percent_escapes) {
-        found.extend(origins(
-            text,
-            percent_escapes,
-            found_in(&decoded, authority),
-        ));
+        let mut within = Covered::new(decoded.len());
+        found_in(&decoded, authority, &mut within);
         if let Some(read) = reading(&decoded, escapes) {
-            let within = origins(&decoded, escapes, found_in(&read, authority));
+            let mut read_found = Covered::new(read.len());
+            found_in(&read, authority, &mut read_found);
             drop(read);
-            found.extend(origins(text, percent_escapes, within));
+            origins(&decoded, escapes, &read_found, &mut within);
         }
+        drop(decoded);
+        origins(text, percent_escapes, &within, &mut found);
     }
     if let Some(read) = reading(text, escapes) {
-        found.extend(origins(text, escapes, found_in(&read, authority)));
+        let mut within = Covered::new(read.len());
+        found_in(&read, authority, &mut within);
+        drop(read);
+        origins(text, escapes, &within, &mut found);
     }
-    found.sort_by_key(|r| r.start);
-    let mut merged: Vec<Range<usize>> = Vec::with_capacity(found.len());
-    for range in found {
-        match merged.last_mut() {
-            Some(last) if range.start < last.end => last.end = last.end.max(range.end),
-            _ => merged.push(range),
-        }
-    }
-    merged
+    found
 }
 
 /// A reading of a text: it walks the text once, in order, and hands each character it reads with the bytes of the
@@ -202,29 +204,20 @@ fn reading(text: &str, reader: Reader) -> Option<String> {
     changed.then_some(read)
 }
 
-/// The byte ranges of `text` that `found` (ranges of what `reader` reads of it, in order and disjoint, on its
-/// characters) were read from: `reader` walked again, each range's first character mapped to where its bytes start
-/// and its last to where they end. Linear in `text`, and it holds no table.
-fn origins(text: &str, reader: Reader, found: Vec<Range<usize>>) -> Vec<Range<usize>> {
-    if found.is_empty() {
-        return found;
+/// The bytes of `text` that `within` (ranges of what `reader` reads of it, on its characters) were read from, added to
+/// `into`: `reader` walked again, each character `within` covers adding the bytes it was read from, one range with
+/// those before them where `within`'s are. Linear in `text`, and it holds no table.
+fn origins(text: &str, reader: Reader, within: &Covered, into: &mut Covered) {
+    if within.is_empty() {
+        return;
     }
-    let mut out = Vec::with_capacity(found.len());
-    let (mut next, mut start, mut at) = (0, 0, 0);
+    let mut at = 0;
     reader(text, &mut |c, from| {
-        let Some(range) = found.get(next) else {
-            return;
-        };
-        if at == range.start {
-            start = from.start;
+        if within.covers(at) {
+            into.add_joined(from, within.joins(at));
         }
         at += c.len_utf8();
-        if at == range.end {
-            out.push(start..from.end);
-            next += 1;
-        }
     });
-    out
 }
 
 /// The percent-escape (`%` and two hex digits) at byte `at` of `text`: the byte it names.
@@ -277,8 +270,15 @@ fn percent_escapes(text: &str, emit: &mut dyn FnMut(char, Range<usize>)) {
 ///   digits and `}` (Rust's, the data door's), `u` and 4 hex digits (JSON's, serde_json's, toml's, YAML's, any case),
 ///   `U` and 8 hex digits (Python's, TOML's, YAML's), `x` and 2 hex digits (Rust's, bstr's, C's), 1 to 3 octal digits
 ///   (C's, git's quoted paths: `\033`, `\342\200\256`), or else any one character (a named escape, `\t \n \r \0 \e
-///   \" \' \/`, YAML's `\L \N \P \_`, an unknown letter, a space); a backslash at the end is a run alone;
-/// - caret notation: `^` and one of `@`, `A`-`Z`, `[`, `\`, `]`, `^`, `_` or `?` (`^I`, `^[`).
+///   \" \' \/`, YAML's `\L \N \P \_`, an unknown letter, a space); a backslash at the end, or before a `^`, is a run
+///   alone;
+/// - caret notation: `^` and one of `@`, `A`-`Z`, `[`, `]`, `_` or `?` (`^I`, `^[`).
+///
+/// Where two forms overlap, the later one is read (D-29(2)): a `^` before a backslash or another `^` is read as itself,
+/// and a backslash before a `^` names nothing after it, so `^\tghp_…`, `^^Ighp_…` and `\^Ighp_…` each read the escape
+/// that ends where the key starts. The earlier reading of each (`^\`, U+001C's caret notation, then a key; `^^`, U+001E's,
+/// then a key; an escaped `\^` then a key) needs no escape read: a `^` and a backslash start no token, so the text as
+/// written shows that key ([`credentials`] reads it first).
 ///
 /// Each look ahead is bounded (a braced escape looks at most 7 bytes past its `{`), so the walk is linear.
 fn escapes(text: &str, emit: &mut dyn FnMut(char, Range<usize>)) {
@@ -291,10 +291,12 @@ fn escapes(text: &str, emit: &mut dyn FnMut(char, Range<usize>)) {
                 while bytes.get(at) == Some(&b'\\') {
                     at += 1;
                 }
-                at += named(text, at);
+                if bytes.get(at) != Some(&b'^') {
+                    at += named(text, at);
+                }
                 emit('\t', start..at);
             }
-            b'^' if matches!(bytes.get(at + 1), Some(b'@'..=b'_' | b'?')) => {
+            b'^' if matches!(bytes.get(at + 1), Some(b'@'..=b'[' | b']' | b'_' | b'?')) => {
                 at += 2;
                 emit('\t', start..at);
             }
@@ -334,13 +336,12 @@ fn named(text: &str, at: usize) -> usize {
     }
 }
 
-/// The byte ranges of the credentials in `text` as written, in order and disjoint: the user information of each
-/// `scheme://` authority (and of `text` itself when `authority`, a value that is one by its place), then each known
-/// issuer's token.
-fn found_in(text: &str, authority: bool) -> Vec<Range<usize>> {
-    let mut found: Vec<Range<usize>> = Vec::new();
-    if authority {
-        found.extend(user_information(text, 0));
+/// The byte ranges of the credentials in `text` as written, added to `found` (which holds none of `text`'s yet): the
+/// user information of each `scheme://` authority (and of `text` itself when `authority`, a value that is one by its
+/// place), then each known issuer's token.
+fn found_in(text: &str, authority: bool, found: &mut Covered) {
+    if authority && let Some(range) = user_information(text, 0) {
+        found.add(range);
     }
     for (at, _) in text.match_indices("://") {
         // The scheme (RFC 3986 3.1: a letter, then letters, digits, `+`, `-` and `.`) is the longest part of the run of
@@ -353,37 +354,28 @@ fn found_in(text: &str, authority: bool) -> Vec<Range<usize>> {
             .take_while(|(_, c)| c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.'))
             .filter(|(_, c)| c.is_ascii_alphabetic())
             .last();
-        if scheme.is_some() {
-            found.extend(user_information(text, at + "://".len()));
+        if scheme.is_some()
+            && let Some(range) = user_information(text, at + "://".len())
+        {
+            found.add(range);
         }
     }
     // A token: a whole run of letters, digits, `_` and `-` (a token boundary on each side) in an issuer's format, unless
-    // it starts inside a user information. Those are in order and disjoint (each ends before the `/` that starts the
-    // next `://`), and the runs come in order, so one cursor walks them: linear, however many there are.
-    let informations = found.len();
-    let mut cursor = 0;
+    // it starts inside a user information: `found` holds only those yet, and no token starts inside another.
     let mut run_start = None;
     for (at, c) in text.char_indices().chain([(text.len(), ' ')]) {
         let in_run = c.is_ascii_alphanumeric() || c == '_' || c == '-';
         match (in_run, run_start) {
             (true, None) => run_start = Some(at),
             (false, Some(start)) => {
-                if is_a_token(&text[start..at]) {
-                    while cursor < informations && found[cursor].end <= start {
-                        cursor += 1;
-                    }
-                    if !(cursor < informations && found[cursor].contains(&start)) {
-                        found.push(start..at);
-                    }
+                if is_a_token(&text[start..at]) && !found.covers(start) {
+                    found.add(start..at);
                 }
                 run_start = None;
             }
             _ => {}
         }
     }
-    found.sort_by_key(|r| r.start);
-    found.dedup();
-    found
 }
 
 /// The user information of the authority starting at byte `start` of `text`: up to the LAST `@` before the authority
