@@ -78,7 +78,11 @@ pub fn render_for(
         },
     })?;
     Ok(Rendered {
-        messages: rendered.messages.into_iter().map(|m| m.text).collect(),
+        messages: rendered
+            .messages
+            .into_iter()
+            .map(|m| String::from(m.text.printable_lines()))
+            .collect(),
         payload: serde_json::to_value(rendered.payload).unwrap(),
     })
 }

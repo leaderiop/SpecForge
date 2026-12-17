@@ -193,9 +193,10 @@ pub fn rendered(view: &ProjectView<'_>, host: Host) -> Result<Rendered, OpError>
             // The date is not sent: a body that depended on it would make install drift every day.
             today: String::new(),
         };
+        // The body is prose a host's model reads: written through the display door with its lines (D-31).
         calls
             .render(extension, &input)
-            .map(|out| out.body)
+            .map(|body| String::from(body.printable_lines()))
             .map_err(|e| call_failed(&e))
     };
     let version = |extension: &str| {

@@ -11,7 +11,7 @@ use std::collections::{BTreeSet, HashSet};
 use serde::ser::{SerializeMap, SerializeSeq};
 use serde::{Serialize, Serializer};
 use serde_json::Value;
-use specforge_common::remedy::Data;
+use specforge_common::remedy::{Data, Door};
 use specforge_common::shape::{Definitions, Shape};
 use specforge_ops::view::ProjectView;
 
@@ -75,6 +75,16 @@ impl<'a> Held<'a> {
         if self.holds(text) {
             exact.insert(text.to_string());
         }
+    }
+}
+
+/// MCP's display door for an extension's prose (D-31): a prompt's message, read whole by the runtime, is written as
+/// [`Held::text`] writes a text, so a model reads an id the project holds exact and every key apart.
+impl Door for Held<'_> {
+    type Written = crate::ModelText;
+
+    fn write(&self, text: &str) -> crate::ModelText {
+        self.text(text.to_string())
     }
 }
 

@@ -12,7 +12,9 @@
 //! live here, over the byte-level [`WasmRuntime`] port.
 //!
 //! The text of a handshake, describe, pass or validator answer, and of a call's failure, is read
-//! printable here (ADR 0244), so no control character reaches a message, a help or a listing.
+//! printable here (ADR 0244), so no control character reaches a message, a help or a listing. The text a prompt, a
+//! renderer or a hook answers for a person or a model is read whole and typed prose ([`crate::answers`], D-31): each
+//! surface writes it through its own display door.
 //!
 //! What a failure means stays the caller's: a check pass's is a compile
 //! diagnostic, an analyze pass's a finding of that pass, a command's its
@@ -21,6 +23,7 @@
 use std::fmt;
 use std::marker::PhantomData;
 
+use crate::answers::Prompted;
 use crate::ports::PortCall;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -261,13 +264,13 @@ impl<'r> ExtensionCalls<'r> {
         )
     }
 
-    /// A prompt's `prompt__` export on `input` (ADR 0291): the messages it answers, at least one.
+    /// A prompt's `prompt__` export on `input` (ADR 0291): the messages it answers, at least one, each typed prose.
     pub fn render_prompt(
         &self,
         extension: &str,
         export: &str,
         input: &PromptInput<RawGraph>,
-    ) -> Result<PromptOutput, CallError> {
+    ) -> Result<Prompted, CallError> {
         let output: PromptOutput =
             self.call_typed(Operation::Prompt, extension, export, input, "PromptOutput")?;
         if output.messages.is_empty() {
@@ -281,7 +284,7 @@ impl<'r> ExtensionCalls<'r> {
                 },
             ));
         }
-        Ok(output)
+        Ok(Prompted::from(output))
     }
 
     /// An MCP resource's export, reading `uri`.
@@ -531,7 +534,7 @@ fn splice(bytes: &[u8], members: &serde_json::Map<String, Value>) -> Vec<u8> {
 }
 
 /// Decode an export's `answer` as the protocol type `expected` names; a text-reading operation's
-/// answer is held printable first.
+/// answer is read as JSON first, and held printable unless its text is prose ([`held`]).
 pub(crate) fn decode<O: DeserializeOwned>(
     operation: Operation,
     extension: &str,
@@ -547,17 +550,15 @@ pub(crate) fn decode<O: DeserializeOwned>(
     decoded.map_err(|e| malformed(operation, extension, export, expected, &e))
 }
 
-/// `answer` as JSON with every string and key held printable (a starter template keeping its lines).
+/// `answer` as JSON with every string and key held printable (a starter template keeping its lines). A prompt's, a
+/// renderer's or a hook's answer is read whole: its words are typed prose where it is decoded ([`crate::answers`]),
+/// and what a program acts on beside them (a subject, a plan, a state patch) is data, as written (D-31).
 fn held(operation: Operation, answer: &[u8]) -> Result<Value, serde_json::Error> {
     let mut value: Value = serde_json::from_slice(answer)?;
     let lines = match operation {
         // A declaration's file texts (a starter template, a collector's config template) keep their lines.
         Operation::Handshake | Operation::Describe => DECLARED_LINES,
-        // A prompt's message is a document: it keeps its lines, every other control stays escaped.
-        Operation::Prompt => &["text"],
-        // A renderer's body and a hook's words to the model or the person are documents too.
-        Operation::Render => &["body"],
-        Operation::Hook => &["context", "reason", "notice"],
+        Operation::Prompt | Operation::Render | Operation::Hook => return Ok(value),
         _ => &[],
     };
     hold_printable(&mut value, lines);

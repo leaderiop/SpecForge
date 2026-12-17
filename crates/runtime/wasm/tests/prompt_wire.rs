@@ -7,9 +7,23 @@ use serde_json::Value;
 use specforge_extension_sdk::prelude::*;
 use specforge_protocol_types::{PassInput, PromptInput, PromptOutput, RawGraph};
 use specforge_wasm::testing::InProcessRuntime;
-use specforge_wasm::{CallFailure, ExtensionCalls};
+use specforge_wasm::{CallFailure, ExtensionCalls, Prompted};
 
 const EXT: &str = "@calls/prompt";
+
+/// A GitHub token a guest's text quotes.
+pub const KEY: &str = "ghp_u8jzPde0IgxLd6GncfBAepfJBd0Kh8oQ3wEz";
+
+/// A door that hands back the text it is given: what reaches a surface's own door when the runtime reads prose whole.
+pub struct Whole;
+
+impl specforge_common::remedy::Door for Whole {
+    type Written = String;
+
+    fn write(&self, text: &str) -> String {
+        text.to_string()
+    }
+}
 
 thread_local! {
     static RECEIVED: RefCell<Option<Value>> = const { RefCell::new(None) };
@@ -69,7 +83,7 @@ fn a_prompt_call_sends_the_golden_input_and_reads_the_golden_output() {
     assert_eq!(runtime.calls().last().unwrap().input, golden);
     assert_eq!(RECEIVED.with(|r| r.borrow().clone()).unwrap(), golden);
     let expected: PromptOutput = serde_json::from_value(wire("prompt.output.json")).unwrap();
-    assert_eq!(output, expected);
+    assert_eq!(output, Prompted::from(expected));
     assert_eq!(output.messages.len(), 2);
 }
 
@@ -138,6 +152,7 @@ fn a_prompt_answer_that_does_not_decode_is_e028() {
     }
 }
 
+/// A prompt's message is a document: the display door keeps its lines and escapes every other control.
 #[specforge_test_macros::test(requirement = "FEATURE-071")]
 fn a_prompt_message_keeps_its_lines() {
     use specforge_wasm::WasmCallResult;
@@ -151,7 +166,31 @@ fn a_prompt_message_keeps_its_lines() {
         .render_prompt(EXT, "prompt__x", &PromptInput::<RawGraph>::default())
         .unwrap();
     assert_eq!(
-        output.messages[0].text,
+        output.messages[0].text.printable_lines(),
         "# Title\n\n\tstep\r\nnext \\u{1b}[31mred\\u{1b}[0m\\r"
+    );
+}
+
+/// A prompt's answer is read whole (D-31): its message is prose a surface's own door reads unmasked and the display
+/// door writes masked, and the subject it picks, an entity's full path, is data, exact even in a credential's shape.
+#[specforge_test_macros::test(requirement = "FEATURE-071")]
+fn a_prompt_answer_is_read_whole_its_subject_exact() {
+    use specforge_wasm::WasmCallResult;
+    let id = "ghp_IDENT4vUCsMehGAkWvj7FAc9QeWJKY40uvSw";
+    let text = serde_json::json!({KEY: 1, id: 2}).to_string();
+    let raw = serde_json::json!({"messages": [{"role": "user", "text": text}], "subject": id});
+    let runtime = InProcessRuntime::new().answer_raw(
+        EXT,
+        "prompt__x",
+        WasmCallResult::Ok(raw.to_string().into_bytes()),
+    );
+    let output = ExtensionCalls::new(&runtime)
+        .render_prompt(EXT, "prompt__x", &PromptInput::<RawGraph>::default())
+        .unwrap();
+    assert_eq!(output.subject.as_deref(), Some(id));
+    assert_eq!(output.messages[0].text.through(&Whole), text);
+    assert_eq!(
+        output.messages[0].text.printable_lines(),
+        r#"{"‹masked›":2,"‹masked›":1}"#
     );
 }

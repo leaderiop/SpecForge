@@ -232,7 +232,7 @@ const DOORS: &[(&str, &str, usize, &str)] = &[
         "crates/surfaces/cli/src/prompt.rs",
         "write_document",
         2,
-        "a prompt's rendered messages, and the guest's stderr",
+        "a prompt's rendered messages (prose, through `shown::prose` first: D-31), and the guest's stderr",
     ),
     (
         "crates/surfaces/cli/src/query.rs",

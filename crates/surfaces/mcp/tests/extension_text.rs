@@ -94,6 +94,60 @@ fn a_member_a_prompt_message_repeats_reaches_no_model() {
     );
 }
 
+/// A prompt's message is read whole and typed prose at the runtime, never masked when it is decoded (D-31), so the
+/// model reads it through `Held`: a held entity id exact as a value and as a key, every key masked, and two keys the
+/// mask writes alike kept apart, in `prompts/get` and in `specforge.prompt`. The text is the `@dup/ext` sweep's
+/// `prompt__keyed`, which read `{"see":{"‹masked› ‹masked›":3},"‹masked›":1}` (the id masked at decode, and with it a
+/// member lost), with a second key and the id as a value added.
+#[specforge_test_macros::test(requirement = "FEATURE-050")]
+fn a_prompt_message_keeps_a_held_id_exact_and_each_key_apart() {
+    let other = format!("ghp_KEY2{}", &KEY[8..]);
+    let text =
+        json!({KEY: 1, ID: 2, "see": {format!("{ID} {KEY}"): 3}, other.as_str(): 4, "by": ID})
+            .to_string();
+    let answer = json!({"messages": [{"role": "user", "text": text}]});
+    let fixture = GsdPrompts::new().answering(
+        CORE,
+        "prompt__plan_phase",
+        WasmCallResult::Ok(answer.to_string().into_bytes()),
+    );
+    let project = TestProject::new()
+        .config(|c| c["name"] = "p".into())
+        .enabling(&[CORE])
+        .file("k.spec", format!("milestone {ID} \"K\" {{}}\n"));
+    for (path, text) in gsd_prompts_sources("fine", "ok") {
+        project.write(path, text);
+    }
+    let runtime: SharedRuntime = Arc::new(fixture.runtime());
+    let mut served = Served::initialized_in_with(project, runtime, json!({}));
+    // Keys in order: the id (exact), the second key, then the first, each masked and the later numbered.
+    let shown =
+        json!({ID: 2, "‹masked›": 4, "‹masked› (2)": 1, "see": {"‹masked› ‹masked›": 3}, "by": ID});
+    let got = rpc::call(
+        &mut served,
+        "prompts/get",
+        json!({"name": "specforge.t.plan_phase", "arguments": {"phase": "03"}}),
+    );
+    holds_no_key("prompt", &got);
+    let read = got["result"]["messages"][0]["content"]["text"]
+        .as_str()
+        .unwrap();
+    assert_eq!(serde_json::from_str::<Value>(read).unwrap(), shown, "{got}");
+    let tool = served.call_tool(
+        "specforge.prompt",
+        json!({"name": "specforge.t.plan_phase", "arguments": {"phase": "03"}}),
+    );
+    holds_no_key("specforge.prompt", &tool);
+    let read = tool["result"]["structuredContent"]["messages"][0]["text"]
+        .as_str()
+        .unwrap();
+    assert_eq!(
+        serde_json::from_str::<Value>(read).unwrap(),
+        shown,
+        "{tool}"
+    );
+}
+
 /// An object's key is read as a string value is: a key a guest writes is masked, unless it is exactly an entity id
 /// the project holds, which stays exact; in the structured reply and in its text alike.
 #[specforge_test_macros::test(requirement = "FEATURE-050")]

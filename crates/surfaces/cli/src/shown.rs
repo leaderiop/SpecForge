@@ -51,6 +51,12 @@ pub(crate) fn line(text: &str) -> Escaped {
     specforge_common::remedy::printable(text)
 }
 
+/// What an extension answered for a person to read, read whole by the runtime (a prompt's message, D-31): [`text`]'s
+/// door, its lines kept.
+pub(crate) fn prose(prose: &specforge_common::remedy::Prose) -> Escaped {
+    prose.printable_lines()
+}
+
 /// A message a person reads that a JSON document carries as a string (a refusal's `error` and `suggestion` under
 /// `--format json`): the display door, its lines kept, as [`text`] holds a document's; the document itself is data.
 pub(crate) fn message(text: &str) -> Escaped {

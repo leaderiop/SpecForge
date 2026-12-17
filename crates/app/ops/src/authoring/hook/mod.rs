@@ -9,9 +9,9 @@ pub mod human_guard;
 pub mod patch;
 pub mod spec_guard;
 
-use specforge_common::remedy::Data;
-use specforge_protocol_types::{Decision, HookInput, HookOutput, HookTool, OnFailure, RawGraph};
-use specforge_wasm::ExtensionCalls;
+use specforge_common::remedy::{Data, Prose};
+use specforge_protocol_types::{Decision, HookInput, HookTool, OnFailure, RawGraph};
+use specforge_wasm::{ExtensionCalls, Hooked};
 
 pub use facts::{commit, path_facts, path_names, relative_to, shell_words};
 pub use filter::Filter;
@@ -285,7 +285,8 @@ fn failed(policy: OnFailure, message: &str, route: &str) -> Outcome {
     outcome
 }
 
-/// `output` as the neutral answer, its plan applied first.
+/// `output` as the neutral answer, its plan applied first. Its words are prose a host hands its model or the person:
+/// written through the display door, with their lines but the one-line status line (D-31).
 #[allow(
     clippy::too_many_arguments,
     reason = "one call site; a struct would only rename them"
@@ -296,16 +297,17 @@ fn apply(
     extension: &str,
     event: specforge_protocol_types::HookEvent,
     writes: bool,
-    output: HookOutput,
+    output: Hooked,
     caller: Caller<'_>,
     outcome: &mut Outcome,
 ) {
+    let lines = |prose: Option<Prose>| prose.map(|p| String::from(p.printable_lines()));
     let answer = &mut outcome.answer;
     answer.decision = output.decision;
-    answer.reason = output.reason;
-    answer.context = output.context;
-    answer.notice = output.notice;
-    answer.statusline = output.statusline;
+    answer.reason = lines(output.reason);
+    answer.context = lines(output.context);
+    answer.notice = lines(output.notice);
+    answer.statusline = output.statusline.map(|p| String::from(p.printable()));
     let Some(plan) = output.plan else {
         return;
     };

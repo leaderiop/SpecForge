@@ -181,8 +181,10 @@ pub(crate) fn served(
             match format {
                 OutputFormat::Json => terminal.json(&rendered.document()),
                 OutputFormat::Human => {
+                    // Each message is prose the runtime read whole: through the display door (D-31).
                     for message in &rendered.messages {
-                        terminal.write_document(Stream::Out, &format!("{}\n", message.text));
+                        let text = crate::shown::prose(&message.text);
+                        terminal.write_document(Stream::Out, &format!("{text}\n"));
                     }
                     terminal.json(&rendered.payload);
                 }
