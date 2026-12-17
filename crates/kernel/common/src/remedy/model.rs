@@ -211,10 +211,11 @@ impl Reader {
 /// string value is (D-30(2)): prose, unless marked [`Data`] ([`data_keys`]). What a program reads of the same value is
 /// its serialization, unchanged ([`super::json_document`]).
 pub fn for_model<T: Serialize + ?Sized>(value: &T) -> serde_json::Result<Value> {
-    value.serialize(Model {
-        inner: serde_json::value::Serializer,
-        route: Route::Prose,
-    })
+    value.serialize(Model::of(
+        value,
+        serde_json::value::Serializer,
+        Route::Prose,
+    ))
 }
 
 /// [`for_model`] as JSON text, its members in the order the type writes them (a struct's fields as declared), as a
@@ -225,10 +226,11 @@ fn model_text<T: Serialize + ?Sized, F: serde_json::ser::Formatter>(
     formatter: F,
 ) -> serde_json::Result<String> {
     let mut written = Vec::new();
-    value.serialize(Model {
-        inner: &mut serde_json::Serializer::with_formatter(&mut written, formatter),
-        route: Route::Prose,
-    })?;
+    value.serialize(Model::of(
+        value,
+        &mut serde_json::Serializer::with_formatter(&mut written, formatter),
+        Route::Prose,
+    ))?;
     Ok(String::from_utf8(written).expect("serde_json writes UTF-8"))
 }
 
@@ -253,13 +255,25 @@ impl Route {
     }
 }
 
-/// The serializer of [`for_model`]: `inner`'s, each string it is given written as its [`Route`] says.
+/// The serializer of [`for_model`]: `inner`'s, each string it is given written as its [`Route`] says, and the keys of
+/// the map it writes (when its value is one) by the names [`keys::names`] found for them first.
 struct Model<S> {
     inner: S,
     route: Route,
+    names: Option<Vec<Option<String>>>,
 }
 
 impl<S> Model<S> {
+    /// The serializer of `value` on `route`: its map's key names found first, so a key the door changes is numbered
+    /// past every key of the map, not only the keys written before it (D-32(4)).
+    fn of<T: Serialize + ?Sized>(value: &T, inner: S, route: Route) -> Self {
+        Model {
+            inner,
+            route,
+            names: keys::names(value, route),
+        }
+    }
+
     /// `text` as this serializer writes a string: as it is when exact, as a document below a diff, else through the
     /// display door.
     fn text(&self, text: &str) -> String {
@@ -279,10 +293,8 @@ struct Routed<'a, T: ?Sized> {
 
 impl<T: Serialize + ?Sized> Serialize for Routed<'_, T> {
     fn serialize<S: ser::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        self.value.serialize(Model {
-            inner: serializer,
-            route: self.route,
-        })
+        self.value
+            .serialize(Model::of(self.value, serializer, self.route))
     }
 }
 
@@ -435,7 +447,7 @@ impl<S: ser::Serializer> ser::Serializer for Model<S> {
         Ok(Keyed {
             inner: self.inner.serialize_map(len)?,
             route: self.route,
-            written: Default::default(),
+            names: self.names.unwrap_or_default().into_iter(),
         })
     }
     /// A raw value (serde_json writes one as a struct of this name) is text its maker wrote for its reader: kept.
@@ -519,45 +531,30 @@ impl<C: ser::SerializeTupleVariant> ser::SerializeTupleVariant for Compound<C> {
     }
 }
 
-/// A map being written through [`Model`], with the keys it has written.
+/// A map being written through [`Model`], with the names [`keys::names`] found for its keys, in its order.
 struct Keyed<C> {
     inner: C,
     route: Route,
-    written: std::collections::HashSet<String>,
-}
-
-impl<C> Keyed<C> {
-    /// `key` as no key written before it: two keys the display door writes the same (`‹masked›`) stay two members, the
-    /// later one numbered (`‹masked› (2)`).
-    fn distinct(&mut self, key: String) -> String {
-        let mut named = key.clone();
-        let mut n = 1;
-        while !self.written.insert(named.clone()) {
-            n += 1;
-            named = format!("{key} ({n})");
-        }
-        named
-    }
+    names: std::vec::IntoIter<Option<String>>,
 }
 
 /// A map's keys are read as its values are (D-30(2), the owner's "Keys like values"): prose through the display door
-/// unless marked [`Data`] (an id, a field's name a later call names: by its type, or by [`data_keys`]); its values
-/// through [`Model`].
+/// unless marked [`Data`] (an id, a field's name a later call names: by its type, or by [`data_keys`]), each written by
+/// the name found for it ([`keys::names`]: two keys the door writes the same stay two members, a key the door leaves
+/// as it is never renamed); its values through [`Model`].
 impl<C: ser::SerializeMap> ser::SerializeMap for Keyed<C> {
     type Ok = C::Ok;
     type Error = C::Error;
     fn serialize_key<T: Serialize + ?Sized>(&mut self, key: &T) -> Result<(), C::Error> {
+        if let Some(named) = self.names.next().flatten() {
+            return self.inner.serialize_key(&named);
+        }
+        // A key that is no text (a number): as the door writes it.
         let route = self.route;
         let shown = Routed { value: key, route }
             .serialize(serde_json::value::Serializer)
             .map_err(ser::Error::custom)?;
-        match shown {
-            Value::String(text) => {
-                let named = self.distinct(text);
-                self.inner.serialize_key(&named)
-            }
-            other => self.inner.serialize_key(&other),
-        }
+        self.inner.serialize_key(&shown)
     }
     fn serialize_value<T: Serialize + ?Sized>(&mut self, value: &T) -> Result<(), C::Error> {
         let route = self.route;
@@ -605,6 +602,8 @@ impl<C: ser::SerializeStructVariant> ser::SerializeStructVariant for Compound<C>
         self.inner.end()
     }
 }
+
+mod keys;
 
 #[cfg(test)]
 mod tests;

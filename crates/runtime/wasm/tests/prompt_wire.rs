@@ -15,8 +15,10 @@ const EXT: &str = "@calls/prompt";
 pub const KEY: &str = "ghp_u8jzPde0IgxLd6GncfBAepfJBd0Kh8oQ3wEz";
 
 /// A door that hands back the text it is given: what reaches a surface's own door when the runtime reads prose whole.
+/// A test's only (`common/tests/doors.rs` names it): it writes prose unmasked.
 pub struct Whole;
 
+#[cfg(test)]
 impl specforge_common::remedy::Door for Whole {
     type Written = String;
 

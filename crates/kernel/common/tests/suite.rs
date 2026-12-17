@@ -3,6 +3,8 @@
 
 #[path = "diagnostic.rs"]
 mod diagnostic;
+#[path = "doors.rs"]
+mod doors;
 #[path = "json_span.rs"]
 mod json_span;
 #[path = "mask_cost.rs"]

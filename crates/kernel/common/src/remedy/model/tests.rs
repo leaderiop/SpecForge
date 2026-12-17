@@ -122,6 +122,41 @@ fn a_model_reads_a_key_as_a_value_is() {
     assert_eq!(serde_json::to_value(&value).unwrap(), value);
 }
 
+/// Keys the door writes alike are numbered with the first `(n)` no key of their map holds (D-32(4)): a key the door
+/// leaves as it is (one its writer wrote, `‹masked› (2)` included) is never renamed, so it names its own member; and
+/// the members keep the order their map writes them in.
+#[test]
+fn a_key_the_door_leaves_as_it_is_is_never_renamed() {
+    /// A map written in the order its pairs are given.
+    struct Pairs(Vec<(String, u8)>);
+    impl serde::Serialize for Pairs {
+        fn serialize<S: ser::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+            serializer.collect_map(self.0.iter().map(|(key, value)| (key, value)))
+        }
+    }
+    let other = "ghp_Zq9kPde0IgxLd6GncfBAepfJBd0Kh8oQ3wEz";
+    let pairs = Pairs(vec![
+        ("‹masked›".to_string(), 0),
+        (KEY.to_string(), 1),
+        ("‹masked› (2)".to_string(), 2),
+        (other.to_string(), 3),
+    ]);
+    assert_eq!(
+        Reader::Model.json(&pairs).unwrap(),
+        r#"{"‹masked›":0,"‹masked› (3)":1,"‹masked› (2)":2,"‹masked› (4)":3}"#
+    );
+    // A guest's sorted map (serde_json's): `ghp_…` keys sort before the guest's own `‹masked› (2)`.
+    let value = serde_json::json!({"‹masked› (2)": "real", KEY: 1, other: 2, "big": 0});
+    assert_eq!(
+        Reader::Model.json(&value).unwrap(),
+        r#"{"big":0,"‹masked›":2,"‹masked› (3)":1,"‹masked› (2)":"real"}"#
+    );
+    let model = for_model(&value).unwrap();
+    assert_eq!(model["‹masked› (2)"], "real", "{model}");
+    // A program reads every key as written.
+    assert_eq!(serde_json::to_value(&value).unwrap(), value);
+}
+
 /// A key marked [`Data`], by its type or by [`data_keys`], is exact to a model; its value is read as its type says;
 /// a program reads the same map.
 #[test]
