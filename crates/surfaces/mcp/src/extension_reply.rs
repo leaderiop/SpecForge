@@ -12,6 +12,8 @@ use serde::ser::{SerializeMap, SerializeSeq};
 use serde::{Serialize, Serializer};
 use serde_json::Value;
 use specforge_common::remedy::{Data, Door};
+
+use crate::written_json::Json;
 use specforge_common::shape::{Definitions, Shape};
 use specforge_ops::view::ProjectView;
 
@@ -51,30 +53,17 @@ impl<'a> Held<'a> {
         }
     }
 
-    /// `value`, an extension's JSON, with the strings in it (values and keys) this project holds.
-    pub(crate) fn reply(&self, value: Value) -> Reply {
+    /// `value`, an extension's JSON (a parsed text, or an answer the runtime decoded), with the strings in it (values
+    /// and keys) this project holds.
+    pub(crate) fn reply(&self, value: impl Into<Json>) -> Reply {
+        let value = value.into();
         let mut exact = BTreeSet::new();
-        self.collect(&value, &mut exact);
+        value.strings(&mut |text| {
+            if self.holds(text) {
+                exact.insert(text.to_string());
+            }
+        });
         Reply { value, exact }
-    }
-
-    fn collect(&self, value: &Value, exact: &mut BTreeSet<String>) {
-        match value {
-            Value::String(text) => self.hold(text, exact),
-            Value::Array(items) => items.iter().for_each(|item| self.collect(item, exact)),
-            Value::Object(members) => members.iter().for_each(|(key, item)| {
-                self.hold(key, exact);
-                self.collect(item, exact)
-            }),
-            _ => {}
-        }
-    }
-
-    /// `text` in `exact` when this project holds it.
-    fn hold(&self, text: &str, exact: &mut BTreeSet<String>) {
-        if self.holds(text) {
-            exact.insert(text.to_string());
-        }
     }
 }
 
@@ -92,7 +81,7 @@ impl Door for Held<'_> {
 /// key, as [`Data`], so a model reads it exact and every other string masked ([`crate::for_model`]).
 #[derive(Debug, Clone)]
 pub(crate) struct Reply {
-    value: Value,
+    value: Json,
     exact: BTreeSet<String>,
 }
 
@@ -113,9 +102,9 @@ impl Shape for Reply {
     }
 }
 
-/// A value of a [`Reply`], its strings (values and keys) in `exact` written as [`Data`].
+/// A value of a [`Reply`], its strings (values and keys) in `exact` written as [`Data`], its numbers as written.
 struct Marked<'a> {
-    value: &'a Value,
+    value: &'a Json,
     exact: &'a BTreeSet<String>,
 }
 
@@ -126,8 +115,8 @@ impl Serialize for Marked<'_> {
             exact: self.exact,
         };
         match self.value {
-            Value::String(text) if self.exact.contains(text) => Data(text).serialize(serializer),
-            Value::Array(items) => {
+            Json::String(text) if self.exact.contains(text) => Data(text).serialize(serializer),
+            Json::Array(items) => {
                 let mut seq = serializer.serialize_seq(Some(items.len()))?;
                 for item in items {
                     seq.serialize_element(&below(item))?;
@@ -135,7 +124,7 @@ impl Serialize for Marked<'_> {
                 seq.end()
             }
             // A key is read as a string value is (D-30(2)): data when the project holds it, else prose.
-            Value::Object(members) => {
+            Json::Object(members) => {
                 let mut map = serializer.serialize_map(Some(members.len()))?;
                 for (key, item) in members {
                     match self.exact.contains(key) {
@@ -228,5 +217,17 @@ mod tests {
             let prose = crate::ModelText::Prose(text.clone()).written();
             assert_eq!(prose, kept.replace(ID, "‹masked›"), "{text}");
         }
+    }
+
+    /// A JSON text keeps each number's own text (D-32(5)): an extension's resource and a text no type describes alike,
+    /// at any depth, as a key's value beside a key the door masks.
+    #[test]
+    fn a_model_reads_a_json_text_s_numbers_as_written() {
+        let text = format!(
+            r#"{{"big":123456789012345678901234567890,"f":1.10,"e":1e3,"neg0":-0,"deep":[{{"x":-0.0}},2E-3],"{KEY}":1}}"#
+        );
+        let kept = r#"{"big":123456789012345678901234567890,"deep":[{"x":-0.0},2E-3],"e":1e3,"f":1.10,"‹masked›":1,"neg0":-0}"#;
+        assert_eq!(held().text(text.clone()).written(), kept);
+        assert_eq!(crate::ModelText::Prose(text).written(), kept);
     }
 }

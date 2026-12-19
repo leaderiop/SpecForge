@@ -32,6 +32,7 @@ pub mod testing;
 pub mod tool;
 pub mod tools;
 pub mod uri_template;
+mod written_json;
 
 use events::{EventSink, McpEvent};
 use protocol::router::route;
@@ -342,15 +343,14 @@ impl ModelText {
 
     /// A text no type describes, as a model reads it when it is JSON (D-30(1)): written from its parsed value as
     /// `typed` types it ([`ModelText::of`]), never as the text, so a member the text repeats (which the parse drops)
-    /// reaches no model; `None` when it is no JSON. The one path of every such text, an extension's
-    /// ([`crate::extension_reply::Held::text`]) and the host's ([`ModelText::Prose`]).
+    /// reaches no model, and each number as written (D-32(5), [`written_json::Json`]); `None` when it is no JSON. The
+    /// one path of every such text, an extension's ([`crate::extension_reply::Held::text`]) and the host's
+    /// ([`ModelText::Prose`]).
     pub(crate) fn parsed<T: serde::Serialize>(
         text: &str,
-        typed: impl FnOnce(Value) -> T,
+        typed: impl FnOnce(written_json::Json) -> T,
     ) -> Option<Self> {
-        serde_json::from_str::<Value>(text)
-            .ok()
-            .map(|value| ModelText::of(&typed(value)))
+        written_json::Json::parse(text).map(|value| ModelText::of(&typed(value)))
     }
 
     /// The text as the reply writes it.

@@ -185,3 +185,34 @@ fn a_model_reads_a_guest_s_key_as_a_value_but_an_id_exact() {
         "{read}"
     );
 }
+
+/// A resource's content and a command's text output keep each number's own text (D-32(5)): what the guest wrote is
+/// what a model reads, beside a key the door masks.
+#[specforge_test_macros::test(requirement = "FEATURE-050")]
+fn a_model_reads_a_guest_s_numbers_as_written() {
+    let text =
+        format!(r#"{{"big":123456789012345678901234567890,"f":1.10,"e":1e3,"neg0":-0,"{KEY}":1}}"#);
+    let kept = r#"{"big":123456789012345678901234567890,"e":1e3,"f":1.10,"‹masked›":1,"neg0":-0}"#;
+    let ext = Arc::new(
+        FakeExtension::new()
+            .with_output(
+                "mcp__summary",
+                json!({"content": text, "mime_type": "application/json"}),
+            )
+            .with_output(
+                "cmd__report",
+                json!({"exit_code": 0, "stdout": text, "stderr": "done"}),
+            ),
+    );
+    let mut served = served(cmds_project(), &ext);
+    let read = rpc::call(
+        &mut served,
+        "resources/read",
+        json!({"uri": "specforge://ext/cmds/summary"}),
+    );
+    holds_no_key("resource", &read);
+    assert_eq!(read["result"]["contents"][0]["text"], kept, "{read}");
+    let ran = served.call_tool("specforge.cmds.report", json!({"style": "md"}));
+    holds_no_key("command", &ran);
+    assert_eq!(rpc::tool_text(&ran), kept, "{ran}");
+}
