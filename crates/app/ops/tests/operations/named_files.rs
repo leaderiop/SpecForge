@@ -234,6 +234,26 @@ fn a_new_file_differing_from_a_source_only_in_case_is_not_a_source() {
     assert_eq!(view.source_place("spec/new.spec").unwrap(), "spec/new.spec");
 }
 
+/// A new file's name holding a control or bidirectional character is no source (D-32(7)): no writer creates
+/// `spec/\u{202e}…\u{1b}[2J.spec` on disk.
+#[specforge_test_macros::test(requirement = "FEATURE-064")]
+fn a_new_file_whose_name_holds_a_control_is_not_a_source() {
+    let (_dir, project) = spec_dir_project();
+    let view = ProjectView::of(&project);
+    for named in [
+        "spec/\u{202e}x.spec",
+        "spec/x\u{1b}[2J.spec",
+        "spec/a\u{7}/x.spec",
+    ] {
+        let error = view.source_place(named).unwrap_err();
+        assert_eq!(
+            kind_and_code(&error),
+            (specforge_ops::OpErrorKind::InvalidInput, "not_a_source"),
+            "{named:?}"
+        );
+    }
+}
+
 #[specforge_test_macros::test(requirement = "FEATURE-064")]
 fn a_refusal_of_a_named_file_names_it() {
     let (_dir, project) = spec_dir_project();

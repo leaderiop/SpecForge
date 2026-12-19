@@ -5,6 +5,7 @@ mod config;
 mod golden;
 mod hook;
 mod install;
+mod plans;
 mod prose;
 mod safety;
 

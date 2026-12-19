@@ -7,6 +7,7 @@
 use std::collections::BTreeMap;
 
 use serde_json::Value;
+use specforge_common::remedy::printable_lines;
 use specforge_common::{Diagnostic, Severity, codes};
 use specforge_protocol_types::{Decision, HookEvent};
 
@@ -147,19 +148,26 @@ pub(super) fn run(view: &ProjectView<'_>, event: &HostHookEvent) -> Outcome {
             .map(|d| format!("{} {}", d.code, d.message))
             .collect();
         if !others.is_empty() {
-            answer.context = Some(format!(
-                "this write leaves {} error(s) in the project: {}",
-                others.len(),
-                others.join("; ")
-            ));
+            answer.context = Some(
+                printable_lines(&format!(
+                    "this write leaves {} error(s) in the project: {}",
+                    others.len(),
+                    others.join("; ")
+                ))
+                .into(),
+            );
         }
     } else {
         answer.decision = Some(Decision::Deny);
-        answer.reason = Some(format!(
-            "the {} tool may not write this: {}",
-            tool.name,
-            denied.join("; ")
-        ));
+        // It names the host's tool as the event gives it: through the display door.
+        answer.reason = Some(
+            printable_lines(&format!(
+                "the {} tool may not write this: {}",
+                tool.name,
+                denied.join("; ")
+            ))
+            .into(),
+        );
     }
     Outcome {
         answer,

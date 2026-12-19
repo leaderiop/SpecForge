@@ -238,13 +238,21 @@ fn write_guard(input: &Value) -> Value {
 /// The two extensions, served in process.
 pub struct GsdHosts {
     answers: Vec<(String, String, WasmCallResult)>,
+    others: Vec<fn() -> ContributionsBuilder>,
 }
 
 impl GsdHosts {
     pub fn new() -> Self {
         GsdHosts {
             answers: Vec::new(),
+            others: Vec::new(),
         }
+    }
+
+    /// Serve the extension `build` declares beside the two, its exports answered by [`Self::answering`].
+    pub fn serving(mut self, build: fn() -> ContributionsBuilder) -> Self {
+        self.others.push(build);
+        self
     }
 
     /// `export` of `extension` answers `result`, whatever it is sent.
@@ -259,6 +267,9 @@ impl GsdHosts {
         let mut runtime = InProcessRuntime::new()
             .with_handler(core, handle)
             .with_handler(ui, handle);
+        for build in self.others {
+            runtime = runtime.with(build);
+        }
         for (extension, export, result) in self.answers {
             runtime = runtime.answer_raw(&extension, &export, result);
         }

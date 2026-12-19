@@ -107,7 +107,8 @@ pub(super) fn run(view: &ProjectView<'_>, event: &HostHookEvent) -> Outcome {
     Outcome {
         answer: HookAnswer {
             decision: Some(Decision::Deny),
-            reason: Some(reason),
+            // It quotes the command line the tool was given: through the display door.
+            reason: Some(specforge_common::remedy::printable_lines(&reason).into()),
             ..HookAnswer::default()
         },
         ..Outcome::default()

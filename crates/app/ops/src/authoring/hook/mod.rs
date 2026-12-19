@@ -9,7 +9,7 @@ pub mod human_guard;
 pub mod patch;
 pub mod spec_guard;
 
-use specforge_common::remedy::{Data, Prose};
+use specforge_common::remedy::{Data, Prose, printable_lines};
 use specforge_protocol_types::{Decision, HookInput, HookTool, OnFailure, RawGraph};
 use specforge_wasm::{ExtensionCalls, Hooked};
 
@@ -238,8 +238,10 @@ pub fn run(
     outcome
 }
 
-/// `note` added to `outcome`'s notice, a line of its own.
+/// `note` added to `outcome`'s notice, a line of its own, written through the display door: it may quote a guest's
+/// text (D-32(1)).
 fn noted(outcome: &mut Outcome, note: String) {
+    let note = String::from(printable_lines(&note));
     outcome.answer.notice = Some(match outcome.answer.notice.take() {
         Some(old) => format!("{old}\n{note}"),
         None => note,
@@ -280,7 +282,9 @@ fn failed(policy: OnFailure, message: &str, route: &str) -> Outcome {
     };
     if policy == OnFailure::Deny {
         outcome.answer.decision = Some(Decision::Deny);
-        outcome.answer.reason = Some(format!("hook {route} failed: {text}"));
+        // Why the call failed may quote the guest's own text: through the display door (D-32(1)).
+        outcome.answer.reason =
+            Some(printable_lines(&format!("hook {route} failed: {text}")).into());
     }
     outcome
 }
@@ -332,10 +336,12 @@ fn apply(
                 .collect();
         }
         Err(refusal) => {
-            let text = format!(
+            // A refusal quotes the plan's entity, file or field name, a guest's text: through the display door
+            // (D-32(1)).
+            let text = String::from(printable_lines(&format!(
                 "hook {route}: its plan was refused: {}",
                 refusal.error.message
-            );
+            )));
             if matches!(
                 event,
                 specforge_protocol_types::HookEvent::PreTool
