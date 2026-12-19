@@ -433,6 +433,43 @@ fn an_admitted_number_is_held_in_its_one_json_form() {
     );
 }
 
+/// A value a form admits (what a compute pass gives) knows the entity ids its form makes references: a model reads
+/// each exact, and the prose beside it masked; a program reads the JSON unchanged (D-32(3)).
+#[specforge_test(requirement = "FEATURE-018")]
+fn an_admitted_reference_is_an_entity_id_a_model_reads_exact() {
+    const ID: &str = "AKIASTORE00000000001";
+    let form = |field_type| FieldForm::new(field_type, Vec::new());
+    let block = || {
+        BlockMembers::new(vec![
+            ("requirement".to_string(), form(FieldType::Reference)),
+            ("why".to_string(), form(FieldType::String)),
+        ])
+    };
+    for (form, value, shown) in [
+        (form(FieldType::Reference), json!(ID), json!(ID)),
+        (form(FieldType::ReferenceList), json!([ID]), json!([ID])),
+        (form(FieldType::String), json!(ID), json!("‹masked›")),
+        (
+            form(FieldType::Block).with_members(block()),
+            json!({"requirement": ID, "why": ID}),
+            json!({"requirement": ID, "why": ID}),
+        ),
+        (
+            form(FieldType::BlockList).with_members(block()),
+            json!([{"requirement": ID, "why": format!("see {ID} or AKIAOTHER00000000002")}]),
+            json!([{"requirement": ID, "why": "see ‹masked› or ‹masked›"}]),
+        ),
+    ] {
+        let admitted = form.admit_json(&value).unwrap();
+        assert_eq!(
+            specforge_common::remedy::for_model(&admitted).unwrap(),
+            shown,
+            "{value}"
+        );
+        assert_eq!(serde_json::to_value(&admitted).unwrap(), value);
+    }
+}
+
 #[specforge_test(requirement = "FEATURE-018")]
 fn an_open_block_admits_every_integer_and_a_decimal_fraction() {
     let open = FieldForm::new(FieldType::Block, Vec::new());

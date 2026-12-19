@@ -12,7 +12,7 @@ use specforge_parser::{Annotation, FieldMap, FieldValue, MethodDecl, Parameter, 
 
 use crate::field_form::{FieldJson, spell, write_fields};
 use crate::verdict::VerdictJson;
-use crate::{Computed, Node};
+use crate::{Computed, FieldForms, Node};
 
 /// One `verify` statement as every output writes it and `specforge.edit` reads it (ADR 0273): its
 /// kind, absent for a bare `verify "…"` (test `!kind.is_empty()`, not an `Option`), and its text. An
@@ -148,7 +148,7 @@ pub struct Members {
     /// Its `verdict` statements, in written order (ADR 0290).
     pub verdicts: Vec<VerdictJson>,
     /// The written paths of the fields and members in `fields` a compute pass gave (ADR 0287); empty on
-    /// [`Members::new`] and [`Members::of`], which read the node alone.
+    /// [`Members::new`], [`Members::written`] and [`Members::of`], which read the node alone.
     pub computed: BTreeSet<String>,
 }
 
@@ -188,8 +188,40 @@ impl Members {
         self
     }
 
-    /// `Members::new(&node.fields, &node.methods)`.
-    pub fn of(node: &Node) -> Members {
+    /// `node`'s members as every output writes them: [`Members::written`], each field knowing the entity ids it
+    /// names, read by `forms` as the graph links them ([`FieldForms::readings`]), so a model reads each exact
+    /// (D-32(3)).
+    pub fn of(node: &Node, forms: &FieldForms) -> Members {
+        let mut members = Members::written(node);
+        let kind = node.kind.raw.as_str();
+        let mut seen = BTreeSet::new();
+        for entry in node.fields.entries() {
+            // A key written twice is its first entry (ADR 0215 D5).
+            if !seen.insert(entry.key.as_str()) {
+                continue;
+            }
+            let ids: Vec<String> = forms
+                .readings(kind, entry)
+                .into_iter()
+                .flat_map(|(_, reading, entry)| {
+                    reading
+                        .references(entry)
+                        .into_iter()
+                        .map(|reference| reference.id.to_string())
+                })
+                .collect();
+            if let Some(field) = members.fields.remove(entry.key.as_str()) {
+                members
+                    .fields
+                    .insert(entry.key.to_string(), field.naming(ids));
+            }
+        }
+        members
+    }
+
+    /// `node`'s members read alone, `Members::new(&node.fields, &node.methods)` and its verdicts: each value as
+    /// written, naming no entity. What compares two nodes' members (the graph delta).
+    pub fn written(node: &Node) -> Members {
         Members {
             verdicts: node.verdicts.iter().map(VerdictJson::of).collect(),
             ..Members::new(&node.fields, &node.methods)

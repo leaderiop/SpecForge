@@ -26,7 +26,11 @@ pub fn resolved(graph: &Graph, forms: &FieldForms, node: &Node, field: &str) -> 
         Reading::Declared(form) => Some(form),
         _ => None,
     };
-    Some(FieldJson::of(walk(graph, node, &entry.value, form)))
+    let value = walk(graph, node, &entry.value, form);
+    Some(match form {
+        Some(form) => FieldJson::admitted(value, form),
+        None => FieldJson::of(value),
+    })
 }
 
 /// The path `text` names for a reference of `form` held by `node`, as the graph's link resolves it: by the node's

@@ -344,6 +344,7 @@ pub fn render(
         schema: plan.schema,
         attach: None,
         fields: plan.registries.fields(),
+        forms: plan.registries.field_forms(),
         coverage: None,
         computed: plan.computed,
         judgements: None,

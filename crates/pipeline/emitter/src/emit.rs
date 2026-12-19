@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 
 use specforge_common::coverage::Status;
 use specforge_common::remedy::Reader;
-use specforge_graph::{Computed, Graph, Members, Node, Selected};
+use specforge_graph::{Computed, FieldForms, Graph, Members, Node, Selected};
 use specforge_protocol_types::Judgement;
 use specforge_registry::{FieldRegistry, RegistryBuild};
 
@@ -157,6 +157,7 @@ pub fn emit(graph: &Graph, options: &EmitOptions<'_>) -> Result<String, EmitterE
         schema: options.schema,
         attach: options.attach_schema.then_some(attach),
         fields: options.registries.fields(),
+        forms: options.registries.field_forms(),
         coverage: options.coverage,
         computed: options.computed,
         judgements: options.judgements,
@@ -203,7 +204,7 @@ fn select<'g>(graph: &'g Graph, options: &EmitOptions<'_>) -> Cow<'g, Graph> {
 }
 
 /// How one export is written: its format, its schema and how it is attached,
-/// and the field registry the context format reads.
+/// the field registry the context format reads, and the forms that say which field values name an entity.
 pub(crate) struct Shape<'a> {
     /// Never DOT: it is rendered before a `Shape` exists.
     pub(crate) format: EmitFormat,
@@ -211,6 +212,7 @@ pub(crate) struct Shape<'a> {
     /// How the schema is carried; `None`: not at all.
     pub(crate) attach: Option<SchemaAttachment>,
     pub(crate) fields: &'a FieldRegistry,
+    pub(crate) forms: &'a FieldForms,
     pub(crate) coverage: Option<&'a BTreeMap<String, Status>>,
     pub(crate) computed: Option<&'a Computed>,
     pub(crate) judgements: Option<&'a BTreeMap<String, Vec<Judgement>>>,
@@ -233,6 +235,7 @@ impl Shape<'_> {
                     Some(ExportVersion::V1),
                     graph_nodes(
                         graph,
+                        self.forms,
                         self.coverage,
                         self.computed,
                         self.judgements,
@@ -248,6 +251,7 @@ impl Shape<'_> {
                     context_nodes(
                         graph,
                         self.fields,
+                        self.forms,
                         self.coverage,
                         self.computed,
                         self.checks,
@@ -306,6 +310,7 @@ fn status_of(node: &Node, coverage: Option<&BTreeMap<String, Status>>) -> Option
 
 fn graph_nodes(
     graph: &Graph,
+    forms: &FieldForms,
     coverage: Option<&BTreeMap<String, Status>>,
     computed: Option<&Computed>,
     judgements: Option<&BTreeMap<String, Vec<Judgement>>>,
@@ -314,13 +319,17 @@ fn graph_nodes(
     graph
         .nodes()
         .into_iter()
-        .map(|n| crate::json::graph_node(n, status_of(n, coverage), computed, judgements, checks))
+        .map(|n| {
+            let members = members_of(n, forms, computed);
+            crate::json::graph_node(n, members, status_of(n, coverage), judgements, checks)
+        })
         .collect()
 }
 
 fn context_nodes(
     graph: &Graph,
     fields: &FieldRegistry,
+    forms: &FieldForms,
     coverage: Option<&BTreeMap<String, Status>>,
     computed: Option<&Computed>,
     checks: Option<&BTreeMap<String, Vec<crate::json::ValueCheckJson>>>,
@@ -328,7 +337,10 @@ fn context_nodes(
     graph
         .nodes()
         .into_iter()
-        .map(|n| crate::context::context_node(n, fields, status_of(n, coverage), computed, checks))
+        .map(|n| {
+            let members = members_of(n, forms, computed);
+            crate::context::context_node(n, fields, members, status_of(n, coverage), checks)
+        })
         .collect()
 }
 
@@ -343,9 +355,10 @@ fn brief_nodes(
         .collect()
 }
 
-/// `node`'s members, with the values compute passes gave it when `computed` holds any (ADR 0287).
-pub(crate) fn members_of(node: &Node, computed: Option<&Computed>) -> Members {
-    let members = Members::of(node);
+/// `node`'s members read by `forms` (each entity id a field names known), with the values compute passes gave it when
+/// `computed` holds any (ADR 0287).
+pub(crate) fn members_of(node: &Node, forms: &FieldForms, computed: Option<&Computed>) -> Members {
+    let members = Members::of(node, forms);
     match computed {
         Some(computed) => members.with_computed(node.id.raw.as_str(), computed),
         None => members,

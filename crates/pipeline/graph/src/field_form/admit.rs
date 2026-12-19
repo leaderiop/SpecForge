@@ -14,9 +14,10 @@ impl FieldForm {
     /// admitted by its member's form; a member the block does not declare is refused. The same rules `admit` and
     /// `refuse_item` apply to a written value. A `number`, a typed block's number member included, is held in its one
     /// JSON form ([`Decimal::to_json`]: `100.0` and `1e2` are `100`), as the same value written in `.spec` is (ADR 0361
-    /// D7); any other value is held as given.
+    /// D7); any other value is held as given. Each string the form makes a reference is an entity id it names.
     pub fn admit_json(&self, value: &Value) -> Result<FieldJson, Refusal> {
-        self.admitted(value).map(FieldJson::of)
+        self.admitted(value)
+            .map(|value| FieldJson::admitted(value, self))
     }
 
     /// `value` as this form holds it, or why it is refused.

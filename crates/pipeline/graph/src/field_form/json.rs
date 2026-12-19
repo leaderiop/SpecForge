@@ -1,41 +1,138 @@
 //! The JSON every output writes for a field value (ADR 0064): [`write`] and its schema [`FieldJson`].
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
-use serde::Serialize;
+use serde::{Serialize, Serializer};
 use serde_json::{Map, Value, json};
+use specforge_common::remedy::data;
 use specforge_common::shape::{Definitions, Shape};
 use specforge_parser::{FieldMap, FieldValue};
+use specforge_protocol_types::FieldType;
+
+use super::FieldForm;
 
 /// A field value as every output writes it: the Graph Protocol's field
-/// value. Made only by [`write`]. Its shape (named `FieldJson`) is the schema
+/// value. Made by [`write`]. Its shape (named `FieldJson`) is the schema
 /// of every value `write` can produce, declared or not: a string, a
 /// number (an integer or an exact decimal, ADR 0361), a boolean, an array of strings, numbers, booleans and objects, or
 /// an object whose values are `FieldJson`.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[serde(transparent)]
-pub struct FieldJson(Value);
+///
+/// It knows the entity ids it holds (D-32(3)): each text the graph reads as a reference (a `reference`, each item of a
+/// `reference_list`, a typed block's reference member, a list item the graph links) is written as data, so a model
+/// reads the id a later call names exact, as it reads a node's own `id`; every other string is the field's prose. A
+/// program reads the same JSON either way. Two values are equal when their JSON is.
+#[derive(Debug, Clone)]
+pub struct FieldJson {
+    value: Value,
+    ids: BTreeSet<String>,
+}
 
 impl FieldJson {
-    /// A value a form admitted ([`FieldForm::admit_json`](super::FieldForm::admit_json)).
+    /// A value read alone, naming no entity.
     pub(crate) fn of(value: Value) -> Self {
-        Self(value)
+        Self {
+            value,
+            ids: BTreeSet::new(),
+        }
+    }
+
+    /// A value `form` admitted ([`FieldForm::admit_json`]): each string its form makes a reference names an entity.
+    pub(crate) fn admitted(value: Value, form: &FieldForm) -> Self {
+        let mut ids = BTreeSet::new();
+        references(form, &value, &mut ids);
+        Self { value, ids }
+    }
+
+    /// This value, `ids` the entity ids the graph reads in it.
+    pub(crate) fn naming(mut self, ids: impl IntoIterator<Item = String>) -> Self {
+        self.ids.extend(ids);
+        self
     }
 
     /// The JSON.
     pub fn as_value(&self) -> &Value {
-        &self.0
+        &self.value
     }
 
-    /// Set the value at `path` below this field's own (see [`set_path`]).
+    /// Set the value at `path` below this field's own (see [`set_path`]): the ids `value` names are this field's too.
     pub fn set_path(&mut self, path: &str, value: &FieldJson) {
-        set_path(&mut self.0, path, &value.0);
+        set_path(&mut self.value, path, &value.value);
+        self.ids.extend(value.ids.iter().cloned());
+    }
+}
+
+impl PartialEq for FieldJson {
+    fn eq(&self, other: &Self) -> bool {
+        self.value == other.value
     }
 }
 
 impl From<FieldJson> for Value {
     fn from(written: FieldJson) -> Self {
-        written.0
+        written.value
+    }
+}
+
+impl Serialize for FieldJson {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        Marked {
+            value: &self.value,
+            ids: &self.ids,
+        }
+        .serialize(serializer)
+    }
+}
+
+/// `value`, each string in `ids` written as data.
+struct Marked<'v> {
+    value: &'v Value,
+    ids: &'v BTreeSet<String>,
+}
+
+impl Serialize for Marked<'_> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let marked = |value| Marked {
+            value,
+            ids: self.ids,
+        };
+        match self.value {
+            _ if self.ids.is_empty() => self.value.serialize(serializer),
+            Value::String(text) if self.ids.contains(text) => data(text.as_str(), serializer),
+            Value::Array(items) => serializer.collect_seq(items.iter().map(marked)),
+            Value::Object(members) => {
+                serializer.collect_map(members.iter().map(|(key, value)| (key, marked(value))))
+            }
+            other => other.serialize(serializer),
+        }
+    }
+}
+
+/// Each string of `value` that `form` makes a reference into `ids`: a `reference`, each item of a `reference_list`,
+/// and each reference member of a typed block or block list, at any depth.
+fn references(form: &FieldForm, value: &Value, ids: &mut BTreeSet<String>) {
+    let member = |key: &str| form.members().and_then(|members| members.get(key));
+    match (form.field_type(), value) {
+        (FieldType::Reference, Value::String(id)) => {
+            ids.insert(id.clone());
+        }
+        (FieldType::ReferenceList, Value::Array(items)) => {
+            ids.extend(items.iter().filter_map(Value::as_str).map(str::to_string));
+        }
+        (FieldType::Block, Value::Object(entries)) => {
+            for (key, value) in entries {
+                if let Some(form) = member(key) {
+                    references(form, value, ids);
+                }
+            }
+        }
+        (FieldType::BlockList, Value::Array(items)) => {
+            for (key, value) in items.iter().filter_map(Value::as_object).flatten() {
+                if let Some(form) = member(key) {
+                    references(form, value, ids);
+                }
+            }
+        }
+        _ => {}
     }
 }
 
@@ -71,7 +168,7 @@ impl Shape for FieldJson {
 /// parser's tree, never a position. The field text of the same value
 /// (`specforge_registry::snapshot::field_text`) joins an expression group with `", "`.
 pub fn write(value: &FieldValue) -> FieldJson {
-    FieldJson(match value {
+    FieldJson::of(match value {
         FieldValue::String(s) | FieldValue::Identifier(s) | FieldValue::Date(s) => {
             Value::String(s.clone())
         }
@@ -111,7 +208,7 @@ pub fn write(value: &FieldValue) -> FieldJson {
                     Value::Object(
                         write_fields(&item.fields)
                             .into_iter()
-                            .map(|(key, written)| (key, written.0))
+                            .map(|(key, written)| (key, written.value))
                             .collect::<Map<_, _>>(),
                     )
                 })
@@ -120,7 +217,7 @@ pub fn write(value: &FieldValue) -> FieldJson {
         FieldValue::Block(inner) => Value::Object(
             write_fields(inner)
                 .into_iter()
-                .map(|(key, written)| (key, written.0))
+                .map(|(key, written)| (key, written.value))
                 .collect::<Map<_, _>>(),
         ),
     })

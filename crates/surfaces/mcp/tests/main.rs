@@ -55,6 +55,7 @@ mod prompt_pins;
 mod prompts;
 mod protocol;
 mod read_notices;
+mod reference_ids;
 mod refusal_arguments;
 mod refusal_shapes;
 mod refusal_wire;

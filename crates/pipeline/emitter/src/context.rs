@@ -5,7 +5,7 @@ use specforge_common::remedy::Data;
 use specforge_common::shape::Shape;
 use specforge_graph::Node;
 use specforge_graph::field_form::FieldJson;
-use specforge_graph::{AnnotationJson, Computed, Members, MethodJson, Obligation};
+use specforge_graph::{AnnotationJson, Members, MethodJson, Obligation};
 use specforge_registry::FieldRegistry;
 use specforge_registry::snapshot::field_text;
 use std::collections::{BTreeMap, BTreeSet};
@@ -111,13 +111,13 @@ fn is_headline(node: &Node, field: &str, registry: &FieldRegistry) -> bool {
 }
 
 /// `n` as the context export writes an entity: its title and obligations, and
-/// every member it holds (`Members`, ADR 0222), each headline field lifted to
+/// every member it holds (`members`, ADR 0222), each headline field lifted to
 /// the top level as its field text (ADR 0236).
 pub(crate) fn context_node(
     n: &Node,
     registry: &FieldRegistry,
+    members: Members,
     coverage_status: Option<Status>,
-    computed: Option<&Computed>,
     checks: Option<&BTreeMap<String, Vec<crate::json::ValueCheckJson>>>,
 ) -> ContextNode {
     let headline = headline_fields(n, registry);
@@ -127,7 +127,7 @@ pub(crate) fn context_node(
         methods,
         computed,
         verdicts: _,
-    } = crate::emit::members_of(n, computed);
+    } = members;
     // A lifted field is not written twice.
     fields.retain(|name, _| !headline.contains_key(name));
     ContextNode {

@@ -152,7 +152,7 @@ fn render(view: ProjectView<'_>, args: Args) -> Result<Prompted<Payload>, Box<Mc
             methods,
             computed: _,
             verdicts: _,
-        } = Members::of(constraint);
+        } = Members::of(constraint, view.registries().field_forms());
         constraint_entities.push(ConstraintEntity {
             entity_id: Data(constraint.id.raw.to_string()),
             kind: Data(constraint.kind.raw.to_string()),

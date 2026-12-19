@@ -399,7 +399,7 @@ fn changes(
     new: &Node,
     new_out: &BTreeSet<(Sym, Sym)>,
 ) -> (Vec<String>, Vec<NodeAspect>) {
-    let (old_members, new_members) = (Members::of(old), Members::of(new));
+    let (old_members, new_members) = (Members::written(old), Members::written(new));
     let mut fields: BTreeSet<String> = differing(&old_members.fields, &new_members.fields)
         .map(str::to_string)
         .collect();

@@ -4,9 +4,7 @@ use specforge_common::coverage::Status;
 use specforge_common::remedy::{Data, Reader};
 use specforge_common::shape::Shape;
 use specforge_graph::field_form::FieldJson;
-use specforge_graph::{
-    AnnotationJson, Computed, Graph, Members, MethodJson, Node, Obligation, VerdictJson,
-};
+use specforge_graph::{AnnotationJson, Graph, Members, MethodJson, Node, Obligation, VerdictJson};
 use specforge_protocol_types::{CheckStatus, Judgement};
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
@@ -179,11 +177,11 @@ impl JudgementJson {
     }
 }
 
-/// `n` as the graph export writes an entity.
+/// `n`, holding `members`, as the graph export writes an entity.
 pub(crate) fn graph_node(
     n: &Node,
+    members: Members,
     coverage_status: Option<Status>,
-    computed: Option<&Computed>,
     judgements: Option<&BTreeMap<String, Vec<Judgement>>>,
     checks: Option<&BTreeMap<String, Vec<ValueCheckJson>>>,
 ) -> JsonNode {
@@ -193,7 +191,7 @@ pub(crate) fn graph_node(
         methods,
         computed,
         verdicts,
-    } = crate::emit::members_of(n, computed);
+    } = members;
     JsonNode {
         id: Data(n.id.raw.to_string()),
         kind: Data(n.kind.raw.to_string()),
