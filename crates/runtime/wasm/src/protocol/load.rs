@@ -72,6 +72,8 @@ pub fn load_declaration(
             )
         },
     )?;
+    // Read whole through the data door; its words are written through the display door here, once (D-32(2)).
+    let declaration = super::words::written(declaration);
     let ports = unbacked(&runtime.host_imports(extension), &declaration);
     if !ports.is_empty() {
         return Err(ProtocolError::UnbackedImport {

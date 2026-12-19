@@ -32,7 +32,7 @@ fn findings(
     specforge_project::passes::pass_findings(
         extension,
         "audit",
-        output,
+        specforge_wasm::Passed::from(output),
         &specforge_registry::EntitySnapshot::default(),
         &book,
     )

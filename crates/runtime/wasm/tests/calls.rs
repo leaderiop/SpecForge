@@ -18,8 +18,8 @@ use specforge_protocol_types::{
     CommandInput as WireCommandInput, DeclaredCategory, Operation, RawGraph,
 };
 use specforge_wasm::{
-    CallError, CallFailure, ExtensionCalls, WasmCallResult, WasmRuntime, WasmTrapInfo,
-    pass_diagnostics, testing::InProcessRuntime,
+    CallError, CallFailure, ExtensionCalls, Passed, Ruled, WasmCallResult, WasmRuntime,
+    WasmTrapInfo, pass_diagnostics, testing::InProcessRuntime,
 };
 
 use crate::op_table::{export_of, perform};
@@ -301,7 +301,10 @@ fn every_call_decodes_the_protocol_type() {
         resource_answer("u://r")
     );
     let input = ExtensionCalls::encode(&PassInput::default());
-    assert_eq!(calls.run_pass(EXT, "audit", &input).unwrap(), pass_answer());
+    assert_eq!(
+        calls.run_pass(EXT, "audit", &input).unwrap(),
+        Passed::from(pass_answer())
+    );
     assert_eq!(
         calls
             .collect(EXT, "collect__x", &CollectInput::default())
@@ -312,7 +315,7 @@ fn every_call_decodes_the_protocol_type() {
         calls
             .validate(EXT, "validate__x", &validator_context())
             .unwrap(),
-        verdict_answer()
+        Ruled::from(verdict_answer())
     );
     assert_eq!(
         calls.migrate(EXT, "migrate__x", &MigrationInput::default()),
@@ -525,7 +528,7 @@ fn unknown_fields_are_ignored_and_absent_optional_fields_default() {
         .unwrap();
     assert_eq!(
         verdict,
-        ValidatorVerdict::Fail {
+        Ruled::Fail {
             field: None,
             value: None
         }
@@ -559,7 +562,7 @@ fn a_pass_answer_is_bare_or_with_a_summary_and_its_diagnostics_are_canonical() {
     let calls = ExtensionCalls::new(&runtime);
     let input = ExtensionCalls::encode(&PassInput::default());
     let with_summary = calls.run_pass(EXT, "audit", &input).unwrap();
-    assert_eq!(with_summary.summary["audited"], 2);
+    assert_eq!(with_summary.summary.printable()["audited"], 2);
     let bare = calls.run_pass(EXT, "bare", &input).unwrap();
     assert!(bare.summary.is_empty());
     assert_eq!(bare.diagnostics, with_summary.diagnostics);
@@ -616,7 +619,7 @@ fn a_pass_answer_is_bare_or_with_a_summary_and_its_diagnostics_are_canonical() {
         ],
         ..Default::default()
     };
-    let order: Vec<String> = pass_diagnostics(EXT, output, span_of)
+    let order: Vec<String> = pass_diagnostics(EXT, Passed::from(output), span_of)
         .into_iter()
         .map(|d| d.message.into())
         .collect();

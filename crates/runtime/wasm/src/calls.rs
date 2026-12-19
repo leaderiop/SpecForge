@@ -25,17 +25,18 @@ use std::marker::PhantomData;
 
 use crate::answers::Prompted;
 use crate::ports::PortCall;
+use crate::reported::{Checked, Noted, Passed, Ruled};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
-use specforge_common::remedy::{DECLARED_LINES, hold_printable, printable};
+use specforge_common::remedy::{DECLARED_LINES, hold_exact, printable};
 use specforge_common::{Diagnostic, DiagnosticData, Severity, SourceSpan, Sym, codes};
 use specforge_protocol_types::{
     CHECK_VALUES_EXPORT, CheckPlan, CheckValuesInput, CollectInput, CollectOutput, CommandInput,
     CommandOutput, DeclaredCategory, DescribeRequest, DescribeResponse, HandshakeRequest,
     HandshakeResponse, McpResourceContent, McpResourceRequest, MigrationInput, Operation,
-    PROTOCOL_VERSION, PassAnswer, PassDiagnostic, PassInput, PassOutput, PassSeverity, PassSpan,
-    PromptInput, PromptOutput, RawGraph, ValidatorContext, ValidatorVerdict, pass_export,
+    PROTOCOL_VERSION, PassAnswer, PassInput, PassSeverity, PassSpan, PromptInput, PromptOutput,
+    RawGraph, ValidatorContext, ValidatorVerdict, pass_export,
 };
 
 use crate::runtime::{WasmCallResult, WasmRuntime};
@@ -307,21 +308,21 @@ impl<'r> ExtensionCalls<'r> {
     }
 
     /// The pass `pass`'s export ([`pass_export`]) on `input`: its
-    /// diagnostics, with its summary (empty for a bare answer). An input
+    /// diagnostics, with its summary (empty for a bare answer) and its values, typed ([`Passed`]). An input
     /// that did not encode is this call's `Unencodable` failure.
     pub fn run_pass(
         &self,
         extension: &str,
         pass: &str,
         input: &Encoded<PassInput>,
-    ) -> Result<PassOutput, CallError> {
+    ) -> Result<Passed, CallError> {
         let export = pass_export(pass);
         let bytes = input.bytes.as_ref().map_err(|failure| {
             CallError::new(Operation::Pass, extension, &export, failure.clone())
         })?;
         let answer: PassAnswer =
             self.call(Operation::Pass, extension, &export, bytes, "PassAnswer")?;
-        Ok(answer.into_output())
+        Ok(Passed::from(answer.into_output()))
     }
 
     /// A collector's `collect__` export on the report files.
@@ -362,14 +363,15 @@ impl<'r> ExtensionCalls<'r> {
         extension: &str,
         function: &str,
         context: &ValidatorContext,
-    ) -> Result<ValidatorVerdict, CallError> {
-        self.call_typed(
+    ) -> Result<Ruled, CallError> {
+        self.call_typed::<_, ValidatorVerdict>(
             Operation::Validate,
             extension,
             function,
             context,
             "ValidatorVerdict",
         )
+        .map(Ruled::from)
     }
 
     /// An extension's value checkers on `input`: its plans or its judgements, by the input's phase (ADR 0336).
@@ -377,14 +379,15 @@ impl<'r> ExtensionCalls<'r> {
         &self,
         extension: &str,
         input: &CheckValuesInput,
-    ) -> Result<CheckPlan, CallError> {
-        self.call_typed(
+    ) -> Result<Checked, CallError> {
+        self.call_typed::<_, CheckPlan>(
             Operation::CheckValues,
             extension,
             CHECK_VALUES_EXPORT,
             input,
             "CheckPlan",
         )
+        .map(Checked::from)
     }
 
     /// The migration hook `hook`. Its answer is not read: the protocol
@@ -534,7 +537,7 @@ fn splice(bytes: &[u8], members: &serde_json::Map<String, Value>) -> Vec<u8> {
 }
 
 /// Decode an export's `answer` as the protocol type `expected` names; a text-reading operation's
-/// answer is read as JSON first, and held printable unless its text is prose ([`held`]).
+/// answer is read as JSON first ([`held`]).
 pub(crate) fn decode<O: DeserializeOwned>(
     operation: Operation,
     extension: &str,
@@ -550,18 +553,17 @@ pub(crate) fn decode<O: DeserializeOwned>(
     decoded.map_err(|e| malformed(operation, extension, export, expected, &e))
 }
 
-/// `answer` as JSON with every string and key held printable (a starter template keeping its lines). A prompt's, a
-/// renderer's or a hook's answer is read whole: its words are typed prose where it is decoded ([`crate::answers`]),
-/// and what a program acts on beside them (a subject, a plan, a state patch) is data, as written (D-31).
+/// `answer` as JSON, never masked (D-31, D-32(2)). Every answer is read whole and typed where it is decoded: a
+/// prompt's, a renderer's and a hook's words ([`crate::answers`]), a pass's, a rule's and a checker's
+/// ([`crate::reported`]) as prose each reader writes through the display door, and what a program acts on beside them
+/// as data. A declaration (a handshake, a describe) is held through the data door, its file texts (a starter template,
+/// a process's config template) keeping their lines; the loader writes its words through the display door
+/// ([`crate::protocol::load_declaration`]).
 fn held(operation: Operation, answer: &[u8]) -> Result<Value, serde_json::Error> {
     let mut value: Value = serde_json::from_slice(answer)?;
-    let lines = match operation {
-        // A declaration's file texts (a starter template, a collector's config template) keep their lines.
-        Operation::Handshake | Operation::Describe => DECLARED_LINES,
-        Operation::Prompt | Operation::Render | Operation::Hook => return Ok(value),
-        _ => &[],
-    };
-    hold_printable(&mut value, lines);
+    if matches!(operation, Operation::Handshake | Operation::Describe) {
+        hold_exact(&mut value, DECLARED_LINES);
+    }
     Ok(value)
 }
 
@@ -597,17 +599,17 @@ pub(crate) fn encode<T: Serialize>(
 /// them in. Each names `extension` as its origin
 /// ([`Diagnostic::from_extension`]); one without a span that names an entity
 /// gets that entity's (`span_of`), and one that names an entity carries it
-/// as `DiagnosticData::Subject`.
+/// as `DiagnosticData::Subject`, exact. Its message and suggestion are written through the display door.
 pub fn pass_diagnostics(
     extension: &str,
-    output: PassOutput,
+    output: Passed,
     span_of: impl Fn(&str) -> Option<SourceSpan>,
 ) -> Vec<Diagnostic> {
     let mut diagnostics: Vec<Diagnostic> = output
         .diagnostics
         .into_iter()
         .map(|diagnostic| {
-            let PassDiagnostic {
+            let Noted {
                 code,
                 severity,
                 message,
@@ -620,9 +622,11 @@ pub fn pass_diagnostics(
                 PassSeverity::Warning => Severity::Warning,
                 PassSeverity::Info => Severity::Info,
             };
-            let mut reported = Diagnostic::from_extension(extension, code, severity, message);
+            let mut reported =
+                Diagnostic::from_extension(extension, code, severity, message.printable());
             reported.span = span.map(source_span);
-            reported.suggestion = suggestion.map(Into::into);
+            reported.suggestion =
+                suggestion.map(|suggestion| String::from(suggestion.printable()).into());
             // The entity the guest names is the diagnostic's subject,
             // even one the graph lacks: navigation reads data, never the
             // message (ADR 0016). A guest's own `data` is not carried.

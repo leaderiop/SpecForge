@@ -90,6 +90,34 @@ fn a_value_the_pass_may_not_give_is_w165() {
     assert!(!record.fields.iter().any(|f| f.key == "re_verification"));
 }
 
+/// The entity a pass gives a value for is data (D-32(2)): one whose id has a credential's shape still gets it, and
+/// no W165 names it masked.
+#[specforge_test(requirement = "FEATURE-013")]
+fn a_value_for_an_id_with_a_credential_s_shape_is_given() {
+    const ID: &str = "v1.0/03/AKIASTORE00000000001";
+    let values = json!([
+        {"entity": ID, "field": "status", "value": "passed"},
+        {"entity": ID, "field": "re_verification", "value": "none"},
+    ]);
+    let spec = "verification AKIASTORE00000000001 \"V\" {\n  phase 03\n}\n";
+    let compiled = project(spec).compile_in(Arc::new(gsd_history_runtime(values)));
+    let diagnostics = compiled.diagnostics();
+    assert!(
+        with_code(&diagnostics, "W165").is_empty(),
+        "{diagnostics:?}"
+    );
+    let (record, _) = compiled.entities().get(ID).unwrap();
+    let given = |key: &str| {
+        record
+            .fields
+            .iter()
+            .find(|f| f.key == key)
+            .map(|f| f.text.clone())
+    };
+    assert_eq!(given("status").as_deref(), Some("passed"));
+    assert_eq!(given("re_verification").as_deref(), Some("none"));
+}
+
 #[specforge_test(requirement = "FEATURE-013")]
 fn no_computed_field_is_required_or_scaffolded() {
     let spec = "deliverable D \"D\" {\n  checks [ { kind unit  ref \"t\" } ]\n}\n";

@@ -453,7 +453,7 @@ fn a_pass_finding_with_a_code_it_may_not_use_is_reported() {
     let findings = specforge_project::passes::pass_findings(
         "@acme/squat",
         "audit",
-        output,
+        specforge_wasm::Passed::from(output),
         &specforge_registry::EntitySnapshot::default(),
         &book,
     );
@@ -535,7 +535,7 @@ fn a_pass_finding_of_a_machine_code_is_marked_machine() {
     let findings = specforge_project::passes::pass_findings(
         "@acme/links",
         "links",
-        output,
+        specforge_wasm::Passed::from(output),
         &specforge_registry::EntitySnapshot::default(),
         &book,
     );

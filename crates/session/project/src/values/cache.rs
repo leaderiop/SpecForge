@@ -9,12 +9,12 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
-use specforge_common::remedy::hold_printable;
 use specforge_common::slug;
 use specforge_effects::digest;
 use specforge_protocol_types::{
     CheckFinding, CheckItem, CheckPhase, OutcomeData, PlannedItem, Probe,
 };
+use specforge_wasm::Finding;
 
 use crate::Environment;
 
@@ -50,13 +50,16 @@ impl Book {
         let mut book: Book = path
             // Written private: one that is not was not written here (a committed memo forges a pass).
             .and_then(|path| specforge_common::fresh::read_private(path).ok())
-            .and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok())
-            .and_then(|mut read| {
-                // Answers it gives again go where a guest's go: read printable (ADR 0244).
-                hold_printable(&mut read, &[]);
-                serde_json::from_value(read).ok()
-            })
+            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
             .unwrap_or_default();
+        // Answers it gives again go where a guest's go (D-32(2)): each finding's words through the display door, its
+        // probes and carry as written.
+        for entry in book.entries.values_mut() {
+            entry.findings = std::mem::take(&mut entry.findings)
+                .into_iter()
+                .map(|finding| Finding::from(finding).written())
+                .collect();
+        }
         book.run += 1;
         book
     }

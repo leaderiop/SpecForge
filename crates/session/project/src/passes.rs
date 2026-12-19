@@ -9,8 +9,8 @@
 
 use specforge_common::{Diagnostic, codes};
 use specforge_diagnostics::{Codebook, Level, qualify};
-use specforge_protocol_types::{PassInput, PassOutput, PassSeverity, TestResults, Trigger};
-use specforge_wasm::{Encoded, ExtensionCalls};
+use specforge_protocol_types::{PassInput, PassSeverity, TestResults, Trigger};
+use specforge_wasm::{Encoded, ExtensionCalls, Passed};
 use std::collections::{HashMap, HashSet};
 
 use crate::baseline::Baseline;
@@ -132,7 +132,7 @@ fn sorted_ids(claims: &std::collections::HashSet<String>) -> Vec<String> {
 pub fn pass_findings(
     extension: &str,
     pass: &str,
-    output: PassOutput,
+    output: Passed,
     entities: &EntitySnapshot,
     codes: &Codebook,
 ) -> Vec<Diagnostic> {
@@ -155,7 +155,7 @@ fn code_misuse(
     codes_of: &Codebook,
     extension: &str,
     pass: &str,
-    output: &PassOutput,
+    output: &Passed,
 ) -> Vec<Diagnostic> {
     let mut seen = HashSet::new();
     let mut diagnostics = Vec::new();
@@ -284,8 +284,7 @@ pub fn run_extension_passes<'p>(
         let answer = calls.run_pass(&declared.extension, &pass.name, input);
         let findings = match answer {
             Ok(output) => {
-                let extra = output.summary.clone();
-                summary.extend(extra);
+                summary.extend(output.summary.printable());
                 let refused = (!output.values.is_empty() && !declared.is_compute_phase())
                     .then_some(output.values.len());
                 let mut findings = pass_findings(

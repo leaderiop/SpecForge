@@ -126,7 +126,7 @@ fn a_pass_answers_text_is_read_printable() {
     let output = ExtensionCalls::new(&runtime)
         .run_pass(EXT, "audit", &ExtensionCalls::encode(&PassInput::default()))
         .unwrap();
-    assert_eq!(output.summary["k\\u{1b}"], "v\\u{7}");
+    assert_eq!(output.summary.printable()["k\\u{1b}"], "v\\u{7}");
     let diagnostics = pass_diagnostics(EXT, output, |_| None);
     assert_eq!(diagnostics[0].message, format!("m{}", printable(HOSTILE)));
     assert_eq!(
@@ -145,13 +145,55 @@ fn a_verdicts_text_is_read_printable() {
     let got = ExtensionCalls::new(&runtime)
         .validate(EXT, "validate__x", &context())
         .unwrap();
+    // The field is data, through the data door; the value is prose, through the display door.
+    let specforge_wasm::Ruled::Fail { field, value } = got else {
+        panic!("{got:?}");
+    };
+    assert_eq!(field.as_deref(), Some("f\\u{1b}"));
+    assert_eq!(String::from(value.unwrap().printable()), "v\\u{7}");
+}
+
+/// An id with a credential's shape, which an answer names as data.
+const ID: &str = "AKIASTORE00000000001";
+/// A GitHub token an answer's words quote.
+const KEY: &str = "ghp_u8jzPde0IgxLd6GncfBAepfJBd0Kh8oQ3wEz";
+
+/// What a later step acts on is read as the guest wrote it (D-32(2)): a pass diagnostic's entity, a checker's probe
+/// and its carry; the words beside them are prose a door masks.
+#[specforge_test_macros::test(requirement = "FEATURE-013")]
+fn what_a_later_step_acts_on_is_read_exact() {
+    let pass = json!({"diagnostics": [{
+        "code": "G1", "severity": "Warning", "message": format!("see {KEY}"), "entity": ID
+    }]});
+    let plan = json!({"items": [{
+        "id": 0,
+        "findings": [{"code": "E093", "message": format!("see {KEY}")}],
+        "probes": [{"probe": "fs.stat", "root": "project", "path": ID}],
+        "carry": {"id": ID}
+    }]});
+    let runtime = InProcessRuntime::new()
+        .with(hostile)
+        .answer_raw(EXT, "__pass_audit", ok(&pass))
+        .answer_raw(
+            EXT,
+            specforge_protocol_types::CHECK_VALUES_EXPORT,
+            ok(&plan),
+        );
+    let calls = ExtensionCalls::new(&runtime);
+    let output = calls
+        .run_pass(EXT, "audit", &ExtensionCalls::encode(&PassInput::default()))
+        .unwrap();
+    let diagnostics = pass_diagnostics(EXT, output, |_| None);
+    assert_eq!(diagnostics[0].subject(), Some(ID));
+    assert_eq!(diagnostics[0].message, "see ‹masked›");
+    let checked = calls.check_values(EXT, &Default::default()).unwrap();
+    let item = checked.items[0].clone().written();
+    assert_eq!(item.carry, Some(json!({"id": ID})));
     assert_eq!(
-        got,
-        specforge_protocol_types::ValidatorVerdict::Fail {
-            field: Some("f\\u{1b}".into()),
-            value: Some("v\\u{7}".into())
-        }
+        serde_json::to_value(&item.probes).unwrap(),
+        json!([{"probe": "fs.stat", "root": "project", "path": ID}])
     );
+    assert_eq!(item.findings[0].message, "see ‹masked›");
 }
 
 #[specforge_test_macros::test(requirement = "FEATURE-013")]

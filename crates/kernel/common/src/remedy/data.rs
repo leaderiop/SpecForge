@@ -90,7 +90,7 @@ pub fn exact_lines(text: &str) -> Exact {
     clippy::disallowed_methods,
     reason = "the data door's escape: each ends in a brace, so a later display still masks a key after it"
 )]
-fn escaped_exact(text: &str, keep_lines: bool) -> Cow<'_, str> {
+pub(super) fn escaped_exact(text: &str, keep_lines: bool) -> Cow<'_, str> {
     let escapes = |at: usize, c: char| super::escapes(text, at, c, keep_lines);
     if !text.char_indices().any(|(at, c)| escapes(at, c)) {
         return Cow::Borrowed(text);

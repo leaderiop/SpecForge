@@ -109,7 +109,12 @@ impl Asking<'_> {
             let input = CheckValuesInput { phase, items };
             let answer = self.calls.check_values(extension, &input)?;
             let mut unanswered = keys.len();
-            for item in answer.items {
+            // Each finding's words through the display door; its probes and carry as the checker wrote them.
+            for item in answer
+                .items
+                .into_iter()
+                .map(specforge_wasm::CheckedItem::written)
+            {
                 if let Some(key) = keys.get(&item.id) {
                     unanswered = unanswered.saturating_sub(1);
                     shelf.keep(key.clone(), &item);

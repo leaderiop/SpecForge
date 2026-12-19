@@ -343,21 +343,36 @@ pub const DECLARED_LINES: &[&str] = &["starter_template", "config.template"];
 /// a registry's manifest), so every surface that later prints it carries the same harmless text.
 /// Idempotent, as [`printable`] is.
 pub fn hold_printable(value: &mut serde_json::Value, lines: &[&str]) {
-    hold(value, false, lines, "");
+    hold(value, escaped, false, lines, "");
 }
 
-/// `value`, held at the key `parent` ("" at the top).
-fn hold(value: &mut serde_json::Value, keep_lines: bool, lines: &[&str], parent: &str) {
+/// Every string of `value`, and every object key, held through the data door ([`exact`]; [`exact_lines`] under a key
+/// `lines` names, as [`hold_printable`] reads them): each control and bidirectional character escaped, nothing
+/// masked. An answer whose data a program acts on is held here where it is read (an extension's declaration: a kind,
+/// a field, an export, a name), so no surface prints a raw control from it, and an id with a credential's shape is
+/// still the id (D-32(2)); its words are written through the display door by their reader. Idempotent.
+pub fn hold_exact(value: &mut serde_json::Value, lines: &[&str]) {
+    hold(value, data::escaped_exact, false, lines, "");
+}
+
+/// `value`, held through `door` at the key `parent` ("" at the top).
+fn hold(
+    value: &mut serde_json::Value,
+    door: fn(&str, bool) -> Cow<'_, str>,
+    keep_lines: bool,
+    lines: &[&str],
+    parent: &str,
+) {
     use serde_json::Value;
     match value {
         Value::String(text) => {
-            if let Cow::Owned(held) = escaped(text, keep_lines) {
+            if let Cow::Owned(held) = door(text, keep_lines) {
                 *text = held;
             }
         }
         Value::Array(items) => items
             .iter_mut()
-            .for_each(|item| hold(item, false, lines, parent)),
+            .for_each(|item| hold(item, door, false, lines, parent)),
         Value::Object(map) => {
             let renamed: Vec<String> = map
                 .keys()
@@ -366,7 +381,7 @@ fn hold(value: &mut serde_json::Value, keep_lines: bool, lines: &[&str], parent:
                 .collect();
             for key in renamed {
                 if let Some(item) = map.remove(&key) {
-                    map.insert(escaped(&key, false).into_owned(), item);
+                    map.insert(door(&key, false).into_owned(), item);
                 }
             }
             for (key, item) in map.iter_mut() {
@@ -374,7 +389,7 @@ fn hold(value: &mut serde_json::Value, keep_lines: bool, lines: &[&str], parent:
                     Some((under, named)) => under == parent && named == key,
                     None => line == key,
                 });
-                hold(item, keeps, lines, key);
+                hold(item, door, keeps, lines, key);
             }
         }
         _ => {}
