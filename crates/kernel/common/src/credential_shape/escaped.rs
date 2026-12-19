@@ -235,6 +235,48 @@ fn every_escape_form_the_doc_names_masks_a_key_right_after_it() {
     }
 }
 
+/// A terminal reads an ANSI control sequence (ESC `[` or CSI, its parameter and intermediate bytes, and a final byte)
+/// whole and shows none of it, so a key right after one (`bad\u{1b}[2Jghp_…`, a refused plan's field name) is shown
+/// whole however its letters are joined to the sequence's: the mask reads the sequence as one boundary, raw and in
+/// every form a writer makes of it.
+#[test]
+fn a_key_right_after_an_ansi_control_sequence_is_masked_in_every_form() {
+    let mut checked = 0;
+    for key in &keys() {
+        for sequence in [
+            "\u{1b}[2J",
+            "\u{1b}[31m",
+            "\u{1b}[0;1;38;5;196m",
+            "\u{1b}[?25l",
+            "\u{1b}[ q",
+            "\u{9b}2J",
+            "\u{9b}1;2H",
+        ] {
+            let raw = format!("bad{sequence}{key}");
+            assert!(!redacted(&raw).contains(key.as_str()), "{raw:?}");
+            for (form, written) in forms(&raw) {
+                assert!(
+                    !redacted(&written).contains(key.as_str()),
+                    "{form} of {raw:?}: {written}"
+                );
+                let shown = crate::remedy::printable(&written).to_string();
+                assert!(!shown.contains(key.as_str()), "{form} of {raw:?}: {shown}");
+                checked += 1;
+            }
+        }
+    }
+    assert_eq!(checked, keys().len() * 7 * FORMS);
+    // A sequence with no final byte, or text that only looks like one, adds no boundary: what holds no key is whole.
+    for plain in [
+        "\\u{1b}[31mred",
+        "a\u{1b}[",
+        "x[2Jy",
+        "\\x1b[2Jsk-learn-pipeline",
+    ] {
+        assert!(matches!(redacted(plain), Cow::Borrowed(_)), "{plain:?}");
+    }
+}
+
 /// What the escape reading adds is only more: text that holds no key is shown as it was, and a key the text as written
 /// already shows is masked once, its escape kept.
 #[test]

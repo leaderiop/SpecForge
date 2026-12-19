@@ -64,8 +64,10 @@ fn project() -> TestProject {
     project
 }
 
-/// The three refused plans: an entity, a file and a field name, each holding a key behind ESC and U+202E.
-fn plans() -> [(&'static str, Value); 3] {
+/// The refused plans: an entity, a file and a field name, each holding a key behind ESC and U+202E; and a field name
+/// whose key is joined to the ANSI sequence before it (`bad\u{1b}[2Jghp_…`, the review's probe), which a terminal shows
+/// whole once it reads the sequence.
+fn plans() -> [(&'static str, Value); 4] {
     [
         (
             "entity",
@@ -81,6 +83,12 @@ fn plans() -> [(&'static str, Value); 3] {
             "field",
             json!({"ops": [{"op": "create", "kind": "milestone", "id": "N3", "title": "t", "file": "n.spec",
                             "revision": "absent", "fields": {hostile("FLDN"): "x"}}]}),
+        ),
+        (
+            "field after a sequence",
+            json!({"ops": [{"op": "create", "kind": "milestone", "id": "N4", "title": "t", "file": "n.spec",
+                            "revision": "absent",
+                            "fields": {"bad\u{1b}[2Jghp_FLDMKu8jzPde0IgxLd6GncfBAepfJBd0Kh8o": "x"}}]}),
         ),
     ]
 }

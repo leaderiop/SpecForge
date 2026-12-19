@@ -16,7 +16,8 @@
 //! the escape read as a boundary ([`escapes`] names each form read: a backslash and what follows it, Rust's Debug and
 //! `escape_*`, bstr's, serde_json's, toml's, YAML's, C's octal and Python's `\U`, and caret notation; in the decoded
 //! text too, `%5Ct`), so masking what any of those writers wrote finds every key the raw text held (D-27(2),
-//! D-28(6)). A form no reading names (an HTML entity, `M-` notation) is read only by the characters around it.
+//! D-28(6)). An ANSI control sequence, raw or escaped (`\u{1b}[2Jghp_…`), is also read whole as one boundary, as a
+//! terminal reads it, so a key joined to its final byte is found too (D-32(1)). A form no reading names (an HTML entity, `M-` notation) is read only by the characters around it.
 //!
 //! The readings cost time and memory linear in the text (D-28(5)): each reads every byte a bounded number of times
 //! (a braced `\u{…}` looks at most 7 bytes for its `}`), and they are built in turn, each dropped before the next, so
@@ -162,28 +163,40 @@ pub fn redacted_value(value: &serde_json::Value) -> serde_json::Value {
 fn credentials(text: &str, authority: bool) -> Covered {
     let mut found = Covered::new(text.len());
     found_in(text, authority, &mut found);
-    if !text.contains(['%', '\\', '^']) {
+    if !text.contains(['%', '\\', '^', '\u{1b}', '\u{9b}']) {
         return found;
     }
     if let Some(decoded) = reading(text, percent_escapes) {
         let mut within = Covered::new(decoded.len());
         found_in(&decoded, authority, &mut within);
-        if let Some(read) = reading(&decoded, escapes) {
-            let mut read_found = Covered::new(read.len());
-            found_in(&read, authority, &mut read_found);
-            drop(read);
-            origins(&decoded, escapes, &read_found, &mut within);
-        }
+        escaped_in(&decoded, authority, &mut within);
         drop(decoded);
         origins(text, percent_escapes, &within, &mut found);
     }
-    if let Some(read) = reading(text, escapes) {
-        let mut within = Covered::new(read.len());
-        found_in(&read, authority, &mut within);
-        drop(read);
-        origins(text, escapes, &within, &mut found);
-    }
+    escaped_in(text, authority, &mut found);
     found
+}
+
+/// The credentials found in `text`'s readings of its escapes, added to `found`: each escape read as a boundary
+/// ([`escapes`]), then, when `text` may hold one, each ANSI control sequence with its introducer read as one
+/// ([`sequences`]). Both are read, so a key right after the introducer (`\u{9b}ghp_…`, which a terminal shows but for
+/// its first letter) and one right after the whole sequence (`\u{1b}[2Jghp_…`) are each found.
+fn escaped_in(text: &str, authority: bool, found: &mut Covered) {
+    // Every ESC-introduced sequence holds a `[`; a CSI one, U+009B raw or its code in an escape (hex `9b`, octal `233`).
+    let may_hold_a_sequence = text.contains(['[', '\u{9b}'])
+        || ["9b", "9B", "233"].iter().any(|code| text.contains(code));
+    let readers: &[Reader] = match may_hold_a_sequence {
+        true => &[escapes, sequences],
+        false => &[escapes],
+    };
+    for &reader in readers {
+        if let Some(read) = reading(text, reader) {
+            let mut within = Covered::new(read.len());
+            found_in(&read, authority, &mut within);
+            drop(read);
+            origins(text, reader, &within, found);
+        }
+    }
 }
 
 /// A reading of a text: it walks the text once, in order, and hands each character it reads with the bytes of the
@@ -282,6 +295,19 @@ fn percent_escapes(text: &str, emit: &mut dyn FnMut(char, Range<usize>)) {
 ///
 /// Each look ahead is bounded (a braced escape looks at most 7 bytes past its `{`), so the walk is linear.
 fn escapes(text: &str, emit: &mut dyn FnMut(char, Range<usize>)) {
+    escapes_read(text, emit, false);
+}
+
+/// [`Reader`]: [`escapes`], and each ANSI control sequence ([`sequence`]) with what introduces it, written raw (ESC
+/// `[`, CSI) or as an escape that names ESC or CSI (`\u{1b}[`, `\x1b[`, `\033[`, `\e[`, `^[[`, `\u{9b}`), read as one
+/// tab.
+fn sequences(text: &str, emit: &mut dyn FnMut(char, Range<usize>)) {
+    escapes_read(text, emit, true);
+}
+
+/// [`escapes`], each control sequence read with its introducer when `sequences`.
+fn escapes_read(text: &str, emit: &mut dyn FnMut(char, Range<usize>), sequences: bool) {
+    let introduced = |code: Option<u32>| code.filter(|_| sequences);
     let bytes = text.as_bytes();
     let mut at = 0;
     while at < bytes.len() {
@@ -292,12 +318,27 @@ fn escapes(text: &str, emit: &mut dyn FnMut(char, Range<usize>)) {
                     at += 1;
                 }
                 if bytes.get(at) != Some(&b'^') {
+                    let name = at;
                     at += named(text, at);
+                    at += sequence(bytes, at, introduced(code_named(&text[name..at])));
                 }
                 emit('\t', start..at);
             }
             b'^' if matches!(bytes.get(at + 1), Some(b'@'..=b'[' | b']' | b'_' | b'?')) => {
+                let escape = bytes[at + 1] == b'[';
                 at += 2;
+                at += sequence(bytes, at, introduced(escape.then_some(ESC)));
+                emit('\t', start..at);
+            }
+            // A control sequence written raw: ESC and its `[`, or CSI (U+009B, two bytes in UTF-8).
+            0x1b if sequence(bytes, at + 1, introduced(Some(ESC))) > 0 => {
+                at += 1 + sequence(bytes, at + 1, Some(ESC));
+                emit('\t', start..at);
+            }
+            0xc2 if bytes.get(at + 1) == Some(&0x9b)
+                && sequence(bytes, at + 2, introduced(Some(CSI))) > 0 =>
+            {
+                at += 2 + sequence(bytes, at + 2, Some(CSI));
                 emit('\t', start..at);
             }
             _ => {
@@ -306,6 +347,47 @@ fn escapes(text: &str, emit: &mut dyn FnMut(char, Range<usize>)) {
                 emit(c, start..at);
             }
         }
+    }
+}
+
+/// ESC and CSI: the characters that start an ANSI control sequence.
+const ESC: u32 = 0x1b;
+const CSI: u32 = 0x9b;
+
+/// The character an escape's name (what follows its backslashes, [`named`]) writes, when it writes one by its code:
+/// `e`, `u{…}`, `u…`, `U…`, `x…` or octal digits.
+fn code_named(name: &str) -> Option<u32> {
+    let hex = |digits: &str| u32::from_str_radix(digits, 16).ok();
+    match name.as_bytes().first()? {
+        b'e' if name.len() == 1 => Some(ESC),
+        b'u' if name.starts_with("u{") => hex(name.get(2..name.len() - 1)?),
+        b'u' | b'U' | b'x' if name.len() > 1 => hex(&name[1..]),
+        b'0'..=b'7' => u32::from_str_radix(name, 8).ok(),
+        _ => None,
+    }
+}
+
+/// How many bytes from `at` of `bytes` the ANSI control sequence `introducer` starts (ECMA-48 5.4) takes, 0 when none
+/// ends there: after ESC a `[`, then (after ESC `[` or CSI) parameter bytes (`0`-`?`), intermediate bytes (space-`/`)
+/// and one final byte (`@`-`~`). A terminal reads the whole sequence and shows none of it, so a key right after it
+/// (`\u{1b}[2Jghp_…`) is shown whole: [`escapes`] reads the sequence with its introducer as one boundary. The walk
+/// stops at the first byte no sequence holds, which no introducer is, so the reading stays linear.
+fn sequence(bytes: &[u8], at: usize, introducer: Option<u32>) -> usize {
+    let body = match introducer {
+        Some(ESC) if bytes.get(at) == Some(&b'[') => at + 1,
+        Some(CSI) => at,
+        _ => return 0,
+    };
+    let mut end = body;
+    while matches!(bytes.get(end), Some(0x30..=0x3f)) {
+        end += 1;
+    }
+    while matches!(bytes.get(end), Some(0x20..=0x2f)) {
+        end += 1;
+    }
+    match bytes.get(end) {
+        Some(0x40..=0x7e) => end + 1 - at,
+        _ => 0,
     }
 }
 
