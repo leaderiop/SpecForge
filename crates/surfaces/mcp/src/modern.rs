@@ -100,17 +100,15 @@ fn decorate(mut response: JsonRpcResponse, method: &str) -> JsonRpcResponse {
     let Some(result) = response.result.as_mut().and_then(Json::members_mut) else {
         return response;
     };
-    result
-        .entry("resultType".into())
-        .or_insert_with(|| Json::String("complete".into()));
-    let meta = result.entry("_meta".into()).or_insert(json!({}).into());
+    result.or_insert("resultType", Json::String("complete".into()));
+    let meta = result.or_insert("_meta", json!({}).into());
     if let Some(meta) = meta.members_mut() {
         let info = serde_json::to_value(server_info()).unwrap_or_default();
-        meta.insert(SERVER_INFO_META.into(), info.into());
+        meta.insert(SERVER_INFO_META, info.into());
     }
     if crate::protocol::method::cacheable(method) {
-        result.insert("ttlMs".into(), Value::from(0).into());
-        result.insert("cacheScope".into(), Json::String("private".into()));
+        result.insert("ttlMs", Value::from(0).into());
+        result.insert("cacheScope", Json::String("private".into()));
     }
     response
 }

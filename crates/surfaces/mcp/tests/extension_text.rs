@@ -265,6 +265,40 @@ fn a_model_reads_every_answer_s_numbers_as_written_wherever_they_are() {
     }
 }
 
+/// A client's object that imitates serde_json's private key for a raw value is an ordinary object (D-34(12)): as a
+/// tool's arguments it reaches the guest as it was sent, and a whole message in its shape is no request. Before, the
+/// guest got the object the key's text spells, and the message was answered.
+#[specforge_test_macros::test(requirement = "FEATURE-050")]
+fn a_client_s_object_is_the_one_it_sent_whatever_its_key() {
+    let ext = Arc::new(
+        FakeExtension::new()
+            .with_tool(free_tool())
+            .with_output("mcp__free", json!({})),
+    );
+    let mut served = served(cmds_project(), &ext);
+    let inner = r#"{"$serde_json::private::RawValue":"{\"text\":\"spliced\"}"}"#;
+    let request = format!(
+        r#"{{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{{"name":"specforge.cmds.free","arguments":{inner}}}}}"#
+    );
+    served.handle_message(&request).expect("a reply");
+    let calls = ext.calls();
+    let (_, _, sent) = calls
+        .iter()
+        .find(|(_, export, _)| export == "mcp__free")
+        .expect("the tool ran");
+    assert_eq!(
+        sent["$serde_json::private::RawValue"], r#"{"text":"spliced"}"#,
+        "{sent}"
+    );
+    assert_eq!(sent.get("text"), None, "{sent}");
+
+    let ping = r#"{"jsonrpc":"2.0","id":2,"method":"ping"}"#;
+    let wrapped = json!({ "$serde_json::private::RawValue": ping }).to_string();
+    let reply: Value =
+        serde_json::from_str(&served.handle_message(&wrapped).expect("a reply")).unwrap();
+    assert_eq!(reply["error"]["code"], -32600, "{reply}");
+}
+
 /// An answer nested deeper than serde_json reads is never read deeper (D-33(2)): a text is prose, its keys masked, a
 /// tool's is refused as no JSON value, and the server answers the next call. Before, `"[" * 10000` in a resource's text
 /// ended the server's process.

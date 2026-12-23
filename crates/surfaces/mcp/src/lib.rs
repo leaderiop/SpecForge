@@ -95,7 +95,7 @@ impl McpServer {
     /// JSON, invalid UTF-8 included (RFC 8259 section 8.1), are a -32700
     /// Parse error.
     fn handle_bytes(&mut self, input: &[u8]) -> Option<String> {
-        let message: Value = match serde_json::from_slice(input) {
+        let message = match specforge_common::written_json::ordinary(input) {
             Ok(message) => message,
             Err(_) => {
                 let response =

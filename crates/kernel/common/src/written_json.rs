@@ -6,14 +6,16 @@
 //! One reader (D-33(2)): what it takes is what serde_json takes, in one pass over the text, each byte read a bounded
 //! number of times. Another program's text is read no deeper than serde_json reads one ([`Json::read`]), so none nested
 //! deeper exhausts the stack. serde_json's `Value` is not used to read one: it loses a number's text, and it reads an
-//! object whose first member is named `$serde_json::private::RawValue` as the JSON its value spells.
+//! object whose first member is named `$serde_json::private::RawValue` as the JSON its value spells. Where the host
+//! needs a `Value` of another program's text, [`ordinary`] reads one without that.
 
-use std::collections::BTreeMap;
+use std::fmt;
 
+use serde::de::{DeserializeSeed, MapAccess, SeqAccess, Visitor};
 use serde::ser::{SerializeMap, SerializeSeq};
 use serde::{Serialize, Serializer};
-use serde_json::Value;
 use serde_json::value::RawValue;
+use serde_json::{Map, Value};
 
 /// How deep serde_json reads arrays and objects inside one another (its recursion limit of 128 refuses the 128th).
 const LEVELS: usize = 127;
@@ -27,7 +29,59 @@ pub enum Json {
     Number(Box<RawValue>),
     String(String),
     Array(Vec<Json>),
-    Object(BTreeMap<String, Json>),
+    Object(Members),
+}
+
+/// An object's members in key order, each key once: one block of memory for the whole object, where a map takes a
+/// node of eleven for one member (a text of `{"a":1},` took 88 times its size).
+#[derive(Debug, Clone, Default)]
+pub struct Members(Vec<(Box<str>, Json)>);
+
+impl Members {
+    pub fn iter(&self) -> impl ExactSizeIterator<Item = (&str, &Json)> {
+        self.0.iter().map(|(key, item)| (&**key, item))
+    }
+
+    fn place(&self, key: &str) -> Result<usize, usize> {
+        self.0.binary_search_by(|(other, _)| (**other).cmp(key))
+    }
+
+    /// Set `key` to `item`.
+    pub fn insert(&mut self, key: &str, item: Json) {
+        match self.place(key) {
+            Ok(at) => self.0[at].1 = item,
+            Err(at) => self.0.insert(at, (key.into(), item)),
+        }
+    }
+
+    /// `key`'s value, set to `item` when it has none.
+    pub fn or_insert(&mut self, key: &str, item: Json) -> &mut Json {
+        let at = self.place(key).unwrap_or_else(|at| {
+            self.0.insert(at, (key.into(), item));
+            at
+        });
+        &mut self.0[at].1
+    }
+}
+
+/// Members in any order; a key given twice is its last.
+impl<K: Into<Box<str>>> FromIterator<(K, Json)> for Members {
+    fn from_iter<I: IntoIterator<Item = (K, Json)>>(members: I) -> Self {
+        let mut members: Vec<(Box<str>, Json)> = members
+            .into_iter()
+            .map(|(k, item)| (k.into(), item))
+            .collect();
+        members.sort_by(|(a, _), (b, _)| a.cmp(b));
+        members.dedup_by(|later, kept| {
+            let same = later.0 == kept.0;
+            if same {
+                std::mem::swap(&mut later.1, &mut kept.1);
+            }
+            same
+        });
+        members.shrink_to_fit();
+        Members(members)
+    }
 }
 
 impl Json {
@@ -73,14 +127,14 @@ impl Json {
             Json::Object(members) => Value::Object(
                 members
                     .iter()
-                    .map(|(key, item)| (key.clone(), item.to_value()))
+                    .map(|(key, item)| (key.to_string(), item.to_value()))
                     .collect(),
             ),
         }
     }
 
     /// An object's members.
-    pub fn members_mut(&mut self) -> Option<&mut BTreeMap<String, Json>> {
+    pub fn members_mut(&mut self) -> Option<&mut Members> {
         match self {
             Json::Object(members) => Some(members),
             _ => None,
@@ -153,6 +207,7 @@ impl Parser<'_> {
                 loop {
                     items.push(self.value(levels)?);
                     if self.takes(b']') {
+                        items.shrink_to_fit();
                         return Some(Json::Array(items));
                     }
                     if !self.takes(b',') {
@@ -163,9 +218,9 @@ impl Parser<'_> {
             b'{' => {
                 let levels = levels.checked_sub(1)?;
                 self.at += 1;
-                let mut members = BTreeMap::new();
+                let mut members = Vec::new();
                 if self.takes(b'}') {
-                    return Some(Json::Object(members));
+                    return Some(Json::Object(Members::default()));
                 }
                 loop {
                     self.next().filter(|&b| b == b'"')?;
@@ -173,9 +228,9 @@ impl Parser<'_> {
                     if !self.takes(b':') {
                         return None;
                     }
-                    members.insert(key, self.value(levels)?);
+                    members.push((key.into_boxed_str(), self.value(levels)?));
                     if self.takes(b'}') {
-                        return Some(Json::Object(members));
+                        return Some(Json::Object(members.into_iter().collect()));
                     }
                     if !self.takes(b',') {
                         return None;
@@ -207,6 +262,73 @@ impl Parser<'_> {
         RawValue::from_string(rest[..end].to_string())
             .ok()
             .map(Json::Number)
+    }
+}
+
+/// `text`, another program's, as the value serde_json reads and with the errors it gives, but for one object: one whose
+/// first member is serde_json's private name for a raw value is that object, as it is written (D-34(12)).
+pub fn ordinary(text: &[u8]) -> serde_json::Result<Value> {
+    let mut reader = serde_json::Deserializer::from_slice(text);
+    let value = Ordinary.deserialize(&mut reader)?;
+    reader.end()?;
+    Ok(value)
+}
+
+struct Ordinary;
+
+impl<'de> DeserializeSeed<'de> for Ordinary {
+    type Value = Value;
+
+    fn deserialize<D: serde::Deserializer<'de>>(self, reader: D) -> Result<Value, D::Error> {
+        reader.deserialize_any(self)
+    }
+}
+
+impl<'de> Visitor<'de> for Ordinary {
+    type Value = Value;
+
+    fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("any valid JSON value")
+    }
+
+    fn visit_unit<E>(self) -> Result<Value, E> {
+        Ok(Value::Null)
+    }
+
+    fn visit_bool<E>(self, b: bool) -> Result<Value, E> {
+        Ok(b.into())
+    }
+
+    fn visit_i64<E>(self, n: i64) -> Result<Value, E> {
+        Ok(n.into())
+    }
+
+    fn visit_u64<E>(self, n: u64) -> Result<Value, E> {
+        Ok(n.into())
+    }
+
+    fn visit_f64<E>(self, n: f64) -> Result<Value, E> {
+        Ok(n.into())
+    }
+
+    fn visit_str<E>(self, text: &str) -> Result<Value, E> {
+        Ok(text.into())
+    }
+
+    fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Value, A::Error> {
+        let mut items = Vec::new();
+        while let Some(item) = seq.next_element_seed(Ordinary)? {
+            items.push(item);
+        }
+        Ok(Value::Array(items))
+    }
+
+    fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Value, A::Error> {
+        let mut members = Map::new();
+        while let Some(key) = map.next_key()? {
+            members.insert(key, map.next_value_seed(Ordinary)?);
+        }
+        Ok(Value::Object(members))
     }
 }
 
@@ -247,8 +369,8 @@ impl Serialize for Json {
                 seq.end()
             }
             Json::Object(members) => {
-                let mut map = serializer.serialize_map(Some(members.len()))?;
-                for (key, item) in members {
+                let mut map = serializer.serialize_map(Some(members.iter().len()))?;
+                for (key, item) in members.iter() {
                     map.serialize_entry(key, item)?;
                 }
                 map.end()
@@ -394,6 +516,37 @@ mod tests {
             serde_json::from_str::<Value>(text).unwrap(),
             serde_json::json!({"a": 1})
         );
+    }
+
+    /// [`ordinary`] is serde_json's reading of every text but the one its private key starts, at any depth.
+    #[test]
+    fn an_ordinary_reading_differs_by_the_private_key_alone() {
+        const KEY: &str = "$serde_json::private::RawValue";
+        for text in [
+            r#"{"b":[1,-2,1.5,1e3,18446744073709551615,null,true,"x\u0041"],"a":{"a":1,"a":2}}"#,
+            "1e999",
+            "[1,]",
+            "{\"a\":1} x",
+            "\"\\ud800\"",
+            "",
+            &"[".repeat(200),
+        ] {
+            let theirs = serde_json::from_str::<Value>(text);
+            let ours = ordinary(text.as_bytes());
+            assert_eq!(ours.as_ref().ok(), theirs.as_ref().ok(), "{text}");
+            assert_eq!(
+                ours.err().map(|e| e.to_string()),
+                theirs.err().map(|e| e.to_string())
+            );
+        }
+        for text in [
+            format!(r#"[{{"{KEY}":"{{\"a\":1}}"}}]"#),
+            format!(r#"{{"{KEY}":"not json","b":1}}"#),
+            format!(r#"{{"{KEY}":7}}"#),
+        ] {
+            let read = ordinary(text.as_bytes()).unwrap();
+            assert_eq!(serde_json::to_string(&read).unwrap(), text);
+        }
     }
 
     /// Reading is linear in the text (before, each level was read again from its own text): a text nested as deep as

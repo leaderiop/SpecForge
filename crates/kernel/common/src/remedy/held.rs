@@ -110,8 +110,8 @@ impl Serialize for Marked<'_> {
             }
             // A key is read as a string value is (D-30(2)): data when the project holds it, else prose.
             Json::Object(members) => {
-                let mut map = serializer.serialize_map(Some(members.len()))?;
-                for (key, item) in members {
+                let mut map = serializer.serialize_map(Some(members.iter().len()))?;
+                for (key, item) in members.iter() {
                     match self.exact.contains(key) {
                         true => map.serialize_entry(&Data(key), &below(item))?,
                         false => map.serialize_entry(key, &below(item))?,

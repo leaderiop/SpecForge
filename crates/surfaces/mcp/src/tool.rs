@@ -10,7 +10,7 @@
 use serde::Serialize;
 use serde_json::{Value, json};
 use specforge_common::shape::Shape;
-use specforge_common::written_json::Json;
+use specforge_common::written_json::{Json, Members};
 use specforge_common::{Codebook, Diagnostic};
 
 use crate::protocol::JsonRpcResponse;
@@ -319,15 +319,15 @@ pub fn envelope(
             .map(|text| json!({ "type": "text", "text": text.written() }))
             .collect(),
     };
-    let mut result = std::collections::BTreeMap::from([
-        ("content".to_string(), Json::from(Value::Array(content))),
-        ("isError".to_string(), Json::Bool(is_error)),
+    let mut result = Members::from_iter([
+        ("content", Json::from(Value::Array(content))),
+        ("isError", Json::Bool(is_error)),
     ]);
     if let Payload::Json(object @ Json::Object(_)) = payload
         && structured
         && !is_error
     {
-        result.insert("structuredContent".to_string(), object);
+        result.insert("structuredContent", object);
     }
     if !diagnostics.is_empty() {
         meta.insert(
@@ -337,7 +337,7 @@ pub fn envelope(
         );
     }
     if !meta.is_empty() {
-        result.insert("_meta".to_string(), Value::Object(meta).into());
+        result.insert("_meta", Value::Object(meta).into());
     }
     JsonRpcResponse::success(id, Json::Object(result))
 }

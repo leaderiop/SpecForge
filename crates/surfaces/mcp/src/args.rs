@@ -350,7 +350,7 @@ impl Arg for Edits {
         let parsed;
         let value = match value {
             Value::String(text) => {
-                parsed = serde_json::from_str::<Value>(text)
+                parsed = specforge_common::written_json::ordinary(text.as_bytes())
                     .map_err(|e| format!("{name} is not JSON: {e}"))?;
                 &parsed
             }

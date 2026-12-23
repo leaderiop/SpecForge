@@ -290,8 +290,8 @@ fn percent_escapes(text: &str, emit: &mut dyn FnMut(char, Range<usize>)) {
 ///   digits and `}` (Rust's, the data door's), `u` and 4 hex digits (JSON's, serde_json's, toml's, YAML's, any case),
 ///   `U` and 8 hex digits (Python's, TOML's, YAML's), `x` and 2 hex digits (Rust's, bstr's, C's), 1 to 3 octal digits
 ///   (C's, git's quoted paths: `\033`, `\342\200\256`), or else any one character (a named escape, `\t \n \r \0 \e
-///   \" \' \/`, YAML's `\L \N \P \_`, an unknown letter, a space); a backslash at the end, or before a `^`, is a run
-///   alone;
+///   \" \' \/`, YAML's `\L \N \P \_`, an unknown letter, a space); a backslash at the end, or before a `^` or a control
+///   character (raw: an escape's name is written), is a run alone;
 /// - caret notation: `^` and one of `@`, `A`-`Z`, `[`, `]`, `_` or `?` (`^I`, `^[`).
 ///
 /// Where two forms overlap, the later one is read (D-29(2)): a `^` before a backslash or another `^` is read as itself,
@@ -497,7 +497,13 @@ fn named(text: &str, at: usize) -> usize {
             .take(3)
             .take_while(|b| (b'0'..=b'7').contains(b))
             .count(),
-        Some(_) => text[at..].chars().next().map_or(1, char::len_utf8),
+        // A control character is itself, whatever stands before it: a string sequence ends in `ESC \`, and the escape
+        // after it starts at its own ESC.
+        Some(_) => text[at..]
+            .chars()
+            .next()
+            .filter(|c| !c.is_control())
+            .map_or(0, char::len_utf8),
     }
 }
 

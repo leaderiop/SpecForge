@@ -209,6 +209,36 @@ fn keys_the_mask_writes_alike_are_numbered_in_linear_time() {
     assert!(whole <= bound, "16,000 keys {half:?}, 32,000 {whole:?}");
 }
 
+/// A JSON text another program answered is read in memory within a factor of its length, whatever it is made of
+/// (D-34(13)): before, an object of one member took a map's node of eleven (`{"a":1},` at 10 MB held 88 times that).
+/// Its shape decides the factor: what a value of one byte takes, its share of a list that doubles, and a number's text.
+#[test]
+fn a_json_text_is_read_in_memory_within_a_factor_of_its_length() {
+    let mut readings = Vec::new();
+    for (item, most) in [
+        ("{\"a\":1}", 16),
+        ("[1]", 26),
+        ("1", 34),
+        ("{}", 17),
+        ("\"\"", 17),
+        ("{\"a\":{\"b\":{\"c\":true}}}", 10),
+        ("{\"aaaaaaaa\":\"bbbbbbbb\",\"c\":null}", 6),
+    ] {
+        let text = format!(
+            "[{item}{}]",
+            format!(",{item}").repeat((4 << 20) / (item.len() + 1))
+        );
+        let before = HELD.with(Cell::get);
+        PEAK.with(|peak| peak.set(before));
+        let read = specforge_common::written_json::Json::read(&text);
+        let peak = usize::try_from(PEAK.with(Cell::get) - before).expect("a peak is no less");
+        assert!(read.is_some());
+        readings.push(format!("{item}: {} bytes, {peak} held", text.len()));
+        assert!(peak <= most * text.len(), "{readings:#?}");
+    }
+    eprintln!("{readings:#?}");
+}
+
 /// Each of `lines` (a name and the line) costs time within a fixed factor of a plain line of its length, and memory
 /// within two texts and two bits a byte.
 fn bounded(lines: &[(&str, String)]) {

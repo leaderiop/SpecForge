@@ -544,7 +544,7 @@ impl InProcessRuntime {
         input: &[u8],
         ports: Option<(Operation, Option<PortCall>)>,
     ) -> WasmCallResult {
-        let input_json: serde_json::Value = serde_json::from_slice(input)
+        let input_json: serde_json::Value = specforge_common::written_json::ordinary(input)
             .unwrap_or_else(|_| String::from_utf8_lossy(input).into_owned().into());
         self.calls.lock().expect("calls lock").push(RecordedCall {
             extension: extension.to_string(),

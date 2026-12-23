@@ -330,6 +330,13 @@ fn a_key_right_after_any_terminal_escape_is_masked_in_every_form() {
         "\u{1b}]R",
         "\u{1b}]P0112233",
         "\u{9d}R",
+        // A backslash before the next one's ESC or CSI: a string sequence ends in `ESC \`, and names nothing after it.
+        "\u{1b}]8;;\u{1b}\\\u{1b}[32m",
+        "\u{1b}\\\u{1b}[0m",
+        "\\\u{1b}(B",
+        "\\\u{1b}c",
+        "\\\u{9b}32m",
+        "\\\\\u{1b}[1",
     ];
     let mut checked = 0;
     for key in &keys() {
