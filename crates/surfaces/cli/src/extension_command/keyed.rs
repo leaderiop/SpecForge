@@ -90,6 +90,36 @@ fn a_usage_error_shows_an_allowed_value_masked_whatever_it_is_written_to() {
     }
 }
 
+/// A refusal's words are masked under `--format json` as under `human` (D-33(3)): a value the arg rule refuses, a
+/// word it does not take, a command that fails and a prompt argument its form refuses.
+#[specforge_test(requirement = "FEATURE-125")]
+fn a_refusal_s_message_and_suggestion_are_masked_in_every_format() {
+    let project = project();
+    let near = format!("{}x", &KEY[..39]);
+    for facts in SINKS {
+        for format in ["human", "json"] {
+            for args in [
+                &["send", "--how", near.as_str()][..],
+                &["send", KEY],
+                &["gate"],
+                &["say", "--tone", near.as_str()],
+            ] {
+                let args = [args, &["--format", format]].concat();
+                let (code, out, err) = ran(&project, facts, &args);
+                let what = format!("{facts:?} {args:?}: {out:?} {err:?}");
+                assert_ne!(code, 0, "{what}");
+                assert!(!err.contains(KEY) && !err.contains(&near), "{what}");
+                assert!(!out.contains(KEY), "{what}");
+                assert!(err.contains("‹masked›"), "{what}");
+                if format == "json" {
+                    let refused: serde_json::Value = serde_json::from_str(&err).expect(&what);
+                    assert!(refused["message"].is_string(), "{what}");
+                }
+            }
+        }
+    }
+}
+
 /// The program keeps each value exact: the one the person gives is the declared one, and a default is what is sent.
 #[specforge_test(requirement = "FEATURE-125")]
 fn a_command_is_sent_its_declared_values_exact() {

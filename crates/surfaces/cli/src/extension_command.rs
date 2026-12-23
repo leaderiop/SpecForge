@@ -194,7 +194,8 @@ pub(crate) fn run_in(
     let matches = match command_line(ext, &commands).try_get_matches_from(rest) {
         Ok(matches) => matches,
         Err(e) if json && !is_display(&e) => {
-            terminal.json_line(Stream::Err, &usage_error(&e, requested));
+            let refused = crate::shown::refusal(&usage_error(&e, requested));
+            terminal.json_line(Stream::Err, &refused);
             return INVALID_INPUT_EXIT;
         }
         Err(e) => return terminal.clap_error(&e),
@@ -219,7 +220,7 @@ pub(crate) fn run_in(
                 format.as_str()
             ),
         );
-        terminal.json_line(Stream::Err, &refused);
+        terminal.json_line(Stream::Err, &crate::shown::refusal(&refused));
         return INVALID_INPUT_EXIT;
     }
     let format = if picked.picks() {
@@ -314,29 +315,21 @@ fn ended(
 /// `error[no_project]: <message>`.
 fn written(error: &RunError, format: CommandFormat) -> String {
     match format {
-        CommandFormat::Json => {
-            let line = match error {
-                // The refusal of a gate carries what failed: each gated code and the errors in its scope.
-                RunError::Gate(refusal) => specforge_common::remedy::json_document(
-                    &serde_json::json!({
-                        "code": refusal.code, "message": refusal.message,
-                        "suggestion": refusal.suggestion, "data": refusal.data(),
-                    }),
-                    false,
-                ),
-                // What the guest was refused on its way to failing.
-                RunError::Call(call) if !call.denials.is_empty() => {
-                    let mut line = serde_json::to_value(error.to_command_error())
-                        .expect("command error serialization cannot fail");
-                    line["data"] = serde_json::json!({ "denials": call.denials });
-                    specforge_common::remedy::json_document(&line, false)
-                }
-                _ => specforge_common::remedy::json_document(&error.to_command_error(), false),
-            };
-            let mut line = String::from(line.expect("command error serialization cannot fail"));
-            line.push('\n');
-            line
-        }
+        CommandFormat::Json => match error {
+            // The refusal of a gate carries what failed: each gated code and the errors in its scope.
+            RunError::Gate(refusal) => crate::shown::refusal_line(&serde_json::json!({
+                "code": refusal.code, "message": refusal.message,
+                "suggestion": refusal.suggestion, "data": refusal.data(),
+            })),
+            // What the guest was refused on its way to failing.
+            RunError::Call(call) if !call.denials.is_empty() => {
+                let mut refused = serde_json::to_value(error.to_command_error())
+                    .expect("command error serialization cannot fail");
+                refused["data"] = serde_json::json!({ "denials": call.denials });
+                crate::shown::refusal_line(&refused)
+            }
+            _ => crate::shown::refusal_line(&error.to_command_error()),
+        },
         CommandFormat::Human => match error {
             RunError::Args(error) => crate::shown::held(format_args!("error: {error}\n")),
             RunError::Call(error) => {

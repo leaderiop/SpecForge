@@ -70,6 +70,25 @@ pub(crate) fn message(text: &str) -> Escaped {
     specforge_common::remedy::printable_lines(text)
 }
 
+/// A refusal under `--format json`, as the document it is written from (D-33(3)): its `message` and its
+/// `suggestion`, words a person reads that may quote a value, go through [`message`]'s door here, where the document is
+/// built, as the human format's line does; every other member is data, exact.
+pub(crate) fn refusal(refusal: &impl serde::Serialize) -> serde_json::Value {
+    let mut document = serde_json::to_value(refusal).expect("a refusal serializes");
+    for words in ["message", "suggestion"] {
+        if let Some(serde_json::Value::String(text)) = document.get_mut(words) {
+            *text = message(text).into();
+        }
+    }
+    document
+}
+
+/// [`refusal`] on one line of JSON text, for [`crate::extension_command::write_refusal`].
+pub(crate) fn refusal_line(refused: &impl serde::Serialize) -> String {
+    let line = specforge_common::remedy::json_document(&refusal(refused), false);
+    String::from(line.expect("a refusal serializes")) + "\n"
+}
+
 /// A JSON value a person reads on one line (a value a setting was set to, a summary's member): display JSON
 /// (`remedy::printable_json`), each string masked on its value, then escaped.
 pub(crate) fn json(value: &serde_json::Value) -> Escaped {

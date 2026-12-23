@@ -4,10 +4,12 @@
 use crate::pick::{FieldRows, Picked};
 use crate::terminal::{Stream, Terminal, err, outln};
 use serde_json::{Value, json};
+use specforge_common::written_json::Json;
 use specforge_ops::authoring::apply::{CommandRun, PlanOutcome};
 use specforge_ops::extension::command::CommandFormat;
 use specforge_ops::{OpError, Wrote};
 use specforge_protocol_types::CommandError;
+use std::collections::BTreeMap;
 use std::path::Path;
 
 /// Print `run` and return the exit code: the command's own when its plan was applied or previewed, 1 for a plan
@@ -78,11 +80,15 @@ fn printed(
     };
     match format {
         CommandFormat::Json => {
-            let printed = serde_json::from_str(&output.stdout)
-                .unwrap_or_else(|_| Value::String(output.stdout.clone()));
-            let mut document = json!({"output": printed, "plan": edited.document()});
+            // The command's answer as it wrote it, read as every answer is (D-33(2)): each number as written.
+            let printed = Json::read(&output.stdout)
+                .unwrap_or_else(|| Value::String(output.stdout.clone()).into());
+            let mut document = BTreeMap::from([
+                ("output", printed),
+                ("plan", json!(edited.document()).into()),
+            ]);
             if let Some(files) = edited.wrote.named(Some(root)) {
-                document["files_written"] = json!(files);
+                document.insert("files_written", json!(files).into());
             }
             terminal.json(&document);
         }
@@ -122,17 +128,9 @@ fn refused(refusal: &OpError, format: CommandFormat) -> String {
             "error[{}]: {}\n",
             refusal.code, refusal.message
         )),
-        CommandFormat::Json => {
-            let error = CommandError {
-                suggestion: refusal.suggestion.clone(),
-                ..CommandError::new(refusal.code.to_string(), refusal.message.clone())
-            };
-            let mut line = String::from(
-                specforge_common::remedy::json_document(&error, false)
-                    .expect("a command error serializes"),
-            );
-            line.push('\n');
-            line
-        }
+        CommandFormat::Json => crate::shown::refusal_line(&CommandError {
+            suggestion: refusal.suggestion.clone(),
+            ..CommandError::new(refusal.code.to_string(), refusal.message.clone())
+        }),
     }
 }
