@@ -393,7 +393,8 @@ pub(crate) fn failed_gate(refusal: &specforge_ops::OpError) -> String {
 
 /// `cli` with a subcommand per extension of the project at `root` that
 /// contributes commands, as `specforge <ext>` routes them: what shell
-/// completions are generated from. An extension whose short name is a
+/// completions are generated from, with only what a shell reads as a word
+/// ([`completions::completable`]). An extension whose short name is a
 /// built-in command's is left out (the built-in wins), and so is any
 /// command the host refuses.
 pub fn with_extension_commands(cli: Command, root: &ProjectRoot) -> Command {
@@ -417,7 +418,7 @@ pub(crate) fn with_commands_of(mut cli: Command, env: &Environment) -> Command {
             shorts.push(prompt.short());
         }
     }
-    for ext in shorts {
+    for ext in shorts.into_iter().filter(|ext| completions::is_word(ext)) {
         if cli.find_subcommand(ext).is_none() {
             let commands: Vec<&ExtensionCommand> = routed.of(ext).collect();
             let about = format!("{ext} extension commands");
@@ -428,7 +429,7 @@ pub(crate) fn with_commands_of(mut cli: Command, env: &Environment) -> Command {
                     route.declaration(),
                 ));
             }
-            cli = cli.subcommand(line);
+            cli = cli.subcommand(completions::completable(&line));
         }
     }
     cli
@@ -726,6 +727,7 @@ fn arg_values(command: &ExtensionCommand, matches: &ArgMatches) -> Map<String, V
     args
 }
 
+mod completions;
 #[cfg(test)]
 mod keyed;
 mod plan;
