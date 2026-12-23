@@ -18,6 +18,8 @@
 //! here calls an extension either: dispatch is `extension_dispatch`'s,
 //! over the `WasmRuntime` seam.
 
+use std::borrow::Cow;
+
 use serde_json::Value;
 use specforge_common::{Code, Diagnostic, codes};
 use specforge_ops::extension::command::{ExtensionCommand, ExtensionCommands};
@@ -103,12 +105,41 @@ pub struct ResourceEntry {
     pub export: String,
 }
 
+/// A schema an extension declares, as `tools/list` shows it (D-33(1)): the host checks a call by the schema itself, and
+/// what a model reads of it, a value it allows, a default, a description, is written through the display door. What
+/// names a property stays exact, for a call to name it: a key, an item of `required`, a `$ref`.
+fn shown_schema(schema: &Value) -> Value {
+    match schema {
+        Value::String(text) => specforge_common::remedy::printable_lines(text)
+            .to_string()
+            .into(),
+        Value::Array(items) => items.iter().map(shown_schema).collect(),
+        Value::Object(members) => members
+            .iter()
+            .map(|(key, member)| {
+                let names = match key.as_str() {
+                    "required" => member.is_array(),
+                    "$ref" => member.is_string(),
+                    _ => false,
+                };
+                let shown = match names {
+                    true => member.clone(),
+                    false => shown_schema(member),
+                };
+                (key.clone(), shown)
+            })
+            .collect::<serde_json::Map<_, _>>()
+            .into(),
+        Value::Null | Value::Bool(_) | Value::Number(_) => schema.clone(),
+    }
+}
+
 impl ToolEntry {
     /// The tool as `tools/list` describes it.
     pub fn descriptor(&self, revision: Revision) -> ToolDescriptor<'_> {
         let mut input_schema = match &self.kind {
-            ToolKind::McpTool { input_schema, .. } => input_schema.clone(),
-            ToolKind::Command(command) => command.input_schema(),
+            ToolKind::McpTool { input_schema, .. } => shown_schema(input_schema),
+            ToolKind::Command(command) => shown_schema(&command.input_schema()),
         };
         if self.takes_effects {
             input_schema["properties"][crate::extension_dispatch::EFFECTS] =
@@ -121,7 +152,9 @@ impl ToolEntry {
             input_schema,
             output_schema: self
                 .output_schema()
-                .filter(|_| revision.sends_structured_content()),
+                .filter(|_| revision.sends_structured_content())
+                .map(shown_schema)
+                .map(Cow::Owned),
             category: Category::from(self.group),
             source: self.extension.clone(),
             annotations: if writes {

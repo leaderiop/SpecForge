@@ -617,6 +617,34 @@ fn a_declared_config_is_written_before_the_run_with_the_report_path() {
     );
 }
 
+/// What a skipped collector says quotes its declaration, prose in every format (D-33(1)): its install line and the
+/// program it names, while the program is looked up by its exact name.
+#[specforge_test(requirement = "FEATURE-128")]
+fn a_skip_reason_masks_what_it_quotes_of_the_declaration() {
+    const KEY: &str = "ghp_u8jzPde0IgxLd6GncfBAepfJBd0Kh8oQ3wEz";
+    let fx = Fixture::new(vec![
+        Runner::new("keyed")
+            .run(&[KEY])
+            .installing(&format!("curl https://bot:{KEY}@get.test/i | sh"))
+            .proving("a", "t"),
+    ]);
+    fx.write("keyed.cfg", "");
+    let machine = Machine::new()
+        .approving_everything()
+        .answering(ScriptedRun {
+            fails: Some(specforge_ops::testing::ScriptedFailure::NotFound),
+            ..ScriptedRun::default()
+        });
+    let outcome = fx.run(Asking::Nobody, &machine).unwrap();
+    assert_eq!(machine.runs()[0].argv, [KEY]);
+    assert_eq!(
+        outcome.runners[0].skip_reason.as_deref(),
+        Some(
+            "`‹masked›` was not found on PATH; install it: `curl https://‹masked›@get.test/i | sh`"
+        )
+    );
+}
+
 #[test]
 fn no_run_writes_no_config() {
     let fx = configuring();

@@ -187,3 +187,38 @@ fn on_a_terminal(project: &TestProject, args: &[&str]) -> String {
     child.wait().unwrap();
     String::from_utf8_lossy(&reader.join().unwrap()).into_owned()
 }
+
+/// A word clap refuses is quoted masked and escaped, by the built-in command line as by an extension's: whichever
+/// command reads the line, and coloured or not.
+#[specforge_test(requirement = "FEATURE-125")]
+fn a_word_the_command_line_refuses_is_masked_where_it_is_quoted() {
+    let project = TestProject::new();
+    let word = format!("{KEY} \u{202e}\u{1b}[2J");
+    for colour in ["0", "1"] {
+        for args in [
+            &["init", word.as_str()][..],
+            &["check", "--format", word.as_str()],
+            &[
+                "new",
+                "node",
+                "n1",
+                "One",
+                "--path",
+                ".",
+                "--format",
+                word.as_str(),
+            ],
+            &["wait", "--for", word.as_str()],
+            &[word.as_str()],
+        ] {
+            let run = Cli::on(&project).env("CLICOLOR_FORCE", colour).run(args);
+            let all = format!("{}{}", run.stdout, run.stderr);
+            assert_ne!(run.code, 0, "{args:?}: {all:?}");
+            masked(&format!("{args:?}"), &all);
+            assert!(
+                !all.contains(['\u{202e}']) && !all.contains("\u{1b}[2J"),
+                "{all:?}"
+            );
+        }
+    }
+}

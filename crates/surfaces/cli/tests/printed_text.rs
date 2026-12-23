@@ -105,14 +105,8 @@ const DOORS: &[(&str, &str, usize, &str)] = &[
     (
         "crates/surfaces/cli/src/extension_command.rs",
         "write_document",
-        4,
-        "a guest's stderr, its stdout under `human`, clap's error, a human refusal",
-    ),
-    (
-        "crates/surfaces/cli/src/extension_command.rs",
-        "write_rendered",
-        1,
-        "clap's error, styled where the stream is coloured",
+        3,
+        "a guest's stderr, its stdout under `human`, a human refusal",
     ),
     (
         "crates/surfaces/cli/src/extension_command.rs",
@@ -164,9 +158,9 @@ const DOORS: &[(&str, &str, usize, &str)] = &[
     ),
     (
         "crates/surfaces/cli/src/main.rs",
-        "writer",
+        "write_document",
         1,
-        "clap_complete writes a shell's completion script",
+        "a shell's completion script (data into a pipe: a shell completes an allowed value by its exact text)",
     ),
     (
         "crates/surfaces/cli/src/mcp.rs",
@@ -191,12 +185,6 @@ const DOORS: &[(&str, &str, usize, &str)] = &[
         "write_json_text",
         1,
         "the model document as JSON",
-    ),
-    (
-        "crates/surfaces/cli/src/new.rs",
-        "write_document",
-        4,
-        "clap's error and long help",
     ),
     (
         "crates/surfaces/cli/src/notes.rs",
@@ -284,6 +272,9 @@ const STDIO: &[&str] = &[
     "dbg!(",
     "stdout()",
     "stderr()",
+    // Clap's own printing of an error, which holds the words typed raw (`Terminal::clap_error` holds them).
+    "error.print()",
+    "error.exit()",
 ];
 
 /// serde_json's own writers of JSON text, which leave C1 and the bidirectional controls raw.
@@ -371,7 +362,6 @@ fn violations(name: &str, source: &str) -> Vec<String> {
         "write_document",
         "write_rendered",
         "write_json_text",
-        "writer",
         "output",
     ] {
         let call = format!(".{door}(");

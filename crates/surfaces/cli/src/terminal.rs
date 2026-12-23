@@ -270,11 +270,36 @@ impl Terminal {
         }
     }
 
-    /// Write what a renderer that escapes on its own coloured (`render_diagnostics`, clap's styled output, `explain`'s
-    /// bold code) to `stream`, as it is: its colour is the one escape it holds. Only where `tests/printed_text.rs`
+    /// Write what a renderer that escapes on its own coloured (`render_diagnostics`, `explain`'s bold code) to `stream`, as it is: its colour is the one escape it holds. Only where `tests/printed_text.rs`
     /// allows it.
     pub(crate) fn write_rendered(&self, stream: Stream, text: &str) {
         locked(self.sink(stream)).emit(|writer| writer.write_all(text.as_bytes()));
+    }
+
+    /// Clap's own text (a help, a usage error): prose, which shows declared data (a default, an allowed value, D-33(1))
+    /// and the words that were typed, through the display door into a pipe as before a terminal, coloured as `stream`
+    /// is ([`crate::shown::styled`]). The command line itself keeps each value exact.
+    pub(crate) fn write_clap(&self, stream: Stream, text: &clap::builder::StyledStr) {
+        let color = match stream {
+            Stream::Out => self.facts().color_out,
+            Stream::Err => self.facts().color_err,
+        };
+        let held = String::from(match color {
+            true => crate::shown::styled(&text.ansi().to_string()),
+            false => crate::shown::text(&text.to_string()),
+        });
+        locked(self.sink(stream)).emit(|writer| writer.write_all(held.as_bytes()));
+    }
+
+    /// Write clap's `error` (a help asked for with a flag is one) where clap writes it ([`Self::write_clap`]): the exit
+    /// code clap gives it.
+    pub(crate) fn clap_error(&self, error: &clap::Error) -> i32 {
+        let stream = match error.use_stderr() {
+            true => Stream::Err,
+            false => Stream::Out,
+        };
+        self.write_clap(stream, &error.render());
+        error.exit_code()
     }
 
     /// Whether stdout's reader has gone: a long-running command (`watch`,
@@ -359,16 +384,6 @@ impl Terminal {
         Output(self)
     }
 
-    /// A writer onto `stream` for code that wants `&mut dyn Write`
-    /// (`clap_complete::generate`). It locks the stream per write call,
-    /// never across calls.
-    pub(crate) fn writer(&self, stream: Stream) -> StreamWriter<'_> {
-        StreamWriter {
-            terminal: self,
-            stream,
-        }
-    }
-
     /// The rest of the input (`specforge format --stdin`).
     pub(crate) fn read_to_string(&self) -> io::Result<String> {
         let mut text = String::new();
@@ -414,24 +429,6 @@ impl Write for Output<'_> {
 
     fn flush(&mut self) -> io::Result<()> {
         locked(self.0.sink(Stream::Out)).reporting(|writer| writer.flush())
-    }
-}
-
-/// What [`Terminal::writer`] gives.
-pub(crate) struct StreamWriter<'t> {
-    terminal: &'t Terminal,
-    stream: Stream,
-}
-
-impl Write for StreamWriter<'_> {
-    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
-        locked(self.terminal.sink(self.stream)).emit(|writer| writer.write_all(buf));
-        Ok(buf.len())
-    }
-
-    fn flush(&mut self) -> io::Result<()> {
-        locked(self.terminal.sink(self.stream)).emit(|writer| writer.flush());
-        Ok(())
     }
 }
 

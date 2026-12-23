@@ -218,6 +218,49 @@ fn a_pass_diagnostic_naming_an_entity_carries_it_as_data() {
     );
 }
 
+/// The file a pass's span names is exact when the project holds it, a spec file or any other, whatever its name looks
+/// like, and prose when it holds none (D-33(4)): a name that names nothing is any text of the guest's.
+#[specforge_test(requirement = "FEATURE-013")]
+fn a_file_a_pass_names_is_exact_only_when_the_project_holds_it() {
+    const SPEC_FILE: &str = "ASIAPACIFICSALES2024.spec";
+    const DOC: &str = "docs/ASIAPACIFICSALES2025.md";
+    const KEY: &str = "ghp_u8jzPde0IgxLd6GncfBAepfJBd0Kh8oQ3wEz";
+    fn naming(_: &PassInput) -> Vec<PassDiagnostic> {
+        [SPEC_FILE, DOC, KEY]
+            .into_iter()
+            .map(|file| {
+                PassDiagnostic::warning("W952", "named").with_span(PassSpan {
+                    file: file.into(),
+                    start_line: 1,
+                    start_col: 1,
+                    end_line: 1,
+                    end_col: 2,
+                })
+            })
+            .collect()
+    }
+    let dir = project(SPEC)
+        .file(SPEC_FILE, "gadget third \"Third\" {\n}\n")
+        .file(DOC, "x\n");
+    let runtime = InProcessRuntime::new().with(|| {
+        let mut c = ContributionsBuilder::new(ExtensionMeta::new(EXT, "1.0.0"));
+        c.kind("gadget", |k| {
+            k.keyword("gadget");
+        });
+        c.pass("naming", |p| {
+            p.phase("check").run(naming);
+        });
+        c
+    });
+    let diagnostics = dir.compile_in(Arc::new(runtime)).diagnostics();
+    let mut files: Vec<&str> = with_code(&diagnostics, "W952")
+        .iter()
+        .map(|d| d.span.as_ref().unwrap().file.as_str())
+        .collect();
+    files.sort_unstable();
+    assert_eq!(files, [SPEC_FILE, DOC, "‹masked›"], "{diagnostics:?}");
+}
+
 #[specforge_test(requirement = "FEATURE-013")]
 fn a_session_reports_check_pass_diagnostics_after_an_update() {
     let dir = project("gadget good \"Good\" {\n}\n");
@@ -455,6 +498,7 @@ fn a_pass_finding_with_a_code_it_may_not_use_is_reported() {
         "audit",
         specforge_wasm::Passed::from(output),
         &specforge_registry::EntitySnapshot::default(),
+        None,
         &book,
     );
 
@@ -537,6 +581,7 @@ fn a_pass_finding_of_a_machine_code_is_marked_machine() {
         "links",
         specforge_wasm::Passed::from(output),
         &specforge_registry::EntitySnapshot::default(),
+        None,
         &book,
     );
     let marked: Vec<_> = findings

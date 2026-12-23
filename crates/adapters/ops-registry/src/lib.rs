@@ -642,7 +642,7 @@ fn read_declaration(
     if manifest.trim().is_empty() {
         return Err(unreadable("the registry served none".to_string()));
     }
-    let mut value: serde_json::Value =
+    let value: serde_json::Value =
         serde_json::from_str(manifest).map_err(|e| unreadable(e.to_string()))?;
     if value.get("manifestVersion").is_some() {
         return Err(unreadable(
@@ -653,9 +653,11 @@ fn read_declaration(
              the declaration it reads from the binary"
         )));
     }
-    // As a loaded binary's declaration is read (ADR 0244): its peers go into the lock.
-    specforge_common::remedy::hold_printable(&mut value, specforge_common::remedy::DECLARED_LINES);
-    serde_json::from_value(value).map_err(|e| unreadable(e.to_string()))
+    // As a loaded binary's declaration is written (D-33(11)): its words through the display door, its data (a name, a
+    // peer the lock takes) exact.
+    serde_json::from_value(value)
+        .map(specforge_ops::extension::declared)
+        .map_err(|e| unreadable(e.to_string()))
 }
 
 #[cfg(test)]

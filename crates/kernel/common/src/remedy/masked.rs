@@ -187,11 +187,11 @@ fn masking_what_an_escape_wrote_finds_nothing_more() {
 
 #[test]
 fn a_held_value_is_masked_in_every_string_and_key() {
-    let mut value = serde_json::json!({ format!("k\n{KEY}"): [format!("v\u{1b}{KEY}")], "starter_template": format!("a\n{KEY}\n") });
-    hold_printable(&mut value, DECLARED_LINES);
+    let mut value = serde_json::json!({ format!("k\n{KEY}"): [format!("v\u{1b}{KEY}")], "other": format!("a\n{KEY}\n") });
+    hold_printable(&mut value);
     assert_eq!(
         value,
-        serde_json::json!({ "k\\n‹masked›": ["v\\u{1b}‹masked›"], "starter_template": "a\n‹masked›\n" })
+        serde_json::json!({ "k\\n‹masked›": ["v\\u{1b}‹masked›"], "other": "a\\n‹masked›\\n" })
     );
 }
 
@@ -235,7 +235,7 @@ fn every_key_is_held_as_every_string_is() {
         KEY: 1, other.as_str(): 2, "plain": {format!("a {KEY}\u{1b}"): KEY}, "‹masked› (2)": 3,
     });
     let mut shown = value.clone();
-    hold_printable(&mut shown, &[]);
+    hold_printable(&mut shown);
     assert_eq!(
         shown,
         serde_json::json!({
@@ -243,10 +243,10 @@ fn every_key_is_held_as_every_string_is() {
         })
     );
     let mut again = shown.clone();
-    hold_printable(&mut again, &[]);
+    hold_printable(&mut again);
     assert_eq!(again, shown, "holding is idempotent");
     let mut exact = value;
-    hold_exact(&mut exact, &[]);
+    hold_exact(&mut exact);
     assert_eq!(exact[KEY], 1);
     assert_eq!(exact["plain"][format!("a {KEY}\\u{{1b}}")], KEY);
 }

@@ -10,7 +10,8 @@
 //!   reads it, masked and escaped as a line is, its lines kept. Never JSON. `tests/printed_text.rs` allows it only
 //!   where the text is a document, each place with its reason.
 //! - Rendered colour ([`crate::terminal::Terminal::write_rendered`]): what a renderer that escapes on its own coloured
-//!   (`render_diagnostics`, clap's styled help, `explain`'s bold code), written as it is; allowed the same way.
+//!   (`render_diagnostics`, `explain`'s bold code), written as it is; allowed the same way. Clap's help and errors
+//!   have their own writer ([`crate::terminal::Terminal::write_clap`]), which holds them ([`styled`]).
 //! - JSON ([`crate::terminal::Terminal::json`], `json_line`, `write_json_text`): data, the data door's text
 //!   (`remedy::json_document`, `remedy::exact_json`): exact, the same bytes into a pipe and before a terminal, never
 //!   masked or escaped again (D-26).
@@ -43,6 +44,12 @@ pub(crate) fn held(line: fmt::Arguments<'_>) -> String {
 /// message quotes is already on one line: its builder escaped it ([`specforge_common::remedy::printable`]).
 pub(crate) fn text(text: &str) -> Escaped {
     specforge_common::remedy::printable_lines(text)
+}
+
+/// Text a renderer styled for a stream that takes colour (clap's help and errors): [`text`]'s door, the renderer's
+/// colours kept.
+pub(crate) fn styled(text: &str) -> Escaped {
+    specforge_common::remedy::printable_styled(text)
 }
 
 /// One line of written text (a name, an alias, a scheme, a value, a path, a note): [`text`]'s escapes, a line break
@@ -80,6 +87,25 @@ mod tests {
         assert_eq!(line(written), "a\\u{1b}[31m\\u{202e}b\\nerror[E001]: c\\td");
         assert_eq!(text("plain"), "plain");
         assert_eq!(line("plain"), "plain");
+    }
+
+    /// A styled text keeps its renderer's colours and nothing else a terminal acts on, and a key it colours is masked.
+    #[test]
+    fn a_styled_text_keeps_its_colours_and_masks_the_key_they_wrap() {
+        let key = "ghp_u8jzPde0IgxLd6GncfBAepfJBd0Kh8oQ3wEz";
+        for (written, shown) in [
+            (
+                format!("\u{1b}[1m--how\u{1b}[0m [default: \u{1b}[1;32m{key}\u{1b}[0m]\n  x"),
+                "\u{1b}[1m--how\u{1b}[0m [default: \u{1b}[1;32m‹masked›\u{1b}[0m]\n  x",
+            ),
+            (
+                "\u{1b}]0;t\u{7}\u{1b}[2J\u{1b}[31\u{1b}[m\u{202e}".to_string(),
+                "\\u{1b}]0;t\\u{7}\\u{1b}[2J\\u{1b}[31\u{1b}[m\\u{202e}",
+            ),
+            ("plain".to_string(), "plain"),
+        ] {
+            assert_eq!(styled(&written), shown);
+        }
     }
 
     #[test]

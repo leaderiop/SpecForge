@@ -627,6 +627,27 @@ fn a_pass_answer_is_bare_or_with_a_summary_and_its_diagnostics_are_canonical() {
     assert_eq!(order, ["none", "a", "c", "b"]);
 }
 
+/// The entity a pass names is exact when the graph holds it, and prose when it does not (D-33(4)): a name that names
+/// nothing is any text of the guest's.
+#[specforge_test_macros::test(requirement = "FEATURE-013")]
+fn an_entity_a_pass_names_is_exact_only_when_the_graph_holds_it() {
+    const HELD: &str = "ghp_IDENT4vUCsMehGAkWvj7FAc9QeWJKY40uvSw";
+    const KEY: &str = "ghp_u8jzPde0IgxLd6GncfBAepfJBd0Kh8oQ3wEz";
+    let output = PassOutput {
+        diagnostics: vec![
+            PassDiagnostic::warning("X1", "a").with_entity(HELD),
+            PassDiagnostic::warning("X2", "b").with_entity(KEY),
+        ],
+        ..Default::default()
+    };
+    let span_of = |id: &str| (id == HELD).then(|| span(7));
+    let subjects: Vec<String> = pass_diagnostics(EXT, Passed::from(output), span_of)
+        .iter()
+        .map(|d| d.subject().unwrap().to_string())
+        .collect();
+    assert_eq!(subjects, [HELD, "‹masked›"]);
+}
+
 #[specforge_test_macros::test(requirement = "FEATURE-013")]
 fn extension_calls_hold_their_contract() {
     let runtime = runtime();

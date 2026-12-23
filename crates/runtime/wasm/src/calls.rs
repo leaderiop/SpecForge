@@ -29,7 +29,7 @@ use crate::reported::{Checked, Noted, Passed, Ruled};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
-use specforge_common::remedy::{DECLARED_LINES, hold_exact, printable};
+use specforge_common::remedy::{hold_printable, printable};
 use specforge_common::written_json::Json;
 use specforge_common::{Diagnostic, DiagnosticData, Severity, SourceSpan, Sym, codes};
 use specforge_protocol_types::{
@@ -195,20 +195,20 @@ impl<'r> ExtensionCalls<'r> {
         let bytes = encode(operation, extension, export, &request)?;
         let answer = self.call_raw(operation, extension, export, &bytes)?;
         let expected = "HandshakeResponse";
-        let wire = held(operation, &answer)
+        let mut wire: Value = serde_json::from_slice(&answer)
             .map_err(|e| malformed(operation, extension, export, expected, &e))?;
-        let response: HandshakeResponse = serde_json::from_value(wire.clone())
+        let mut response: HandshakeResponse = serde_json::from_value(wire.clone())
             .map_err(|e| malformed(operation, extension, export, expected, &e))?;
-        // The sandbox reads the held policy: W153 quotes its keys.
-        let sandbox = Sandbox::of(
-            &response.name,
-            wire.get("sandbox_policy")
-                .filter(|policy| !policy.is_null()),
-        );
+        crate::protocol::greeting(&mut response);
+        // W153 quotes the policy's keys: words.
+        let mut policy = wire["sandbox_policy"].take();
+        hold_printable(&mut policy);
+        let sandbox = Sandbox::of(&response.name, Some(&policy).filter(|p| !p.is_null()));
         Ok(Handshake { response, sandbox })
     }
 
-    /// `__describe` of `category`.
+    /// `__describe` of `category`: its items raw, which the loader reads into descriptors and writes each string of
+    /// through its door ([`crate::protocol::load_declaration`]).
     pub fn describe(
         &self,
         extension: &str,
@@ -288,7 +288,8 @@ impl<'r> ExtensionCalls<'r> {
         Ok(Prompted::from(output))
     }
 
-    /// An MCP resource's export, reading `uri`.
+    /// An MCP resource's export, reading `uri`. Its content is raw, prose each surface writes through its door; its MIME
+    /// type is a word, which no host code reads (D-33(1)).
     pub fn read_mcp_resource(
         &self,
         extension: &str,
@@ -304,6 +305,12 @@ impl<'r> ExtensionCalls<'r> {
             export,
             &request,
             "McpResourceContent",
+        )
+        .map(
+            |McpResourceContent { content, mime_type }| McpResourceContent {
+                content,
+                mime_type: printable(&mime_type).into(),
+            },
         )
     }
 
@@ -550,8 +557,11 @@ fn splice(bytes: &[u8], members: &serde_json::Map<String, Value>) -> Vec<u8> {
     out
 }
 
-/// Decode an export's `answer` as the protocol type `expected` names; a text-reading operation's
-/// answer is read as JSON first ([`held`]).
+/// Decode an export's `answer` as the protocol type `expected` names, never masked (D-31, D-33(1)). Every answer is
+/// read whole and typed where it is decoded, each string prose or data its named reader acts on: a prompt's, a
+/// renderer's and a hook's ([`crate::answers`]), a pass's, a rule's and a checker's ([`crate::reported`]), a
+/// declaration's ([`crate::protocol::load_declaration`]). A text-reading operation's answer is read as JSON first, so a
+/// member it repeats is its last.
 pub(crate) fn decode<O: DeserializeOwned>(
     operation: Operation,
     extension: &str,
@@ -560,25 +570,11 @@ pub(crate) fn decode<O: DeserializeOwned>(
     expected: &'static str,
 ) -> Result<O, CallError> {
     let decoded = if operation.reads_text() {
-        held(operation, answer).and_then(serde_json::from_value)
+        serde_json::from_slice::<Value>(answer).and_then(serde_json::from_value)
     } else {
         serde_json::from_slice(answer)
     };
     decoded.map_err(|e| malformed(operation, extension, export, expected, &e))
-}
-
-/// `answer` as JSON, never masked (D-31, D-32(2)). Every answer is read whole and typed where it is decoded: a
-/// prompt's, a renderer's and a hook's words ([`crate::answers`]), a pass's, a rule's and a checker's
-/// ([`crate::reported`]) as prose each reader writes through the display door, and what a program acts on beside them
-/// as data. A declaration (a handshake, a describe) is held through the data door, its file texts (a starter template,
-/// a process's config template) keeping their lines; the loader writes its words through the display door
-/// ([`crate::protocol::load_declaration`]).
-fn held(operation: Operation, answer: &[u8]) -> Result<Value, serde_json::Error> {
-    let mut value: Value = serde_json::from_slice(answer)?;
-    if matches!(operation, Operation::Handshake | Operation::Describe) {
-        hold_exact(&mut value, DECLARED_LINES);
-    }
-    Ok(value)
 }
 
 fn malformed(
@@ -613,7 +609,8 @@ pub(crate) fn encode<T: Serialize>(
 /// them in. Each names `extension` as its origin
 /// ([`Diagnostic::from_extension`]); one without a span that names an entity
 /// gets that entity's (`span_of`), and one that names an entity carries it
-/// as `DiagnosticData::Subject`, exact. Its message and suggestion are written through the display door.
+/// as `DiagnosticData::Subject`: exact when `span_of` finds it, else prose (D-33(4)), as its message and suggestion
+/// are, written through the display door.
 pub fn pass_diagnostics(
     extension: &str,
     output: Passed,
@@ -644,7 +641,13 @@ pub fn pass_diagnostics(
             // The entity the guest names is the diagnostic's subject,
             // even one the graph lacks: navigation reads data, never the
             // message (ADR 0016). A guest's own `data` is not carried.
-            reported.data = entity.map(|entity| Box::new(DiagnosticData::Subject { entity }));
+            reported.data = entity.map(|named| {
+                let entity = match span_of(&named) {
+                    Some(_) => named,
+                    None => printable(&named).into(),
+                };
+                Box::new(DiagnosticData::Subject { entity })
+            });
             reported.placed_at_subject(&span_of)
         })
         .collect();

@@ -276,16 +276,14 @@ fn declared() -> clap::Command {
 fn main() {
     // A program the runner started is in its own group, out of the terminal's reach: Ctrl-C ends it here.
     specforge_process::stop_on_interrupt();
+    let terminal = Terminal::process();
     let cli = Cli::try_parse().unwrap_or_else(|error| {
+        let code = terminal.clap_error(&error);
+        terminal.flush();
         // clap exits 2 on a usage error, which a host reads as a block; `hook` refuses with 1 (ADR 0324).
         let hook = std::env::args().nth(1).as_deref() == Some("hook");
-        if hook && error.use_stderr() {
-            let _ = error.print();
-            std::process::exit(1);
-        }
-        error.exit()
+        std::process::exit(if hook { code.min(1) } else { code })
     });
-    let terminal = Terminal::process();
     let ports = ports();
 
     let exit_code = match cli.command {
@@ -329,12 +327,11 @@ fn completions(shell: Shell, project: &project::ProjectArg, terminal: &Terminal)
         }
     };
     let mut cmd = extension_command::with_extension_commands(declared(), &root);
-    clap_complete::generate(
-        shell,
-        &mut cmd,
-        "specforge",
-        &mut terminal.writer(Stream::Out),
-    );
+    // A document that holds what an extension declares: a shell completes a value by its exact text.
+    let mut script = Vec::new();
+    clap_complete::generate(shell, &mut cmd, "specforge", &mut script);
+    let script = String::from_utf8(script).expect("a completion script is UTF-8");
+    terminal.write_document(Stream::Out, &script);
     Exit::Passed
 }
 

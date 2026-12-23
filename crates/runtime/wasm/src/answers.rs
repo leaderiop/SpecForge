@@ -37,17 +37,16 @@ impl fmt::Debug for Said {
 }
 
 impl From<PromptOutput> for Prompted {
-    fn from(output: PromptOutput) -> Self {
+    fn from(PromptOutput { messages, subject }: PromptOutput) -> Self {
         Prompted {
-            messages: output
-                .messages
+            messages: messages
                 .into_iter()
                 .map(|PromptMessage { role, text }| Said {
                     role,
                     text: Prose::new(text),
                 })
                 .collect(),
-            subject: output.subject,
+            subject,
         }
     }
 }
@@ -82,14 +81,24 @@ impl fmt::Debug for Hooked {
 
 impl From<HookOutput> for Hooked {
     fn from(output: HookOutput) -> Self {
+        // Taken apart whole, so a member the protocol adds is named here before it builds (D-33(1)).
+        let HookOutput {
+            decision,
+            reason,
+            context,
+            notice,
+            statusline,
+            plan,
+            state,
+        } = output;
         Hooked {
-            decision: output.decision,
-            reason: output.reason.map(Prose::new),
-            context: output.context.map(Prose::new),
-            notice: output.notice.map(Prose::new),
-            statusline: output.statusline.map(Prose::new),
-            plan: output.plan,
-            state: output.state,
+            decision,
+            reason: reason.map(Prose::new),
+            context: context.map(Prose::new),
+            notice: notice.map(Prose::new),
+            statusline: statusline.map(Prose::new),
+            plan,
+            state,
         }
     }
 }

@@ -122,7 +122,7 @@ pub struct RunnerResult {
 }
 
 impl RunnerResult {
-    /// `collector`, skipped for `why`: nothing ran, read or recorded.
+    /// `collector`, skipped for `why`, prose that may quote its declaration (D-33(1)): nothing ran, read or recorded.
     fn skipped(collector: &Collector, why: String) -> Self {
         Self {
             name: specforge_common::remedy::Data(collector.name.clone()),
@@ -133,7 +133,7 @@ impl RunnerResult {
             tests: None,
             facts: 0,
             plan: None,
-            skip_reason: Some(why),
+            skip_reason: Some(specforge_common::remedy::printable_lines(&why).into()),
             syntax: None,
         }
     }

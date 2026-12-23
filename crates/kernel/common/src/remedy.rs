@@ -315,6 +315,34 @@ pub fn printable_lines(text: &str) -> Escaped {
     Escaped(escaped(text, true).into_owned())
 }
 
+/// [`printable_lines`] of text a renderer styled (clap's coloured help, D-33(1)): each style sequence it holds
+/// (`ESC [ 1;31 m`) is kept, the one thing in it a terminal acts on. Masked whole first, a style read as the boundary it
+/// is, so a key it colours is found.
+pub fn printable_styled(text: &str) -> Escaped {
+    const INTRODUCER: &str = "\u{1b}[";
+    let masked = crate::credential_shape::redacted(text);
+    let mut out = String::with_capacity(masked.len());
+    let mut rest: &str = &masked;
+    while let Some(at) = rest.find(INTRODUCER) {
+        let (before, sequence) = rest.split_at(at);
+        out.push_str(&escape_each(before, true));
+        let parameters = &sequence[INTRODUCER.len()..];
+        let after = parameters.trim_start_matches(|c: char| c.is_ascii_digit() || c == ';');
+        rest = match after.strip_prefix('m') {
+            Some(styled) => {
+                out.push_str(&sequence[..sequence.len() - styled.len()]);
+                styled
+            }
+            None => {
+                out.push_str(&escape_each(INTRODUCER, true));
+                parameters
+            }
+        };
+    }
+    out.push_str(&escape_each(rest, true));
+    Escaped(out)
+}
+
 /// Where byte `at` of `text` lands in [`printable_lines`]`(text)`: moved by each credential masked before it (one
 /// inside a credential lands inside its mask, at most its end), then by the widening of every escaped character
 /// before it. `at` past the end is moved by every mask and every escape.
@@ -332,50 +360,31 @@ pub fn printable_lines_at(text: &str, at: usize) -> usize {
         .sum::<usize>()
 }
 
-/// The keys of a declaration whose text is a file's (a starter template, the template of the config
-/// file a process capability declares, under its `config`): held printable but for their newlines and
-/// tabs (ADR 0244).
-pub const DECLARED_LINES: &[&str] = &["starter_template", "config.template"];
-
 /// Every string of `value`, and every object key, held [`printable`] (masked, then escaped; keys then written alike are
-/// numbered, so no member is lost); a string under a key
-/// `lines` names keeps its newlines and tabs, every other control and bidirectional character escaped. A line
-/// `key` names that key wherever it is; `parent.key` names it only directly in an object held at the key
-/// `parent` (or in an array's object there).
-/// Text another program sends as JSON is held here once, where it is read (an extension's answer,
-/// a registry's manifest), so every surface that later prints it carries the same harmless text.
-/// Idempotent, as [`printable`] is.
-pub fn hold_printable(value: &mut serde_json::Value, lines: &[&str]) {
-    hold(value, escaped, false, lines, "");
+/// numbered, so no member is lost). An open value a guest answers for a person to read (a pass's summary, a settings
+/// item the protocol could not read) is held here. Idempotent, as [`printable`] is.
+pub fn hold_printable(value: &mut serde_json::Value) {
+    hold(value, escaped);
 }
 
-/// Every string of `value`, and every object key, held through the data door ([`exact`]; [`exact_lines`] under a key
-/// `lines` names, as [`hold_printable`] reads them): each control and bidirectional character escaped, nothing
-/// masked. An answer whose data a program acts on is held here where it is read (an extension's declaration: a kind,
-/// a field, an export, a name), so no surface prints a raw control from it, and an id with a credential's shape is
-/// still the id (D-32(2)); its words are written through the display door by their reader. Idempotent.
-pub fn hold_exact(value: &mut serde_json::Value, lines: &[&str]) {
-    hold(value, data::escaped_exact, false, lines, "");
+/// Every string of `value`, and every object key, held through the data door ([`exact`]): each control and
+/// bidirectional character escaped, nothing masked. An open value a program acts on (a default, a schema, the value a
+/// pass gives) is held here where it is typed, so no surface prints a raw control from it, and an id with a
+/// credential's shape is still the id (D-32(2)). Idempotent.
+pub fn hold_exact(value: &mut serde_json::Value) {
+    hold(value, data::escaped_exact);
 }
 
-/// `value`, held through `door` at the key `parent` ("" at the top).
-fn hold(
-    value: &mut serde_json::Value,
-    door: fn(&str, bool) -> Cow<'_, str>,
-    keep_lines: bool,
-    lines: &[&str],
-    parent: &str,
-) {
+/// `value`, its strings and its keys through `door`, each on one line.
+fn hold(value: &mut serde_json::Value, door: fn(&str, bool) -> Cow<'_, str>) {
     use serde_json::Value;
     match value {
         Value::String(text) => {
-            if let Cow::Owned(held) = door(text, keep_lines) {
+            if let Cow::Owned(held) = door(text, false) {
                 *text = held;
             }
         }
-        Value::Array(items) => items
-            .iter_mut()
-            .for_each(|item| hold(item, door, false, lines, parent)),
+        Value::Array(items) => items.iter_mut().for_each(|item| hold(item, door)),
         Value::Object(map) => {
             let keys = map
                 .keys()
@@ -386,13 +395,7 @@ fn hold(
                 .zip(model::keys::named(keys))
                 .map(|((key, item), named)| (named.unwrap_or(key), item))
                 .collect();
-            for (key, item) in map.iter_mut() {
-                let keeps = lines.iter().any(|line| match line.split_once('.') {
-                    Some((under, named)) => under == parent && named == key,
-                    None => line == key,
-                });
-                hold(item, door, keeps, lines, key);
-            }
+            map.values_mut().for_each(|item| hold(item, door));
         }
         _ => {}
     }
@@ -608,7 +611,7 @@ mod tests {
             "a\u{1b}": ["x\u{7}", {"n": 1, "b": true, "k\u{202e}": "y\u{9b}\u{61c}\u{2028}"}],
             "plain": "ok",
         });
-        hold_printable(&mut value, &[]);
+        hold_printable(&mut value);
         assert_eq!(
             value,
             serde_json::json!({
@@ -619,41 +622,11 @@ mod tests {
     }
 
     #[test]
-    fn a_lines_key_keeps_its_newlines_and_tabs() {
-        let mut value = serde_json::json!({"starter_template": "a\r\n\tb\u{1b}", "other": "a\n"});
-        hold_printable(&mut value, DECLARED_LINES);
-        assert_eq!(
-            value,
-            serde_json::json!({"starter_template": "a\r\n\tb\\u{1b}", "other": "a\\n"})
-        );
-    }
-
-    #[test]
-    fn a_config_template_keeps_its_lines_and_its_name_does_not() {
-        let config = serde_json::json!({"name": "a.toml\n", "template": "[a]\n\tb = 1\u{7}\n"});
-        let mut value = serde_json::json!([{"scope": {"config": config}}]);
-        hold_printable(&mut value, DECLARED_LINES);
-        let held = serde_json::json!({"name": "a.toml\\n", "template": "[a]\n\tb = 1\\u{7}\n"});
-        assert_eq!(value, serde_json::json!([{"scope": {"config": held}}]));
-    }
-
-    #[test]
-    fn a_template_outside_a_config_is_escaped() {
-        let mut value = serde_json::json!({"template": "a\n", "x": {"template": "b\n"}});
-        hold_printable(&mut value, DECLARED_LINES);
-        assert_eq!(
-            value,
-            serde_json::json!({"template": "a\\n", "x": {"template": "b\\n"}})
-        );
-    }
-
-    #[test]
     fn holding_is_idempotent() {
-        let mut once =
-            serde_json::json!({"k\u{1b}": ["\u{202e}\n", {"starter_template": "\n\u{7}"}]});
-        hold_printable(&mut once, DECLARED_LINES);
+        let mut once = serde_json::json!({"k\u{1b}": ["\u{202e}\n", {"template": "\n\u{7}"}]});
+        hold_printable(&mut once);
         let mut twice = once.clone();
-        hold_printable(&mut twice, DECLARED_LINES);
+        hold_printable(&mut twice);
         assert_eq!(once, twice);
     }
 

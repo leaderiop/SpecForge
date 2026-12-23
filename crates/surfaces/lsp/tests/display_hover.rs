@@ -133,19 +133,15 @@ fn a_guest_s_description_renders_as_written_inside_its_own_hover() {
     let entity = served.hover_on("main.spec", "g1").expect("a hover on g1");
     assert!(
         entity.starts_with(
-            // The registry holds a guest's text read through the data door (D-32(2)): its line feeds are shown as
-            // `\u{a}`.
+            // The registry holds a guest's text on its lines escaped: its line feeds are shown as `\n`.
             "**gadget** `g1` — G \\| \\`x\\`\n\nUse `verify` here, an open \\` tick, \\*em\\*, \\[l\\](u) \\<b>\
-             \\\\u{a}# Heading\\\\u{a}- item\n*@t/h*"
+             \\\\n# Heading\\\\n- item\n*@t/h*"
         ),
         "{entity}"
     );
     assert!(entity.contains("- `note` = \"n\\`\\*\""), "{entity}");
     let field = served.hover("main.spec", 1, 3).expect("a hover on note");
-    assert!(
-        field.contains("A `note` \\*x\\*\\\\u{a}> quoted"),
-        "{field}"
-    );
+    assert!(field.contains("A `note` \\*x\\*\\\\n> quoted"), "{field}");
 }
 
 /// The guard (D-14): a session over a project whose file name, specforge.json member names and setting value hold

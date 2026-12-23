@@ -29,6 +29,7 @@ pub mod gsd_prompts;
 pub mod gsd_writes;
 pub mod items;
 pub mod judged;
+pub mod keyed;
 pub mod routed;
 pub mod scoped;
 pub mod settings;
@@ -67,6 +68,7 @@ pub use judged::{
     declare_gsd_judged, gsd_judged_builder, gsd_judged_project, gsd_judged_rules,
     gsd_judged_runtime, gsd_judged_tests_project, gsd_judged_wire,
 };
+pub use keyed::{KEY, KEY_NAME, KEYED, keyed_runtime, keyed_url};
 pub use routed::{
     GSD_ROUTED_SPEC, ROUTED_TEST, declare_gsd_routed, declare_requirement_thread,
     gsd_routed_builder, gsd_routed_facts, gsd_routed_project, gsd_routed_project_over,

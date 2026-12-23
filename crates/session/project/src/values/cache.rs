@@ -21,6 +21,11 @@ use crate::Environment;
 /// The most entries one file keeps.
 const CAP: usize = 20_000;
 
+/// The form of a [`Book`], and what its entries hold: raised whenever either changes. A file of another form, or of none,
+/// is read as empty (D-33(7)): the cache is keyed by what a checker is asked, never by the host that wrote it, and what
+/// an older one wrote (a carry and probes it had masked) is no answer of the checker's.
+const FORMAT: u32 = 1;
+
 const DAY_MS: u64 = 24 * 60 * 60 * 1000;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -37,12 +42,25 @@ struct Entry {
 }
 
 /// One extension's answers at one origin version.
-#[derive(Debug, Default, Serialize, Deserialize)]
+#[derive(Debug, Serialize, Deserialize)]
 struct Book {
+    #[serde(default)]
+    format: u32,
     run: u64,
     entries: HashMap<String, Entry>,
     #[serde(skip)]
     changed: bool,
+}
+
+impl Default for Book {
+    fn default() -> Self {
+        Book {
+            format: FORMAT,
+            run: 0,
+            entries: HashMap::new(),
+            changed: false,
+        }
+    }
 }
 
 impl Book {
@@ -50,7 +68,8 @@ impl Book {
         let mut book: Book = path
             // Written private: one that is not was not written here (a committed memo forges a pass).
             .and_then(|path| specforge_common::fresh::read_private(path).ok())
-            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+            .and_then(|bytes| serde_json::from_slice::<Book>(&bytes).ok())
+            .filter(|book| book.format == FORMAT)
             .unwrap_or_default();
         // Answers it gives again go where a guest's go (D-32(2)): each finding's words through the display door, its
         // probes and carry as written.

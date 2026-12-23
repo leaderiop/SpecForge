@@ -6,6 +6,7 @@
 //! [`DeclaredCategory::ALL`], the only categories the protocol defines. Nothing
 //! describes a category again outside this load.
 
+use specforge_common::remedy::printable;
 use specforge_common::{Diagnostic, codes};
 #[cfg(doc)]
 use specforge_protocol_types::DeclaredCategory;
@@ -65,14 +66,32 @@ pub fn load_declaration(
                     reason: reason(&error),
                 })
         },
-        |key| {
+        |UnknownKey {
+             category,
+             item,
+             key,
+         }| {
+            // An item is named by what it declares, and the key is the guest's own.
+            let key = UnknownKey {
+                category,
+                item: printable(&item).into(),
+                key: printable(&key).into(),
+            };
             warnings.push(
                 sandbox::unhonoured_surface_key(&declared, &key)
                     .unwrap_or_else(|| unknown_key(&declared, key)),
             )
         },
-    )?;
-    // Read whole through the data door; its words are written through the display door here, once (D-32(2)).
+    )
+    .map_err(|error| match error {
+        // Why its items are no descriptors quotes them.
+        ProtocolError::DescribeFailed { category, reason } => ProtocolError::DescribeFailed {
+            category,
+            reason: printable(&reason).into(),
+        },
+        error => error,
+    })?;
+    // Read raw: each of its strings is written through its own door here, once (D-33(1)).
     let declaration = super::words::written(declaration);
     let ports = unbacked(&runtime.host_imports(extension), &declaration);
     if !ports.is_empty() {

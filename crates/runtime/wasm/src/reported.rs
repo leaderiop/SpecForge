@@ -50,7 +50,7 @@ impl From<PassOutput> for Passed {
                          field,
                          mut value,
                      }| {
-                        hold_exact(&mut value, &[]);
+                        hold_exact(&mut value);
                         PassValue {
                             entity: data(entity),
                             field: data(field),
@@ -124,7 +124,7 @@ impl Summary {
     /// The summary with every string and key held printable: the display door of untyped JSON.
     pub fn printable(&self) -> Map<String, Value> {
         let mut held = Value::Object(self.0.clone());
-        hold_printable(&mut held, &[]);
+        hold_printable(&mut held);
         match held {
             Value::Object(members) => members,
             _ => Map::new(),

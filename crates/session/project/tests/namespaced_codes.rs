@@ -34,6 +34,7 @@ fn findings(
         "audit",
         specforge_wasm::Passed::from(output),
         &specforge_registry::EntitySnapshot::default(),
+        None,
         &book,
     )
 }

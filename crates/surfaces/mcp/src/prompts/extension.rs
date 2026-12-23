@@ -16,6 +16,7 @@ use crate::registry::{PromptArgument, PromptDescriptor};
 use crate::tool::McpError;
 
 /// What an argument takes, in words: its field type, a reference's kinds, an enum's values, an integer's bounds.
+/// Declared data shown (D-33(1)): through the display door.
 fn takes(arg: &PromptArgDescriptor) -> String {
     let mut text = arg.field_type.clone();
     if let Some(kinds) = &arg.target_kind {
@@ -30,7 +31,7 @@ fn takes(arg: &PromptArgDescriptor) -> String {
         (None, Some(most)) => text = format!("{text} <= {most}"),
         (None, None) => {}
     }
-    text
+    specforge_common::remedy::printable(&text).into()
 }
 
 /// `prompt` as `prompts/list` describes it: each argument's type is in its description, the one place MCP lets a

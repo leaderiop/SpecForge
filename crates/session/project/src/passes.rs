@@ -7,6 +7,7 @@
 //! their passes through [`run_extension_passes`]. Findings are standard host
 //! diagnostics.
 
+use specforge_common::remedy::printable;
 use specforge_common::{Diagnostic, codes};
 use specforge_diagnostics::{Codebook, Level, qualify};
 use specforge_protocol_types::{PassInput, PassSeverity, TestResults, Trigger};
@@ -17,7 +18,7 @@ use crate::baseline::Baseline;
 use crate::delta::Delta;
 use crate::file_reads::{self, FileSource};
 use crate::report::TestReport;
-use specforge_registry::EntitySnapshot;
+use specforge_registry::{EntityRecord, EntitySnapshot};
 
 /// What the passes of one run are given: the entity snapshot they read, and
 /// what the phase has beside it. Each field is read: by [`pass_input`], and
@@ -128,14 +129,31 @@ fn sorted_ids(claims: &std::collections::HashSet<String>) -> Vec<String> {
 /// its namespace (`acme.lint/W001`; a first-party extension's stays bare), so
 /// it never prints as core's or another extension's. A code the extension may
 /// not report at the severity it gave (`Codebook::check`) is reported once, as
-/// W150 after the findings; the findings themselves are kept.
+/// W150 after the findings; the findings themselves are kept. The file a finding's span names is exact when the project
+/// holds it (an entity lies in it, or `files` finds it) and else prose, as a name that names nothing is (D-33(4)).
 pub fn pass_findings(
     extension: &str,
     pass: &str,
-    output: Passed,
+    mut output: Passed,
     entities: &EntitySnapshot,
+    files: Option<&FileSource<'_>>,
     codes: &Codebook,
 ) -> Vec<Diagnostic> {
+    let held = |file: &str| {
+        let lies_in = |entity: &EntityRecord| entity.place().file.as_str() == file;
+        entities.records().iter().any(lies_in)
+            || files.is_some_and(|files| files.disk.exists(&files.project_root.join(file)))
+    };
+    let spans = output
+        .diagnostics
+        .iter_mut()
+        .filter_map(|d| d.span.as_mut());
+    for span in spans {
+        let shown = printable(&span.file);
+        if shown != span.file.as_str() && !held(&span.file) {
+            span.file = shown.into();
+        }
+    }
     let mut misused = code_misuse(codes, extension, pass, &output);
     let mut findings = specforge_wasm::pass_diagnostics(extension, output, |id| {
         entities.get(id).map(|(record, _)| record.place().clone())
@@ -292,6 +310,7 @@ pub fn run_extension_passes<'p>(
                     &pass.name,
                     output,
                     context.entities,
+                    context.files.as_ref(),
                     codes,
                 );
                 // Only a compute pass gives values (ADR 0287): once per pass, and ignored.

@@ -81,6 +81,7 @@ pub(crate) fn run(
             &declared.pass.name,
             output,
             authored,
+            Some(&env.file_source(disk)),
             env.registries().codes(),
         ));
         let before = computed.clone();

@@ -197,21 +197,7 @@ pub(crate) fn run_in(
             terminal.json_line(Stream::Err, &usage_error(&e, requested));
             return INVALID_INPUT_EXIT;
         }
-        Err(e) => {
-            // Clap's own error, coloured as the stream it goes to is.
-            let (stream, color) = if e.use_stderr() {
-                (Stream::Err, terminal.facts().color_err)
-            } else {
-                (Stream::Out, terminal.facts().color_out)
-            };
-            let rendered = e.render();
-            if color {
-                terminal.write_rendered(stream, &rendered.ansi().to_string());
-            } else {
-                terminal.write_document(stream, &rendered.to_string());
-            }
-            return e.exit_code();
-        }
+        Err(e) => return terminal.clap_error(&e),
     };
     let Some((name, matches)) = matches.subcommand() else {
         return INVALID_INPUT_EXIT;
@@ -747,6 +733,8 @@ fn arg_values(command: &ExtensionCommand, matches: &ArgMatches) -> Map<String, V
     args
 }
 
+#[cfg(test)]
+mod keyed;
 mod plan;
 #[cfg(test)]
 mod prompts;
