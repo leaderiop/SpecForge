@@ -12,6 +12,9 @@ use specforge_effects::git::{
 use crate::write::{author_of, conclude, gix_owned, head_of, libgit2, libgit2_read, record, safe};
 use crate::{Gix, failed, id};
 
+/// An index another git holds, as libgit2 says it.
+const LOCKED: &str = "the index is locked; this might be due to a concurrent or crashed process";
+
 fn oid(sha: &Sha) -> Result<git2::Oid, GitError> {
     git2::Oid::from_str(sha.as_str()).map_err(|e| failed("read a commit id", &e))
 }
@@ -240,6 +243,10 @@ pub(crate) fn reset(place: &GitPlace, to: &Sha, mode: ResetMode) -> Result<(), G
     } else {
         git2::ResetType::Mixed
     };
+    // libgit2 moves HEAD before it finds the index locked: git refuses first, and nothing moves
+    if repo.path().join("index.lock").exists() {
+        return Err(failed("reset", &LOCKED));
+    }
     repo.reset(&target, kind, None)
         .map_err(|e| failed("reset", &e))
 }
@@ -418,7 +425,12 @@ pub(crate) fn pick(
     } else {
         repo.cherrypick(&picked, None)
     };
-    applied.map_err(|e| failed(if revert { "revert" } else { "cherry-pick" }, &e))?;
+    let what = if revert { "revert" } else { "cherry-pick" };
+    applied.map_err(|e| match (e.code(), e.class()) {
+        // libgit2 cleans up after a pick it refuses, and has forgotten by then what it said of the lock
+        (git2::ErrorCode::Locked, git2::ErrorClass::None) => failed(what, &LOCKED),
+        _ => failed(what, &e),
+    })?;
     let conflicts = conflicts(&repo)?;
     if !conflicts.is_empty() {
         return Ok(Merged {

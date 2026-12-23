@@ -19,6 +19,8 @@ use specforge_test::prelude::*;
 mod diffs;
 #[path = "history/environment.rs"]
 mod environment;
+#[path = "history/locked.rs"]
+mod locked;
 #[path = "history/picking.rs"]
 mod picking;
 #[path = "history/racy.rs"]

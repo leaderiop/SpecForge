@@ -99,7 +99,7 @@ fn an_unchanged_racy_entry_is_not_smudged() {
 }
 
 /// `HEAD`'s commit with `d.txt` added, on the branch `side`; the worktree and the index are left as they are.
-fn side(repo: &Repo) -> String {
+pub(super) fn side(repo: &Repo) -> String {
     let git = repo.open();
     let head = git.head_commit().unwrap();
     let blob = git.write_blob("d\n").unwrap().detach();
