@@ -242,7 +242,7 @@ fn the_sandbox_contract_holds() {
             &json!({"dir": bait.dir(), "port": bait.port()}),
         )
         .expect("the probe answers");
-    granted_nothing(&report, ALL);
+    granted_nothing(&report.to_value(), ALL);
     bait.untouched();
 
     // memory_limit_enforced, violations_trapped

@@ -144,7 +144,7 @@ fn a_core_tool_runs_its_handler_on_its_input() {
     else {
         panic!("the probe answers a structured reply");
     };
-    assert_eq!(reply, json!({"name": "a"}));
+    assert_eq!(reply.to_value(), json!({"name": "a"}));
     assert!(log.is_empty());
 
     // Arguments that do not read never reach the handler.
@@ -220,7 +220,7 @@ fn a_refused_mutation_reports_a_failed_mutation() {
     else {
         panic!("a preview answers its reply");
     };
-    assert_eq!(reply, json!({"ok": true}));
+    assert_eq!(reply.to_value(), json!({"ok": true}));
     assert!(log.is_empty());
 }
 

@@ -30,6 +30,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 use specforge_common::remedy::{DECLARED_LINES, hold_exact, printable};
+use specforge_common::written_json::Json;
 use specforge_common::{Diagnostic, DiagnosticData, Severity, SourceSpan, Sym, codes};
 use specforge_protocol_types::{
     CHECK_VALUES_EXPORT, CheckPlan, CheckValuesInput, CollectInput, CollectOutput, CommandInput,
@@ -242,27 +243,26 @@ impl<'r> ExtensionCalls<'r> {
         )
     }
 
-    /// An MCP tool's export on `arguments`: any JSON value is its answer
-    /// (the tool's output schema is the caller's to check).
+    /// An MCP tool's export on `arguments`: any JSON value is its answer, each number as the guest wrote it (D-33(2);
+    /// the tool's output schema is the caller's to check).
     pub fn call_mcp_tool(
         &self,
         extension: &str,
         export: &str,
         arguments: &Value,
-    ) -> Result<Value, CallError> {
+    ) -> Result<Json, CallError> {
         // `settings` and `secrets` are the host's to send: a client's are dropped (ADR 0288).
         let mut arguments = arguments.clone();
         if let Some(object) = arguments.as_object_mut() {
             object.remove("settings");
             object.remove("secrets");
         }
-        self.call_typed(
-            Operation::McpTool,
-            extension,
-            export,
-            &arguments,
-            "JSON value",
-        )
+        let operation = Operation::McpTool;
+        let bytes = encode(operation, extension, export, &arguments)?;
+        self.answered(operation, extension, export, &bytes, |answer| {
+            Json::answered(answer)
+                .map_err(|e| malformed(operation, extension, export, "JSON value", &e))
+        })
     }
 
     /// A prompt's `prompt__` export on `input` (ADR 0291): the messages it answers, at least one, each typed prose.
@@ -425,8 +425,22 @@ impl<'r> ExtensionCalls<'r> {
         bytes: &[u8],
         expected: &'static str,
     ) -> Result<O, CallError> {
+        self.answered(operation, extension, export, bytes, |answer| {
+            decode(operation, extension, export, answer, expected)
+        })
+    }
+
+    /// [`Self::call`], the answer's bytes read by `read`.
+    fn answered<O>(
+        &self,
+        operation: Operation,
+        extension: &str,
+        export: &str,
+        bytes: &[u8],
+        read: impl FnOnce(&[u8]) -> Result<O, CallError>,
+    ) -> Result<O, CallError> {
         self.call_raw(operation, extension, export, bytes)
-            .and_then(|answer| decode(operation, extension, export, &answer, expected))
+            .and_then(|answer| read(&answer))
             .map_err(|mut error| {
                 if let Some(lent) = &self.lent {
                     error.denials = lent.take_denials();

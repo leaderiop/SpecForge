@@ -4,6 +4,7 @@ pub mod router;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use specforge_common::written_json::Json;
 
 #[derive(Debug, Deserialize)]
 pub struct JsonRpcRequest {
@@ -21,7 +22,7 @@ pub struct JsonRpcResponse {
     /// could not be read (a parse error).
     pub id: Option<Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub result: Option<Value>,
+    pub result: Option<Json>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<JsonRpcError>,
 }
@@ -50,21 +51,19 @@ impl JsonRpcError {
 }
 
 impl JsonRpcResponse {
-    pub fn success(id: Option<Value>, result: Value) -> Self {
+    pub fn success(id: Option<Value>, result: impl Into<Json>) -> Self {
         Self {
             jsonrpc: "2.0",
             id,
-            result: Some(result),
+            result: Some(result.into()),
             error: None,
         }
     }
 
     /// A successful response whose result is `message`.
     pub fn sent<M: crate::message::Message>(id: Option<Value>, message: &M) -> Self {
-        Self::success(
-            id,
-            serde_json::to_value(message).expect("a message serializes"),
-        )
+        let value = serde_json::to_value(message).expect("a message serializes");
+        Self::success(id, value)
     }
 
     pub fn error(id: Option<Value>, code: i64, message: impl Into<String>) -> Self {

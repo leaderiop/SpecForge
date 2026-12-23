@@ -2,12 +2,13 @@
 //! `hook__*` export, what a hook answers, and the time a hook is held to.
 
 use serde_json::Value;
+use specforge_common::remedy::Prose;
 use specforge_protocol_types::Operation;
 use specforge_protocol_types::{HookInput, HookOutput, RawGraph, RenderInput};
 use specforge_wasm::testing::InProcessRuntime;
 use specforge_wasm::{CallFailure, ExtensionCalls, Hooked, WasmCallResult};
 
-use crate::prompt_wire::{KEY, Whole};
+use crate::prompt_wire::KEY;
 
 const EXT: &str = "@calls/host";
 
@@ -92,14 +93,14 @@ fn a_body_and_a_hook_s_words_are_read_whole_and_its_state_exact() {
         );
     let calls = ExtensionCalls::new(&runtime);
     let body = calls.render(EXT, &RenderInput::default()).unwrap();
-    assert_eq!(body.through(&Whole), words);
+    assert!(body == Prose::new(words.as_str()));
     assert_eq!(body.printable_lines(), "see ‹masked›\nnext");
     let output = calls
         .run_hook(EXT, "hook__x", &HookInput::default(), 5_000)
         .unwrap();
     for prose in [&output.reason, &output.context, &output.notice] {
         let prose = prose.as_ref().unwrap();
-        assert_eq!(prose.through(&Whole), words);
+        assert!(*prose == Prose::new(words.as_str()));
         assert_eq!(prose.printable_lines(), "see ‹masked›\nnext");
     }
     let statusline = output.statusline.as_ref().unwrap();

@@ -4,7 +4,9 @@
 
 use serde::Serialize;
 use serde_json::Value;
+use specforge_common::remedy::{Held, Reply};
 use specforge_common::shape::Shape;
+use specforge_common::written_json::Json;
 use specforge_ops::authoring::apply::{CommandRun, PlanOutcome, Surface, execute};
 use specforge_ops::authoring::edit::EditDocument;
 use specforge_ops::extension::command::{
@@ -15,7 +17,6 @@ use specforge_ops::{Writes, Wrote};
 
 use super::{elapsed_ms, failed_call, failed_run, refused_args};
 use crate::events::McpEvent;
-use crate::extension_reply::{Held, Reply};
 use crate::mutation::{self, Failed, Mutated, Mutation, MutationReply, NoDiagnostics, Written};
 use crate::surface_table::ToolEntry;
 use crate::target::{Call, ProjectRef};
@@ -109,7 +110,7 @@ fn attempt(
         exit_code: run.output.exit_code,
         duration_ms: elapsed_ms(started),
     };
-    let held = Held::of(&project.view());
+    let held = crate::held(&project.view());
     (replied(command, run, dry_run, &held), Some(event))
 }
 
@@ -128,8 +129,7 @@ fn replied(
     if output.exit_code != 0 {
         return Err(Failed::from(failed_run(command, output)));
     }
-    let printed =
-        held.reply(serde_json::from_str(&output.stdout).unwrap_or(Value::String(output.stdout)));
+    let printed = held.reply(Json::read(&output.stdout).unwrap_or(Json::String(output.stdout)));
     match plan {
         None => Ok(Mutated::new(
             CommandReply {

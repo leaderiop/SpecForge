@@ -216,3 +216,95 @@ fn a_model_reads_a_guest_s_numbers_as_written() {
     holds_no_key("command", &ran);
     assert_eq!(rpc::tool_text(&ran), kept, "{ran}");
 }
+
+/// A tool whose answer no schema closes.
+fn free_tool() -> Value {
+    json!({"name": "specforge.cmds.free", "description": "Any answer", "export": "mcp__free",
+           "input_schema": {"type": "object"}})
+}
+
+/// The reply to a call of `tool`, as the line the client reads.
+fn line(served: &mut Served, tool: &str) -> String {
+    let request = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": tool, "arguments": {"style": "json"}}});
+    served.handle_message(&request.to_string()).unwrap()
+}
+
+/// A tool's answer and a command's JSON stdout, with a stderr or without one, keep each number's own text (D-33(2)), in
+/// the text and in `structuredContent`; and an object that imitates serde_json's private key for a raw value is the
+/// object the guest wrote.
+#[specforge_test_macros::test(requirement = "FEATURE-050")]
+fn a_model_reads_every_answer_s_numbers_as_written_wherever_they_are() {
+    let text = r#"{"big":123456789012345678901234567890,"f":1.10,"e":1e3,"neg0":-0,"far":[1e999,-1e-999,18446744073709551616],"raw":{"$serde_json::private::RawValue":"{\"a\":1}"}}"#;
+    let kept = r#"{"big":123456789012345678901234567890,"e":1e3,"f":1.10,"far":[1e999,-1e-999,18446744073709551616],"neg0":-0,"raw":{"$serde_json::private::RawValue":"{\"a\":1}"}}"#;
+    let quoted = serde_json::to_string(kept).unwrap();
+    let tool = free_tool();
+    let ran = |stderr: &str| json!({"exit_code": 0, "stdout": text, "stderr": stderr}).to_string();
+    for (stderr, structured) in [("", true), ("done", false)] {
+        let ext = Arc::new(
+            FakeExtension::new()
+                .with_tool(tool.clone())
+                .with_text_output("mcp__free", text)
+                .with_text_output("cmd__report", &ran(stderr)),
+        );
+        let mut served = served(cmds_project(), &ext);
+        for (name, structured) in [
+            ("specforge.cmds.free", true),
+            ("specforge.cmds.report", structured),
+        ] {
+            let line = line(&mut served, name);
+            assert!(
+                line.contains(&format!("\"text\":{quoted}")),
+                "{name}: {line}"
+            );
+            assert_eq!(
+                line.contains(&format!("\"structuredContent\":{kept}")),
+                structured,
+                "{name}: {line}"
+            );
+        }
+    }
+}
+
+/// An answer nested deeper than serde_json reads is never read deeper (D-33(2)): a text is prose, its keys masked, a
+/// tool's is refused as no JSON value, and the server answers the next call. Before, `"[" * 10000` in a resource's text
+/// ended the server's process.
+#[specforge_test_macros::test(requirement = "FEATURE-050")]
+fn an_answer_nested_past_every_reader_is_prose_and_the_server_lives() {
+    let tool = free_tool();
+    for levels in [129, 100_000] {
+        for (open, close) in [("[", "]"), ("{\"a\":", "}")] {
+            let text = format!("{}\"{KEY}\"{}", open.repeat(levels), close.repeat(levels));
+            let shown = text.replace(KEY, "‹masked›");
+            let ext = Arc::new(
+                FakeExtension::new()
+                    .with_tool(tool.clone())
+                    .with_text_output("mcp__free", &text)
+                    .with_output(
+                        "mcp__summary",
+                        json!({"content": text, "mime_type": "application/json"}),
+                    )
+                    .with_output(
+                        "cmd__report",
+                        json!({"exit_code": 0, "stdout": text, "stderr": ""}),
+                    ),
+            );
+            let mut served = served(cmds_project(), &ext);
+            let read = rpc::call(
+                &mut served,
+                "resources/read",
+                json!({"uri": "specforge://ext/cmds/summary"}),
+            );
+            let content = &read["result"]["contents"][0]["text"];
+            assert!(*content == shown, "{levels} {open}");
+            let ran = served.call_tool("specforge.cmds.report", json!({"style": "json"}));
+            assert!(rpc::tool_text(&ran) == shown, "{levels} {open}");
+            let answered = served.call_tool("specforge.cmds.free", json!({}));
+            assert_eq!(answered["result"]["isError"], true);
+            let refused = rpc::tool_text(&answered);
+            assert!(
+                refused.contains("E028") && !refused.contains(KEY),
+                "{refused}"
+            );
+        }
+    }
+}

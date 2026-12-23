@@ -113,6 +113,12 @@ impl FakeExtension {
         self
     }
 
+    /// Answer calls to `export` with the text `output`, as written.
+    pub fn with_text_output(mut self, export: &str, output: &str) -> Self {
+        self.outputs.push((export.into(), output.into()));
+        self
+    }
+
     /// Make calls to `export` panic in the runtime.
     pub fn with_panic(mut self, export: &str) -> Self {
         self.panics.push(export.into());

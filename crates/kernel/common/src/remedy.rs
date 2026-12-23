@@ -20,14 +20,16 @@ use std::fmt;
 
 mod data;
 mod diff;
+mod held;
 mod model;
 mod prose;
 
 pub use data::{Exact, exact, exact_json, exact_lines, json_document};
 pub use diff::Diff;
+pub use held::{Held, Reply};
 pub(crate) use model::DATA;
 pub use model::{Data, Reader, data, data_keys, for_model};
-pub use prose::{Door, Prose};
+pub use prose::Prose;
 
 /// Text written by the display door ([`printable`], [`printable_lines`], [`command`], [`printable_json`]): each
 /// credential masked on the raw text, then every control character and bidirectional control written as its escape,

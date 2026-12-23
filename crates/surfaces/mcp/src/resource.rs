@@ -201,6 +201,7 @@ mod tests {
         resource_envelope(Ok(text), "specforge://x", -32002, None)
             .result
             .expect("a read is a result")
+            .to_value()
     }
 
     #[test]

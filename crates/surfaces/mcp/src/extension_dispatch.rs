@@ -7,6 +7,8 @@
 //! call's event sink when the export returned, whatever it answered.
 
 use serde_json::{Value, json};
+use specforge_common::remedy::Held;
+use specforge_common::written_json::Json;
 use specforge_effects::EffectsMode;
 use specforge_ops::extension::command::{CommandFormat, ExtensionCommand, RunError};
 use specforge_ops::extension::lend;
@@ -16,7 +18,6 @@ use specforge_protocol_types::{CommandError, CommandOutput, Operation};
 use specforge_wasm::PortCall;
 
 use crate::events::McpEvent;
-use crate::extension_reply::Held;
 use crate::reply::Source;
 use crate::resource::{ReadOutcome, ResourceText};
 use crate::surface_table::{ResourceEntry, ToolEntry, ToolKind};
@@ -163,7 +164,7 @@ fn mcp_tool_adapter(
     ) {
         Ok(value) => {
             // The guest's JSON: prose to a model but what the graph holds (D-29(4)).
-            let reply = Held::of(&project.view()).reply(value);
+            let reply = crate::held(&project.view()).reply(value);
             match output_schema {
                 // An output the tool's own schema refuses is never served as
                 // its structured result.
@@ -236,7 +237,7 @@ fn command_adapter(
                 exit_code: output.exit_code,
                 duration_ms: elapsed_ms(started),
             };
-            let held = Held::of(&project.view());
+            let held = crate::held(&project.view());
             (output_result(command, output, &held), Some(event))
         }
         Err(RunError::Args(refused)) => (refused_args(&refused).into(), None),
@@ -310,8 +311,8 @@ fn resource_adapter(
                 duration_ms: elapsed_ms(started),
             };
             // An extension's content: text no type describes, prose to a model but what the graph holds (D-29(4)).
-            let content = Held::of(&project.view()).text(read.content);
-            let text = ResourceText::new(read.mime_type, content);
+            let content = crate::held(&project.view()).text(&read.content);
+            let text = ResourceText::new(read.mime_type, crate::ModelText::Made(content));
             (Ok(text), Some(event))
         }
         Err(error) => (Err(Box::new(failed_call(&error))), None),
@@ -383,13 +384,14 @@ fn output_result(
         return failed_run(command, output).into();
     }
     if output.stderr.is_empty()
-        && let Ok(payload @ Value::Object(_)) = serde_json::from_str::<Value>(&output.stdout)
+        && let Some(payload @ Json::Object(_)) = Json::read(&output.stdout)
     {
         return ToolOutcome::ok(&held.reply(payload));
     }
-    let mut blocks = vec![held.text(output.stdout)];
+    let block = |text: &str| crate::ModelText::Made(held.text(text));
+    let mut blocks = vec![block(&output.stdout)];
     if !output.stderr.is_empty() {
-        blocks.push(held.text(output.stderr));
+        blocks.push(block(&output.stderr));
     }
     ToolOutcome::texts(blocks)
 }

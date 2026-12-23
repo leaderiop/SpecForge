@@ -291,7 +291,8 @@ fn every_call_decodes_the_protocol_type() {
     assert_eq!(
         calls
             .call_mcp_tool(EXT, "mcp__tool", &json!({"q": 1}))
-            .unwrap(),
+            .unwrap()
+            .to_value(),
         json!({"echo": {"q": 1}})
     );
     assert_eq!(

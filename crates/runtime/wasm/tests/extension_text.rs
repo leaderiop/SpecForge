@@ -225,7 +225,10 @@ fn a_commands_and_tools_output_is_read_as_answered() {
         .answer_raw(EXT, "mcp__tool", ok(&tool));
     let calls = ExtensionCalls::new(&runtime);
     assert_eq!(
-        calls.call_mcp_tool(EXT, "mcp__tool", &json!({})).unwrap(),
+        calls
+            .call_mcp_tool(EXT, "mcp__tool", &json!({}))
+            .unwrap()
+            .to_value(),
         tool
     );
     let output = calls

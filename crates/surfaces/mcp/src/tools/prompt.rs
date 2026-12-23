@@ -43,7 +43,7 @@ pub struct Reply {
 #[derive(Debug, Serialize, Shape)]
 pub struct Message {
     role: String,
-    /// The text as the prompt's door wrote it for a model ([`crate::ModelText::written`]; an extension's through
+    /// The text as the prompt's door wrote it for a model ([`specforge_common::remedy::Prose::for_model`]; an extension's through
     /// `Held`, D-31), so it is written as it is.
     #[serde(serialize_with = "specforge_common::remedy::data")]
     #[shape(as = String)]
@@ -142,7 +142,7 @@ impl CoreTool for Tool {
         };
         let rendered = extension::rendered(&view, prompt, given, host)?;
         let payload = crate::for_model(&rendered.payload);
-        let held = crate::extension_reply::Held::of(&view);
+        let held = crate::held(&view);
         Ok(Reply {
             messages: rendered
                 .messages
@@ -152,7 +152,7 @@ impl CoreTool for Tool {
                         .ok()
                         .and_then(|r| r.as_str().map(str::to_string))
                         .unwrap_or_default(),
-                    text: m.text.through(&held).written(),
+                    text: m.text.for_model(&held),
                 })
                 .collect(),
             payload,

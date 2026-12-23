@@ -109,7 +109,7 @@ pub fn structured<R: Object + Serialize>(answered: Answered<R>) -> ToolOutcome {
             diagnostics,
             meta,
         }) => ToolOutcome::Done {
-            payload: Payload::Json(crate::for_model(&reply)),
+            payload: Payload::Json(crate::json_for_model(&reply)),
             diagnostics,
             meta,
         },
@@ -161,7 +161,7 @@ pub(crate) fn conforming(
     else {
         return outcome;
     };
-    let violations = specforge_common::shape::violations(schema, value);
+    let violations = specforge_common::shape::violations(schema, &value.to_value());
     if violations.is_empty() {
         return outcome;
     }

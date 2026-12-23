@@ -463,7 +463,7 @@ fn sent<R: Object + Serialize, A: AfterWrite>(
         after,
     };
     ToolOutcome::Done {
-        payload: Payload::Json(crate::for_model(&payload)),
+        payload: Payload::Json(crate::json_for_model(&payload)),
         diagnostics,
         meta,
     }
@@ -504,7 +504,7 @@ mod tests {
             ToolOutcome::Done {
                 payload: Payload::Json(value),
                 ..
-            } => value.clone(),
+            } => value.to_value(),
             ToolOutcome::Refused(error) => serde_json::to_value(error).unwrap(),
             other => panic!("not JSON: {other:?}"),
         }

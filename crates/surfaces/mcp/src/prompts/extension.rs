@@ -74,13 +74,13 @@ pub(crate) fn rendered(
 /// whole, D-31, written through MCP's door: prose but what `view`'s project holds, D-29(4)), then the host's payload
 /// as JSON text made for a model (D-28(1)).
 pub(crate) fn messages(view: &ProjectView<'_>, rendered: RenderedPrompt) -> Vec<Message> {
-    let held = crate::extension_reply::Held::of(view);
+    let held = crate::held(view);
     let RenderedPrompt { messages, payload } = rendered;
     let mut written: Vec<Message> = messages
         .into_iter()
         .map(|message| Message {
             role: message.role,
-            text: message.text.through(&held),
+            text: crate::ModelText::Made(message.text.for_model(&held)),
         })
         .collect();
     written.push(Message {

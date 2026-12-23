@@ -10,6 +10,7 @@
 use serde::Serialize;
 use serde_json::{Value, json};
 use specforge_common::shape::Shape;
+use specforge_common::written_json::Json;
 use specforge_common::{Codebook, Diagnostic};
 
 use crate::protocol::JsonRpcResponse;
@@ -183,9 +184,10 @@ impl ReplySpec {
 /// A tool's result body, made for the model that reads it (D-28(1)).
 #[derive(Debug, Clone)]
 pub enum Payload {
-    /// A structured result, as [`crate::for_model`] wrote it where it was made: its prose masked, its data exact.
+    /// A structured result, as [`crate::json_for_model`] wrote it where it was made: its prose masked, its data exact, an
+    /// extension's numbers as written.
     /// Sent as its JSON text and, in a session that takes it, as `structuredContent`.
-    Json(Value),
+    Json(Json),
     /// Text blocks: a rendered document, a message, a command's stdout and stderr, each by what made it.
     Text(Vec<crate::ModelText>),
 }
@@ -217,7 +219,7 @@ impl ToolOutcome {
     /// A successful structured result: `payload` as a model reads it ([`crate::for_model`]), each member as its
     /// type says (an extension's JSON, which no type describes, is prose).
     pub fn ok<T: Serialize + ?Sized>(payload: &T) -> Self {
-        Self::done(Payload::Json(crate::for_model(payload)))
+        Self::done(Payload::Json(crate::json_for_model(payload)))
     }
 
     /// A successful result of prose: a message, or text no type describes.
@@ -294,7 +296,7 @@ pub fn envelope(
 ) -> JsonRpcResponse {
     let (payload, is_error, diagnostics, mut meta) = match outcome {
         ToolOutcome::Refused(error) => {
-            let json = crate::for_model(&*error);
+            let json = crate::json_for_model(&*error);
             (
                 Payload::Json(json),
                 true,
@@ -317,12 +319,15 @@ pub fn envelope(
             .map(|text| json!({ "type": "text", "text": text.written() }))
             .collect(),
     };
-    let mut result = json!({ "content": content, "isError": is_error });
-    if let Payload::Json(object @ Value::Object(_)) = payload
+    let mut result = std::collections::BTreeMap::from([
+        ("content".to_string(), Json::from(Value::Array(content))),
+        ("isError".to_string(), Json::Bool(is_error)),
+    ]);
+    if let Payload::Json(object @ Json::Object(_)) = payload
         && structured
         && !is_error
     {
-        result["structuredContent"] = object;
+        result.insert("structuredContent".to_string(), object);
     }
     if !diagnostics.is_empty() {
         meta.insert(
@@ -332,9 +337,9 @@ pub fn envelope(
         );
     }
     if !meta.is_empty() {
-        result["_meta"] = Value::Object(meta);
+        result.insert("_meta".to_string(), Value::Object(meta).into());
     }
-    JsonRpcResponse::success(id, result)
+    JsonRpcResponse::success(id, Json::Object(result))
 }
 
 mod core_tool;

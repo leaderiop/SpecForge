@@ -14,19 +14,6 @@ const EXT: &str = "@calls/prompt";
 /// A GitHub token a guest's text quotes.
 pub const KEY: &str = "ghp_u8jzPde0IgxLd6GncfBAepfJBd0Kh8oQ3wEz";
 
-/// A door that hands back the text it is given: what reaches a surface's own door when the runtime reads prose whole.
-/// A test's only (`common/tests/doors.rs` names it): it writes prose unmasked.
-pub struct Whole;
-
-#[cfg(test)]
-impl specforge_common::remedy::Door for Whole {
-    type Written = String;
-
-    fn write(&self, text: &str) -> String {
-        text.to_string()
-    }
-}
-
 thread_local! {
     static RECEIVED: RefCell<Option<Value>> = const { RefCell::new(None) };
 }
@@ -190,7 +177,7 @@ fn a_prompt_answer_is_read_whole_its_subject_exact() {
         .render_prompt(EXT, "prompt__x", &PromptInput::<RawGraph>::default())
         .unwrap();
     assert_eq!(output.subject.as_deref(), Some(id));
-    assert_eq!(output.messages[0].text.through(&Whole), text);
+    assert!(output.messages[0].text == specforge_common::remedy::Prose::new(text));
     assert_eq!(
         output.messages[0].text.printable_lines(),
         r#"{"‹masked›":2,"‹masked›":1}"#

@@ -33,6 +33,7 @@ mod slug;
 mod span;
 pub mod structural;
 pub mod suggest;
+pub mod written_json;
 
 pub use diagnostic::{
     CustomRuleFailure, Diagnostic, DiagnosticData, DiagnosticText, DiagnosticsExt, Severity,

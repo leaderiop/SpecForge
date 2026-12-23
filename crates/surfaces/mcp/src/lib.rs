@@ -8,7 +8,6 @@ pub mod args;
 pub mod containment;
 pub mod events;
 mod extension_dispatch;
-mod extension_reply;
 pub mod lifecycle;
 pub mod message;
 pub mod modern;
@@ -32,12 +31,12 @@ pub mod testing;
 pub mod tool;
 pub mod tools;
 pub mod uri_template;
-mod written_json;
 
 use events::{EventSink, McpEvent};
 use protocol::router::route;
 use protocol::{JsonRpcResponse, parse_request_value};
 use serde_json::Value;
+use specforge_common::written_json::Json;
 use state::McpState;
 
 pub struct McpServer {
@@ -306,6 +305,30 @@ pub(crate) fn json_text<T: serde::Serialize + ?Sized>(value: &T) -> String {
     )
 }
 
+/// What `view`'s compiled project holds that a later call names, which an extension's answer is read by (D-29(4)).
+pub(crate) fn held<'a>(
+    view: &specforge_ops::view::ProjectView<'a>,
+) -> specforge_common::remedy::Held<'a> {
+    specforge_common::remedy::Held::new(
+        view.graph()
+            .nodes()
+            .into_iter()
+            .map(|n| n.id.raw.as_str())
+            .collect(),
+        view.project().source_keys(),
+    )
+}
+
+/// `value` as [`for_model`] writes it, each number of an extension's JSON in it as the extension wrote it (D-33(2)): a
+/// structured result.
+pub(crate) fn json_for_model<T: serde::Serialize + ?Sized>(value: &T) -> Json {
+    Json::written(
+        &specforge_common::remedy::Reader::Model
+            .json(value)
+            .expect("a reply serializes"),
+    )
+}
+
 /// `value` as a reply hands it a model (D-28(1), typed at the source): each member as its type says it is made, a
 /// [`specforge_common::remedy::Data`] member (an id, a path, a span, an edit and the text it writes) exact, every other
 /// string prose through the display door ([`specforge_common::remedy::for_model`]); a map's key as a string value is
@@ -323,10 +346,9 @@ pub enum ModelText {
     /// its data exact already; it is written by the data door ([`specforge_common::remedy::exact_json`]), its C1 and
     /// bidirectional characters escaped.
     Made(String),
-    /// Text no type describes: prose the host wrote (an instruction, a message), or an extension's output. A JSON
-    /// text is written from its parsed value ([`ModelText::parsed`]), each of its strings and keys through the display
-    /// door (it holds no [`specforge_common::remedy::Data`]); any other text through the display door with its lines
-    /// ([`specforge_common::remedy::printable_lines`]).
+    /// Text no type describes: prose the host wrote (an instruction, a message). Written by the reader every such text
+    /// has, an extension's too ([`specforge_common::remedy::Held::text`]): a JSON text from its value, each of its
+    /// strings and keys through the display door; any other text through the display door with its lines.
     Prose(String),
 }
 
@@ -341,26 +363,11 @@ impl ModelText {
         )
     }
 
-    /// A text no type describes, as a model reads it when it is JSON (D-30(1)): written from its parsed value as
-    /// `typed` types it ([`ModelText::of`]), never as the text, so a member the text repeats (which the parse drops)
-    /// reaches no model, and each number as written (D-32(5), [`written_json::Json`]); `None` when it is no JSON. The
-    /// one path of every such text, an extension's ([`crate::extension_reply::Held::text`]) and the host's
-    /// ([`ModelText::Prose`]).
-    pub(crate) fn parsed<T: serde::Serialize>(
-        text: &str,
-        typed: impl FnOnce(written_json::Json) -> T,
-    ) -> Option<Self> {
-        written_json::Json::parse(text).map(|value| ModelText::of(&typed(value)))
-    }
-
     /// The text as the reply writes it.
     pub(crate) fn written(&self) -> String {
         match self {
             ModelText::Made(text) => String::from(specforge_common::remedy::exact_json(text)),
-            ModelText::Prose(text) => match ModelText::parsed(text, |value| value) {
-                Some(made) => made.written(),
-                None => specforge_common::remedy::printable_lines(text).to_string(),
-            },
+            ModelText::Prose(text) => specforge_common::remedy::Held::default().text(text),
         }
     }
 

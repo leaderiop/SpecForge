@@ -117,20 +117,34 @@ fn masked(text: &str) -> (Duration, usize, usize) {
 
 /// Lines no longer than a plain one cost, by escape shape: each against a plain line of the same length, in the
 /// processor time of this thread (on Unix), so a loaded machine moves neither reading.
+/// Each 10 MB line is a test of its own, so each stays well inside the runner's time limit on a loaded machine.
 #[test]
 fn one_mask_costs_time_and_memory_linear_in_the_text_whatever_escapes_it_holds() {
-    const MB: usize = 1 << 20;
-    let lines = [
+    bounded(&[
         ("1,000,000 `\\u{`", "\\u{".repeat(1_000_000)),
         ("1,000,000 backslashes", "\\".repeat(1_000_000)),
-        (
-            "10 MB of a backslash and a percent-escape",
-            "a\\%41".repeat(2 * MB),
-        ),
-        ("10 MB of `\\t` pairs", "\\t".repeat(5 * MB)),
-        ("10 MB of `%5Cu{` and `^I`", "%5Cu{^I".repeat(10 * MB / 7)),
-    ];
-    bounded(&lines);
+    ]);
+}
+
+#[test]
+fn one_mask_of_a_line_of_backslashes_and_percent_escapes_costs_as_a_plain_line_does() {
+    bounded(&[(
+        "10 MB of a backslash and a percent-escape",
+        "a\\%41".repeat(2 * (1 << 20)),
+    )]);
+}
+
+#[test]
+fn one_mask_of_a_line_of_tab_escapes_costs_as_a_plain_line_does() {
+    bounded(&[("10 MB of `\\t` pairs", "\\t".repeat(5 * (1 << 20)))]);
+}
+
+#[test]
+fn one_mask_of_a_line_of_percent_escaped_backslashes_costs_as_a_plain_line_does() {
+    bounded(&[(
+        "10 MB of `%5Cu{` and `^I`",
+        "%5Cu{^I".repeat(10 * (1 << 20) / 7),
+    )]);
 }
 
 /// A line of terminal escapes costs as a plain line does (D-33(5)): one control sequence of 3 MB of parameters and no
@@ -150,8 +164,7 @@ fn one_mask_of_a_line_of_terminal_escapes_costs_as_a_plain_line_does() {
 
 /// A line dense with user informations costs as a plain line does (D-29(5)): one every 14 bytes, behind an escape and
 /// a percent-escape, so every reading finds one there (before, each reading's list of them was held: 186 MB at the
-/// peak of one mask, 33 MB plain). Each dense line is a test of its own, so each stays well inside the runner's time
-/// limit on a loaded machine.
+/// peak of one mask, 33 MB plain).
 #[test]
 fn one_mask_of_a_line_dense_with_user_informations_costs_as_a_plain_line_does() {
     bounded(&[(

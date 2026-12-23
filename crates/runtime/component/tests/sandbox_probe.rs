@@ -57,7 +57,8 @@ fn an_mcp_tool_export_is_granted_no_capability() {
     let input = json!({"dir": bait.dir(), "port": bait.port()});
     let report = ExtensionCalls::new(&runtime)
         .call_mcp_tool(PROBE, "mcp__probe_tool", &input)
-        .expect("the probe answers");
+        .expect("the probe answers")
+        .to_value();
     granted_nothing(&report, ALL);
     bait.untouched();
 }
@@ -116,7 +117,7 @@ fn no_override_expands_the_ceiling() {
     let resource: Value = serde_json::from_str(&resource.content).unwrap();
 
     granted_nothing(&command["sandbox"], ALL);
-    granted_nothing(&tool, ALL);
+    granted_nothing(&tool.to_value(), ALL);
     granted_nothing(
         &resource["sandbox"],
         &[
@@ -172,7 +173,8 @@ fn an_export_reaches_no_file_and_no_socket() {
             "mcp__probe_tool",
             &json!({"dir": bait.dir(), "port": bait.port()}),
         )
-        .expect("the probe answers");
+        .expect("the probe answers")
+        .to_value();
     granted_nothing(&report, ALL);
     bait.untouched();
 }
