@@ -57,3 +57,39 @@ fn a_fix_up_that_fails_after_its_operation_is_said_and_the_value_kept() {
     let (_, said) = super::kept_with(&place, || Ok(()), |index| index.write()).unwrap();
     assert_eq!(said, None);
 }
+
+/// The fix-up only compares: a racy entry whose file was rewritten with the same text needs no smudge, so its stamp and
+/// the index `op` wrote stay as they were. libgit2 2.0 restamps such an entry and writes the index again when a
+/// comparison is not told to leave it.
+#[test]
+fn comparing_the_racy_entries_writes_no_index() {
+    let dir = tempfile::tempdir().unwrap();
+    let repo = Repo::init(dir.path());
+    repo.config("[core]\n\ttrustctime = false");
+    repo.write("a.txt", "k\n");
+    stamp(&repo, Some("a.txt"), 100);
+    repo.commit_all("first");
+    stamp(&repo, None, 500);
+    repo.write("a.txt", "k\n");
+    stamp(&repo, Some("a.txt"), 900);
+    let Located::Repo(place) = crate::locate::locate(dir.path()) else {
+        panic!("a repository");
+    };
+    let path = repo.git_dir().join("index");
+    let mut landed = Vec::new();
+    let ((), unkept) = super::kept_with(
+        &place,
+        || {
+            let git = crate::write::libgit2_read(&place)?;
+            git.index()
+                .and_then(|mut index| index.write())
+                .map_err(|e| crate::failed("write the index", &e))?;
+            landed = std::fs::read(&path).unwrap();
+            Ok(())
+        },
+        |_| panic!("no entry differs from its file"),
+    )
+    .unwrap();
+    assert_eq!(unkept, None);
+    assert_eq!(std::fs::read(&path).unwrap(), landed);
+}

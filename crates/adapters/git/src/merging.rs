@@ -270,7 +270,9 @@ pub(crate) fn restore(
         .remove_untracked(false)
         .disable_pathspec_match(magic);
     for path in paths {
-        checkout.path(path);
+        checkout
+            .path(path)
+            .map_err(|e| failed("name the files to check out", &e))?;
     }
     if let Some(side) = restoring.side {
         match side {
@@ -537,7 +539,9 @@ pub(crate) fn pick_staged(
         .conflict_style_merge(true)
         .disable_pathspec_match(true);
     for path in &changed {
-        checkout.path(path.as_str());
+        checkout
+            .path(path.as_str())
+            .map_err(|e| failed("name the files to check out", &e))?;
     }
     // no path given would check out every path
     if !changed.is_empty() {
@@ -682,7 +686,9 @@ fn rolled_back(repo: &git2::Repository) -> Result<(), GitError> {
         .remove_untracked(false)
         .disable_pathspec_match(true);
     for path in &paths {
-        checkout.path(path);
+        checkout
+            .path(path)
+            .map_err(|e| failed("name the files to check out", &e))?;
     }
     repo.checkout_tree(tree.as_object(), Some(&mut checkout))
         .map_err(|e| failed("put the files back", &e))?;

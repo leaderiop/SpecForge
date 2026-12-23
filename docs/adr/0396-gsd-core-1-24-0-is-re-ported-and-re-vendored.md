@@ -141,6 +141,12 @@ test stayed as they were; wasmtime 51 turns Cranelift LICM off when fuel is on (
 `extensions/checks/Cargo.lock` moved from the yanked `pin-project-lite` 0.2.17 to 0.2.19 (`81ec32648`), so `audit` is
 green on every lock.
 
+Three more wasmtime advisories (published 2026-12-17) made `audit` red on 51.0.1; the lock moved to 51.0.2, which fixes
+all three. None is reachable through our host: 2026-0692 is in Winch, and the engine compiles with Cranelift;
+2026-0693 needs the gc proposal, refused at load; 2026-0691 needs a nested entry on an async fiber, and no call is
+async. `git2` moved from 0.21.0 to 0.22.0 (libgit2 2.0.0) for 2026-0706, in `DiffBinaryFile::data()`, which
+`crates/adapters/git` does not call.
+
 On 2026-12-07 the advisory database added two advisories against serde_json below 1.0.157, which 38 of the 40 locks
 held (1.0.149, 1.0.151 or 1.0.154), and `audit` was red again. By the owner's decision (2026-12-07, "Raise to 1.0.157 +
 re-vendor") every one of the 38 moved to 1.0.157 with `cargo update -p serde_json --precise 1.0.157` in its own

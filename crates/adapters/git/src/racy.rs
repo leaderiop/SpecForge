@@ -111,11 +111,15 @@ fn smudge_racy(
     }
     let mut options = git2::DiffOptions::new();
     options
+        // a comparison only: libgit2 would otherwise restamp the entries this judges
+        .update_index(false)
         .include_typechange(true)
         .ignore_submodules(true)
         .disable_pathspec_match(true);
     for path in racy {
-        options.pathspec(path);
+        options
+            .pathspec(path)
+            .map_err(|e| failed("compare the index with the files", &e))?;
     }
     let changed: Vec<std::path::PathBuf> = repo
         .diff_index_to_workdir(Some(index), Some(&mut options))
