@@ -42,6 +42,10 @@ impl Members {
         self.0.iter().map(|(key, item)| (&**key, item))
     }
 
+    pub fn get(&self, key: &str) -> Option<&Json> {
+        self.place(key).ok().map(|at| &self.0[at].1)
+    }
+
     fn place(&self, key: &str) -> Result<usize, usize> {
         self.0.binary_search_by(|(other, _)| (**other).cmp(key))
     }
@@ -107,21 +111,48 @@ impl Json {
             .expect("the host's own JSON is JSON")
     }
 
-    /// The value as serde_json holds one, for what judges it (an output schema): a number is the nearest one an `f64`
-    /// or a 64-bit integer holds.
+    /// A number as serde_json holds one: the nearest one an `f64` or a 64-bit integer holds.
+    pub fn number(&self) -> Option<serde_json::Number> {
+        let Json::Number(raw) = self else {
+            return None;
+        };
+        serde_json::from_str(raw.get()).ok().or_else(|| {
+            // Past an `f64`: the farthest one on its side of zero.
+            let sign = if raw.get().starts_with('-') {
+                -1.0
+            } else {
+                1.0
+            };
+            serde_json::Number::from_f64(sign * f64::MAX)
+        })
+    }
+
+    /// Whether it is `value`, a number compared as serde_json holds one.
+    pub fn is(&self, value: &Value) -> bool {
+        match (self, value) {
+            (Json::Null, Value::Null) => true,
+            (Json::Bool(one), Value::Bool(other)) => one == other,
+            (Json::Number(_), Value::Number(other)) => self.number().as_ref() == Some(other),
+            (Json::String(one), Value::String(other)) => one == other,
+            (Json::Array(one), Value::Array(other)) => {
+                one.len() == other.len() && one.iter().zip(other).all(|(one, other)| one.is(other))
+            }
+            (Json::Object(one), Value::Object(other)) => {
+                one.iter().len() == other.len()
+                    && one
+                        .iter()
+                        .all(|(key, item)| other.get(key).is_some_and(|other| item.is(other)))
+            }
+            _ => false,
+        }
+    }
+
+    /// The value as serde_json holds one ([`Self::number`]).
     pub fn to_value(&self) -> Value {
         match self {
             Json::Null => Value::Null,
             Json::Bool(b) => Value::Bool(*b),
-            Json::Number(raw) => serde_json::from_str(raw.get()).unwrap_or_else(|_| {
-                // Past an `f64`: the farthest one on its side of zero.
-                let sign = if raw.get().starts_with('-') {
-                    -1.0
-                } else {
-                    1.0
-                };
-                Value::from(sign * f64::MAX)
-            }),
+            Json::Number(_) => self.number().map_or(Value::Null, Value::Number),
             Json::String(text) => Value::String(text.clone()),
             Json::Array(items) => Value::Array(items.iter().map(Json::to_value).collect()),
             Json::Object(members) => Value::Object(

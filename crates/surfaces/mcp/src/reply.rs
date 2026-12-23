@@ -14,6 +14,7 @@ use serde::Serialize;
 use serde_json::{Map, Value, json};
 use specforge_common::remedy::Data;
 pub use specforge_common::shape::{Object, Shape};
+use specforge_common::written_json::Json;
 use specforge_common::{Diagnostic, SourceSpan};
 use specforge_ops::Noticed;
 
@@ -161,26 +162,38 @@ pub(crate) fn conforming(
     else {
         return outcome;
     };
-    let violations = specforge_common::shape::violations(schema, &value.to_value());
-    if violations.is_empty() {
+    let Some(mut refused) = refused(tool, source, schema, value) else {
         return outcome;
+    };
+    if let ToolOutcome::Done { diagnostics, .. } = outcome {
+        refused.reported = diagnostics;
+    }
+    ToolOutcome::Refused(Box::new(refused))
+}
+
+/// The failure of a reply `schema` refuses, if it does ([`conforming`]).
+pub(crate) fn refused(
+    tool: &str,
+    source: Source<'_>,
+    schema: &Value,
+    value: &Json,
+) -> Option<McpError> {
+    let violations = specforge_common::shape::written_violations(schema, value);
+    if violations.is_empty() {
+        return None;
     }
     let whose = match source {
         Source::Core => format!("core tool '{tool}'"),
         Source::Extension(extension) => format!("tool '{tool}' of '{extension}'"),
     };
-    let mut refused = McpError::new(
-        ErrorCode::SchemaMismatch,
-        format!(
-            "{whose} answered a reply its output schema refuses: {}",
-            violations.join("; ")
-        ),
+    let message = format!(
+        "{whose} answered a reply its output schema refuses: {}",
+        violations.join("; ")
+    );
+    Some(
+        McpError::new(ErrorCode::SchemaMismatch, message)
+            .with_data(&json!({ "violations": violations })),
     )
-    .with_data(&json!({ "violations": violations }));
-    if let ToolOutcome::Done { diagnostics, .. } = outcome {
-        refused.reported = diagnostics;
-    }
-    ToolOutcome::Refused(Box::new(refused))
 }
 
 #[cfg(test)]

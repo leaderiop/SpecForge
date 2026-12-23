@@ -1,4 +1,5 @@
 use serde_json::Value;
+use specforge_common::remedy::printable;
 
 use crate::lifecycle::Revision;
 use crate::prompts::Prompts;
@@ -27,7 +28,7 @@ pub fn route(
         return Some(JsonRpcResponse::error(
             id,
             error_codes::METHOD_NOT_FOUND,
-            format!("Method not found: {method}"),
+            format!("Method not found: {}", printable(method)),
         ));
     };
     Some(match named {

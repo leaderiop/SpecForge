@@ -88,3 +88,100 @@ fn a_declared_value_reaches_its_export_as_it_was_declared() {
         assert!(listed.contains(r"a\\tb"), "{listed}");
     }
 }
+
+/// A token-shaped id a tool's output schema lists, and one it does not.
+const ID: &str = "AKIASTORE00000000001";
+const OTHER: &str = "AKIAOTHER00000000001";
+
+fn listed() -> ContributionsBuilder {
+    let mut c = ContributionsBuilder::new(ExtensionMeta {
+        short: Some("l".into()),
+        ..ExtensionMeta::new(EXT, "1.0.0")
+    });
+    let id = json!({"type": "string", "enum": [ID, "N2"]});
+    let pair = json!({"type": "array", "uniqueItems": true, "items": {"type": "string"}});
+    c.raw_category(
+        DeclaredCategory::Surfaces,
+        json!([{"mcp_tools": [{
+            "name": "specforge.l.find", "description": "Find", "export": "mcp__find",
+            "input_schema": {"type": "object", "properties": {"id": {"type": "string"}}},
+            "output_schema": {"type": "object", "required": ["id"], "properties": {"id": id, "pair": pair}},
+        }]}]),
+    );
+    c
+}
+
+/// An answer is judged as the guest wrote it, then written for a model (D-34(4)): before, the mask of an id the schema
+/// lists was no longer one of them, and the tool always failed.
+#[specforge_test_macros::test(requirement = "FEATURE-050")]
+fn an_answer_is_judged_by_its_schema_as_the_guest_wrote_it() {
+    let project = TestProject::new()
+        .config(|c| c["name"] = "p".into())
+        .enabling(&[EXT]);
+    let runtime = InProcessRuntime::new().with_handler(listed, |_, input| {
+        let input: Value = serde_json::from_slice(input).unwrap_or(Value::Null);
+        let answer = json!({"id": input["id"], "pair": [ID, OTHER]});
+        Some(Ok(answer.to_string().into_bytes()))
+    });
+    let mut served = Served::initialized_in_with(
+        project,
+        Arc::new(runtime) as SharedRuntime,
+        json!({"protocolVersion": "2025-06-18"}),
+    );
+    let answered = served.call_tool("specforge.l.find", json!({"id": ID}));
+    assert_eq!(answered["result"]["isError"], false, "{answered}");
+    assert_eq!(
+        answered["result"]["structuredContent"]["id"], "‹masked›",
+        "{answered}"
+    );
+    let refused = served.call_tool("specforge.l.find", json!({"id": OTHER}));
+    assert_eq!(refused["result"]["isError"], true, "{refused}");
+    let said = refused.to_string();
+    assert!(said.contains("schema_mismatch"), "{said}");
+    assert!(!said.contains(OTHER) && !said.contains(ID), "{said}");
+}
+
+/// The name a client asks for is quoted through the display door in every JSON-RPC error (D-34(10)).
+#[specforge_test_macros::test(requirement = "FEATURE-050")]
+fn an_unknown_name_is_quoted_through_the_display_door() {
+    const KEY: &str = "ghp_u8jzPde0IgxLd6GncfBAepfJBd0Kh8oQ3wEz\u{202e}\nx";
+    const SHOWN: &str = "‹masked›\\u{202e}\\nx";
+    let project = TestProject::new().config(|c| c["name"] = "p".into());
+    let mut served = Served::initialized_in_with(
+        project,
+        Arc::new(InProcessRuntime::new()) as SharedRuntime,
+        json!({"protocolVersion": "2025-06-18"}),
+    );
+    for (method, params, said) in [
+        (KEY, json!({}), format!("Method not found: {SHOWN}")),
+        (
+            "tools/call",
+            json!({"name": KEY, "arguments": {}}),
+            format!("Unknown tool: {SHOWN}"),
+        ),
+        (
+            "prompts/get",
+            json!({"name": KEY}),
+            format!("Unknown prompt: {SHOWN}"),
+        ),
+        (
+            "resources/read",
+            json!({"uri": KEY}),
+            format!("Unknown resource URI: {SHOWN}"),
+        ),
+    ] {
+        let error = rpc::call(&mut served, method, params)["error"].clone();
+        assert_eq!(error["message"], said, "{error}");
+        assert!(!error.to_string().contains("ghp_"), "{error}");
+    }
+    // A stateless request names its revision.
+    let asked = rpc::call(
+        &mut served,
+        "tools/list",
+        json!({"_meta": {
+            "io.modelcontextprotocol/protocolVersion": KEY,
+            "io.modelcontextprotocol/clientCapabilities": {},
+        }}),
+    );
+    assert!(!asked.to_string().contains("ghp_"), "{asked}");
+}

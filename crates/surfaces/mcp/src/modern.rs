@@ -90,7 +90,10 @@ fn requested_version(params: &Value) -> Result<&'static str, JsonRpcError> {
         .find(|v| *v == requested)
         .ok_or_else(|| {
             JsonRpcError::new(UNSUPPORTED_PROTOCOL_VERSION, "Unsupported protocol version")
-                .with_data(json!({ "supported": MODERN_PROTOCOL_VERSIONS, "requested": requested }))
+                .with_data(json!({
+                    "supported": MODERN_PROTOCOL_VERSIONS,
+                    "requested": specforge_common::remedy::printable(requested).to_string(),
+                }))
         })
 }
 

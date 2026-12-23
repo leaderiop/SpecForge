@@ -164,18 +164,15 @@ fn mcp_tool_adapter(
         arguments,
     ) {
         Ok(value) => {
-            // The guest's JSON: prose to a model but what the graph holds (D-29(4)).
-            let reply = crate::held(&project.view()).reply(value);
-            match output_schema {
-                // An output the tool's own schema refuses is never served as
-                // its structured result.
-                Some(schema) => crate::reply::conforming(
-                    &entry.name,
-                    Source::Extension(&entry.extension),
-                    schema,
-                    ToolOutcome::ok(&reply),
-                ),
-                None => ToolOutcome::ok(&reply),
+            // An output the tool's own schema refuses is never served as its structured result: judged as the guest
+            // wrote it, since a mask is no fault of the guest's (D-34(4)).
+            let source = Source::Extension(&entry.extension);
+            match output_schema
+                .and_then(|schema| crate::reply::refused(&entry.name, source, schema, &value))
+            {
+                Some(refused) => refused.into(),
+                // The guest's JSON: prose to a model but what the graph holds (D-29(4)).
+                None => ToolOutcome::ok(&crate::held(&project.view()).reply(value)),
             }
         }
         // A failed call is the tool's error, and no dispatch is recorded.

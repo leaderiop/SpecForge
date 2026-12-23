@@ -30,7 +30,7 @@ use crate::lifecycle::Revision;
 use crate::registry::{Listed, ToolDescriptor};
 use crate::resource::ResourceSpec;
 use crate::tool::{Category, ToolGroup, ToolSpec, WriteHints, read_only_annotations};
-use specforge_common::remedy::{Declared, schemas};
+use specforge_common::remedy::{Declared, schemas, shown_schema};
 
 /// The code reporting an extension contribution MCP does not serve under
 /// its name.
@@ -113,33 +113,6 @@ pub struct ResourceEntry {
     pub mime_type: String,
     pub extension: String,
     pub export: String,
-}
-
-/// A schema an extension declares, as `tools/list` shows it (D-33(1)): the host checks a call by the schema itself, and
-/// what a model reads of it, a value it allows, a default, a description, is written through the display door. What
-/// names a property stays exact, for a call to name it: a key, an item of `required`, a `$ref`.
-fn shown_schema(schema: &Value) -> Value {
-    match schema {
-        Value::String(text) => specforge_common::remedy::printable(text).to_string().into(),
-        Value::Array(items) => items.iter().map(shown_schema).collect(),
-        Value::Object(members) => members
-            .iter()
-            .map(|(key, member)| {
-                let names = match key.as_str() {
-                    "required" => member.is_array(),
-                    "$ref" => member.is_string(),
-                    _ => false,
-                };
-                let shown = match names {
-                    true => member.clone(),
-                    false => shown_schema(member),
-                };
-                (key.clone(), shown)
-            })
-            .collect::<serde_json::Map<_, _>>()
-            .into(),
-        Value::Null | Value::Bool(_) | Value::Number(_) => schema.clone(),
-    }
 }
 
 impl ToolEntry {

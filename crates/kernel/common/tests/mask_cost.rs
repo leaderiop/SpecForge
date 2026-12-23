@@ -231,8 +231,13 @@ fn a_json_text_is_read_in_memory_within_a_factor_of_its_length() {
         let before = HELD.with(Cell::get);
         PEAK.with(|peak| peak.set(before));
         let read = specforge_common::written_json::Json::read(&text);
+        // Judging it makes no copy of it (`written_violations`).
+        let judged = read.as_ref().map(|read| {
+            let schema = serde_json::json!({"type": "array", "items": {"type": ["object", "array", "number", "string"]}});
+            specforge_common::shape::written_violations(&schema, read)
+        });
         let peak = usize::try_from(PEAK.with(Cell::get) - before).expect("a peak is no less");
-        assert!(read.is_some());
+        assert_eq!(judged, Some(Vec::new()));
         readings.push(format!("{item}: {} bytes, {peak} held", text.len()));
         assert!(peak <= most * text.len(), "{readings:#?}");
     }

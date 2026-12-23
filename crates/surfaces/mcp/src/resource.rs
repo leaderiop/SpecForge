@@ -188,6 +188,7 @@ pub(crate) fn resource_envelope(
 /// failure, like "Unknown tool", so it carries no McpError, but it is *not
 /// found* in the revision of the request (`not_found`) and names the URI.
 pub(crate) fn unknown_resource(not_found: i64, uri: &str) -> JsonRpcError {
+    let uri = specforge_common::remedy::printable(uri).to_string();
     JsonRpcError::new(not_found, format!("Unknown resource URI: {uri}"))
         .with_data(json!({ "uri": uri }))
 }

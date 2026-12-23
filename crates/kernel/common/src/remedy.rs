@@ -24,6 +24,7 @@ mod diff;
 mod held;
 mod model;
 mod prose;
+mod schema;
 
 pub use data::{Exact, exact, exact_json, exact_lines, json_document};
 pub use declared::{Declared, Values, listed, schemas, starter};
@@ -32,6 +33,7 @@ pub use held::{Held, Reply};
 pub(crate) use model::DATA;
 pub use model::{Data, Reader, data, data_keys, for_model};
 pub use prose::Prose;
+pub use schema::shown_schema;
 
 /// Text written by the display door ([`printable`], [`printable_lines`], [`command`], [`printable_json`]): each
 /// credential masked on the raw text, then every control character and bidirectional control written as its escape,

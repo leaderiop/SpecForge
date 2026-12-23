@@ -131,7 +131,11 @@ pub(crate) trait Surface {
     fn unknown(_revision: Revision, name: &str) -> JsonRpcError {
         JsonRpcError::new(
             error_codes::INVALID_PARAMS,
-            format!("{}: {name}", Self::UNKNOWN),
+            format!(
+                "{}: {}",
+                Self::UNKNOWN,
+                specforge_common::remedy::printable(name)
+            ),
         )
     }
     /// The refusal an outcome is, if it is one: the pipeline makes it the
