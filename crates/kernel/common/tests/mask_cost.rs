@@ -12,7 +12,7 @@ use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 use std::time::Duration;
 
-use specforge_common::remedy::printable;
+use specforge_common::remedy::{Reader, printable};
 
 /// Counts the bytes each thread allocated and has not freed, and the most it held.
 struct Counting;
@@ -133,6 +133,21 @@ fn one_mask_costs_time_and_memory_linear_in_the_text_whatever_escapes_it_holds()
     bounded(&lines);
 }
 
+/// A line of terminal escapes costs as a plain line does (D-33(5)): one control sequence of 3 MB of parameters and no
+/// final byte, and lines of introducers, each read three ways. A test of its own, as each dense line is.
+#[test]
+fn one_mask_of_a_line_of_terminal_escapes_costs_as_a_plain_line_does() {
+    const MB: usize = 1 << 20;
+    bounded(&[
+        (
+            "3 MB of `ESC[` and its parameters",
+            format!("\u{1b}[{}", "1;".repeat(3 * MB / 2)),
+        ),
+        ("3 MB of `\\e[1(`", "\\e[1(".repeat(3 * MB / 5)),
+        ("3 MB of `ESC ESC (`", "\u{1b}\u{1b}(".repeat(MB)),
+    ]);
+}
+
 /// A line dense with user informations costs as a plain line does (D-29(5)): one every 14 bytes, behind an escape and
 /// a percent-escape, so every reading finds one there (before, each reading's list of them was held: 186 MB at the
 /// peak of one mask, 33 MB plain). Each dense line is a test of its own, so each stays well inside the runner's time
@@ -153,6 +168,32 @@ fn one_mask_of_a_line_dense_with_keys_costs_as_a_plain_line_does() {
         "10 MB of `AKIA…\\t%41 `",
         "AKIAAAAAAAAAAAAAAAAA\\t%41 ".repeat(10 * (1 << 20) / 26),
     )]);
+}
+
+/// A map's keys that the mask writes alike are numbered in time linear in their count (D-33(6)): twice the keys cost no
+/// more than a fixed factor (before, each key's search started again at `(2)`: 8,000 keys took 22 s, 16,000 took 90 s).
+#[test]
+fn keys_the_mask_writes_alike_are_numbered_in_linear_time() {
+    let alike = |count: usize| -> std::collections::BTreeMap<String, usize> {
+        (0..count)
+            .map(|n| (format!("ghp_{n:06}u8jzPde0IgxLd6GncfBAepfJBd0Kh8"), n))
+            .collect()
+    };
+    let cost = |count: usize| {
+        let map = alike(count);
+        (0..3)
+            .map(|_| {
+                let started = spent();
+                let text = Reader::Model.json(&map).expect("a map is JSON");
+                assert!(text.contains(&format!("\"‹masked› ({count})\"")));
+                spent() - started
+            })
+            .min()
+            .expect("three runs")
+    };
+    let (half, whole) = (cost(16_000), cost(32_000));
+    let bound = (half * 4).max(Duration::from_millis(250));
+    assert!(whole <= bound, "16,000 keys {half:?}, 32,000 {whole:?}");
 }
 
 /// Each of `lines` (a name and the line) costs time within a fixed factor of a plain line of its length, and memory

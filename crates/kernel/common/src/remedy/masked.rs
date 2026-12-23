@@ -225,3 +225,28 @@ fn printable_lines_at_moves_a_byte_past_each_mask_and_each_escape() {
         shown.find(" c").unwrap()
     );
 }
+
+/// Every object key is held as every string is (D-33(10)): one that is a credential and nothing else is masked, at any
+/// depth, and keys then alike are numbered, so each member stays. Through the data door a key is only escaped.
+#[test]
+fn every_key_is_held_as_every_string_is() {
+    let other = KEY.replace("sk-2", "sk-3");
+    let value = serde_json::json!({
+        KEY: 1, other.as_str(): 2, "plain": {format!("a {KEY}\u{1b}"): KEY}, "‹masked› (2)": 3,
+    });
+    let mut shown = value.clone();
+    hold_printable(&mut shown, &[]);
+    assert_eq!(
+        shown,
+        serde_json::json!({
+            "‹masked›": 1, "‹masked› (3)": 2, "plain": {"a ‹masked›\\u{1b}": "‹masked›"}, "‹masked› (2)": 3,
+        })
+    );
+    let mut again = shown.clone();
+    hold_printable(&mut again, &[]);
+    assert_eq!(again, shown, "holding is idempotent");
+    let mut exact = value;
+    hold_exact(&mut exact, &[]);
+    assert_eq!(exact[KEY], 1);
+    assert_eq!(exact["plain"][format!("a {KEY}\\u{{1b}}")], KEY);
+}

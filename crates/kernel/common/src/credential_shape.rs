@@ -16,8 +16,10 @@
 //! the escape read as a boundary ([`escapes`] names each form read: a backslash and what follows it, Rust's Debug and
 //! `escape_*`, bstr's, serde_json's, toml's, YAML's, C's octal and Python's `\U`, and caret notation; in the decoded
 //! text too, `%5Ct`), so masking what any of those writers wrote finds every key the raw text held (D-27(2),
-//! D-28(6)). An ANSI control sequence, raw or escaped (`\u{1b}[2Jghp_…`), is also read whole as one boundary, as a
-//! terminal reads it, so a key joined to its final byte is found too (D-32(1)). A form no reading names (an HTML entity, `M-` notation) is read only by the characters around it.
+//! D-28(6)). A terminal escape, raw or escaped (`\u{1b}[2Jghp_…`, `\u{1b}(Bghp_…`), is also read as one boundary, whole
+//! as a terminal reads it and up to where it may have been cut (`\u{1b}[1ghp_…`), so a key joined to its last byte is
+//! found too (D-32(1), D-33(5), [`terminal_escape`]). A form no reading names (an HTML entity, `M-` notation) is read
+//! only by the characters around it.
 //!
 //! The readings cost time and memory linear in the text (D-28(5)): each reads every byte a bounded number of times
 //! (a braced `\u{…}` looks at most 7 bytes for its `}`), and they are built in turn, each dropped before the next, so
@@ -163,7 +165,7 @@ pub fn redacted_value(value: &serde_json::Value) -> serde_json::Value {
 fn credentials(text: &str, authority: bool) -> Covered {
     let mut found = Covered::new(text.len());
     found_in(text, authority, &mut found);
-    if !text.contains(['%', '\\', '^', '\u{1b}', '\u{9b}']) {
+    if !text.contains(['%', '\\', '^', '\u{1b}', '\u{90}', '\u{9b}', '\u{9d}']) {
         return found;
     }
     if let Some(decoded) = reading(text, percent_escapes) {
@@ -178,15 +180,20 @@ fn credentials(text: &str, authority: bool) -> Covered {
 }
 
 /// The credentials found in `text`'s readings of its escapes, added to `found`: each escape read as a boundary
-/// ([`escapes`]), then, when `text` may hold one, each ANSI control sequence with its introducer read as one
-/// ([`sequences`]). Both are read, so a key right after the introducer (`\u{9b}ghp_…`, which a terminal shows but for
-/// its first letter) and one right after the whole sequence (`\u{1b}[2Jghp_…`) are each found.
+/// ([`escapes`]), then, when `text` may hold one, each terminal escape ([`terminal_escape`]) with what introduces it,
+/// once up to where it may have been cut and once whole. All three are read, so a key right after the introducer
+/// (`\u{9b}ghp_…`, which a terminal shows but for its first letter), one after its parameters (`\u{1b}[1ghp_…`) and one
+/// right after the whole of it (`\u{1b}[2Jghp_…`, `\u{1b}(Bghp_…`) are each found.
 fn escaped_in(text: &str, authority: bool, found: &mut Covered) {
-    // Every ESC-introduced sequence holds a `[`; a CSI one, U+009B raw or its code in an escape (hex `9b`, octal `233`).
-    let may_hold_a_sequence = text.contains(['[', '\u{9b}'])
-        || ["9b", "9B", "233"].iter().any(|code| text.contains(code));
-    let readers: &[Reader] = match may_hold_a_sequence {
-        true => &[escapes, sequences],
+    // ESC, DCS, CSI or OSC: raw, or the letter or the code an escape names it by (hex, octal, caret).
+    let may_hold_one = text.contains(['\u{1b}', '\u{90}', '\u{9b}', '\u{9d}'])
+        || [
+            "1b", "1B", "33", "\\e", "\\E", "^[", "90", "9b", "9B", "9d", "9D", "220", "235",
+        ]
+        .iter()
+        .any(|named| text.contains(named));
+    let readers: &[Reader] = match may_hold_one {
+        true => &[escapes, cut_sequences, sequences],
         false => &[escapes],
     };
     for &reader in readers {
@@ -295,100 +302,176 @@ fn percent_escapes(text: &str, emit: &mut dyn FnMut(char, Range<usize>)) {
 ///
 /// Each look ahead is bounded (a braced escape looks at most 7 bytes past its `{`), so the walk is linear.
 fn escapes(text: &str, emit: &mut dyn FnMut(char, Range<usize>)) {
-    escapes_read(text, emit, false);
+    escapes_read(text, emit, |_, _, _| 0);
 }
 
-/// [`Reader`]: [`escapes`], and each ANSI control sequence ([`sequence`]) with what introduces it, written raw (ESC
-/// `[`, CSI) or as an escape that names ESC or CSI (`\u{1b}[`, `\x1b[`, `\033[`, `\e[`, `^[[`, `\u{9b}`), read as one
-/// tab.
+/// [`Reader`]: [`escapes`], and each terminal escape with what introduces it (written raw, or as an escape that names
+/// ESC, DCS, CSI or OSC: `\u{1b}[`, `\x1b[`, `\033[`, `\e[`, `^[[`, `\u{9b}`) read as one tab, the whole of it.
 fn sequences(text: &str, emit: &mut dyn FnMut(char, Range<usize>)) {
-    escapes_read(text, emit, true);
+    escapes_read(text, emit, |text, at, code| {
+        terminal_escape(text, at, code, false)
+    });
 }
 
-/// [`escapes`], each control sequence read with its introducer when `sequences`.
-fn escapes_read(text: &str, emit: &mut dyn FnMut(char, Range<usize>), sequences: bool) {
-    let introduced = |code: Option<u32>| code.filter(|_| sequences);
-    let bytes = text.as_bytes();
+/// [`Reader`]: [`sequences`], each terminal escape read up to its final byte and not past it: the text may have been
+/// cut there, and the byte that would end it is the key's own first letter (`\u{1b}[1ghp_…`).
+fn cut_sequences(text: &str, emit: &mut dyn FnMut(char, Range<usize>)) {
+    escapes_read(text, emit, |text, at, code| {
+        terminal_escape(text, at, code, true)
+    });
+}
+
+/// [`escapes`], what follows an escape's or a raw character's code read with it as far as `more` says (0: no further).
+fn escapes_read(
+    text: &str,
+    emit: &mut dyn FnMut(char, Range<usize>),
+    more: impl Fn(&str, usize, u32) -> usize,
+) {
     let mut at = 0;
-    while at < bytes.len() {
+    while at < text.len() {
         let start = at;
-        match bytes[at] {
-            b'\\' => {
-                while bytes.get(at) == Some(&b'\\') {
-                    at += 1;
-                }
-                if bytes.get(at) != Some(&b'^') {
-                    let name = at;
-                    at += named(text, at);
-                    at += sequence(bytes, at, introduced(code_named(&text[name..at])));
-                }
-                emit('\t', start..at);
-            }
-            b'^' if matches!(bytes.get(at + 1), Some(b'@'..=b'[' | b']' | b'_' | b'?')) => {
-                let escape = bytes[at + 1] == b'[';
-                at += 2;
-                at += sequence(bytes, at, introduced(escape.then_some(ESC)));
-                emit('\t', start..at);
-            }
-            // A control sequence written raw: ESC and its `[`, or CSI (U+009B, two bytes in UTF-8).
-            0x1b if sequence(bytes, at + 1, introduced(Some(ESC))) > 0 => {
-                at += 1 + sequence(bytes, at + 1, Some(ESC));
-                emit('\t', start..at);
-            }
-            0xc2 if bytes.get(at + 1) == Some(&0x9b)
-                && sequence(bytes, at + 2, introduced(Some(CSI))) > 0 =>
-            {
-                at += 2 + sequence(bytes, at + 2, Some(CSI));
-                emit('\t', start..at);
-            }
-            _ => {
-                let c = text[at..].chars().next().expect("a character starts here");
-                at += c.len_utf8();
-                emit(c, start..at);
-            }
+        let (code, len) = character(text, at);
+        at += len;
+        let after = code.map_or(0, |code| more(text, at, code));
+        at += after;
+        match text[start..].chars().next() {
+            // Nothing read as an escape: the character as written.
+            Some(c) if after == 0 && len == c.len_utf8() && c != '\\' => emit(c, start..at),
+            _ => emit('\t', start..at),
         }
     }
 }
 
-/// ESC and CSI: the characters that start an ANSI control sequence.
+/// ESC, and the C1 characters that start a terminal escape as ESC and a letter do: DCS (ESC `P`), CSI (ESC `[`) and OSC
+/// (ESC `]`).
 const ESC: u32 = 0x1b;
+const DCS: u32 = 0x90;
 const CSI: u32 = 0x9b;
+const OSC: u32 = 0x9d;
 
-/// The character an escape's name (what follows its backslashes, [`named`]) writes, when it writes one by its code:
-/// `e`, `u{…}`, `u…`, `U…`, `x…` or octal digits.
+/// The character written at byte `at` of `text`, raw or as an escape [`escapes`] names, by its code (`None` for an
+/// escape that names none this reads: an unknown letter, a backslash alone), and how many bytes write it.
+fn character(text: &str, at: usize) -> (Option<u32>, usize) {
+    let bytes = text.as_bytes();
+    match bytes[at] {
+        b'\\' => {
+            let run = bytes[at..].iter().take_while(|&&b| b == b'\\').count();
+            let name = at + run;
+            if bytes.get(name) == Some(&b'^') {
+                return (None, run);
+            }
+            let named = named(text, name);
+            (code_named(&text[name..name + named]), run + named)
+        }
+        b'^' => match bytes.get(at + 1) {
+            Some(&c @ (b'@'..=b'[' | b']' | b'_' | b'?')) => (Some(u32::from(c ^ 0x40)), 2),
+            _ => (Some(u32::from(b'^')), 1),
+        },
+        _ => {
+            let c = text[at..].chars().next().expect("a character starts here");
+            (Some(u32::from(c)), c.len_utf8())
+        }
+    }
+}
+
+/// The character an escape's name (what follows its backslashes, [`named`]) writes: a C0 one by its letter (C's, and
+/// `e` or `E` for ESC), or any by its code: `u{…}`, `u…`, `U…`, `x…` or octal digits.
 fn code_named(name: &str) -> Option<u32> {
     let hex = |digits: &str| u32::from_str_radix(digits, 16).ok();
-    match name.as_bytes().first()? {
-        b'e' if name.len() == 1 => Some(ESC),
-        b'u' if name.starts_with("u{") => hex(name.get(2..name.len() - 1)?),
-        b'u' | b'U' | b'x' if name.len() > 1 => hex(&name[1..]),
-        b'0'..=b'7' => u32::from_str_radix(name, 8).ok(),
+    match (name.as_bytes().first()?, name.len()) {
+        (b'a', 1) => Some(0x07),
+        (b'b', 1) => Some(0x08),
+        (b't', 1) => Some(0x09),
+        (b'n', 1) => Some(0x0a),
+        (b'v', 1) => Some(0x0b),
+        (b'f', 1) => Some(0x0c),
+        (b'r', 1) => Some(0x0d),
+        (b'e' | b'E', 1) => Some(ESC),
+        (b'u', _) if name.starts_with("u{") => hex(name.get(2..name.len() - 1)?),
+        (b'u' | b'U' | b'x', 2..) => hex(&name[1..]),
+        (b'0'..=b'7', _) => u32::from_str_radix(name, 8).ok(),
         _ => None,
     }
 }
 
-/// How many bytes from `at` of `bytes` the ANSI control sequence `introducer` starts (ECMA-48 5.4) takes, 0 when none
-/// ends there: after ESC a `[`, then (after ESC `[` or CSI) parameter bytes (`0`-`?`), intermediate bytes (space-`/`)
-/// and one final byte (`@`-`~`). A terminal reads the whole sequence and shows none of it, so a key right after it
-/// (`\u{1b}[2Jghp_…`) is shown whole: [`escapes`] reads the sequence with its introducer as one boundary. The walk
-/// stops at the first byte no sequence holds, which no introducer is, so the reading stays linear.
-fn sequence(bytes: &[u8], at: usize, introducer: Option<u32>) -> usize {
-    let body = match introducer {
-        Some(ESC) if bytes.get(at) == Some(&b'[') => at + 1,
-        Some(CSI) => at,
-        _ => return 0,
+/// How many bytes from `at` of `text` the terminal escape `introducer` starts takes, 0 when it starts none or none ends
+/// there. A terminal reads the whole of it and shows none of it, so a key right after it is shown whole:
+/// - ESC, then intermediate bytes (space-`/`) and one final byte (`0`-`~`): ECMA-35's, `ESC ( B`, `ESC 7`, `ESC c`,
+///   `ESC # 8`, `ESC N`;
+/// - a control sequence (ECMA-48 5.4), ESC `[` or CSI, then parameter and intermediate bytes (space-`?`) and one final
+///   byte (`@`-`~`); a DCS's (ESC `P`) and an OSC's (ESC `]`) start as it does. The Linux console's are read too: `[` as
+///   the final byte takes one more character (a function key, `ESC [ [ A`), and an OSC's `P` up to seven hex digits
+///   (a palette entry, which nothing ends).
+///
+/// A C0 character inside one (but CAN, SUB and ESC, which end it) or DEL is acted on, or dropped, and the sequence goes
+/// on (`ESC [ 2 BEL J`). `cut`: read up to the final byte and not past it.
+///
+/// Each character is read as [`character`] reads it, so a sequence is found in every form its characters are written
+/// in. The walk stops at the first character no sequence holds, which every introducer is, so the reading stays linear.
+fn terminal_escape(text: &str, at: usize, introducer: u32, cut: bool) -> usize {
+    // The end of the characters from `at` whose code `holds`, those a terminal acts on inside a sequence too.
+    let run = |mut at: usize, holds: fn(u32) -> bool| {
+        while at < text.len() {
+            let (code, len) = character(text, at);
+            let inside =
+                |c: u32| holds(c) || c == 0x7f || (c < 0x20 && ![0x18, 0x1a, ESC].contains(&c));
+            if !code.is_some_and(inside) {
+                break;
+            }
+            at += len;
+        }
+        at
     };
-    let mut end = body;
-    while matches!(bytes.get(end), Some(0x30..=0x3f)) {
-        end += 1;
+    // The one character at `at`, when its code `ends` the sequence.
+    let last = |at: usize, ends: fn(u32) -> bool| {
+        (at < text.len())
+            .then(|| character(text, at))
+            .and_then(|(code, len)| code.filter(|&c| ends(c)).map(|code| (code, at + len)))
+    };
+    let mut end = at;
+    let mut control = introducer;
+    if introducer == ESC {
+        end = run(at, |_| false);
+        if let Some((code, next)) = last(end, |c| [0x50, 0x5b, 0x5d].contains(&c)) {
+            (control, end) = (code + 0x40, next);
+        } else {
+            end = run(end, |c| (0x20..=0x2f).contains(&c));
+            return match last(end, |c| (0x30..=0x7e).contains(&c)) {
+                Some((_, next)) if !cut => next - at,
+                _ if cut => end - at,
+                _ => 0,
+            };
+        }
     }
-    while matches!(bytes.get(end), Some(0x20..=0x2f)) {
-        end += 1;
+    if ![DCS, CSI, OSC].contains(&control) {
+        return 0;
     }
-    match bytes.get(end) {
-        Some(0x40..=0x7e) => end + 1 - at,
-        _ => 0,
+    let body = end;
+    end = run(end, |c| (0x20..=0x3f).contains(&c));
+    if cut {
+        return end - at;
     }
+    let Some((code, mut next)) = last(end, |c| (0x40..=0x7e).contains(&c)) else {
+        return 0;
+    };
+    if end == body {
+        match (control, code) {
+            (CSI, 0x5b) => {
+                next = last(next, |c| (0x20..=0x7e).contains(&c)).map_or(next, |(_, n)| n)
+            }
+            (OSC, 0x50) => {
+                for _ in 0..7 {
+                    let hex = |c| char::from_u32(c).is_some_and(|c| c.is_ascii_hexdigit());
+                    match last(next, hex) {
+                        Some((_, n)) => next = n,
+                        None => break,
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    next - at
 }
 
 /// How many bytes the escape whose backslashes end at byte `at` of `text` names after them ([`escapes`]).

@@ -335,7 +335,8 @@ pub fn printable_lines_at(text: &str, at: usize) -> usize {
 /// tabs (ADR 0244).
 pub const DECLARED_LINES: &[&str] = &["starter_template", "config.template"];
 
-/// Every string of `value`, and every object key, held [`printable`] (masked, then escaped); a string under a key
+/// Every string of `value`, and every object key, held [`printable`] (masked, then escaped; keys then written alike are
+/// numbered, so no member is lost); a string under a key
 /// `lines` names keeps its newlines and tabs, every other control and bidirectional character escaped. A line
 /// `key` names that key wherever it is; `parent.key` names it only directly in an object held at the key
 /// `parent` (or in an array's object there).
@@ -374,16 +375,15 @@ fn hold(
             .iter_mut()
             .for_each(|item| hold(item, door, false, lines, parent)),
         Value::Object(map) => {
-            let renamed: Vec<String> = map
+            let keys = map
                 .keys()
-                .filter(|k| k.contains(is_unprintable))
-                .cloned()
+                .map(|key| Some((key.clone(), door(key, false).into_owned())))
                 .collect();
-            for key in renamed {
-                if let Some(item) = map.remove(&key) {
-                    map.insert(door(&key, false).into_owned(), item);
-                }
-            }
+            *map = std::mem::take(map)
+                .into_iter()
+                .zip(model::keys::named(keys))
+                .map(|((key, item), named)| (named.unwrap_or(key), item))
+                .collect();
             for (key, item) in map.iter_mut() {
                 let keeps = lines.iter().any(|line| match line.split_once('.') {
                     Some((under, named)) => under == parent && named == key,

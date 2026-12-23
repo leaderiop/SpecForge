@@ -603,7 +603,7 @@ impl<C: ser::SerializeStructVariant> ser::SerializeStructVariant for Compound<C>
     }
 }
 
-mod keys;
+pub(super) mod keys;
 
 #[cfg(test)]
 mod tests;

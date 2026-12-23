@@ -277,6 +277,101 @@ fn a_key_right_after_an_ansi_control_sequence_is_masked_in_every_form() {
     }
 }
 
+/// Every other escape a terminal acts on and shows nothing of hides the end of a key's run too (D-33(5)): ECMA-35's
+/// (`ESC ( B`, which `tput sgr0` writes), a private or a C1 one (`ESC 7`, `ESC c`), one that starts a string, a control
+/// sequence holding a C0 character, one cut before its final byte, and the Linux console's own. Raw and in every form.
+#[test]
+fn a_key_right_after_any_terminal_escape_is_masked_in_every_form() {
+    let escapes = [
+        // ECMA-35: designations, and a coding system.
+        "\u{1b}(B",
+        "\u{1b})0",
+        "\u{1b}-A",
+        "\u{1b}%G",
+        "\u{1b}%/G",
+        "\u{1b} F",
+        "\u{1b}#8",
+        "\u{1b}-",
+        // Private and C1 functions, and those that start a string.
+        "\u{1b}7",
+        "\u{1b}8",
+        "\u{1b}c",
+        "\u{1b}M",
+        "\u{1b}N",
+        "\u{1b}O",
+        "\u{1b}P",
+        "\u{1b}X",
+        "\u{1b}_",
+        "\u{1b}k",
+        "\u{1b}^",
+        "\u{1b}=",
+        "\u{1b}>",
+        // A C0 character inside one is acted on, and the sequence goes on.
+        "\u{1b}[2\u{7}J",
+        "\u{1b}[0\rm",
+        "\u{1b}\u{8}7",
+        "\u{1b}(\u{7f}B",
+        "\u{9b}3\u{b}1m",
+        // Cut before the final byte, which is then the key's own first letter.
+        "\u{1b}[1",
+        "\u{1b}[38;5;196",
+        "\u{1b}[?25",
+        "\u{1b}[1-",
+        "\u{9b}1",
+        "\u{1b}]0",
+        "\u{1b}P1",
+        // Parameters after an intermediate byte: malformed, and still read to a final byte.
+        "\u{1b}[ 1m",
+        // A device control string's start, and the Linux console's function key and palette.
+        "\u{1b}P1$r",
+        "\u{90}0;1q",
+        "\u{1b}[[A",
+        "\u{9b}[A",
+        "\u{1b}]R",
+        "\u{1b}]P0112233",
+        "\u{9d}R",
+    ];
+    let mut checked = 0;
+    for key in &keys() {
+        for escape in escapes {
+            let raw = format!("bad{escape}{key}");
+            assert!(!redacted(&raw).contains(key.as_str()), "{raw:?}");
+            for (form, written) in forms(&raw) {
+                assert!(
+                    !redacted(&written).contains(key.as_str()),
+                    "{form} of {raw:?}: {written}"
+                );
+                checked += 1;
+            }
+            // terminfo and bash write ESC as `\E`.
+            let named = raw.replace('\u{1b}', "\\E");
+            assert!(!redacted(&named).contains(key.as_str()), "{named}");
+        }
+    }
+    assert_eq!(checked, keys().len() * escapes.len() * FORMS);
+    // The host's word and what follows the key stay: only the key is masked.
+    let key = &keys()[0];
+    assert_eq!(
+        redacted(&format!("a\u{1b}(B{key} b")),
+        "a\u{1b}(B‹masked› b"
+    );
+    assert_eq!(
+        redacted(&format!("a\\u{{1b}}(B{key} b")),
+        "a\\u{1b}(B‹masked› b"
+    );
+    for plain in [
+        "\u{1b}(Bsk-learn-pipeline",
+        "\\033[1mbold\\033(B\\033[m",
+        "C:\\Edit\\33\\x1b",
+        "\u{1b}]Psk-learn-pipeline",
+        "\u{1b}",
+        "\u{9d}",
+        "\\e[",
+    ] {
+        assert!(matches!(redacted(plain), Cow::Borrowed(_)), "{plain:?}");
+    }
+}
+
 /// What the escape reading adds is only more: text that holds no key is shown as it was, and a key the text as written
 /// already shows is masked once, its escape kept.
 #[test]
