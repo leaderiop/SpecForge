@@ -534,6 +534,23 @@ fn a_correctly_signed_package_carries_the_peers_its_manifest_declares() {
     assert_eq!(peers[0].version, "^1.0");
 }
 
+/// A registry's manifest is typed as a loaded binary's declaration is: a peer's name, which the lock takes, is exact, and a
+/// description, words a person reads, is masked.
+#[specforge_test(requirement = "FEATURE-030")]
+fn a_served_manifest_keeps_its_data_exact_and_its_words_masked() {
+    const TOKEN: &str = "ghp_u8jzPde0IgxLd6GncfBAepfJBd0Kh8oQ3wEz";
+    let key = SigningKey::generate();
+    let manifest = format!(
+        r#"{{"handshake":{{"protocol_version":"1.0.0","name":"@acme/tool","version":"1.0.0","description":"see {TOKEN}\nend","peer_dependencies":[{{"name":"{TOKEN}","version":"^1.0"}}],"sandbox_policy":null}}}}"#
+    );
+    let project = Project::on(Reply::signed_over(&key, NAME, WASM, &manifest));
+
+    let package = project.fetch(false, Asking::Nobody).unwrap();
+    assert_eq!(package.declaration.peers()[0].name, TOKEN);
+    let handshake = &package.declaration.handshake;
+    assert_eq!(handshake.description.as_deref(), Some("see ‹masked›\\nend"));
+}
+
 #[specforge_test(requirement = "FEATURE-030")]
 fn a_manifest_that_cannot_be_read_is_refused_and_pins_nothing() {
     // Signed over the unreadable manifest, so only the manifest itself is
