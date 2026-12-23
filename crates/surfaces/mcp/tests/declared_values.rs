@@ -106,6 +106,9 @@ fn listed() -> ContributionsBuilder {
             "name": "specforge.l.find", "description": "Find", "export": "mcp__find",
             "input_schema": {"type": "object", "properties": {"id": {"type": "string"}}},
             "output_schema": {"type": "object", "required": ["id"], "properties": {"id": id, "pair": pair}},
+        }, {
+            "name": "specforge.l.say", "description": "Say", "export": "mcp__say",
+            "input_schema": {"type": "object", "properties": {}},
         }]}]),
     );
     c
@@ -184,4 +187,49 @@ fn an_unknown_name_is_quoted_through_the_display_door() {
         }}),
     );
     assert!(!asked.to_string().contains("ghp_"), "{asked}");
+}
+
+/// An id another extension's collector derived, and one inside a scope, are ids the graph holds: exact in an answer. A
+/// scoped entity's own name alone is no id of it.
+#[specforge_test_macros::test(requirement = "FEATURE-050")]
+fn an_id_another_extension_derived_and_a_scoped_one_are_exact_in_an_answer() {
+    use specforge_project::testing::{
+        ITEM_EXTENSIONS, SCOPED_EXTENSION, item, items_over, scoped_extension, stored_items,
+    };
+    const KEY: &str = "ghp_u8jzPde0IgxLd6GncfBAepfJBd0Kh8oQ3wEz";
+    let derived = format!("rust:p::{KEY}");
+    let scoped = format!("m1/{KEY}");
+    let project = TestProject::new()
+        .config(|c| c["name"] = "p".into())
+        .enabling(&[
+            EXT,
+            ITEM_EXTENSIONS[0],
+            ITEM_EXTENSIONS[1],
+            SCOPED_EXTENSION,
+        ])
+        .file(
+            "spec/a.spec",
+            format!("milestone m1 \"M\" {{\n}}\n\nphase {KEY} \"P\" {{\n  milestone m1\n}}\n"),
+        );
+    let fact = item(&derived, "src/lib.rs", 1, "function", "public", "run");
+    stored_items(project.root(), "rust-source", vec![fact]);
+    let answer =
+        json!({"derived": derived, "scoped": scoped, "alone": KEY, "none": format!("m2/{KEY}")});
+    let runtime = items_over(
+        InProcessRuntime::new()
+            .with_handler(listed, |_, input| Some(Ok(input.to_vec())))
+            .with(scoped_extension),
+    );
+    let mut served = Served::initialized_in_with(
+        project,
+        Arc::new(runtime) as SharedRuntime,
+        json!({"protocolVersion": "2025-06-18"}),
+    );
+    let ids = served.call_tool("specforge.query", json!({}));
+    let answered = served.call_tool("specforge.l.say", answer);
+    let shown = &answered["result"]["structuredContent"];
+    assert_eq!(shown["derived"], derived, "{answered} {ids}");
+    assert_eq!(shown["scoped"], scoped, "{answered} {ids}");
+    assert_eq!(shown["alone"], "‹masked›", "{answered}");
+    assert_eq!(shown["none"], "m2/‹masked›", "{answered}");
 }

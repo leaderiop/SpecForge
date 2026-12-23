@@ -189,6 +189,32 @@ fn the_extension_command_line_lists_its_prompts() {
     );
 }
 
+/// A prompt with arguments of the host's option names (`ingest-docs`' own `path`) builds: before, clap found the name
+/// taken twice, and `specforge completions` ended in a panic (a debug build) or listed one option twice.
+#[specforge_test(requirement = "FEATURE-071")]
+fn a_prompt_whose_argument_has_a_host_option_s_name_is_listed_once() {
+    let declared: specforge_protocol_types::PromptDescriptor =
+        serde_json::from_value(serde_json::json!({
+            "id": "ingest", "title": "Ingest", "description": "d", "export": "prompt__ingest",
+            "args": [
+                {"name": "format", "field_type": "string", "required": true},
+                {"name": "path", "field_type": "string", "rest": true},
+                {"name": "host", "field_type": "bool"},
+                {"name": "depth", "field_type": "integer"},
+            ],
+        }))
+        .unwrap();
+    let tree = crate::prompt::subcommand("ingest", &declared);
+    tree.clone().debug_assert();
+    let options: Vec<&str> = tree.get_arguments().filter_map(|a| a.get_long()).collect();
+    assert_eq!(options, ["depth", "host", "path", "format"]);
+    let positional: Vec<&str> = tree
+        .get_positionals()
+        .map(|a| a.get_id().as_str())
+        .collect();
+    assert_eq!(positional, ["format_argument"]);
+}
+
 #[specforge_test(requirement = "FEATURE-071")]
 fn specforge_prompt_refuses_what_it_cannot_render() {
     let ok = project("fine", "ok");

@@ -2,6 +2,7 @@
 //! commands and hooks, each member a word, a name or a value ([`super`]).
 
 use super::{Checked, each, folded, value, words};
+use specforge_common::remedy::schema_names;
 use specforge_protocol_types::{
     AgentDescriptor, Attribution, CommandArgDescriptor, CommandDescriptor, HookDescriptor,
     McpResourceDescriptor, McpToolDescriptor, PromptArgDescriptor, PromptDescriptor, PromptStep,
@@ -91,6 +92,14 @@ fn tool(tool: &mut McpToolDescriptor) -> Checked {
     } = tool;
     names!("the tool routes": name, category);
     names!("the export a call runs": export);
+    // A list shows a property's name exact, for a call to use: a name, inside a value.
+    let read = "a call, which names a property by it";
+    super::name(read, "input_schema", &schema_names(input_schema))?;
+    super::name(
+        read,
+        "output_schema",
+        &output_schema.as_ref().map(schema_names),
+    )?;
     value("the check of a call's arguments", input_schema);
     value("the check of a call's answer", output_schema);
     words(&mut [description]);

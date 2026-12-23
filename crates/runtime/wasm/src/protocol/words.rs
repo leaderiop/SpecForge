@@ -198,7 +198,7 @@ fn name<T: Serialize>(reader: &str, member: &str, held: &T) -> Checked {
     match no_name(&held) {
         None => Ok(()),
         Some(text) => Err(format!(
-            "its {member} '{}' holds a control or bidirectional character, which no name read by {reader} may",
+            "its {member} '{}' holds a control or bidirectional character, which a name may not (read by {reader})",
             printable(text)
         )),
     }

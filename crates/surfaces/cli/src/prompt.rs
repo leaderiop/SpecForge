@@ -283,7 +283,8 @@ fn failed(error: RenderError, format: OutputFormat, terminal: &Terminal) -> Exit
 
 /// The prompt `declared`, routed as `cli_name`, as a subcommand of its extension's command line: what completions and `--help` list. Its arguments are
 /// the declaration's, each as a command's would be (a required one positional, a bool a flag, any other an option),
-/// then the host's own `--host`, `--path` and `--format`.
+/// then the host's own `--host`, `--path` and `--format`. An option of the prompt's own with one of these names is not
+/// listed: before the first `--` the name is the host's, and nothing completes what stands after it (ADR 0314).
 pub(crate) fn subcommand(cli_name: &str, declared: &PromptDescriptor) -> clap::Command {
     use clap::{Arg, ArgAction};
     use specforge_protocol_types::command_args::option_name;
@@ -291,7 +292,16 @@ pub(crate) fn subcommand(cli_name: &str, declared: &PromptDescriptor) -> clap::C
         .about(format!("{} (prompt)", declared.title))
         .long_about(declared.description.clone());
     for arg in &declared.args {
-        let mut clap_arg = Arg::new(arg.name.clone());
+        let hosts = ["host", ProjectArg::NAME, OutputArg::NAME].contains(&&*option_name(&arg.name));
+        if hosts && (arg.field_type == "bool" || !arg.required) {
+            continue;
+        }
+        // clap knows an argument by its id: a positional one of a host option's name is another.
+        let id = match hosts {
+            true => format!("{}_argument", arg.name),
+            false => arg.name.clone(),
+        };
+        let mut clap_arg = Arg::new(id);
         clap_arg = if arg.field_type == "bool" {
             clap_arg
                 .long(option_name(&arg.name))

@@ -128,6 +128,8 @@ fn closed_keys(descriptor: &specforge_protocol_types::SettingDescriptor) -> Vec<
     keys
 }
 
+/// An item shown as `label` and written as `insert`, or as the label is: said either way, since an editor given no text
+/// writes the label it is shown, which the answer's door masks and escapes.
 fn item(
     label: String,
     kind: CompletionItemKind,
@@ -136,11 +138,11 @@ fn item(
     insert: Option<String>,
 ) -> CompletionItem {
     CompletionItem {
+        insert_text: Some(insert.unwrap_or_else(|| label.clone())),
         label,
         kind: Some(kind),
         detail,
         documentation: documentation.map(Documentation::String),
-        insert_text: insert,
         ..CompletionItem::default()
     }
 }

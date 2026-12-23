@@ -427,3 +427,38 @@ fn a_declared_value_that_imitates_a_raw_value_is_refused() {
         );
     }
 }
+
+/// What names a property in a tool's schema is a name: a list shows it exact, for a call to use. The rest of the schema
+/// is a value.
+#[specforge_test_macros::test(requirement = "FEATURE-028")]
+fn a_property_s_name_in_a_tool_s_schema_holds_no_control_character() {
+    let odd = "a\nb";
+    let tool = |member: &str, schema: Value| {
+        let mut whole = declaration();
+        whole["surfaces"]["mcp_tools"][0][member] = schema;
+        read(&whole)
+    };
+    for member in ["input_schema", "output_schema"] {
+        for schema in [
+            json!({"properties": {odd: true}}),
+            json!({"items": [{"not": {"required": [odd]}}]}),
+            json!({"dependentRequired": {"a": [odd]}}),
+            json!({"dependentRequired": {odd: []}}),
+            json!({"dependencies": {"a": [odd]}}),
+            json!({"propertyNames": {"anyOf": [{"enum": [odd]}]}}),
+            json!({"$defs": {"a": {"$ref": odd}}}),
+        ] {
+            let refused = tool(member, schema.clone()).expect_err(&schema.to_string());
+            assert!(
+                refused.contains("tool 'a_tool'")
+                    && refused.contains(member)
+                    && refused.contains(r"'a\nb'"),
+                "{schema}: {refused}"
+            );
+        }
+        let value = json!({"properties": {"a": {"enum": [odd, {odd: 1}], "default": odd, "description": odd}},
+                           "default": {"required": [odd]}});
+        let kept = tool(member, value.clone()).unwrap();
+        assert_eq!(kept["surfaces"]["mcp_tools"][0][member], value);
+    }
+}

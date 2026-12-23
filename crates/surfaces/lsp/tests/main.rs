@@ -18,6 +18,7 @@ mod config_publication;
 mod contracts;
 mod cursor;
 mod data_exact;
+mod declared_values;
 mod defaults;
 mod display_hover;
 mod display_table;

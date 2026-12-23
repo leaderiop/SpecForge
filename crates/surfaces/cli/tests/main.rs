@@ -99,6 +99,7 @@ mod registry;
 mod registry_dry_run;
 mod registry_keys;
 mod registry_text;
+mod registry_values;
 mod remove_peers;
 mod request_pairs;
 mod requirement_proof;

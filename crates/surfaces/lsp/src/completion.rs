@@ -217,19 +217,19 @@ pub(crate) fn holder(cursor: &Cursor<'_>, view: &ProjectView, place: Place<'_>) 
     }
 }
 
-/// Whether `label` starts with `prefix`, ignoring case.
-/// A declared value of `form`: shown by its label, and written as the file spells it (bare, or quoted when it is no
-/// word).
+/// A declared value of `form`: shown by its label, which the answer's door holds ([`crate::display::Shown`]), and written
+/// as the file spells it (bare, or quoted when it is no word).
 fn enum_member(form: &FieldForm, value: &Declared) -> CompletionItem {
     let spelled = spell::value(form, value.exact());
     CompletionItem {
-        label: value.printable().into(),
+        label: value.exact().clone(),
         kind: Some(CompletionItemKind::ENUM_MEMBER),
         insert_text: (spelled != *value.exact()).then_some(spelled),
         ..Default::default()
     }
 }
 
+/// Whether `label` starts with `prefix`, ignoring case.
 fn starts_with(label: &str, prefix: &str) -> bool {
     label.to_lowercase().starts_with(&prefix.to_lowercase())
 }

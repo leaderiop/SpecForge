@@ -75,6 +75,56 @@ fn member(keyword: &str) -> Member {
     }
 }
 
+/// Each text of `schema` that [`shown_schema`] shows exact, for a call to use it: the name of a property or a
+/// definition, a reference. A loader admits none that holds a control character.
+pub fn schema_names(schema: &Value) -> Vec<&str> {
+    let mut found = Vec::new();
+    collect_names(schema, false, &mut found);
+    found
+}
+
+/// `names` when what `schema` allows is a property's name.
+fn collect_names<'s>(schema: &'s Value, names: bool, found: &mut Vec<&'s str>) {
+    fn texts<'s>(held: &'s Value, found: &mut Vec<&'s str>) {
+        match held {
+            Value::String(text) => found.push(text),
+            Value::Array(items) => items.iter().for_each(|item| texts(item, found)),
+            Value::Object(lists) => lists.iter().for_each(|(name, held)| {
+                found.push(name);
+                texts(held, found);
+            }),
+            Value::Null | Value::Bool(_) | Value::Number(_) => {}
+        }
+    }
+    match schema {
+        Value::Array(schemas) => {
+            (schemas.iter()).for_each(|schema| collect_names(schema, names, found));
+        }
+        Value::Object(members) => {
+            for (keyword, held) in members {
+                match (member(keyword), held) {
+                    (Member::Named, held) => texts(held, found),
+                    (Member::Value, held) if names => texts(held, found),
+                    (Member::Prose, held) if names && keyword == "pattern" => texts(held, found),
+                    (Member::Schema, held) => collect_names(held, names, found),
+                    (Member::Names, held) => collect_names(held, true, found),
+                    (Member::ByName, Value::Object(schemas)) => {
+                        for (name, held) in schemas {
+                            found.push(name);
+                            match held {
+                                Value::Array(_) => texts(held, found),
+                                held => collect_names(held, false, found),
+                            }
+                        }
+                    }
+                    (Member::ByName | Member::Value | Member::Prose, _) => {}
+                }
+            }
+        }
+        Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => {}
+    }
+}
+
 /// Each string that is a value of `schema`, the ones an object's `enum` lists before its others.
 fn collect<'s>(schema: &'s Value, found: &mut Vec<&'s str>) {
     fn strings<'s>(value: &'s Value, found: &mut Vec<&'s str>) {
@@ -227,6 +277,8 @@ mod tests {
             "allOf": [{"$ref": format!("#/$defs/{NAME}")}],
         });
         assert_eq!(shown_schema(&names), names);
+        let found = schema_names(&names);
+        assert_eq!(found.iter().filter(|name| name.contains(NAME)).count(), 16);
         // What says something of a name is prose.
         assert_eq!(
             shown_schema(&json!({"propertyNames": {"description": NAME}})),
