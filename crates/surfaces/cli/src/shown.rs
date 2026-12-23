@@ -58,6 +58,11 @@ pub(crate) fn line(text: &str) -> Escaped {
     specforge_common::remedy::printable(text)
 }
 
+/// Whether [`line`] writes `c` as an escape: a control character, or a bidirectional one.
+pub(crate) fn is_control(c: char) -> bool {
+    specforge_common::remedy::holds_unprintable(c.encode_utf8(&mut [0; 4]))
+}
+
 /// What an extension answered for a person to read, read whole by the runtime (a prompt's message, D-31): [`text`]'s
 /// door, its lines kept.
 pub(crate) fn prose(prose: &specforge_common::remedy::Prose) -> Escaped {

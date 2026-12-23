@@ -17,7 +17,7 @@ use specforge_protocol_types::{CompilerPassDescriptor, ExtensionDeclaration, GUA
 
 use super::candidates::CandidateVocabulary;
 use super::codes;
-use super::declaration::{consistency, order_passes, shape};
+use super::declaration::{consistency, order_passes, shape, unroute_invalid_short};
 use super::graph_inputs;
 use super::peers;
 use super::populate::populate;
@@ -534,6 +534,7 @@ pub fn build_registries_with(
     // registers or lists it (E055).
     let mut surface_diagnostics = Vec::new();
     for declaration in &mut declarations {
+        unroute_invalid_short(declaration);
         let name = declaration.name().to_string();
         surface_diagnostics.extend(about(
             BuildPart::Surfaces,

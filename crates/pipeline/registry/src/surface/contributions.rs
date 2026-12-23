@@ -82,6 +82,21 @@ fn kebab_case(id: &str) -> bool {
         })
 }
 
+/// Whether `text` holds only what an MCP server's or tool's name may, and `wild`.
+fn mcp_name(text: &str, wild: &str) -> bool {
+    !text.is_empty()
+        && text
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "_-.".contains(c) || wild.contains(c))
+}
+
+/// The first character of a hook's path glob that is no letter, digit, glob character or `-_./@=+,~`: the shells a
+/// host may run the hook with (sh, PowerShell, cmd.exe) read none of those as code, and `?` matches any other.
+fn no_path_character(glob: &str) -> Option<char> {
+    glob.chars()
+        .find(|c| !c.is_alphanumeric() && !"-_./*?{}@=+,~".contains(*c))
+}
+
 fn warn(kind: &str, id: &str, extension: &str, reason: &str) -> Diagnostic {
     Diagnostic::new(
         codes::W021,
@@ -127,18 +142,27 @@ impl Ctx<'_> {
                 self.engine_class(tool)?;
                 continue;
             }
-            let mcp = tool
-                .strip_prefix("mcp:")
-                .and_then(|rest| rest.split_once('/'))
-                .filter(|(server, glob)| !server.is_empty() && !glob.is_empty());
-            if mcp.is_some_and(|(server, _)| server == "specforge") {
-                return Err(format!(
-                    "its tool class '{tool}' names SpecForge's own server: name its tools as specforge:<tool>, \
-                     specforge:<group> or specforge:<short>.<command>"
-                ));
+            if CLASSES.contains(&tool.as_str()) {
+                continue;
             }
-            if !CLASSES.contains(&tool.as_str()) && mcp.is_none() {
+            let Some(mcp) = tool.strip_prefix("mcp:") else {
                 return Err(format!("its tool class '{tool}' is not one a host maps"));
+            };
+            match mcp.split_once('/') {
+                Some(("specforge", _)) => {
+                    return Err(format!(
+                        "its tool class '{tool}' names SpecForge's own server: name its tools as specforge:<tool>, \
+                         specforge:<group> or specforge:<short>.<command>"
+                    ));
+                }
+                // A host reads it in a list, a matcher and a shell line: it holds what an MCP name may, no more.
+                Some((server, name)) if mcp_name(server, "") && mcp_name(name, "*") => {}
+                _ => {
+                    return Err(format!(
+                        "its tool class '{tool}' is not mcp:<server>/<tool>, each of ASCII letters, digits, `_`, `-` \
+                         and `.`, with `*` in the tool for any run of them"
+                    ));
+                }
             }
         }
         Ok(())
@@ -263,6 +287,15 @@ impl Ctx<'_> {
             return Err(format!(
                 "the event '{}' takes no tools or paths",
                 hook.event.as_str()
+            ));
+        }
+        if let Some((path, held)) = hook
+            .paths
+            .iter()
+            .find_map(|path| Some((path, no_path_character(path)?)))
+        {
+            return Err(format!(
+                "its path '{path}' holds '{held}', which a host's shell may read as code (`?` matches any one character)"
             ));
         }
         if hook.event == specforge_protocol_types::HookEvent::FileChanged {

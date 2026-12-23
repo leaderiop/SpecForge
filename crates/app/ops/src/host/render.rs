@@ -307,17 +307,12 @@ pub fn rendered(view: &ProjectView<'_>, host: Host) -> Result<Rendered, OpError>
             description: h.item.description.clone(),
             event: h.item.event,
             tools: h.item.tools.clone(),
-            paths: h
-                .item
-                .paths
-                .iter()
-                .map(|p| spec_root_spelled(view, p))
-                .collect(),
+            paths: h.item.paths.clone(),
             timeout_ms: h.item.timeout_ms,
             on_failure: h.item.on_failure,
         })
         .collect::<Vec<_>>();
-    hooks.push(spec_guard(view));
+    hooks.push(spec_guard());
     if human_guard_wanted(view) {
         hooks.push(human_guard());
     }
@@ -338,14 +333,14 @@ pub const SPEC_GUARD_PATHS: &str = "{spec_root}/**/*.spec";
 
 /// The host's own hook, wired by every install: a raw write of a computed, harness or human-only value in a spec file is
 /// denied (ADR 0292). Its logic is `authoring::hook::spec_guard`.
-fn spec_guard(view: &ProjectView<'_>) -> RenderedHook {
+fn spec_guard() -> RenderedHook {
     RenderedHook {
         route: SPEC_GUARD.into(),
         description: "Deny a write of a computed, harness or human-only value in a spec file"
             .into(),
         event: specforge_protocol_types::HookEvent::PreTool,
         tools: SPEC_GUARD_TOOLS.iter().map(|t| (*t).to_string()).collect(),
-        paths: vec![spec_root_spelled(view, SPEC_GUARD_PATHS)],
+        paths: vec![SPEC_GUARD_PATHS.into()],
         timeout_ms: 10_000,
         on_failure: OnFailure::Deny,
     }
@@ -375,19 +370,6 @@ fn human_guard() -> RenderedHook {
         paths: Vec::new(),
         timeout_ms: 10_000,
         on_failure: OnFailure::Deny,
-    }
-}
-
-/// `{spec_root}` in a hook's path glob, spelled as the project-relative spec root (nothing for the project root).
-pub(crate) fn spec_root_spelled(view: &ProjectView<'_>, glob: &str) -> String {
-    let root =
-        specforge_common::ProjectPath::of(view.env().root(), view.env().spec_root()).into_string();
-    let root = root.trim_matches('/').trim_start_matches("./");
-    let root = if root == "." { "" } else { root };
-    if root.is_empty() {
-        glob.replace("{spec_root}/", "").replace("{spec_root}", ".")
-    } else {
-        glob.replace("{spec_root}", root)
     }
 }
 

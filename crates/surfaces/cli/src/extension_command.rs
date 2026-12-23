@@ -392,24 +392,32 @@ pub(crate) fn failed_gate(refusal: &specforge_ops::OpError) -> String {
 }
 
 /// `cli` with a subcommand per extension of the project at `root` that
-/// contributes commands, as `specforge <ext>` routes them: what shell
-/// completions are generated from, with only what a shell reads as a word
-/// ([`completions::completable`]). An extension whose short name is a
+/// contributes commands, as `specforge <ext>` routes them: what
+/// `shell`'s completions are generated from, each allowed value as that shell
+/// spells it ([`completions::completable`]). An extension whose short name is a
 /// built-in command's is left out (the built-in wins), and so is any
 /// command the host refuses.
-pub fn with_extension_commands(cli: Command, root: &ProjectRoot) -> Command {
+pub fn with_extension_commands(
+    cli: Command,
+    root: &ProjectRoot,
+    shell: clap_complete::Shell,
+) -> Command {
     let env = Environment::load(
         root,
         Some(Arc::new(
             specforge_component::ComponentRuntime::with_user_cache(),
         )),
     );
-    with_commands_of(cli, &env)
+    with_commands_of(cli, &env, shell)
 }
 
 /// [`with_extension_commands`] over the environment that routes them: a subcommand per extension that contributes
 /// commands or prompts, each prompt a subcommand of its extension's.
-pub(crate) fn with_commands_of(mut cli: Command, env: &Environment) -> Command {
+pub(crate) fn with_commands_of(
+    mut cli: Command,
+    env: &Environment,
+    shell: clap_complete::Shell,
+) -> Command {
     let routed = ExtensionCommands::build(env.registries());
     let prompts = env.registries().prompts();
     let mut shorts = routed.shorts();
@@ -418,7 +426,7 @@ pub(crate) fn with_commands_of(mut cli: Command, env: &Environment) -> Command {
             shorts.push(prompt.short());
         }
     }
-    for ext in shorts.into_iter().filter(|ext| completions::is_word(ext)) {
+    for ext in shorts {
         if cli.find_subcommand(ext).is_none() {
             let commands: Vec<&ExtensionCommand> = routed.of(ext).collect();
             let about = format!("{ext} extension commands");
@@ -429,7 +437,7 @@ pub(crate) fn with_commands_of(mut cli: Command, env: &Environment) -> Command {
                     route.declaration(),
                 ));
             }
-            cli = cli.subcommand(completions::completable(&line));
+            cli = cli.subcommand(completions::completable(&line, shell));
         }
     }
     cli

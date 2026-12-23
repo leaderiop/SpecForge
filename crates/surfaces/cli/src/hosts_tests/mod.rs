@@ -8,6 +8,7 @@ mod install;
 mod plans;
 mod prose;
 mod safety;
+mod shell;
 
 use std::collections::BTreeMap;
 

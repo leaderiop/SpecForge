@@ -6,7 +6,7 @@ use std::path::Path;
 
 use specforge_protocol_types::HookEvent;
 
-use super::facts;
+use super::{facts, spec_root_from};
 use crate::host::{HostHookEvent, glob};
 
 #[derive(Debug, Clone)]
@@ -19,6 +19,27 @@ pub struct Filter {
 }
 
 impl Filter {
+    /// What a hook on `event` declares, for the project at `root`: `{spec_root}` in a path is where `spec_root` is from
+    /// it (nothing for the project root).
+    pub fn new(
+        event: HookEvent,
+        tools: Vec<String>,
+        paths: &[String],
+        root: &Path,
+        spec_root: &Path,
+    ) -> Self {
+        let at = spec_root_from(root, spec_root);
+        let spelled = |glob: &String| match at.as_str() {
+            "" => glob.replace("{spec_root}/", "").replace("{spec_root}", "."),
+            at => glob.replace("{spec_root}", at),
+        };
+        Filter {
+            event,
+            tools,
+            paths: paths.iter().map(spelled).collect(),
+        }
+    }
+
     /// Whether `event`, read in `cwd`, is one this fires on, for the project at `root`.
     pub fn matches(&self, event: &HostHookEvent, root: &Path, cwd: &Path) -> bool {
         // A commit is a shell tool's pre event: the host has no event of its own for it.
@@ -43,7 +64,7 @@ impl Filter {
         if self.event == HookEvent::PreCommit {
             return tool.class == "shell" && facts::commit(&tool.input).is_some();
         }
-        if !self.tools.is_empty() && !self.tools.contains(&tool.class) {
+        if !self.tools.is_empty() && !self.tools.iter().any(|t| glob::matches(t, &tool.class)) {
             return false;
         }
         if self.paths.is_empty() {
@@ -53,5 +74,44 @@ impl Filter {
             facts::relative_to(root, cwd, name)
                 .is_some_and(|rel| self.paths.iter().any(|g| glob::matches(g, &rel)))
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+    use crate::host::ToolUse;
+
+    #[specforge_test_macros::test(requirement = "FEATURE-013")]
+    fn a_filter_reads_the_spec_root_and_a_glob_of_mcp_tools() {
+        let root = Path::new("/p");
+        let on = |class: &str, file: &str| HostHookEvent {
+            event: HookEvent::PreTool,
+            tool: Some(ToolUse {
+                class: class.into(),
+                input: json!({ "file_path": file }),
+                ..ToolUse::default()
+            }),
+            ..HostHookEvent::default()
+        };
+        let filter = |spec_root: &str| {
+            Filter::new(
+                HookEvent::PreTool,
+                vec!["write".into(), "mcp:ctx/get_*".into()],
+                &["{spec_root}/**/*.spec".to_string()],
+                root,
+                Path::new(spec_root),
+            )
+        };
+        let fires = |spec_root: &str, class: &str, file: &str| {
+            filter(spec_root).matches(&on(class, file), root, root)
+        };
+        assert!(fires("/p/it's $(x)", "write", "it's $(x)/a/b.spec"));
+        assert!(!fires("/p/it's $(x)", "write", "spec/b.spec"));
+        assert!(fires("/p", "write", "spec/b.spec"));
+        assert!(fires("/p", "mcp:ctx/get_docs", "b.spec"));
+        assert!(!fires("/p", "mcp:ctx/put_docs", "b.spec"));
     }
 }

@@ -89,14 +89,15 @@ pub struct RenderedHook {
     pub description: String,
     pub event: HookEvent,
     pub tools: Vec<ToolClass>,
-    /// Project-relative globs, `{spec_root}` already the spec root.
+    /// Project-relative globs as declared: `specforge hook` reads `{spec_root}` where it runs, so a project's own text
+    /// is in no shell line.
     pub paths: Vec<String>,
     pub timeout_ms: u32,
     /// What the hook's own policy does when it cannot answer, a missing binary included (ADR 0324).
     pub on_failure: OnFailure,
 }
 
-/// The shell comment that ends every hook command install writes: it marks the entry as install's, so a user's own
+/// The shell comment that ends every hook command install writes, but cmd.exe's, which has none: it marks the entry as install's, so a user's own
 /// hook, even one that also starts `specforge hook `, is never taken for it.
 pub const HOOK_MARK: &str = "# specforge-install";
 
@@ -117,7 +118,7 @@ impl RenderedHook {
 
     /// The command a host runs, with the sh guard where the host runs sh. Claude Code gets the plain line (its
     /// handler carries `"onFailure": "block"` instead), Cursor on Windows runs PowerShell and gets the plain line,
-    /// Codex gets the guard here and the plain line in `commandWindows` (ADR 0324).
+    /// Codex gets the guard here and [`Self::cmd_command`] in `commandWindows` (ADR 0324).
     pub fn command(&self, host: Host) -> String {
         self.command_on(host, cfg!(windows))
     }
@@ -131,7 +132,7 @@ impl RenderedHook {
             Host::Codex => true,
         };
         if self.fail_closed() && sh_host {
-            // The route is snake_case and dots (registry-checked): it needs no quoting.
+            // The registry routes a hook only under kebab-case and snake_case names: the route needs no quoting.
             format!(
                 "{MISSING_GUARD}{{ echo 'specforge is not on PATH: the hook {} cannot run, so it denies' >&2; exit 2; }}; {plain}",
                 self.route
@@ -141,28 +142,39 @@ impl RenderedHook {
         }
     }
 
-    /// `specforge hook <route> --host <host> --event <event> [--tools …] [--paths …]`, with no guard.
+    /// `specforge hook <route> --host <host> --event <event> [--tools …] [--paths …]`, with no guard, for sh and
+    /// PowerShell: the registry keeps every quote character out of a hook's words, so both read a quoted one alike.
     pub fn plain_command(&self, host: Host) -> String {
-        let mut words = vec![
-            "specforge".to_string(),
-            "hook".to_string(),
-            self.route.clone(),
-            "--host".to_string(),
-            host.as_str().to_string(),
-            "--event".to_string(),
-            self.event.as_str().to_string(),
-        ];
+        let words: Vec<String> = self.words(host).iter().map(|word| quoted(word)).collect();
+        format!("{} {HOOK_MARK}", words.join(" "))
+    }
+
+    /// The plain line for cmd.exe, bare: it reads none of the characters the registry lets into a hook's words as its
+    /// own, passes a `'` on, and has no comment.
+    pub fn cmd_command(&self, host: Host) -> String {
+        self.words(host).join(" ")
+    }
+
+    fn words(&self, host: Host) -> Vec<String> {
+        let mut words: Vec<String> = [
+            "specforge",
+            "hook",
+            &self.route,
+            "--host",
+            host.as_str(),
+            "--event",
+            self.event.as_str(),
+        ]
+        .map(str::to_string)
+        .into();
         if !self.tools.is_empty() {
             words.extend(["--tools".to_string(), self.tools.join(",")]);
         }
-        if !self.paths.is_empty() {
-            // One flag per glob: a glob may hold a comma (`{a,b}`), which no list separator may.
-            for path in &self.paths {
-                words.extend(["--paths".to_string(), quoted(path)]);
-            }
+        // One flag per glob: a glob may hold a comma (`{a,b}`), which no list separator may.
+        for path in &self.paths {
+            words.extend(["--paths".to_string(), path.clone()]);
         }
-        words.push(HOOK_MARK.to_string());
-        words.join(" ")
+        words
     }
 
     /// The seconds a host that takes seconds is told to wait: the call's budget and five more for the process, so the
@@ -172,10 +184,10 @@ impl RenderedHook {
     }
 }
 
-/// `word` as one shell word: a glob or a space in it must reach the process as written.
-// shortcut: POSIX quoting only; the hosts run the command under `sh`, a Windows shell is not quoted for.
+/// `word` as one word of sh and, while it holds no quote, of PowerShell, which reads a bare `a,b` as two words and a
+/// leading `@` as its own.
 fn quoted(word: &str) -> String {
-    let plain = |c: char| c.is_ascii_alphanumeric() || "._/,:=@%+-".contains(c);
+    let plain = |c: char| c.is_ascii_alphanumeric() || "._/:-".contains(c);
     if word.chars().all(plain) {
         word.to_string()
     } else {

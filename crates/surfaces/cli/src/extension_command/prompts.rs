@@ -164,7 +164,11 @@ fn a_prompt_renders_alike_on_the_command_line_and_over_mcp() {
 fn the_extension_command_line_lists_its_prompts() {
     let runtime: SharedRuntime = Arc::new(GsdPrompts::new().runtime());
     let env = project("fine", "ok").environment_in(runtime);
-    let cli = super::with_commands_of(clap::Command::new("specforge"), &env);
+    let cli = super::with_commands_of(
+        clap::Command::new("specforge"),
+        &env,
+        clap_complete::Shell::Elvish,
+    );
     let ext = cli.find_subcommand("t").expect("the extension is listed");
     let plan = ext
         .find_subcommand("plan-phase")

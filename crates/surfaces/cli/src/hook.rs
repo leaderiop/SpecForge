@@ -46,7 +46,7 @@ pub(crate) struct Args {
     #[arg(long, value_delimiter = ',')]
     tools: Vec<String>,
 
-    /// A project-relative glob a path of the tool's input must match; repeat it for several (none: any path)
+    /// A project-relative glob a path of the tool's input must match, `{spec_root}` the project's spec root; repeat it for several (none: any path)
     #[arg(long)]
     paths: Vec<String>,
 }
@@ -191,11 +191,14 @@ fn answer(
     let Some(root) = project_at(&cwd) else {
         return nothing;
     };
-    let filter = Filter {
+    let config = specforge_common::read_project_config(&root).config;
+    let filter = Filter::new(
         event,
-        tools: args.tools.clone(),
-        paths: args.paths.clone(),
-    };
+        args.tools.clone(),
+        &args.paths,
+        &root,
+        config.sources(&root).dir(),
+    );
     if !filter.matches(&read, &root, &cwd) {
         return nothing;
     }

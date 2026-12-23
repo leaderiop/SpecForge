@@ -224,7 +224,7 @@ fn a_deny_hook_is_fail_closed_without_sh_syntax_on_windows() {
         deny.command_on(Host::Cursor, true)
             .starts_with(&plain(Host::Cursor))
     );
-    // Codex: the guard in `command`, the plain line in `commandWindows`.
+    // Codex: the guard in `command`, the bare line in `commandWindows`.
     assert!(
         deny.command_on(Host::Codex, true)
             .starts_with(MISSING_GUARD)
@@ -263,8 +263,11 @@ fn a_deny_hook_is_fail_closed_without_sh_syntax_on_windows() {
             .unwrap()
             .starts_with(MISSING_GUARD)
     );
-    assert_eq!(codex["commandWindows"], deny.plain_command(Host::Codex));
-    // An allow hook gets neither field.
+    assert_eq!(
+        codex["commandWindows"],
+        "specforge hook t.write_guard --host codex --event pre_tool --tools write"
+    );
+    // An allow hook gets no guard.
     let allow = write_guard(OnFailure::Allow);
     assert!(
         allow

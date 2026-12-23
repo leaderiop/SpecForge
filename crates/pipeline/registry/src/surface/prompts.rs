@@ -31,6 +31,14 @@ pub(crate) fn snake_case(id: &str) -> bool {
         && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
 }
 
+/// Whether `text` may name a command or one of its arguments.
+fn is_name(text: &str) -> bool {
+    text.starts_with(|c: char| c.is_ascii_alphabetic())
+        && text
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+}
+
 /// What the checks read of the build, and what the loaded extensions declare for a step to name.
 pub struct Judge<'a> {
     pub codes: &'a Codebook,
@@ -145,6 +153,17 @@ impl Ctx<'_> {
     }
 
     fn command(&self, command: &CommandDescriptor) -> Result<(), String> {
+        // The names go into a shell's completions, a host's command lines and an MCP tool's name.
+        const NAME: &str = "an ASCII letter, then letters, digits, `_` and `-`";
+        if !is_name(&command.id) {
+            return Err(format!("its id is not a name ({NAME})"));
+        }
+        if let Some(arg) = command.args.iter().find(|a| !is_name(&a.name)) {
+            return Err(format!(
+                "its argument name '{}' is not a name ({NAME})",
+                arg.name
+            ));
+        }
         if command.human && !command.writes {
             return Err("it is human and does not write".to_string());
         }

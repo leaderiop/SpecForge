@@ -325,17 +325,19 @@ Level: error
 E030: Invalid extension declaration
 
 An extension's declaration (its handshake and describe answers) can't be used as
-declared: its name or version is empty, its `ext_short` isn't lowercase kebab
-case (`[a-z][a-z0-9-]*`; it names the extension's CLI subcommand and MCP tool
-prefix), or a `codes` entry is malformed: a code that is not `E`, `W` or `I` and
-three digits (a `/` included: the host adds the namespace), a code catalogued
-twice, an empty title or explanation, a `docs` that is not an absolute `http(s)`
-URL, or a `reported_while` that is neither `complete` nor `pending` (ADR 0363);
-a first-party extension declares no `codes`, its codes are in this catalog. The
-registry build reports it on every load, and `specforge publish` refuses such a
-binary before any network call. Fix the declaration in the extension's source
-(with the SDK: `#[extension(name, version, short)]` and the builders) and
-rebuild it.
+declared: its name or version is empty, its `ext_short`, or the short name its
+name gives once something is routed under it, isn't lowercase kebab case
+(`[a-z][a-z0-9-]*`; it names the extension's CLI subcommand and MCP tool prefix,
+and none of the extension's commands, prompts, slash commands and hooks is
+routed under another), or a `codes` entry is malformed: a code that is not `E`,
+`W` or `I` and three digits (a `/` included: the host adds the namespace), a
+code catalogued twice, an empty title or explanation, a `docs` that is not an
+absolute `http(s)` URL, or a `reported_while` that is neither `complete` nor
+`pending` (ADR 0363); a first-party extension declares no `codes`, its codes are
+in this catalog. The registry build reports it on every load, and `specforge
+publish` refuses such a binary before any network call. Fix the declaration in
+the extension's source (with the SDK: `#[extension(name, version, short)]` and
+the builders) and rebuild it.
 
 Owner: core
 Level: error

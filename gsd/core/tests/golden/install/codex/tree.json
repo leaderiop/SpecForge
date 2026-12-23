@@ -64,8 +64,8 @@
     "sha256": "0cef411e97da252c4737a82da37583fd44970a7c90d3786f225c73ca02c154fb"
   },
   ".codex/hooks.json": {
-    "bytes": 3928,
-    "sha256": "70e0ae61c33dbdfbe140d38208bd57ef8f06de04bce730ced875167828d31cb1"
+    "bytes": 4748,
+    "sha256": "f1b14caecc39ac272253a625772e727cb80490c0f98f9986c945c79fce90cc9c"
   },
   ".codex/skills/gsd-add-tests/SKILL.md": {
     "bytes": 1018,

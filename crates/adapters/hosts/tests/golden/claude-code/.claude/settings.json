@@ -36,7 +36,7 @@
       {
         "hooks": [
           {
-            "command": "specforge hook core.spec_guard --host claude-code --event pre_tool --tools write,edit --paths '**/*.spec' # specforge-install",
+            "command": "specforge hook core.spec_guard --host claude-code --event pre_tool --tools 'write,edit' --paths '{spec_root}/**/*.spec' # specforge-install",
             "onFailure": "block",
             "timeout": 15,
             "type": "command"
@@ -79,7 +79,7 @@
       {
         "hooks": [
           {
-            "command": "specforge hook t.record_hook --host claude-code --event post_tool --tools write --paths '**' # specforge-install",
+            "command": "specforge hook t.record_hook --host claude-code --event post_tool --tools write --paths '{spec_root}/**' # specforge-install",
             "timeout": 10,
             "type": "command"
           }

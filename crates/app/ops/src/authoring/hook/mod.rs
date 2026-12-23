@@ -18,7 +18,7 @@ pub use filter::Filter;
 
 use crate::Caller;
 use crate::authoring::apply::{Origin, apply_plan};
-use crate::host::render::{on, spec_root_spelled};
+use crate::host::render::on;
 use crate::host::{HookAnswer, HostHookEvent};
 use crate::view::ProjectView;
 
@@ -34,10 +34,9 @@ pub struct Outcome {
     pub changed: Vec<String>,
 }
 
-/// The spec root, relative to the project root with `/` (empty: the root itself).
-fn spec_root(view: &ProjectView<'_>) -> String {
-    let rel =
-        specforge_common::ProjectPath::of(view.env().root(), view.env().spec_root()).into_string();
+/// `spec_root`, relative to the project's `root` with `/` (empty: the root itself).
+fn spec_root_from(root: &std::path::Path, spec_root: &std::path::Path) -> String {
+    let rel = specforge_common::ProjectPath::of(root, spec_root).into_string();
     let rel = rel.trim_matches('/').trim_start_matches("./");
     if rel == "." {
         String::new()
@@ -81,20 +80,18 @@ pub fn run(
     if !on(view, extension, &declared.when) {
         return Outcome::default();
     }
-    let filter = Filter {
-        event: declared.event,
-        tools: declared.tools.clone(),
-        paths: declared
-            .paths
-            .iter()
-            .map(|p| spec_root_spelled(view, p))
-            .collect(),
-    };
+    let filter = Filter::new(
+        declared.event,
+        declared.tools.clone(),
+        &declared.paths,
+        root,
+        view.env().spec_root(),
+    );
     if !filter.matches(event, root, &cwd) {
         return Outcome::default();
     }
 
-    let spec = spec_root(view);
+    let spec = spec_root_from(root, view.env().spec_root());
     let served = crate::extension::inputs::Serve::new(view, extension, &declared.inputs);
     // The `git` input, collected only while its `when` setting is on (ADR 0320).
     let git = specforge_protocol_types::Inputs(&declared.inputs)

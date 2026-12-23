@@ -21,12 +21,16 @@ silently skipped.
   - **Claude Code:** the plain line, and `"onFailure": "block"` on the handler (shell-neutral; it also covers a crash
     and a timeout).
   - **Codex:** `command` is `command -v specforge >/dev/null 2>&1 || { echo '…' >&2; exit 2; }; specforge hook …`,
-    and `commandWindows` is the plain line.
+    and `commandWindows` is the plain line, written for every hook: cmd.exe runs it, which has neither `'` nor a
+    comment, so its words are bare and it ends with no mark.
   - **Cursor:** the same guarded line, and the plain line when install runs on Windows (PowerShell has no `||` or
     `command`).
   - A hook whose policy is `allow`, and any `stop`, `subagent_stop` or other event, keeps the plain line and fails
     open: exit 2 on a stop event keeps the agent working, and Claude Code ignores `onFailure` there.
   - Install recognises the guarded and the plain line as its own and removes either, so an old install is replaced.
+- **D-K20c-9b.** A hook's line holds only what sh, PowerShell and cmd.exe read as words: the registry limits a route, a
+  tool class and a path glob where they are declared (W021, E030), a glob's `{spec_root}` stays as declared and is read
+  from `specforge.json` when the hook runs, and a word with `,`, `*` or a brace is in `'…'` for sh and PowerShell.
 - **D-K20c-9a.** `specforge hook` never exits 2 on its own refusals (an unknown host or event, a usage error): it
   exits 1, which every host reads as a non-blocking failure. Exit 2 is the hook's own deny.
 

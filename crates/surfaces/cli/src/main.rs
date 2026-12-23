@@ -326,7 +326,7 @@ fn completions(shell: Shell, project: &project::ProjectArg, terminal: &Terminal)
             return outcome::Refusal::fixed().report(terminal, &error);
         }
     };
-    let mut cmd = extension_command::with_extension_commands(declared(), &root);
+    let mut cmd = extension_command::with_extension_commands(declared(), &root, shell);
     // A document that holds what an extension declares: a shell completes a value by its exact text.
     let mut script = Vec::new();
     clap_complete::generate(shell, &mut cmd, "specforge", &mut script);

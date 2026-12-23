@@ -13,7 +13,7 @@ use specforge_protocol_types::{Decision, HookEvent};
 
 use super::{Outcome, facts, filter::Filter, patch};
 use crate::authoring::apply::hand;
-use crate::host::render::{SPEC_GUARD_PATHS, SPEC_GUARD_TOOLS, spec_root_spelled};
+use crate::host::render::{SPEC_GUARD_PATHS, SPEC_GUARD_TOOLS};
 use crate::host::{HookAnswer, HostHookEvent};
 use crate::view::ProjectView;
 
@@ -72,11 +72,13 @@ pub(super) fn run(view: &ProjectView<'_>, event: &HostHookEvent) -> Outcome {
         .cwd
         .as_deref()
         .map_or_else(|| root.to_path_buf(), Into::into);
-    let filter = Filter {
-        event: HookEvent::PreTool,
-        tools: SPEC_GUARD_TOOLS.iter().map(|t| (*t).to_string()).collect(),
-        paths: vec![spec_root_spelled(view, SPEC_GUARD_PATHS)],
-    };
+    let filter = Filter::new(
+        HookEvent::PreTool,
+        SPEC_GUARD_TOOLS.iter().map(|t| (*t).to_string()).collect(),
+        &[SPEC_GUARD_PATHS.to_string()],
+        root,
+        view.env().spec_root(),
+    );
     let Some(tool) = event
         .tool
         .as_ref()

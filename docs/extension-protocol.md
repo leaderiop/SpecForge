@@ -77,7 +77,7 @@ Peer dependencies are SemVer ranges read as Cargo reads them; one rule judges th
 - `starter_template`: the text of the starter `.spec` file `specforge init` writes for a project that enables the extension, `{project}` standing for the project's entity id and `{version}` for its version, each filled in escaped as the inside of a `.spec` string (write them between quotes). When several enabled extensions declare one, `init` uses the first listed in `specforge.json`. SDK: `ContributionsBuilder::starter_template`.
 - `migration_hook`: the export `specforge migrate` calls before it writes the migrated files, with their names. SDK: `ContributionsBuilder::migration_hook`.
 - `theme_color`: the hex colour (`#rgb`, `#rrggbb` or `#rrggbbaa`) the `model` and `outline` diagrams draw the extension in; grey otherwise. SDK: `ContributionsBuilder::theme_color`.
-- `ext_short`: the short name that routes the extension's commands, `specforge <ext_short> <command>` on the CLI and `specforge.<ext_short>.<id>` over MCP. Lowercase kebab case (`[a-z][a-z0-9-]*`); a malformed one is E030. Absent, it is the name's last segment (`@rust/cargo` is `cargo`). SDK: `#[extension(short = "...")]`, checked at compile time.
+- `ext_short`: the short name that routes the extension's commands, `specforge <ext_short> <command>` on the CLI and `specforge.<ext_short>.<id>` over MCP. Lowercase kebab case (`[a-z][a-z0-9-]*`); a malformed one is E030, and none of the extension's commands, prompts, slash commands and hooks is routed. Absent, it is the name's last segment (`@rust/cargo` is `cargo`), held to the same form once something is routed under it. SDK: `#[extension(short = "...")]`, checked at compile time.
 - `description` and `keywords`: what a package registry shows for the extension. `specforge publish` uploads them with the rest of the declaration. SDK: `#[extension(description = "...")]`, `ExtensionMeta::keywords`.
 - `providers`: `true` when the extension implements configured providers (a `specforge.json` `providers` entry may name it; W118 otherwise). SDK: `ContributionsBuilder::providers`.
 
@@ -562,7 +562,8 @@ describe files written into an agent host's project directory by `specforge inst
 | `hooks` | `id` (snake_case), `description`, `event`, `tools`, `paths`, `timeout_ms` (5 s unless set), `on_failure` (`allow` or `deny`), `inputs` (`graph`, `state`, `git`, `setting`), `writes`, `when`, `hosts`, `export` (`hook__<id>`) | one entry in the host's hook configuration that runs `specforge hook <short>.<id>` |
 
 A `tools` item is a class, not a host's tool name: `read`, `write`, `edit`, `shell`, `search`, `web_fetch`,
-`web_search`, `ask_user`, `agent`, `skill`, `todo`, or `mcp:<server>/<glob>`. Each host's adapter maps a class to its
+`web_search`, `ask_user`, `agent`, `skill`, `todo`, or `mcp:<server>/<tool>` (each ASCII letters, digits, `_`, `-` and
+`.`; `*` in the tool is any run of them). Each host's adapter maps a class to its
 own names. An agent, skill or slash command names SpecForge's own tools as engine tool classes (2.1.0, ADR 0334):
 `specforge:<tool>` (a row of `specforge_protocol_types::engine_tools::ENGINE_TOOLS`), `specforge:<group>` (`reads`,
 `navigation`, `edits`, `output`, `setup`) or `specforge:<short>.<command>` (a command of a loaded extension that is
@@ -574,11 +575,13 @@ for Codex, a model id); `effort` is `minimal`, `low`, `medium`, `high`, `max` or
 `when` names a bool setting of the extension, or a list of them (1.13.0, ADR 0317): while any is false the agent, skill, slash command or hook is not
 rendered, and a hook is a no-op. A hook `event` is `pre_tool`, `post_tool`, `pre_commit`, `user_prompt`,
 `session_start`, `stop`, `subagent_start`, `subagent_stop`, `pre_compact` or `statusline`; only `pre_tool`,
-`post_tool` and `pre_commit` take `tools` and `paths`, and `{spec_root}/**` in a path names the spec root.
+`post_tool` and `pre_commit` take `tools` and `paths`, and `{spec_root}/**` in a path names the spec root. A path holds
+letters, digits and `-_./*?{}@=+,~`: a host's shell runs the hook with it, on Windows too, and `?` matches any other
+character. A command's id and its argument names are an ASCII letter, then letters, digits, `_` and `-`.
 
 A host name is one namespace per project: an agent id, a skill id and a slash command's `<short>-<route>` claimed
 twice are E039, and the later claimant is not rendered. A contribution the registry refuses (an unknown tool class,
-a `specforge:` class naming no engine tool, group or command an agent may run, `mcp:specforge/<glob>`, a `specforge:`
+a `specforge:` class naming no engine tool, group or command an agent may run, `mcp:specforge/<tool>`, a `specforge:`
 class on a hook, `tools` on an event that takes none, a `timeout_ms` over the sandbox ceiling, a `when` that is no
 bool setting) is W021 and dropped; the rest of the declaration is kept.
 

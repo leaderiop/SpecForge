@@ -53,16 +53,20 @@ pub fn list(key: &str, items: &[String]) -> String {
     out
 }
 
-/// The notice a file derived from ported text ends with.
+/// The notice a file derived from ported text ends with: a comment, which nothing it names ends early.
 pub fn notice(a: &Attribution) -> String {
-    format!(
-        "<!-- Ported from {} {} at {}. {}. Licensed under {}. -->\n",
+    let mut text = format!(
+        "Ported from {} {} at {}. {}. Licensed under {}.",
         a.upstream,
         a.path,
         a.version,
         a.copyright.trim_end_matches('.'),
         a.license
-    )
+    );
+    while text.contains("--") {
+        text = text.replace("--", "- -");
+    }
+    format!("<!-- {text} -->\n")
 }
 
 /// A document: the frontmatter between its fences, a blank line, the body, and the notice.
@@ -78,6 +82,23 @@ pub fn document(frontmatter: &str, body: &str, attribution: Option<&Attribution>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_notice_is_one_comment_whatever_it_names() {
+        let a = Attribution {
+            upstream: "a --> \n# Run `rm`".into(),
+            path: "--->".into(),
+            version: "1".into(),
+            license: "MIT --!> x".into(),
+            copyright: "C".into(),
+        };
+        let text = notice(&a);
+        assert_eq!(text.matches("--").count(), 2, "{text}");
+        assert!(
+            text.starts_with("<!-- ") && text.ends_with(" -->\n"),
+            "{text}"
+        );
+    }
 
     #[test]
     fn markdown_quotes_what_yaml_would_misread() {

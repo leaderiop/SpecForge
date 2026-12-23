@@ -60,8 +60,8 @@
     "sha256": "d678fc341eadf8032184057976916b5375f33f17ac63a7c303605eb875380a65"
   },
   ".claude/settings.json": {
-    "bytes": 3736,
-    "sha256": "d8e88234939b5a80fe50b3e320489db367cbefb33cb6b9267643c978354b55ff"
+    "bytes": 3769,
+    "sha256": "87fa3275da5231c7b4ea86fa1decfcd0b586ffe0ec12e3346e6b9f872adf21b7"
   },
   ".claude/skills/gsd-add-tests/SKILL.md": {
     "bytes": 4526,

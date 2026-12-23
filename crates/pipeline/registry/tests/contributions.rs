@@ -455,3 +455,160 @@ fn an_engine_tool_class_naming_a_refused_command_is_w021() {
     );
     assert_eq!(asked::agents(&build), ["t-fine"]);
 }
+
+/// The routes a build keeps: the commands and prompts, the slash commands, the hooks.
+fn routed(build: &RegistryBuild) -> Vec<String> {
+    let commands = build.commands().routed().iter();
+    commands
+        .map(|r| format!("{} {}", r.short(), r.cli_name()))
+        .chain((build.prompts().iter()).map(|p| format!("{} prompt {}", p.short(), p.cli_name())))
+        .chain(build.slash_commands().map(|s| format!("/{}", s.name())))
+        .chain(build.hooks().map(|h| h.route()))
+        .collect()
+}
+
+#[specforge_test(requirement = "FEATURE-013")]
+fn a_tool_class_and_a_hooks_path_hold_only_what_a_host_reads_as_a_name() {
+    let refused = [
+        "a;b", "a b", "a$b", "a`b", "a'b", "a\"b", "a|b", "a,b", "a\\b", "a(b", "a\u{e9}", "a/b",
+    ];
+    let mut agents = vec![
+        json!({"id": "t-fine", "description": "A", "tools": ["mcp:plugin_context7-x.y/*", "mcp:a/get_*.v-2"]}),
+    ];
+    let mut hooks = vec![hook(
+        "fine",
+        "pre_tool",
+        json!({"tools": ["mcp:a/b*"], "paths": ["{spec_root}/**/*.spec", "a?/@b/c-d_e=f+g~/*.{md,txt}", "caf\u{e9}"]}),
+    )];
+    for (at, text) in refused.iter().enumerate() {
+        agents.push(json!({"id": format!("t-tool{at}"), "description": "A", "tools": [format!("mcp:s/{text}")]}));
+        if !text.contains('/') {
+            let class = format!("mcp:{text}/t");
+            hooks.push(hook(
+                &format!("server{at}"),
+                "pre_tool",
+                json!({"tools": [class]}),
+            ));
+        }
+        if !text.contains(['/', ',', '\u{e9}']) {
+            hooks.push(hook(
+                &format!("path{at}"),
+                "pre_tool",
+                json!({"paths": [text]}),
+            ));
+        }
+    }
+    agents.push(json!({"id": "t-server", "description": "A", "tools": ["mcp:a*/t"]}));
+    let count = agents.len() + hooks.len() - 2;
+    let build = build_registries(vec![core(json!({"agents": agents, "hooks": hooks}))]);
+    assert_eq!(asked::agents(&build), ["t-fine"]);
+    assert_eq!(asked::hooks(&build), ["fine"]);
+    let messages = w021(&build);
+    assert_eq!(messages.len(), count, "{messages:#?}");
+    for why in [
+        "its tool class 'mcp:s/a;b' is not mcp:<server>/<tool>",
+        "its tool class 'mcp:a*/t' is not mcp:<server>/<tool>",
+        "its path 'a$b' holds '$'",
+    ] {
+        assert!(
+            messages.iter().any(|m| m.contains(why)),
+            "{why}: {messages:#?}"
+        );
+    }
+}
+
+#[specforge_test(requirement = "FEATURE-013")]
+fn a_command_whose_id_or_argument_is_no_name_is_not_served() {
+    let command = |id: &str, arg: &str| {
+        json!({"id": id, "title": "S", "description": "S", "export": "cmd__s",
+               "args": [{"name": arg, "arg_type": "string"}]})
+    };
+    let mut commands = vec![
+        command("go_on", "sortOrder"),
+        command("list-all", "sort-by"),
+    ];
+    for id in [
+        "",
+        "a=b",
+        "a b",
+        "$(x)",
+        "a:b",
+        "a,b",
+        "../x",
+        "caf\u{e9}",
+        "-x",
+        "1a",
+        "a\nb",
+    ] {
+        commands.push(command(id, "fine"));
+        commands.push(command("fine", id));
+    }
+    let build = build_registries(vec![core(json!({"commands": commands}))]);
+    assert_eq!(
+        routed(&build),
+        ["t go-on", "t list-all", "t prompt plan-phase"]
+    );
+    let messages = w021(&build);
+    assert_eq!(messages.len(), 22, "{messages:#?}");
+    for why in [
+        "command 'a=b' of '@t/core' is not served: its id is not a name",
+        "command 'fine' of '@t/core' is not served: its argument name 'a=b' is not a name",
+    ] {
+        assert!(
+            messages.iter().any(|m| m.contains(why)),
+            "{why}: {messages:#?}"
+        );
+    }
+}
+
+#[specforge_test(requirement = "FEATURE-028")]
+fn nothing_is_routed_under_a_short_name_e030_reports() {
+    let surfaces = json!({
+        "commands": [{"id": "go", "title": "G", "description": "G", "export": "cmd__go"}],
+        "prompts": [{"id": "plan", "title": "P", "description": "P", "export": "prompt__plan"}],
+        "slash_commands": [{"command": "go"}],
+        "hooks": [hook("g", "pre_tool", json!({}))],
+        "agents": [{"id": "x-agent", "description": "A"}],
+    });
+    let of = |name: &str, short: Option<&str>, surfaces: &Value| {
+        let mut d = declaration(name, "s", json!({"surfaces": surfaces}));
+        d.handshake.ext_short = short.map(str::to_string);
+        d
+    };
+    for (name, short, said) in [
+        (
+            "@t/x",
+            Some("x;touch RAN;y"),
+            "ext_short 'x;touch RAN;y' is not lowercase kebab case",
+        ),
+        (
+            "@t/My.Tools",
+            None,
+            "its default short name 'My.Tools' is not lowercase kebab case",
+        ),
+    ] {
+        let build = build_registries(vec![of(name, short, &surfaces)]);
+        assert_eq!(routed(&build), Vec::<String>::new(), "{name}");
+        // What no short name routes is kept.
+        assert_eq!(asked::agents(&build), ["x-agent"]);
+        let e030: Vec<_> = build.diagnostics().filter(|d| d.code == "E030").collect();
+        assert_eq!(e030.len(), 1, "{e030:#?}");
+        assert!(e030[0].message.contains(said), "{e030:#?}");
+        // One member under it is enough to be told.
+        for one in ["commands", "prompts", "hooks"] {
+            let build = build_registries(vec![of(name, short, &json!({one: surfaces[one]}))]);
+            assert_eq!(
+                build.diagnostics().filter(|d| d.code == "E030").count(),
+                1,
+                "{one}"
+            );
+        }
+    }
+    // A name that routes nothing needs no short name.
+    let build = build_registries(vec![of(
+        "@t/My.Tools",
+        None,
+        &json!({"agents": surfaces["agents"]}),
+    )]);
+    assert_eq!(build.diagnostics().count(), 0);
+}
