@@ -278,10 +278,20 @@ fn main() {
     specforge_process::stop_on_interrupt();
     let terminal = Terminal::process();
     let cli = Cli::try_parse().unwrap_or_else(|error| {
-        let code = terminal.clap_error(&error);
+        let words: Vec<String> = std::env::args_os()
+            .skip(1)
+            .map(|word| word.to_string_lossy().into_owned())
+            .collect();
+        let code = match words.split_first() {
+            // `prompt` answers in the format asked for, as an extension's own command does.
+            Some((name, rest)) if name == "prompt" => {
+                extension_command::usage_refusal(error, rest, &terminal)
+            }
+            _ => terminal.clap_error(error),
+        };
         terminal.flush();
         // clap exits 2 on a usage error, which a host reads as a block; `hook` refuses with 1 (ADR 0324).
-        let hook = std::env::args().nth(1).as_deref() == Some("hook");
+        let hook = words.first().is_some_and(|name| name == "hook");
         std::process::exit(if hook { code.min(1) } else { code })
     });
     let ports = ports();

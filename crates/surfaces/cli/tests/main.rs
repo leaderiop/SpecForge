@@ -116,6 +116,7 @@ mod support;
 mod surface_parity;
 mod toolchain;
 mod trace;
+mod typed_words;
 mod value_forms;
 mod version;
 mod vscode_manifest;

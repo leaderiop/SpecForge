@@ -292,14 +292,16 @@ impl Terminal {
     }
 
     /// Write clap's `error` (a help asked for with a flag is one) where clap writes it ([`Self::write_clap`]): the exit
-    /// code clap gives it.
-    pub(crate) fn clap_error(&self, error: &clap::Error) -> i32 {
+    /// code clap gives it. The words it quotes as they were typed are each held on one line before clap lays the error
+    /// out, so none starts a line of its own ([`one_line`]).
+    pub(crate) fn clap_error(&self, error: clap::Error) -> i32 {
         let stream = match error.use_stderr() {
             true => Stream::Err,
             false => Stream::Out,
         };
-        self.write_clap(stream, &error.render());
-        error.exit_code()
+        let code = error.exit_code();
+        self.write_clap(stream, &one_line(error));
+        code
     }
 
     /// Whether stdout's reader has gone: a long-running command (`watch`,
@@ -500,6 +502,45 @@ impl Capture {
     pub(crate) fn stderr(&self) -> String {
         String::from_utf8(locked(&self.err.0).clone()).expect("stderr is UTF-8")
     }
+}
+
+/// `error` as clap renders it, with each word it quotes (an argument, a value, a subcommand, what a tip repeats of
+/// them) and what a value's own parser says of it through [`crate::shown::line`]. The usage is clap's own text.
+fn one_line(mut error: clap::Error) -> clap::builder::StyledStr {
+    use clap::builder::StyledStr;
+    use clap::error::{ContextKind, ContextValue};
+    let line = |text: &str| String::from(crate::shown::line(text));
+    // A tip is one line of clap's, coloured: only a break in a word it repeats is another.
+    let tip = |tip: &StyledStr| StyledStr::from(tip.ansi().to_string().replace('\n', "\\n"));
+    let quoted: Vec<(ContextKind, ContextValue)> = error
+        .context()
+        .filter(|(kind, _)| *kind != ContextKind::Usage)
+        .filter_map(|(kind, value)| {
+            let held = match value {
+                ContextValue::String(text) => ContextValue::String(line(text)),
+                ContextValue::Strings(texts) => {
+                    ContextValue::Strings(texts.iter().map(|text| line(text)).collect())
+                }
+                ContextValue::StyledStr(text) => ContextValue::StyledStr(tip(text)),
+                ContextValue::StyledStrs(texts) => {
+                    ContextValue::StyledStrs(texts.iter().map(tip).collect())
+                }
+                _ => return None,
+            };
+            Some((kind, held))
+        })
+        .collect();
+    for (kind, value) in quoted {
+        error.insert(kind, value);
+    }
+    let rendered = error.render();
+    // clap keeps the parser's words to itself: they stand in what it renders, after the value.
+    let Some(why) = std::error::Error::source(&error).map(ToString::to_string) else {
+        return rendered;
+    };
+    let text = rendered.ansi().to_string();
+    text.replacen(&format!(": {why}"), &format!(": {}", line(&why)), 1)
+        .into()
 }
 
 #[cfg(test)]

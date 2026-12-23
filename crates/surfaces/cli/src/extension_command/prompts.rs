@@ -217,6 +217,73 @@ fn specforge_prompt_refuses_what_it_cannot_render() {
     }
 }
 
+/// Every refusal and failure under `--format json` is one line of JSON on stderr, wherever the format stands
+/// (D-34(11)): before, an unknown prompt, a host's own option and an export that failed were written for a person.
+#[specforge_test(requirement = "FEATURE-071")]
+fn a_prompt_refuses_in_the_format_asked_for() {
+    let ok = project("fine", "ok");
+    let refusal = |err: &str| -> Value {
+        assert_eq!(err.trim_end().lines().count(), 1, "{err}");
+        let refusal: Value = serde_json::from_str(err).unwrap_or_else(|e| panic!("{e}: {err}"));
+        assert!(refusal["message"].is_string(), "{err}");
+        refusal
+    };
+    for (words, code, named) in [
+        (&["t.nope", "--format", "json"][..], 2, "unknown_prompt"),
+        (&["nope", "--format=json"][..], 2, "unknown_prompt"),
+        (
+            &["t.plan_phase", "03", "--host", "vim", "--format", "json"],
+            2,
+            "invalid_input",
+        ),
+        (
+            &["t.plan_phase", "--format", "json", "03", "--host"],
+            2,
+            "invalid_input",
+        ),
+        (
+            &["t.plan_phase", "03", "--depth", "9", "--format", "json"],
+            2,
+            "invalid_input",
+        ),
+    ] {
+        let (exit, out, err) = prompt(&ok, words);
+        assert_eq!((exit, out.as_str()), (code, ""), "{words:?}: {err}");
+        assert_eq!(refusal(&err)["code"], named, "{words:?}");
+    }
+    assert!(refusal(&prompt(&ok, &["t.nope", "--format", "json"]).2)["data"]["prompts"].is_array());
+    // The word an option repeats is held.
+    let (_, _, err) = prompt(&ok, &["t.\u{202e}\nx", "--format", "json"]);
+    assert!(!err.contains('\u{202e}'), "{err}");
+
+    // An export that does not answer.
+    let failing: SharedRuntime = Arc::new(
+        fixture()
+            .answering(
+                CORE,
+                "prompt__plan_phase",
+                specforge_wasm::WasmCallResult::Ok(b"no answer".to_vec()),
+            )
+            .runtime(),
+    );
+    let compiled = CompiledProject::of(ok.environment_in(failing));
+    for (format, asked) in [
+        (OutputFormat::Json, &[][..]),
+        (OutputFormat::Human, &["--format", "json"]),
+    ] {
+        let (terminal, capture) = Terminal::captured("", Facts::PIPED);
+        let words = ["03"]
+            .iter()
+            .chain(asked)
+            .map(ToString::to_string)
+            .collect();
+        let exit = crate::prompt::run_in(&compiled, "t.plan_phase", words, format, &terminal);
+        assert_eq!((exit.code(), capture.stdout()), (1, String::new()));
+        let code = specforge_diagnostics::codes::E028.to_string();
+        assert_eq!(refusal(&capture.stderr())["code"], code);
+    }
+}
+
 #[specforge_test(requirement = "FEATURE-071")]
 fn a_prompts_own_path_and_format_reach_it() {
     let ok = project("fine", "ok");

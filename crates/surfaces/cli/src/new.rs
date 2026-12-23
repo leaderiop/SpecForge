@@ -291,7 +291,7 @@ impl Args {
         {
             Ok(matches) => matches,
             Err(e) => {
-                terminal.clap_error(&e);
+                terminal.clap_error(e);
                 return Exit::Unjudged;
             }
         };
@@ -326,7 +326,7 @@ impl Args {
         {
             Ok(matches) => matches,
             Err(e) => {
-                terminal.clap_error(&e);
+                terminal.clap_error(e);
                 return Exit::Unjudged;
             }
         };

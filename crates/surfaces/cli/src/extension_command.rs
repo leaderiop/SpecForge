@@ -142,7 +142,8 @@ pub(crate) fn run_in(
     if commands.is_empty() {
         errln!(
             terminal,
-            "error: unrecognized subcommand '{ext}': no built-in command, and no extension of the project at {} with that name contributes commands",
+            "error: unrecognized subcommand '{}': no built-in command, and no extension of the project at {} with that name contributes commands",
+            crate::shown::line(ext),
             root.dir().display()
         );
         let mut names: Vec<&str> = builtins.iter().map(String::as_str).collect();
@@ -199,7 +200,7 @@ pub(crate) fn run_in(
             terminal.json_line(Stream::Err, &refused);
             return INVALID_INPUT_EXIT;
         }
-        Err(e) => return terminal.clap_error(&e),
+        Err(e) => return terminal.clap_error(e),
     };
     let Some((name, matches)) = matches.subcommand() else {
         return INVALID_INPUT_EXIT;
@@ -314,7 +315,7 @@ fn ended(
 /// object ([`RunError::to_command_error`]) on one line; under `human` the
 /// arg rule's `error: <message>`, the E028 diagnostic's plain rendering, or
 /// `error[no_project]: <message>`.
-fn written(error: &RunError, format: CommandFormat) -> String {
+pub(crate) fn written(error: &RunError, format: CommandFormat) -> String {
     match format {
         CommandFormat::Json => match error {
             // The refusal of a gate carries what failed: each gated code and the errors in its scope.
@@ -448,10 +449,21 @@ pub(crate) fn with_commands_of(
 /// one commands give the usage errors they catch themselves (ADR 0011).
 const INVALID_INPUT_EXIT: i32 = crate::outcome::Exit::Unjudged.code();
 
+/// A usage error of `specforge prompt <words>`, in the format the words ask for: under `json` the refusal an
+/// extension's command writes for one.
+pub(crate) fn usage_refusal(error: clap::Error, words: &[String], terminal: &Terminal) -> i32 {
+    if is_display(&error) || !asks_for_json(words, false) {
+        return terminal.clap_error(error);
+    }
+    let refused = crate::shown::refusal(&usage_error(&error, None));
+    terminal.json_line(Stream::Err, &refused);
+    INVALID_INPUT_EXIT
+}
+
 /// Whether `args` ask for `--format json` (`--format json` or
 /// `--format=json`) or, when `picks` (the kernel adds `--pick`), name `--pick`; read before the command line is
 /// parsed.
-fn asks_for_json(args: &[String], picks: bool) -> bool {
+pub(crate) fn asks_for_json(args: &[String], picks: bool) -> bool {
     let flag = format!("--{FORMAT}");
     let pick = format!("--{PICK}");
     let json = CommandFormat::Json.as_str();
