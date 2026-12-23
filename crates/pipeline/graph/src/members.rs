@@ -7,12 +7,13 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Serialize;
+use specforge_common::Sym;
 use specforge_common::shape::Shape;
 use specforge_parser::{Annotation, FieldMap, FieldValue, MethodDecl, Parameter, VerifyStatement};
 
 use crate::field_form::{FieldJson, spell, write_fields};
 use crate::verdict::VerdictJson;
-use crate::{Computed, FieldForms, Node};
+use crate::{Computed, FieldForms, Graph, Node};
 
 /// One `verify` statement as every output writes it and `specforge.edit` reads it (ADR 0273): its
 /// kind, absent for a bare `verify "…"` (test `!kind.is_empty()`, not an `Option`), and its text. An
@@ -169,9 +170,10 @@ impl Members {
 
     /// These members with the values compute passes gave the entity `id` (ADR 0287): a computed field is one of
     /// `fields`, a computed member is set inside its field's value, and each is named in `computed`. A member of an
-    /// item the entity does not write is left out.
-    pub fn with_computed(mut self, id: &str, computed: &Computed) -> Members {
-        for (path, value) in computed.of(id) {
+    /// item the entity does not write is left out. Each names the entities `graph` holds, as [`Members::of`] says.
+    pub fn with_computed(mut self, id: Sym, computed: &Computed, graph: &Graph) -> Members {
+        for (path, value) in computed.of(id.as_str()) {
+            let value = &value.clone().holding(|name| graph.names(id, name));
             match path.find(['.', '[']) {
                 None => {
                     self.fields.insert(path.to_string(), value.clone());
@@ -190,8 +192,8 @@ impl Members {
 
     /// `node`'s members as every output writes them: [`Members::written`], each field knowing the entity ids it
     /// names, read by `forms` as the graph links them ([`FieldForms::readings`]), so a model reads each exact
-    /// (D-32(3)).
-    pub fn of(node: &Node, forms: &FieldForms) -> Members {
+    /// (D-32(3)) that `graph`, the whole project's, holds (D-33(4)).
+    pub fn of(node: &Node, forms: &FieldForms, graph: &Graph) -> Members {
         let mut members = Members::written(node);
         let kind = node.kind.raw.as_str();
         let mut seen = BTreeSet::new();
@@ -209,6 +211,7 @@ impl Members {
                         .into_iter()
                         .map(|reference| reference.id.to_string())
                 })
+                .filter(|id| graph.names(node.id.raw, id))
                 .collect();
             if let Some(field) = members.fields.remove(entry.key.as_str()) {
                 members

@@ -215,6 +215,7 @@ pub(crate) fn serve<S: Surface>(
                 // it is.
                 if let Some(refusal) = S::refusal_mut(&mut outcome) {
                     target::refuse_without_project(call.target(), refusal);
+                    refusal.held_in(&call.view());
                 }
                 codes = call.view().registries().codes().clone();
                 outcome

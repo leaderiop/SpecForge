@@ -85,13 +85,37 @@ impl From<OpErrorKind> for ErrorCode {
     }
 }
 
+/// What a failure is about, as the request, or an extension's answer, spelled it: prose to a model, as the message that
+/// quotes it is, until the call's project is found to hold it ([`McpError::held_in`], D-33(4)).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Named {
+    name: String,
+    held: bool,
+}
+
+impl Named {
+    /// The name.
+    pub fn as_str(&self) -> &str {
+        &self.name
+    }
+}
+
+impl Serialize for Named {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self.held {
+            true => data(&self.name, serializer),
+            false => serializer.serialize_str(&self.name),
+        }
+    }
+}
+
 /// A failed call or read: the spec's `McpError`. It is the text of an
 /// `isError` tool result (never its structuredContent), and the
 /// `data` of a prompt's or a resource read's JSON-RPC error; serialized from
 /// this one definition everywhere. The diagnostic code, when there is one,
 /// is `diagnostic.code`, never only message text. A model reads its message as prose (masked where it is made,
-/// [`McpError::new`]) and every other member as data, exact ([`Written`], D-28(1)): the tool, prompt, URI, entity,
-/// file and argument a later call names, and `data`, written for a model from its typed value where it is put there
+/// [`McpError::new`]) and every other member as data, exact ([`Written`], D-28(1)): the tool, prompt, URI and
+/// argument a later call names, the entity and the file when the project holds them ([`Named`], D-33(4)), and `data`, written for a model from its typed value where it is put there
 /// ([`McpError::with_data`], D-29(3)): its data exact, its prose (a suggestion, a schema's violations, a command's
 /// output, a failed migration's results) masked.
 #[derive(Debug, Clone, Serialize, Shape)]
@@ -110,15 +134,15 @@ pub struct McpError {
     #[serde(skip_serializing_if = "Option::is_none", serialize_with = "data")]
     #[shape(as = Option<String>)]
     pub uri: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none", serialize_with = "data")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     #[shape(as = Option<String>)]
-    pub entity_id: Option<String>,
+    pub entity_id: Option<Named>,
     /// The spec file the failure is about, as the request spelled it
     /// (`file_not_found`, `not_a_source`): what the no-project refusal names,
     /// rather than reading it back out of the message.
-    #[serde(skip_serializing_if = "Option::is_none", serialize_with = "data")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     #[shape(as = Option<String>)]
-    pub file: Option<String>,
+    pub file: Option<Named>,
     #[serde(skip_serializing_if = "Option::is_none", serialize_with = "data")]
     #[shape(as = Option<String>)]
     pub argument: Option<String>,
@@ -173,13 +197,30 @@ impl McpError {
     }
 
     pub fn with_entity(mut self, entity_id: impl Into<String>) -> Self {
-        self.entity_id = Some(entity_id.into());
+        self.entity_id = Some(Named {
+            name: entity_id.into(),
+            held: false,
+        });
         self
     }
 
     pub fn with_file(mut self, file: impl Into<String>) -> Self {
-        self.file = Some(file.into());
+        self.file = Some(Named {
+            name: file.into(),
+            held: false,
+        });
         self
+    }
+
+    /// The entity and the file it names that `view`'s project holds, read exact. The request pipeline asks it once, of
+    /// every refusal ([`crate::surface_call`]).
+    pub(crate) fn held_in(&mut self, view: &specforge_ops::view::ProjectView<'_>) {
+        if let Some(entity) = &mut self.entity_id {
+            entity.held = view.graph().node(&entity.name).is_some();
+        }
+        if let Some(file) = &mut self.file {
+            file.held = view.project().source_keys().contains(file.name.as_str());
+        }
     }
 
     pub fn with_argument(mut self, argument: impl Into<String>) -> Self {

@@ -112,7 +112,8 @@ fn a_model_acts_on_every_id_path_and_edit_exactly() {
         .find(|d| d["code"] == "E003")
         .unwrap_or_else(|| panic!("{validated}"));
     assert_eq!(unresolved["data"]["did_you_mean"], TOKEN_ID, "{unresolved}");
-    assert_eq!(unresolved["data"]["target"], TYPO, "{unresolved}");
+    // What the reference says names nothing the project holds: prose, as the message that quotes it is (D-33(4)).
+    assert_eq!(unresolved["data"]["target"], "‹masked›", "{unresolved}");
     assert!(
         !unresolved["message"].as_str().unwrap().contains(TYPO),
         "{unresolved}"

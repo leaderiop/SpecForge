@@ -264,10 +264,9 @@ pub enum DiagnosticData {
     /// is close enough to suggest. `candidates` are the entities that bear the written
     /// name or path outside the holder's scope chain, or all that a scope field's
     /// short form matches (ADR 0284), each spelled as the holder writes it: one fix
-    /// each; empty (and not serialized) when there are none.
+    /// each; empty (and not serialized) when there are none. `target` is prose to a model, as the message that quotes
+    /// it is: the project holds nothing it names, so it may be any text (D-33(4)).
     UnresolvedReference {
-        #[serde(serialize_with = "crate::remedy::data")]
-        #[shape(as = String)]
         target: String,
         #[serde(serialize_with = "crate::remedy::data")]
         #[shape(as = String)]
@@ -291,10 +290,8 @@ pub enum DiagnosticData {
         candidates: Vec<String>,
     },
     /// E025: a `use` import names `path`, which resolves to no `.spec`
-    /// file. `did_you_mean` is the closest known path, when one is close.
+    /// file, so it is prose to a model (D-33(4)). `did_you_mean` is the closest known path, when one is close.
     UnresolvedImport {
-        #[serde(serialize_with = "crate::remedy::data")]
-        #[shape(as = String)]
         path: String,
         #[serde(
             default,

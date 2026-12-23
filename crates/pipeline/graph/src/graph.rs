@@ -202,6 +202,15 @@ impl Graph {
         self.scopes.find(spelling)
     }
 
+    /// Whether the project holds what `text` names where `from` writes it: an entity (its id, or a name an entity bears,
+    /// in `from`'s scope chain or outside it) or a source file. What a reference field holds is a name only then; any
+    /// other text in one is prose (D-33(4)).
+    pub fn names(&self, from: Sym, text: &str) -> bool {
+        self.node(text).is_some()
+            || !matches!(self.scopes.resolve(Some(from), text, &|_| true), Found::None(near) if near.is_empty())
+            || text.ends_with(".spec") && self.nodes.values().any(|n| n.source_span.file == text)
+    }
+
     /// Insert an edge. Idempotent on the (source, target, label) triple —
     /// duplicate edges corrupted cycle reporting and inflated renderers
     /// (C5-09/C5-02).

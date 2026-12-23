@@ -163,6 +163,7 @@ pub fn emit(graph: &Graph, options: &EmitOptions<'_>) -> Result<String, EmitterE
         judgements: options.judgements,
         checks: options.checks,
         reader: options.reader,
+        whole: graph,
     };
     match options.token_budget {
         None => shape.render(&selected, None),
@@ -218,6 +219,8 @@ pub(crate) struct Shape<'a> {
     pub(crate) judgements: Option<&'a BTreeMap<String, Vec<Judgement>>>,
     pub(crate) checks: Option<&'a BTreeMap<String, Vec<crate::json::ValueCheckJson>>>,
     pub(crate) reader: Reader,
+    /// The whole project's graph, which says what a node of the exported one names.
+    pub(crate) whole: &'a Graph,
 }
 
 impl Shape<'_> {
@@ -235,6 +238,7 @@ impl Shape<'_> {
                     Some(ExportVersion::V1),
                     graph_nodes(
                         graph,
+                        self.whole,
                         self.forms,
                         self.coverage,
                         self.computed,
@@ -251,6 +255,7 @@ impl Shape<'_> {
                     context_nodes(
                         graph,
                         self.fields,
+                        self.whole,
                         self.forms,
                         self.coverage,
                         self.computed,
@@ -310,6 +315,7 @@ fn status_of(node: &Node, coverage: Option<&BTreeMap<String, Status>>) -> Option
 
 fn graph_nodes(
     graph: &Graph,
+    whole: &Graph,
     forms: &FieldForms,
     coverage: Option<&BTreeMap<String, Status>>,
     computed: Option<&Computed>,
@@ -320,7 +326,7 @@ fn graph_nodes(
         .nodes()
         .into_iter()
         .map(|n| {
-            let members = members_of(n, forms, computed);
+            let members = members_of(n, forms, computed, whole);
             crate::json::graph_node(n, members, status_of(n, coverage), judgements, checks)
         })
         .collect()
@@ -329,6 +335,7 @@ fn graph_nodes(
 fn context_nodes(
     graph: &Graph,
     fields: &FieldRegistry,
+    whole: &Graph,
     forms: &FieldForms,
     coverage: Option<&BTreeMap<String, Status>>,
     computed: Option<&Computed>,
@@ -338,7 +345,7 @@ fn context_nodes(
         .nodes()
         .into_iter()
         .map(|n| {
-            let members = members_of(n, forms, computed);
+            let members = members_of(n, forms, computed, whole);
             crate::context::context_node(n, fields, members, status_of(n, coverage), checks)
         })
         .collect()
@@ -356,11 +363,16 @@ fn brief_nodes(
 }
 
 /// `node`'s members read by `forms` (each entity id a field names known), with the values compute passes gave it when
-/// `computed` holds any (ADR 0287).
-pub(crate) fn members_of(node: &Node, forms: &FieldForms, computed: Option<&Computed>) -> Members {
-    let members = Members::of(node, forms);
+/// `computed` holds any (ADR 0287). `whole` is the project's graph, never the part an export draws.
+pub(crate) fn members_of(
+    node: &Node,
+    forms: &FieldForms,
+    computed: Option<&Computed>,
+    whole: &Graph,
+) -> Members {
+    let members = Members::of(node, forms, whole);
     match computed {
-        Some(computed) => members.with_computed(node.id.raw.as_str(), computed),
+        Some(computed) => members.with_computed(node.id.raw, computed, whole),
         None => members,
     }
 }

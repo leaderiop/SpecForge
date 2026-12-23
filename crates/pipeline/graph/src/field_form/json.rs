@@ -18,8 +18,9 @@ use super::FieldForm;
 /// an object whose values are `FieldJson`.
 ///
 /// It knows the entity ids it holds (D-32(3)): each text the graph reads as a reference (a `reference`, each item of a
-/// `reference_list`, a typed block's reference member, a list item the graph links) is written as data, so a model
-/// reads the id a later call names exact, as it reads a node's own `id`; every other string is the field's prose. A
+/// `reference_list`, a typed block's reference member, a list item the graph links) and the project holds
+/// ([`crate::Graph::names`], D-33(4)) is written as data, so a model reads the id a later call names exact, as it reads
+/// a node's own `id`; every other string is the field's prose, a sentence or a URL written in a reference field too. A
 /// program reads the same JSON either way. Two values are equal when their JSON is.
 #[derive(Debug, Clone)]
 pub struct FieldJson {
@@ -46,6 +47,12 @@ impl FieldJson {
     /// This value, `ids` the entity ids the graph reads in it.
     pub(crate) fn naming(mut self, ids: impl IntoIterator<Item = String>) -> Self {
         self.ids.extend(ids);
+        self
+    }
+
+    /// This value, only the ids `held` says the project holds its own (D-33(4)).
+    pub(crate) fn holding(mut self, held: impl Fn(&str) -> bool) -> Self {
+        self.ids.retain(|id| held(id));
         self
     }
 

@@ -95,8 +95,11 @@ pub fn inspect<'v>(
     } = view.entity(entity_id, EntityField::EntityId)?;
     Ok(EntityFacts {
         node,
-        members: Members::of(node, view.registries().field_forms())
-            .with_computed(node.id.raw.as_str(), view.computed()),
+        members: Members::of(node, view.registries().field_forms(), graph).with_computed(
+            node.id.raw,
+            view.computed(),
+            graph,
+        ),
         kind: view.registries().kinds().get(node.kind.raw.as_str()),
         headline: specforge_emitter::context::headline_statement(node, view.registries().fields()),
         standing,

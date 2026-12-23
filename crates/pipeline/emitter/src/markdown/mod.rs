@@ -97,7 +97,7 @@ fn section(graph: &Graph, node: &Node, options: &EmitOptions<'_>) -> String {
     let mut blocks = vec![heading, format!("`{file}:{}`", span.start_line)];
 
     let forms = options.registries.field_forms();
-    let members = crate::emit::members_of(node, forms, options.computed);
+    let members = crate::emit::members_of(node, forms, options.computed, graph);
     let links = links(graph, node, forms, &members);
     let linked: BTreeSet<&str> = links.iter().map(|r| r.field).collect();
     let mut fields = Vec::new();

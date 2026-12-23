@@ -350,6 +350,7 @@ pub fn render(
         judgements: None,
         checks: None,
         reader,
+        whole: graph,
     };
     let exported = shape.render(&shown(graph, nodes, plan.registries.fields()), None)?;
     let graph_json =

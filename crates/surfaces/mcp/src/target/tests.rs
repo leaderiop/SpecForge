@@ -134,7 +134,10 @@ fn no_project_names_path_only_where_the_entry_takes_one() {
     );
     assert_eq!(refused.code, ErrorCode::PreconditionFailed);
     assert_eq!(refused.argument, None);
-    assert_eq!(refused.entity_id.as_deref(), Some("alpha"));
+    assert_eq!(
+        refused.entity_id.as_ref().map(|e| e.as_str()),
+        Some("alpha")
+    );
     assert!(!refused.message.contains("pass {"), "{}", refused.message);
     let target = CallTarget::EmptySession(adopts(Reach::AnyProject));
     let refused = without_project(
@@ -259,7 +262,10 @@ fn without_project_names_the_file_from_the_refusal() {
         "{}",
         refused.message
     );
-    assert_eq!(refused.file.as_deref(), Some("spec/a.spec"));
+    assert_eq!(
+        refused.file.as_ref().map(|f| f.as_str()),
+        Some("spec/a.spec")
+    );
 
     // A refusal that names no file keeps its own message.
     let unnamed = McpError::new(ErrorCode::FileNotFound, "gone for another reason");

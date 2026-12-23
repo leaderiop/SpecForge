@@ -337,7 +337,7 @@ fn stale(
         .iter()
         .filter(|(name, digest)| basis.get(*name) != Some(*digest))
         .map(|(name, digest)| StaleInput {
-            basis: basis.get(name).map(|basis| Data(basis.as_str())),
+            basis: basis.get(name).map(String::as_str),
             current: Data(digest),
             name: Data(name),
         })
@@ -355,8 +355,9 @@ fn stale(
     .with_data(&StaleInputs { inputs: stale, op: number }))
 }
 
-/// What a `stale_revision` says: the operation, and each input whose digest changed (its name and both digests,
-/// data a later call compares, D-29(3)).
+/// What a `stale_revision` says: the operation, and each input whose digest changed: its name and the project's digest
+/// of it, data a later call compares (D-29(3)), and the plan's own, which only the plan wrote, prose to a model
+/// (D-33(4)).
 #[derive(serde::Serialize)]
 struct StaleInputs<'a> {
     inputs: Vec<StaleInput<'a>>,
@@ -366,7 +367,7 @@ struct StaleInputs<'a> {
 /// One input of [`StaleInputs`].
 #[derive(serde::Serialize)]
 struct StaleInput<'a> {
-    basis: Option<Data<&'a str>>,
+    basis: Option<&'a str>,
     current: Data<&'a str>,
     name: Data<&'a str>,
 }

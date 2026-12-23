@@ -99,12 +99,13 @@ pub struct Reply {
     diagnostics: DiagnosticList,
 }
 
-/// A reference in a fact scheme that names no fact: the field it is written in and the id.
+/// A reference in a fact scheme that names no fact: the field it is written in and the id, prose to a model (the
+/// project holds nothing it names, D-33(4)).
 #[derive(Debug, Serialize, Shape)]
 #[shape(define = "UnheldJson")]
 pub struct UnheldJson {
     field: Data<String>,
-    id: Data<String>,
+    id: String,
 }
 
 pub(crate) struct Tool;
@@ -192,7 +193,7 @@ impl Reply {
                 .iter()
                 .map(|u| UnheldJson {
                     field: Data(u.field.to_string()),
-                    id: Data(u.id.clone()),
+                    id: u.id.clone(),
                 })
                 .collect(),
             coverage_status: coverage.status,
