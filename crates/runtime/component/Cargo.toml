@@ -19,8 +19,8 @@ source-builtins = []
 [dependencies]
 specforge-wasm = { path = "../wasm" }
 specforge-common = { workspace = true }
-wasmtime = { version = "51.0.1", features = ["component-model", "cache"] }
-wasmtime-wasi = "51.0.1"
+wasmtime = { version = "51.0.2", features = ["component-model", "cache"] }
+wasmtime-wasi = "51.0.2"
 specforge-protocol-types = { path = "../../leaf/protocol-types" }
 serde_json = { workspace = true, optional = true }
 specforge-repo-root = { path = "../../leaf/repo-root", optional = true }
