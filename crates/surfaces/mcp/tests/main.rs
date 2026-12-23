@@ -12,6 +12,7 @@ mod conformance;
 mod content_text;
 mod context_routes;
 mod contracts;
+mod declared_values;
 mod entity_members;
 mod events;
 mod explain_declared;

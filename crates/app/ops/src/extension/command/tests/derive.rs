@@ -115,7 +115,11 @@ fn each_arg_has_its_command_line_shape() {
                 &ArgShape::Option {
                     long: "order".into()
                 },
-                &ArgValue::OneOf(vec!["asc".into(), "desc".into()])
+                &ArgValue::OneOf(
+                    ["asc", "desc"]
+                        .map(|v| Declared::new(v.to_string()))
+                        .to_vec()
+                )
             ),
             (
                 "all",
@@ -136,7 +140,7 @@ fn each_arg_has_its_command_line_shape() {
             ),
         ]
     );
-    assert_eq!(ordered.args()[2].default, Some(json!(10)));
+    assert!(ordered.args()[2].default == Some(Declared::new(json!(10))));
     let sorted = declared(
         json!({"id": "s", "title": "s", "description": "", "export": "cmd__s",
         "args": [{"name": "sort_order", "arg_type": "path"}]}),
@@ -200,7 +204,7 @@ fn an_arg_taking_a_host_option_or_another_args_name_is_refused() {
         json!({"id": "w", "title": "w", "description": "", "export": "cmd__w",
         "args": [{"name": "o", "arg_type": {"enum": {"values": ["a"]}}, "default_value": "b"}]}),
     );
-    assert_eq!(bad.args()[0].default, None);
+    assert!(bad.args()[0].default.is_none());
     assert!(matches!(bad.refusal(), Some(Refusal::BadDefault { .. })));
 }
 

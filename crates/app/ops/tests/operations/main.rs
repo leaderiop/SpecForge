@@ -26,6 +26,7 @@ mod coverage;
 mod coverage_status;
 mod cross_extension;
 mod declaration_names;
+mod declared_values;
 mod defaults;
 mod determinism;
 mod diagnostics_json;

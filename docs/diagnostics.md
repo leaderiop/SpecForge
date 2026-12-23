@@ -291,29 +291,30 @@ specforge host port, say, which no specforge provides: the message names it), or
 `specforge.lock` can't be read so nothing is known to be installed (a `.wasm`
 file entry of `specforge.json` also when the file declares another name than the
 entry writes, the name of a builtin, or an extension another entry already
-loads); its handshake or one of its describe categories failed or does not
-parse, so its declaration cannot be read (`specforge add` and `specforge
-publish` refuse such a binary); or a call the host makes on the loaded extension
-failed. The host calls thirteen exports: the handshake and describe, a command,
-an MCP tool, an MCP resource, a compiler pass, a collector, a custom validator,
-the migration hook, an MCP prompt, the renderer of an agent's or skill's body, a
-hook and a value checker. Each call fails when the export traps (a limit of its
-sandbox included: its time, its fuel or its memory, the trap naming which), when
-the extension does not route it, or when it answers output that is not the
-protocol type the operation owes (a collector's test whose status is not
-`passed`, `failed` or `skipped`, say); the message names the operation, the
-export and the extension (`command cmd__x() of '@acme/x' trapped: ...`). What
-the failure costs is the operation's: a check pass's is the compile's error, an
-analyze pass's a finding of that pass. Report the failure to the extension's
-author, and confirm the extension is installed and up to date. An extension the
-project names that v1.8 retired (ADR 0394), one of the seven starter extensions,
-is E028 too, and so is a `.wasm` file entry whose component declares one: it was
-retired in v1.8, and its help names the one specforge.json edit of that entry
-and what replaces it, with the peers `check` then names, or that nothing does;
-`add` and `init` refuse such a name, typed or declared by a local binary, the
-settings command a `set` under it (an `unset` removes what W166 names), and
-`update` a lock entry under it, before any registry is asked, with the same
-message.
+loads); its handshake or one of its describe categories failed, does not parse
+or holds a name (an id, a kind, a path, an export, a version) with a control or
+bidirectional character in it, so its declaration cannot be read (`specforge
+add` and `specforge publish` refuse such a binary); or a call the host makes on
+the loaded extension failed. The host calls thirteen exports: the handshake and
+describe, a command, an MCP tool, an MCP resource, a compiler pass, a collector,
+a custom validator, the migration hook, an MCP prompt, the renderer of an
+agent's or skill's body, a hook and a value checker. Each call fails when the
+export traps (a limit of its sandbox included: its time, its fuel or its memory,
+the trap naming which), when the extension does not route it, or when it answers
+output that is not the protocol type the operation owes (a collector's test
+whose status is not `passed`, `failed` or `skipped`, say); the message names the
+operation, the export and the extension (`command cmd__x() of '@acme/x' trapped:
+...`). What the failure costs is the operation's: a check pass's is the
+compile's error, an analyze pass's a finding of that pass. Report the failure to
+the extension's author, and confirm the extension is installed and up to date.
+An extension the project names that v1.8 retired (ADR 0394), one of the seven
+starter extensions, is E028 too, and so is a `.wasm` file entry whose component
+declares one: it was retired in v1.8, and its help names the one specforge.json
+edit of that entry and what replaces it, with the peers `check` then names, or
+that nothing does; `add` and `init` refuse such a name, typed or declared by a
+local binary, the settings command a `set` under it (an `unset` removes what
+W166 names), and `update` a lock entry under it, before any registry is asked,
+with the same message.
 
 Owner: core
 Level: error

@@ -266,7 +266,7 @@ fn a_filter_reaches_nextest_as_its_filterset() {
         .into_iter()
         .find(|c| c.name == "rust-test")
         .unwrap();
-    assert_eq!(rust_test.filter, ["-E", "{filter}"]);
+    assert_eq!(rust_test.filter.exact(), &["-E", "{filter}"]);
     let declaration = declarations
         .iter()
         .find(|d| d.name() == "@rust/test")

@@ -40,7 +40,7 @@ fn a_tool_s_schemas_are_listed_masked_but_for_the_names_a_call_uses() {
     assert_eq!(property["enum"], json!(["‹masked›", "plain"]), "{post}");
     assert_eq!(property["default"], "‹masked›", "{post}");
     assert_eq!(
-        property["description"], "one of ‹masked›\\u{a}or plain",
+        property["description"], "one of ‹masked›\\nor plain",
         "{post}"
     );
     assert_eq!(

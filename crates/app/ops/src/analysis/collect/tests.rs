@@ -1,12 +1,15 @@
-use super::collector::{command_line, expanded_config, report_path, wildcard};
+use super::collector::{ConfigTemplate, command_line, expanded_config, report_path, wildcard};
 use super::*;
 use crate::Containment;
 use crate::testing::Viewed;
 use specforge_common::Severity;
-use specforge_protocol_types::{
-    CollectEntityResult, CollectOutput, ProcessConfig, TestResult, TestStatus,
-};
+use specforge_common::remedy::Declared;
+use specforge_protocol_types::{CollectEntityResult, CollectOutput, TestResult, TestStatus};
 use specforge_test_macros::test as specforge_test;
+
+fn words(words: &[&str]) -> Declared<Vec<String>> {
+    Declared::new(words.iter().map(ToString::to_string).collect())
+}
 
 fn collector(report: &str) -> Collector {
     Collector {
@@ -15,7 +18,7 @@ fn collector(report: &str) -> Collector {
         export: "collect__acme".into(),
         detect: vec!["acme.config.*".into()],
         detect_repository: false,
-        run: vec!["acme".into(), "--out={report}".into()],
+        run: words(&["acme", "--out={report}"]),
         report: Some(report.into()),
         capture: None,
         writes: false,
@@ -23,7 +26,7 @@ fn collector(report: &str) -> Collector {
         capability: None,
         answers: Vec::new(),
         config: None,
-        filter: Vec::new(),
+        filter: words(&[]),
         install: None,
         requires: Vec::new(),
     }
@@ -482,12 +485,12 @@ fn the_config_expands_the_report_path_escaped_for_a_quoted_string() {
 #[test]
 fn the_command_line_expands_the_config_placeholder() {
     let mut nextest = collector("out/r.xml");
-    nextest.run = vec![
-        "cargo-nextest".into(),
-        "--tool-config-file".into(),
-        "specforge:{config}".into(),
-        "--out={report}".into(),
-    ];
+    nextest.run = words(&[
+        "cargo-nextest",
+        "--tool-config-file",
+        "specforge:{config}",
+        "--out={report}",
+    ]);
     assert_eq!(
         command_line(
             &nextest,
@@ -508,15 +511,15 @@ fn the_command_line_expands_the_config_placeholder() {
 fn a_command_is_told_its_report_through_its_argv_or_its_config() {
     let mut told = collector("out/r.xml");
     assert!(told.told_its_report(), "--out={{report}} in its argv");
-    told.run = vec!["cargo-nextest".into(), "specforge:{config}".into()];
+    told.run = words(&["cargo-nextest", "specforge:{config}"]);
     assert!(!told.told_its_report(), "{{config}} alone tells it nothing");
-    told.config = Some(ProcessConfig {
+    told.config = Some(ConfigTemplate {
         name: "nextest.toml".into(),
-        template: "[profile.specforge.junit]\npath = \"{report}\"\n".into(),
+        template: Declared::new("[profile.specforge.junit]\npath = \"{report}\"\n".to_string()),
     });
     assert!(told.told_its_report(), "{{report}} in its config");
     told.config = None;
-    told.run = vec!["cargo".into(), "test".into()];
+    told.run = words(&["cargo", "test"]);
     assert!(
         !told.told_its_report(),
         "a command writing through SPECFORGE_REPORT"

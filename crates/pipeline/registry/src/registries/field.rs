@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 
+use specforge_common::remedy::{Declared, Values, listed};
 use specforge_graph::field_form::BlockMembers;
 use specforge_graph::{Bounds, FieldForm};
 use specforge_protocol_types::{Decimal, FieldDescriptor, FieldType, FieldWriter, ProofRole};
@@ -112,7 +113,7 @@ impl FieldRegistryEntry {
 
     /// The values an enum field accepts, as declared; empty for any other
     /// type (and for an enum that declares none).
-    pub fn enum_values(&self) -> &[String] {
+    pub fn enum_values(&self) -> &[Declared] {
         self.form.enum_values()
     }
 
@@ -444,8 +445,7 @@ fn read(
         );
         (declared.minimum, declared.maximum) = (None, None);
     }
-    if matches!(field_type, FieldType::Enum | FieldType::EnumList)
-        && declared.enum_values.is_empty()
+    if matches!(field_type, FieldType::Enum | FieldType::EnumList) && declared.allowed().is_empty()
     {
         refuse(
             problems,
@@ -453,22 +453,23 @@ fn read(
             format!("is an {ty} that declares no values"),
         );
     } else if field_type == FieldType::Enum
-        && let Some(default) = declared.default_value.as_deref()
-        && !declared.enum_values.iter().any(|v| v == default)
+        && let Some(default) = declared.declared_default()
+        && !declared.allowed().contains(&default)
     {
         refuse(
             problems,
             path,
             format!(
-                "declares default_value '{default}', which is not one of its values: {}",
-                declared.enum_values.join(", ")
+                "declares default_value '{}', which is not one of its values: {}",
+                default.printable(),
+                listed(&declared.allowed())
             ),
         );
     }
     if matches!(
         field_type,
         FieldType::Block | FieldType::BlockList | FieldType::EnumList
-    ) && declared.default_value.is_some()
+    ) && declared.declared_default().is_some()
     {
         refuse(
             problems,
@@ -496,7 +497,8 @@ fn read(
         declared.append_only = false;
     }
 
-    let mut form = FieldForm::new(field_type, declared.enum_values.clone())
+    let allowed = declared.allowed().into_iter().map(Declared::into_exact);
+    let mut form = FieldForm::new(field_type, allowed.collect())
         .bounded(declared.minimum.clone(), declared.maximum.clone())
         .requiring(is_member && declared.required)
         .written_by(writer)

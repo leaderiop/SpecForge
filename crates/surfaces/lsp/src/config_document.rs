@@ -6,7 +6,7 @@
 use serde_json::Value;
 use specforge_common::credential_shape::redacted_value;
 use specforge_common::json_span;
-use specforge_common::remedy::printable;
+use specforge_common::remedy::{Values, printable};
 use specforge_project::{ResolvedSettings, SettingOrigin};
 use specforge_protocol_types::Family;
 use tower_lsp::lsp_types::{
@@ -77,8 +77,8 @@ pub fn diagnostics(state: &LspState, uri: &Url) -> Vec<Diagnostic> {
 
 /// The word a type's value is started from: its default, else a placeholder of its type.
 fn starter(descriptor: &specforge_protocol_types::SettingDescriptor) -> Value {
-    if let Some(default) = &descriptor.default {
-        return default.clone();
+    if let Some(default) = descriptor.declared_default() {
+        return default.into_exact();
     }
     match descriptor.field_type.as_str() {
         "bool" => Value::Bool(false),
@@ -90,10 +90,8 @@ fn starter(descriptor: &specforge_protocol_types::SettingDescriptor) -> Value {
                 .unwrap_or(0),
         ),
         "number" => Value::Number(descriptor.minimum.clone().unwrap_or_else(|| 0.into())),
-        "enum" => descriptor
-            .enum_values
-            .first()
-            .map_or(Value::from(""), |v| Value::from(v.clone())),
+        "enum" => (descriptor.allowed().into_iter().next())
+            .map_or(Value::from(""), |v| Value::from(v.into_exact())),
         "string_list" | "enum_list" | "block_list" => Value::Array(Vec::new()),
         "block" => Value::Object(Default::default()),
         _ => Value::from(""),
@@ -220,9 +218,9 @@ pub fn completion(state: &LspState, uri: &Url, position: Position) -> Option<Com
                     }
                 }
                 "enum" => {
-                    for word in &descriptor.enum_values {
+                    for word in descriptor.allowed() {
                         items.push(item(
-                            format!("\"{word}\""),
+                            Value::from(word.into_exact()).to_string(),
                             CompletionItemKind::ENUM_MEMBER,
                             Some("enum".into()),
                             None,
@@ -283,10 +281,10 @@ pub fn hover(state: &LspState, uri: &Url, position: Position) -> Option<Hover> {
                 SettingOrigin::Unset => "nothing sets it".to_string(),
             };
             lines.push(format!("value: {} ({origin})", display::code(&value)));
-            if let Some(default) = &declared.descriptor.default {
+            if let Some(default) = declared.descriptor.declared_default() {
                 lines.push(format!(
                     "default: {}",
-                    display::code(&redacted_value(default).to_string())
+                    display::code(&redacted_value(default.exact()).to_string())
                 ));
             }
             let descriptor = &declared.descriptor;

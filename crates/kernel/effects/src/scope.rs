@@ -266,7 +266,7 @@ impl ScopeRules for ProcessScope {
     }
 
     fn summary(&self) -> String {
-        let mut line = format!("process {}", self.argv.join(" "));
+        let mut line = format!("process {}", argv_line(&self.argv));
         // What the program receives, as exactly as it holds: a command no request is admitted on runs only as the
         // host's collector command, in the caller's environment; another inherits or is set what it declares. Either
         // passes no credential (the process runner's credential filter).
@@ -287,7 +287,7 @@ impl ScopeRules for ProcessScope {
             ));
         }
         if !self.filter.is_empty() {
-            line.push_str(&format!(", takes a filter as {}", self.filter.join(" ")));
+            line.push_str(&format!(", takes a filter as {}", argv_line(&self.filter)));
         }
         line
     }
@@ -352,6 +352,12 @@ fn lowercase_list<T: serde::Serialize>(items: &[T]) -> String {
         return "no op".to_string();
     }
     names(items).join(",")
+}
+
+/// `argv` in the line a person approves or reads: an argument is a value its program gets as it was declared, line
+/// breaks and all, so each control and bidirectional character is written as its escape here.
+pub(crate) fn argv_line(argv: &[String]) -> String {
+    specforge_common::remedy::exact(&argv.join(" ")).into()
 }
 
 /// Whether `argv` names a placeholder the host fills (`{report}`, `{config}`): a command only the host runs.

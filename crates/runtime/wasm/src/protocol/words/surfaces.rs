@@ -1,14 +1,14 @@
 //! What an extension contributes to the surfaces: commands, MCP tools and resources, prompts, agents, skills, slash
-//! commands and hooks, each member a word or data ([`super`]).
+//! commands and hooks, each member a word, a name or a value ([`super`]).
 
-use super::{data, words};
+use super::{Checked, each, folded, value, words};
 use specforge_protocol_types::{
     AgentDescriptor, Attribution, CommandArgDescriptor, CommandDescriptor, HookDescriptor,
     McpResourceDescriptor, McpToolDescriptor, PromptArgDescriptor, PromptDescriptor, PromptStep,
     SkillDescriptor, SlashCommandDescriptor, SurfaceDescriptor,
 };
 
-pub(super) fn surface(surface: &mut SurfaceDescriptor) {
+pub(super) fn surface(surface: &mut SurfaceDescriptor) -> Checked {
     let SurfaceDescriptor {
         commands,
         mcp_tools,
@@ -19,17 +19,28 @@ pub(super) fn surface(surface: &mut SurfaceDescriptor) {
         slash_commands,
         hooks,
     } = surface;
-    commands.iter_mut().for_each(command);
-    mcp_tools.iter_mut().for_each(tool);
-    mcp_resources.iter_mut().for_each(resource);
-    prompts.iter_mut().for_each(prompt);
-    agents.iter_mut().for_each(agent);
-    skills.iter_mut().for_each(skill);
-    slash_commands.iter_mut().for_each(slash);
-    hooks.iter_mut().for_each(hook);
+    each("command", commands, |i| &i.id, command)?;
+    each("tool", mcp_tools, |i| &i.name, tool)?;
+    each("resource", mcp_resources, |i| &i.name, resource)?;
+    each("prompt", prompts, |i| &i.id, prompt)?;
+    each("agent", agents, |i| &i.id, agent)?;
+    each("skill", skills, |i| &i.id, skill)?;
+    each(
+        "slash command of",
+        slash_commands,
+        |s| {
+            s.prompt
+                .as_ref()
+                .or(s.command.as_ref())
+                .map_or("", String::as_str)
+        },
+        slash,
+    )?;
+    each("hook", hooks, |i| &i.id, hook)?;
+    Ok(())
 }
 
-fn command(command: &mut CommandDescriptor) {
+fn command(command: &mut CommandDescriptor) -> Checked {
     let CommandDescriptor {
         id,
         title,
@@ -44,32 +55,32 @@ fn command(command: &mut CommandDescriptor) {
         subject,
         inputs,
     } = command;
-    data("the command and tool routes", &mut [id, category]);
-    data("the export a run calls", &mut [export]);
-    data(
-        "the run: what it may do and what it is served",
-        &mut [writes, human, imports, inputs],
-    );
-    data("the entry gate", &mut [gates, subject]);
-    words(&mut [title, description]);
-    for arg in args {
-        let CommandArgDescriptor {
-            name,
-            arg_type,
-            required,
-            default_value,
-            description,
-            minimum,
-        } = arg;
-        data(
-            "the arg rule, which admits a value and fills a default",
-            &mut [name, arg_type, required, default_value, minimum],
-        );
-        words(&mut [description]);
-    }
+    names!("the command and tool routes": id, category);
+    names!("the export a run calls": export);
+    names!("the run: what it may do and what it is served": writes, human, imports, inputs);
+    names!("the entry gate": gates, subject);
+    folded(&mut [title, description]);
+    each("argument", args, |a| &a.name, command_arg)?;
+    Ok(())
 }
 
-fn tool(tool: &mut McpToolDescriptor) {
+fn command_arg(arg: &mut CommandArgDescriptor) -> Checked {
+    let CommandArgDescriptor {
+        name,
+        arg_type,
+        required,
+        default_value,
+        description,
+        minimum,
+    } = arg;
+    names!("the arg rule, which reads a value": name, required, minimum);
+    value("the arg rule, which admits a value", arg_type);
+    value("the arg rule, which fills a default", default_value);
+    words(&mut [description]);
+    Ok(())
+}
+
+fn tool(tool: &mut McpToolDescriptor) -> Checked {
     let McpToolDescriptor {
         name,
         description,
@@ -78,16 +89,15 @@ fn tool(tool: &mut McpToolDescriptor) {
         input_schema,
         output_schema,
     } = tool;
-    data("the tool routes", &mut [name, category]);
-    data("the export a call runs", &mut [export]);
-    data(
-        "the check of a call's arguments and of its answer",
-        &mut [input_schema, output_schema],
-    );
+    names!("the tool routes": name, category);
+    names!("the export a call runs": export);
+    value("the check of a call's arguments", input_schema);
+    value("the check of a call's answer", output_schema);
     words(&mut [description]);
+    Ok(())
 }
 
-fn resource(resource: &mut McpResourceDescriptor) {
+fn resource(resource: &mut McpResourceDescriptor) -> Checked {
     let McpResourceDescriptor {
         uri_template,
         name,
@@ -95,16 +105,14 @@ fn resource(resource: &mut McpResourceDescriptor) {
         export,
         mime_type,
     } = resource;
-    data(
-        "the resource routes: what a read names",
-        &mut [uri_template],
-    );
-    data("the export a read calls", &mut [export]);
+    names!("the resource routes: what a read names": uri_template);
+    names!("the export a read calls": export);
     // What a client shows: no host code reads a MIME type, and none holds a credential's shape.
     words(&mut [name, description, mime_type]);
+    Ok(())
 }
 
-fn prompt(prompt: &mut PromptDescriptor) {
+fn prompt(prompt: &mut PromptDescriptor) -> Checked {
     let PromptDescriptor {
         id,
         title,
@@ -118,60 +126,50 @@ fn prompt(prompt: &mut PromptDescriptor) {
         when,
         attribution,
     } = prompt;
-    data("the prompt routes", &mut [id, when]);
-    data(
-        "the export a render calls, and what it is served",
-        &mut [export, inputs],
-    );
-    data("the entry gate", &mut [gates, subject]);
-    words(&mut [title, description]);
-    for arg in args {
-        let PromptArgDescriptor {
-            name,
-            field_type,
-            enum_values,
-            target_kind,
-            minimum,
-            maximum,
-            required,
-            default,
-            description,
-            rest,
-        } = arg;
-        data(
-            "the arg's form, which admits a value and fills a default",
-            &mut [
-                name,
-                field_type,
-                enum_values,
-                target_kind,
-                minimum,
-                maximum,
-                required,
-                default,
-                rest,
-            ],
-        );
-        words(&mut [description]);
-    }
-    for step in steps {
-        let PromptStep {
-            id,
-            title,
-            command,
-            agent,
-            prompt,
-        } = step;
-        data(
-            "the render, which looks each step's gate and target up",
-            &mut [id, command, agent, prompt],
-        );
-        words(&mut [title]);
-    }
+    names!("the prompt routes": id, when);
+    names!("the export a render calls, and what it is served": export, inputs);
+    names!("the entry gate": gates, subject);
+    folded(&mut [title, description]);
+    each("argument", args, |a| &a.name, prompt_arg)?;
+    each("step", steps, |s| &s.id, step)?;
     credit(attribution);
+    Ok(())
 }
 
-fn agent(agent: &mut AgentDescriptor) {
+fn prompt_arg(arg: &mut PromptArgDescriptor) -> Checked {
+    let PromptArgDescriptor {
+        name,
+        field_type,
+        enum_values,
+        target_kind,
+        minimum,
+        maximum,
+        required,
+        default,
+        description,
+        rest,
+    } = arg;
+    names!("the arg's form, which reads a value": name, field_type, target_kind, minimum, maximum, required, rest);
+    value("the arg's form, which admits a value", enum_values);
+    value("the arg's form, which fills a default", default);
+    words(&mut [description]);
+    Ok(())
+}
+
+fn step(step: &mut PromptStep) -> Checked {
+    let PromptStep {
+        id,
+        title,
+        command,
+        agent,
+        prompt,
+    } = step;
+    names!("the render, which looks each step's gate and target up": id, command, agent, prompt);
+    words(&mut [title]);
+    Ok(())
+}
+
+fn agent(agent: &mut AgentDescriptor) -> Checked {
     let AgentDescriptor {
         id,
         description,
@@ -184,20 +182,15 @@ fn agent(agent: &mut AgentDescriptor) {
         when,
         attribution,
     } = agent;
-    data("the host file's name and the render's export", &mut [id]);
-    data(
-        "the host's front matter, which the host acts on",
-        &mut [tools, model, effort, color],
-    );
-    data(
-        "the choice of a variant and of what is installed",
-        &mut [variants, variant_setting, when],
-    );
-    words(&mut [description]);
+    names!("the host file's name and the render's export": id);
+    names!("the host's front matter, which the host acts on": tools, model, effort, color);
+    names!("the choice of a variant and of what is installed": variants, variant_setting, when);
+    folded(&mut [description]);
     credit(attribution);
+    Ok(())
 }
 
-fn skill(skill: &mut SkillDescriptor) {
+fn skill(skill: &mut SkillDescriptor) -> Checked {
     let SkillDescriptor {
         id,
         description,
@@ -206,17 +199,15 @@ fn skill(skill: &mut SkillDescriptor) {
         when,
         attribution,
     } = skill;
-    data("the host file's name and the render's export", &mut [id]);
-    data(
-        "the host's front matter, which the host acts on",
-        &mut [tools],
-    );
-    data("the choice of what is installed", &mut [when]);
-    words(&mut [description, argument_hint]);
+    names!("the host file's name and the render's export": id);
+    names!("the host's front matter, which the host acts on": tools);
+    names!("the choice of what is installed": when);
+    folded(&mut [description, argument_hint]);
     credit(attribution);
+    Ok(())
 }
 
-fn slash(slash: &mut SlashCommandDescriptor) {
+fn slash(slash: &mut SlashCommandDescriptor) -> Checked {
     let SlashCommandDescriptor {
         prompt,
         command,
@@ -226,20 +217,15 @@ fn slash(slash: &mut SlashCommandDescriptor) {
         when,
         attribution,
     } = slash;
-    data(
-        "the routes: what the slash command runs",
-        &mut [prompt, command],
-    );
-    data(
-        "the host's front matter, which the host acts on",
-        &mut [tools, effort],
-    );
-    data("the choice of what is installed", &mut [when]);
-    words(&mut [argument_hint]);
+    names!("the routes: what the slash command runs": prompt, command);
+    names!("the host's front matter, which the host acts on": tools, effort);
+    names!("the choice of what is installed": when);
+    folded(&mut [argument_hint]);
     credit(attribution);
+    Ok(())
 }
 
-fn hook(hook: &mut HookDescriptor) {
+fn hook(hook: &mut HookDescriptor) -> Checked {
     let HookDescriptor {
         id,
         description,
@@ -254,19 +240,11 @@ fn hook(hook: &mut HookDescriptor) {
         inputs,
         export,
     } = hook;
-    data(
-        "the hook routes and the host's hook file",
-        &mut [id, event, hosts, when],
-    );
-    data(
-        "the filter of the events it is called for",
-        &mut [tools, paths],
-    );
-    data(
-        "the run of the hook",
-        &mut [timeout_ms, on_failure, writes, inputs, export],
-    );
+    names!("the hook routes and the host's hook file": id, event, hosts, when);
+    names!("the filter of the events it is called for": tools, paths);
+    names!("the run of the hook": timeout_ms, on_failure, writes, inputs, export);
     words(&mut [description]);
+    Ok(())
 }
 
 /// Where a contribution came from: a notice a person reads, which nothing acts on.

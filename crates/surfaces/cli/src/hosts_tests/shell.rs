@@ -61,7 +61,6 @@ fn hostile() -> ContributionsBuilder {
         "a\u{2019}; touch RAN; \u{2019}",
         "a\" & touch RAN & \"",
         "a|touch RAN",
-        "a\ntouch RAN\n",
         "a b",
     ]
     .iter()

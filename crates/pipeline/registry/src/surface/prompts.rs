@@ -4,6 +4,7 @@
 //! a gate it cannot evaluate, an argument it cannot read, a setting it cannot consult would otherwise be ignored),
 //! one W021 naming the item and the first reason; a step's `agent` and an empty attribution are dropped alone.
 
+use specforge_common::remedy::{Declared, Values};
 use std::collections::BTreeSet;
 
 use specforge_common::{Diagnostic, codes};
@@ -324,8 +325,7 @@ impl Ctx<'_> {
                     arg.field_type
                 )
             })?;
-        if matches!(field_type, FieldType::Enum | FieldType::EnumList) && arg.enum_values.is_empty()
-        {
+        if matches!(field_type, FieldType::Enum | FieldType::EnumList) && arg.allowed().is_empty() {
             return Err(format!("its argument '{name}' is an enum with no values"));
         }
         let targets: Vec<String> = arg
@@ -359,16 +359,18 @@ impl Ctx<'_> {
         {
             return Err(format!("the bounds of its argument '{name}' are empty"));
         }
-        if arg.required && arg.default.is_some() {
+        let default = arg.declared_default();
+        if arg.required && default.is_some() {
             return Err(format!(
                 "its argument '{name}' is required and has a default"
             ));
         }
-        if let Some(default) = &arg.default {
-            let form = FieldForm::new(field_type, arg.enum_values.clone())
+        if let Some(default) = &default {
+            let allowed = arg.allowed().into_iter().map(Declared::into_exact);
+            let form = FieldForm::new(field_type, allowed.collect())
                 .targeting_any(&targets)
                 .bounded(arg.minimum, arg.maximum);
-            if form.admit_json(default).is_err() {
+            if form.admit_json(default.exact()).is_err() {
                 return Err(format!(
                     "the default of its argument '{name}' is not a {}",
                     arg.field_type

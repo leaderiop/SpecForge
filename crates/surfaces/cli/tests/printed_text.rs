@@ -18,6 +18,7 @@
 //!   `v`), serde's own text, whichever door then writes it.
 
 mod clippy_escapes;
+mod declared_values;
 mod lexed;
 mod value_display;
 

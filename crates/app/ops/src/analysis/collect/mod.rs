@@ -488,7 +488,7 @@ fn filterable(
             names.join(", ")
         )));
     };
-    if collector.filter.is_empty() {
+    if collector.filter.exact().is_empty() {
         return Err(refused(format!(
             "collector '{}' of {} declares no filter, so its command cannot be narrowed",
             collector.name, collector.extension

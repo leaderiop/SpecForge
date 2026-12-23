@@ -55,8 +55,13 @@ fn vitest_declares_its_collector() {
     assert_eq!(c.name, "javascript-vitest");
     assert_eq!(c.export, "collect__javascript_vitest");
     assert_eq!(c.detect, ["vitest.config.*", "vitest.workspace.*"]);
-    assert_eq!(&c.run[..5], ["npx", "--no", "--", "vitest", "run"]);
-    assert!(c.run.iter().any(|a| a == "--outputFile.junit={report}"));
+    assert_eq!(&c.run.exact()[..5], ["npx", "--no", "--", "vitest", "run"]);
+    assert!(
+        c.run
+            .exact()
+            .iter()
+            .any(|a| a == "--outputFile.junit={report}")
+    );
     assert_eq!(
         c.report.as_deref(),
         Some(".specforge/reports/javascript-vitest.xml")
@@ -79,8 +84,8 @@ fn node_test_declares_its_collector() {
     assert_eq!(c.export, "collect__node_test");
     assert_eq!(c.detect, ["package.json"]);
     assert_eq!(
-        c.run,
-        [
+        c.run.exact(),
+        &[
             "node",
             "--test",
             "--test-reporter=spec",
@@ -121,7 +126,7 @@ fn rust_test_declares_its_collector() {
     assert_eq!(c.name, "rust-test");
     assert_eq!(c.export, "collect__rust_test");
     assert_eq!(c.detect, ["Cargo.toml"]);
-    assert_eq!(&c.run[..3], ["cargo-nextest", "nextest", "run"]);
+    assert_eq!(&c.run.exact()[..3], ["cargo-nextest", "nextest", "run"]);
     assert_eq!(
         c.report.as_deref(),
         Some(".specforge/reports/rust-test.xml")

@@ -22,11 +22,12 @@ use crate::outcome::Exit;
 use crate::pick::{FIELDS, PICK, Picked};
 use crate::project::ProjectArg;
 use crate::terminal::{Stream, Terminal, errln};
-use clap::builder::PossibleValuesParser;
+use clap::builder::{PossibleValue, PossibleValuesParser};
 use clap::parser::ValueSource;
 use clap::{Arg, ArgAction, ArgMatches, Command};
 use serde_json::{Map, Value};
 use specforge_common::ProjectRoot;
+use specforge_common::remedy::Declared;
 use specforge_ops::extension::command::{
     ArgShape, ArgValue, CommandFormat, DRY_RUN_FLAG as DRY_RUN, DRY_RUN_HELP, ExtensionArg,
     ExtensionCommand, ExtensionCommands, RunError,
@@ -669,7 +670,12 @@ fn command_line(ext: &str, commands: &[&ExtensionCommand]) -> Command {
 /// `--option <VALUE>` or a `--flag`; an integer at least its minimum (a
 /// negative one given as a value, not taken for an option), one of its
 /// values; its default shown and filled.
+///
+/// clap lays a value out in its help as it is, so one that holds a line break would start a line of its own (D-14):
+/// such a value is parsed and filled all the same, and the arg's help names it escaped.
 fn declared_arg(declared: &ExtensionArg) -> Arg {
+    let forges = |text: &str| text.contains(crate::shown::is_control);
+    let mut notes = Vec::new();
     let mut arg = Arg::new(declared.name.clone());
     arg = match &declared.shape {
         ArgShape::Positional { .. } => arg.value_name(value_name(declared)).required(true),
@@ -688,11 +694,22 @@ fn declared_arg(declared: &ExtensionArg) -> Arg {
                 None => arg.value_parser(integer),
             }
         }
-        ArgValue::OneOf(values) => arg.value_parser(PossibleValuesParser::new(values)),
+        ArgValue::OneOf(values) => {
+            let laid_out = |value: &Declared| {
+                PossibleValue::new(value.exact().clone()).hide(forges(value.exact()))
+            };
+            notes.extend(
+                values
+                    .iter()
+                    .filter(|v| forges(v.exact()))
+                    .map(|v| format!("[also: {}]", crate::shown::line(v.exact()))),
+            );
+            arg.value_parser(PossibleValuesParser::new(values.iter().map(laid_out)))
+        }
         ArgValue::Text | ArgValue::Path | ArgValue::Flag => arg,
     };
     if let Some(default) = &declared.default {
-        let shown = match default {
+        let shown = match default.exact() {
             Value::String(s) => s.clone(),
             // The value the command gets when none is given: data, exact (D-26).
             other => String::from(
@@ -700,7 +717,14 @@ fn declared_arg(declared: &ExtensionArg) -> Arg {
                     .expect("a JSON value serializes"),
             ),
         };
-        arg = arg.default_value(shown);
+        if forges(&shown) {
+            notes.push(format!("[default: {}]", crate::shown::line(&shown)));
+        }
+        arg = arg.hide_default_value(forges(&shown)).default_value(shown);
+    }
+    if !notes.is_empty() {
+        let help = declared.description.iter().chain(&notes);
+        arg = arg.help(help.map(String::as_str).collect::<Vec<_>>().join(" "));
     }
     arg
 }

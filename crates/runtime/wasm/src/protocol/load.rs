@@ -91,8 +91,8 @@ pub fn load_declaration(
         },
         error => error,
     })?;
-    // Read raw: each of its strings is written through its own door here, once (D-33(1)).
-    let declaration = super::words::written(declaration);
+    // Read raw: each of its words is written through the display door here, once, and each of its names is one.
+    let declaration = super::words::written(declaration)?;
     let ports = unbacked(&runtime.host_imports(extension), &declaration);
     if !ports.is_empty() {
         return Err(ProtocolError::UnbackedImport {

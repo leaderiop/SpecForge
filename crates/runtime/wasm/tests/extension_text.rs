@@ -75,7 +75,8 @@ fn a_declarations_text_is_read_printable() {
     let declaration = load_declaration(&runtime, EXT).unwrap().declaration;
     assert_eq!(
         declaration.handshake.starter_template.as_deref(),
-        Some("a\n\tb\\u{1b}c")
+        Some("a\n\tb\u{1b}c"),
+        "a value: what the project it starts is parsed from"
     );
     let mut value = serde_json::to_value(&declaration).unwrap();
     value["handshake"]
@@ -91,7 +92,8 @@ fn a_declarations_text_is_read_printable() {
 
 /// Every declared string is a word or data (D-33(1)): what a person reads is masked whatever list it is in (an
 /// attribution's five members, a collector's install line), what a program acts on (a default, an allowed value, a
-/// kind, an argv) keeps a credential's shape, and a word's line break reads `\n`, a file's text its lines (D-33(9)).
+/// kind, an argv, a file's template) is exact, and a word's line break reads `\n`, or a space where a host's front
+/// matter holds it (D-34(1)(8)).
 #[specforge_test_macros::test(requirement = "FEATURE-028")]
 fn a_declared_word_is_masked_and_declared_data_is_exact() {
     const KEY: &str = "ghp_u8jzPde0IgxLd6GncfBAepfJBd0Kh8oQ3wEz";
@@ -167,7 +169,10 @@ fn a_declared_word_is_masked_and_declared_data_is_exact() {
     assert_eq!(collector.input_formats, ["‹masked›"]);
     assert_eq!(collector.requires, [KEY]);
     let command = &declared.surfaces.commands[0];
-    assert_eq!(command.title, "t\\n‹masked›");
+    assert_eq!(
+        command.title, "t ‹masked›",
+        "a host's front matter is a line"
+    );
     assert_eq!(
         command.args[0].default_value.as_deref(),
         Some(&*format!("https://b:{KEY}@h.test/"))
@@ -175,14 +180,15 @@ fn a_declared_word_is_masked_and_declared_data_is_exact() {
     assert_eq!(
         command.args[1].arg_type,
         specforge_protocol_types::CommandArgType::Enum {
-            values: vec!["fast\\u{200f}".into(), KEY.into()]
+            values: vec!["fast\u{200f}".into(), KEY.into()]
         }
     );
     let capability = &read["capabilities"][0];
     assert_eq!(capability["why"], "‹masked›", "{capability}");
     assert_eq!(capability["argv"], json!(["x", KEY]), "{capability}");
     assert_eq!(
-        capability["config"]["template"], "[a]\n\tb = '‹masked›'\\u{1b}\n",
+        capability["config"]["template"],
+        format!("[a]\n\tb = '{KEY}'\u{1b}\n"),
         "{capability}"
     );
 }

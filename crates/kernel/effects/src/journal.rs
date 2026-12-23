@@ -291,7 +291,7 @@ impl fmt::Display for RecordedRequest {
             RecordedRequest::Process {
                 argv: RecordedArgv::Shown(argv),
                 ..
-            } => f.write_str(&argv.join(" ")),
+            } => f.write_str(&crate::scope::argv_line(argv)),
             RecordedRequest::Process {
                 argv: RecordedArgv::Typed(argv),
                 ..

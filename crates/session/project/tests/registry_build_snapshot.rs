@@ -117,7 +117,11 @@ fn graph_inputs(env: &Environment) -> Value {
         .map(|((kind, field), form)| {
             let label = match form.enum_values() {
                 [] => form.field_type().as_str().to_string(),
-                values => format!("{} ({})", form.field_type().as_str(), values.join(", ")),
+                values => format!(
+                    "{} ({})",
+                    form.field_type().as_str(),
+                    specforge_common::remedy::listed(values)
+                ),
             };
             (format!("{kind}.{field}"), label)
         })
@@ -182,7 +186,7 @@ fn digest(env: &Environment) -> Value {
                     "field_name": f.declared().name,
                     "description": f.declared().description,
                     "field_type": match f.field_type() {
-                        FieldType::Enum => format!("Enum({:?})", f.enum_values()),
+                        FieldType::Enum => format!("Enum({:?})", f.enum_values().iter().map(|v| v.exact()).collect::<Vec<_>>()),
                         t => format!("{t:?}"),
                     },
                     "source_extension": f.source_extension(),

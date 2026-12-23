@@ -7,6 +7,7 @@ use serde::Serialize;
 use serde_json::Value;
 use specforge_common::credential_shape::redacted_value;
 use specforge_common::remedy::Data;
+use specforge_common::remedy::Values;
 use specforge_common::remedy::printable;
 use specforge_common::shape::Shape;
 use specforge_common::{DiagnosticList, Severity};
@@ -110,7 +111,9 @@ pub fn settings(view: &ProjectView, all: bool, extension: Option<&str>) -> Setti
                     value: value.as_ref().map(redacted_value),
                     origin: origin.to_string(),
                     preset: preset.map(Data),
-                    default: descriptor.default.as_ref().map(redacted_value),
+                    default: descriptor
+                        .declared_default()
+                        .map(|d| redacted_value(d.exact())),
                     gates: descriptor
                         .gates
                         .iter()

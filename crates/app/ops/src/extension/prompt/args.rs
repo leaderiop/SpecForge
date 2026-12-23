@@ -4,7 +4,7 @@
 //! `specforge.prompt`) and the command line's words.
 
 use serde_json::{Map, Value};
-use specforge_common::remedy::Data;
+use specforge_common::remedy::{Data, Declared, Values};
 use specforge_graph::{FieldForm, Found};
 use specforge_protocol_types::command_args::option_name;
 use specforge_protocol_types::{FieldType, PromptArgDescriptor};
@@ -233,10 +233,11 @@ pub fn read(
     for arg in declared {
         // A client sends null or "" for a field it left unfilled: that is no value.
         let unfilled = |v: &&Value| !matches!(v, Value::Null) && !(!arg.required && *v == "");
+        let default = arg.declared_default();
         let Some(value) = given
             .get(&arg.name)
             .filter(unfilled)
-            .or(arg.default.as_ref())
+            .or(default.as_ref().map(Declared::exact))
         else {
             if arg.required {
                 return Err(bad(&arg.name, "it is required"));
@@ -249,7 +250,8 @@ pub fn read(
             .iter()
             .flat_map(|k| k.split('|').map(|k| k.trim().to_string()))
             .collect();
-        let form = FieldForm::new(kind, arg.enum_values.clone())
+        let allowed = arg.allowed().into_iter().map(Declared::into_exact);
+        let form = FieldForm::new(kind, allowed.collect())
             .targeting_any(&kinds)
             .bounded(arg.minimum, arg.maximum);
         let value = typed(kind, value);

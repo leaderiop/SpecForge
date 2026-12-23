@@ -7,6 +7,7 @@
 use serde::Serialize;
 use serde_json::Value;
 use specforge_common::remedy::Data;
+use specforge_common::remedy::Values;
 use specforge_common::shape::Shape;
 use specforge_diagnostics::qualify;
 use specforge_emitter::{SchemaEdgeType, SchemaEntityKind, SchemaExtensionInfo, SchemaVersion};
@@ -94,8 +95,10 @@ pub fn config_schema(view: &ProjectView) -> Value {
             if let (Some(object), Some(text)) = (typed.as_object_mut(), &descriptor.description) {
                 object.insert("description".into(), text.clone().into());
             }
-            if let (Some(object), Some(default)) = (typed.as_object_mut(), &descriptor.default) {
-                object.insert("default".into(), default.clone());
+            if let (Some(object), Some(default)) =
+                (typed.as_object_mut(), descriptor.declared_default())
+            {
+                object.insert("default".into(), default.into_exact());
             }
             if Family::is_family(&descriptor.name) {
                 // An exact setting inside the family's pattern is typed by its own property only: a value

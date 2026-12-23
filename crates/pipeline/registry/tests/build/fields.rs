@@ -194,7 +194,10 @@ fn an_entry_is_built_only_from_a_type_the_host_reads() {
     };
     let entry = FieldRegistryEntry::new("thing", "@t/x", level).unwrap();
     assert_eq!(entry.field_type(), FieldType::Enum);
-    assert_eq!(entry.enum_values(), ["low", "high"]);
+    assert_eq!(
+        specforge_common::remedy::listed(entry.enum_values()),
+        "low, high"
+    );
     assert_eq!(entry.type_label(), "enum (low, high)");
 
     // A string field declaring enum values has no enum values.

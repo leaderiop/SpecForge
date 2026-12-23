@@ -502,7 +502,7 @@ impl Grant {
         self.decided(
             op,
             (Port::Process, false),
-            template.join(" "),
+            crate::scope::argv_line(template),
             None,
             &declares,
         )
@@ -672,7 +672,7 @@ pub fn one_line(request: &EffectRequest) -> String {
             };
             format!("{op} {}/{}", fs.root, fs.path)
         }
-        EffectRequest::Process(process) => process.argv.join(" "),
+        EffectRequest::Process(process) => crate::scope::argv_line(&process.argv),
         EffectRequest::Resolve(resolve) => format!("resolve {}", resolve.host),
         EffectRequest::Tls(tls) => format!("tls {}:{}", tls.host, tls.tcp_port),
     }

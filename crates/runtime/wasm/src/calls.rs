@@ -30,7 +30,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 use specforge_common::remedy::{hold_printable, printable};
-use specforge_common::written_json::Json;
+use specforge_common::written_json::{self, Json};
 use specforge_common::{Diagnostic, DiagnosticData, Severity, SourceSpan, Sym, codes};
 use specforge_protocol_types::{
     CHECK_VALUES_EXPORT, CheckPlan, CheckValuesInput, CollectInput, CollectOutput, CommandInput,
@@ -195,11 +195,13 @@ impl<'r> ExtensionCalls<'r> {
         let bytes = encode(operation, extension, export, &request)?;
         let answer = self.call_raw(operation, extension, export, &bytes)?;
         let expected = "HandshakeResponse";
-        let mut wire: Value = serde_json::from_slice(&answer)
-            .map_err(|e| malformed(operation, extension, export, expected, &e))?;
-        let mut response: HandshakeResponse = serde_json::from_value(wire.clone())
-            .map_err(|e| malformed(operation, extension, export, expected, &e))?;
-        crate::protocol::greeting(&mut response);
+        let malformed =
+            |e: serde_json::Error| malformed(operation, extension, export, expected, &e);
+        let mut wire = written_json::declared(&answer).map_err(malformed)?;
+        let mut response: HandshakeResponse =
+            serde_json::from_value(wire.clone()).map_err(malformed)?;
+        crate::protocol::greeting(&mut response)
+            .map_err(|why| malformed(serde::de::Error::custom(why)))?;
         // W153 quotes the policy's keys: words.
         let mut policy = wire["sandbox_policy"].take();
         hold_printable(&mut policy);
@@ -217,13 +219,12 @@ impl<'r> ExtensionCalls<'r> {
         let request = DescribeRequest {
             category: category.name().to_string(),
         };
-        self.call_typed(
-            Operation::Describe,
-            extension,
-            "__describe",
-            &request,
-            "DescribeResponse",
-        )
+        let (operation, export) = (Operation::Describe, "__describe");
+        let bytes = encode(operation, extension, export, &request)?;
+        let answer = self.call_raw(operation, extension, export, &bytes)?;
+        written_json::declared(&answer)
+            .and_then(serde_json::from_value)
+            .map_err(|e| malformed(operation, extension, export, "DescribeResponse", &e))
     }
 
     /// A command's `cmd__` export on `input`, whose graph the host already

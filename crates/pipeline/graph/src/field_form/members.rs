@@ -362,7 +362,10 @@ impl FieldForm {
     pub fn label(&self) -> String {
         let name = self.field_type().as_str();
         if !self.enum_values().is_empty() {
-            return format!("{name} ({})", self.enum_values().join(", "));
+            return format!(
+                "{name} ({})",
+                specforge_common::remedy::listed(self.enum_values())
+            );
         }
         if !self.bounds().is_unbounded() {
             let (minimum, maximum) = self.bounds().texts();

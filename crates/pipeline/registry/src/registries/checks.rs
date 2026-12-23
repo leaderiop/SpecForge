@@ -6,7 +6,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use serde_json::{Map, Value};
-use specforge_common::remedy::{Escaped, printable};
+use specforge_common::remedy::{Escaped, Values, printable};
 use specforge_common::{ChecksConfig, Diagnostic, SourceSpan, codes};
 use specforge_diagnostics::{Codebook, letter_level};
 use specforge_graph::FieldForm;
@@ -136,7 +136,7 @@ impl CheckRegistry {
             .and_then(|arg| {
                 Root::named_by(args, arg).or_else(|| {
                     let declared = checker.args.iter().find(|a| a.name == arg)?;
-                    Root::parse(declared.default_value.as_deref()?)
+                    Root::parse(declared.declared_default()?.exact())
                 })
             })
             .unwrap_or(Root::Project)

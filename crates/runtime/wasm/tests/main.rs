@@ -5,6 +5,7 @@
 
 mod calls;
 mod check_wire;
+mod declared_members;
 mod extension_text;
 mod handshake_conformance;
 mod host_wire;

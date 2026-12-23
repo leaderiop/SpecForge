@@ -2,8 +2,10 @@
 //! the project view's registries and graph (ADR 0023). Where the cursor is
 //! is the document module's to say.
 
+use specforge_common::remedy::Declared;
 use specforge_common::{Sym, structural};
-use specforge_graph::Reading;
+use specforge_graph::field_form::spell;
+use specforge_graph::{FieldForm, Reading};
 use specforge_ops::authoring::edit::{Skeleton, Skeletons, SlotOf};
 use specforge_ops::authoring::format::Place;
 use specforge_ops::read::infer::{KindGuide, guide};
@@ -131,12 +133,11 @@ pub fn items(
                 Reading::Declared(form) if form.field_type() == FieldType::EnumList => form
                     .enum_values()
                     .iter()
-                    .filter(|word| starts_with(word, prefix) && !written.contains(&word.as_str()))
-                    .map(|word| CompletionItem {
-                        label: word.clone(),
-                        kind: Some(CompletionItemKind::ENUM_MEMBER),
-                        ..Default::default()
+                    .filter(|word| {
+                        starts_with(word.exact(), prefix)
+                            && !written.contains(&word.exact().as_str())
                     })
+                    .map(|word| enum_member(form, word))
                     .collect(),
                 // A field a loaded kind does not declare: its words name nothing (ADR 0093).
                 Reading::Declared(_) | Reading::Unrecognized => Vec::new(),
@@ -217,6 +218,18 @@ pub(crate) fn holder(cursor: &Cursor<'_>, view: &ProjectView, place: Place<'_>) 
 }
 
 /// Whether `label` starts with `prefix`, ignoring case.
+/// A declared value of `form`: shown by its label, and written as the file spells it (bare, or quoted when it is no
+/// word).
+fn enum_member(form: &FieldForm, value: &Declared) -> CompletionItem {
+    let spelled = spell::value(form, value.exact());
+    CompletionItem {
+        label: value.printable().into(),
+        kind: Some(CompletionItemKind::ENUM_MEMBER),
+        insert_text: (spelled != *value.exact()).then_some(spelled),
+        ..Default::default()
+    }
+}
+
 fn starts_with(label: &str, prefix: &str) -> bool {
     label.to_lowercase().starts_with(&prefix.to_lowercase())
 }
@@ -316,8 +329,11 @@ fn value(
         FieldType::Enum => form
             .enum_values()
             .iter()
-            .filter(|value| starts_with(value, prefix))
-            .map(|value| constant(value, CompletionItemKind::ENUM_MEMBER))
+            .filter(|value| starts_with(value.exact(), prefix))
+            .map(|value| CompletionItem {
+                detail: declared.description.clone(),
+                ..enum_member(form, value)
+            })
             .collect(),
         FieldType::Bool => ["true", "false"]
             .into_iter()

@@ -265,6 +265,29 @@ impl Parser<'_> {
     }
 }
 
+/// The name serde_json reads an object as a raw value by, when it is its first member.
+const RAW: &str = "$serde_json::private::RawValue";
+
+/// `text`, what an extension declares, as descriptors are read from it: [`ordinary`], and refused when an object holds
+/// serde_json's private name for a raw value, since a descriptor read from that object would hold the value its text
+/// spells and not what the extension wrote.
+pub fn declared(text: &[u8]) -> serde_json::Result<Value> {
+    fn imitates(value: &Value) -> bool {
+        match value {
+            Value::Object(members) => members.contains_key(RAW) || members.values().any(imitates),
+            Value::Array(items) => items.iter().any(imitates),
+            Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => false,
+        }
+    }
+    let value = ordinary(text)?;
+    if imitates(&value) {
+        return Err(serde::de::Error::custom(format!(
+            "it declares a member named '{RAW}', which serde_json keeps for itself"
+        )));
+    }
+    Ok(value)
+}
+
 /// `text`, another program's, as the value serde_json reads and with the errors it gives, but for one object: one whose
 /// first member is serde_json's private name for a raw value is that object, as it is written (D-34(12)).
 pub fn ordinary(text: &[u8]) -> serde_json::Result<Value> {

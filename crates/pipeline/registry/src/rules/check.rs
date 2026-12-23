@@ -2,6 +2,7 @@
 //! snapshot's records: per entity for every check but cycles, which walk
 //! the input's edges.
 
+use specforge_common::remedy::printable;
 use std::collections::{BTreeMap, BTreeSet};
 
 use specforge_common::{CustomRuleFailure, Diagnostic, DiagnosticData, codes};
@@ -350,7 +351,11 @@ fn report(rule: &Rule, record: &EntityRecord, violation: Violation) -> Diagnosti
         | Check::FieldValue {
             constraint: ValueConstraint::OneOf(allowed),
             ..
-        } => Some(allowed.join(", ")),
+        } => {
+            // Values, exact where they are compared: a message shows them.
+            let shown = allowed.iter().map(|value| printable(value).to_string());
+            Some(shown.collect::<Vec<_>>().join(", "))
+        }
         _ => None,
     };
     let message = violation.message.clone().unwrap_or_else(|| {

@@ -24,6 +24,7 @@ use crate::host::Host;
 use crate::view::ProjectView;
 use crate::{Caller, OpError};
 use serde_json::{Map, Value, json};
+use specforge_common::remedy::{Declared, Values, listed};
 use specforge_protocol_types::Operation;
 use specforge_protocol_types::command_args::{self, ArgError, normalize_arg, option_name};
 use specforge_protocol_types::{
@@ -82,7 +83,7 @@ pub struct ExtensionCommand {
 }
 
 /// One declared arg of a command, as both surfaces present it.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct ExtensionArg {
     /// As declared: `sort_order`.
     pub name: String,
@@ -91,12 +92,26 @@ pub struct ExtensionArg {
     /// The declared default, typed (normalized once from `default_value`);
     /// `None` without one, or with one its type refuses (the command is
     /// then refused).
-    pub default: Option<Value>,
+    pub default: Option<Declared<Value>>,
     pub description: Option<String>,
 }
 
+/// Its declared values are shown as a message shows them: a test's output is a place that shows one.
+impl std::fmt::Debug for ExtensionArg {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let default = self.default.as_ref().map(|d| String::from(d.printable()));
+        f.debug_struct("ExtensionArg")
+            .field("name", &self.name)
+            .field("value", &self.value)
+            .field("shape", &self.shape)
+            .field("default", &default)
+            .field("description", &self.description)
+            .finish()
+    }
+}
+
 /// What values an arg takes.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub enum ArgValue {
     Text,
     Path,
@@ -107,7 +122,19 @@ pub enum ArgValue {
     /// `true` or `false`: `false` unless set.
     Flag,
     /// One of these values.
-    OneOf(Vec<String>),
+    OneOf(Vec<Declared>),
+}
+
+impl std::fmt::Debug for ArgValue {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            ArgValue::Text => f.write_str("Text"),
+            ArgValue::Path => f.write_str("Path"),
+            ArgValue::Integer { minimum } => write!(f, "Integer {{ minimum: {minimum:?} }}"),
+            ArgValue::Flag => f.write_str("Flag"),
+            ArgValue::OneOf(values) => write!(f, "OneOf({})", listed(values)),
+        }
+    }
 }
 
 /// Where an arg is on the command line.
@@ -131,7 +158,7 @@ impl ExtensionArg {
                 minimum: declared.minimum,
             },
             CommandArgType::Bool => ArgValue::Flag,
-            CommandArgType::Enum { values } => ArgValue::OneOf(values.clone()),
+            CommandArgType::Enum { .. } => ArgValue::OneOf(declared.allowed()),
         };
         let long = option_name(&declared.name);
         let shape = match &value {
@@ -144,9 +171,11 @@ impl ExtensionArg {
             }
             _ => ArgShape::Option { long },
         };
-        let default = match (&value, &declared.default_value) {
+        let default = match (&value, declared.declared_default()) {
             (ArgValue::Flag, _) | (_, None) => None,
-            (_, Some(default)) => normalize_arg(declared, &Value::String(default.clone())).ok(),
+            (_, Some(default)) => normalize_arg(declared, &Value::String(default.into_exact()))
+                .ok()
+                .map(Declared::new),
         };
         ExtensionArg {
             name: declared.name.clone(),
@@ -170,10 +199,13 @@ impl ExtensionArg {
                 property
             }
             ArgValue::Flag => json!({"type": "boolean", "default": false}),
-            ArgValue::OneOf(values) => json!({"type": "string", "enum": values}),
+            ArgValue::OneOf(values) => {
+                let values: Vec<&str> = values.iter().map(|v| v.exact().as_str()).collect();
+                json!({"type": "string", "enum": values})
+            }
         };
         if let Some(default) = &self.default {
-            property["default"] = default.clone();
+            property["default"] = default.exact().clone();
         }
         if let Some(description) = &self.description {
             property["description"] = json!(description);

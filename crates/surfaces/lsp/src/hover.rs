@@ -4,6 +4,7 @@
 //! and MCP `specforge.inspect` cannot disagree (ADR 0015, "Inspect").
 
 use specforge_common::coverage::Status;
+use specforge_common::remedy::Values;
 use specforge_common::{Codebook, Diagnostic, SourceSpan};
 use specforge_ops::read::coverage::STATUS;
 use specforge_ops::read::inspect::{EntityCoverage, EntityFacts, obligations_table, quote};
@@ -349,11 +350,8 @@ pub fn hover_field_info(
     if let Some(ref desc) = declared.description {
         parts.push(prose(desc));
     }
-    if let Some(ref default) = declared.default_value {
-        parts.push(format!(
-            "Absent, it counts as {}.",
-            code(&default.to_string())
-        ));
+    if let Some(default) = declared.declared_default() {
+        parts.push(format!("Absent, it counts as {}.", code(default.exact())));
     }
 
     // Edge and required on same line

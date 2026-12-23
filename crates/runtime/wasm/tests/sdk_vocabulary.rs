@@ -278,6 +278,9 @@ fn a_vocabulary_reaches_the_field_registry() {
     assert_eq!(build.diagnostics().filter(|d| d.code == "W021").count(), 0);
     let tone = build.fields().get("thing", "tone").unwrap();
     assert_eq!(tone.field_type(), FieldType::Enum);
-    assert_eq!(tone.enum_values(), ["warm", "formal"]);
+    assert_eq!(
+        specforge_common::remedy::listed(tone.enum_values()),
+        "warm, formal"
+    );
     assert_eq!(tone.declared().default_value.as_deref(), Some("warm"));
 }

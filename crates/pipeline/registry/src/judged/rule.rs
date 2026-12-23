@@ -350,7 +350,7 @@ fn check_filters(registries: Registries<'_>, kinds: &Kinds) -> Result<(), WalkEr
             && let Some(value) = filter
                 .values
                 .iter()
-                .find(|value| !entry.enum_values().contains(value))
+                .find(|value| !entry.enum_values().iter().any(|v| v.exact() == *value))
         {
             return Err(format!(
                 "filter '{kind}[{field}=…]': '{value}' is no value of the enum '{kind}.{field}'"
@@ -653,12 +653,17 @@ pub(crate) fn resolve(
     }
     for entry in &descriptor.outcome_fields {
         let (kind, field) = bound(entry, "outcome field")?;
-        let enum_values: BTreeSet<&String> = registries
+        let enum_values: BTreeSet<String> = registries
             .fields
             .get_path(&kind, &field)
-            .map(|(_, form)| form.enum_values().iter().collect())
+            .map(|(_, form)| {
+                form.enum_values()
+                    .iter()
+                    .map(|v| v.exact().clone())
+                    .collect()
+            })
             .unwrap_or_default();
-        if enum_values != descriptor.outcomes.iter().collect() {
+        if enum_values != descriptor.outcomes.iter().cloned().collect() {
             return Err(format!(
                 "outcome field '{entry}' must be an enum of exactly the outcomes"
             ));

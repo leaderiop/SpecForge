@@ -18,7 +18,7 @@ const HOSTILE: &str = "@t/hostile";
 const MISNAMED: &str = "@t/misnamed";
 
 /// The allowed values: code to one shell or another, and what an unquoted word loses.
-const VALUES: [&str; 20] = [
+const VALUES: [&str; 23] = [
     "fast",
     // zsh ends an action at a bare `:`, and what follows is a command: `touch RAN`.
     "host:80:",
@@ -39,7 +39,10 @@ const VALUES: [&str; 20] = [
     "[a]*?{b,c}",
     "#a!b&c|d<e>f^g",
     "",
+    "one\ntwo",
+    "one\ttwo",
     "caf\u{e9}",
+    "\u{202e}flip",
 ];
 
 fn misnamed() -> ContributionsBuilder {
@@ -157,7 +160,7 @@ fn a_completion_script_names_only_what_the_registry_routes() {
 fn fish_elvish_and_powershell_read_each_value_and_help_as_a_word() {
     let powershell = script(Shell::PowerShell);
     assert!(
-        powershell.contains("'It''s $(touch RANhelp)'"),
+        powershell.contains("'It''s $(touch RANhelp) [also: "),
         "{powershell}"
     );
     for shell in [Shell::PowerShell, Shell::Elvish] {
@@ -330,6 +333,7 @@ fn zsh_completes_with_the_script_and_runs_nothing_an_extension_declares() {
         "specforge h send --how ",
         "specforge h send --how host:80: ",
         "specforge h send --how \\$",
+        "specforge h send --how one$'\\n'",
         "specforge h go ",
         "specforge che",
         "specforge h ",
@@ -344,10 +348,11 @@ fn zsh_completes_with_the_script_and_runs_nothing_an_extension_declares() {
     assert_eq!(offered, declared);
     // The word it leaves on the line reads as the value.
     assert_eq!(completed[2].1, "$(touch RAN)", "{completed:?}");
-    assert_eq!(completed[4].1, "check", "{completed:?}");
+    assert_eq!(completed[3].1, "one\ntwo", "{completed:?}");
+    assert_eq!(completed[5].1, "check", "{completed:?}");
     assert!(
-        completed[5].0.iter().any(|w| w == "send"),
+        completed[6].0.iter().any(|w| w == "send"),
         "{:?}",
-        completed[5]
+        completed[6]
     );
 }

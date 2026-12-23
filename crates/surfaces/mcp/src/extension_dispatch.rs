@@ -23,6 +23,7 @@ use crate::resource::{ReadOutcome, ResourceText};
 use crate::surface_table::{ResourceEntry, ToolEntry, ToolKind};
 use crate::target::{Call, ProjectRef};
 use crate::tool::{ErrorCode, McpError, ToolOutcome};
+use specforge_common::remedy::Declared;
 
 /// The extension tool `entry`, called with `arguments` over the call's
 /// project: an explicit tool's arguments its declared schema refuses are
@@ -41,12 +42,12 @@ pub(crate) fn run_tool(call: &mut Call<'_>, entry: &ToolEntry, arguments: &Value
             input_schema,
             output_schema,
         } => {
-            if let Err(refused) = check_input(input_schema, arguments) {
+            if let Err(refused) = check_input(input_schema.exact(), arguments) {
                 return refused;
             }
             match call.project() {
                 Ok(project) => {
-                    let schema = output_schema.as_ref();
+                    let schema = output_schema.as_ref().map(Declared::exact);
                     mcp_tool_adapter(&project, entry, export, schema, arguments, mode)
                 }
                 Err(refused) => (refused.into(), None),

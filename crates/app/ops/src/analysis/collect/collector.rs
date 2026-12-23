@@ -3,6 +3,7 @@
 
 use crate::{Containment, Held, OpError, OpErrorKind};
 use specforge_common::codes;
+use specforge_common::remedy::Declared;
 use specforge_effects::Uses;
 use specforge_effects::git::{Git, Located};
 use specforge_protocol_types::{
@@ -12,7 +13,7 @@ use specforge_protocol_types::{
 use std::path::Path;
 
 /// A collector contributed by an enabled extension.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Collector {
     pub extension: String,
     pub name: String,
@@ -20,7 +21,7 @@ pub struct Collector {
     pub detect: Vec<String>,
     /// Also detected in any git repository, at its top or below, as the git port locates one ([`in_a_repository`]).
     pub detect_repository: bool,
-    pub run: Vec<String>,
+    pub run: Declared<Vec<String>>,
     /// Report file or directory, relative to the project root: none for a collector with no command that names
     /// none, which reads through its ports (ADR 0345 D2).
     pub report: Option<String>,
@@ -37,14 +38,28 @@ pub struct Collector {
     /// one, and serves it this collect's facts of that kind.
     pub answers: Vec<String>,
     /// The config file its command reads, from its process capability (ADR 0348 D1): written before a run.
-    pub config: Option<ProcessConfig>,
+    pub config: Option<ConfigTemplate>,
     /// The arguments its process capability appends after `run` when a caller passes a filter (ADR 0360), `{filter}`
     /// in one of them the caller's text: empty when it takes none.
-    pub filter: Vec<String>,
+    pub filter: Declared<Vec<String>>,
     /// What installs its programs, said when one is not found (ADR 0348 D4).
     pub install: Option<String>,
     /// The other programs its command runs beside `run`'s first, which doctor looks up too (ADR 0389 D3).
     pub requires: Vec<String>,
+}
+
+/// The config file a collector's command reads: its name, and its text with the host's placeholders in it.
+#[derive(Clone, PartialEq, Eq)]
+pub struct ConfigTemplate {
+    pub name: String,
+    pub template: Declared,
+}
+
+/// Its command and its config are not shown: whoever shows one names a door ([`Declared`]).
+impl std::fmt::Debug for Collector {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Collector({} {})", self.extension, self.name)
+    }
 }
 
 impl Collector {
@@ -101,7 +116,7 @@ fn collector(
             .map(|d| d.file_patterns.clone())
             .unwrap_or_default(),
         detect_repository: c.auto_detect.as_ref().is_some_and(|d| d.repository),
-        run: process.map(|p| p.argv.clone()).unwrap_or_default(),
+        run: Declared::new(process.map(|p| p.argv.clone()).unwrap_or_default()),
         // The default report is a command's: a collector with none that names none reads through its ports.
         report: c.report.clone().or_else(|| {
             c.capability
@@ -113,8 +128,13 @@ fn collector(
         inputs: c.inputs.clone(),
         capability: c.capability.clone(),
         answers: c.answers.clone(),
-        config: process.and_then(|p| p.config.clone()),
-        filter: process.map(|p| p.filter.clone()).unwrap_or_default(),
+        config: process
+            .and_then(|p| p.config.clone())
+            .map(|ProcessConfig { name, template }| ConfigTemplate {
+                name,
+                template: Declared::new(template),
+            }),
+        filter: Declared::new(process.map(|p| p.filter.clone()).unwrap_or_default()),
         install: c.install.clone(),
         requires: c.requires.clone(),
     }
@@ -363,7 +383,7 @@ pub(super) fn config_file(
         .join(format!("{}.{}", collector.name, config.name));
     Ok(Some(ConfigFile {
         held: containment.resolve(&named)?,
-        text: expanded_config(&config.template, report),
+        text: expanded_config(config.template.exact(), report),
     }))
 }
 
@@ -388,11 +408,11 @@ impl Collector {
     /// Whether its command is told where its report goes, through `{report}` in its argv or its config: then it writes
     /// the report itself, and `SPECFORGE_REPORT` is not set for it.
     pub fn told_its_report(&self) -> bool {
-        self.run.iter().any(|arg| arg.contains(REPORT_PLACEHOLDER))
+        (self.run.exact().iter()).any(|arg| arg.contains(REPORT_PLACEHOLDER))
             || self
                 .config
                 .as_ref()
-                .is_some_and(|config| config.template.contains(REPORT_PLACEHOLDER))
+                .is_some_and(|config| config.template.exact().contains(REPORT_PLACEHOLDER))
     }
 }
 
@@ -409,11 +429,13 @@ pub(super) fn command_line(
     let filtered = filter.map(|text| {
         collector
             .filter
+            .exact()
             .iter()
             .map(move |arg| arg.replace(FILTER_PLACEHOLDER, text))
     });
     collector
         .run
+        .exact()
         .iter()
         .map(|arg| {
             arg.replace(REPORT_PLACEHOLDER, &report)

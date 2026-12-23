@@ -60,7 +60,7 @@ pub(super) fn settle_runs(
             continue;
         };
         // The declared command, its placeholders still in it: the host fills them with its own paths.
-        if let Err(denial) = grant.permits_command(Operation::Collect, &collector.run) {
+        if let Err(denial) = grant.permits_command(Operation::Collect, collector.run.exact()) {
             return Err(match denial.why {
                 Denied::NotApproved | Denied::Root => {
                     e059(argv, &collector.extension, &consent.store(), None)

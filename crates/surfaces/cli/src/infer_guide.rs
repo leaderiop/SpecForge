@@ -1,5 +1,6 @@
 use crate::outcome::{Exit, OutputArg, OutputFormat, Refusal};
 use crate::terminal::{Stream, Terminal, outln};
+use specforge_common::remedy::Values;
 use specforge_ops::read::infer::{InferenceGuide, KindGuide, guide, kind_guide};
 use specforge_ops::view::ProjectView;
 
@@ -145,8 +146,8 @@ fn print_kind(guide: &KindGuide, terminal: &Terminal) {
     outln!(terminal, "Fields:");
     for field in &guide.fields {
         let declared = field.declared();
-        let absent = match declared.default_value.as_deref() {
-            Some(default) => format!(" (absent: {default})"),
+        let absent = match declared.declared_default() {
+            Some(default) => format!(" (absent: {})", crate::shown::line(default.exact())),
             None => String::new(),
         };
         outln!(

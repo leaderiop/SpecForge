@@ -1,35 +1,51 @@
-//! A declaration's strings, each written once where the loader reads it (D-33(1), the owner's "Type them all"): a guest's
-//! string is prose unless a named reader acts on it. The runtime reads a handshake's and a describe's answer whole and
-//! raw; each descriptor is taken apart here member by member, and each member is one of two things:
+//! A declaration's strings, each read once where the loader reads it (D-33(1), D-34(1), the owner's "Exact values, strict
+//! names"). The runtime reads a handshake's and a describe's answer whole and raw; each descriptor is taken apart here
+//! member by member, and each member is one of three things:
 //!
 //! - a word ([`words`]): prose a person or a model reads, through the display door, from the guest's raw text, so a line
-//!   break in one reads `\n`. A file's text a person reads (a starter template, a process's config template) keeps its
-//!   lines ([`file_text`]);
-//! - data ([`data`]), with the reader that acts on it named beside it: through the data door, which masks nothing, so a
-//!   kind, a pattern or a default the guest names is exact, and escapes each control and bidirectional character, so no
-//!   surface writes a raw one from it. Where data is shown as well as acted on (a default, an allowed value), each place
-//!   that shows it writes it through the display door there.
+//!   break in one reads `\n`, or a space where a host's front matter holds it ([`folded`]);
+//! - a name ([`names`]), with the reader that acts on it named beside it: an id, a kind, a field, a route, an export, a
+//!   path, a pattern, a host, a version. It is exact, and it is refused when it holds a control or bidirectional
+//!   character ([`Checked`]): no name needs one, and nothing downstream has to ask;
+//! - a value ([`value`]), with its reader: what a program or a guest is given as it was declared (an argument of a
+//!   command line, a default, an allowed value, a preset's settings, a config file's template, a schema). It is left as
+//!   it is, line breaks and all. The host reads one through [`specforge_common::remedy::Values`], whose type names a
+//!   door wherever it is shown.
 //!
 //! No member is passed over (no `_`, no `..`: this file's test reads it and [`surfaces`]), so a member the protocol adds
-//! does not build here until it is named a word or data. A member no host code reads is a word.
+//! does not build here until it is named one of the three. A member no host code reads is a word.
 
 use serde::Serialize;
-use serde::de::DeserializeOwned;
-use specforge_common::remedy::{hold_exact, hold_printable, printable, printable_lines};
+use serde_json::Value;
+use specforge_common::remedy::{hold_printable, holds_unprintable, printable};
 use specforge_protocol_types::{
-    AutoDetectConfig, CapabilityDescriptor, CheckerDescriptor, CodeDescriptor, CollectorDescriptor,
-    CompilerPassDescriptor, ContextDescriptor, ContextRecordDescriptor, ContextSectionDescriptor,
-    EdgeTypeDescriptor, EntityEnhancementDescriptor, EntityKindDescriptor, ExtensionDeclaration,
-    FeatureFlagDescriptor, FieldConstraintDescriptor, FieldDescriptor, HandshakeResponse,
-    PeerDependency, PortScope, PresetDescriptor, ProcessConfig, ProcessScope,
+    AutoDetectConfig, CapabilityDescriptor, CheckRef, CheckerDescriptor, CodeDescriptor,
+    CollectorDescriptor, CompilerPassDescriptor, CompleteWhen, ContextDescriptor,
+    ContextRecordDescriptor, ContextSectionDescriptor, DeclaredCategory, EdgeTypeDescriptor,
+    EntityEnhancementDescriptor, EntityKindDescriptor, ExtensionDeclaration, FeatureFlagDescriptor,
+    FieldConstraintDescriptor, FieldDescriptor, HandshakeResponse, PeerDependency, PortScope,
+    PresetDescriptor, PresetEntry, ProcessConfig, ProcessScope, ProtocolError,
     RouteAnnotationDescriptor, RouteDescriptor, RouteStepDescriptor, SecretDescriptor,
     SettingDescriptor, SettingsItem, UnreadableItem, ValidationRuleDescriptor,
 };
 
+/// Whether every name of a part of a declaration is one, or what it says of the first that is not.
+pub(crate) type Checked = Result<(), String>;
+
+/// Names `reader` acts on, each named by its member: `names!("reader": id, kind)`.
+macro_rules! names {
+    ($reader:literal: $($member:ident),+) => {
+        { $($crate::protocol::words::name($reader, stringify!($member), $member)?;)+ }
+    };
+}
+
 mod surfaces;
 
-/// `declaration`, read raw, with each of its strings written through its door.
-pub fn written(mut declaration: ExtensionDeclaration) -> ExtensionDeclaration {
+/// `declaration`, read raw, with each of its words written through the display door and its values as they are; or the
+/// describe category that holds a name which is none, and which.
+pub fn written(
+    mut declaration: ExtensionDeclaration,
+) -> Result<ExtensionDeclaration, ProtocolError> {
     let ExtensionDeclaration {
         handshake,
         entities,
@@ -48,85 +64,194 @@ pub fn written(mut declaration: ExtensionDeclaration) -> ExtensionDeclaration {
         checkers,
         contexts,
     } = &mut declaration;
-    greeting(handshake);
-    entities.iter_mut().for_each(kind);
-    edges.iter_mut().for_each(edge);
-    shared_fields.iter_mut().for_each(field);
-    enhancements.iter_mut().for_each(enhancement);
-    validation_rules.iter_mut().for_each(rule);
-    surfaces::surface(surfaces);
-    collectors.iter_mut().for_each(collector);
-    passes.iter_mut().for_each(pass);
-    feature_flags.iter_mut().for_each(flag);
-    codes.iter_mut().for_each(code);
-    settings.iter_mut().for_each(setting);
-    routes.iter_mut().for_each(route);
-    capabilities.iter_mut().for_each(capability);
-    checkers.iter_mut().for_each(checker);
-    contexts.iter_mut().for_each(context);
-    declaration
+    greeting(handshake).map_err(ProtocolError::HandshakeFailed)?;
+    let of = |category: DeclaredCategory, checked: Checked| {
+        checked.map_err(|reason| ProtocolError::DescribeFailed {
+            category: category.name().to_string(),
+            reason,
+        })
+    };
+    of(
+        DeclaredCategory::Entities,
+        each("kind", entities, |k| &k.name, kind),
+    )?;
+    of(
+        DeclaredCategory::Edges,
+        each("edge", edges, |e| &e.label, edge),
+    )?;
+    of(
+        DeclaredCategory::SharedFields,
+        each("field", shared_fields, |f| &f.name, field),
+    )?;
+    of(
+        DeclaredCategory::Enhancements,
+        each(
+            "enhancement of",
+            enhancements,
+            |e| &e.target_kind,
+            enhancement,
+        ),
+    )?;
+    of(
+        DeclaredCategory::ValidationRules,
+        each("rule", validation_rules, |r| &r.code, rule),
+    )?;
+    of(DeclaredCategory::Surfaces, surfaces::surface(surfaces))?;
+    of(
+        DeclaredCategory::Collectors,
+        each("collector", collectors, |c| &c.name, collector),
+    )?;
+    of(
+        DeclaredCategory::Passes,
+        each("pass", passes, |p| &p.name, pass),
+    )?;
+    of(
+        DeclaredCategory::FeatureFlags,
+        each("flag", feature_flags, |f| &f.name, flag),
+    )?;
+    of(
+        DeclaredCategory::Codes,
+        each("code", codes, |c| &c.code, code),
+    )?;
+    of(
+        DeclaredCategory::Settings,
+        each("setting", settings, named, setting),
+    )?;
+    of(
+        DeclaredCategory::Routes,
+        each("route", routes, |r| &r.name, route),
+    )?;
+    of(
+        DeclaredCategory::Capabilities,
+        each("capability", capabilities, |c| &c.name, capability),
+    )?;
+    of(
+        DeclaredCategory::Checkers,
+        each("checker", checkers, |c| &c.name, checker),
+    )?;
+    of(
+        DeclaredCategory::Contexts,
+        each("context", contexts, |c| &c.name, context),
+    )?;
+    Ok(declaration)
 }
 
-/// Words: each through the display door, on one line.
+/// Each of `items` read by `read`; what one of them refuses is told of the `what` it is, by its name.
+fn each<T>(
+    what: &str,
+    items: &mut [T],
+    named: fn(&T) -> &str,
+    read: impl Fn(&mut T) -> Checked,
+) -> Checked {
+    for item in items {
+        read(item).map_err(|why| format!("{what} '{}': {why}", printable(named(item))))?;
+    }
+    Ok(())
+}
+
+/// Words: each through the display door, on one line, a line break in one read as `\n`.
 fn words(members: &mut [&mut dyn Word]) {
     for member in members {
-        member.write();
+        member.write(&|text| printable(text).into());
+    }
+}
+
+/// Words a host reads in a file's front matter, whose syntax is a line: [`words`], a line break in one read as a space
+/// (D-34(8)).
+fn folded(members: &mut [&mut dyn Word]) {
+    fn fold(text: &str) -> String {
+        let lines = text.split(['\n', '\r']).map(str::trim);
+        let lines: Vec<&str> = lines.filter(|line| !line.is_empty()).collect();
+        printable(&lines.join(" ")).into()
+    }
+    for member in members {
+        member.write(&fold);
     }
 }
 
 /// A member that holds words.
 trait Word {
-    fn write(&mut self);
+    fn write(&mut self, written: &dyn Fn(&str) -> String);
 }
 
 impl Word for String {
-    fn write(&mut self) {
-        *self = printable(self).into();
+    fn write(&mut self, written: &dyn Fn(&str) -> String) {
+        *self = written(self);
     }
 }
 
 impl<T: Word> Word for Option<T> {
-    fn write(&mut self) {
-        self.iter_mut().for_each(T::write);
+    fn write(&mut self, written: &dyn Fn(&str) -> String) {
+        self.iter_mut().for_each(|word| word.write(written));
     }
 }
 
 impl<T: Word> Word for Vec<T> {
-    fn write(&mut self) {
-        self.iter_mut().for_each(T::write);
+    fn write(&mut self, written: &dyn Fn(&str) -> String) {
+        self.iter_mut().for_each(|word| word.write(written));
     }
 }
 
-/// Data `_reader` acts on: each string of each member through the data door ([`hold_exact`]).
-fn data(_reader: &'static str, members: &mut [&mut dyn Data]) {
-    for member in members {
-        member.write();
+/// A name `reader` acts on, of any type: each string it holds, a key too, is one a name may be.
+fn name<T: Serialize>(reader: &str, member: &str, held: &T) -> Checked {
+    let held = serde_json::to_value(held).map_err(|e| format!("its {member} is no JSON: {e}"))?;
+    match no_name(&held) {
+        None => Ok(()),
+        Some(text) => Err(format!(
+            "its {member} '{}' holds a control or bidirectional character, which no name read by {reader} may",
+            printable(text)
+        )),
     }
 }
 
-/// A member of any type, named as data.
-trait Data {
-    fn write(&mut self);
+/// The first string of `held`, a value or a key, that no name may be.
+fn no_name(held: &Value) -> Option<&str> {
+    match held {
+        Value::String(text) => holds_unprintable(text).then_some(text.as_str()),
+        Value::Array(items) => items.iter().find_map(no_name),
+        Value::Object(members) => members.iter().find_map(|(key, item)| {
+            holds_unprintable(key)
+                .then_some(key.as_str())
+                .or_else(|| no_name(item))
+        }),
+        Value::Null | Value::Bool(_) | Value::Number(_) => None,
+    }
 }
 
-impl<T: Serialize + DeserializeOwned> Data for T {
-    fn write(&mut self) {
-        let written = serde_json::to_value(&*self).expect("a member of a declaration is JSON");
-        let mut held = written.clone();
-        hold_exact(&mut held);
-        // Most data holds nothing to escape: it is left as it was read.
-        if held != written {
-            *self = serde_json::from_value(held).expect("an escaped string is a string still");
+/// A field's check: its checker, and each branch's.
+fn check(check: &CheckRef) -> Checked {
+    match check {
+        CheckRef::One { checker, args } => {
+            names!("the checker registry": checker);
+            for (argument, given) in args {
+                names!("the checker's arguments": argument);
+                value(
+                    "the checker, which a field's value is given to with it",
+                    given,
+                );
+            }
+            Ok(())
+        }
+        CheckRef::AnyOf { any_of } => any_of.iter().try_for_each(self::check),
+    }
+}
+
+/// What a settings item is called: a setting's name, a preset's source, a secret's name.
+fn named(item: &SettingsItem) -> &str {
+    match item {
+        SettingsItem::Setting(setting) => &setting.name,
+        SettingsItem::Preset(preset) => &preset.source,
+        SettingsItem::Secret(secret) => &secret.name,
+        SettingsItem::Unreadable(UnreadableItem { raw, reason }) => {
+            raw["name"].as_str().unwrap_or(reason)
         }
     }
 }
 
-/// A file's text a person reads: through the display door with its lines (ADR 0244).
-fn file_text(text: &mut String) {
-    *text = printable_lines(text).into();
-}
+/// A value `_reader` is given as it was declared: nothing here changes it, and nothing refuses it.
+fn value<T: ?Sized>(_reader: &'static str, _held: &T) {}
 
-pub(crate) fn greeting(handshake: &mut HandshakeResponse) {
+pub(crate) fn greeting(handshake: &mut HandshakeResponse) -> Checked {
     let HandshakeResponse {
         protocol_version,
         name,
@@ -141,35 +266,28 @@ pub(crate) fn greeting(handshake: &mut HandshakeResponse) {
         keywords,
         providers,
     } = handshake;
-    data(
-        "the loader's version check",
-        &mut [protocol_version, sandbox_policy],
-    );
-    data(
-        "the registries, the lock and the routes",
-        &mut [name, version, ext_short],
-    );
-    data("the build's provider check", &mut [providers]);
-    data("the export migrate calls", &mut [migration_hook]);
-    data("the diagrams' colour attribute", &mut [theme_color]);
-    for peer in peer_dependencies {
-        let PeerDependency {
-            name,
-            version,
-            optional,
-        } = peer;
-        data(
-            "the peer resolver and the lock",
-            &mut [name, version, optional],
-        );
-    }
-    if let Some(template) = starter_template {
-        file_text(template);
-    }
+    names!("the loader's version check": protocol_version, sandbox_policy);
+    names!("the registries, the lock and the routes": name, version, ext_short);
+    names!("the build's provider check": providers);
+    names!("the export migrate calls": migration_hook);
+    names!("the diagrams' colour attribute": theme_color);
+    each("peer", peer_dependencies, |p| &p.name, peer)?;
+    value("the parser of the project it starts", starter_template);
     words(&mut [description, keywords]);
+    Ok(())
 }
 
-fn kind(kind: &mut EntityKindDescriptor) {
+fn peer(peer: &mut PeerDependency) -> Checked {
+    let PeerDependency {
+        name,
+        version,
+        optional,
+    } = peer;
+    names!("the peer resolver and the lock": name, version, optional);
+    Ok(())
+}
+
+fn kind(kind: &mut EntityKindDescriptor) -> Checked {
     let EntityKindDescriptor {
         name,
         keyword,
@@ -199,44 +317,25 @@ fn kind(kind: &mut EntityKindDescriptor) {
         result,
         complete_when,
     } = kind;
-    data(
-        "the kind registry, by which a block is parsed",
-        &mut [name, keyword],
-    );
-    data(
-        "the graph build and the checks",
-        &mut [
-            testable,
-            singleton,
-            supports_verify,
-            incremental,
-            has_body_parser,
-            open_fields,
-            contract_target,
-            declares_types,
-            append_only,
-            never_inferred,
-        ],
-    );
-    data("the verify check", &mut [verify_kinds]);
-    data(
-        "the scope, the identity and the writer checks",
-        &mut [scoped_by, writer, schemes, result],
-    );
-    data("the completeness check", &mut [complete_when]);
-    data(
-        "the editor's legend and icons",
-        &mut [semantic_token, lsp_icon],
-    );
-    data(
-        "the diagrams' node attributes",
-        &mut [dot_shape, dot_color, dot_fillcolor],
-    );
+    names!("the kind registry, by which a block is parsed": name, keyword);
+    names!("the graph build and the checks": testable, singleton, supports_verify, incremental, has_body_parser, open_fields, contract_target, declares_types, append_only, never_inferred);
+    names!("the verify check": verify_kinds);
+    names!("the scope, the identity and the writer checks": scoped_by, writer, schemes, result);
+    if let Some(CompleteWhen { field, values }) = complete_when {
+        names!("the completeness check": field);
+        value(
+            "the completeness check, which compares a field's value",
+            values,
+        );
+    }
+    names!("the editor's legend and icons": semantic_token, lsp_icon);
+    names!("the diagrams' node attributes": dot_shape, dot_color, dot_fillcolor);
     words(&mut [description, inference_guide, lifecycle_field]);
-    fields.iter_mut().for_each(field);
+    each("field", fields, |f| &f.name, field)?;
+    Ok(())
 }
 
-fn field(field: &mut FieldDescriptor) {
+fn field(field: &mut FieldDescriptor) -> Checked {
     let FieldDescriptor {
         name,
         field_type,
@@ -262,33 +361,22 @@ fn field(field: &mut FieldDescriptor) {
         checks,
         checks_while,
     } = field;
-    data(
-        "the field registry and the field's form",
-        &mut [name, field_type, required],
-    );
-    data(
-        "the graph's edges",
-        &mut [edge, target_kind, target_kinds, inverse_of],
-    );
-    data(
-        "the field's form, which admits a value and fills a default",
-        &mut [default_value, enum_values, minimum, maximum],
-    );
-    data(
-        "the obligations and the proof",
-        &mut [normative, exempts_obligations, derived_from, proof_role],
-    );
-    data("the emitters' choice of a heading", &mut [headline]);
-    data(
-        "the writer and the history checks",
-        &mut [writer, immutable, append_only],
-    );
-    data("the value checks", &mut [checks, checks_while]);
+    names!("the field registry and the field's form": name, field_type, required);
+    names!("the graph's edges": edge, target_kind, target_kinds, inverse_of);
+    names!("the field's form, which bounds a value": minimum, maximum);
+    value("the field's form, which fills a default", default_value);
+    value("the field's form, which admits a value", enum_values);
+    names!("the obligations and the proof": normative, exempts_obligations, derived_from, proof_role);
+    names!("the emitters' choice of a heading": headline);
+    names!("the writer and the history checks": writer, immutable, append_only);
+    names!("the value checks": checks_while);
+    checks.iter().try_for_each(check)?;
     words(&mut [description]);
-    members.iter_mut().for_each(self::field);
+    each("member", members, |f| &f.name, self::field)?;
+    Ok(())
 }
 
-fn edge(edge: &mut EdgeTypeDescriptor) {
+fn edge(edge: &mut EdgeTypeDescriptor) -> Checked {
     let EdgeTypeDescriptor {
         label,
         description,
@@ -298,26 +386,25 @@ fn edge(edge: &mut EdgeTypeDescriptor) {
         edge_color,
         edge_arrowhead,
     } = edge;
-    data("the edge registry", &mut [label, source_kind, target_kind]);
-    data(
-        "the diagrams' edge attributes",
-        &mut [edge_style, edge_color, edge_arrowhead],
-    );
+    names!("the edge registry": label, source_kind, target_kind);
+    names!("the diagrams' edge attributes": edge_style, edge_color, edge_arrowhead);
     words(&mut [description]);
+    Ok(())
 }
 
-fn enhancement(enhancement: &mut EntityEnhancementDescriptor) {
+fn enhancement(enhancement: &mut EntityEnhancementDescriptor) -> Checked {
     let EntityEnhancementDescriptor {
         target_kind,
         fields,
         verify_kinds,
     } = enhancement;
-    data("the kind registry", &mut [target_kind]);
-    data("the verify check", &mut [verify_kinds]);
-    fields.iter_mut().for_each(field);
+    names!("the kind registry": target_kind);
+    names!("the verify check": verify_kinds);
+    each("field", fields, |f| &f.name, field)?;
+    Ok(())
 }
 
-fn rule(rule: &mut ValidationRuleDescriptor) {
+fn rule(rule: &mut ValidationRuleDescriptor) -> Checked {
     let ValidationRuleDescriptor {
         code,
         severity,
@@ -331,28 +418,24 @@ fn rule(rule: &mut ValidationRuleDescriptor) {
         target_extension,
         judged,
     } = rule;
-    data(
-        "the code catalog and the severity settings",
-        &mut [code, severity],
-    );
-    data(
-        "the rule engine",
-        &mut [check, target_kind, edge_type, field, target_extension],
-    );
-    data("the export a custom rule calls", &mut [wasm_function]);
-    data("the judged rules", &mut [judged]);
+    names!("the code catalog and the severity settings": code, severity);
+    names!("the rule engine": check, target_kind, edge_type, field, target_extension);
+    names!("the export a custom rule calls": wasm_function);
+    names!("the judged rules": judged);
     if let Some(FieldConstraintDescriptor {
         kind,
         pattern,
         values,
     }) = constraint
     {
-        data("the rule engine", &mut [kind, pattern, values]);
+        names!("the rule engine": kind, pattern);
+        value("the rule engine, which compares a field's value", values);
     }
     words(&mut [message_template]);
+    Ok(())
 }
 
-fn collector(collector: &mut CollectorDescriptor) {
+fn collector(collector: &mut CollectorDescriptor) -> Checked {
     let CollectorDescriptor {
         name,
         input_formats,
@@ -367,33 +450,25 @@ fn collector(collector: &mut CollectorDescriptor) {
         install,
         requires,
     } = collector;
-    data("the collector registry and its config", &mut [name]);
-    data(
-        "the export collect calls, and what it is served",
-        &mut [export, writes, inputs],
-    );
-    data(
-        "the run of its program, and where its report is read",
-        &mut [capability, report, capture],
-    );
-    data("the order collectors run in", &mut [answers]);
-    data(
-        "doctor and collect, which look its programs up",
-        &mut [requires],
-    );
+    names!("the collector registry and its config": name);
+    names!("the export collect calls, and what it is served": export, writes, inputs);
+    names!("the run of its program, and where its report is read": capability, report, capture);
+    names!("the order collectors run in": answers);
+    names!("doctor and collect, which look its programs up": requires);
     if let Some(AutoDetectConfig {
         file_patterns,
         env_vars,
         repository,
     }) = auto_detect
     {
-        data("the detection", &mut [file_patterns, env_vars, repository]);
+        names!("the detection": file_patterns, env_vars, repository);
     }
     // The line a person reads and copies, and formats no host code reads.
     words(&mut [install, input_formats]);
+    Ok(())
 }
 
-fn pass(pass: &mut CompilerPassDescriptor) {
+fn pass(pass: &mut CompilerPassDescriptor) -> Checked {
     let CompilerPassDescriptor {
         name,
         after,
@@ -404,27 +479,23 @@ fn pass(pass: &mut CompilerPassDescriptor) {
         reports,
         inputs,
     } = pass;
-    data(
-        "the pass order and its export's name",
-        &mut [name, after, before, phase],
-    );
-    data(
-        "what the pass is served and may answer",
-        &mut [baseline, computes, reports, inputs],
-    );
+    names!("the pass order and its export's name": name, after, before, phase);
+    names!("what the pass is served and may answer": baseline, computes, reports, inputs);
+    Ok(())
 }
 
-fn flag(flag: &mut FeatureFlagDescriptor) {
+fn flag(flag: &mut FeatureFlagDescriptor) -> Checked {
     let FeatureFlagDescriptor {
         name,
         description,
         default_enabled,
     } = flag;
-    data("the settings", &mut [name, default_enabled]);
+    names!("the settings": name, default_enabled);
     words(&mut [description]);
+    Ok(())
 }
 
-fn code(code: &mut CodeDescriptor) {
+fn code(code: &mut CodeDescriptor) -> Checked {
     let CodeDescriptor {
         code,
         title,
@@ -435,15 +506,13 @@ fn code(code: &mut CodeDescriptor) {
         settled_later,
         facts,
     } = code;
-    data("the code catalog", &mut [code, machine, settled_later]);
-    data(
-        "what decides whether the code is reported",
-        &mut [reported_while, facts],
-    );
+    names!("the code catalog": code, machine, settled_later);
+    names!("what decides whether the code is reported": reported_while, facts);
     words(&mut [title, explanation, docs]);
+    Ok(())
 }
 
-fn setting(item: &mut SettingsItem) {
+fn setting(item: &mut SettingsItem) -> Checked {
     match item {
         SettingsItem::Setting(SettingDescriptor {
             name,
@@ -458,30 +527,35 @@ fn setting(item: &mut SettingsItem) {
             gates,
             gates_when_on,
         }) => {
-            data("the settings, by name and by config key", &mut [name, keys]);
-            data(
-                "the setting's form, which admits a value and fills a default",
-                &mut [field_type, enum_values, minimum, maximum, default],
-            );
-            data(
-                "the severity of the codes it gates",
-                &mut [gates, gates_when_on],
-            );
+            names!("the settings, by name and by config key": name, keys);
+            names!("the setting's form, which bounds a value": field_type, minimum, maximum);
+            value("the setting's form, which fills a default", default);
+            value("the setting's form, which admits a value", enum_values);
+            names!("the severity of the codes it gates": gates, gates_when_on);
             words(&mut [description]);
-            members.iter_mut().for_each(field);
+            each("member", members, |f| &f.name, field)?;
         }
         SettingsItem::Preset(PresetDescriptor { source, values }) => {
-            data("the settings a preset fills", &mut [source, values]);
+            names!("the setting whose value picks an entry": source);
+            for (picked, entry) in values.iter() {
+                let PresetEntry {
+                    settings,
+                    severities,
+                } = entry;
+                value("the setting whose value picks an entry", picked);
+                names!("the severity of the codes it presets": severities);
+                for (setting, preset) in settings {
+                    names!("the settings a preset fills": setting);
+                    value("the settings a preset fills", preset);
+                }
+            }
         }
         SettingsItem::Secret(SecretDescriptor {
             name,
             env,
             description,
         }) => {
-            data(
-                "the secrets: the name asked for and the variable read",
-                &mut [name, env],
-            );
+            names!("the secrets: the name asked for and the variable read": name, env);
             words(&mut [description]);
         }
         // An item the protocol could not read: nothing acts on it.
@@ -490,9 +564,10 @@ fn setting(item: &mut SettingsItem) {
             words(&mut [reason]);
         }
     }
+    Ok(())
 }
 
-fn route(route: &mut RouteDescriptor) {
+fn route(route: &mut RouteDescriptor) -> Checked {
     let RouteDescriptor {
         name,
         description,
@@ -501,56 +576,62 @@ fn route(route: &mut RouteDescriptor) {
         annotations,
         steps,
     } = route;
-    data(
-        "the route walk of trace and context",
-        &mut [name, start, default],
-    );
+    names!("the route walk of trace and context": name, start, default);
     words(&mut [description]);
-    annotations.iter_mut().for_each(annotation);
-    for step in steps {
-        let RouteStepDescriptor {
-            name,
-            from,
-            via,
-            label,
-            annotations,
-        } = step;
-        data("the route walk", &mut [name, from, via]);
-        words(&mut [label]);
-        annotations.iter_mut().for_each(annotation);
-    }
+    each(
+        "annotation",
+        annotations,
+        |a| a.field.as_deref().unwrap_or_default(),
+        annotation,
+    )?;
+    each("step", steps, |s| &s.name, step)?;
+    Ok(())
 }
 
-fn annotation(annotation: &mut RouteAnnotationDescriptor) {
+fn step(step: &mut RouteStepDescriptor) -> Checked {
+    let RouteStepDescriptor {
+        name,
+        from,
+        via,
+        label,
+        annotations,
+    } = step;
+    names!("the route walk": name, from, via);
+    words(&mut [label]);
+    each(
+        "annotation",
+        annotations,
+        |a| a.field.as_deref().unwrap_or_default(),
+        annotation,
+    )?;
+    Ok(())
+}
+
+fn annotation(annotation: &mut RouteAnnotationDescriptor) -> Checked {
     let RouteAnnotationDescriptor {
         field,
         of,
         judgement,
         absent,
     } = annotation;
-    data(
-        "the route walk, which reads the value it names",
-        &mut [field, of, judgement],
-    );
+    names!("the route walk, which reads the value it names": field, of, judgement);
     words(&mut [absent]);
+    Ok(())
 }
 
-fn capability(capability: &mut CapabilityDescriptor) {
+fn capability(capability: &mut CapabilityDescriptor) -> Checked {
     let CapabilityDescriptor {
         name,
         why,
         call_kinds,
         port,
     } = capability;
-    data(
-        "the grants, by capability and call kind",
-        &mut [name, call_kinds],
-    );
+    names!("the grants, by capability and call kind": name, call_kinds);
     words(&mut [why]);
     match port {
-        PortScope::Http(scope) => data("the http port's scope check", &mut [scope]),
-        PortScope::Fs(scope) => data("the fs port's scope check", &mut [scope]),
-        PortScope::Git(scope) => data("the git port's scope check", &mut [scope]),
+        PortScope::Http(scope) => names!("the http port's scope check": scope),
+        PortScope::Fs(scope) => names!("the fs port's scope check": scope),
+        PortScope::Git(scope) => names!("the git port's scope check": scope),
         PortScope::Process(ProcessScope {
             argv,
             deadline_ms,
@@ -558,19 +639,19 @@ fn capability(capability: &mut CapabilityDescriptor) {
             config,
             filter,
         }) => {
-            data(
-                "the process port, which runs it",
-                &mut [argv, deadline_ms, env, filter],
-            );
+            names!("the process port, which runs it": deadline_ms, env);
+            value("the program the process port runs", argv);
+            value("the program the process port runs", filter);
             if let Some(ProcessConfig { name, template }) = config {
-                data("the process port, which writes the file", &mut [name]);
-                file_text(template);
+                names!("the process port, which writes the file": name);
+                value("the program that reads the file", template);
             }
         }
     }
+    Ok(())
 }
 
-fn checker(checker: &mut CheckerDescriptor) {
+fn checker(checker: &mut CheckerDescriptor) -> Checked {
     let CheckerDescriptor {
         name,
         applies_to,
@@ -582,19 +663,14 @@ fn checker(checker: &mut CheckerDescriptor) {
         when,
         description,
     } = checker;
-    data(
-        "the checker registry, by which a field's check is found",
-        &mut [name, applies_to, when],
-    );
-    data(
-        "the check's grants, its codes and its input",
-        &mut [scopes, codes, value, root_arg],
-    );
+    names!("the checker registry, by which a field's check is found": name, applies_to, when);
+    names!("the check's grants, its codes and its input": scopes, codes, value, root_arg);
     words(&mut [description]);
-    args.iter_mut().for_each(field);
+    each("argument", args, |a| &a.name, field)?;
+    Ok(())
 }
 
-fn context(context: &mut ContextDescriptor) {
+fn context(context: &mut ContextDescriptor) -> Checked {
     let ContextDescriptor {
         name,
         description,
@@ -606,38 +682,39 @@ fn context(context: &mut ContextDescriptor) {
         records,
         stale,
     } = context;
-    data(
-        "the context packs, by name, subject and agent",
-        &mut [name, subject, agent, budget],
-    );
-    data(
-        "the pack's settings and its staleness check",
-        &mut [settings, stale],
-    );
+    names!("the context packs, by name, subject and agent": name, subject, agent, budget);
+    names!("the pack's settings and its staleness check": settings, stale);
     words(&mut [description]);
-    for section in sections {
-        let ContextSectionDescriptor {
-            name,
-            selector,
-            tier,
-        } = section;
-        data("the pack, which selects by it", &mut [name, selector, tier]);
-    }
-    for record in records {
-        let ContextRecordDescriptor {
-            field,
-            subject,
-            suggestion,
-        } = record;
-        data("the pack's record check", &mut [field, subject]);
-        words(&mut [suggestion]);
-    }
+    each("section", sections, |s| &s.name, section)?;
+    each("record of", records, |r| &r.field, record)?;
+    Ok(())
+}
+
+fn section(section: &mut ContextSectionDescriptor) -> Checked {
+    let ContextSectionDescriptor {
+        name,
+        selector,
+        tier,
+    } = section;
+    names!("the pack, which selects by it": name, selector, tier);
+    Ok(())
+}
+
+fn record(record: &mut ContextRecordDescriptor) -> Checked {
+    let ContextRecordDescriptor {
+        field,
+        subject,
+        suggestion,
+    } = record;
+    names!("the pack's record check": field, subject);
+    words(&mut [suggestion]);
+    Ok(())
 }
 
 #[cfg(test)]
 mod tests {
-    /// No descriptor is taken apart but whole, and no member is passed over: each is named a word, a file's text or
-    /// data with its reader.
+    /// No descriptor is taken apart but whole, and no member is passed over: each is named a word, or a name
+    /// or a value with its reader.
     #[test]
     fn no_member_is_passed_over() {
         for source in [include_str!("words.rs"), include_str!("words/surfaces.rs")] {

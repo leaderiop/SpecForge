@@ -3,7 +3,8 @@
 //! over the project view. The infer prompt's overview, kind and file scopes,
 //! `specforge infer-guide` and the LSP's keyword completion render it.
 
-use specforge_common::remedy::Data;
+use specforge_common::remedy::{Data, Declared, Values};
+use specforge_graph::field_form::spell;
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -98,8 +99,12 @@ impl KindGuide<'_> {
                     ),
                     required: field.declared().required,
                     description: field.declared().description.clone(),
-                    values: field.enum_values().to_vec().into_iter().map(Data).collect(),
-                    default: field.declared().default_value.clone(),
+                    values: field
+                        .enum_values()
+                        .iter()
+                        .map(|v| Data(v.exact().clone()))
+                        .collect(),
+                    default: (field.declared().declared_default()).map(Declared::into_exact),
                 })
                 .collect(),
             inference_guide: self.guide.clone(),
@@ -152,10 +157,9 @@ fn example_value(field: &FieldRegistryEntry) -> String {
         FieldType::Date => "2026-01-01".into(),
         FieldType::Enum => field
             .declared()
-            .default_value
-            .clone()
+            .declared_default()
             .or_else(|| field.enum_values().first().cloned())
-            .unwrap_or_else(|| "\"...\"".into()),
+            .map_or("\"...\"".into(), |v| spell::value(field.form(), v.exact())),
         FieldType::Identifier => "word".into(),
         FieldType::StringList => "[\"item1\", \"item2\"]".into(),
         FieldType::Reference => "ref_id".into(),
@@ -163,7 +167,8 @@ fn example_value(field: &FieldRegistryEntry) -> String {
         FieldType::Block => "{\n  }".into(),
         FieldType::EnumList => format!(
             "[{}]",
-            field.enum_values().first().map_or("word", String::as_str)
+            (field.enum_values().first())
+                .map_or("word".into(), |v| spell::value(field.form(), v.exact()))
         ),
         FieldType::BlockList => "[\n    { }\n  ]".into(),
     }

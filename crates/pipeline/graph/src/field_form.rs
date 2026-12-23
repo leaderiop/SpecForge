@@ -11,6 +11,7 @@ use std::sync::Arc;
 use serde_json::{Value, json};
 use specforge_common::SourceSpan;
 use specforge_common::find_close_match;
+use specforge_common::remedy::{Declared, listed};
 use specforge_common::shape::{Definitions, Shape};
 use specforge_parser::{FieldEntry, FieldValue, ListItem, Written};
 use specforge_protocol_types::{Decimal, FieldType, FieldWriter};
@@ -94,11 +95,11 @@ impl ValueShape {
 /// Invariant (the module's property test): for every written value `v`,
 /// with `stored = coerce(v).unwrap_or(v)`, `admit(ValueShape::of(&stored),
 /// text)` is `Ok` only if `write(&stored)` conforms to `json_schema()`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct FieldForm {
     field_type: FieldType,
     /// Empty unless `field_type` is `Enum` or `EnumList`.
-    enum_values: Vec<String>,
+    enum_values: Vec<Declared>,
     /// The kinds its references must name (the descriptor's `target_kind` or `target_kinds`); empty when it
     /// declares none.
     targets: Vec<String>,
@@ -112,6 +113,22 @@ pub struct FieldForm {
     writer: Option<FieldWriter>,
     /// A value set at the baseline never changes; `append_only`: the baseline list is a prefix of the current one.
     history: (bool, bool),
+}
+
+/// Its declared values are shown as a message shows them ([`listed`]): a test's output is a place that shows one.
+impl std::fmt::Debug for FieldForm {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("FieldForm")
+            .field("field_type", &self.field_type)
+            .field("enum_values", &listed(&self.enum_values))
+            .field("targets", &self.targets)
+            .field("members", &self.members)
+            .field("bounds", &self.bounds)
+            .field("required", &self.required)
+            .field("writer", &self.writer)
+            .field("history", &self.history)
+            .finish()
+    }
 }
 
 /// Why a field does not take a value: the remedy E061 suggests, if any.
@@ -136,7 +153,9 @@ impl FieldForm {
     /// `enum_values` are an enum's or enum list's declared values; any other type drops them.
     pub fn new(field_type: FieldType, enum_values: Vec<String>) -> Self {
         let enum_values = match field_type {
-            FieldType::Enum | FieldType::EnumList => enum_values,
+            FieldType::Enum | FieldType::EnumList => {
+                enum_values.into_iter().map(Declared::new).collect()
+            }
             _ => Vec::new(),
         };
         Self {
@@ -248,7 +267,7 @@ impl FieldForm {
     }
 
     /// An enum's declared values; empty for every other type.
-    pub fn enum_values(&self) -> &[String] {
+    pub fn enum_values(&self) -> &[Declared] {
         &self.enum_values
     }
 
@@ -389,20 +408,16 @@ impl FieldForm {
             },
             FieldType::Enum if !self.enum_values.is_empty() => {
                 let values = &self.enum_values;
-                let one_of = || Refusal::with(&format!("use one of: {}", values.join(", ")));
                 match shape {
                     ValueShape::String | ValueShape::Identifier
-                        if values.iter().any(|v| v == text) =>
+                        if values.iter().any(|v| v.exact() == text) =>
                     {
                         Ok(())
                     }
-                    ValueShape::String | ValueShape::Identifier => Err(Refusal::with(
-                        &match find_close_match(text, values.iter().map(String::as_str)) {
-                            Some(close) => format!("did you mean '{close}'?"),
-                            None => format!("use one of: {}", values.join(", ")),
-                        },
-                    )),
-                    _ => Err(one_of()),
+                    ValueShape::String | ValueShape::Identifier => {
+                        Err(Refusal::with(&advised(text, values)))
+                    }
+                    _ => Err(Refusal::with(&format!("use one of: {}", listed(values)))),
                 }
             }
             FieldType::String | FieldType::Enum => match shape {
@@ -456,12 +471,8 @@ impl FieldForm {
                 .map(|item| (item.as_str(), dashed_name())),
             FieldType::EnumList if !self.enum_values.is_empty() => {
                 items.iter().enumerate().find_map(|(i, item)| {
-                    if !self.enum_values.contains(item) {
-                        let values = self.enum_values.iter().map(String::as_str);
-                        let advice = match find_close_match(item, values) {
-                            Some(close) => format!("did you mean '{close}'?"),
-                            None => format!("use one of: {}", self.enum_values.join(", ")),
-                        };
+                    if !self.enum_values.iter().any(|v| v.exact() == item) {
+                        let advice = advised(item, &self.enum_values);
                         Some((item.as_str(), Refusal::with(&advice)))
                     } else if items[..i].contains(item) {
                         Some((
@@ -496,7 +507,7 @@ impl FieldForm {
                 json!({"type": "string"})
             }
             FieldType::Enum if self.enum_values.is_empty() => json!({"type": "string"}),
-            FieldType::Enum => json!({"type": "string", "enum": self.enum_values}),
+            FieldType::Enum => json!({"type": "string", "enum": exact(&self.enum_values)}),
             FieldType::Integer | FieldType::Number => {
                 let name = if self.field_type == FieldType::Integer {
                     "integer"
@@ -523,13 +534,29 @@ impl FieldForm {
             }
             FieldType::EnumList => json!({
                 "type": "array",
-                "items": {"type": "string", "enum": self.enum_values},
+                "items": {"type": "string", "enum": exact(&self.enum_values)},
                 "uniqueItems": true,
             }),
             FieldType::Block => self.block_schema(defs),
             FieldType::BlockList => json!({"type": "array", "items": self.block_schema(defs)}),
         }
     }
+}
+
+/// What to write for `text`, which is none of the declared `values`: the close one, else one of them.
+fn advised(text: &str, values: &[Declared]) -> String {
+    match find_close_match(text, values.iter().map(|v| v.exact().as_str())) {
+        Some(close) => format!(
+            "did you mean '{}'?",
+            specforge_common::remedy::printable(close)
+        ),
+        None => format!("use one of: {}", listed(values)),
+    }
+}
+
+/// `values` in a schema, which a value is checked by: as they were declared.
+fn exact(values: &[Declared]) -> Vec<&str> {
+    values.iter().map(|v| v.exact().as_str()).collect()
 }
 
 impl FieldForm {

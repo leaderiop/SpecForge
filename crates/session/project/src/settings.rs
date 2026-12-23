@@ -5,6 +5,7 @@
 //! gate, the severities its presets raise, and the E086, E087 and W166 found, in file order, out. The language
 //! server runs it on an unsaved buffer; the environment runs it once per load.
 
+use specforge_common::remedy::Values;
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{Map, Value};
@@ -465,10 +466,13 @@ fn check(
     };
     let name = printable(name);
     if value.is_null() {
-        return match &setting.descriptor.default {
+        return match setting.descriptor.declared_default() {
             Some(default) => Err(Diagnostic::new(
                 codes::E086,
-                format!("'{name}' cannot be unset: it has a default ({default})"),
+                format!(
+                    "'{name}' cannot be unset: it has a default ({})",
+                    default.printable()
+                ),
             )
             .with_suggestion(format!("remove '{name}' to use the default"))),
             None => Ok(None),
@@ -557,10 +561,16 @@ fn expected(form: &FieldForm) -> String {
         FieldType::Bool => "true or false".to_string(),
         FieldType::Integer | FieldType::Number => form.bounds().describe(),
         FieldType::Enum if !form.enum_values().is_empty() => {
-            format!("one of {}", form.enum_values().join(", "))
+            format!(
+                "one of {}",
+                specforge_common::remedy::listed(form.enum_values())
+            )
         }
         FieldType::EnumList if !form.enum_values().is_empty() => {
-            format!("a list of {}", form.enum_values().join(", "))
+            format!(
+                "a list of {}",
+                specforge_common::remedy::listed(form.enum_values())
+            )
         }
         FieldType::StringList | FieldType::EnumList => "a list of strings".to_string(),
         FieldType::Block | FieldType::BlockList => {
@@ -714,9 +724,9 @@ fn preset(
                     },
                     declared: descriptor.name.clone(),
                 },
-                (None, None) => match &descriptor.default {
+                (None, None) => match descriptor.declared_default() {
                     Some(default) => Setting {
-                        value: Some(default.clone()),
+                        value: Some(default.into_exact()),
                         origin: SettingOrigin::Default,
                         declared: descriptor.name.clone(),
                     },

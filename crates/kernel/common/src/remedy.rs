@@ -19,12 +19,14 @@ use std::borrow::Cow;
 use std::fmt;
 
 mod data;
+mod declared;
 mod diff;
 mod held;
 mod model;
 mod prose;
 
 pub use data::{Exact, exact, exact_json, exact_lines, json_document};
+pub use declared::{Declared, Values, listed, schemas, starter};
 pub use diff::Diff;
 pub use held::{Held, Reply};
 pub(crate) use model::DATA;

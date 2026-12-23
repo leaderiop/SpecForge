@@ -4,7 +4,7 @@ use std::str::FromStr;
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use specforge_common::remedy::Data;
+use specforge_common::remedy::{Data, Declared, Values};
 use specforge_common::shape::Shape;
 use specforge_protocol_types::FieldDescriptor;
 use specforge_registry::{
@@ -271,12 +271,12 @@ impl SchemaField {
             field_type,
             required: declared.required,
             enum_values: matches!(field_type, FieldType::Enum | FieldType::EnumList)
-                .then(|| declared.enum_values.clone())
-                .map(|all| all.into_iter().map(Data).collect()),
+                .then(|| declared.allowed())
+                .map(|all| all.into_iter().map(|v| Data(v.into_exact())).collect()),
             edge: declared.edge.clone().map(Data),
             target_kind: declared.target_kind.clone().map(Data),
             description: declared.description.clone(),
-            default_value: declared.default_value.clone(),
+            default_value: declared.declared_default().map(Declared::into_exact),
             source_extension: Data(source_extension.to_string()),
             members: declared
                 .members

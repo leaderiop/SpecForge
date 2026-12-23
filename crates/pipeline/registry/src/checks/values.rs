@@ -14,7 +14,7 @@ fn form_label(form: &FieldForm) -> String {
     let name = form.field_type().as_str();
     match form.enum_values() {
         [] => name.to_string(),
-        values => format!("{name} ({})", values.join(", ")),
+        values => format!("{name} ({})", specforge_common::remedy::listed(values)),
     }
 }
 

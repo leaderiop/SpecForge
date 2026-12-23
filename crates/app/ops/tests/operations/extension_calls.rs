@@ -72,7 +72,7 @@ fn collector() -> Collector {
         export: "collect__x".to_string(),
         detect: Vec::new(),
         detect_repository: false,
-        run: Vec::new(),
+        run: Default::default(),
         report: Some("report.json".to_string()),
         capture: None,
         writes: false,
@@ -80,7 +80,7 @@ fn collector() -> Collector {
         capability: None,
         answers: Vec::new(),
         config: None,
-        filter: Vec::new(),
+        filter: Default::default(),
         install: None,
         requires: Vec::new(),
     }

@@ -564,5 +564,5 @@ fn a_local_file_declaring_a_peer_with_a_control_character_is_refused_before_anyt
         version: "^1".to_string(),
         optional: false,
     };
-    refused_before_anything_is_written("E027", "0.1.0", &[peer]);
+    refused_before_anything_is_written("E028", "0.1.0", &[peer]);
 }

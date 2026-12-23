@@ -50,7 +50,7 @@ pub(super) fn probe(view: &ProjectView, process: &dyn Process) -> Vec<Finding> {
     let mut answered: Vec<String> = Vec::new();
     for collector in detected_here(view.registries().declarations(), root, git.as_deref()) {
         let lacking: Vec<String> = lookup
-            .program(&collector.run)
+            .program(collector.run.exact())
             .into_iter()
             .chain(lookup.required(&collector.requires))
             .collect();

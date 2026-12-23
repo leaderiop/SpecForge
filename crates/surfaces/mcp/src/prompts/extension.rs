@@ -4,6 +4,7 @@
 //! project's view, so a prompt whose `when` setting is off is neither listed nor found.
 
 use serde_json::Value;
+use specforge_common::remedy::{Values, listed};
 use specforge_ops::extension::prompt::{
     ExtensionPrompt, PromptArgs, RenderError, RenderedPrompt, render,
 };
@@ -22,8 +23,9 @@ fn takes(arg: &PromptArgDescriptor) -> String {
     if let Some(kinds) = &arg.target_kind {
         text = format!("{text} of {}", kinds.replace('|', " or "));
     }
-    if !arg.enum_values.is_empty() {
-        text = format!("{text}: {}", arg.enum_values.join(", "));
+    let allowed = arg.allowed();
+    if !allowed.is_empty() {
+        text = format!("{text}: {}", listed(&allowed));
     }
     match (arg.minimum, arg.maximum) {
         (Some(least), Some(most)) => text = format!("{text} {least}..{most}"),
