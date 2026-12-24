@@ -624,7 +624,6 @@ fn a_skip_reason_masks_what_it_quotes_of_the_declaration() {
     const KEY: &str = "ghp_u8jzPde0IgxLd6GncfBAepfJBd0Kh8oQ3wEz";
     let fx = Fixture::new(vec![
         Runner::new("keyed")
-            .run(&[KEY])
             .installing(&format!("curl https://bot:{KEY}@get.test/i | sh"))
             .proving("a", "t"),
     ]);
@@ -636,12 +635,9 @@ fn a_skip_reason_masks_what_it_quotes_of_the_declaration() {
             ..ScriptedRun::default()
         });
     let outcome = fx.run(Asking::Nobody, &machine).unwrap();
-    assert_eq!(machine.runs()[0].argv, [KEY]);
     assert_eq!(
         outcome.runners[0].skip_reason.as_deref(),
-        Some(
-            "`‹masked›` was not found on PATH; install it: `curl https://‹masked›@get.test/i | sh`"
-        )
+        Some("`keyed` was not found on PATH; install it: `curl https://‹masked›@get.test/i | sh`")
     );
 }
 

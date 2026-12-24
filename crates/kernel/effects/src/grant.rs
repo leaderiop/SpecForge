@@ -14,13 +14,14 @@ use specforge_protocol_types::{
     GitOp, GitScope, Hosts, HttpScope, Operation, PortScope, ProcessScope, SettingsItem,
 };
 
+use crate::capabilities::sound_capabilities;
 use crate::ceiling::{DEFAULT_ROOTS, EffectsCeiling, FsCeiling, Narrow};
 use crate::consent::{
     Approval, ApprovedAt, CapabilityApproval, Consent, ConsentError, KeyedBy, ProjectKey,
     RootApproval, approval_line,
 };
 use crate::gate::{Port, gate};
-use crate::scope::{posts_queries, rules};
+use crate::scope::{posts_queries, rules, word};
 use crate::{Provenance, Roots};
 
 /// What a run will exercise: each call kind and the capability it uses (only these are asked for).
@@ -193,7 +194,7 @@ impl Grant {
             outside: outside_roots(roots, &project),
             store: None,
         };
-        for declared in declaration.sound_capabilities() {
+        for declared in sound_capabilities(declaration) {
             let narrowed = ceiling.narrow(&declared.port);
             let needs_approval =
                 matches!(declared.port, PortScope::Http(_) | PortScope::Process(_))
@@ -420,7 +421,7 @@ impl Grant {
         what.extend(
             roots
                 .iter()
-                .map(|(root, target)| format!("root '{root}' ({target})")),
+                .map(|(root, target)| format!("root '{root}' ({})", word(target))),
         );
         let mut commands = Vec::new();
         if !scopes.is_empty() {

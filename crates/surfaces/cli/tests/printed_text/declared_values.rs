@@ -117,6 +117,37 @@ fn a_host_crate_reads_a_declared_value_through_its_type() {
     );
 }
 
+/// What a capability grants is asked of `specforge_effects::sound_capabilities`, which refuses one a mask would hide a part
+/// of (D-35(1)): the protocol's method of that name knows no mask, so only the one function reads past it.
+#[specforge_test_macros::test(requirement = "FEATURE-128")]
+fn a_host_crate_asks_effects_which_capabilities_are_served() {
+    let crates = repo_root().join("crates");
+    let mut files = Vec::new();
+    sources(&crates, &mut files);
+    let mut asking: Vec<String> = files
+        .iter()
+        .filter(|file| {
+            let code = std::fs::read_to_string(file).unwrap();
+            let code = Lexed::of(&code).production();
+            let code = code.replace("specforge_effects::capability_problems(", "");
+            [".sound_capabilities(", "capability_problems("]
+                .iter()
+                .any(|asked| code.contains(asked))
+        })
+        .map(|file| file.strip_prefix(&crates).unwrap())
+        .map(|name| name.to_string_lossy().replace('\\', "/"))
+        .filter(|name| name.contains("/src/") && !name.ends_with("/tests.rs"))
+        .filter(|name| !name.starts_with("leaf/protocol-types/"))
+        .collect();
+    asking.sort();
+    assert_eq!(
+        asking,
+        // The one place that adds the mask's refusals to the protocol's.
+        ["kernel/effects/src/capabilities.rs"],
+        "ask `specforge_effects::sound_capabilities(declaration)`"
+    );
+}
+
 #[test]
 fn the_scan_finds_a_field_and_no_method() {
     assert_eq!(

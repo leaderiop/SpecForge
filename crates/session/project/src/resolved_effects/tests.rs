@@ -20,6 +20,51 @@ fn declaring(capabilities: Value) -> ExtensionDeclaration {
     declaration
 }
 
+/// What a person approves is what is read (D-35(1)): a root outside the project whose name or path an approval would
+/// show masked is not used, the spec root among them; inside the project nothing is asked, so it is.
+#[test]
+fn a_root_an_approval_would_mask_is_e109_and_never_reached() {
+    const KEY: &str = "ghp_u8jzPde0IgxLd6GncfBAepfJBd0Kh8oQ3wEz";
+    let dir = tempfile::tempdir().unwrap();
+    let base = dir.path().canonicalize().unwrap();
+    let project = base.join("proj");
+    for made in ["proj/spec", &format!("proj/{KEY}"), KEY, "plain", "a b"] {
+        std::fs::create_dir_all(base.join(made)).unwrap();
+    }
+    let text = serde_json::to_string_pretty(&json!({
+        "spec_root": format!("../{KEY}"),
+        "roots": {
+            "hidden": format!("../{KEY}"),
+            "sk-21f575e1710302d99b29fac9c2b7d266": "../plain",
+            "inside": KEY,
+            "plain": "../a b",
+        },
+    }))
+    .unwrap();
+    let mut resolved = ResolvedEffects::resolve(Some(&text), &[]);
+    let spec = base.join(KEY);
+    resolved.locate(Some(&text), &project, &spec);
+    let not_used = |key: &str| format!("`{key}` in specforge.json is not used: {HIDDEN}");
+    let found: Vec<_> = resolved
+        .diagnostics
+        .iter()
+        .map(|d| (d.code.as_str(), d.message.as_str(), d.span.is_some()))
+        .collect();
+    assert_eq!(
+        found,
+        [
+            ("E109", not_used("roots.hidden").as_str(), true),
+            ("E109", not_used("roots.‹masked›").as_str(), true),
+            ("E109", not_used("spec_root").as_str(), true),
+        ]
+    );
+    let roots = resolved.with_named(Roots::new(&project, &spec));
+    let mut named: Vec<&str> = roots.named().map(|(name, _)| name).collect();
+    named.sort_unstable();
+    assert_eq!(named, ["inside", "plain"]);
+    assert_eq!(roots.get(&specforge_protocol_types::Root::Spec), None);
+}
+
 #[test]
 fn an_absent_port_is_open_off_removes_it_and_an_object_keeps_what_it_lists() {
     let resolved = resolve(json!({"effects": {

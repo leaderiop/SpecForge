@@ -1069,7 +1069,9 @@ the host's gate allows for its port) and what it reaches on one `port`:
 - `git`: `ops` (`read`, `write`).
 
 `name` is a scope name (`[a-z][a-z0-9-]*`), unique in the extension; approvals and `specforge grants` name it. A
-capability that is not sound is W021 and grants nothing: a name that is no scope name or is repeated, no `why`, an
+capability that is not sound is W021 and grants nothing: one whose name, `argv`, `filter`, `env`, config, hosts, roots or
+secret header holds text that reads as a credential (an approval shows it masked, so what a person approves would not
+be what runs; an extension needs no key in its declaration), a name that is no scope name or is repeated, no `why`, an
 empty `argv`, an http capability with no host, a host that is no host or `*.`-prefixed host, a scheme other than
 `http` or `https`, a `write` whose `call_kinds` are empty or name a kind other than `collect` and `command`, a `POST`
 or a `max_bytes` on `from_values` hosts, a `max_bytes` over 16 MiB or a sixteenth of the memory, a `config` whose

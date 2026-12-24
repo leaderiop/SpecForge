@@ -25,7 +25,7 @@ pub fn posts_queries(scope: &PortScope, call_kinds: &[Operation]) -> bool {
 /// `http`'s line for a person, its POST read `POST (query)` when it `queries` ([`posts_queries`]).
 pub fn http_line(http: &HttpScope, queries: bool) -> String {
     let hosts = match &http.hosts {
-        Hosts::List(hosts) => hosts.join(","),
+        Hosts::List(hosts) => words(hosts, ","),
         Hosts::FromValues => "the hosts the project's values name".to_string(),
     };
     let methods = if http.methods.is_empty() {
@@ -43,7 +43,7 @@ pub fn http_line(http: &HttpScope, queries: bool) -> String {
     let schemes = if http.schemes.is_empty() {
         "http,https".to_string()
     } else {
-        http.schemes.join(",")
+        words(&http.schemes, ",")
     };
     format!("http {methods} {schemes} {hosts}")
 }
@@ -225,7 +225,7 @@ impl ScopeRules for FsScope {
             if self.roots.is_empty() {
                 "spec,project".to_string()
             } else {
-                self.roots.join(",")
+                words(&self.roots, ",")
             }
         )
     }
@@ -267,27 +267,19 @@ impl ScopeRules for ProcessScope {
 
     fn summary(&self) -> String {
         let mut line = format!("process {}", argv_line(&self.argv));
-        // What the program receives, as exactly as it holds: a command no request is admitted on runs only as the
-        // host's collector command, in the caller's environment; another inherits or is set what it declares. Either
-        // passes no credential (the process runner's credential filter).
-        if !self.env.is_empty() {
-            let env = self.env.join(",");
-            line.push_str(&if host_run_only(self) {
-                format!(", runs in the caller's environment less credentials (reads {env})")
-            } else {
-                format!(", inherits or sets {env}, never a credential")
-            });
+        if let Some(environment) = environment(self) {
+            line.push_str(&format!(", {environment}"));
         }
         if let Some(config) = &self.config {
             let digest = Sha256::of(config.template.as_bytes()).to_string();
             line.push_str(&format!(
                 ", writes {} (sha256:{})",
-                config.name,
+                word(&config.name),
                 &digest[..12]
             ));
         }
-        if !self.filter.is_empty() {
-            line.push_str(&format!(", takes a filter as {}", argv_line(&self.filter)));
+        if let Some(filter) = filter(self) {
+            line.push_str(&format!(", {filter}"));
         }
         line
     }
@@ -354,10 +346,69 @@ fn lowercase_list<T: serde::Serialize>(items: &[T]) -> String {
     names(items).join(",")
 }
 
-/// `argv` in the line a person approves or reads: an argument is a value its program gets as it was declared, line
-/// breaks and all, so each control and bidirectional character is written as its escape here.
-pub(crate) fn argv_line(argv: &[String]) -> String {
-    specforge_common::remedy::exact(&argv.join(" ")).into()
+/// The environment `scope`'s program gets, as a person approves it: a command no request is admitted on runs only as the
+/// host's collector command, in the caller's environment; another inherits or is set what it declares. Either passes no
+/// credential (the process runner's credential filter). `None`: it declares no variable.
+pub fn environment(scope: &ProcessScope) -> Option<String> {
+    let env = words(&scope.env, ",");
+    match (scope.env.is_empty(), host_run_only(scope)) {
+        (true, _) => None,
+        (_, true) => Some(format!(
+            "runs in the caller's environment less credentials (reads {env})"
+        )),
+        (_, false) => Some(format!("inherits or sets {env}, never a credential")),
+    }
+}
+
+/// The arguments a caller's filter adds to `scope`'s command, as a person approves them; `None`: it takes no filter.
+pub fn filter(scope: &ProcessScope) -> Option<String> {
+    (!scope.filter.is_empty()).then(|| format!("takes a filter as {}", argv_line(&scope.filter)))
+}
+
+/// `argv` in every line that shows a command (D-35(5)): the question a person answers, `grants`, W170, `running`, a
+/// refusal. Each argument is one [`word`], so where it ends is read, and what is read back is what runs.
+pub fn argv_line(argv: &[String]) -> String {
+    words(argv, " ")
+}
+
+/// A config file's `template` as the question shows it (D-35(5)): each of its lines on one, indented, a backslash
+/// doubled and what [`word`] escapes escaped, so a typed `\n` or a carriage return is never a line's end; its last line
+/// says so when no line break ends it.
+pub fn template_lines(template: &str) -> String {
+    let (text, unended) = match template.strip_suffix('\n') {
+        Some(text) => (text, ""),
+        None => (template, "  (no line break ends the last line)\n"),
+    };
+    let mut lines: String = text
+        .split('\n')
+        .map(|line| {
+            let quoted = format!("{line:?}");
+            format!("  {}\n", quoted[1..quoted.len() - 1].replace("\\\"", "\""))
+        })
+        .collect();
+    lines.push_str(unended);
+    lines
+}
+
+/// Each of `items` as one [`word`], joined by `by`.
+fn words(items: &[String], by: &str) -> String {
+    let words: Vec<String> = items.iter().map(|item| word(item)).collect();
+    words.join(by)
+}
+
+/// `text` as one word of a line a person approves: bare when it holds only letters, digits and `@%+=:,./_-{}*`, else
+/// in double quotes as Rust writes a string (a quote and a backslash behind a backslash, a line break `\n`, a control,
+/// an invisible or a bidirectional character its code), so two texts never read alike.
+pub fn word(text: &str) -> String {
+    let bare = !text.is_empty()
+        && text
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "@%+=:,./_-{}*".contains(c));
+    if bare {
+        text.to_string()
+    } else {
+        format!("{text:?}")
+    }
 }
 
 /// Whether `argv` names a placeholder the host fills (`{report}`, `{config}`): a command only the host runs.

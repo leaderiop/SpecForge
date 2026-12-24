@@ -190,13 +190,15 @@ impl ResourceEntry {
 
 /// Whether `declaration` can ask for what an effects mode decides: an http or process capability.
 fn effectful(declaration: &specforge_protocol_types::ExtensionDeclaration) -> bool {
-    declaration.sound_capabilities().iter().any(|capability| {
-        matches!(
-            capability.port,
-            specforge_protocol_types::PortScope::Http(_)
-                | specforge_protocol_types::PortScope::Process(_)
-        )
-    })
+    specforge_effects::sound_capabilities(declaration)
+        .iter()
+        .any(|capability| {
+            matches!(
+                capability.port,
+                specforge_protocol_types::PortScope::Http(_)
+                    | specforge_protocol_types::PortScope::Process(_)
+            )
+        })
 }
 
 impl ExtensionSurfaceTable {

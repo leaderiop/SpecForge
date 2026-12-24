@@ -38,10 +38,9 @@ pub enum Question<'q> {
         why: &'q str,
         /// The project it is approved for.
         project: &'q str,
-        /// A process capability's command line, as declared (`{report}` unexpanded).
-        command: Option<&'q [String]>,
-        /// The config file that command reads, as declared (ADR 0348 D3): a person approves its text with it.
-        config: Option<&'q specforge_protocol_types::ProcessConfig>,
+        /// A process capability's command, as declared (`{report}` unexpanded), with what it is given: its environment,
+        /// its filter and the config file it reads (ADR 0348 D3), whose text a person approves with it.
+        command: Option<&'q specforge_protocol_types::ProcessScope>,
     },
     /// A named root resolves outside the project and needs this machine's approval.
     Root {
@@ -238,7 +237,6 @@ mod tests {
             why: "run the tests",
             project: "/p",
             command: None,
-            config: None,
         }));
 
         assert_eq!(

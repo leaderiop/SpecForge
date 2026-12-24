@@ -112,7 +112,7 @@ fn collect_at(options: &Args, terminal: &Terminal, ports: &specforge_effects::Po
             "running {} ({}): {}",
             collector.name,
             collector.extension,
-            argv.join(" ")
+            specforge_effects::scope::argv_line(argv)
         ));
     };
     let consent = specforge_ops::consent::UserConsent::user(root.dir());

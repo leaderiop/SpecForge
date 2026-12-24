@@ -664,19 +664,19 @@ fn a_root_name_has_a_limit() {
 
 /// A root's name and target are `specforge.json`'s text: a credential either holds (an OpenRouter key naming the
 /// directory, a DeepSeek key naming the root) is masked wherever `grants` and `doctor` list the root, in the human
-/// listing and in the JSON alike.
+/// listing and in the JSON alike. One outside the project would be approved by what the mask left, so it is E109 and
+/// never asked for (D-35(1)).
 #[cfg(unix)]
 #[test]
 fn a_root_s_name_and_target_are_listed_with_a_credential_masked() {
+    const NAMED: &str = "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";
     let outside = TempDir::new().unwrap();
-    let target = outside
-        .path()
-        .join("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");
-    std::fs::create_dir(&target).unwrap();
+    std::fs::create_dir(outside.path().join(NAMED)).unwrap();
     let fx = Fixture::with_roots(&format!(
-        r#","roots":{{"sk-21f575e1710302d99b29fac9c2b7d266":{}}}"#,
-        serde_json::to_string(target.to_str().unwrap()).unwrap()
+        r#","roots":{{"sk-21f575e1710302d99b29fac9c2b7d266":"{NAMED}","away":{}}}"#,
+        serde_json::to_string(outside.path().join(NAMED).to_str().unwrap()).unwrap()
     ));
+    std::fs::create_dir(fx.project.root().join(NAMED)).unwrap();
     for args in [
         &["grants"][..],
         &["doctor"],
@@ -702,5 +702,17 @@ fn a_root_s_name_and_target_are_listed_with_a_credential_masked() {
             .unwrap()
             .ends_with("/‹masked›"),
         "{listed}"
+    );
+    assert_eq!(listed["roots"].as_array().unwrap().len(), 1, "{listed}");
+    let checked = fx.cmd(&["check", "--format", "json"]).output().unwrap();
+    let checked: serde_json::Value = serde_json::from_slice(&checked.stdout).unwrap();
+    let refused = |d: &&serde_json::Value| d["code"] == "E109";
+    let refused: Vec<_> = checked.as_array().unwrap().iter().filter(refused).collect();
+    assert_eq!(refused.len(), 1, "{checked}");
+    assert!(
+        refused[0]["message"].as_str().unwrap().starts_with(
+            "`roots.away` in specforge.json is not used: it lies outside the project, and its name or its path holds"
+        ),
+        "{checked}"
     );
 }

@@ -215,7 +215,10 @@ fn a_collector_that_declares_no_command_is_e045() {
     assert_eq!(refusal.error.kind, OpErrorKind::SchemaMismatch);
     assert_eq!(refusal.error.code, "E045");
     assert!(
-        refusal.error.message.contains("declares no command"),
+        refusal
+            .error
+            .message
+            .contains("its capability 'acme' is refused (W021"),
         "{refusal:?}"
     );
     untouched(&fx, &machine);

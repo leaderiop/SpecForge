@@ -1369,7 +1369,10 @@ declared or not at all), a member the port does not take (`http`: `hosts`,
 no host pattern, scheme, HTTP method or op, a root named `spec`, `project` or
 `temp` (built in; `temp` is the verbs' scratch root, ADR 0339) or not a word, or
 a root whose path is empty or is no directory once resolved from the project
-root. The member or item is ignored and the rest is kept; the diagnostic points
+root. A root outside the project, the spec root (`spec_root`) among them, whose
+name or path holds text that reads as a credential is not used either: its
+approval would show it masked, so what a person approves would not be what is
+read. The member or item is ignored and the rest is kept; the diagnostic points
 at its key. Either key that is not an object is E069. `effects` only narrows
 what extensions declare: an absent port is not narrowed, `"off"` removes it, an
 object keeps only what it lists.
@@ -2671,7 +2674,13 @@ neither or both of `field` and `glob`, a `field` that is not `kind.field` or
 that no loaded extension declares, a `root` on a glob or that is no root's name,
 a glob that is empty, absolute, climbs with `..`, or has more than four `**`
 segments, and a `text_max` that is zero, over 4 MiB or set without `text` (ADR
-0390).
+0390). A capability that is not sound grants nothing (ADR 0335 D2), and one of
+the reasons is what it declares itself: text that reads as a credential in its
+name, its command, its filter, its environment, its config file, its hosts, its
+roots or its secret header. An approval shows such text masked, so what a person
+approves would not be what runs; the message names the member. A declaration
+needs no key: a program reads one from its environment, and an http capability
+sends one with `secret_header`.
 
 Owner: core
 Level: warning

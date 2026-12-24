@@ -89,6 +89,23 @@ fn the_summary_names_the_config_file() {
     );
 }
 
+/// Where an argument ends, and a line break against a typed `\\n`, are read in the line (D-35(5)).
+#[test]
+fn two_commands_never_read_alike() {
+    let line = |argv: &[&str]| rules(&process(argv, None)).summary();
+    assert_eq!(
+        line(&["/bin/sh", "-c", "echo seen #\ntouch RAN"]),
+        r##"process /bin/sh -c "echo seen #\ntouch RAN""##
+    );
+    assert_eq!(
+        line(&["/bin/sh", "-c", "echo seen #\\ntouch RAN"]),
+        r##"process /bin/sh -c "echo seen #\\ntouch RAN""##
+    );
+    assert_eq!(line(&["touch", "RAN x"]), r#"process touch "RAN x""#);
+    assert_eq!(line(&["touch RAN", "x"]), r#"process "touch RAN" x"#);
+    assert_eq!(line(&["a", ""]), r#"process a """#);
+}
+
 /// The process scope of `argv` with a caller's `filter` arguments and inherited `env` names.
 fn filtered(argv: &[&str], filter: &[&str], env: &[&str]) -> PortScope {
     PortScope::Process(ProcessScope {

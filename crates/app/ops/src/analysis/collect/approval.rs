@@ -114,7 +114,7 @@ fn unapproved(
 fn e059(argv: &[String], extension: &str, kept: &str, store: Option<&str>) -> OpError {
     let mut message = format!(
         "running `{}` needs approval for this project",
-        argv.join(" ")
+        specforge_effects::scope::argv_line(argv)
     );
     if let Some(store) = store {
         message.push_str(&format!(" ({store})"));

@@ -508,7 +508,7 @@ fn unknown_extension(view: &ProjectView, extension: &str) -> OpError {
         .registries()
         .declarations()
         .iter()
-        .filter(|d| !d.sound_capabilities().is_empty())
+        .filter(|d| !specforge_effects::sound_capabilities(d).is_empty())
         .map(|d| d.name())
         .collect();
     OpError::new(

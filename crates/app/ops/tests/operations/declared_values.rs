@@ -70,7 +70,7 @@ fn a_two_line_script_runs_whole_for_the_host_and_for_a_guest() {
     let approved = grant.capabilities()[0].summary();
     assert_eq!(
         approved,
-        "process sh -c echo one\\u{a}printf 'a\\tb\\u{9}%s\\n' two\\u{a}exit 3"
+        r#"process sh -c "echo one\nprintf 'a\\tb\t%s\\n' two\nexit 3""#
     );
     let ports = Ports {
         process: Arc::new(specforge_process::Runner),

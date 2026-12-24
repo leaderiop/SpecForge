@@ -258,7 +258,7 @@ pub fn capture(
             crate::NOT_IN_JOURNAL,
             format!(
                 "`{}` was never run with its output captured: replay answers from the effects journal alone",
-                run.argv.join(" ")
+                specforge_effects::scope::argv_line(&run.argv)
             ),
         )),
         Served::NotPerformed(_) | Served::Local => Err(OpError::new(

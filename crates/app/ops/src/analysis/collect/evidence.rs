@@ -12,6 +12,7 @@ use super::{Collector, Mode, fail};
 use crate::machine::{CollectorCommand, CollectorMachine, Ran, RunFailure, RunnerOutput};
 use crate::{Containment, Held, OpError, OpErrorKind};
 use specforge_common::codes;
+use specforge_effects::scope::argv_line;
 use specforge_project::file_reads::FileSource;
 use specforge_protocol_types::CollectReportFile;
 use std::path::{Path, PathBuf};
@@ -136,12 +137,18 @@ impl<'m> Source<'m> {
                     filter,
                 );
                 if argv.is_empty() {
+                    let why = match &collector.capability {
+                        Some(name) => format!(
+                            "its capability '{name}' is refused (W021, `specforge check` says why)"
+                        ),
+                        None => "it declares no command".to_string(),
+                    };
                     return Err(fail(
                         OpErrorKind::SchemaMismatch,
                         codes::E045,
                         format!(
-                            "collector '{}' of {} declares no command, so it cannot run the tests; collect from the \
-                             report they already wrote",
+                            "collector '{}' of {} cannot run the tests: {why}; collect from the report they already \
+                             wrote",
                             collector.name, collector.extension
                         ),
                     ));
@@ -264,7 +271,7 @@ impl NotRan {
         match self {
             NotRan::Said(message) => message,
             NotRan::NotFound => {
-                let program = argv.first().map_or("", String::as_str);
+                let program = argv_line(&argv[..argv.len().min(1)]);
                 match &collector.install {
                     Some(line) => {
                         format!("`{program}` was not found on PATH; install it: `{line}`")
@@ -348,8 +355,10 @@ fn run_command(
                 NotRan::Said(format!("{}: {e}", held.named.display()))
             }
             (RunFailure::Capture(e) | RunFailure::NotRun(e), _) => {
-                NotRan::Said(format!("failed to run `{}`: {e}", argv.join(" ")))
+                NotRan::Said(format!("failed to run `{}`: {e}", argv_line(argv)))
             }
-            (RunFailure::Stopped { why }, _) => NotRan::Said(format!("`{}` {why}", argv.join(" "))),
+            (RunFailure::Stopped { why }, _) => {
+                NotRan::Said(format!("`{}` {why}", argv_line(argv)))
+            }
         })
 }

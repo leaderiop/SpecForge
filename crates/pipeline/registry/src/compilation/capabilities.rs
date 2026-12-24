@@ -1,9 +1,8 @@
 //! The capabilities an extension declares (ADR 0335 D2.1): the problems the declaration check reports (W021). A
-//! capability with one grants nothing (`ExtensionDeclaration::sound_capabilities`).
+//! capability with one grants nothing (`specforge_effects::sound_capabilities`).
 
 use specforge_protocol_types::{
-    ExtensionDeclaration, INSTALL_LINE_MAX, Owner, capability_problems, is_install_line,
-    is_program_name,
+    ExtensionDeclaration, INSTALL_LINE_MAX, Owner, is_install_line, is_program_name,
 };
 
 /// The messages (W021) about the capabilities `declaration` makes, and about its collectors' `capability`: a
@@ -22,7 +21,7 @@ pub(crate) fn problems(declaration: &ExtensionDeclaration) -> Vec<String> {
                 collector.name
             )
         });
-    capability_problems(declaration)
+    specforge_effects::capability_problems(declaration)
         .into_iter()
         .map(|problem| match problem.owner {
             Owner::Capability(index) => format!(

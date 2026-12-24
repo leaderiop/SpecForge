@@ -110,8 +110,7 @@ impl DeclaredCapability {
 
 /// Every sound capability `declaration` declares (one with a W021 grants nothing), in declaration order.
 pub fn declared_capabilities(declaration: &ExtensionDeclaration) -> Vec<DeclaredCapability> {
-    declaration
-        .sound_capabilities()
+    specforge_effects::sound_capabilities(declaration)
         .into_iter()
         .map(|c| DeclaredCapability {
             name: specforge_common::remedy::Data(c.name.clone()),

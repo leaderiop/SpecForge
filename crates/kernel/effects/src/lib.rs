@@ -7,6 +7,7 @@
 //! It also holds the policy that decides each effect: [`grant`] (declared, gated, under the [`ceiling`] and approved),
 //! [`consent`] (the machine's approvals) and [`scope`] (what each kind of scope means).
 
+mod capabilities;
 pub mod ceiling;
 pub mod consent;
 pub mod contained;
@@ -26,6 +27,7 @@ pub mod scope;
 pub mod testing;
 mod time;
 
+pub use capabilities::{capability_problems, sound_capabilities};
 pub use ceiling::{EffectsCeiling, FsCeiling, GitCeiling, HttpCeiling, Narrow, Narrowed, Removed};
 pub use consent::{
     Approval, Approvals, ApprovedAt, CapabilityApproval, Consent, ConsentError, KeyedBy,

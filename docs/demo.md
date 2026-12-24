@@ -127,6 +127,8 @@ fn rejects_an_empty_name() { ... }
 $ specforge collect
 @rust/test wants to run this command in …/examples/shop:
   cargo-nextest nextest run --workspace --no-tests=warn --tool-config-file specforge:{config} --profile specforge
+and runs in the caller's environment less credentials (reads CARGO_*,RUSTUP_*,RUSTC,RUSTC_*,RUSTFLAGS)
+and takes a filter as -E {filter}
 and writes nextest.toml, which it reads as {config}:
   [profile.specforge]
   fail-fast = false

@@ -84,7 +84,7 @@ pub fn collectors(declarations: &[ExtensionDeclaration]) -> Vec<Collector> {
     declarations
         .iter()
         .flat_map(|d| {
-            let sound = d.sound_capabilities();
+            let sound = specforge_effects::sound_capabilities(d);
             d.collectors.iter().map(move |c| {
                 let process = c
                     .capability
