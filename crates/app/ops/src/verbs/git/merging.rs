@@ -172,6 +172,7 @@ pub fn merge(
     let merging = Merging {
         fast_forward: mode,
         message,
+        name: revision.to_string(),
         no_commit: request.no_commit,
         squash: request.squash,
     };

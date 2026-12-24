@@ -9,7 +9,9 @@ use specforge_common::remedy::printable;
 use specforge_effects::git::{GitError, GitPlace, Staging};
 
 use crate::failed;
+use crate::files::{Files, Way, converted};
 use crate::racy::write_index;
+use crate::write::only_left_out;
 
 /// Whether the file at `path` is `at`, or under it; `*` is every file's.
 fn named(at: &str, path: &Path) -> bool {
@@ -54,6 +56,15 @@ fn changed(
         .collect())
 }
 
+/// The files `index` does not hold, as a stash takes them; a repository of its own is one path.
+pub(crate) fn untracked(
+    repo: &git2::Repository,
+    index: &git2::Index,
+) -> Result<Vec<PathBuf>, git2::Error> {
+    let found = changed(repo, index, &["*".into()], Untracked::In)?;
+    Ok(found.into_iter().map(|(path, _)| path).collect())
+}
+
 /// `staging` written into the index of `repo`, which is `place`'s.
 pub(crate) fn stage(
     repo: &git2::Repository,
@@ -61,27 +72,34 @@ pub(crate) fn stage(
     staging: &Staging,
 ) -> Result<(), GitError> {
     let staged = |e: git2::Error| failed("stage the files", &e);
+    let worktree = Files::of(repo, place, "stage the files")?;
+    let left_out = |path: &Path| {
+        let path = gix::path::to_unix_separators_on_windows(gix::path::into_bstr(path));
+        worktree.left_out(&path)
+    };
     let mut index = repo.index().map_err(|e| failed("read the index", &e))?;
     for path in staging.add.iter().filter(|path| *path != "*") {
-        added(place, repo, &index, path, staging.force)?;
+        added(place, repo, &index, path, staging.force, &left_out)?;
     }
     let take = |index: &mut git2::Index, paths: &[String], untracked| {
         for (path, there) in changed(repo, index, paths, untracked).map_err(staged)? {
             if staging.except.iter().any(|except| named(except, &path)) {
                 continue;
             }
+            // as git: a file left out is not deleted, and a new one there waits until it is taken in
+            if left_out(&path) {
+                match index.get_path(&path, 0) {
+                    Some(_) => continue,
+                    None => return Err(only_left_out(&path.display().to_string())),
+                }
+            }
             if !there {
                 index.remove_path(&path).map_err(staged)?;
                 continue;
             }
             staged_once(&place.toplevel, &path)?;
-            // libgit2 runs no filter driver, so the file would be staged raw
-            if let Some(driver) = filter_driver(repo, &path)? {
-                return Err(GitError(format!(
-                    "{} names the filter driver `{driver}` in its attributes, which specforge does not run: stage it \
-                     with git",
-                    path.display(),
-                )));
+            if let Some(why) = converted(repo, &path, Way::In)? {
+                return Err(GitError(format!("{why}: stage it with git")));
             }
             // A repository of its own is staged as the commit it is at, and says so, as in git: a clone of this
             // repository gets no file of it.
@@ -112,7 +130,7 @@ pub(crate) fn stage(
     if !staging.remove.is_empty() {
         let removed: Vec<PathBuf> = (index.iter())
             .map(|entry| gix::path::from_byte_slice(&entry.path).to_path_buf())
-            .filter(|path| staging.remove.iter().any(|at| named(at, path)))
+            .filter(|path| staging.remove.iter().any(|at| named(at, path)) && !left_out(path))
             .collect();
         for path in removed {
             index.remove_path(&path).map_err(staged)?;
@@ -142,19 +160,6 @@ fn staged_once(top: &Path, path: &Path) -> Result<(), GitError> {
     })
 }
 
-/// The filter driver `path`'s attributes name (`filter=lfs`), when they name one: git has no driver of its own, so
-/// any is a program the repository's config would run.
-fn filter_driver(repo: &git2::Repository, path: &Path) -> Result<Option<String>, GitError> {
-    let value = repo
-        .get_attr_bytes(path, "filter", git2::AttrCheckFlags::FILE_THEN_INDEX)
-        .map_err(|e| failed("read the attributes", &e))?;
-    Ok(match git2::AttrValue::from_bytes(value) {
-        git2::AttrValue::String(driver) => Some(driver.to_string()),
-        git2::AttrValue::Bytes(driver) => Some(String::from_utf8_lossy(driver).into_owned()),
-        git2::AttrValue::True | git2::AttrValue::False | git2::AttrValue::Unspecified => None,
-    })
-}
-
 /// `git add`'s refusals of a path it is given (from the repository's top): one that matches no file on disk or in
 /// the index, and an ignored one the index does not track, unless `force`.
 fn added(
@@ -163,14 +168,18 @@ fn added(
     index: &git2::Index,
     path: &str,
     force: bool,
+    left_out: &dyn Fn(&Path) -> bool,
 ) -> Result<(), GitError> {
     let under = format!("{path}/");
-    let tracked = index.iter().any(|entry| {
-        let at = entry.path.as_slice();
-        at == path.as_bytes() || at.starts_with(under.as_bytes())
-    });
-    if tracked {
-        return Ok(());
+    let mut tracked = (index.iter())
+        .map(|entry| entry.path)
+        .filter(|at| at == path.as_bytes() || at.starts_with(under.as_bytes()))
+        .peekable();
+    if tracked.peek().is_some() {
+        return match tracked.any(|at| !left_out(gix::path::from_byte_slice(&at))) {
+            true => Ok(()),
+            false => Err(only_left_out(path)),
+        };
     }
     if std::fs::symlink_metadata(place.toplevel.join(path)).is_err() {
         return Err(GitError(format!("{path} did not match any files")));

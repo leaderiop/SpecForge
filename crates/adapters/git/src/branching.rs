@@ -7,9 +7,10 @@ use std::path::{Path, PathBuf};
 use specforge_effects::git::{GitError, GitPlace, Sha, SwitchTo};
 use specforge_effects::leftover::whole;
 
+use crate::files::{Files, clone_into, entries, head_commit, tree_of, worktree_at, worktree_gone};
 use crate::head::{HeldHead, oid};
 use crate::held::{makeable, not_made, under};
-use crate::write::{gix_owned, libgit2, libgit2_read, owned, safe};
+use crate::write::{gix_owned, libgit2, libgit2_read};
 use crate::{failed, id};
 
 /// `refs/heads/<name>`, refused when it is no valid branch name.
@@ -164,12 +165,11 @@ fn switched(
     let mut head = HeldHead::alone(&heads, place, what)?;
     let made = match to {
         SwitchTo::Existing => None,
-        SwitchTo::MadeHere => {
-            Some((head.at.clone()).ok_or_else(|| GitError("HEAD has no commit yet".into()))?)
-        }
+        // before the first commit there is no branch to make: `HEAD` names the new one, as git
+        SwitchTo::MadeHere => head.at.clone(),
         SwitchTo::MadeAt(at) => Some(at.clone()),
     };
-    if made.is_some() {
+    if to != SwitchTo::Existing {
         let new = format!("the branch {branch}");
         free(repo, &full, &new)?;
         head.lock(&full, what)?;
@@ -182,10 +182,10 @@ fn switched(
             Some(at) => repo.find_object(oid(at)?, None),
             None => repo.revparse_single(&full),
         }
-        .and_then(|object| object.peel(git2::ObjectType::Commit))
+        .and_then(|object| object.peel_to_commit())
         .map_err(|e| failed(&format!("find the branch {branch}"), &e))?;
-        repo.checkout_tree(&target, Some(&mut safe()))
-            .map_err(|e| failed(what, &e))?;
+        let from = entries(&tree_of(head_commit(repo)?.as_ref())?);
+        Files::of(repo, place, what)?.forward(&from, &mut tree_of(Some(&target))?, None)?;
     }
     head.switch_to(&full, made.as_ref())
 }
@@ -215,8 +215,6 @@ pub(crate) fn worktree_add(place: &GitPlace, path: &Path, branch: &str) -> Resul
     let reference = repo
         .find_reference(&branch_ref(branch)?.to_string())
         .map_err(|e| failed(&format!("find the branch {branch}"), &e))?;
-    let mut options = git2::WorktreeAddOptions::new();
-    options.reference(Some(&reference));
     // as git: the parents are made, and two worktrees of one directory name take two records
     let missing: Vec<&Path> = (path.ancestors().skip(1))
         .take_while(|dir| !dir.exists())
@@ -225,14 +223,13 @@ pub(crate) fn worktree_add(place: &GitPlace, path: &Path, branch: &str) -> Resul
         std::fs::create_dir_all(parent)
             .map_err(|e| failed(&format!("make {}", parent.display()), &e))?;
     }
-    let added = repo.worktree(&free_record(place, name), path, Some(&options));
+    let added = worktree_at(&repo, place, &free_record(place, name), path, &reference);
     if added.is_err() {
         for dir in missing {
             let _ = std::fs::remove_dir(dir);
         }
     }
-    added.map_err(|e| failed(&format!("add a worktree at {}", path.display()), &e))?;
-    Ok(())
+    added
 }
 
 /// The first of `name`, `name1`, `name2`… no record under `worktrees/` holds, as git numbers them.
@@ -269,10 +266,7 @@ fn linked(repo: &git2::Repository, path: &Path) -> Result<git2::Worktree, GitErr
 pub(crate) fn worktree_remove(place: &GitPlace, path: &Path) -> Result<(), GitError> {
     let repo = libgit2(place)?;
     let worktree = linked(&repo, path)?;
-    let mut options = git2::WorktreePruneOptions::new();
-    options.valid(true).working_tree(true);
-    worktree
-        .prune(Some(&mut options))
+    worktree_gone(&worktree)
         .map_err(|e| failed(&format!("remove the worktree at {}", path.display()), &e))
 }
 
@@ -294,24 +288,13 @@ pub(crate) fn init(dir: &Path) -> Result<bool, GitError> {
     Ok(true)
 }
 
-/// libgit2 clones a path in process, where gix's file transport spawns `git`. Its local transport packs what `HEAD` and
-/// the refs reach, so a planted link under the source's `objects/` is not followed and no file gets a second name, as
-/// `git clone --no-local`.
+/// `source` cloned into the folder `into`, whose parents are made.
 pub(crate) fn clone_local(source: &GitPlace, into: &Path) -> Result<(), GitError> {
-    owned(source)?;
-    let from = source
-        .toplevel
-        .to_str()
-        .ok_or_else(|| GitError(format!("{} is not UTF-8", source.toplevel.display())))?;
     if let Some(parent) = into.parent() {
         std::fs::create_dir_all(parent)
             .map_err(|e| failed(&format!("make {}", parent.display()), &e))?;
     }
-    git2::build::RepoBuilder::new()
-        .clone_local(git2::build::CloneLocal::None)
-        .clone(from, into)
-        .map_err(|e| failed(&format!("clone {from} to {}", into.display()), &e))?;
-    Ok(())
+    clone_into(source, into)
 }
 
 pub(crate) fn worktree_lock(

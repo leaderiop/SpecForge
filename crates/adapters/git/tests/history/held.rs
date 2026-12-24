@@ -18,6 +18,7 @@ type Verb = fn(&Gix, &GitPlace, &Sha) -> Result<(), GitError>;
 const FORCED: Merging = Merging {
     fast_forward: Some(false),
     message: String::new(),
+    name: String::new(),
     squash: false,
     no_commit: false,
 };

@@ -378,3 +378,29 @@ does, and one that cannot take it refuses with nothing moved.
   `add` and `commit` stage file by file, as git does; and a path is a path, not a pattern, so `a[1].txt` no longer takes
   `a1.txt` with it. An entry whose file cannot be compared when the index is written is taken for changed, as in git.
 - **A branch checked out in another worktree** is not switched to, as in git: a commit in one would move the other's.
+
+## Amendment (2026-12-24, the one door to a worktree's files)
+
+libgit2's checkout, stash and reset compare the files by themselves: handed a tree, a pattern or "everything", they
+delete a repository inside the worktree with its commits, a file taken out of the index, an edit under `skip-worktree`.
+So every write to a worktree's files goes through one door of the adapter (`files`), which works out, path by path and
+before the first change, what is written, deleted and left, by git's own rules (`unpack-trees`); libgit2 is handed only
+names, each of a path where nothing stands any more. A test refuses a call of its checkout, stash, merge, pick or reset
+anywhere else. The measure is git 2.54, verb by verb.
+
+- **Left alone whatever a verb asks:** a repository inside the worktree and a submodule, its folder, its `.git` and its
+  files, when an entry for it goes; a file the index does not hold; an entry under `skip-worktree`, the file and the
+  flag, in a stash too; what lies outside a sparse checkout. git's `restore --source` writes over the last two, and its
+  `rm` deletes a submodule: here the first leaves them, and the second takes only the entry out, with `--cached`.
+- **Refused, nothing moved,** where git refuses and in three places it does not: a file that would go where a repository
+  of its own is, a file or an encoding its attributes send through a program (`filter.<x>.smudge`, `process`,
+  `working-tree-encoding`), and a `stash push` that would delete an untracked file it was not asked to set aside.
+- **After `reset --hard` the index is its target's tree**, whatever was staged, taken out, announced or in conflict.
+- **A stash is made here:** libgit2's takes a file left out of the worktree for deleted. Its commits are git's, so
+  either reads the other's.
+- **A file is written by its attributes whatever its name:** libgit2 writes a worktree and a clone by name order, so
+  `+page.txt` was written before the `.gitattributes` that says how; such files are written again.
+- **`restore --staged` before the first commit** is refused, as in git: there is no commit to restore from.
+- **Staging passes over what is left out,** and refuses a path that names nothing else. A linked worktree is as sparse
+  as the checkout it is made from.
+- **A split index** (`core.splitIndex`) is refused by every verb that writes: libgit2 does not read one.

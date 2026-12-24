@@ -17,6 +17,8 @@ use specforge_test::prelude::*;
 
 #[path = "history/diffs.rs"]
 mod diffs;
+#[path = "history/door.rs"]
+mod door;
 #[path = "history/embedded.rs"]
 mod embedded;
 #[path = "history/environment.rs"]

@@ -10,9 +10,9 @@ use specforge_effects::git::{
     Removal, Sha,
 };
 
+use crate::files::{Files, Paths, announced, head_commit, tree_of};
 use crate::head::HeldHead;
 use crate::held::{Held, under};
-use crate::racy::write_index;
 use crate::{Gix, failed, id, open};
 
 /// A write only in a repository this user owns: one another user owns is read with reduced trust, and git refuses to
@@ -143,18 +143,23 @@ fn removed(
     paths: &[String],
     removal: Removal,
 ) -> Result<Vec<String>, GitError> {
-    let mut index = repo.index().map_err(|e| failed("read the index", &e))?;
-    let files: Vec<String> = index
-        .iter()
-        .map(|entry| String::from_utf8_lossy(&entry.path).into_owned())
-        .collect();
+    let worktree = Files::of(repo, place, "remove the files")?;
+    let index = repo.index().map_err(|e| failed("read the index", &e))?;
+    let mut files: Paths = index.iter().map(|entry| entry.path).collect();
+    drop(index);
     let mut specs = pathspecs(paths)?;
     if let Some(spec) = specs.unmatched(&files)
         && !removal.ignore_unmatch
     {
         return Err(GitError(format!("{spec} did not match any files")));
     }
-    let mut removed = std::collections::BTreeSet::new();
+    files.retain(|path| !worktree.left_out(path));
+    if let Some(spec) = specs.unmatched(&files)
+        && !removal.ignore_unmatch
+    {
+        return Err(only_left_out(spec));
+    }
+    let mut removed = Paths::new();
     for file in files {
         let Some(named) = specs.named(&file) else {
             continue;
@@ -172,31 +177,10 @@ fn removed(
             refuse_changed(repo, path, removal.cached)?;
         }
     }
-    // every file is found before anything changes, so a refused one leaves the index and the disk as they were
-    let mut files = Vec::new();
-    if !removal.cached {
-        for path in &removed {
-            files.extend(landing(&place.toplevel, path)?);
-        }
-    }
-    // the files first, as git: one that cannot go before any went leaves everything as it was
-    let mut gone = files.iter();
-    if let Some(first) = gone.next() {
-        remove_file(&place.toplevel, first)?;
-    }
-    let left: Vec<GitError> = gone
-        .filter_map(|file| remove_file(&place.toplevel, file).err())
-        .collect();
-    for path in &removed {
-        index
-            .remove_path(Path::new(path))
-            .map_err(|e| failed(&format!("remove {path} from the index"), &e))?;
-    }
-    write_index(repo, &mut index)?;
-    match left.into_iter().next() {
-        Some(why) => Err(why),
-        None => Ok(removed.into_iter().collect()),
-    }
+    worktree.removed(&removed, removal.cached)?;
+    Ok((removed.iter())
+        .map(|path| String::from_utf8_lossy(path).into_owned())
+        .collect())
 }
 
 /// git's pathspecs, parsed and matched by gix and combined as git combines them: a file is named when a spec names
@@ -247,7 +231,7 @@ pub(crate) fn pathspecs(texts: &[String]) -> Result<Pathspecs, GitError> {
     })
 }
 
-fn named_by(search: &mut gix::pathspec::Search, path: &str) -> Option<(usize, bool)> {
+fn named_by(search: &mut gix::pathspec::Search, path: &[u8]) -> Option<(usize, bool)> {
     use gix::pathspec::search::MatchKind;
     search
         .pattern_matching_relative_path(path.into(), Some(false), &mut |_, _, _, _| false)
@@ -262,12 +246,12 @@ fn named_by(search: &mut gix::pathspec::Search, path: &str) -> Option<(usize, bo
 
 impl Pathspecs {
     /// Whether the file at `path` (relative to the top) is one the pathspecs name.
-    pub(crate) fn matches(&mut self, path: &str) -> bool {
+    pub(crate) fn matches(&mut self, path: &[u8]) -> bool {
         named_by(&mut self.all, path).is_some()
     }
 
     /// The spec that names the file at `path`, if one does and no exclude takes it back.
-    pub(crate) fn named(&mut self, path: &str) -> Option<Named<'_>> {
+    pub(crate) fn named(&mut self, path: &[u8]) -> Option<Named<'_>> {
         let (at, whole) = named_by(&mut self.all, path)?;
         Some(Named {
             // past the last spec: the whole tree that only excludes leave
@@ -277,7 +261,7 @@ impl Pathspecs {
     }
 
     /// The first spec, excludes aside, that names none of `files` on its own (git's "did not match any files").
-    pub(crate) fn unmatched(&mut self, files: &[String]) -> Option<&str> {
+    pub(crate) fn unmatched(&mut self, files: &Paths) -> Option<&str> {
         for (at, search) in &mut self.each {
             if !files.iter().any(|file| named_by(search, file).is_some()) {
                 return Some(&self.texts[*at]);
@@ -287,13 +271,29 @@ impl Pathspecs {
     }
 }
 
+/// That every file `spec` names is one git leaves out of the worktree.
+pub(crate) fn only_left_out(spec: &str) -> GitError {
+    GitError(format!(
+        "{spec} names only files left out of the worktree (a sparse checkout, or skip-worktree), which are not \
+         touched: take them in first with git (git sparse-checkout add, or git update-index with no-skip-worktree)"
+    ))
+}
+
 /// Refused as `git rm` refuses without `-f`: a file whose index differs from `HEAD` and from the disk, or (unless
 /// `cached`, which keeps the file) either one. A conflicted file is removed whatever its sides hold.
-fn refuse_changed(repo: &git2::Repository, path: &str, cached: bool) -> Result<(), GitError> {
+fn refuse_changed(repo: &git2::Repository, path: &[u8], cached: bool) -> Result<(), GitError> {
     use git2::Status;
-    let status = repo
-        .status_file(Path::new(path))
-        .map_err(|e| failed(&format!("read {path}'s status"), &e))?;
+    let mode =
+        |index: git2::Index| (index.get_path(gix::path::from_byte_slice(path), 0)).map(|e| e.mode);
+    let link = repo.index().ok().and_then(mode) == Some(0o160000);
+    // as git: a folder where the file was is the same as no file
+    let at = (repo.workdir()).map(|top| top.join(gix::path::from_byte_slice(path)));
+    if !link && at.is_some_and(|at| at.is_dir() && !at.is_symlink()) {
+        return Ok(());
+    }
+    let status = repo.status_file(gix::path::from_byte_slice(path));
+    let path = String::from_utf8_lossy(path);
+    let status = status.map_err(|e| failed(&format!("read {path}'s status"), &e))?;
     if status.contains(Status::CONFLICTED) {
         return Ok(());
     }
@@ -303,7 +303,9 @@ fn refuse_changed(repo: &git2::Repository, path: &str, cached: bool) -> Result<(
             | Status::INDEX_RENAMED
             | Status::INDEX_TYPECHANGE,
     );
-    let local = status.intersects(Status::WT_MODIFIED | Status::WT_TYPECHANGE);
+    // as git: a repository that holds its own `.git` has nowhere else to be, so it always has something to lose
+    let own = || (repo.workdir()).is_some_and(|top| top.join(&*path).join(".git").is_dir());
+    let local = status.intersects(Status::WT_MODIFIED | Status::WT_TYPECHANGE) || link && own();
     let refused = if cached {
         staged && local
     } else {
@@ -321,47 +323,6 @@ fn refuse_changed(repo: &git2::Repository, path: &str, cached: bool) -> Result<(
         "{path} has {what}: remove it with specforge git rm -f -- {path}, or keep the file with \
          specforge git rm --cached -- {path}"
     )))
-}
-
-/// Where the file at `path` under `top` is, when there is one to remove: none when it is gone or is a directory (a
-/// submodule's, which git leaves). Each directory on the way must be a real one, never a link that would lead the
-/// removal out of the worktree.
-fn landing(top: &Path, path: &str) -> Result<Option<std::path::PathBuf>, GitError> {
-    let rel = Path::new(path);
-    if !rel
-        .components()
-        .all(|c| matches!(c, std::path::Component::Normal(_)))
-    {
-        return Err(GitError(format!("{path} is no path inside the worktree")));
-    }
-    let mut at = top.to_path_buf();
-    let mut parts = rel.components().peekable();
-    while let Some(part) = parts.next() {
-        at.push(part);
-        let Ok(meta) = std::fs::symlink_metadata(&at) else {
-            return Ok(None);
-        };
-        if parts.peek().is_none() {
-            return Ok((!meta.is_dir()).then_some(at));
-        }
-        if meta.file_type().is_symlink() {
-            return Err(GitError(format!(
-                "{path} is beyond a symbolic link: it is not removed"
-            )));
-        }
-        if !meta.is_dir() {
-            return Ok(None);
-        }
-    }
-    Ok(None)
-}
-
-/// `file` off the disk, and the directories under `top` it leaves empty, as `git rm` removes them.
-fn remove_file(top: &Path, file: &Path) -> Result<(), GitError> {
-    std::fs::remove_file(file).map_err(|e| failed(&format!("remove {}", file.display()), &e))?;
-    let mut dir = file.to_path_buf();
-    while dir.pop() && dir != top && std::fs::remove_dir(&dir).is_ok() {}
-    Ok(())
 }
 
 /// Refused while the index of `repo` holds a conflict: a commit has no place for one.
@@ -469,6 +430,22 @@ pub(crate) fn author_of(commit: &git2::Commit<'_>) -> Result<Author, GitError> {
     })
 }
 
+/// `index` as a tree, without what it only announces (`git add -N`), as git records one.
+pub(crate) fn written_tree(
+    repo: &git2::Repository,
+    index: &mut git2::Index,
+) -> Result<git2::Oid, GitError> {
+    let at = |e: git2::Error| failed("write the index's tree", &e);
+    if !index.iter().any(|entry| announced(&entry)) {
+        return index.write_tree_to(repo).map_err(at);
+    }
+    let mut staged = git2::Index::new().map_err(at)?;
+    for entry in index.iter().filter(|entry| !announced(entry)) {
+        staged.add(&entry).map_err(at)?;
+    }
+    staged.write_tree_to(repo).map_err(at)
+}
+
 /// `HEAD`'s tree with the index's entries at or under `only` in place of its own there, as `git commit -- <paths>`
 /// records it.
 fn only_tree(
@@ -482,27 +459,17 @@ fn only_tree(
             o == "*" || path == o.as_bytes() || path.starts_with(format!("{o}/").as_bytes())
         })
     };
-    let mut tree = git2::Index::new().map_err(at)?;
     // only an unborn HEAD starts from nothing: a HEAD that cannot be read is an error, never an empty base
-    match repo.head() {
-        Ok(head) => {
-            let head = head
-                .peel_to_tree()
-                .map_err(|e| failed("read HEAD's tree", &e))?;
-            tree.read_tree(&head).map_err(at)?;
-        }
-        Err(e) if e.code() == git2::ErrorCode::UnbornBranch => {}
-        Err(e) => return Err(failed("read HEAD", &e)),
-    }
+    let mut tree = tree_of(head_commit(repo)?.as_ref())?;
     let dropped: Vec<std::path::PathBuf> = tree
         .iter()
         .filter(|entry| under(&entry.path))
-        .map(|entry| std::path::PathBuf::from(String::from_utf8_lossy(&entry.path).into_owned()))
+        .map(|entry| gix::path::from_byte_slice(&entry.path).to_path_buf())
         .collect();
     for path in dropped {
         tree.remove_path(&path).map_err(at)?;
     }
-    for entry in index.iter().filter(|entry| under(&entry.path)) {
+    for entry in (index.iter()).filter(|entry| under(&entry.path) && !announced(entry)) {
         tree.add(&entry).map_err(at)?;
     }
     tree.write_tree_to(repo).map_err(at)
@@ -529,9 +496,7 @@ pub(crate) fn record(
     let tree = {
         let mut index = repo.index().map_err(|e| failed("read the index", &e))?;
         let tree = if only.is_empty() {
-            index
-                .write_tree()
-                .map_err(|e| failed("write the index's tree", &e))?
+            written_tree(repo, &mut index)?
         } else {
             only_tree(repo, &index, only)?
         };
@@ -625,11 +590,4 @@ pub(crate) fn record(
         parents: parents.iter().map(|p| Sha::new(p.to_string())).collect(),
         files,
     })
-}
-
-/// A checkout that changes no file the worktree changed: a path it would overwrite refuses it.
-pub(crate) fn safe() -> git2::build::CheckoutBuilder<'static> {
-    let mut checkout = git2::build::CheckoutBuilder::new();
-    checkout.safe();
-    checkout
 }

@@ -50,6 +50,8 @@ pub struct Merging {
     pub fast_forward: Option<bool>,
     /// The merge commit's message.
     pub message: String,
+    /// What the person called the commit to merge: a conflict's markers name its side so.
+    pub name: String,
     /// Leave the merge staged, unrecorded (`--no-commit`).
     pub no_commit: bool,
     /// Leave the merged tree staged as one change with no second parent (`--squash`).

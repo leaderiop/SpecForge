@@ -20,6 +20,7 @@ use specforge_effects::git::{
 };
 
 mod branching;
+mod files;
 mod head;
 mod held;
 mod history;

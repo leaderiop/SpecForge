@@ -17,6 +17,7 @@ mod repos;
 mod roots;
 mod signing;
 mod staging;
+mod worktree;
 mod writes;
 
 /// A project in a repository with one commit, `HEAD` on `main`.
