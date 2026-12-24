@@ -137,7 +137,7 @@ fn lsp_requests(project: &Project, capabilities: Value, requests: Vec<Request>) 
     })
 }
 
-/// The result of one request ([`lsp_requests`]) from a client declaring no capabilities.
+/// The result of one request ([`lsp_requests`]) from a client declaring no capability of its own.
 fn lsp_request(project: &Project, method: &'static str, params: Value) -> Value {
     lsp_requests(project, json!({}), vec![(method, params)])
         .pop()

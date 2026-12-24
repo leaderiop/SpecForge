@@ -50,6 +50,13 @@ the reaction sends, through JSON-RPC, several of them waiting seconds for messag
   `ProjectSession::begin_open(root, source)` is the one way to open in two steps.
 - **D8. `initialize` answers one static value** (`capabilities::initialize_result`). The semantic token
   legend is every standard type, sent before extensions load, so no capability depends on the project.
+- **D9. The editor is asked only what it declared, and the server ends with it** (2026-12-24). The watchers and the
+  indexing's progress are requests of the client: they are sent to one that declared
+  `workspace.didChangeWatchedFiles.dynamicRegistration` and `window.workDoneProgress`, as the refreshes already were.
+  A client that declares neither is asked nothing and shown its diagnostics; one that never answers what it declared
+  still holds the reaction (the catch-up needs the answer), but no longer the end: the server ends at `exit`, with its
+  input open or not, and at the end of its input, and gives up what was not answered by then. Every message is read as
+  it comes, however many changes wait: the answer the reaction waits for may be behind them.
 
 ## Consequences
 

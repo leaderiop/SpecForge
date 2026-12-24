@@ -49,8 +49,18 @@ pub struct Served {
     opening: Vec<Sent>,
 }
 
+/// `support`, of a client that takes file watchers from the server and shows its progress.
+fn asked(support: ClientSupport) -> ClientSupport {
+    ClientSupport {
+        watched_files: true,
+        work_done: true,
+        ..support
+    }
+}
+
 impl Served {
-    fn with(dir: TempDir, state: LspState, runtime: Runtime) -> Served {
+    fn with(dir: TempDir, mut state: LspState, runtime: Runtime) -> Served {
+        state.set_client(asked(state.client()));
         Served {
             dir,
             state: Arc::new(RwLock::new(state)),
@@ -111,7 +121,9 @@ impl Served {
     /// [`Self::open`]: the state is a fresh one holding it.
     pub fn git(mut self, git: specforge_effects::SharedGit) -> Served {
         assert!(self.reaction.is_none(), "give the git port before opening");
-        self.state = Arc::new(RwLock::new(LspState::with_git(git)));
+        let mut state = LspState::with_git(git);
+        state.set_client(asked(state.client()));
+        self.state = Arc::new(RwLock::new(state));
         self
     }
 
@@ -138,8 +150,13 @@ impl Served {
         self
     }
 
-    /// The client declared `support` at initialize.
+    /// The client declared `support` at initialize, and that it takes file watchers and shows progress.
     pub fn client(self, support: ClientSupport) -> Served {
+        self.exactly(asked(support))
+    }
+
+    /// The client declared `support` at initialize, and nothing else.
+    pub fn exactly(self, support: ClientSupport) -> Served {
         self.state.blocking_write().set_client(support);
         self
     }

@@ -192,7 +192,7 @@ fn the_support_module_alone_runs_the_binary() {
             "cargo_bin(",
             "cargo_bin!(",
             "cargo_bin_cmd!(",
-            "CARGO_BIN_EXE_specforge",
+            "CARGO_BIN_EXE_specforge\"",
         ],
         &[SUPPORT],
     );

@@ -66,22 +66,21 @@ const INDEXING: &str = "specforge-index";
 /// reach the editor in the order the reaction sends them. Calling it from an async task panics
 /// (`Handle::block_on`).
 ///
-/// A request the editor never answers would hold the reaction's thread for good, and the
-/// runtime's shutdown with it. So every call gives up when the server is gone (its `Backend`
-/// dropped, the sender of `gone` with it): a publication is lost, a watch is refused.
+/// A request the editor never answers would hold the reaction's thread, every change queued
+/// behind it, and so the server's end. So every call gives up once the editor is gone
+/// ([`crate::backend::Backend::editor_gone`]): a publication is lost, a watch is refused.
 pub(crate) struct ClientEditor {
     client: Client,
     runtime: Handle,
-    /// Closed when the server is gone.
-    gone: watch::Receiver<()>,
+    /// `true` once the editor said `exit` or closed the server's input.
+    gone: watch::Receiver<bool>,
     /// Whether the editor holds watchers registered under [`crate::watchers::REGISTRATION_ID`].
     registered: bool,
 }
 
 impl ClientEditor {
-    /// The editor `client` talks to, driven on the current runtime until the sender of `gone`
-    /// is dropped.
-    pub(crate) fn new(client: Client, gone: watch::Receiver<()>) -> Self {
+    /// The editor `client` talks to, driven on the current runtime until `gone` holds true or its sender is dropped.
+    pub(crate) fn new(client: Client, gone: watch::Receiver<bool>) -> Self {
         Self {
             client,
             runtime: Handle::current(),
@@ -91,16 +90,17 @@ impl ClientEditor {
     }
 }
 
-/// `call`'s output, driven on `runtime`, or `None` when the server is gone before it completes.
+/// `call`'s output, driven on `runtime`, or `None` when the editor is gone before it completes.
 fn run<T>(
     runtime: &Handle,
-    gone: &mut watch::Receiver<()>,
+    gone: &mut watch::Receiver<bool>,
     call: impl Future<Output = T>,
 ) -> Option<T> {
     runtime.block_on(async {
         tokio::select! {
+            biased;
             out = call => Some(out),
-            _ = gone.changed() => None,
+            _ = gone.wait_for(|gone| *gone) => None,
         }
     })
 }
@@ -133,7 +133,7 @@ impl Editor for ClientEditor {
             ),
         }]);
         run(&self.runtime, &mut self.gone, call)
-            .ok_or_else(|| "the server is gone".to_string())?
+            .ok_or_else(|| "the editor is gone".to_string())?
             .map_err(|refused| refused.to_string())?;
         self.registered = true;
         Ok(())

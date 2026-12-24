@@ -23,6 +23,11 @@ pub struct ClientSupport {
     /// `workspace.codeLens.refreshSupport`: only then is the editor asked to refresh its code
     /// lenses after a rebuild.
     pub lens_refresh: bool,
+    /// `workspace.didChangeWatchedFiles.dynamicRegistration`: only then is the editor asked to watch files. One that
+    /// did not declare it reports what its own configuration makes it watch.
+    pub watched_files: bool,
+    /// `window.workDoneProgress`: only then is the editor shown the indexing's progress.
+    pub work_done: bool,
     /// `workspace.didChangeWatchedFiles.relativePatternSupport`: the
     /// watchers are patterns relative to each input's directory, else
     /// absolute globs.
@@ -64,6 +69,15 @@ impl ClientSupport {
             lens_refresh: workspace
                 .and_then(|w| w.code_lens.as_ref())
                 .and_then(|l| l.refresh_support)
+                .unwrap_or(false),
+            watched_files: workspace
+                .and_then(|w| w.did_change_watched_files.as_ref())
+                .and_then(|w| w.dynamic_registration)
+                .unwrap_or(false),
+            work_done: capabilities
+                .window
+                .as_ref()
+                .and_then(|w| w.work_done_progress)
                 .unwrap_or(false),
             relative_patterns: workspace
                 .and_then(|w| w.did_change_watched_files.as_ref())

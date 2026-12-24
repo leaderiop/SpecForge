@@ -6,28 +6,106 @@
 //! it shows a person was masked where the answer was built ([`crate::display::Shown::held`]). `tower-lsp` serializes
 //! with serde_json, which escapes C0 only: its frames are read here and written again with the body held and its
 //! `Content-Length` counted anew.
+//!
+//! The server's input passes through here too ([`until_exit`]), for `tower-lsp` ends with its input, not at the
+//! client's `exit`, and waits for every answer it asked of the client: the end of the input it sees is the client's
+//! `exit` or the client's own end, and what was asked and not answered by then is given up.
 
 use std::io;
+use std::pin::Pin;
+use std::task::{Context, Poll};
 
-use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufReader};
+use tokio::io::{
+    AsyncBufRead, AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufReader,
+    ReadBuf,
+};
+use tokio::sync::watch;
 use tower_lsp::{ClientSocket, LspService, Server};
 
 use crate::backend::Backend;
 
-/// Serve `service` on `input` and `output` until the client exits: the server's frames go through [`held_frames`] on
-/// their way to `output`.
+/// Serve `service` on `input` and `output` until the client says `exit` or closes `input`: the server's frames go
+/// through [`held_frames`] on their way to `output`.
 pub async fn serve<I, O>(input: I, output: O, service: LspService<Backend>, socket: ClientSocket)
 where
     I: AsyncRead + Unpin,
     O: AsyncWrite + Unpin,
 {
     let (written, read) = tokio::io::duplex(1 << 16);
+    let (feed, fed) = tokio::io::duplex(1 << 16);
+    let fed = Ending {
+        input: fed,
+        gone: service.inner().editor_gone(),
+    };
+    // An input that cannot be read has ended, and so has one the server no longer takes.
+    let feeding = until_exit(BufReader::new(input), feed);
     let served = async move {
-        Server::new(input, written, socket).serve(service).await;
+        // Every message is taken as it comes, whatever is still at work: a limit stops the reading once that many
+        // changes wait behind a request of the server's own, and the answer they wait for is behind them in the input.
+        let server = Server::new(fed, written, socket).concurrency_level(usize::MAX);
+        server.serve(service).await;
         // `written` drops here: the frames end, and so does the writer.
     };
     // A failed write ends the writer; the server ends with its input, as it does without this writer.
-    let _ = tokio::join!(served, held_frames(read, output));
+    let _ = tokio::join!(feeding, served, held_frames(read, output));
+}
+
+/// The server's input, which says in `gone` that the server has read all of it: every answer the client gave is taken
+/// by then, and `tower-lsp` writes nothing of its own accord after it.
+struct Ending {
+    input: tokio::io::DuplexStream,
+    gone: watch::Sender<bool>,
+}
+
+impl AsyncRead for Ending {
+    fn poll_read(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &mut ReadBuf<'_>,
+    ) -> Poll<io::Result<()>> {
+        let before = buf.filled().len();
+        let read = Pin::new(&mut self.input).poll_read(cx, buf);
+        if read.is_ready() && buf.filled().len() == before {
+            self.gone.send_replace(true);
+        }
+        read
+    }
+}
+
+/// The longest body looked at for `exit`: the notification has no params, so its message is short.
+const EXIT_AT_MOST: u64 = 1024;
+
+/// Copy `input` to `server`, byte for byte, up to the `exit` notification, that one included, or to its end. The frames
+/// are followed only to find it: what is no frame is copied too, for the server to answer.
+async fn until_exit(
+    mut input: impl AsyncBufRead + Unpin,
+    mut server: impl AsyncWrite + Unpin,
+) -> io::Result<()> {
+    let mut length = 0;
+    let mut line = Vec::new();
+    while input.read_until(b'\n', &mut line).await? > 0 {
+        server.write_all(&line).await?;
+        let header = std::str::from_utf8(&line).unwrap_or_default().trim_end();
+        if let Some((name, value)) = header.split_once(':')
+            && name.eq_ignore_ascii_case("content-length")
+        {
+            length = value.trim().parse().unwrap_or(0);
+        } else if header.is_empty() && length > EXIT_AT_MOST {
+            tokio::io::copy(&mut (&mut input).take(length), &mut server).await?;
+            length = 0;
+        } else if header.is_empty() && length > 0 {
+            let mut body = Vec::new();
+            (&mut input).take(length).read_to_end(&mut body).await?;
+            server.write_all(&body).await?;
+            length = 0;
+            let said = specforge_common::written_json::ordinary(&body);
+            if said.is_ok_and(|message| message["method"] == "exit") {
+                break;
+            }
+        }
+        line.clear();
+    }
+    Ok(())
 }
 
 /// Copy the frames of `server` (`Content-Length: n`, a blank line, `n` bytes of JSON) to `output`, each body

@@ -14,6 +14,8 @@ pub struct Session {
     reader: DuplexStream,
     next_id: i64,
     server: JoinHandle<()>,
+    /// Whether the client answers what the server asks of it.
+    answers: bool,
     /// Server notifications and server-to-client requests (already
     /// answered) not yet taken by `notification`.
     pending: Vec<Value>,
@@ -100,6 +102,7 @@ impl Session {
             reader: server_to_client,
             next_id: 1,
             server,
+            answers: true,
             pending: Vec::new(),
         }
     }
@@ -198,6 +201,20 @@ impl Session {
         (session, uri, dir, init)
     }
 
+    /// From now on the client leaves what the server asks of it unanswered.
+    pub fn silent(mut self) -> Session {
+        self.answers = false;
+        self
+    }
+
+    /// Whether the server ends within `wait`, the client's end of its input open, or closed first.
+    pub async fn ends_within(mut self, wait: Duration, closed: bool) -> bool {
+        if closed {
+            self.writer.shutdown().await.unwrap();
+        }
+        tokio::time::timeout(wait, &mut self.server).await.is_ok()
+    }
+
     async fn write(&mut self, msg: &Value) {
         let body = serde_json::to_string(msg).unwrap();
         let frame = format!("Content-Length: {}\r\n\r\n{body}", body.len());
@@ -233,7 +250,7 @@ impl Session {
             "a raw control or bidirectional character on the wire: {text:?}"
         );
         let msg: Value = serde_json::from_slice(&body).unwrap();
-        if msg.get("method").is_some() && msg.get("id").is_some() {
+        if self.answers && msg.get("method").is_some() && msg.get("id").is_some() {
             let reply = json!({"jsonrpc": "2.0", "id": msg["id"], "result": null});
             self.write(&reply).await;
         }
@@ -363,9 +380,26 @@ impl Session {
         self.initialize_with(root_uri, json!({})).await
     }
 
-    /// `initialize` as a client declaring `capabilities`; the whole
-    /// response.
-    pub async fn initialize_with(&mut self, root_uri: Option<&str>, capabilities: Value) -> Value {
+    /// `initialize` as a client declaring `capabilities`, and, unless they say otherwise, that it takes file watchers
+    /// from the server and shows its progress; the whole response.
+    pub async fn initialize_with(
+        &mut self,
+        root_uri: Option<&str>,
+        mut capabilities: Value,
+    ) -> Value {
+        for (area, method, member) in [
+            ("workspace", "didChangeWatchedFiles", "dynamicRegistration"),
+            ("window", "workDoneProgress", ""),
+        ] {
+            let declared = &mut capabilities[area][method];
+            let declared = match member {
+                "" => declared,
+                member => &mut declared[member],
+            };
+            if declared.is_null() {
+                *declared = json!(true);
+            }
+        }
         let root = root_uri.map(|r| {
             tower_lsp::lsp_types::Url::from_file_path(r)
                 .unwrap()

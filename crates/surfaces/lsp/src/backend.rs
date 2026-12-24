@@ -57,13 +57,18 @@ pub struct Backend {
     /// Where a project the server does not serve loads its extensions, for formatting its
     /// documents; the reaction's too.
     runtime: RuntimeSource,
-    /// Dropped with the backend: the editor's calls give up once the server is gone, so a
-    /// request the editor never answers cannot hold the reaction's thread (and the runtime's
-    /// shutdown) for good.
-    _gone: watch::Sender<()>,
+    /// Set to `true` once the editor is gone ([`Self::editor_gone`]).
+    gone: watch::Sender<bool>,
 }
 
 impl Backend {
+    /// Where the transport says that the editor is gone (it said `exit`, or its end of the input is closed): it answers
+    /// nothing more and is sent nothing more, so what still waits for it is given up, and holds neither the changes
+    /// queued behind it nor the server's end.
+    pub fn editor_gone(&self) -> watch::Sender<bool> {
+        self.gone.clone()
+    }
+
     /// What every session the server opens parses each source file within.
     pub async fn parse_deadline(&self) -> Deadline {
         self.state.read().await.parse_deadline()
@@ -73,7 +78,7 @@ impl Backend {
         let state = Arc::new(RwLock::new(
             LspState::with_git(ports.git).with_parse_deadline(parse_deadline),
         ));
-        let (gone, closed) = watch::channel(());
+        let (gone, closed) = watch::channel(false);
         let runtime = RuntimeSource::project();
         let reaction: Shared = Arc::new(Mutex::new(Reaction::new(
             ClientEditor::new(client.clone(), closed),
@@ -102,7 +107,7 @@ impl Backend {
             update_tx,
             reaction,
             runtime,
-            _gone: gone,
+            gone,
         }
     }
 }

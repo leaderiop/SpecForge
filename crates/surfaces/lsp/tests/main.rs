@@ -26,6 +26,7 @@ mod document;
 mod document_links;
 mod duplicates;
 mod e2e;
+mod ends;
 mod field_references;
 mod follow;
 mod format_forms;

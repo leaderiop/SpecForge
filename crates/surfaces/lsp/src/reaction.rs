@@ -114,6 +114,22 @@ impl<E: Editor> Reaction<E> {
             .publish(send.uri, send.diagnostics, send.version);
     }
 
+    /// Ask an editor that takes watchers from the server to watch exactly `watchers`; any other is asked nothing, and
+    /// nothing is refused.
+    fn watch(&mut self, watchers: &[FileSystemWatcher]) -> Result<(), String> {
+        if !self.state.blocking_read().client().watched_files {
+            return Ok(());
+        }
+        self.editor.watch(watchers)
+    }
+
+    /// Show a step of the indexing to an editor that shows progress.
+    fn progress(&mut self, step: WorkDone) {
+        if self.state.blocking_read().client().work_done {
+            self.editor.progress(step);
+        }
+    }
+
     /// The workspace opens (`initialized`) at `root`, or with no root: the project `root` is in
     /// (`specforge_common::ProjectRoot::of`), else nothing opens (a path that does not exist). The editor watches every
     /// `.spec`, config and lock file, is shown the indexing's progress while the project opens
@@ -122,10 +138,10 @@ impl<E: Editor> Reaction<E> {
     /// many extensions, kinds and files were loaded.
     pub fn open(&mut self, root: Option<PathBuf>) {
         let defaults = crate::watchers::default_watchers();
-        if self.editor.watch(&defaults).is_ok() {
+        if self.watch(&defaults).is_ok() {
             self.following = Following::new(defaults);
         }
-        self.editor.progress(WorkDone::Begin {
+        self.progress(WorkDone::Begin {
             title: "specforge: indexing workspace".into(),
         });
         let Some(root) = root else {
@@ -133,7 +149,7 @@ impl<E: Editor> Reaction<E> {
                 MessageType::INFO,
                 "specforge-lsp initialized (no root_uri)".into(),
             );
-            self.editor.progress(WorkDone::End { message: None });
+            self.progress(WorkDone::End { message: None });
             return;
         };
         // A folder inside a project opens that project, as the CLI and MCP find it, spelled as
@@ -145,7 +161,7 @@ impl<E: Editor> Reaction<E> {
                     MessageType::WARNING,
                     format!("specforge-lsp: no project opened: {e}"),
                 );
-                self.editor.progress(WorkDone::End { message: None });
+                self.progress(WorkDone::End { message: None });
                 return;
             }
         };
@@ -184,7 +200,7 @@ impl<E: Editor> Reaction<E> {
             MessageType::INFO,
             format!("specforge-lsp: indexed {file_count} .spec files from {spec_root}"),
         );
-        self.editor.progress(WorkDone::End {
+        self.progress(WorkDone::End {
             message: Some(format!("{file_count} files")),
         });
     }
@@ -375,13 +391,13 @@ impl<E: Editor> Follower for Rewatch<'_, E> {
     }
 
     fn watch(&mut self, wanted: &Vec<FileSystemWatcher>) -> Result<(), String> {
-        self.0.editor.watch(wanted)
+        self.0.watch(wanted)
     }
 
     /// An editor that refuses keeps the static watchers, and is told why.
     fn refused(&mut self, reason: String, _was: Vec<FileSystemWatcher>) -> Vec<FileSystemWatcher> {
         let defaults = crate::watchers::default_watchers();
-        let _ = self.0.editor.watch(&defaults);
+        let _ = self.0.watch(&defaults);
         self.0.editor.log(
             MessageType::WARNING,
             format!(
