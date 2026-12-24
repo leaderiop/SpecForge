@@ -7,14 +7,14 @@ use serde_json::{Value, json};
 
 use crate::support::{Cli, TestProject};
 
-const HOSTS: [(&str, &str); 3] = [
+pub(crate) const HOSTS: [(&str, &str); 3] = [
     ("claude-code", ".claude/settings.json"),
     ("codex", ".codex/hooks.json"),
     ("cursor", ".cursor/hooks.json"),
 ];
 
 /// The hooks installed for `host`, each line by its route.
-fn lines(project: &TestProject, file: &str) -> BTreeMap<String, String> {
+pub(crate) fn lines(project: &TestProject, file: &str) -> BTreeMap<String, String> {
     fn walk(value: &Value, found: &mut BTreeMap<String, String>) {
         match value {
             Value::Object(members) => {

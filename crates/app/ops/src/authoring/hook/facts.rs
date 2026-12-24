@@ -7,7 +7,7 @@ use serde_json::Value;
 use specforge_effects::git::{Git, Located, locate_within};
 use specforge_protocol_types::{CommitFact, GitFacts, PathFact, shell};
 
-use crate::host::ToolUse;
+use crate::host::{HostHookEvent, ToolUse};
 
 /// The secret guard's grammar (`@gsd/core`'s `secrets/grammar.rs` and its wrapper table `secrets/wrappers.rs`),
 /// compiled here as modules of this one: the commit fact and the guard read the same words one way.
@@ -53,20 +53,46 @@ pub fn named(input: &Value) -> Vec<String> {
     out
 }
 
-/// `path` relative to `root` with `/`, when it lies inside.
-pub fn relative_to(root: &Path, cwd: &Path, path: &str) -> Option<String> {
-    let real_root = std::fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
-    // Made absolute against `cwd` and walked link by link, so a link is followed before a `..` after it (ADR 0335).
-    let inside = specforge_effects::RealFs::landing(&cwd.join(path));
-    let rel = inside.strip_prefix(&real_root).ok()?;
-    Some(rel.to_string_lossy().replace('\\', "/"))
+/// Where the paths an event names are read from: the folder it happened in, for the project at `root`.
+#[derive(Debug, Clone, Copy)]
+pub struct Place<'a> {
+    pub root: &'a Path,
+    /// The folder of a linked worktree that stands for `root`: a path in it is the same path of `root`.
+    pub worktree: Option<&'a Path>,
+    pub cwd: &'a Path,
+}
+
+impl<'a> Place<'a> {
+    /// Where `event` happened; one that names no folder happened at `root`.
+    pub fn of(event: &'a HostHookEvent, root: &'a Path) -> Self {
+        Place {
+            root,
+            worktree: event.worktree.as_deref(),
+            cwd: event.cwd.as_deref().map_or(root, Path::new),
+        }
+    }
+
+    /// Where `path` is on the disk: made absolute against the folder and walked link by link, so a link is followed
+    /// before a `..` after it (ADR 0335).
+    pub fn landing(&self, path: &str) -> PathBuf {
+        specforge_effects::RealFs::landing(&self.cwd.join(path))
+    }
+
+    /// `path` from the project's root with `/`, when it lies inside.
+    pub fn key(&self, path: &str) -> Option<String> {
+        let landed = self.landing(path);
+        (self.worktree.into_iter().chain([self.root])).find_map(|base| {
+            let real = std::fs::canonicalize(base).unwrap_or_else(|_| base.to_path_buf());
+            let rel = landed.strip_prefix(&real).ok()?;
+            Some(rel.to_string_lossy().replace('\\', "/"))
+        })
+    }
 }
 
 /// The fact about each path of `names`, `content` the text the call writes. `spec_root` is the spec directory relative to
-/// `root` (empty: the root).
+/// the project's root (empty: the root).
 pub fn path_facts(
-    root: &Path,
-    cwd: &Path,
+    place: Place<'_>,
     spec_root: &str,
     names: Vec<String>,
     content: Option<&str>,
@@ -74,18 +100,15 @@ pub fn path_facts(
     let new_bytes = content.map(|c| c.len() as u64);
     names
         .into_iter()
-        .map(|name| match relative_to(root, cwd, &name) {
+        .map(|name| match place.key(&name) {
             Some(rel) => {
-                let meta = std::fs::metadata(root.join(&rel))
-                    .ok()
-                    .filter(|m| m.is_file());
+                let landed = place.landing(&name);
+                let meta = std::fs::metadata(&landed).ok().filter(|m| m.is_file());
                 let in_spec_root = spec_root.is_empty()
                     || rel == spec_root
                     || rel.starts_with(&format!("{spec_root}/"));
                 PathFact {
-                    real: specforge_effects::RealFs::landing(&cwd.join(&name))
-                        .to_string_lossy()
-                        .into_owned(),
+                    real: landed.to_string_lossy().into_owned(),
                     path: rel,
                     in_project: true,
                     in_spec_root,
@@ -96,9 +119,7 @@ pub fn path_facts(
                 }
             }
             None => PathFact {
-                real: specforge_effects::RealFs::landing(&cwd.join(&name))
-                    .to_string_lossy()
-                    .into_owned(),
+                real: place.landing(&name).to_string_lossy().into_owned(),
                 path: name,
                 in_project: false,
                 in_spec_root: false,
@@ -689,9 +710,13 @@ mod tests {
     #[test]
     fn a_path_outside_the_project_is_named_as_given_with_its_real_path() {
         let dir = tempfile::tempdir().unwrap();
+        let place = Place {
+            root: dir.path(),
+            worktree: None,
+            cwd: dir.path(),
+        };
         let facts = path_facts(
-            dir.path(),
-            dir.path(),
+            place,
             "",
             named(&json!({"file_path": "/etc/hosts", "content": "x"})),
             Some("x"),

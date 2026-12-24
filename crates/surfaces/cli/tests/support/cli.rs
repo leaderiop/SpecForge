@@ -24,7 +24,7 @@ use specforge_project::testing::TestProject;
 use super::child::{ChildGuard, guarded_command};
 
 /// What a run does not inherit from the developer's environment.
-pub(super) const REMOVED: [&str; 7] = [
+pub(super) const REMOVED: [&str; 9] = [
     "NO_COLOR",
     "CLICOLOR",
     "CLICOLOR_FORCE",
@@ -32,6 +32,9 @@ pub(super) const REMOVED: [&str; 7] = [
     "SPECFORGE_CONSENT_FILE",
     "SPECFORGE_REPORT",
     "SPECFORGE_WATCH_DEBUG",
+    // Where a host says it started: a test may itself run under one.
+    "CLAUDE_PROJECT_DIR",
+    "CURSOR_PROJECT_DIR",
 ];
 
 /// The compile cache every run shares, whatever its HOME: the test process's own (`off` when it has none).

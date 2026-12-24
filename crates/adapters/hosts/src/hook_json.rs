@@ -66,6 +66,7 @@ pub fn read(
         status: (event == HookEvent::Statusline).then(|| v.clone()),
         file: text("file_path").filter(|_| event == HookEvent::FileChanged),
         change: text("event").filter(|_| event == HookEvent::FileChanged),
+        worktree: None,
     })
 }
 

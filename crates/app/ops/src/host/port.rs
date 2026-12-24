@@ -309,6 +309,10 @@ pub struct HostHookEvent {
     /// `file_changed`: what happened to it (`change`, `add` or `unlink`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub change: Option<String>,
+    /// The folder of a linked worktree that stands for the project's root, the event judged as its main checkout's
+    /// (D-36(6)). No host sends it.
+    #[serde(skip)]
+    pub worktree: Option<std::path::PathBuf>,
 }
 
 /// A hook's answer, neutral: what every adapter writes as its host expects.

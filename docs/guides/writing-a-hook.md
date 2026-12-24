@@ -110,13 +110,23 @@ reading and says so.
   JSON) is a failure of the hook too, and `on_failure` answers it; the project is loaded for that, from the hook's
   working directory. A route the project does not declare (an extension was removed, install not run again) allows
   with a line on stderr.
+- **A refused hook.** A hook the registry refuses (W021: an unknown tool, a glob that is code, a timeout over the
+  limit), or whose extension has a refused short name (E030), does not run. Once installed, its line answers as in a
+  broken project, by the same policy and with that diagnostic as the reason, until the extension is corrected or taken
+  out of `specforge.json`.
 - **A broken project.** A project cannot say what it declares when `specforge.json` is missing, does not parse or holds
   a refused value (E069), or when an extension it names did not load (E028). Then the hooks of the extension that did not
   load answer by the policy in their installed line: `deny` denies and says why, `allow` allows. The host's own guards
   (`core.spec_guard`, `core.human_guard`) deny what they watch, and while `specforge.json` itself is refused so does each
   `deny` hook, since its settings cannot be read. One call is let through, and the reason names it: a write of the
   project's own `specforge.json` alone. A line installed by an older version carries no policy: before an action it
-  denies. In a linked git worktree with no `specforge.json` of its own, the project is the main checkout's.
+  denies. A deny is given only where it stops an action before it happens, `pre_tool` and `pre_commit`; every other
+  event goes through, with the reason as context where the host takes one.
+- **Which project.** Your hook is asked by each project the event touches, and any deny denies: the project each named
+  file is in, the project of the event's folder when no file is named, and the project whose installed line runs. In a
+  linked git worktree with no `specforge.json` of its own, that is the main checkout's, and a path in the worktree is the
+  same path there; `real` is where the file is ([ADR
+  0324](../adr/0324-a-hook-runs-without-a-compile-and-a-deny-hook-fails-closed-without-the-binary.md)).
 - **Plans.** A hook that declares `writes` may answer an edit plan. It is checked and applied exactly as a command's
   plan is, with the hook as its origin, so a computed value, a harness value you do not own and a person's own value are
   refused. A refused plan becomes a deny on a pre event and a notice otherwise, naming the refusal.

@@ -54,24 +54,7 @@ pub(crate) fn shape(declaration: &ExtensionDeclaration) -> Vec<Diagnostic> {
     if declaration.version().is_empty() {
         diagnostics.push(e030(format!("extension '{name}': its version is empty")));
     }
-    let short = declaration.short();
-    let declared = declaration.handshake.ext_short.is_some();
-    if !is_valid_short(&short) && (declared || routes_under_its_short(declaration)) {
-        let what = if declared {
-            "ext_short"
-        } else {
-            "its default short name"
-        };
-        diagnostics.push(
-            e030(format!(
-                "extension '{name}': {what} '{short}' is not lowercase kebab case; none of its commands, prompts and \
-                 hooks is routed"
-            ))
-            .with_suggestion(
-                "declare a short name like `reports` or `my-tools` ([a-z][a-z0-9-]*)".to_string(),
-            ),
-        );
-    }
+    diagnostics.extend(short_name(declaration));
     diagnostics.extend(code_entries(declaration));
     for collector in &declaration.collectors {
         if let Some(report) = collector
@@ -87,6 +70,28 @@ pub(crate) fn shape(declaration: &ExtensionDeclaration) -> Vec<Diagnostic> {
         }
     }
     diagnostics
+}
+
+/// E030 for a short name of `declaration` that is none; nothing of it is routed then ([`unroute_invalid_short`]).
+pub(crate) fn short_name(declaration: &ExtensionDeclaration) -> Option<Diagnostic> {
+    let name = declaration.name();
+    let short = declaration.short();
+    let declared = declaration.handshake.ext_short.is_some();
+    if is_valid_short(&short) || !(declared || routes_under_its_short(declaration)) {
+        return None;
+    }
+    let what = if declared {
+        "ext_short"
+    } else {
+        "its default short name"
+    };
+    let said = e030(format!(
+        "extension '{name}': {what} '{short}' is not lowercase kebab case; none of its commands, prompts and \
+         hooks is routed"
+    ));
+    Some(said.with_suggestion(
+        "declare a short name like `reports` or `my-tools` ([a-z][a-z0-9-]*)".to_string(),
+    ))
 }
 
 /// E030 for each `codes` entry the host cannot use as declared: a code that is not a local code

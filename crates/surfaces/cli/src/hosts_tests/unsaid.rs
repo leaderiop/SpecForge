@@ -132,6 +132,10 @@ fn a_missing_file_is_the_outer_project_s_only_in_a_linked_worktree() {
     assert!(ask());
     let main = project.root().join(".git/worktrees/a");
     std::fs::write(inner.join(".git"), format!("gitdir: {}\n", main.display())).unwrap();
+    assert!(ask(), "a `.git` the main checkout does not name back");
+    std::fs::create_dir_all(&main).unwrap();
+    let back = format!("{}\n", inner.join(".git").display());
+    std::fs::write(main.join("gitdir"), back).unwrap();
     assert!(
         !ask(),
         "the main checkout's project loads whole and declares no such route"

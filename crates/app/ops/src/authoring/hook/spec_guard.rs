@@ -5,14 +5,16 @@
 //! error the edit adds is context, since an agent in the middle of an edit is often briefly wrong.
 
 use std::collections::BTreeMap;
+use std::path::Path;
 
 use serde_json::Value;
 use specforge_common::remedy::printable_lines;
 use specforge_common::{Diagnostic, Severity, codes};
 use specforge_protocol_types::{Decision, HookEvent, OnFailure};
 
-use super::{Outcome, facts, filter::Filter, patch};
+use super::{Outcome, facts, facts::Place, filter::Filter, patch};
 use crate::authoring::apply::hand;
+use crate::containment::Containment;
 use crate::host::render::{SPEC_GUARD, SPEC_GUARD_PATHS, SPEC_GUARD_TOOLS};
 use crate::host::{HookAnswer, HostHookEvent, ToolUse};
 use crate::view::ProjectView;
@@ -113,10 +115,7 @@ fn added(before: &[Diagnostic], after: &[Diagnostic]) -> Vec<Diagnostic> {
 /// computed or a person's, so a write of any spec file is denied (D-35(3)).
 pub(super) fn run(view: &ProjectView<'_>, event: &HostHookEvent, unsaid: Option<&str>) -> Outcome {
     let root = view.env().root();
-    let cwd = event
-        .cwd
-        .as_deref()
-        .map_or_else(|| root.to_path_buf(), Into::into);
+    let place = Place::of(event, root);
     let filter = Filter::new(
         HookEvent::PreTool,
         SPEC_GUARD_TOOLS.iter().map(|t| (*t).to_string()).collect(),
@@ -124,24 +123,24 @@ pub(super) fn run(view: &ProjectView<'_>, event: &HostHookEvent, unsaid: Option<
         root,
         unsaid.is_none().then(|| view.env().spec_root()),
     );
-    let Some(tool) = event
-        .tool
-        .as_ref()
-        .filter(|_| filter.matches(event, root, &cwd))
-    else {
+    let Some(tool) = event.tool.as_ref().filter(|_| filter.matches(event, root)) else {
         return Outcome::default();
     };
     if let Some(why) = unsaid {
         return super::unsaid::held(root, SPEC_GUARD, OnFailure::Deny, event, why);
     }
+    // The worktree's own file where the event is in one, which no root of the project holds.
+    let own = place.worktree.map(Containment::within);
     let read = |key: &str| {
-        view.containment()
-            .resolve(&root.join(key))
-            .ok()
-            .and_then(|held| held.read_if_there().ok().flatten())
-            .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
+        let held = |held: &Containment, base: &Path| {
+            let bytes = held.resolve(&base.join(key)).ok()?.read_if_there().ok()??;
+            Some(String::from_utf8_lossy(&bytes).into_owned())
+        };
+        (own.as_ref().zip(place.worktree))
+            .and_then(|(own, worktree)| held(own, worktree))
+            .or_else(|| held(view.containment(), root))
     };
-    let left = left(tool, |name| facts::relative_to(root, &cwd, name), read);
+    let left = left(tool, |name| place.key(name), read);
     if left.is_empty() {
         return Outcome::default();
     }

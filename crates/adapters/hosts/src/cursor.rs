@@ -197,6 +197,7 @@ impl HostRenderer for Cursor {
             status: None,
             file: None,
             change: None,
+            worktree: None,
         })
     }
 

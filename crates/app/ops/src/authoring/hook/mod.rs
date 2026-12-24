@@ -6,17 +6,19 @@
 mod facts;
 mod filter;
 pub mod human_guard;
+mod judges;
 pub mod patch;
 pub mod spec_guard;
 mod unsaid;
 
 use specforge_common::remedy::{Data, Prose, printable_lines};
-use specforge_protocol_types::{Decision, HookInput, HookTool, OnFailure, RawGraph};
+use specforge_protocol_types::{Decision, HookEvent, HookInput, HookTool, OnFailure, RawGraph};
 use specforge_wasm::{ExtensionCalls, Hooked};
 
-pub use facts::{commit, named, path_facts, path_names, relative_to, shell_words};
+pub use facts::{Place, commit, named, path_facts, path_names, shell_words};
 pub use filter::Filter;
-pub use unsaid::{missing, policy};
+pub use judges::together;
+pub use unsaid::{missing, policy, stops_an_action};
 
 use crate::Caller;
 use crate::authoring::apply::{Origin, apply_plan};
@@ -32,6 +34,8 @@ pub struct Outcome {
     pub stderr: String,
     /// Whether the hook's export was called.
     pub called: bool,
+    /// The project declares no such hook, and nothing says it may ([`together`] hears the other projects then).
+    pub unknown: bool,
     /// The sources a plan the hook answered changed, from the project root.
     pub changed: Vec<String>,
 }
@@ -68,10 +72,12 @@ pub fn run(
     }
     let build = view.registries();
     let Some(hook) = build.hook(route) else {
-        if let Some(why) = unsaid {
+        // One that a loaded extension may still mean to declare is no route removed on purpose (D-36(4)).
+        if let Some(why) = unsaid.or_else(|| build.refused_hook(route)) {
             return unsaid::held(view.env().root(), route, installed, event, &why);
         }
         return Outcome {
+            unknown: true,
             stderr: format!(
                 "unknown_hook: no hook '{route}' is declared by the project's extensions; run install again\n"
             ),
@@ -80,10 +86,8 @@ pub fn run(
     };
     let (extension, declared) = (hook.extension, hook.item);
     let root = view.env().root();
-    let cwd = event
-        .cwd
-        .as_deref()
-        .map_or_else(|| root.to_path_buf(), Into::into);
+    let place = Place::of(event, root);
+    let cwd = place.cwd;
     // A stale install: the host reads the hook's line, which carries the host it was installed for (ADR 0322).
     if !declared.hosts.is_empty() && !declared.hosts.contains(&event.host) {
         return Outcome::default();
@@ -97,7 +101,7 @@ pub fn run(
         root,
         refused.is_none().then(|| view.env().spec_root()),
     );
-    if !filter.matches(event, root, &cwd) {
+    if !filter.matches(event, root) {
         return Outcome::default();
     }
     if declared.on_failure == OnFailure::Deny
@@ -126,7 +130,7 @@ pub fn run(
     // git's input, or why git could not be asked: the hook is told so in a notice, never left to guess
     let (git_facts, git_unread) = match history
         .as_ref()
-        .map(|h| facts::git(&**h, &cwd, &roots, git.is_some_and(|git| git.status)))
+        .map(|h| facts::git(&**h, cwd, &roots, git.is_some_and(|git| git.status)))
     {
         Some(Ok(facts)) => (facts, None),
         Some(Err(why)) => (None, Some(why)),
@@ -152,11 +156,9 @@ pub fn run(
             let mut paths = match (tool, &event.file) {
                 (Some(t), _) => {
                     let content = t.input["content"].as_str();
-                    facts::path_facts(root, &cwd, &spec, facts::path_names(t), content)
+                    facts::path_facts(place, &spec, facts::path_names(t), content)
                 }
-                (None, Some(file)) => {
-                    facts::path_facts(root, &cwd, &spec, vec![file.clone()], None)
-                }
+                (None, Some(file)) => facts::path_facts(place, &spec, vec![file.clone()], None),
                 (None, None) => Vec::new(),
             };
             if let Some(history) = &history {
@@ -268,20 +270,28 @@ fn noted(outcome: &mut Outcome, note: String) {
 
 /// The answer for an event that could not be read (over the size limit, not the host's JSON): the policy of the hook
 /// routed `route`, as for a hook that trapped. The spec guard denies; a route the project does not declare cannot be
-/// known to object and allows, unless the project cannot say what it declares: then the policy it was `installed` with
-/// answers.
+/// known to object and allows, unless the project cannot say what it declares, or refused what may be it: then the policy
+/// it was `installed` with answers, and denies `event` only where that stops an action (D-36(5)).
 pub fn unreadable(
     view: &ProjectView<'_>,
     route: &str,
     installed: OnFailure,
+    event: HookEvent,
     why: &str,
-) -> HookAnswer {
+) -> Outcome {
+    let build = view.registries();
+    let unsaid = unsaid::why(view.env());
+    // What the project says of the hook stands; what it cannot say is the line's word, where a deny stops an action.
+    let told = unsaid.is_none() || view.env().config_problems().is_empty();
     let policy = if route == crate::host::render::SPEC_GUARD || route == human_guard::HUMAN_GUARD {
         OnFailure::Deny
     } else {
-        match view.registries().hook(route) {
-            Some(hook) => hook.item.on_failure,
-            None if unsaid::why(view.env()).is_some() => installed,
+        match build.hook(route) {
+            Some(hook) if told => hook.item.on_failure,
+            Some(hook) => unsaid::narrowed(event, hook.item.on_failure),
+            None if unsaid.is_some() || build.refused_hook(route).is_some() => {
+                unsaid::narrowed(event, installed)
+            }
             None => OnFailure::Allow,
         }
     };
@@ -290,7 +300,6 @@ pub fn unreadable(
         &format!("the host's event is unreadable: {why}"),
         route,
     )
-    .answer
 }
 
 /// The policy of a hook that did not answer.

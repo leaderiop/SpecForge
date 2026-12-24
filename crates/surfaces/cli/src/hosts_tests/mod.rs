@@ -7,6 +7,7 @@ mod hook;
 mod install;
 mod plans;
 mod prose;
+mod refused;
 mod safety;
 mod shell;
 mod unsaid;
@@ -234,7 +235,10 @@ pub fn hook_on(
     let (terminal, capture) = Terminal::captured("", facts);
     let exit = cli.args.run_with(
         stdin,
-        project.root(),
+        &crate::hook::Started {
+            process: project.root().to_path_buf(),
+            host: None,
+        },
         |_| {
             let env = project.environment_in(Arc::clone(&runtime) as SharedRuntime);
             compiled_at.set(Some(runtime.calls().len()));

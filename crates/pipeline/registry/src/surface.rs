@@ -14,7 +14,8 @@ use std::collections::HashMap;
 
 pub(crate) use contributions::visible_agents;
 pub use contributions::{
-    Contributed, claim_host_names, refuse_host_contributions, refuse_slash_commands, slash_name,
+    Contributed, Refused, claim_host_names, refuse_host_contributions, refuse_slash_commands,
+    slash_name,
 };
 pub use prompt_routes::PromptRoute;
 pub use prompts::{Judge, refuse_prompts};

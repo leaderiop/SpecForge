@@ -1,8 +1,11 @@
 //! What an installed hook answers when its project cannot say what it declares (D-35(3)): `specforge.json` is missing or
-//! refused, or an extension it names did not load. A hook that denies on failure denies, and says why; one that allows
-//! on failure allows. One call is let through: a write whose every path is the project's own `specforge.json`, the way
-//! out the reason names. The host's line carries the hook's policy (`--on-failure`), since a route no extension that
-//! loaded declares has no other: a line without one denies where a deny stops something before it happens.
+//! refused, an extension it names did not load, or one that did had what may be this hook refused (D-36(4)). A hook that
+//! denies on failure denies, and says why; one that allows on failure allows. A deny is given only where it stops an
+//! action before it happens (D-36(5)): a tool call or a commit. Held at a `stop` the agent could never end, and at a
+//! prompt the person could not ask for the repair, so those and every other event go through with the reason as
+//! context. One call is let through: a write whose every path is the project's own `specforge.json`, the way out the
+//! reason names. The host's line carries the hook's policy (`--on-failure`), since a route no extension that loaded
+//! declares has no other: a line without one denies where a deny stops an action.
 
 use std::path::Path;
 
@@ -10,23 +13,28 @@ use specforge_common::remedy::{printable, printable_lines};
 use specforge_project::Environment;
 use specforge_protocol_types::{Decision, HookEvent, OnFailure};
 
-use super::{Outcome, facts, patch};
+use super::{Outcome, facts, facts::Place, patch};
 use crate::host::HostHookEvent;
 
 /// The file a project says what it declares in.
 const PROJECT_FILE: &str = "specforge.json";
 
+/// Whether a deny of `event` stops an action before it happens: a tool call or a commit.
+pub fn stops_an_action(event: HookEvent) -> bool {
+    matches!(event, HookEvent::PreTool | HookEvent::PreCommit)
+}
+
+/// `policy` where a project cannot say what it declares: a deny only where it stops an action.
+pub(super) fn narrowed(event: HookEvent, policy: OnFailure) -> OnFailure {
+    match stops_an_action(event) {
+        true => policy,
+        false => OnFailure::Allow,
+    }
+}
+
 /// The policy a host's line for `event` gives: the one `written` in it, else the safe one.
 pub fn policy(event: HookEvent, written: Option<OnFailure>) -> OnFailure {
-    let before = matches!(
-        event,
-        HookEvent::PreTool | HookEvent::PreCommit | HookEvent::UserPrompt
-    );
-    written.unwrap_or(if before {
-        OnFailure::Deny
-    } else {
-        OnFailure::Allow
-    })
+    written.unwrap_or_else(|| narrowed(event, OnFailure::Deny))
 }
 
 /// Why `env`'s project cannot say what it declares; `None` when it can.
@@ -68,7 +76,8 @@ pub fn missing(root: &Path, route: &str, policy: OnFailure, event: &HostHookEven
     )
 }
 
-/// The answer of a hook that cannot judge `event` because of `why`: `policy`'s, but for the way out.
+/// The answer of a hook that cannot judge `event` because of `why`: `policy`'s, but for the way out and for an event no
+/// deny stops, which goes through with the reason as context.
 pub(super) fn held(
     root: &Path,
     route: &str,
@@ -80,13 +89,23 @@ pub(super) fn held(
         stderr: printable_lines(&format!("hook {route}: {why}\n")).into(),
         ..Outcome::default()
     };
-    if policy == OnFailure::Deny && !mends(root, event) {
+    let file = root.join(PROJECT_FILE);
+    if policy == OnFailure::Deny && !stops_an_action(event.event) {
+        outcome.answer.context = Some(
+            printable_lines(&format!(
+                "hook {route} cannot judge this, so it is let through: {why}. Until that is fixed the hooks that deny on \
+                 failure deny every tool call but a write of {} alone. Correct it there, or ask the person to.",
+                file.display()
+            ))
+            .into(),
+        );
+    } else if policy == OnFailure::Deny && !mends(root, event) {
         outcome.answer.decision = Some(Decision::Deny);
         outcome.answer.reason = Some(
             printable_lines(&format!(
                 "hook {route} cannot judge this, so it denies: {why}. Until that is fixed one call is let through: \
                  a write of {} alone. Correct it there, or ask the person to.",
-                root.join(PROJECT_FILE).display()
+                file.display()
             ))
             .into(),
         );
@@ -104,15 +123,12 @@ fn mends(root: &Path, event: &HostHookEvent) -> bool {
     else {
         return false;
     };
-    let cwd = event
-        .cwd
-        .as_deref()
-        .map_or_else(|| root.to_path_buf(), Into::into);
+    let place = Place::of(event, root);
     // A patch with a marker this does not know may name a file no reading of it does (D-36(3)).
     let read = patch::texts_of(tool).into_iter().all(patch::is_known);
     let names = facts::path_names(tool);
     read && !names.is_empty()
         && names
             .iter()
-            .all(|name| facts::relative_to(root, &cwd, name).as_deref() == Some(PROJECT_FILE))
+            .all(|name| place.key(name).as_deref() == Some(PROJECT_FILE))
 }

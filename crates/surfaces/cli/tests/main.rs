@@ -55,6 +55,8 @@ mod history;
 #[cfg(unix)]
 mod hook_broken;
 mod hook_exit;
+#[cfg(unix)]
+mod hook_projects;
 mod host_ports;
 mod hostile_files;
 mod http_verb;

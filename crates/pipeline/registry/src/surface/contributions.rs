@@ -412,12 +412,34 @@ fn ctx<'a>(
     }
 }
 
-/// Drop each agent, skill and hook of `declarations` the registry refuses, with the W021 that says why.
+/// What the registry refused of an extension that loaded: one contribution to a host, or its short name.
+#[derive(Debug, Clone)]
+pub struct Refused {
+    pub extension: String,
+    /// The contribution's id; none for the short name.
+    pub id: Option<String>,
+    pub why: Diagnostic,
+}
+
+/// Drop each agent, skill and hook of `declarations` the registry refuses, with the W021 that says why; and what was
+/// dropped, told from a W021 about one that is kept.
 pub fn refuse_host_contributions(
     declarations: &mut [ExtensionDeclaration],
     settings: &SettingsRegistry,
-) -> Vec<Diagnostic> {
+) -> (Vec<Diagnostic>, Vec<Refused>) {
     let mut diagnostics = Vec::new();
+    let mut refused = Vec::new();
+    let mut keep = |verdict, kind, id: &str, extension: &str, diagnostics: &mut Vec<Diagnostic>| {
+        let kept = keep(verdict, kind, id, extension, diagnostics);
+        if !kept && let Some(why) = diagnostics.last() {
+            refused.push(Refused {
+                extension: extension.to_string(),
+                id: Some(id.to_string()),
+                why: why.clone(),
+            });
+        }
+        kept
+    };
     let commands = commands(declarations);
     for declaration in declarations.iter_mut() {
         let name = declaration.name().to_string();
@@ -465,7 +487,7 @@ pub fn refuse_host_contributions(
         });
         declaration.surfaces = surfaces;
     }
-    diagnostics
+    (diagnostics, refused)
 }
 
 fn keep(

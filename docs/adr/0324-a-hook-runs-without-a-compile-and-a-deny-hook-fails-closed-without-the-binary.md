@@ -35,7 +35,26 @@ silently skipped.
   not loaded) has no policy to read for a route, so the line carries it: `--on-failure deny` or `allow`, on every line.
   A `deny` hook denies and says why, but for a write whose every path is the project's own `specforge.json`, which the
   reason names; the host's own guards deny what they watch. A line without the flag, from an older install, denies on
-  `pre_tool`, `pre_commit` and `user_prompt`. A route a project that loads whole does not declare still allows.
+  `pre_tool` and `pre_commit`. A route a project that loads whole does not declare still allows.
+- **D-K20c-9d (2026-12-24).** That answer has two bounds.
+  - It is given for a refused hook too: a route no loaded extension declares answers by its line when an extension still
+    named in `specforge.json` could own it, because one of its agents, skills or hooks was refused (W021) or its short
+    name was (E030, or a word of SpecForge's own). The reason carries that diagnostic. The route of an extension, or of
+    a hook, removed on purpose still allows.
+  - It denies only where a deny stops an action before it happens: `pre_tool` and `pre_commit`. Held at a `stop` the
+    agent could never end, and at a `user_prompt` the person could not ask for the repair, so every other event goes
+    through, with the reason as context where the host takes one. In a project that can say what it declares, a hook's
+    own answer and its `on_failure` stand on every event.
+- **D-K20c-9e (2026-12-24).** An event is judged by each project it touches, and any deny denies: a file by the project
+  it is in, a call that names no file by the project of the event's folder, and either way by the project whose
+  installed line runs. So neither a `cd`, a project nested in the first nor an event that names no folder opens a guard.
+  - A team commits the file a line is in, so the line names no folder. The host says where it started
+    (`CLAUDE_PROJECT_DIR`, `CURSOR_PROJECT_DIR`); without that, the line is looked for in the host's file at or above the
+    event's folder and the hook process's.
+  - A linked worktree with no `specforge.json` is judged as the same path of its main checkout, its own files read. It
+    is one when its `.git` names a record of the main checkout that names it back.
+  - A project that does not declare the hook is not heard beside one that does. Asks and allows: an ask holds over an
+    allow, and an allow, which spares the person's own confirmation, stands when each of them gives it.
 - **D-K20c-9a.** `specforge hook` never exits 2 on its own refusals (an unknown host or event, a usage error): it
   exits 1, which every host reads as a non-blocking failure. Exit 2 is the hook's own deny.
 
@@ -44,6 +63,10 @@ silently skipped.
 - A `specforge` on the host's PATH older than the install refuses a line that holds an option it does not know, such as
   `--on-failure`, and exits 1 (D-K20c-9a). Claude Code blocks on it (`onFailure`); Codex and Cursor read a non-blocking
   failure, so a `deny` hook lets the action through there until that binary is updated.
+- Codex tells a hook nothing of where it started: a session that moved its folder out of the project, with the hook's
+  process moved too, has its files judged by their own project, and a shell command by the folder it runs in.
+- A line in the host's file of the person's home runs in every project and tells of none: a call is then judged by its
+  files and its folder alone.
 - Git Bash and PowerShell on Claude Code, and fish as a login shell on Cursor or Codex, never see the sh line; the
   Windows rows above cover PowerShell, and a fish user has the plain line's fail-open behaviour at worst.
 - A Cursor install made on Unix and run on Windows keeps the sh line; re-install there.

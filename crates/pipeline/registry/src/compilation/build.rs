@@ -17,7 +17,7 @@ use specforge_protocol_types::{CompilerPassDescriptor, ExtensionDeclaration, GUA
 
 use super::candidates::CandidateVocabulary;
 use super::codes;
-use super::declaration::{consistency, order_passes, shape, unroute_invalid_short};
+use super::declaration::{consistency, order_passes, shape, short_name, unroute_invalid_short};
 use super::graph_inputs;
 use super::peers;
 use super::populate::populate;
@@ -26,7 +26,8 @@ use super::validate::validate_extension_testability;
 use crate::rules::{CustomVerdicts, Registries, Rules};
 use crate::{
     CheckRegistry, CommandRoutes, ContextRegistry, EdgeRegistry, FieldRegistry, KindRegistry,
-    RouteRegistry, SettingsRegistry, refuse_malformed_tool_schemas, register_surface_contributions,
+    Refused, RouteRegistry, SettingsRegistry, refuse_malformed_tool_schemas,
+    register_surface_contributions,
 };
 
 /// The phase a pass declares to run with every compile instead of under
@@ -194,6 +195,8 @@ pub struct RegistryBuild {
     probe_diagnostics: Vec<Diagnostic>,
     /// Refused MCP tools (E055) and surface conflicts (E039).
     surface_diagnostics: Vec<Reported>,
+    /// The short names and the contributions to a host that were refused ([`Self::refused_hook`]).
+    pub(super) refused: Vec<Refused>,
     /// The extensions the host could enable (ADR 0122), as [`build_registries_with`] was handed
     /// them: the checks' suggestions, and which kinds are an unloaded optional peer's.
     pub(crate) candidates: CandidateVocabulary,
@@ -533,7 +536,13 @@ pub fn build_registries_with(
     // A tool whose schema is not an object is refused before anything
     // registers or lists it (E055).
     let mut surface_diagnostics = Vec::new();
+    let mut refused: Vec<Refused> = Vec::new();
     for declaration in &mut declarations {
+        refused.extend(short_name(declaration).map(|why| Refused {
+            extension: declaration.name().to_string(),
+            id: None,
+            why,
+        }));
         unroute_invalid_short(declaration);
         let name = declaration.name().to_string();
         surface_diagnostics.extend(about(
@@ -559,10 +568,9 @@ pub fn build_registries_with(
     // read the agents the host contributions leave; their diagnostics are reported after the rules'.
     let (settings, settings_diagnostics) = crate::registries::build_settings(&declarations, &codes);
     // An agent, skill or hook the registry refuses is dropped before a rule or a prompt names it (W021).
-    surface_diagnostics.extend(about(
-        BuildPart::Surfaces,
-        crate::refuse_host_contributions(&mut declarations, &settings),
-    ));
+    let (diagnostics, dropped) = crate::refuse_host_contributions(&mut declarations, &settings);
+    surface_diagnostics.extend(about(BuildPart::Surfaces, diagnostics));
+    refused.extend(dropped);
     // A prompt or a gate the registry refuses is dropped (W021) before a rule names the prompt as its judge.
     let judge = crate::Judge {
         codes: &codes,
@@ -630,6 +638,7 @@ pub fn build_registries_with(
         registry_diagnostics,
         probe_diagnostics: Vec::new(),
         surface_diagnostics,
+        refused,
         candidates,
     }
 }

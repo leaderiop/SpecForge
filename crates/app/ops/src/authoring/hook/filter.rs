@@ -6,7 +6,7 @@ use std::path::Path;
 
 use specforge_protocol_types::HookEvent;
 
-use super::{facts, spec_root_from};
+use super::{facts, facts::Place, spec_root_from};
 use crate::host::{HostHookEvent, glob};
 
 #[derive(Debug, Clone)]
@@ -40,8 +40,9 @@ impl Filter {
         }
     }
 
-    /// Whether `event`, read in `cwd`, is one this fires on, for the project at `root`.
-    pub fn matches(&self, event: &HostHookEvent, root: &Path, cwd: &Path) -> bool {
+    /// Whether `event` is one this fires on, for the project at `root`.
+    pub fn matches(&self, event: &HostHookEvent, root: &Path) -> bool {
+        let place = Place::of(event, root);
         // A commit is a shell tool's pre event: the host has no event of its own for it.
         let wanted = event.event == self.event
             || (self.event == HookEvent::PreCommit && event.event == HookEvent::PreTool);
@@ -51,7 +52,8 @@ impl Filter {
         if self.event == HookEvent::FileChanged {
             return event.file.as_deref().is_some_and(|file| {
                 self.paths.is_empty()
-                    || facts::relative_to(root, cwd, file)
+                    || place
+                        .key(file)
                         .is_some_and(|rel| self.paths.iter().any(|g| glob::matches(g, &rel)))
             });
         }
@@ -71,7 +73,8 @@ impl Filter {
             return true;
         }
         facts::path_names(tool).iter().any(|name| {
-            facts::relative_to(root, cwd, name)
+            place
+                .key(name)
                 .is_some_and(|rel| self.paths.iter().any(|g| glob::matches(g, &rel)))
         })
     }
@@ -106,7 +109,7 @@ mod tests {
             )
         };
         let fires = |spec_root: &str, class: &str, file: &str| {
-            filter(spec_root).matches(&on(class, file), root, root)
+            filter(spec_root).matches(&on(class, file), root)
         };
         assert!(fires("/p/it's $(x)", "write", "it's $(x)/a/b.spec"));
         assert!(!fires("/p/it's $(x)", "write", "spec/b.spec"));

@@ -7,7 +7,7 @@ use specforge_protocol_types::{
 
 use super::RegistryBuild;
 use crate::judged::JudgedRule;
-use crate::surface::Contributed;
+use crate::surface::{Contributed, Refused};
 
 impl RegistryBuild {
     fn contributed<'a, T: 'a>(
@@ -54,6 +54,38 @@ impl RegistryBuild {
     /// The hook routed as `route` (`<short>.<id>`).
     pub fn hook(&self, route: &str) -> Option<Contributed<'_, HookDescriptor>> {
         self.hooks().find(|h| h.route() == route)
+    }
+
+    /// Why `route`, which no loaded extension declares, may still be a hook of one (D-36(4)): the extension of its short
+    /// name had a contribution refused, or no loaded extension has that short name and one had its own refused, or has
+    /// taken a word of SpecForge's for it. None: its extension was removed, or the hook was, on purpose.
+    pub fn refused_hook(&self, route: &str) -> Option<String> {
+        let (short, id) = route.split_once('.')?;
+        let owners: Vec<&str> = (self.declarations().iter())
+            .filter(|d| d.short() == short)
+            .map(|d| d.name())
+            .collect();
+        let theirs = || (self.refused.iter()).filter(|r| owners.contains(&r.extension.as_str()));
+        let refused = theirs()
+            .find(|r| r.id.as_deref() == Some(id))
+            .or_else(|| theirs().next())
+            .or_else(|| (self.refused.iter()).find(|r| owners.is_empty() && r.id.is_none()));
+        if let Some(Refused { why, .. }) = refused {
+            return Some(match &why.suggestion {
+                Some(fix) => format!("{}: {} ({fix})", why.code, why.message),
+                None => format!("{}: {}", why.code, why.message),
+            });
+        }
+        let reserved =
+            |short: &str| short == "core" || specforge_common::structural::is_core_command(short);
+        let taken =
+            (self.declarations().iter()).find(|d| owners.is_empty() && reserved(&d.short()))?;
+        Some(format!(
+            "no loaded extension has the short name '{short}', and '{}' is loaded under '{}', a word of SpecForge's own \
+             (give it another ext_short, then run `specforge install` again)",
+            taken.name(),
+            taken.short()
+        ))
     }
 
     /// The judged rules of `extension` whose judge is its prompt `prompt` (ADR 0295).
