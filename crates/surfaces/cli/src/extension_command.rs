@@ -333,7 +333,10 @@ pub(crate) fn written(error: &RunError, format: CommandFormat) -> String {
             _ => crate::shown::refusal_line(&error.to_command_error()),
         },
         CommandFormat::Human => match error {
-            RunError::Args(error) => crate::shown::held(format_args!("error: {error}\n")),
+            RunError::Args(error) => {
+                let refused = specforge_ops::extension::command::refused(error).message;
+                crate::shown::held(format_args!("error: {refused}\n"))
+            }
             RunError::Call(error) => {
                 specforge_ops::extension::lend::written(&error.denials)
                     + &call_text(&error.diagnostic())
@@ -560,7 +563,8 @@ fn usage_error(e: &clap::Error, command: Option<&ExtensionCommand>) -> Value {
         _ => None,
     };
     if let Some(refused) = refused {
-        return refused.to_json();
+        return serde_json::to_value(specforge_ops::extension::command::refused(&refused))
+            .expect("a command error serializes to a JSON object");
     }
     let (message, suggestion) = match e.kind() {
         ErrorKind::InvalidSubcommand => (

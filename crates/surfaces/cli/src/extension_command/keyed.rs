@@ -111,6 +111,9 @@ fn a_refusal_s_message_and_suggestion_are_masked_in_every_format() {
                 assert!(!err.contains(KEY) && !err.contains(&near), "{what}");
                 assert!(!out.contains(KEY), "{what}");
                 assert!(err.contains("‹masked›"), "{what}");
+                // An allowed value shown masked is one no call can send, and the refusal says so (D-35(12)).
+                let lists = args.contains(&near.as_str());
+                assert_eq!(err.contains("it cannot be sent as shown"), lists, "{what}");
                 if format == "json" {
                     let refused: serde_json::Value = serde_json::from_str(&err).expect(&what);
                     assert!(refused["message"].is_string(), "{what}");

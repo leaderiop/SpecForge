@@ -251,16 +251,17 @@ pub fn read(
             .flat_map(|k| k.split('|').map(|k| k.trim().to_string()))
             .collect();
         let allowed = arg.allowed().into_iter().map(Declared::into_exact);
-        let form = FieldForm::new(kind, allowed.collect())
+        let allowed: Vec<String> = allowed.collect();
+        let not_sent = specforge_common::credential_shape::not_sent(&allowed.join("\n"));
+        let form = FieldForm::new(kind, allowed)
             .targeting_any(&kinds)
             .bounded(arg.minimum, arg.maximum);
         let value = typed(kind, value);
         form.admit_json(&value).map_err(|r| {
-            bad(
-                &arg.name,
-                r.suggestion
-                    .unwrap_or_else(|| format!("not a {}", arg.field_type)),
-            )
+            let why = r
+                .suggestion
+                .unwrap_or_else(|| format!("not a {}", arg.field_type));
+            bad(&arg.name, why + not_sent)
         })?;
         let value = match (&value, kind) {
             (Value::String(s), FieldType::Reference) => {

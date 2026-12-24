@@ -489,6 +489,16 @@ pub enum RunError {
     State(Box<OpError>),
 }
 
+/// What a refused argument is told on every surface: the arg rule's error object, whose message also says that a value
+/// it lists masked cannot be sent as shown (D-35(12)).
+pub fn refused(error: &ArgError) -> CommandError {
+    let mut told = error.to_command_error();
+    if let ArgError::NotOneOf { values, .. } = error {
+        told.message += specforge_common::credential_shape::not_sent(&values.join("\n"));
+    }
+    told
+}
+
 impl RunError {
     /// The error object a command writes for this failure (ADR 0011 B):
     /// `{code, message, suggestion?}`. `INVALID_INPUT` for args, the E028
@@ -496,7 +506,7 @@ impl RunError {
     /// with its hint for a rootless view.
     pub fn to_command_error(&self) -> CommandError {
         match self {
-            RunError::Args(error) => error.to_command_error(),
+            RunError::Args(error) => refused(error),
             RunError::NoProject(error) => CommandError {
                 suggestion: error.suggestion.clone(),
                 ..CommandError::new(error.code.to_string(), error.message.clone())

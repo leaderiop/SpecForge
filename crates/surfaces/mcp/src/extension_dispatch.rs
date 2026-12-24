@@ -127,12 +127,11 @@ fn check_input(schema: &Value, arguments: &Value) -> Result<(), ToolOutcome> {
     if violations.is_empty() {
         return Ok(());
     }
+    let listed = violations.join("; ");
+    let not_sent = specforge_common::credential_shape::not_sent(&listed);
     Err(McpError::new(
         ErrorCode::InvalidInput,
-        format!(
-            "the arguments do not match the tool's input schema: {}",
-            violations.join("; ")
-        ),
+        format!("the arguments do not match the tool's input schema: {listed}{not_sent}"),
     )
     .with_data(&json!({ "violations": violations }))
     .into())
@@ -265,7 +264,8 @@ fn refused_args(error: &ArgError) -> McpError {
         | ArgError::NotBool { name, .. }
         | ArgError::Unknown { name, .. } => Some(name),
     };
-    let mut refused = McpError::new(ErrorCode::InvalidInput, error.message());
+    let refused = specforge_ops::extension::command::refused(error).message;
+    let mut refused = McpError::new(ErrorCode::InvalidInput, refused);
     if let Some(argument) = argument {
         refused = refused.with_argument(argument);
     }

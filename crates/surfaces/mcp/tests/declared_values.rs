@@ -89,6 +89,61 @@ fn a_declared_value_reaches_its_export_as_it_was_declared() {
     }
 }
 
+/// Two allowed values that read as credentials: a list shows both masked, no call can send either, and each refusal that
+/// names them says so (D-35(12)).
+fn keyed() -> ContributionsBuilder {
+    let mut c = ContributionsBuilder::new(ExtensionMeta {
+        short: Some("l".into()),
+        ..ExtensionMeta::new(EXT, "1.0.0")
+    });
+    let values = json!([ID, OTHER, "plain"]);
+    c.raw_category(
+        DeclaredCategory::Surfaces,
+        json!([{
+            "commands": [{"id": "send", "title": "Send", "description": "Send a message", "export": "cmd__send",
+                "args": [{"name": "how", "arg_type": {"enum": {"values": values}}},
+                         {"name": "size", "arg_type": "integer"}]}],
+            "prompts": [{"id": "say", "title": "Say", "description": "Say it", "export": "prompt__say",
+                "args": [{"name": "how", "field_type": "enum", "enum_values": values}]}],
+            "mcp_tools": [{"name": "specforge.l.find", "description": "Find", "export": "mcp__find",
+                "input_schema": {"type": "object", "properties": {"how": {"enum": values}}}}],
+        }]),
+    );
+    c
+}
+
+#[specforge_test_macros::test(requirement = "FEATURE-050")]
+fn a_refusal_says_that_a_value_shown_masked_cannot_be_sent() {
+    let project = TestProject::new()
+        .config(|c| c["name"] = "p".into())
+        .enabling(&[EXT]);
+    let runtime = Arc::new(InProcessRuntime::new().with_handler(keyed, handle));
+    let mut served = Served::initialized_in_with(
+        project,
+        runtime as SharedRuntime,
+        json!({"protocolVersion": "2025-06-18"}),
+    );
+    const SAID: &str =
+        "a value shown as ‹masked› reads as a credential: it cannot be sent as shown";
+    for shown in ["‹masked›", "‹masked› (2)"] {
+        for tool in ["specforge.l.send", "specforge.l.find"] {
+            let refused = served.call_tool(tool, json!({"how": shown}));
+            assert_eq!(refused["result"]["isError"], true, "{refused}");
+            assert!(refused.to_string().contains(SAID), "{tool}: {refused}");
+        }
+        let refused = rpc::call(
+            &mut served,
+            "prompts/get",
+            json!({"name": "specforge.l.say", "arguments": {"how": shown}}),
+        );
+        assert!(refused["error"].to_string().contains(SAID), "{refused}");
+    }
+    // A refusal that names no such value says nothing of one.
+    let refused = served.call_tool("specforge.l.send", json!({"size": "big"}));
+    assert_eq!(refused["result"]["isError"], true, "{refused}");
+    assert!(!refused.to_string().contains("as shown"), "{refused}");
+}
+
 /// A token-shaped id a tool's output schema lists, and one it does not.
 const ID: &str = "AKIASTORE00000000001";
 const OTHER: &str = "AKIAOTHER00000000001";

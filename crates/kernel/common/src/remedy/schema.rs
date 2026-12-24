@@ -2,10 +2,12 @@
 //! it was declared; what is shown of it is read by position, never by what a member is called at some depth:
 //!
 //! - what names a property is exact, for a call to name it: a key of `properties` and its like, an item of `required`
-//!   and `dependentRequired`, every value `propertyNames` allows, a reference and the anchor it finds;
+//!   and `dependentRequired`, every value `propertyNames` allows, a reference into the document (`#…`) and the anchor it
+//!   finds. A reference to another document is a URL no one follows, so it is prose (D-35(11));
 //! - a value it allows or fills (`enum`, `const`, `default`, `examples`) is a value, its keys included, and goes through
 //!   the display door. Two values the door writes alike are numbered as a map's keys are ([`super::model::keys`]), each
-//!   by one name wherever the schema holds it: an `enum` keeps as many members as it had, and a default is one of them;
+//!   by one name wherever the schema holds it: an `enum` keeps as many members as it had, and a default is one of them.
+//!   A value shown so cannot be sent, and the refusal says so (D-35(12), [`crate::credential_shape::not_sent`]);
 //! - anything else (a description, a keyword this list does not know) is prose, through the display door.
 
 use std::borrow::Cow;
@@ -42,14 +44,21 @@ enum Member {
     Names,
     /// Schemas by the property (or the definition) that each is for.
     ByName,
-    /// Names of properties, or a reference: exact.
+    /// Names of properties, or a reference into the document: exact.
     Named,
     Value,
     Prose,
 }
 
-fn member(keyword: &str) -> Member {
+fn member(keyword: &str, held: &Value) -> Member {
     match keyword {
+        "$ref" | "$dynamicRef" | "$recursiveRef"
+            if !held
+                .as_str()
+                .is_some_and(|reference| reference.starts_with('#')) =>
+        {
+            Member::Prose
+        }
         "properties" | "patternProperties" | "$defs" | "definitions" | "dependentSchemas"
         | "dependencies" => Member::ByName,
         "propertyNames" => Member::Names,
@@ -102,7 +111,7 @@ fn collect_names<'s>(schema: &'s Value, names: bool, found: &mut Vec<&'s str>) {
         }
         Value::Object(members) => {
             for (keyword, held) in members {
-                match (member(keyword), held) {
+                match (member(keyword, held), held) {
                     (Member::Named, held) => texts(held, found),
                     (Member::Value, held) if names => texts(held, found),
                     (Member::Prose, held) if names && keyword == "pattern" => texts(held, found),
@@ -142,7 +151,7 @@ fn collect<'s>(schema: &'s Value, found: &mut Vec<&'s str>) {
                 strings(listed, found);
             }
             for (keyword, held) in members {
-                match (member(keyword), held) {
+                match (member(keyword, held), held) {
                     (Member::Value, held) => strings(held, found),
                     (Member::Schema, held) => collect(held, found),
                     (Member::ByName, Value::Object(schemas)) => {
@@ -166,7 +175,7 @@ impl Shown<'_> {
     fn schema(&self, schema: &Value, names: bool) -> Value {
         match schema {
             Value::Array(schemas) => schemas.iter().map(|one| self.schema(one, names)).collect(),
-            Value::Object(members) => keyed(members, |keyword, held| match member(keyword) {
+            Value::Object(members) => keyed(members, |keyword, held| match member(keyword, held) {
                 Member::Value if names => held.clone(),
                 Member::Value => self.value(held),
                 Member::Prose if names && keyword == "pattern" => held.clone(),
@@ -279,6 +288,15 @@ mod tests {
         assert_eq!(shown_schema(&names), names);
         let found = schema_names(&names);
         assert_eq!(found.iter().filter(|name| name.contains(NAME)).count(), 16);
+        // A reference to another document is a URL: no call names it (D-35(11)).
+        for keyword in ["$ref", "$dynamicRef", "$recursiveRef"] {
+            let away = json!({"properties": {"p": {keyword: format!("https://ci:{NAME}@h.test/s.json#/a\n")}}});
+            assert_eq!(
+                shown_schema(&away),
+                json!({"properties": {"p": {keyword: "https://‹masked›@h.test/s.json#/a\\n"}}})
+            );
+            assert_eq!(schema_names(&away), ["p"]);
+        }
         // What says something of a name is prose.
         assert_eq!(
             shown_schema(&json!({"propertyNames": {"description": NAME}})),

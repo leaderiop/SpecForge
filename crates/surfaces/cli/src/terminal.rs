@@ -299,8 +299,19 @@ impl Terminal {
             true => Stream::Err,
             false => Stream::Out,
         };
+        let not_sent = match error.get(clap::error::ContextKind::ValidValue) {
+            Some(clap::error::ContextValue::Strings(values)) => {
+                specforge_common::credential_shape::not_sent(&values.join("\n"))
+            }
+            _ => "",
+        }
+        .trim_start_matches("; ");
         let code = error.exit_code();
         self.write_clap(stream, &one_line(error));
+        // The values clap listed, one of them masked as it was written (D-35(12)).
+        if !not_sent.is_empty() {
+            self.write_line(stream, format_args!("note: {not_sent}"));
+        }
         code
     }
 

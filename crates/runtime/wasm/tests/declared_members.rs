@@ -446,18 +446,20 @@ fn a_property_s_name_in_a_tool_s_schema_holds_no_control_character() {
             json!({"dependentRequired": {odd: []}}),
             json!({"dependencies": {"a": [odd]}}),
             json!({"propertyNames": {"anyOf": [{"enum": [odd]}]}}),
-            json!({"$defs": {"a": {"$ref": odd}}}),
+            json!({"$defs": {"a": {"$ref": "#a\nb"}}}),
         ] {
             let refused = tool(member, schema.clone()).expect_err(&schema.to_string());
             assert!(
                 refused.contains("tool 'a_tool'")
                     && refused.contains(member)
-                    && refused.contains(r"'a\nb'"),
+                    && refused.contains(r"a\nb'"),
                 "{schema}: {refused}"
             );
         }
         let value = json!({"properties": {"a": {"enum": [odd, {odd: 1}], "default": odd, "description": odd}},
-                           "default": {"required": [odd]}});
+                           "default": {"required": [odd]},
+                           // A reference to another document is a URL no call names (D-35(11)).
+                           "$defs": {"b": {"$ref": "https://h.test/a\nb"}}});
         let kept = tool(member, value.clone()).unwrap();
         assert_eq!(kept["surfaces"]["mcp_tools"][0][member], value);
     }

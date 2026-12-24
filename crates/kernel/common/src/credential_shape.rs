@@ -10,7 +10,10 @@
 //! `scheme://` authority (RFC 3986), so `npm:x@1`, `cov:js:@scope/…`, `image:tag@sha256:…` and `mailto:` hold none; and a
 //! token is a whole run of letters, digits, `_` and `-` in its issuer's documented length and characters, so
 //! `xoxo-hugs`, `sk-learn-pipeline` and `sk-admin-Dashboard-v2-Final` are words (a phrase after `sk-` is shown whole
-//! when every segment between `-` and `_` is a word). A URL is read wherever it starts in a
+//! when every segment between `-` and `_` is a word). A token whose prefix and format are fixed ([`fixed`]: GitHub's,
+//! GitLab's, AWS's) is one beside a `-` or a `_` that joins it to other text too (`backup-ghp_…_old`, D-35(2)), and only
+//! its own characters are masked; one of a looser format (`sk-…`, Slack's) is not, since a phrase may end in it. A URL
+//! is read wherever it starts in a
 //! token (`+https://…`), and a credential behind a percent-escape (`%E2%80%AEsk-…`, as the `url` crate writes a
 //! registry address) is found in the decoded text; one behind an escape another writer made (`\tghp_…`) is found with
 //! the escape read as a boundary ([`escapes`] names each form read: a backslash and what follows it, Rust's Debug and
@@ -39,23 +42,36 @@ use std::ops::Range;
 mod covered;
 use covered::Covered;
 
+/// Whether a byte is one the issuer writes.
+type Character = fn(&u8) -> bool;
+
+/// Each token of a fixed format: its prefix, how many characters its issuer writes after it, and which.
+const FIXED: &[(&str, usize, Character)] = &[
+    // GitHub: a classic token (personal, OAuth, user-to-server, server-to-server, refresh) is its prefix and 36
+    // base62 characters (30 random and a 6-character checksum).
+    ("ghp_", 36, u8::is_ascii_alphanumeric),
+    ("gho_", 36, u8::is_ascii_alphanumeric),
+    ("ghu_", 36, u8::is_ascii_alphanumeric),
+    ("ghs_", 36, u8::is_ascii_alphanumeric),
+    ("ghr_", 36, u8::is_ascii_alphanumeric),
+    // GitHub: a fine-grained personal access token is `github_pat_` and 82 letters, digits and `_`.
+    ("github_pat_", 82, |c| {
+        c.is_ascii_alphanumeric() || *c == b'_'
+    }),
+    // AWS: an access key id is `AKIA` (long-term) or `ASIA` (temporary) and 16 upper-case letters or digits.
+    ("AKIA", 16, |c| c.is_ascii_uppercase() || c.is_ascii_digit()),
+    ("ASIA", 16, |c| c.is_ascii_uppercase() || c.is_ascii_digit()),
+];
+
+/// GitLab: a personal access token is `glpat-` and 20 or more letters, digits, `_` and `-`.
+const GITLAB: (&str, usize) = ("glpat-", 20);
+
 /// Whether what follows an issuer's prefix in a run is a body the issuer writes.
 type Body = fn(&str) -> bool;
 
-/// Each known issuer's token: the prefix it starts with, and whether what follows the prefix is a body the issuer
-/// writes. A token is a whole run of letters, digits, `_` and `-`, so the body is all of the run after its prefix.
+/// Each token of a looser format: the prefix it starts with, and whether what follows the prefix is a body the issuer
+/// writes. One is a whole run of letters, digits, `_` and `-`, so the body is all of the run after its prefix.
 const FORMATS: &[(&str, Body)] = &[
-    // GitHub: a classic token (personal, OAuth, user-to-server, server-to-server, refresh) is its prefix and 36
-    // base62 characters (30 random and a 6-character checksum).
-    ("ghp_", github_classic),
-    ("gho_", github_classic),
-    ("ghu_", github_classic),
-    ("ghs_", github_classic),
-    ("ghr_", github_classic),
-    // GitHub: a fine-grained personal access token is `github_pat_` and 82 letters, digits and `_`.
-    ("github_pat_", github_fine_grained),
-    // GitLab: a personal access token is `glpat-` and 20 or more letters, digits, `_` and `-`.
-    ("glpat-", gitlab),
     // Slack: `xox` and the token type (a app, b bot, e rotating, p user, r refresh, s session), or an app-level
     // `xapp`, then a numeric id ended by `-`, then ids and the secret.
     ("xoxa-", slack),
@@ -67,9 +83,6 @@ const FORMATS: &[(&str, Body)] = &[
     ("xapp-", slack),
     // OpenAI, Anthropic, OpenRouter and DeepSeek: `sk-` and a body in one of their families.
     ("sk-", secret_key),
-    // AWS: an access key id is `AKIA` (long-term) or `ASIA` (temporary) and 16 upper-case letters or digits.
-    ("AKIA", aws_key_id),
-    ("ASIA", aws_key_id),
 ];
 
 /// What a masked part of a value is written as in a message: what a reply hands a model or a person for a credential,
@@ -77,6 +90,16 @@ const FORMATS: &[(&str, Body)] = &[
 /// (`‹masked›` is a rating, a card's mask, a glob or markdown's bold), and it is no token and no user information, so
 /// masking it again changes nothing.
 pub const MASK: &str = "‹masked›";
+
+/// What a refusal says after it listed the values `quoted` (raw), when it shows one of them masked (D-35(12)): what the
+/// caller was shown is not the value, so it cannot be sent. Nothing otherwise.
+pub fn not_sent(quoted: &str) -> &'static str {
+    if holds_a_credential(quoted) {
+        "; a value shown as ‹masked› reads as a credential: it cannot be sent as shown"
+    } else {
+        ""
+    }
+}
 
 /// Whether `text` holds a credential: a URL's user information or a known issuer's token.
 pub fn holds_a_credential(text: &str) -> bool {
@@ -531,21 +554,43 @@ fn found_in(text: &str, authority: bool, found: &mut Covered) {
             found.add(range);
         }
     }
-    // A token: a whole run of letters, digits, `_` and `-` (a token boundary on each side) in an issuer's format, unless
-    // it starts inside a user information: `found` holds only those yet, and no token starts inside another.
+    // The tokens of each whole run of letters, digits, `_` and `-`.
     let mut run_start = None;
     for (at, c) in text.char_indices().chain([(text.len(), ' ')]) {
         let in_run = c.is_ascii_alphanumeric() || c == '_' || c == '-';
         match (in_run, run_start) {
             (true, None) => run_start = Some(at),
             (false, Some(start)) => {
-                if is_a_token(&text[start..at]) && !found.covers(start) {
-                    found.add(start..at);
-                }
+                tokens_in(&text[start..at], start, found);
                 run_start = None;
             }
             _ => {}
         }
+    }
+}
+
+/// The tokens of `run` (a whole run of letters, digits, `_` and `-`, at byte `at` of its text), added to `found`: the
+/// run itself in an issuer's format, or each one of a fixed format in it, from the run's start or a joiner to the run's
+/// end or a joiner. None that starts inside a user information: `found` holds only those yet, and no token starts
+/// inside another. Each joiner is read once and a fixed format looks a bounded number of bytes ahead, so it is linear.
+fn tokens_in(run: &str, at: usize, found: &mut Covered) {
+    if is_a_token(run) {
+        if !found.covers(at) {
+            found.add(at..at + run.len());
+        }
+        return;
+    }
+    let mut start = 0;
+    while start < run.len() {
+        if let Some(len) = fixed(&run[start..]) {
+            if !found.covers(at + start) {
+                found.add(at + start..at + start + len);
+            }
+            start += len;
+        }
+        start += run[start..]
+            .find(JOINERS)
+            .map_or(run.len() - start, |joiner| joiner + 1);
     }
 }
 
@@ -589,24 +634,25 @@ fn ends_a_word(c: char) -> bool {
 
 /// Whether `run` (a whole run of letters, digits, `_` and `-`) is a known issuer's token.
 fn is_a_token(run: &str) -> bool {
-    FORMATS
-        .iter()
-        .any(|(prefix, body)| run.strip_prefix(prefix).is_some_and(body))
+    fixed(run) == Some(run.len())
+        || FORMATS
+            .iter()
+            .any(|(prefix, body)| run.strip_prefix(prefix).is_some_and(body))
 }
 
-/// GitHub's classic body: 36 letters and digits.
-fn github_classic(body: &str) -> bool {
-    body.len() == 36 && body.chars().all(|c| c.is_ascii_alphanumeric())
-}
-
-/// GitHub's fine-grained body: 82 letters, digits and `_`.
-fn github_fine_grained(body: &str) -> bool {
-    body.len() == 82 && body.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
-}
-
-/// GitLab's body: 20 or more letters, digits, `_` and `-` (a run holds no other character).
-fn gitlab(body: &str) -> bool {
-    body.len() >= 20
+/// How many bytes of `run` (letters, digits, `_` and `-`) the token of a fixed format it starts with takes, when the
+/// run or a joiner ends it there; `None` when it starts with none. GitLab's own body holds joiners and has no fixed
+/// length, so nothing says where one ends: it takes all of the run.
+fn fixed(run: &str) -> Option<usize> {
+    let (prefix, least) = GITLAB;
+    if let Some(body) = run.strip_prefix(prefix) {
+        return (body.len() >= least).then_some(run.len());
+    }
+    FIXED.iter().find_map(|(prefix, length, of)| {
+        let body = run.strip_prefix(prefix)?.as_bytes();
+        let ended = matches!(body.get(*length), None | Some(b'-' | b'_'));
+        (ended && body.get(..*length)?.iter().all(of)).then_some(prefix.len() + length)
+    })
 }
 
 /// Slack's body: a numeric id ended by `-`, then letters, digits and `-`, eight or more characters in all.
@@ -666,14 +712,6 @@ fn a_word(segment: &str) -> bool {
         || all(bytes, u8::is_ascii_digit)
         || (first.is_ascii_uppercase() && all(rest, u8::is_ascii_lowercase))
         || (first.is_ascii_alphabetic() && rest.len() <= 2 && all(rest, u8::is_ascii_digit))
-}
-
-/// An AWS access key id's body: 16 upper-case letters or digits.
-fn aws_key_id(body: &str) -> bool {
-    body.len() == 16
-        && body
-            .chars()
-            .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
 }
 
 /// Whether a URL's user name (with no password) looks like a token: a known issuer's, or twenty or more letters,

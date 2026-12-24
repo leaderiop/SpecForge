@@ -183,6 +183,21 @@ fn one_mask_of_a_line_dense_with_keys_costs_as_a_plain_line_does() {
     )]);
 }
 
+/// A line of joiners costs as a plain line does (D-35(2)): a key of a fixed format may start after each, and one that
+/// starts and is no key is read a bounded number of bytes.
+#[test]
+fn one_mask_of_a_line_of_joiners_costs_as_a_plain_line_does() {
+    const MB: usize = 1 << 20;
+    bounded(&[
+        ("3 MB of `-_`", "-_".repeat(3 * MB / 2)),
+        ("3 MB of `github_pat_`", "github_pat_".repeat(3 * MB / 11)),
+        (
+            "3 MB of `a-AKIA…_`",
+            "a-AKIAAAAAAAAAAAAAAAAA_".repeat(3 * MB / 23),
+        ),
+    ]);
+}
+
 /// A map's keys that the mask writes alike are numbered in time linear in their count (D-33(6)): twice the keys cost no
 /// more than a fixed factor (before, each key's search started again at `(2)`: 8,000 keys took 22 s, 16,000 took 90 s).
 #[test]

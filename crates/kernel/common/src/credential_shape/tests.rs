@@ -78,15 +78,71 @@ fn every_issuer_s_real_token_is_a_credential_and_every_slack_token_type_is() {
         "xoxb-abc-1234567890",
         "xapp",
         "glpat-short",
-        // one character short and one long of GitHub's 36, and a `_` run on past it
+        // one character short and one long of GitHub's 36
         "ghp_A1b2A1b2A1b2A1b2A1b2A1b2A1b2A1b2A1b",
         "ghp_A1b2A1b2A1b2A1b2A1b2A1b2A1b2A1b2A1b2A",
-        "ghp_A1b2A1b2A1b2A1b2A1b2A1b2A1b2A1b2A1b2_x",
         "AKIA0123456789ABCDEF0",
         "AKIAlower0123456789a",
     ] {
         assert!(!holds_a_credential(plain), "{plain}");
     }
+}
+
+/// A key of a fixed format is masked beside a `-` or a `_` that joins it to other text, on either side and on both, and
+/// only its own characters are (D-35(2)): the words beside it stay, and so does a key of one character fewer or more, or
+/// one another letter runs into. GitLab's body holds joiners itself, so what follows it is masked with it.
+#[test]
+fn a_key_of_a_fixed_format_is_masked_beside_a_joiner_and_nothing_else_is() {
+    let keys = [
+        "ghp_A1b2A1b2A1b2A1b2A1b2A1b2A1b2A1b2A1b2",
+        "gho_A1b2A1b2A1b2A1b2A1b2A1b2A1b2A1b2A1b2",
+        "ghu_A1b2A1b2A1b2A1b2A1b2A1b2A1b2A1b2A1b2",
+        "ghs_A1b2A1b2A1b2A1b2A1b2A1b2A1b2A1b2A1b2",
+        "ghr_A1b2A1b2A1b2A1b2A1b2A1b2A1b2A1b2A1b2",
+        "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",
+        "AKIA0123456789ABCDEF",
+        "ASIA0123456789ABCDEF",
+    ];
+    for key in keys {
+        for before in ["backup-", "prod_", "a-b_c--", "-", "_", "github_pat_"] {
+            for after in ["", "-old", "_old", "-", "_", "_2024-Q3", "--x"] {
+                assert_eq!(
+                    redacted(&format!("{before}{key}{after}")),
+                    format!("{before}‹masked›{after}")
+                );
+            }
+            // Joined to a letter or a digit it is no key: `xghp_…`, and one longer or shorter.
+            for not in [format!("{before}x{key}"), format!("{before}{key}Z")] {
+                assert_eq!(redacted(&not), not);
+            }
+            let short = format!("{before}{}", &key[..key.len() - 1]);
+            assert_eq!(redacted(&short), short);
+        }
+    }
+    let [one, two, ..] = keys;
+    assert_eq!(
+        redacted(&format!("{one}-{two}_{one}")),
+        "‹masked›-‹masked›_‹masked›"
+    );
+    assert_eq!(
+        redacted("backup-glpat-A1b2A1b2A1b2A1b2A1b2-old"),
+        "backup-‹masked›"
+    );
+    // A looser family keeps its boundary: `sk-` and Slack's inside a run are words, D-24(1)'s phrases whole.
+    for whole in [
+        "task-sk-21f575e1710302d99b29fac9c2b7d266",
+        "my_xoxb-1234567890-LEAKSLACKTOKEN",
+        "ask-Release-Notes-2024-Q3-Final-Draft-v2x",
+        "backup-glpat-short",
+    ] {
+        assert_eq!(redacted(whole), whole);
+    }
+    // One inside a user information is the user information's, and one behind an escape is found.
+    assert_eq!(
+        redacted(&format!("https://ci:x-{one}@h/a-{one}")),
+        "https://‹masked›@h/a-‹masked›"
+    );
+    assert_eq!(redacted(&format!("\\tci-{one}")), "\\tci-‹masked›");
 }
 
 #[test]

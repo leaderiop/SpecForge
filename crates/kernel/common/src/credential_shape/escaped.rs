@@ -7,13 +7,15 @@
 
 use super::*;
 
-/// One key of each issuer's format ([`FORMATS`]), each `sk-` family ([`SECRET_KEY_FAMILIES`]) and a bare `sk-` key,
+/// One key of each issuer's format ([`FIXED`], [`GITLAB`], [`FORMATS`]), each `sk-` family ([`SECRET_KEY_FAMILIES`]) and a bare `sk-` key,
 /// each in its real length and characters.
 fn keys() -> Vec<String> {
     let body = |n: usize| "u8jzPde0IgxLd6GncfBAepfJBd0Kh8oQ3wE".repeat(4)[..n].to_string();
     let mut keys: Vec<String> = Vec::new();
-    for (prefix, _) in FORMATS {
-        keys.push(match *prefix {
+    let fixed = FIXED.iter().map(|(prefix, _, _)| *prefix);
+    let looser = FORMATS.iter().map(|(prefix, _)| *prefix);
+    for prefix in fixed.chain([GITLAB.0]).chain(looser) {
+        keys.push(match prefix {
             "ghp_" | "gho_" | "ghu_" | "ghs_" | "ghr_" => format!("{prefix}{}", body(36)),
             "github_pat_" => format!("{prefix}{}", body(82)),
             "glpat-" => format!("{prefix}{}", body(20)),
