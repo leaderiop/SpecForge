@@ -41,6 +41,8 @@ pub enum Question<'q> {
         /// A process capability's command, as declared (`{report}` unexpanded), with what it is given: its environment,
         /// its filter and the config file it reads (ADR 0348 D3), whose text a person approves with it.
         command: Option<&'q specforge_protocol_types::ProcessScope>,
+        /// The files of the collectors that run that command (D-36(1)): what fills its placeholders, and what is replaced.
+        runs: &'q [specforge_effects::CollectorRun],
     },
     /// A named root resolves outside the project and needs this machine's approval.
     Root {
@@ -237,6 +239,7 @@ mod tests {
             why: "run the tests",
             project: "/p",
             command: None,
+            runs: &[],
         }));
 
         assert_eq!(

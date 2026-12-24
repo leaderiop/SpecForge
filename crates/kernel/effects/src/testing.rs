@@ -681,6 +681,7 @@ pub fn consent_contract(consent: &dyn crate::Consent) {
         provenance: KeyedBy::Builtin,
         scope: "history".to_string(),
         granted: PortScope::Git(GitScope { ops: ops.to_vec() }),
+        runs: Vec::new(),
         call_kinds: Vec::new(),
         secret_env: None,
         digest: None,

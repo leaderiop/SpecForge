@@ -97,7 +97,11 @@ fn grants_lists_a_collectors_command_as_in_use_and_not_approved() {
             "rust-test  process cargo-nextest nextest run --workspace ",
         ))
         .stdout(predicate::str::contains(
-            "takes a filter as -E {filter}: not approved, in use",
+            "takes a filter as -E {filter}, reports to .specforge/reports/rust-test.xml, which it reads as {report}; \
+             a file there is replaced, writes .specforge/reports/rust-test.nextest.toml (sha256:",
+        ))
+        .stdout(predicate::str::contains(
+            "): not approved, in use",
         ))
         .stderr(predicate::str::contains(format!(
             "warning[W170]: extension '{EXTENSION}': effects not approved on this machine"
@@ -295,9 +299,7 @@ fn doctor_and_extensions_list_a_collectors_capability() {
         .stdout(predicate::str::contains(
             "      may rust-test  process cargo-nextest nextest run --workspace ",
         ))
-        .stdout(predicate::str::contains(
-            "-E {filter}: not approved, in use",
-        ))
+        .stdout(predicate::str::contains("): not approved, in use"))
         .stdout(predicate::str::contains("Grants:"))
         .stdout(predicate::str::contains("[W170]"));
     fx.cmd(&["extensions"])

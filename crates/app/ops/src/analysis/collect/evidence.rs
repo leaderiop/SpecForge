@@ -4,8 +4,8 @@
 //! names and nothing the collector declares.
 
 use super::collector::{
-    ConfigFile, capture_path, captures_stdout, command_line, config_file, read_capture,
-    reads_no_report, report_glob, report_path,
+    ConfigFile, captures_stdout, command_line, config_file, read_capture, reads_no_report,
+    report_glob, report_path, root_as_code,
 };
 use super::dispatch::{read_glob, read_report};
 use super::{Collector, Mode, fail};
@@ -33,13 +33,12 @@ impl Declared {
     /// lands outside.
     fn of(collector: &Collector, root: &Path, containment: &Containment) -> Result<Self, OpError> {
         let report = report_path(collector, root, containment)?;
-        let capturing = captures_stdout(collector)
+        captures_stdout(collector)
             .map_err(|m| fail(OpErrorKind::PreconditionFailed, codes::E058, m))?;
-        let capture = if capturing {
-            Some(capture_path(collector, &report, containment)?)
-        } else {
-            None
-        };
+        let capture = (collector.files.iter())
+            .find_map(|files| files.capture.as_ref())
+            .map(|at| containment.resolve(&root.join(at)))
+            .transpose()?;
         Ok(Declared {
             report,
             glob: report_glob(collector).map(str::to_string),
@@ -121,6 +120,16 @@ impl<'m> Source<'m> {
         root: &Path,
         containment: &Containment,
     ) -> Result<Self, OpError> {
+        if let Some(why) = &collector.refused {
+            return Err(fail(
+                OpErrorKind::SchemaMismatch,
+                codes::E045,
+                format!(
+                    "collector '{}' of {} is refused (W021): {why}",
+                    collector.name, collector.extension
+                ),
+            ));
+        }
         match mode {
             Mode::Reports(_) if collector.reads_ports() => Err(reads_no_report(collector)),
             Mode::Reports(paths) => Ok(Source::Given(paths)),
@@ -150,6 +159,19 @@ impl<'m> Source<'m> {
                             "collector '{}' of {} cannot run the tests: {why}; collect from the report they already \
                              wrote",
                             collector.name, collector.extension
+                        ),
+                    ));
+                }
+                if let Some(c) = root_as_code(collector, root) {
+                    return Err(fail(
+                        OpErrorKind::PreconditionFailed,
+                        codes::E045,
+                        format!(
+                            "collector '{}' of {} puts the project's path in a script, and '{}' holds {c:?}, which a \
+                             shell reads as code; run it from a directory whose path has none",
+                            collector.name,
+                            collector.extension,
+                            root.display()
                         ),
                     ));
                 }

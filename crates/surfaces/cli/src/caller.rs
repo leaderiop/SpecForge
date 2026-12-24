@@ -81,7 +81,7 @@ mod tests {
         sources(&src, &src, &mut files);
         let mut problems = Vec::new();
         for (name, text) in &files {
-            if name == "caller.rs" || name == "asking.rs" {
+            if name == "caller.rs" || name == "asking.rs" || name.starts_with("asking/") {
                 continue;
             }
             for (number, line) in text.lines().enumerate() {

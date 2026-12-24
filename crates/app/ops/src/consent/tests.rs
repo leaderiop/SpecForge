@@ -16,6 +16,7 @@ fn approval(scope: &str) -> Approval {
             config: None,
             filter: Vec::new(),
         }),
+        runs: Vec::new(),
         call_kinds: Vec::new(),
         secret_env: None,
         digest: None,

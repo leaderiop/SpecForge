@@ -157,8 +157,10 @@ converted on every change that can move it, by a check of `cargo gate`, and must
   - A collector's command is a program the host runs, not a guest: it keeps the caller's environment
     ([ADR 0335](0335-the-host-owns-every-effect-through-one-effect-plane.md)'s empty environment holds for a program
     a guest runs), so it builds where the caller builds. `@rust/test`'s command runs on this host path; its approval
-    line says so (`runs in the caller's environment less credentials (reads CARGO_*,…)`), where a command a guest may
-    run reads `inherits or sets …, never a credential`. The prefix expansion is the protocol's mechanism for a
+    line says so (`runs in the caller's environment less credentials (reads CARGO_*,…)`), for every command a collector
+    names, whether it declares `env` or not; a command a guest may run reads `the extension may run it itself, on input
+    it writes, with what any program needs of the environment and …, which it may set, never a credential`, and one that
+    both may run has both lines (amended 2026-12-24). The prefix expansion is the protocol's mechanism for a
     guest-run program, kept for the declarants that path will have and tested end to end through the guest's
     `process` port.
   - **One credential filter, both paths** (`specforge_process::passed`, for every program a request or an extension

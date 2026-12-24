@@ -624,6 +624,12 @@ mod tests {
                     }),
                     filter: vec![format!("{{filter}}{HOSTILE}")],
                 }),
+                runs: vec![specforge_effects::CollectorRun {
+                    collector: HOSTILE.to_string(),
+                    report: HOSTILE.to_string(),
+                    config: Some(HOSTILE.to_string()),
+                    capture: Some(HOSTILE.to_string()),
+                }],
                 call_kinds: Vec::new(),
                 secret_env: None,
                 digest: None,

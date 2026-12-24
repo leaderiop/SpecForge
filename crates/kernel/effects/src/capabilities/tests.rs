@@ -1,15 +1,22 @@
 use specforge_protocol_types::{
-    CapabilityDescriptor, ExtensionDeclaration, FsAccess, FsScope, HttpScope, Operation,
-    ProcessConfig, ProcessScope, SecretDescriptor, SecretHeader,
+    CapabilityDescriptor, CollectorDescriptor, ExtensionDeclaration, FsAccess, FsScope, HttpScope,
+    Operation, ProcessConfig, ProcessScope, SecretDescriptor, SecretHeader,
 };
 
 use super::*;
 
 const KEY: &str = "ghp_u8jzPde0IgxLd6GncfBAepfJBd0Kh8oQ3wEz";
 
+/// An extension with the capability `name` on `port`, a process one named by the collector `r`.
 fn declaring(name: &str, port: PortScope) -> ExtensionDeclaration {
     let process = matches!(port, PortScope::Process(_));
+    let collector = CollectorDescriptor {
+        name: "r".into(),
+        capability: Some(name.into()),
+        ..CollectorDescriptor::default()
+    };
     let mut declaration = ExtensionDeclaration {
+        collectors: process.then_some(collector).into_iter().collect(),
         capabilities: vec![CapabilityDescriptor {
             name: name.into(),
             why: "to run it".into(),
@@ -74,7 +81,9 @@ fn a_capability_the_mask_would_change_is_not_served_and_its_member_is_named() {
         ("config's `name`", {
             let name = "sk-21f575e1710302d99b29fac9c2b7d266.toml";
             let named = process(|p| p.config.as_mut().unwrap().name = name.into());
-            declaring("run", named)
+            let mut declaration = declaring("run", named);
+            declaration.collectors.clear();
+            declaration
         }),
         ("config's `template`", {
             let hides = format!("a = 1\n# {url}\n");
@@ -85,6 +94,19 @@ fn a_capability_the_mask_would_change_is_not_served_and_its_member_is_named() {
             "name",
             declaring("sk-21f575e1710302d99b29fac9c2b7d266", process(|_| {})),
         ),
+        ("collector's report", {
+            let mut declaration = declaring("run", process(|_| {}));
+            declaration.collectors[0].report = Some(format!("out/{KEY}.txt"));
+            declaration
+        }),
+        ("`secret_header`'s scheme", {
+            let scheme = |h: &mut HttpScope| {
+                let mut header = header("X-Token", "none");
+                header.scheme = Some(KEY.into());
+                h.secret_header = Some(header);
+            };
+            declaring("ask", http(scheme))
+        }),
         ("`hosts[0]`", {
             let host = "AKIA1234567890ABCDEF.example";
             declaring("ask", http(|h| h.hosts = Hosts::List(vec![host.into()])))
@@ -109,17 +131,22 @@ fn a_capability_the_mask_would_change_is_not_served_and_its_member_is_named() {
         }),
     ];
     for (member, declaration) in cases {
-        let problems: Vec<String> = capability_problems(&declaration)
+        let (problems, fixes): (Vec<String>, Vec<_>) = capability_problems(&declaration)
             .into_iter()
-            .map(|p| p.why)
-            .filter(|why| why.contains("masked"))
-            .collect();
+            .filter(|p| p.why.contains("masked"))
+            .map(|p| (p.why, p.fix))
+            .unzip();
         assert_eq!(problems.len(), 1, "{member}: {problems:?}");
         assert!(
             problems[0].starts_with(&format!(
                 "its {member} holds text that reads as a credential"
             )),
             "{member}: {problems:?}"
+        );
+        // It says what to write instead (D-36(9)).
+        assert!(
+            fixes[0].is_some_and(|fix| fix.contains("read the value from an environment variable")),
+            "{member}"
         );
         assert!(sound_capabilities(&declaration).is_empty(), "{member}");
     }
@@ -137,4 +164,29 @@ fn header(header: &str, secret: &str) -> SecretHeader {
         secret: secret.into(),
         scheme: None,
     }
+}
+
+/// A collector whose name or report is not plain is refused by itself, and its command grants nothing; another
+/// collector's stands (D-36(1)).
+#[specforge_test_macros::test(requirement = "FEATURE-128")]
+fn a_collector_that_is_not_plain_and_its_command_are_refused() {
+    let mut declaration = declaring("run", process(|_| {}));
+    let mut other = declaring("other", process(|_| {}));
+    declaration.capabilities.append(&mut other.capabilities);
+    declaration.collectors.append(&mut other.collectors);
+    declaration.collectors[0].report = Some("r$(touch RAN).txt".into());
+    let problems = capability_problems(&declaration);
+    let owners: Vec<_> = problems.iter().map(|p| p.owner).collect();
+    assert_eq!(owners, [Owner::Collector(0), Owner::Capability(0)]);
+    assert!(
+        problems[0]
+            .why
+            .starts_with("its report 'r$(touch RAN).txt' holds")
+    );
+    assert!(problems[0].fix.is_some());
+    let sound: Vec<_> = sound_capabilities(&declaration)
+        .iter()
+        .map(|c| c.name.as_str())
+        .collect();
+    assert_eq!(sound, ["other"]);
 }

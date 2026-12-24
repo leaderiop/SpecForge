@@ -24,7 +24,8 @@ mod grammar;
 mod table;
 mod wrappers;
 
-use grammar::{SHELL_INTERPRETERS, git_subcommand, shell_scripts};
+use crate::shells::{is_shell, program};
+use grammar::{git_subcommand, shell_scripts};
 use wrappers::{Runs, runs};
 
 /// The paths a tool's input names: `file_path`, `path`, `notebook_path`, each of `paths` and each file a patch text
@@ -183,15 +184,9 @@ fn commit_of_words(words: &[String], depth: usize) -> Option<CommitFact> {
     };
     match runs(words) {
         Runs::Command(at) => {
-            // as upstream compares the command's last path segment, lowercased (`/usr/bin/git`, `GIT`)
-            let name = words[at]
-                .rsplit('/')
-                .next()
-                .unwrap_or_default()
-                .to_lowercase();
-            if name == "git" {
+            if program(&words[at]) == "git" {
                 commit_args(&words[at + 1..]).map(|(globals, args)| commit_fact(globals, args))
-            } else if SHELL_INTERPRETERS.contains(&name.as_str()) {
+            } else if is_shell(&words[at]) {
                 scripts(&words[at + 1..])
             } else {
                 None
@@ -305,6 +300,11 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    #[test]
+    fn the_guard_and_the_host_know_the_same_shells() {
+        assert_eq!(grammar::SHELL_INTERPRETERS, crate::shells::SHELLS);
+    }
 
     #[cfg(unix)]
     #[test]

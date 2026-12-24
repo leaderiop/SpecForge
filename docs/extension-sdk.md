@@ -582,8 +582,12 @@ c.collector("rust-test", |k| {
 
 `.run(argv)` declares the collector's `process` capability, named after it, and names it; an extension that
 declares its capabilities itself (`c.capability(Capability::process("tests").argv(..).why(..))`) names one with
-`k.capability("tests")`. `specforge collect` runs that command in the project root, after
-the user approves it once for the project. The command learns the absolute report path from `{report}` in its argv
+`k.capability("tests")`. `specforge collect` runs that command in the project root, in the caller's environment less
+credentials, after the user approves it once for the project: the question shows the command, its config file's text and
+each file the run is told or writes, and says that a file at the report is replaced. A collector's name and report hold
+only letters, digits, `.`, `_`, `-` (and `/` in a report, `*` and `?` in a glob); another is refused (W021). A command
+that puts `{report}` or `{config}` in a shell script does not run in a directory whose own path a shell reads as code
+(E045): keep the placeholder an argument by itself. The command learns the absolute report path from `{report}` in its argv
 or its config file, and then runs with `SPECFORGE_REPORT` removed from its environment; a command that names it
 neither way gets it as `SPECFORGE_REPORT` instead, set over any value the caller exported (a test binary's runner
 integration writes there, ADR 0068). It then reads the report (the file, or every

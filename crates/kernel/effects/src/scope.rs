@@ -9,7 +9,9 @@ use specforge_protocol_types::{
 };
 use url::Url;
 
+use crate::CollectorRun;
 use crate::ceiling::{DEFAULT_ROOTS, EffectsCeiling, Narrow, Removed, host_covers};
+use crate::collected::{config_files, run_lines};
 use crate::gate::Port;
 
 /// Whether a capability on `scope` for `call_kinds` posts queries (ADR 0338 D12): an http one whose only call kind is
@@ -56,8 +58,9 @@ pub trait ScopeRules {
     fn narrowed(&self, ceiling: &EffectsCeiling, removed: &mut Vec<Removed>) -> Option<PortScope>;
     /// Whether it, stored, allows everything `current` does.
     fn covers(&self, current: &PortScope) -> bool;
-    /// One line for a person: `http GET,HEAD https *.example.com`, `process cargo test`.
-    fn summary(&self) -> String;
+    /// One line for a person: `http GET,HEAD https *.example.com`, `process cargo test`; a process one with the files of
+    /// the collectors that run it, `runs`.
+    fn summary(&self, runs: &[CollectorRun]) -> String;
     /// Whether it admits `request`. Under the user's grant an fs scope with no roots reaches any root and a process
     /// scope with no argv runs any command.
     fn admits(&self, request: &EffectRequest, user: bool) -> bool;
@@ -138,7 +141,7 @@ impl ScopeRules for HttpScope {
             && self.secret_header == current.secret_header
     }
 
-    fn summary(&self) -> String {
+    fn summary(&self, _runs: &[CollectorRun]) -> String {
         http_line(self, false)
     }
 
@@ -218,7 +221,7 @@ impl ScopeRules for FsScope {
         subset(&roots(&self.roots), &roots(&current.roots)) && subset(&self.ops, &current.ops)
     }
 
-    fn summary(&self) -> String {
+    fn summary(&self, _runs: &[CollectorRun]) -> String {
         format!(
             "fs {} in {}",
             lowercase_list(&self.ops),
@@ -265,23 +268,14 @@ impl ScopeRules for ProcessScope {
         matches!(current, PortScope::Process(current) if self == current)
     }
 
-    fn summary(&self) -> String {
-        let mut line = format!("process {}", argv_line(&self.argv));
-        if let Some(environment) = environment(self) {
-            line.push_str(&format!(", {environment}"));
-        }
-        if let Some(config) = &self.config {
+    fn summary(&self, runs: &[CollectorRun]) -> String {
+        let mut parts = vec![format!("process {}", argv_line(&self.argv))];
+        parts.extend(given(self, runs));
+        if let (Some(config), Some(files)) = (&self.config, config_files(self, runs)) {
             let digest = Sha256::of(config.template.as_bytes()).to_string();
-            line.push_str(&format!(
-                ", writes {} (sha256:{})",
-                word(&config.name),
-                &digest[..12]
-            ));
+            parts.push(format!("writes {files} (sha256:{})", &digest[..12]));
         }
-        if let Some(filter) = filter(self) {
-            line.push_str(&format!(", {filter}"));
-        }
-        line
+        parts.join(", ")
     }
 
     fn admits(&self, request: &EffectRequest, user: bool) -> bool {
@@ -324,7 +318,7 @@ impl ScopeRules for GitScope {
         matches!(current, PortScope::Git(current) if subset(&self.ops, &current.ops))
     }
 
-    fn summary(&self) -> String {
+    fn summary(&self, _runs: &[CollectorRun]) -> String {
         format!("git {}", lowercase_list(&self.ops))
     }
 
@@ -346,23 +340,46 @@ fn lowercase_list<T: serde::Serialize>(items: &[T]) -> String {
     names(items).join(",")
 }
 
-/// The environment `scope`'s program gets, as a person approves it: a command no request is admitted on runs only as the
-/// host's collector command, in the caller's environment; another inherits or is set what it declares. Either passes no
-/// credential (the process runner's credential filter). `None`: it declares no variable.
-pub fn environment(scope: &ProcessScope) -> Option<String> {
-    let env = words(&scope.env, ",");
-    match (scope.env.is_empty(), host_run_only(scope)) {
-        (true, _) => None,
-        (_, true) => Some(format!(
-            "runs in the caller's environment less credentials (reads {env})"
-        )),
-        (_, false) => Some(format!("inherits or sets {env}, never a credential")),
+/// What `scope`'s command is given beside its argv and its config file, as a person approves it, one line each: its
+/// environment by who runs it, the arguments a caller's filter adds, and the files the collectors of `runs` name.
+pub fn given(scope: &ProcessScope, runs: &[CollectorRun]) -> Vec<String> {
+    let mut lines = environment(scope, !runs.is_empty());
+    if !scope.filter.is_empty() {
+        lines.push(format!("takes a filter as {}", argv_line(&scope.filter)));
     }
+    lines.extend(run_lines(scope, runs));
+    lines
 }
 
-/// The arguments a caller's filter adds to `scope`'s command, as a person approves them; `None`: it takes no filter.
-pub fn filter(scope: &ProcessScope) -> Option<String> {
-    (!scope.filter.is_empty()).then(|| format!("takes a filter as {}", argv_line(&scope.filter)))
+/// Who runs `scope`'s command and the environment its program gets of each (D-36(2)): the host, when a collector names
+/// it (`collected`), in the caller's environment; the extension's own request, when one is admitted, with what any
+/// program needs and what the capability declares, on the input the request holds. No run passes a credential (the process
+/// runner's credential filter).
+fn environment(scope: &ProcessScope, collected: bool) -> Vec<String> {
+    let env = words(&scope.env, ",");
+    let mut lines = Vec::new();
+    if collected {
+        let reads = match scope.env.is_empty() {
+            true => String::new(),
+            false => format!(" (reads {env})"),
+        };
+        lines.push(format!(
+            "runs in the caller's environment less credentials{reads}"
+        ));
+    }
+    if !host_run_only(scope) {
+        let sets = match scope.env.is_empty() {
+            true => String::new(),
+            false => format!(" and {env}, which it may set"),
+        };
+        lines.push(format!(
+            "the extension may run it itself, on input it writes, with what any program needs of the \
+             environment{sets}, never a credential"
+        ));
+    } else if !collected {
+        lines.push("nothing runs it: no collector names it".to_string());
+    }
+    lines
 }
 
 /// `argv` in every line that shows a command (D-35(5)): the question a person answers, `grants`, W170, `running`, a

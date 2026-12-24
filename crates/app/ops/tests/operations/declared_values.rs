@@ -72,7 +72,12 @@ fn a_two_line_script_runs_whole_for_the_host_and_for_a_guest() {
     let approved = grant.capabilities()[0].summary();
     assert_eq!(
         approved,
-        r#"process sh -c "echo one\nprintf 'a\\tb\t%s\\n' two\nexit 3""#
+        format!(
+            "{}, runs in the caller's environment less credentials, the extension may run it itself, on input it \
+             writes, with what any program needs of the environment, never a credential, reports to out/lines.txt, \
+             which it reads as $SPECFORGE_REPORT; a file there is replaced",
+            r#"process sh -c "echo one\nprintf 'a\\tb\t%s\\n' two\nexit 3""#
+        )
     );
     let ports = Ports {
         process: Arc::new(specforge_process::Runner),

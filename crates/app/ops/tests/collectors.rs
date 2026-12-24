@@ -62,10 +62,7 @@ fn vitest_declares_its_collector() {
             .iter()
             .any(|a| a == "--outputFile.junit={report}")
     );
-    assert_eq!(
-        c.report.as_deref(),
-        Some(".specforge/reports/javascript-vitest.xml")
-    );
+    assert_eq!(c.report(), Some(".specforge/reports/javascript-vitest.xml"));
 }
 
 #[specforge_test_macros::test(requirement = "FEATURE-004")]
@@ -94,10 +91,7 @@ fn node_test_declares_its_collector() {
             "--test-reporter-destination={report}",
         ]
     );
-    assert_eq!(
-        c.report.as_deref(),
-        Some(".specforge/reports/node-test.xml")
-    );
+    assert_eq!(c.report(), Some(".specforge/reports/node-test.xml"));
     assert_eq!(
         c.inputs,
         [specforge_protocol_types::Input::Files(
@@ -127,10 +121,7 @@ fn rust_test_declares_its_collector() {
     assert_eq!(c.export, "collect__rust_test");
     assert_eq!(c.detect, ["Cargo.toml"]);
     assert_eq!(&c.run.exact()[..3], ["cargo-nextest", "nextest", "run"]);
-    assert_eq!(
-        c.report.as_deref(),
-        Some(".specforge/reports/rust-test.xml")
-    );
+    assert_eq!(c.report(), Some(".specforge/reports/rust-test.xml"));
 }
 
 /// The Rust packs' fixture crate: its test `tests::adds` names the `@gsd/core` requirement `rs_mark_tests`.

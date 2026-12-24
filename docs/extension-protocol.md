@@ -1061,7 +1061,8 @@ the host's gate allows for its port) and what it reaches on one `port`:
   optional `config` (`name`, one segment ending `.toml` or `.json`; `template`, at most 16 KiB): the file the host
   writes to `.specforge/reports/<collector>.<name>` before a collector's run, `{report}` in it replaced by the report's
   absolute path escaped for a quoted TOML or JSON string, and `{config}` in the argv its absolute path (ADR 0348). A
-  person approves the template with the command. An argv naming `{report}` or `{config}` is the host's alone to run:
+  person approves the template with the command, and with it each file the collectors that name the capability are told
+  or write (the report, the config file, the kept output): a changed one is asked again. An argv naming `{report}` or `{config}` is the host's alone to run:
   a guest's `process_run` is never admitted by it. An optional `filter` (2.2.0, ADR 0360) lists the arguments the host
   appends after `argv` only when a caller passes a filter (`specforge collect --filter`): `{filter}` in exactly one of
   them, once, is the caller's text, one argument in the program's own syntax. It is approved with the command (one
@@ -1073,14 +1074,16 @@ the host's gate allows for its port) and what it reaches on one `port`:
 `name` is a scope name (`[a-z][a-z0-9-]*`), unique in the extension; approvals and `specforge grants` name it. A
 capability that is not sound is W021 and grants nothing: one whose name, `argv`, `filter`, `env`, config, hosts, roots or
 secret header holds text that reads as a credential (an approval shows it masked, so what a person approves would not
-be what runs; an extension needs no key in its declaration), a name that is no scope name or is repeated, no `why`, an
+be what runs; an extension needs no key in its declaration), one a refused collector names, a name that is no scope name or is repeated, no `why`, an
 empty `argv`, an http capability with no host, a host that is no host or `*.`-prefixed host, a scheme other than
 `http` or `https`, a `write` whose `call_kinds` are empty or name a kind other than `collect` and `command`, a `POST`
 or a `max_bytes` on `from_values` hosts, a `max_bytes` over 16 MiB or a sixteenth of the memory, a `config` whose
 name or template is not sound, whose `call_kinds` are not exactly `collect` or whose argv does not name `{config}`
 once, `{config}` without a `config`, an argv element holding two placeholders, `{filter}` in the argv, or a
 `filter` whose arguments do not hold `{filter}` exactly once, name `{report}` or `{config}`, or whose `call_kinds` are
-not exactly `collect`; so is a collector whose
+not exactly `collect`; so is a collector whose `name` holds a character other than an ASCII letter, a digit, `.`, `_` or
+`-`, or whose `report` holds one other than those and `/` (and `*` and `?` in a glob): both are in paths that fill
+`{report}` and `{config}`, so either could be code in a script, and the collector is not run or read; so is one whose
 `capability` names no `process` capability the extension declares, one whose `install` line is empty, over 200
 bytes or not printable, and one whose `requires` (the other programs its command runs, which doctor looks up on
 PATH) names something that is no bare program name. An unknown `port` fails the

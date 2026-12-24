@@ -79,20 +79,28 @@ fn a_changed_config_template_asks_again() {
 #[test]
 fn the_summary_names_the_config_file() {
     assert_eq!(
-        rules(&process(&["cargo-nextest", "{config}"], Some("x"))).summary(),
+        rules(&process(&["cargo-nextest", "{config}"], Some("x"))).summary(&[]),
         // sha256("x") = 2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881
-        "process cargo-nextest {config}, writes nextest.toml (sha256:2d711642b726)"
+        "process cargo-nextest {config}, nothing runs it: no collector names it, writes nextest.toml \
+         (sha256:2d711642b726)"
     );
     assert_eq!(
-        rules(&process(&["cargo", "test"], None)).summary(),
-        "process cargo test"
+        rules(&process(&["cargo", "test"], None)).summary(&[]),
+        "process cargo test, the extension may run it itself, on input it writes, with what any program needs of the \
+         environment, never a credential"
     );
 }
 
 /// Where an argument ends, and a line break against a typed `\\n`, are read in the line (D-35(5)).
 #[test]
 fn two_commands_never_read_alike() {
-    let line = |argv: &[&str]| rules(&process(argv, None)).summary();
+    let line = |argv: &[&str]| {
+        let line = rules(&process(argv, None)).summary(&[]);
+        line.split(", the extension may")
+            .next()
+            .unwrap()
+            .to_string()
+    };
     assert_eq!(
         line(&["/bin/sh", "-c", "echo seen #\ntouch RAN"]),
         r##"process /bin/sh -c "echo seen #\ntouch RAN""##
@@ -124,14 +132,34 @@ fn a_process_summary_names_its_filter() {
         &["CARGO_*", "RUSTFLAGS"],
     );
     assert_eq!(
-        rules(&scope).summary(),
-        "process cargo-nextest nextest run, runs in the caller's environment less credentials (reads \
-         CARGO_*,RUSTFLAGS), takes a filter as -E {filter}"
+        rules(&scope).summary(&[]),
+        "process cargo-nextest nextest run, nothing runs it: no collector names it, takes a filter as -E {filter}"
     );
-    // A command a guest may run inherits what it declares; neither passes a credential.
+    // A collector's run gets the caller's environment, whatever the argv and whether `env` is declared (D-36(2)).
+    let run = crate::CollectorRun {
+        collector: "r".into(),
+        report: "**/r.xml".into(),
+        config: None,
+        capture: None,
+    };
+    let runs = std::slice::from_ref(&run);
+    let tail = "takes a filter as -E {filter}, its report is read from **/r.xml";
     assert_eq!(
-        rules(&filtered(&["env"], &[], &["CARGO_*", "RUSTFLAGS"])).summary(),
-        "process env, inherits or sets CARGO_*,RUSTFLAGS, never a credential"
+        rules(&scope).summary(runs),
+        format!(
+            "process cargo-nextest nextest run, runs in the caller's environment less credentials (reads \
+             CARGO_*,RUSTFLAGS), {tail}"
+        )
+    );
+    assert_eq!(
+        rules(&filtered(&["env"], &["-E", "{filter}"], &[])).summary(runs),
+        format!("process env, runs in the caller's environment less credentials, {tail}")
+    );
+    // A command a guest may run gets what it declares; neither passes a credential.
+    assert_eq!(
+        rules(&filtered(&["env"], &[], &["CARGO_*", "RUSTFLAGS"])).summary(&[]),
+        "process env, the extension may run it itself, on input it writes, with what any program needs of the \
+         environment and CARGO_*,RUSTFLAGS, which it may set, never a credential"
     );
     // The filter is part of the approved scope: another fragment asks again.
     let other = filtered(

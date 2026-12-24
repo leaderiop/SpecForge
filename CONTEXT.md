@@ -1840,6 +1840,9 @@ Terms the code, the specs and the docs use with one meaning. Architecture decisi
   template): the host writes it, `{report}` expanded and escaped for a quoted string, to
   `.specforge/reports/<collector>.<name>` before the run, and `{config}` in the argv names it. Its text is part of the
   approved scope: a changed template asks again (ADR 0348 D1–D3).
+- **Collector run**: the files one collector's run of its command is told and writes (`CollectorRun`: its report, its
+  config file, its kept output), named from its declaration by one function; the question and `grants` show them, a
+  stored approval holds them, and the run reads them from there (ADR 0348 D3).
 - **Install line**: what a collector says to run when its program is not found on PATH
   (`CollectorDescriptor.install`, `cargo install cargo-nextest --locked`), in the E045 or the skip reason (ADR 0348 D4).
 - **Binary id**: nextest's name of a test binary, the JUnit `<testsuite>` of its tests: `<package>` for the lib,

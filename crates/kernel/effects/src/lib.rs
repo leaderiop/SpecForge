@@ -9,6 +9,7 @@
 
 mod capabilities;
 pub mod ceiling;
+pub mod collected;
 pub mod consent;
 pub mod contained;
 mod digest;
@@ -27,8 +28,9 @@ pub mod scope;
 pub mod testing;
 mod time;
 
-pub use capabilities::{capability_problems, sound_capabilities};
+pub use capabilities::{Refusal, capability_problems, sound_capabilities};
 pub use ceiling::{EffectsCeiling, FsCeiling, GitCeiling, HttpCeiling, Narrow, Narrowed, Removed};
+pub use collected::CollectorRun;
 pub use consent::{
     Approval, Approvals, ApprovedAt, CapabilityApproval, Consent, ConsentError, KeyedBy,
     MachineRoot, NoConsent, ProjectKey, Revoke, RootApproval, SharedConsent,

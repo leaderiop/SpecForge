@@ -6,27 +6,72 @@
 
 use specforge_common::credential_shape::holds_a_credential;
 use specforge_protocol_types::{
-    CapabilityDescriptor, CapabilityProblem, ExtensionDeclaration, Hosts, Owner, PortScope,
-    SettingsItem,
+    CapabilityDescriptor, ExtensionDeclaration, Hosts, Owner, PortScope, SettingsItem,
 };
 
+use crate::collected::{collector_refusal, runs_of};
 use crate::consent::approval_line;
 use crate::scope::{posts_queries, template_lines, word};
 
-/// Every problem of `declaration`'s capabilities and collectors: the protocol's, then each capability a mask would hide
-/// a part of. What the registry reports (W021), and what grants nothing.
-pub fn capability_problems(declaration: &ExtensionDeclaration) -> Vec<CapabilityProblem> {
-    let mut problems = specforge_protocol_types::capability_problems(declaration);
+/// Why a declared capability grants nothing, or a collector cannot run (W021).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Refusal {
+    pub owner: Owner,
+    pub why: String,
+    /// What to declare instead, where one answer fits.
+    pub fix: Option<&'static str>,
+}
+
+/// What to write where a declaration holds text that reads as a credential. The host passes no program one, whoever
+/// sets it, so the suggestion never says that a variable carries it.
+const NO_CREDENTIAL: &str = "declare no credential, nor text shaped like one: read the value from an environment \
+                             variable the capability names in `env` (a secret itself is withheld, so let the program \
+                             read that from where it keeps its own), and spell other text another way";
+
+/// Every problem of `declaration`'s capabilities and collectors: the protocol's, then each collector whose name or report
+/// is not plain ([`collector_refusal`]) and the capability it names, then each capability a mask would hide a part of. What
+/// the registry reports (W021), and what grants nothing.
+pub fn capability_problems(declaration: &ExtensionDeclaration) -> Vec<Refusal> {
+    let mut problems: Vec<Refusal> = specforge_protocol_types::capability_problems(declaration)
+        .into_iter()
+        .map(|problem| Refusal {
+            owner: problem.owner,
+            why: problem.why,
+            fix: None,
+        })
+        .collect();
+    for (index, collector) in declaration.collectors.iter().enumerate() {
+        let Some(why) = collector_refusal(collector) else {
+            continue;
+        };
+        problems.push(Refusal {
+            owner: Owner::Collector(index),
+            why,
+            fix: Some("name the collector like `rust-test` and its report like `.specforge/reports/rust-test.xml`"),
+        });
+        let names = |c: &CapabilityDescriptor| Some(&c.name) == collector.capability.as_ref();
+        if let Some(capability) = declaration.capabilities.iter().position(names) {
+            problems.push(Refusal {
+                owner: Owner::Capability(capability),
+                why: format!(
+                    "its collector {} is refused, and the command is given that collector's files",
+                    word(&collector.name)
+                ),
+                fix: None,
+            });
+        }
+    }
     for (index, capability) in declaration.capabilities.iter().enumerate() {
         problems.extend(
             hidden(declaration, capability)
                 .into_iter()
-                .map(|member| CapabilityProblem {
+                .map(|member| Refusal {
                     owner: Owner::Capability(index),
                     why: format!(
                         "its {member} holds text that reads as a credential, which an approval shows masked, so what a \
                          person approves would not be what is used"
                     ),
+                    fix: Some(NO_CREDENTIAL),
                 }),
         );
     }
@@ -56,6 +101,19 @@ fn hidden(declaration: &ExtensionDeclaration, capability: &CapabilityDescriptor)
     let mut lists: Vec<(&str, &[String])> = Vec::new();
     let mut env = None;
     let mut template = String::new();
+    let runs = runs_of(declaration, &capability.name, &capability.port);
+    for run in &runs {
+        let files = [
+            ("collector's name", Some(&run.collector)),
+            ("collector's report", Some(&run.report)),
+            ("collector's config file", run.config.as_ref()),
+            ("collector's kept output", run.capture.as_ref()),
+        ];
+        let named = files
+            .into_iter()
+            .filter_map(|(what, file)| Some((what, file?)));
+        shown.extend(named.map(|(what, file)| (what.to_string(), file.as_str())));
+    }
     match &capability.port {
         PortScope::Process(process) => {
             lists.extend([
@@ -80,6 +138,9 @@ fn hidden(declaration: &ExtensionDeclaration, capability: &CapabilityDescriptor)
                     _ => None,
                 });
                 shown.push(("`secret_header`'s header".into(), &header.header));
+                shown.extend(
+                    (header.scheme.iter()).map(|s| ("`secret_header`'s scheme".into(), s.as_str())),
+                );
                 shown.extend(env.map(|env| ("`secret_header`'s variable".into(), env)));
             }
         }
@@ -96,7 +157,7 @@ fn hidden(declaration: &ExtensionDeclaration, capability: &CapabilityDescriptor)
         .map(|(member, _)| member)
         .collect();
     let queries = posts_queries(&capability.port, &capability.call_kinds);
-    let line = approval_line(&capability.port, env, queries);
+    let line = approval_line(&capability.port, &runs, env, queries);
     if hidden.is_empty() && (holds_a_credential(&line) || holds_a_credential(&template)) {
         return vec!["scope, read as one line,".into()];
     }

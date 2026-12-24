@@ -115,7 +115,9 @@ pub fn declared_capabilities(declaration: &ExtensionDeclaration) -> Vec<Declared
         .map(|c| DeclaredCapability {
             name: specforge_common::remedy::Data(c.name.clone()),
             scope: specforge_common::remedy::Data(
-                specforge_effects::scope::rules(&c.port).summary(),
+                specforge_effects::scope::rules(&c.port).summary(
+                    &specforge_effects::collected::runs_of(declaration, &c.name, &c.port),
+                ),
             ),
             why: c.why.clone(),
         })

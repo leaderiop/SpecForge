@@ -16,13 +16,14 @@ use specforge_protocol_types::{
 
 use crate::capabilities::sound_capabilities;
 use crate::ceiling::{DEFAULT_ROOTS, EffectsCeiling, FsCeiling, Narrow};
+use crate::collected::runs_of;
 use crate::consent::{
     Approval, ApprovedAt, CapabilityApproval, Consent, ConsentError, KeyedBy, ProjectKey,
     RootApproval, approval_line,
 };
 use crate::gate::{Port, gate};
 use crate::scope::{posts_queries, rules, word};
-use crate::{Provenance, Roots};
+use crate::{CollectorRun, Provenance, Roots};
 
 /// What a run will exercise: each call kind and the capability it uses (only these are asked for).
 pub type Uses = BTreeSet<(Operation, String)>;
@@ -31,6 +32,8 @@ pub type Uses = BTreeSet<(Operation, String)>;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Granted {
     pub declared: CapabilityDescriptor,
+    /// The files of the collectors that run it, a process capability's (D-36(1)).
+    pub runs: Vec<CollectorRun>,
     /// What the ceiling left; `None`: it grants nothing.
     pub scope: Option<PortScope>,
     /// What the ceiling removed, each with its key.
@@ -49,6 +52,7 @@ impl Granted {
     pub fn summary(&self) -> String {
         approval_line(
             self.scope.as_ref().unwrap_or(&self.declared.port),
+            &self.runs,
             self.secret.as_ref().map(|secret| secret.env.as_str()),
             self.queries(),
         )
@@ -205,6 +209,7 @@ impl Grant {
                 .and_then(|scope| attached(declaration, &declared.port, scope));
             let mut granted = Granted {
                 declared: declared.clone(),
+                runs: runs_of(declaration, &declared.name, &declared.port),
                 scope: narrowed.scope,
                 removed: narrowed.removed,
                 needs_approval,
@@ -275,6 +280,7 @@ impl Grant {
                             call_kinds: Vec::new(),
                             port,
                         },
+                        runs: Vec::new(),
                         scope: narrowed.scope,
                         removed: narrowed.removed,
                         needs_approval: false,
@@ -336,6 +342,7 @@ impl Grant {
             provenance: KeyedBy::of(provenance),
             scope: granted.declared.name.clone(),
             granted: granted.scope.clone()?,
+            runs: granted.runs.clone(),
             call_kinds: granted.declared.call_kinds.clone(),
             secret_env: granted.secret.as_ref().map(|secret| secret.env.clone()),
             digest: Sha256::parse(provenance.digest()).ok(),
@@ -489,17 +496,26 @@ impl Grant {
             EffectRequest::Fs(fs) => Some(fs.root.as_str()),
             _ => None,
         };
-        self.decided(op, (port, write), one_line(request), root, &|scope| {
+        self.decided(op, (port, write), one_line(request), root, &|_, scope| {
             rules(scope).admits(request, self.user)
         })
     }
 
     /// Whether a call of kind `op` may run the command `template` the host fills itself: a collector's declared
-    /// command, its placeholders (`{report}`, `{config}`) still in it, filled after with the host's own paths for
-    /// this run. Only a process capability whose argv is `template`, placeholders included, admits it; no request
-    /// ([`Grant::permits`], a guest's or a person's) is admitted by such a capability (ADR 0348 D3).
-    pub fn permits_command(&self, op: Operation, template: &[String]) -> Result<(), Denial> {
-        let declares = |scope: &PortScope| matches!(scope, PortScope::Process(process) if process.argv == template);
+    /// command, its placeholders (`{report}`, `{config}`) still in it, filled after with the paths `run` names. Only a
+    /// process capability whose argv is `template`, placeholders included, admits it, and only for a run whose files it
+    /// was granted with (D-36(1)); no request ([`Grant::permits`], a guest's or a person's) is admitted by such a
+    /// capability (ADR 0348 D3).
+    pub fn permits_command(
+        &self,
+        op: Operation,
+        template: &[String],
+        run: &CollectorRun,
+    ) -> Result<(), Denial> {
+        let declares = |granted: &Granted, scope: &PortScope| {
+            matches!(scope, PortScope::Process(process) if process.argv == template)
+                && granted.runs.contains(run)
+        };
         self.decided(
             op,
             (Port::Process, false),
@@ -513,7 +529,7 @@ impl Grant {
     /// Whether a call of kind `op` may ask git `question`: git is read-only and no [`EffectRequest`], so its scope
     /// is judged by the port alone.
     pub fn permits_git(&self, op: Operation, question: &str) -> Result<(), Denial> {
-        let reads = |scope: &PortScope| matches!(scope, PortScope::Git(git) if git.ops.contains(&GitOp::Read));
+        let reads = |_: &Granted, scope: &PortScope| matches!(scope, PortScope::Git(git) if git.ops.contains(&GitOp::Read));
         self.decided(
             op,
             (Port::Git, false),
@@ -527,7 +543,7 @@ impl Grant {
     /// Whether a call of kind `op` may change the repository (`git commit`, a branch, a merge): the git scope's `write`
     /// op, judged by the port alone as [`Self::permits_git`] is.
     pub fn permits_git_write(&self, op: Operation, question: &str) -> Result<(), Denial> {
-        let writes = |scope: &PortScope| matches!(scope, PortScope::Git(git) if git.ops.contains(&GitOp::Write));
+        let writes = |_: &Granted, scope: &PortScope| matches!(scope, PortScope::Git(git) if git.ops.contains(&GitOp::Write));
         self.decided(
             op,
             (Port::Git, true),
@@ -541,7 +557,7 @@ impl Grant {
     /// Whether a call of kind `op` may write `path` in `root`: a write is no [`EffectRequest`], so the fs scope is judged
     /// by its roots and its `write` op.
     pub fn permits_write(&self, op: Operation, root: &str, path: &str) -> Result<(), Denial> {
-        let writes = |scope: &PortScope| {
+        let writes = |_: &Granted, scope: &PortScope| {
             let PortScope::Fs(fs) = scope else {
                 return false;
             };
@@ -569,7 +585,7 @@ impl Grant {
         (port, write): (Port, bool),
         request: String,
         root: Option<&str>,
-        admits: &dyn Fn(&PortScope) -> bool,
+        admits: &dyn Fn(&Granted, &PortScope) -> bool,
     ) -> Result<&Granted, Denial> {
         let deny = |why: Denied, capability: Option<&str>, detail: String| Denial {
             extension: self.extension.clone(),
@@ -592,7 +608,7 @@ impl Grant {
                 (self.user
                     || g.declared.call_kinds.is_empty()
                     || g.declared.call_kinds.contains(&op))
-                    && admits(&g.declared.port)
+                    && admits(g, &g.declared.port)
             })
             .collect();
         let Some(first) = declared.first() else {
@@ -604,7 +620,7 @@ impl Grant {
         };
         let left: Vec<&&Granted> = declared
             .iter()
-            .filter(|g| g.scope.as_ref().is_some_and(admits))
+            .filter(|g| g.scope.as_ref().is_some_and(|scope| admits(g, scope)))
             .collect();
         let Some(usable) = left
             .iter()

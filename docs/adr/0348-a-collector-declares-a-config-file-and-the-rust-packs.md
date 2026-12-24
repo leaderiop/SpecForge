@@ -63,8 +63,16 @@ expands to the file's absolute path, as `{report}` expands to the report's.
 
 The config lives on `ProcessScope`, so an approval stores it and `covers` (equality) asks again when the template
 changes: a config can change what runs (test groups, scripts, wrappers). `ProcessScope::summary` appends
-`, writes <name> (sha256:<first 12 hex>)`. The terminal's question shows the file's name and text, each line printable
-(ADR 0244), under the command (`Question::Capability.config`).
+`, writes <path> (sha256:<first 12 hex>)`. The terminal's question shows the file's path and text, each line printable
+(ADR 0244), under the command (`Question::Capability.runs`).
+
+What fills a placeholder is approved too (amended 2026-12-24). A `report` of `r$(touch RAN).txt` or a collector named
+`r;touch RAN;` was code where `{report}` or `{config}` stood in a script, and the question showed the placeholder alone.
+So one value, `CollectorRun` (the collector's name, its report, its config file, its kept output), is what the question
+and `grants` show, what a stored approval holds and what the run is told; a changed one asks again. A name or a report
+that is not plain to a shell and to a path is W021 and the collector does not run. The project's own directory is no
+extension's text and is shown as it is: a command that puts a placeholder inside a script is refused (E045) where that
+path holds a character a shell reads as code, and an argument that is the placeholder is only a path anywhere.
 
 A placeholder is the host's to fill (amended 2026-11-09). The host's run of a collector's command is admitted by its
 template, placeholders included (`Grant::permits_command`: a process capability whose argv equals it), then filled with

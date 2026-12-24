@@ -2677,10 +2677,16 @@ segments, and a `text_max` that is zero, over 4 MiB or set without `text` (ADR
 0390). A capability that is not sound grants nothing (ADR 0335 D2), and one of
 the reasons is what it declares itself: text that reads as a credential in its
 name, its command, its filter, its environment, its config file, its hosts, its
-roots or its secret header. An approval shows such text masked, so what a person
-approves would not be what runs; the message names the member. A declaration
-needs no key: a program reads one from its environment, and an http capability
-sends one with `secret_header`.
+roots or its secret header, or in its collector's name or report. An approval
+shows such text masked, so what a person approves would not be what runs; the
+message names the member. Read the value from an environment variable the
+capability names in `env` instead. A declaration needs no key: a program reads
+one from where it keeps its own, since the host withholds a secret from every
+program it starts, and an http capability sends one with `secret_header`. A
+collector is refused, and the capability it names with it, when its name holds a
+character other than a letter, a digit, `.`, `_` or `-`, or its `report` one
+other than those and `/` (`*` and `?` in a glob): both are in paths a command is
+given, where another character could be code.
 
 Owner: core
 Level: warning

@@ -74,6 +74,7 @@ pub fn settle(
                     why,
                     project: &approval.project,
                     command,
+                    runs: &approval.runs,
                 }
             }
             Need::Root(root) => Question::Root {
