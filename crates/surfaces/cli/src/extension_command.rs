@@ -35,9 +35,10 @@ use specforge_ops::extension::command::{
 use specforge_ops::host::Host;
 use specforge_ops::view::ProjectView;
 use specforge_project::{CompiledProject, Environment};
-use specforge_protocol_types::command_args::{ArgError, normalize_arg};
-use specforge_protocol_types::{CommandError, CommandOutput};
+use specforge_protocol_types::CommandOutput;
 use std::sync::Arc;
+pub(crate) use usage::usage_refusal;
+use usage::{INVALID_INPUT_EXIT, is_display, refused_in_json, usage_error};
 
 /// The host's own option on every extension command: the output asked for.
 const FORMAT: &str = "format";
@@ -140,17 +141,23 @@ pub(crate) fn run_in(
         return crate::prompt::served(&project, ext, &name, rest, format, terminal).code();
     }
     if commands.is_empty() {
-        errln!(
-            terminal,
-            "error: unrecognized subcommand '{}': no built-in command, and no extension of the project at {} with that name contributes commands",
+        let refused = format!(
+            "unrecognized subcommand '{}': no built-in command, and no extension of the project at {} with that name contributes commands",
             crate::shown::line(ext),
             root.dir().display()
         );
         let mut names: Vec<&str> = builtins.iter().map(String::as_str).collect();
         names.extend(routed.shorts());
-        if let Some(close) = specforge_common::find_close_match(ext, names) {
+        let tip = specforge_common::find_close_match(ext, names)
+            .map(|close| format!("a similar subcommand exists: '{close}'"));
+        // no command is known: the kernel's `--pick` counts
+        if asks_for_json(&rest, true) {
+            return refused_in_json(refused, tip, terminal);
+        }
+        errln!(terminal, "error: {refused}");
+        if let Some(tip) = tip {
             errln!(terminal);
-            errln!(terminal, "  tip: a similar subcommand exists: '{close}'");
+            errln!(terminal, "  tip: {tip}");
         }
         errln!(terminal);
         errln!(terminal, "For more information, try 'specforge --help'.");
@@ -164,12 +171,15 @@ pub(crate) fn run_in(
     });
     if let Some(command) = requested {
         if let Some(why) = command.refusal() {
-            errln!(
-                terminal,
-                "error: {}'s command '{}' cannot run on the command line: {why}",
+            let refused = format!(
+                "{}'s command '{}' cannot run on the command line: {why}",
                 command.extension(),
                 command.cli_name()
             );
+            if asks_for_json(&rest, kernel_picks(command)) {
+                return refused_in_json(refused, None, terminal);
+            }
+            errln!(terminal, "error: {refused}");
             return INVALID_INPUT_EXIT;
         }
         // A later extension's command of this name is not routed (D13):
@@ -215,15 +225,11 @@ pub(crate) fn run_in(
         && matches.value_source(FORMAT) == Some(ValueSource::CommandLine)
         && format != CommandFormat::Json
     {
-        let refused = CommandError::new(
-            specforge_protocol_types::command_args::INVALID_INPUT,
-            format!(
-                "--pick implies --format json: it takes no --format {}",
-                format.as_str()
-            ),
+        let refused = format!(
+            "--pick implies --format json: it takes no --format {}",
+            format.as_str()
         );
-        terminal.json_line(Stream::Err, &crate::shown::refusal(&refused));
-        return INVALID_INPUT_EXIT;
+        return refused_in_json(refused, None, terminal);
     }
     let format = if picked.picks() {
         CommandFormat::Json
@@ -448,21 +454,6 @@ pub(crate) fn with_commands_of(
     cli
 }
 
-/// The exit code of a usage error clap catches, `INVALID_INPUT`'s: the
-/// one commands give the usage errors they catch themselves (ADR 0011).
-const INVALID_INPUT_EXIT: i32 = crate::outcome::Exit::Unjudged.code();
-
-/// A usage error of `specforge prompt <words>`, in the format the words ask for: under `json` the refusal an
-/// extension's command writes for one.
-pub(crate) fn usage_refusal(error: clap::Error, words: &[String], terminal: &Terminal) -> i32 {
-    if is_display(&error) || !asks_for_json(words, false) {
-        return terminal.clap_error(error);
-    }
-    let refused = crate::shown::refusal(&usage_error(&error, None));
-    terminal.json_line(Stream::Err, &refused);
-    INVALID_INPUT_EXIT
-}
-
 /// Whether `args` ask for `--format json` (`--format json` or
 /// `--format=json`) or, when `picks` (the kernel adds `--pick`), name `--pick`; read before the command line is
 /// parsed.
@@ -503,115 +494,10 @@ fn beside_pick(command: &ExtensionCommand) -> Vec<&'static str> {
         .collect()
 }
 
-/// Whether `e` is clap's help or version rather than a usage error.
-fn is_display(e: &clap::Error) -> bool {
-    use clap::error::ErrorKind;
-    matches!(
-        e.kind(),
-        ErrorKind::DisplayHelp
-            | ErrorKind::DisplayVersion
-            | ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand
-    )
-}
-
-/// A usage error clap caught on an extension's command line (`command`'s,
-/// when the command line named one), as the error object commands write
-/// under `json` (`{code, message, suggestion?}`): `INVALID_INPUT`, with the
-/// message and suggestion of the one arg rule
-/// (`specforge_protocol_types::command_args`), the ones MCP answers for the
-/// same mistake; an unknown option is named as typed, with clap's
-/// suggestion.
-fn usage_error(e: &clap::Error, command: Option<&ExtensionCommand>) -> Value {
-    use clap::error::{ContextKind, ContextValue, ErrorKind};
-    let text = |kind| match e.get(kind) {
-        Some(ContextValue::String(s)) => Some(s.clone()),
-        Some(ContextValue::Strings(s)) => s.first().cloned(),
-        _ => None,
-    };
-    // The declared arg clap names, and the value it refused.
-    let declared = text(ContextKind::InvalidArg).and_then(|shown| {
-        let arg = shown_arg(command?, &shown)?;
-        command?
-            .declaration()
-            .args
-            .iter()
-            .find(|d| d.name == arg.name)
-    });
-    let refused = match (e.kind(), declared) {
-        (ErrorKind::InvalidValue | ErrorKind::ValueValidation, Some(declared)) => {
-            let value = Value::String(text(ContextKind::InvalidValue).unwrap_or_default());
-            normalize_arg(declared, &value).err()
-        }
-        (ErrorKind::MissingRequiredArgument, _) => {
-            let names = match e.get(ContextKind::InvalidArg) {
-                Some(ContextValue::Strings(args)) => args
-                    .iter()
-                    .map(|a| {
-                        command
-                            .and_then(|c| shown_arg(c, a))
-                            .map_or_else(|| a.clone(), |arg| arg.name.clone())
-                    })
-                    .collect(),
-                _ => Vec::new(),
-            };
-            Some(ArgError::Missing { names })
-        }
-        (ErrorKind::UnknownArgument, _) => Some(ArgError::Unknown {
-            name: text(ContextKind::InvalidArg).unwrap_or_default(),
-            suggestion: text(ContextKind::SuggestedArg),
-        }),
-        _ => None,
-    };
-    if let Some(refused) = refused {
-        return serde_json::to_value(specforge_ops::extension::command::refused(&refused))
-            .expect("a command error serializes to a JSON object");
-    }
-    let (message, suggestion) = match e.kind() {
-        ErrorKind::InvalidSubcommand => (
-            format!(
-                "unknown command '{}'",
-                text(ContextKind::InvalidSubcommand).unwrap_or_default()
-            ),
-            text(ContextKind::SuggestedSubcommand),
-        ),
-        _ => {
-            let rendered = e.render().to_string();
-            let first = rendered.lines().next().unwrap_or_default();
-            (
-                first.strip_prefix("error: ").unwrap_or(first).to_string(),
-                None,
-            )
-        }
-    };
-    serde_json::to_value(CommandError {
-        suggestion,
-        ..CommandError::new(
-            specforge_protocol_types::command_args::INVALID_INPUT,
-            message,
-        )
-    })
-    .expect("a command error serializes to a JSON object")
-}
-
 /// The value name clap shows for `arg` (`<SORT_ORDER>`'s `SORT_ORDER`): its
 /// declared name upper-cased.
 fn value_name(arg: &ExtensionArg) -> String {
     arg.name.to_uppercase()
-}
-
-/// The declared arg clap names `shown` in a usage error: the one
-/// [`declared_arg`] renders so (`<MILESTONE>`, `--sort-order <SORT_ORDER>`,
-/// `--details`). Matching the rendering, not undoing it, keeps a declared
-/// name's case (`sortOrder`) and its hyphens.
-fn shown_arg<'c>(command: &'c ExtensionCommand, shown: &str) -> Option<&'c ExtensionArg> {
-    command.args().iter().find(|arg| {
-        let rendered = match &arg.shape {
-            ArgShape::Positional { .. } => format!("<{}>", value_name(arg)),
-            ArgShape::Option { long } => format!("--{long} <{}>", value_name(arg)),
-            ArgShape::Flag { long } => format!("--{long}"),
-        };
-        rendered == shown
-    })
 }
 
 /// `specforge <ext>`'s command line: one subcommand per command the host
@@ -783,5 +669,6 @@ mod plan;
 mod prompts;
 #[cfg(test)]
 mod tests;
+mod usage;
 #[cfg(test)]
 mod writes;

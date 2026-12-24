@@ -1,3 +1,4 @@
+use super::usage::shown_arg;
 use super::*;
 use crate::terminal::Facts;
 use specforge_protocol_types::Operation;

@@ -66,6 +66,51 @@ fn a_typed_word_starts_no_line_of_a_usage_error() {
     );
 }
 
+/// An unknown first word is refused in the format asked for: it names no extension, whose command answers so.
+#[specforge_test(requirement = "FEATURE-071")]
+fn an_unknown_first_word_is_refused_in_json_when_json_is_asked_for() {
+    let project = TestProject::new().config(|c| c["name"] = "p".into());
+    let cli = Cli::on(&project);
+    for (args, tip) in [
+        (&["chek", "--format", "json"][..], Some("check")),
+        (&["chek", "--format=json"], Some("check")),
+        (&["chek:all", "--pick", ".a"], Some("check")),
+        (&["nothing-like-it", "x", "--format", "json"], None),
+        (&[WORD, "--format", "json"], None),
+    ] {
+        let run = cli.run(args);
+        let refused: serde_json::Value = serde_json::from_str(&run.stderr)
+            .unwrap_or_else(|e| panic!("{args:?}: {e}: {}", run.stderr));
+        assert_eq!((run.code, run.stdout.as_str()), (2, ""), "{args:?}");
+        assert_eq!(refused["code"], "INVALID_INPUT", "{args:?}");
+        let message = refused["message"].as_str().unwrap();
+        assert!(
+            message.starts_with("unrecognized subcommand '"),
+            "{message}"
+        );
+        assert!(
+            !message.contains(['\n', '\r', '\u{202e}', '\u{1b}']),
+            "{message:?}"
+        );
+        assert_eq!(
+            refused["suggestion"].as_str().map(str::to_string),
+            tip.map(|tip| format!("a similar subcommand exists: '{tip}'"))
+        );
+    }
+    // after `--` the words are the command's own: no format is asked for
+    for args in [&["chek"][..], &["chek", "--", "--format", "json"]] {
+        let human = cli.run(args);
+        assert_eq!(human.code, 2);
+        assert!(
+            human
+                .stderr
+                .starts_with("error: unrecognized subcommand 'chek'"),
+            "{}",
+            human.stderr
+        );
+    }
+}
+
 /// A usage error of `prompt --format json` is JSON, as an extension's own command writes one.
 #[specforge_test(requirement = "FEATURE-071")]
 fn a_prompt_s_usage_error_is_json_when_json_is_asked_for() {
