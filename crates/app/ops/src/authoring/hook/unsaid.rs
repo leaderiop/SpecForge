@@ -9,15 +9,12 @@
 
 use std::path::Path;
 
-use specforge_common::remedy::{printable, printable_lines};
-use specforge_project::Environment;
+use specforge_common::remedy::printable_lines;
 use specforge_protocol_types::{Decision, HookEvent, OnFailure};
 
 use super::{Outcome, facts, facts::Place, patch};
+use crate::extension::PROJECT_FILE;
 use crate::host::HostHookEvent;
-
-/// The file a project says what it declares in.
-const PROJECT_FILE: &str = "specforge.json";
 
 /// Whether a deny of `event` stops an action before it happens: a tool call or a commit.
 pub fn stops_an_action(event: HookEvent) -> bool {
@@ -35,33 +32,6 @@ pub(super) fn narrowed(event: HookEvent, policy: OnFailure) -> OnFailure {
 /// The policy a host's line for `event` gives: the one `written` in it, else the safe one.
 pub fn policy(event: HookEvent, written: Option<OnFailure>) -> OnFailure {
     written.unwrap_or_else(|| narrowed(event, OnFailure::Deny))
-}
-
-/// Why `env`'s project cannot say what it declares; `None` when it can.
-pub(super) fn why(env: &Environment) -> Option<String> {
-    if !env.config_found() {
-        return Some(format!("{PROJECT_FILE} is missing"));
-    }
-    let said = |d: specforge_common::Diagnostic| match d.suggestion {
-        Some(fix) => format!("{}: {} ({fix})", d.code, d.message),
-        None => format!("{}: {}", d.code, d.message),
-    };
-    if let Some(problem) = env.config_problems().first() {
-        return Some(said(problem.diagnostic()));
-    }
-    let failed = env.enabled().iter().find_map(|e| {
-        let failure = e.failure.as_ref()?;
-        Some(format!(
-            "the extension '{}' did not load: {}",
-            printable(&e.name),
-            said(failure.diagnostic.clone())
-        ))
-    });
-    failed.or_else(|| {
-        // No runtime: nothing was loaded, and nothing says so.
-        let none = !env.enabled().is_empty() && env.enabled().iter().all(|e| !e.loaded);
-        none.then(|| "the project's extensions are not loaded".to_string())
-    })
 }
 
 /// The answer of the hook routed `route`, installed with `policy`, to `event` at `root`, whose project has no

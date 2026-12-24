@@ -24,6 +24,7 @@ mod remove;
 mod resolve;
 mod settings;
 mod settings_set;
+mod undeclared;
 mod update;
 
 pub use add::{
@@ -59,6 +60,8 @@ pub use settings_set::{
 };
 /// A declaration read from a registry's manifest, each of its strings written as the loader writes a binary's.
 pub use specforge_wasm::protocol::written as declared;
+pub(crate) use undeclared::PROJECT_FILE;
+pub use undeclared::undeclared;
 pub use update::{
     BatchUpdateCompleted, ExtensionUpdate, NO_LOCK, UpdateDocument, UpdateOutcome, UpdateRequest,
     UpdateRow, UpdateStatus, UpgradeCompleted, update,

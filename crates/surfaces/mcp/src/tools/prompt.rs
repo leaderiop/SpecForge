@@ -117,8 +117,15 @@ impl CoreTool for Tool {
         }
         let served = ExtensionPrompts::build(&view);
         let Some(prompt) = served.by_mcp_name(&args.name) else {
+            let unknown = match specforge_ops::extension::undeclared(view.env()) {
+                Some(why) => format!(
+                    "no prompt '{}' (the project cannot say everything its extensions declare: {why})",
+                    args.name
+                ),
+                None => format!("no prompt '{}'", args.name),
+            };
             return Err(Box::new(
-                McpError::invalid_input("name", format!("no prompt '{}'", args.name))
+                McpError::invalid_input("name", unknown)
                     // The prompts, by the name a later call passes: data (D-29(3)).
                     .with_data_field(
                         "prompts",

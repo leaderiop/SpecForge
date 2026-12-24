@@ -63,7 +63,7 @@ pub fn run(
     event: &HostHookEvent,
     caller: Caller<'_>,
 ) -> Outcome {
-    let unsaid = unsaid::why(view.env());
+    let unsaid = crate::extension::undeclared(view.env());
     if route == crate::host::render::SPEC_GUARD {
         return spec_guard::run(view, event, unsaid.as_deref());
     }
@@ -280,7 +280,7 @@ pub fn unreadable(
     why: &str,
 ) -> Outcome {
     let build = view.registries();
-    let unsaid = unsaid::why(view.env());
+    let unsaid = crate::extension::undeclared(view.env());
     // What the project says of the hook stands; what it cannot say is the line's word, where a deny stops an action.
     let told = unsaid.is_none() || view.env().config_problems().is_empty();
     let policy = if route == crate::host::render::SPEC_GUARD || route == human_guard::HUMAN_GUARD {

@@ -179,6 +179,20 @@ impl McpState {
         self.session.project().environment().registries()
     }
 
+    /// Why no project says what this name may be, for what refuses it as unknown: none is served, or the served one cannot
+    /// say what its extensions declare. None when it can.
+    pub(crate) fn undeclared(&self) -> Option<String> {
+        if self.project_root().is_none() {
+            return Some("no project is served, so no extension's name is known".to_string());
+        }
+        let env = self.session.project().environment();
+        let why = specforge_ops::extension::undeclared(env)?;
+        Some(format!(
+            "the project cannot say everything its extensions declare: {}",
+            specforge_common::remedy::printable(&why)
+        ))
+    }
+
     /// The served project's `specforge.json`.
     pub fn config(&self) -> &ProjectConfig {
         self.session.project().environment().config()

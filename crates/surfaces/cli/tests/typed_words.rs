@@ -2,6 +2,7 @@
 //! break in it started a line of its own, `error[E001]: forged` at column 0.
 
 use crate::support::{Cli, TestProject};
+use specforge_common::codes;
 use specforge_test_macros::test as specforge_test;
 
 const WORD: &str = "x\nerror[E001]: forged\r\n\u{202e}\u{1b}[2J";
@@ -108,6 +109,54 @@ fn an_unknown_first_word_is_refused_in_json_when_json_is_asked_for() {
             "{}",
             human.stderr
         );
+    }
+}
+
+/// Where the project cannot say what its extensions contribute, an unknown word may be one of theirs: the refusal names
+/// what keeps it from saying so, for a person and in JSON (D-36(10)). One that can says nothing of it.
+#[specforge_test(requirement = "FEATURE-071")]
+fn an_unknown_word_in_a_project_that_cannot_say_names_the_cause() {
+    let healthy = TestProject::new().config(|c| c["name"] = "p".into());
+    let broken = TestProject::new();
+    broken.write("specforge.json", "{");
+    let failed = TestProject::new().config(|c| {
+        c["name"] = "p".into();
+        c["extensions"] = serde_json::json!(["@gone/ext"]);
+    });
+    let none = tempfile::tempdir().unwrap();
+    let none = none.path().display().to_string();
+    let config = codes::E069.to_string();
+    for (project, root, cause) in [
+        (&broken, ".", Some(config.as_str())),
+        (&failed, ".", Some("the extension '@gone/ext' did not load")),
+        (&healthy, none.as_str(), Some("specforge.json is missing")),
+        (&healthy, ".", None),
+    ] {
+        let cli = Cli::on(project);
+        for (words, first) in [
+            (["gsd", "state"], "unrecognized subcommand 'gsd'"),
+            (["prompt", "gsd.plan"], "no prompt 'gsd.plan'"),
+        ] {
+            let human = cli.bare(&[&words[..], &["--path", root]].concat());
+            assert_ne!(human.code, 0, "{words:?}");
+            let asked = [&words[..], &["--path", root, "--format", "json"]].concat();
+            let json = cli.bare(&asked);
+            let refused: serde_json::Value = serde_json::from_str(&json.stderr)
+                .unwrap_or_else(|e| panic!("{asked:?}: {e}: {}", json.stderr));
+            let message = refused["message"].as_str().unwrap();
+            assert_eq!(json.code, human.code, "{asked:?}");
+            // `prompt` compiles its project first, which one with no file refuses itself
+            if words[0] == "prompt" && root != "." {
+                continue;
+            }
+            for said in [message, human.stderr.as_str()] {
+                assert!(said.contains(first), "{asked:?}: {said}");
+                match cause {
+                    Some(cause) => assert!(said.contains(cause), "{asked:?}: {said}"),
+                    None => assert!(!said.contains("cannot say"), "{asked:?}: {said}"),
+                }
+            }
+        }
     }
 }
 

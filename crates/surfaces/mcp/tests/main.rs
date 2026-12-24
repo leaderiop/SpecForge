@@ -93,4 +93,5 @@ mod tools_inference;
 mod tools_navigation;
 mod trace_gaps;
 mod trace_routes;
+mod undeclared_names;
 mod writing_tool;

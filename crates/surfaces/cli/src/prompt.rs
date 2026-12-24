@@ -139,10 +139,16 @@ pub(crate) fn served(
     let prompts = ExtensionPrompts::build(&view);
     let cli_name = specforge_protocol_types::command_args::option_name(id);
     let Some(prompt) = prompts.by_cli_name(short, &cli_name) else {
-        let message = format!(
-            "no prompt '{}' in the project",
-            crate::shown::line(&format!("{short}.{id}"))
-        );
+        let named = crate::shown::line(&format!("{short}.{id}"));
+        let env = project.environment();
+        let unsaid = specforge_ops::extension::undeclared(env);
+        let message = match unsaid.or_else(|| env.registries().refused_short(short)) {
+            Some(why) => format!(
+                "no prompt '{named}' in the project, which cannot say every prompt its extensions contribute: {}",
+                crate::shown::line(&why)
+            ),
+            None => format!("no prompt '{named}' in the project"),
+        };
         let served: Vec<String> = prompts
             .all()
             .iter()

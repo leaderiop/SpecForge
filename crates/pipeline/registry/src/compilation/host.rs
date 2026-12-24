@@ -66,20 +66,25 @@ impl RegistryBuild {
             .map(|d| d.name())
             .collect();
         let theirs = || (self.refused.iter()).filter(|r| owners.contains(&r.extension.as_str()));
-        let refused = theirs()
+        theirs()
             .find(|r| r.id.as_deref() == Some(id))
             .or_else(|| theirs().next())
-            .or_else(|| (self.refused.iter()).find(|r| owners.is_empty() && r.id.is_none()));
-        if let Some(Refused { why, .. }) = refused {
-            return Some(match &why.suggestion {
-                Some(fix) => format!("{}: {} ({fix})", why.code, why.message),
-                None => format!("{}: {}", why.code, why.message),
-            });
+            .map(Refused::said)
+            .or_else(|| self.refused_short(short))
+    }
+
+    /// Why `short`, which no loaded extension has, may still be the short name of one: its own was refused, or is a word
+    /// of SpecForge's.
+    pub fn refused_short(&self, short: &str) -> Option<String> {
+        if self.declarations().iter().any(|d| d.short() == short) {
+            return None;
+        }
+        if let Some(refused) = self.refused.iter().find(|r| r.id.is_none()) {
+            return Some(refused.said());
         }
         let reserved =
             |short: &str| short == "core" || specforge_common::structural::is_core_command(short);
-        let taken =
-            (self.declarations().iter()).find(|d| owners.is_empty() && reserved(&d.short()))?;
+        let taken = (self.declarations().iter()).find(|d| reserved(&d.short()))?;
         Some(format!(
             "no loaded extension has the short name '{short}', and '{}' is loaded under '{}', a word of SpecForge's own \
              (give it another ext_short, then run `specforge install` again)",

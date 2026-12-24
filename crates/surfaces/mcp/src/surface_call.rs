@@ -172,7 +172,11 @@ pub(crate) fn serve<S: Surface>(
         Err(error) => return JsonRpcResponse::from_error(id, error),
     };
     let Some(found) = find::<S>(state, &invocation.name) else {
-        return JsonRpcResponse::from_error(id, S::unknown(revision, &invocation.name));
+        let mut unknown = S::unknown(revision, &invocation.name);
+        if let Some(why) = state.undeclared() {
+            unknown.message = format!("{} ({why})", unknown.message);
+        }
+        return JsonRpcResponse::from_error(id, unknown);
     };
     if let Some(event) = S::invoked(&found, &invocation) {
         state.events.record(event);

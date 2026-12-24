@@ -141,11 +141,19 @@ pub(crate) fn run_in(
         return crate::prompt::served(&project, ext, &name, rest, format, terminal).code();
     }
     if commands.is_empty() {
-        let refused = format!(
-            "unrecognized subcommand '{}': no built-in command, and no extension of the project at {} with that name contributes commands",
-            crate::shown::line(ext),
-            root.dir().display()
-        );
+        let (word, dir) = (crate::shown::line(ext), root.dir().display());
+        // One of an extension it names may be meant: say what keeps the project from saying so (D-36(10)).
+        let unsaid = specforge_ops::extension::undeclared(&env);
+        let short = || env.registries().refused_short(ext);
+        let refused = match unsaid.or_else(short) {
+            Some(why) => format!(
+                "unrecognized subcommand '{word}': no built-in command, and the project at {dir} cannot say every command its extensions contribute: {}",
+                crate::shown::line(&why)
+            ),
+            None => format!(
+                "unrecognized subcommand '{word}': no built-in command, and no extension of the project at {dir} with that name contributes commands"
+            ),
+        };
         let mut names: Vec<&str> = builtins.iter().map(String::as_str).collect();
         names.extend(routed.shorts());
         let tip = specforge_common::find_close_match(ext, names)

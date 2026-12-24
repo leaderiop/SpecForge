@@ -421,6 +421,17 @@ pub struct Refused {
     pub why: Diagnostic,
 }
 
+impl Refused {
+    /// The code, what was refused, and what to do about it.
+    pub(crate) fn said(&self) -> String {
+        let why = &self.why;
+        match &why.suggestion {
+            Some(fix) => format!("{}: {} ({fix})", why.code, why.message),
+            None => format!("{}: {}", why.code, why.message),
+        }
+    }
+}
+
 /// Drop each agent, skill and hook of `declarations` the registry refuses, with the W021 that says why; and what was
 /// dropped, told from a W021 about one that is kept.
 pub fn refuse_host_contributions(
