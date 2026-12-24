@@ -7,7 +7,7 @@ use std::fs::File;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use specforge_effects::git::{
-    Git, GitChange, Merging, Removal, ResetMode, Restoring, Sha, Staging,
+    Git, GitChange, Merging, Removal, ResetMode, Restoring, Sha, Staging, SwitchTo,
 };
 use specforge_git::Gix;
 use specforge_git::testing::Repo;
@@ -131,7 +131,9 @@ fn a_mixed_reset_keeps_a_racy_rewrite_seen() {
 fn a_switch_keeps_a_racy_rewrite_seen() {
     let (_dir, repo) = raced();
     side(&repo);
-    Gix::default().switch(&place(&repo), "side").unwrap();
+    Gix::default()
+        .switch(&place(&repo), "side", SwitchTo::Existing)
+        .unwrap();
     assert!(repo.dir().join("d.txt").exists(), "the checkout ran");
     assert_eq!(worktree_change(&repo, "a.txt"), Some(GitChange::Modified));
 }

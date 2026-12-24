@@ -1,76 +1,16 @@
-//! The `Git` port's merge, reset, restore, stash, cherry-pick and revert (ADR 0339 D5). A ref move is
-//! gix's (a fast-forward, `reset --soft`); what writes the index and the files is libgit2's, always with a safe
+//! The `Git` port's merge, reset, restore, stash, cherry-pick and revert (ADR 0339 D5). What writes a
+//! ref, the index and the files is libgit2's, always with a safe
 //! checkout, so a file the worktree changed is never overwritten. A commit the operation makes is recorded as
 //! `git commit` records one.
 
-use gix::refs::transaction::PreviousValue;
 use specforge_effects::git::{
     ConflictSide, GitConflict, GitError, GitPlace, GitStash, Merged, Merging, ResetMode, Restoring,
     Sha,
 };
 
-use crate::write::{author_of, conclude, gix_owned, head_of, libgit2, libgit2_read, record, safe};
-use crate::{Gix, failed, id};
-
-/// An index another git holds, as libgit2 says it.
-const LOCKED: &str = "the index is locked; this might be due to a concurrent or crashed process";
-
-fn oid(sha: &Sha) -> Result<git2::Oid, GitError> {
-    git2::Oid::from_str(sha.as_str()).map_err(|e| failed("read a commit id", &e))
-}
-
-/// Move `HEAD`'s branch, or a detached `HEAD` itself, from `from` to `to` (gix: a ref move), once `between` ran:
-/// the ref is locked and checked to still hold `from` first, so no other git moves it meanwhile, and a failure of
-/// `between` leaves it as it was.
-fn move_head(
-    place: &GitPlace,
-    from: Option<&Sha>,
-    to: &Sha,
-    log: &str,
-    between: impl FnOnce() -> Result<(), GitError>,
-) -> Result<(), GitError> {
-    use gix::refs::transaction::{Change, LogChange, RefEdit, RefLog};
-    let repo = gix_owned(place)?;
-    let name = repo
-        .head_name()
-        .map_err(|e| failed("read HEAD", &e))?
-        .map_or_else(|| "HEAD".to_string(), |name| name.to_string());
-    let expected = match from {
-        Some(from) => PreviousValue::MustExistAndMatch(gix::refs::Target::Object(id(from)?)),
-        None => PreviousValue::MustNotExist,
-    };
-    let edit = RefEdit {
-        change: Change::Update {
-            log: LogChange {
-                mode: RefLog::AndReference,
-                force_create_reflog: false,
-                message: log.into(),
-            },
-            expected,
-            new: gix::refs::Target::Object(id(to)?),
-        },
-        name: name
-            .as_str()
-            .try_into()
-            .map_err(|e| failed("name HEAD's ref", &e))?,
-        deref: false,
-    };
-    let fail = gix::lock::acquire::Fail::Immediately;
-    let locked = repo
-        .refs
-        .transaction()
-        .prepare([edit], fail, fail)
-        .map_err(|e| failed("lock HEAD's ref", &e))?;
-    between()?;
-    let committer = repo
-        .committer()
-        .transpose()
-        .map_err(|e| failed("read the committer", &e))?;
-    locked
-        .commit(committer)
-        .map_err(|e| failed("move HEAD", &e))?;
-    Ok(())
-}
+use crate::head::{head_of, move_head, oid};
+use crate::write::{author_of, conclude, libgit2, libgit2_read, record, safe, unlocked};
+use crate::{Gix, failed};
 
 /// The index's conflicts, by path, as `git status` names each.
 fn conflicts(repo: &git2::Repository) -> Result<Vec<GitConflict>, GitError> {
@@ -124,14 +64,22 @@ pub(crate) fn merge(
             conflicts: Vec::new(),
         });
     }
+    unlocked(place, "merge")?;
     if analysis.is_fast_forward() && fast_forward != Some(false) && !merging.squash {
         let target = repo
             .find_object(oid(theirs)?, None)
             .map_err(|e| failed("read the commit to merge", &e))?;
-        move_head(place, head.as_ref(), theirs, "merge: Fast-forward", || {
-            repo.checkout_tree(&target, Some(&mut safe()))
-                .map_err(|e| failed("check out the merged files", &e))
-        })?;
+        move_head(
+            &repo,
+            place,
+            head.as_ref(),
+            theirs,
+            "merge: Fast-forward",
+            || {
+                repo.checkout_tree(&target, Some(&mut safe()))
+                    .map_err(|e| failed("check out the merged files", &e))
+            },
+        )?;
         return Ok(Merged {
             sha: Some(theirs.clone()),
             fast_forward: true,
@@ -231,10 +179,18 @@ pub(crate) fn reset(place: &GitPlace, to: &Sha, mode: ResetMode) -> Result<(), G
                 "a merge is in progress: a soft reset would keep its index, so conclude or abort it first".into(),
             ));
         }
-        let head = head_of(&libgit2(place)?);
-        return move_head(place, head.as_ref(), to, "reset: moving", || Ok(()));
+        let repo = libgit2(place)?;
+        return move_head(
+            &repo,
+            place,
+            head_of(&repo).as_ref(),
+            to,
+            "reset: moving",
+            || Ok(()),
+        );
     }
     let repo = libgit2(place)?;
+    unlocked(place, "reset")?;
     let target = repo
         .find_object(oid(to)?, None)
         .map_err(|e| failed("read the commit to reset to", &e))?;
@@ -243,10 +199,6 @@ pub(crate) fn reset(place: &GitPlace, to: &Sha, mode: ResetMode) -> Result<(), G
     } else {
         git2::ResetType::Mixed
     };
-    // libgit2 moves HEAD before it finds the index locked: git refuses first, and nothing moves
-    if repo.path().join("index.lock").exists() {
-        return Err(failed("reset", &LOCKED));
-    }
     repo.reset(&target, kind, None)
         .map_err(|e| failed("reset", &e))
 }
@@ -257,6 +209,7 @@ pub(crate) fn restore(
     restoring: &Restoring,
 ) -> Result<(), GitError> {
     let repo = libgit2(place)?;
+    unlocked(place, "restore the files")?;
     // libgit2 knows no pathspec magic: gix matches it against the index and the source's files, named one by one
     let magic = paths.iter().any(|path| path.starts_with(':'));
     let expanded;
@@ -373,6 +326,7 @@ pub(crate) fn stash_push(
     untracked: bool,
 ) -> Result<Sha, GitError> {
     let mut repo = libgit2(place)?;
+    unlocked(place, "stash the changes")?;
     let stasher = repo
         .signature()
         .map_err(|e| failed("name who stashes (user.name, user.email)", &e))?;
@@ -384,6 +338,7 @@ pub(crate) fn stash_push(
 
 pub(crate) fn stash_pop(place: &GitPlace, index: usize) -> Result<(), GitError> {
     let mut repo = libgit2(place)?;
+    unlocked(place, &format!("apply stash@{{{index}}}"))?;
     let mut options = git2::StashApplyOptions::new();
     options.checkout_options(safe());
     repo.stash_pop(index, Some(&mut options))
@@ -414,6 +369,8 @@ pub(crate) fn pick(
     revert: bool,
 ) -> Result<Merged, GitError> {
     let repo = libgit2(place)?;
+    let what = if revert { "revert" } else { "cherry-pick" };
+    unlocked(place, what)?;
     let Some(head) = head_of(&repo) else {
         return Err(GitError("HEAD has no commit to apply onto".into()));
     };
@@ -425,12 +382,7 @@ pub(crate) fn pick(
     } else {
         repo.cherrypick(&picked, None)
     };
-    let what = if revert { "revert" } else { "cherry-pick" };
-    applied.map_err(|e| match (e.code(), e.class()) {
-        // libgit2 cleans up after a pick it refuses, and has forgotten by then what it said of the lock
-        (git2::ErrorCode::Locked, git2::ErrorClass::None) => failed(what, &LOCKED),
-        _ => failed(what, &e),
-    })?;
+    applied.map_err(|e| failed(what, &e))?;
     let conflicts = conflicts(&repo)?;
     if !conflicts.is_empty() {
         return Ok(Merged {
@@ -480,6 +432,7 @@ pub(crate) fn pick_staged(
     revert: bool,
 ) -> Result<Merged, GitError> {
     let repo = libgit2(place)?;
+    unlocked(place, if revert { "revert" } else { "cherry-pick" })?;
     let read = |e: git2::Error| failed("read the commit", &e);
     let picked = repo.find_commit(oid(commit)?).map_err(read)?;
     if picked.parent_count() > 1 {
@@ -623,6 +576,7 @@ pub(crate) fn pick_end(place: &GitPlace, abort: bool) -> Result<bool, GitError> 
                     .into(),
             ));
         }
+        unlocked(place, "abort")?;
         rolled_back(&repo)?;
     }
     if sequenced {

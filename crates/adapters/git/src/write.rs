@@ -1,5 +1,5 @@
-//! The `Git` port's writes (ADR 0339 D5). A commit's object and its ref move are gix's; what meets the
-//! index or the working tree is libgit2's (`git2`, built from source), because gix 0.84.0 has no worktree-to-index
+//! The `Git` port's writes (ADR 0339 D5). A commit's object is gix's; what moves a ref, and what meets the
+//! index or the working tree, is libgit2's (`git2`, built from source), because gix 0.84.0 has no worktree-to-index
 //! pipeline (ignore rules under a directory, filters) and no checkout over an existing tree. Neither runs a program:
 //! a hook is the caller's to run, through the Process port.
 
@@ -9,6 +9,7 @@ use specforge_effects::git::{
     Committed, DiffQuery, DiffSide, Git as _, GitError, GitPlace, Recording, Removal, Sha, Staging,
 };
 
+use crate::head::{head_of, move_head};
 use crate::racy::write_index;
 use crate::{Gix, failed, id, open};
 
@@ -82,6 +83,20 @@ pub(crate) fn gix_owned(place: &GitPlace) -> Result<gix::Repository, GitError> {
     open(place)
 }
 
+/// Refused when another git holds `place`'s index, before `what` changes anything (D-35(9)). git takes the index's lock
+/// before it changes a file or a ref; libgit2 takes it only when it writes the index, with the files changed by then.
+/// A lock taken after this is libgit2's to find.
+pub(crate) fn unlocked(place: &GitPlace, what: &str) -> Result<(), GitError> {
+    match std::fs::symlink_metadata(place.git_dir.join("index.lock")) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        // as libgit2 says it
+        _ => Err(failed(
+            what,
+            &"the index is locked; this might be due to a concurrent or crashed process",
+        )),
+    }
+}
+
 /// The files of a merge, squash, cherry-pick or revert a commit concludes, which git removes once it is recorded. Never
 /// libgit2's `cleanup_state`, which also deletes a rebase's, a bisect's and a sequencer's.
 const CONCLUDED: [&str; 7] = [
@@ -129,6 +144,7 @@ pub(crate) fn read_commit_message(place: &GitPlace) -> Result<String, GitError> 
 
 pub(crate) fn stage(place: &GitPlace, staging: &Staging) -> Result<(), GitError> {
     let repo = libgit2(place)?;
+    unlocked(place, "stage the files")?;
     let mut index = repo.index().map_err(|e| failed("read the index", &e))?;
     for path in staging.add.iter().filter(|path| *path != "*") {
         added(place, &repo, &index, path, staging.force)?;
@@ -227,6 +243,7 @@ pub(crate) fn remove(
     removal: Removal,
 ) -> Result<Vec<String>, GitError> {
     let repo = libgit2(place)?;
+    unlocked(place, "remove the files")?;
     let mut index = repo.index().map_err(|e| failed("read the index", &e))?;
     let files: Vec<String> = index
         .iter()
@@ -543,14 +560,6 @@ pub(crate) fn commit(
     Ok(committed)
 }
 
-/// `HEAD`'s commit, when it has one.
-pub(crate) fn head_of(repo: &git2::Repository) -> Option<Sha> {
-    repo.head()
-        .ok()
-        .and_then(|head| head.target())
-        .map(|oid| Sha::new(oid.to_string()))
-}
-
 /// Who made a commit another one records again (a cherry-pick keeps its author), its time as git writes it
 /// (`<seconds> <+hhmm>`).
 pub(crate) struct Author {
@@ -674,29 +683,43 @@ pub(crate) fn record(
         .head_name()
         .map_err(|e| failed("read HEAD", &e))?
         .map(|name| name.shorten().to_string());
-    let recorded = match author {
-        None => repo.commit("HEAD", message, tree, parents.clone()),
-        Some(author) => {
-            let committer = repo
-                .committer()
-                .ok_or_else(|| {
-                    GitError(
-                        "no identity is configured to commit as (user.name, user.email)".into(),
-                    )
-                })?
-                .map_err(|e| failed("read the committer", &e))?;
-            let author = gix::actor::SignatureRef {
-                name: author.name.as_str().into(),
-                email: author.email.as_str().into(),
-                time: &author.time,
-            };
-            repo.commit_as(committer, author, "HEAD", message, tree, parents.clone())
-        }
+    let nobody =
+        || GitError("no identity is configured to commit as (user.name, user.email)".into());
+    let committer = repo
+        .committer()
+        .ok_or_else(nobody)?
+        .map_err(|e| failed("read the committer", &e))?;
+    let author = match author {
+        None => repo
+            .author()
+            .ok_or_else(nobody)?
+            .map_err(|e| failed("read the author", &e))?,
+        Some(author) => gix::actor::SignatureRef {
+            name: author.name.as_str().into(),
+            email: author.email.as_str().into(),
+            time: &author.time,
+        },
     };
-    let sha = recorded
-        .map_err(|e| failed("record the commit", &e))?
-        .detach();
+    let sha = repo
+        .write_object(&gix::objs::Commit {
+            message: message.into(),
+            tree,
+            author: author.into(),
+            committer: committer.into(),
+            encoding: None,
+            parents: parents.iter().copied().collect(),
+            extra_headers: Vec::new(),
+        })
+        .map_err(|e| failed("record the commit", &e))?;
     let sha = Sha::new(sha.to_string());
+    move_head(
+        &libgit2(place)?,
+        place,
+        parent.map(|parent| Sha::new(parent.to_string())).as_ref(),
+        &sha,
+        &gix::reference::log::message("commit", message.into(), parents.len()).to_string(),
+        || Ok(()),
+    )?;
     let files = match &parent {
         Some(parent) => gix_port
             .diff(

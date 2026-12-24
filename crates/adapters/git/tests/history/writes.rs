@@ -242,6 +242,39 @@ fn a_fast_forward_whose_branch_cannot_move_changes_no_file() {
     );
 }
 
+/// Another git holds the lock of `HEAD` or of the branch it leads to: a commit, a merge and a soft reset say so and move
+/// nothing. gix's transaction through `HEAD` never returned.
+#[test]
+fn a_locked_branch_is_refused_at_once_by_what_moves_it() {
+    use specforge_effects::git::{Merging, ResetMode, Sha};
+    let dir = tempfile::tempdir().unwrap();
+    let repo = Repo::init(dir.path());
+    repo.write("a.txt", "a");
+    let first = repo.commit_all("first");
+    repo.branch("side", &first).head_on("side");
+    repo.write("b.txt", "b");
+    let side = Sha::new(repo.commit_all("second"));
+    repo.head_on("main").delete("b.txt").stage_all();
+    let git = Gix::default();
+    for name in ["refs/heads/main", "HEAD"] {
+        let lock = repo.git_dir().join(format!("{name}.lock"));
+        std::fs::write(&lock, "").unwrap();
+        let refused = [
+            git.commit_index(&place(&repo), "m", &empty()).map(drop),
+            git.merge(&place(&repo), &side, &Merging::default())
+                .map(drop),
+            git.reset(&place(&repo), &side, ResetMode::Soft),
+        ];
+        for refused in refused {
+            let said = refused.unwrap_err().0;
+            assert!(said.contains(&format!("lock {name}:")), "{said}");
+        }
+        std::fs::remove_file(lock).unwrap();
+    }
+    assert_eq!(repo.sha("HEAD"), first);
+    assert!(!dir.path().join("b.txt").exists());
+}
+
 /// The blob the index holds for `path`.
 fn indexed_blob(repo: &Repo, path: &str) -> String {
     let git = repo.open();

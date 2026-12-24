@@ -61,6 +61,8 @@ pub fn commit(verbs: &Verbs, request: &CommitRequest) -> Result<CommitAnswer, Op
     let place = verbs.place_to_write("commit")?;
     refuse_signing(verbs, &place, Signed::Commit)?;
     let git = &verbs.ports().git;
+    // as git: before anything is staged or any hook runs
+    git.unlocked(&place).map_err(write_failed)?;
     let reused = request
         .reuse_message
         .as_deref()

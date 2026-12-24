@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 use specforge_common::remedy::printable;
-use specforge_effects::git::{GitPlace, GitRemote, Located, Sha};
+use specforge_effects::git::{GitPlace, GitRemote, Located, Sha, SwitchTo};
 use specforge_effects::{FsOp, RealFs};
 
 use super::commit::{Signed, held, refuse_signing, write_failed};
@@ -237,18 +237,15 @@ pub fn switch(
 ) -> Result<HeadAnswer, OpError> {
     let place = verbs.place_to_write("switch")?;
     let git = &verbs.ports().git;
-    if create {
-        let sha = commit_named(verbs, &place, start.unwrap_or("HEAD"))?;
-        git.branch_create(&place, name, &sha)
-            .map_err(write_failed)?;
-        if let Err(error) = git.switch(&place, name) {
-            // nothing moved: the branch made for it goes too
-            let _ = git.branch_delete(&place, name);
-            return Err(write_failed(error));
-        }
-    } else {
-        git.switch(&place, name).map_err(write_failed)?;
-    }
+    let at = start
+        .map(|start| commit_named(verbs, &place, start))
+        .transpose()?;
+    let to = match (create, &at) {
+        (false, _) => SwitchTo::Existing,
+        (true, None) => SwitchTo::MadeHere,
+        (true, Some(at)) => SwitchTo::MadeAt(at),
+    };
+    git.switch(&place, name, to).map_err(write_failed)?;
     head(verbs)
 }
 

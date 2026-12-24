@@ -16,10 +16,11 @@ use specforge_effects::git::{
     Blob, CommitFile, Committed, DiffQuery, DiffSide, Git, GitBlob, GitBranch, GitBranchRef,
     GitError, GitFileDiff, GitLog, GitPlace, GitRemote, GitStash, GitStatus, GitSubmodule,
     GitWorktree, Located, LogQuery, Merged, Merging, ObjectKind, RENAME_PAIRS, Recording, Removal,
-    ResetMode, Restoring, Sha, Sized, Staging, TreeEntry,
+    ResetMode, Restoring, Sha, Sized, Staging, SwitchTo, TreeEntry,
 };
 
 mod branching;
+mod head;
 mod history;
 mod locate;
 mod merging;
@@ -604,6 +605,10 @@ impl Git for Gix {
         write::remove(place, paths, removal)
     }
 
+    fn unlocked(&self, place: &GitPlace) -> Result<(), GitError> {
+        write::unlocked(place, "commit")
+    }
+
     fn commit_index(
         &self,
         place: &GitPlace,
@@ -642,8 +647,8 @@ impl Git for Gix {
         branching::tag(place, name, at, message)
     }
 
-    fn switch(&self, place: &GitPlace, name: &str) -> Result<(), GitError> {
-        racy::kept(place, || branching::switch(place, name))
+    fn switch(&self, place: &GitPlace, name: &str, to: SwitchTo<'_>) -> Result<(), GitError> {
+        racy::kept(place, || branching::switch(place, name, to))
     }
 
     fn worktree_add(&self, place: &GitPlace, path: &Path, branch: &str) -> Result<(), GitError> {

@@ -4,9 +4,10 @@
 use std::path::{Path, PathBuf};
 
 use gix::refs::transaction::PreviousValue;
-use specforge_effects::git::{GitError, GitPlace, Sha};
+use specforge_effects::git::{GitError, GitPlace, Sha, SwitchTo};
 
-use crate::write::{gix_owned, libgit2, owned, safe};
+use crate::head::head_of;
+use crate::write::{gix_owned, libgit2, owned, safe, unlocked};
 use crate::{failed, id};
 
 /// `refs/heads/<name>`, refused when it is no valid branch name.
@@ -111,15 +112,61 @@ pub(crate) fn tag(
     Ok(Sha::new(tagged.to_string()))
 }
 
-pub(crate) fn switch(place: &GitPlace, branch: &str) -> Result<(), GitError> {
+pub(crate) fn switch(place: &GitPlace, branch: &str, to: SwitchTo<'_>) -> Result<(), GitError> {
     let repo = libgit2(place)?;
+    let what = format!("switch to {branch}");
+    // as git: a commit made after it would conclude the merge on the other branch
+    if repo.state() != git2::RepositoryState::Clean {
+        return Err(failed(
+            &what,
+            &"a merge, a cherry-pick or a revert is in progress: conclude or abort it first",
+        ));
+    }
+    // as git: a branch made where HEAD is moves HEAD alone, so another git may hold the index
+    if to != SwitchTo::MadeHere {
+        unlocked(place, &what)?;
+    }
+    let index = repo.index().map_err(|e| failed("read the index", &e))?;
+    if index.has_conflicts() {
+        return Err(failed(
+            &what,
+            &"the index holds a conflict: resolve it first",
+        ));
+    }
+    let made = match to {
+        SwitchTo::Existing => None,
+        SwitchTo::MadeHere => {
+            Some(head_of(&repo).ok_or_else(|| GitError("HEAD has no commit yet".into()))?)
+        }
+        SwitchTo::MadeAt(at) => Some(at.clone()),
+    };
+    if let Some(at) = &made {
+        branch_create(place, branch, at)?;
+    }
+    let moved = moved_to(&repo, branch, &what, to != SwitchTo::MadeHere);
+    if moved.is_err() && made.is_some() {
+        // nothing moved: the branch made for it goes too
+        let _ = branch_delete(place, branch);
+    }
+    moved
+}
+
+/// `HEAD` on `branch`, whose files are checked out first when `checkout`.
+fn moved_to(
+    repo: &git2::Repository,
+    branch: &str,
+    what: &str,
+    checkout: bool,
+) -> Result<(), GitError> {
     let full = branch_ref(branch)?.to_string();
-    let target = repo
-        .revparse_single(&full)
-        .and_then(|object| object.peel(git2::ObjectType::Commit))
-        .map_err(|e| failed(&format!("find the branch {branch}"), &e))?;
-    repo.checkout_tree(&target, Some(&mut safe()))
-        .map_err(|e| failed(&format!("switch to {branch}"), &e))?;
+    if checkout {
+        let target = repo
+            .revparse_single(&full)
+            .and_then(|object| object.peel(git2::ObjectType::Commit))
+            .map_err(|e| failed(&format!("find the branch {branch}"), &e))?;
+        repo.checkout_tree(&target, Some(&mut safe()))
+            .map_err(|e| failed(what, &e))?;
+    }
     repo.set_head(&full)
         .map_err(|e| failed(&format!("move HEAD to {branch}"), &e))
 }
