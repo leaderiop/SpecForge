@@ -41,8 +41,9 @@ silently skipped.
 
 ## Limits
 
-- A `specforge` on the host's PATH older than the install may exit 2 (clap's usage error) and block; an old binary
-  cannot be fixed.
+- A `specforge` on the host's PATH older than the install refuses a line that holds an option it does not know, such as
+  `--on-failure`, and exits 1 (D-K20c-9a). Claude Code blocks on it (`onFailure`); Codex and Cursor read a non-blocking
+  failure, so a `deny` hook lets the action through there until that binary is updated.
 - Git Bash and PowerShell on Claude Code, and fish as a login shell on Cursor or Codex, never see the sh line; the
   Windows rows above cover PowerShell, and a fish user has the plain line's fail-open behaviour at worst.
 - A Cursor install made on Unix and run on Windows keeps the sh line; re-install there.

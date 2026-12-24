@@ -115,7 +115,7 @@ reading and says so.
   (`core.spec_guard`, `core.human_guard`) deny what they watch, and while `specforge.json` itself is refused so does each
   `deny` hook, since its settings cannot be read. One call is let through, and the reason names it: a write of the
   project's own `specforge.json` alone. A line installed by an older version carries no policy: before an action it
-  denies.
+  denies. In a linked git worktree with no `specforge.json` of its own, the project is the main checkout's.
 - **Plans.** A hook that declares `writes` may answer an edit plan. It is checked and applied exactly as a command's
   plan is, with the hook as its origin, so a computed value, a harness value you do not own and a person's own value are
   refused. A refused plan becomes a deny on a pre event and a notice otherwise, naming the refusal.
