@@ -293,7 +293,8 @@ impl InferenceManifest {
         // `to_value` orders the keys (a `BTreeMap`), as the spec's
         // `json_formatted` promises.
         let text = serde_json::to_value(self)
-            .and_then(|value| serde_json::to_string_pretty(&value))
+            .and_then(|value| specforge_common::remedy::json_document(&value, true))
+            .map(String::from)
             .map_err(|e| {
                 OpError::new(
                     OpErrorKind::Internal,

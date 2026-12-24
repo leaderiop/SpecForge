@@ -10,6 +10,8 @@ use crate::served::Served;
 
 const KEY: &str = "ghp_u8jzPde0IgxLd6GncfBAepfJBd0Kh8oQ3wEz";
 const ODD: &str = "x\ny\u{202e}";
+/// What a `.spec` file can hold of it: an allowed value of a field that it cannot hold does not load (D-35(7)).
+const LINES: &str = "x\ny";
 
 /// What completion at `at` of `file`, open with `text`, shows and writes, as the editor is answered.
 fn completed(file: &str, text: &str, at: Position) -> Vec<(String, String)> {
@@ -19,7 +21,7 @@ fn completed(file: &str, text: &str, at: Position) -> Vec<(String, String)> {
                 DeclaredCategory::Entities,
                 json!([{"name": "card", "keyword": "card", "testable": false, "singleton": false,
                     "supports_verify": false, "has_body_parser": false, "open_fields": false,
-                    "fields": [{"name": "tone", "field_type": "enum", "enum_values": [KEY, ODD]}]}]),
+                    "fields": [{"name": "tone", "field_type": "enum", "enum_values": [KEY, LINES]}]}]),
             );
             c.raw_category(
                 DeclaredCategory::Settings,
@@ -59,7 +61,7 @@ fn a_declared_value_is_written_exact_and_shown_held() {
         spec,
         [
             ("‹masked›".to_string(), KEY.to_string()),
-            (r"x\ny\u{202e}".to_string(), "\"x\\ny\u{202e}\"".to_string()),
+            (r"x\ny".to_string(), r#""x\ny""#.to_string()),
         ]
     );
     let setting = completed(
@@ -71,7 +73,8 @@ fn a_declared_value_is_written_exact_and_shown_held() {
         setting,
         [
             ("\"‹masked›\"".to_string(), json!(KEY).to_string()),
-            ("\"x\\ny\\u{202e}\"".to_string(), json!(ODD).to_string()),
+            // `specforge.json` holds the character as its JSON escape, which reads back as the value.
+            (r#""x\ny\u202e""#.to_string(), r#""x\ny\u202e""#.to_string()),
         ]
     );
 }

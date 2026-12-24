@@ -313,12 +313,12 @@ pub fn send(
             },
             // The typed URL is the user's and may carry a token: the payload keeps neither it nor a final URL that is
             // still it, and reading the record puts both back from the request asked.
-            payload: answered.and_then(|mut answer| {
+            payload: answered.map(|mut answer| {
                 if answer.final_url == answer.url {
                     answer.final_url.clear();
                 }
                 answer.url.clear();
-                serde_json::to_vec(&answer).ok()
+                specforge_common::remedy::json_file(&answer, false)
             }),
         }
     });

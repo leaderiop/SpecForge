@@ -17,6 +17,8 @@ use specforge_wasm::protocol::load_declaration;
 use specforge_wasm::testing::InProcessRuntime;
 use specforge_wasm::{Limits, PortCall, PortSession};
 
+use specforge_project::testing::TestProject;
+
 const EXT: &str = "@t/lines";
 /// One command a line, a tab in one of them, and an exit code only the last line gives.
 const SCRIPT: &str = "echo one\nprintf 'a\\tb\t%s\\n' two\nexit 3";
@@ -97,4 +99,66 @@ fn a_config_file_s_template_keeps_its_lines() {
     };
     let config = process.config.as_ref().map(|config| &*config.template);
     assert_eq!(config, Some(TEMPLATE));
+}
+
+/// An extension whose kind has a field that takes `text` alone, by default or as its one allowed value.
+fn allowing(text: &str) -> ContributionsBuilder {
+    let mut c = ContributionsBuilder::new(ExtensionMeta::new(EXT, "1.0.0"));
+    c.raw_category(
+        specforge_extension_sdk::DeclaredCategory::Entities,
+        serde_json::json!([{"name": "card", "keyword": "card", "testable": false, "singleton": false,
+            "supports_verify": false, "has_body_parser": false, "open_fields": false,
+            "fields": [{"name": "tone", "field_type": "enum", "enum_values": [text]}]}]),
+    );
+    c
+}
+
+/// An allowed value loads when, and only when, an entity can be written with it (D-35(7)): a `.spec` file holds no
+/// control or bidirectional character raw but a tab and a line break, and a quoted value has no escape for another.
+#[specforge_test(requirement = "FEATURE-028")]
+fn an_allowed_value_loads_only_when_a_spec_file_can_hold_it() {
+    let odd = (0u32..0x20)
+        .chain(0x7f..0xa1)
+        .chain([0x61c, 0x200b, 0x200e, 0x200f])
+        .chain(0x2028..0x2030)
+        .chain(0x2065..0x206a)
+        .chain([0xfeff, 0x1f600]);
+    let (mut held, mut refused) = (0, 0);
+    for c in odd.filter_map(char::from_u32) {
+        let text = format!("a{c}b");
+        let declared = text.clone();
+        let runtime = InProcessRuntime::new().with(move || allowing(&declared));
+        let loaded = load_declaration(&runtime, EXT);
+        let written = specforge_graph::field_form::spell::quoted(&text);
+        let project = TestProject::new().enabling(&[EXT]).file(
+            "spec/a.spec",
+            format!("card c \"C\" {{\n  tone {written}\n}}\n"),
+        );
+        let compiled =
+            project.compile_in(Arc::new(InProcessRuntime::new().with(|| allowing("other"))));
+        let codes: Vec<_> = compiled
+            .diagnostics()
+            .iter()
+            .map(|d| d.code.clone())
+            .collect();
+        let read = !codes.iter().any(|code| code == "E001");
+        assert!(
+            !codes.is_empty(),
+            "{c:?}: the value is not the allowed one, or is not read"
+        );
+        assert_eq!(read, loaded.is_ok(), "{c:?}: {codes:?}");
+        match loaded {
+            Ok(_) => held += 1,
+            Err(why) => {
+                refused += 1;
+                let why = why.to_string();
+                assert!(
+                    why.contains("field 'tone': its enum_values 'a\\"),
+                    "{c:?}: {why}"
+                );
+                assert!(why.contains("no .spec file can hold"), "{c:?}: {why}");
+            }
+        }
+    }
+    assert!(held > 3 && refused > 60, "{held} {refused}");
 }

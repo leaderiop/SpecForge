@@ -660,7 +660,7 @@ fn load_report(file: &Held) -> TestReport {
 
 /// Write `specforge-report.json`, replacing it atomically where it is held.
 fn save_report(file: &Held, report: &TestReport) -> Result<PathBuf, OpError> {
-    let json = serde_json::to_string_pretty(report).expect("report serialization cannot fail");
+    let json = specforge_common::remedy::json_file(report, true);
     file.replace(json).map_err(|e| {
         OpError::coded(
             OpErrorKind::of_io(&e),

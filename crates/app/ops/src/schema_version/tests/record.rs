@@ -18,6 +18,21 @@ fn cache_write_read_round_trip() {
     assert!(!record.content_hash.is_empty());
 }
 
+/// The cache is a file a person opens and compares: a value it records holds no control or bidirectional character raw,
+/// and reads back as it was (D-35(8)).
+#[specforge_test(requirement = "FEATURE-048")]
+fn a_recorded_value_is_written_with_no_raw_control_or_bidirectional_character() {
+    let odd = "a\u{1b}\u{7f}\u{85}\u{202e}\u{2066}\n\tb";
+    let dir = tempfile::tempdir().unwrap();
+    let mut schema = sample_schema();
+    schema.entity_kinds[0].fields[0].default_value = Some(odd.to_string());
+    let cache = SchemaCache::in_dir(dir.path());
+    cache.seed(&schema);
+    let kept = std::fs::read(dir.path().join("schema-cache.json")).unwrap();
+    assert!(kept.is_ascii(), "{}", String::from_utf8_lossy(&kept));
+    assert_eq!(cache.load(&PlainDisk).unwrap().unwrap().schema, schema);
+}
+
 #[specforge_test(requirement = "FEATURE-048")]
 fn cache_missing_returns_none() {
     let dir = tempfile::tempdir().unwrap();

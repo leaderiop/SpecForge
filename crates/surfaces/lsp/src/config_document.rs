@@ -98,6 +98,12 @@ fn starter(descriptor: &specforge_protocol_types::SettingDescriptor) -> Value {
     }
 }
 
+/// `value` as `specforge.json` holds it: JSON, each control and bidirectional character an escape (D-35(7)).
+fn json(value: &Value) -> String {
+    let text = specforge_common::remedy::json_document(value, false);
+    text.expect("a JSON value serializes").into()
+}
+
 /// Every key a family can be written as, when each `*` lists its keys; none when one takes any segment.
 fn closed_keys(descriptor: &specforge_protocol_types::SettingDescriptor) -> Vec<String> {
     let mut keys = vec![String::new()];
@@ -193,7 +199,7 @@ pub fn completion(state: &LspState, uri: &Url, position: Position) -> Option<Com
                     if written.contains(&key.as_str()) {
                         continue;
                     }
-                    let value = starter(descriptor);
+                    let value = json(&starter(descriptor));
                     items.push(item(
                         key.clone(),
                         CompletionItemKind::PROPERTY,
@@ -222,7 +228,7 @@ pub fn completion(state: &LspState, uri: &Url, position: Position) -> Option<Com
                 "enum" => {
                     for word in descriptor.allowed() {
                         items.push(item(
-                            Value::from(word.into_exact()).to_string(),
+                            json(&Value::from(word.into_exact())),
                             CompletionItemKind::ENUM_MEMBER,
                             Some("enum".into()),
                             None,

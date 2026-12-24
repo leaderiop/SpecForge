@@ -614,7 +614,7 @@ impl EffectJournal {
                 }
             }
         }
-        let bytes = serde_json::to_vec_pretty(&record).map_err(std::io::Error::other)?;
+        let bytes = specforge_common::remedy::json_file(&record, true);
         specforge_common::fresh::replace_private(&path, &bytes)?;
         Ok(Some((path, record)))
     }

@@ -498,12 +498,12 @@ fn encode(data: &OutcomeData) -> Vec<u8> {
                 start: *start,
                 total_len: *total_len,
             };
-            let mut bytes = serde_json::to_vec(&head).expect("outcome data serialises");
+            let mut bytes = specforge_common::remedy::json_file(&head, false);
             bytes.push(b'\n');
             bytes.extend_from_slice(body);
             bytes
         }
-        other => serde_json::to_vec(other).expect("outcome data serialises"),
+        other => specforge_common::remedy::json_file(other, false),
     }
 }
 

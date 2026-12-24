@@ -163,9 +163,8 @@ impl MigrationRecord {
 
     /// The record as its file holds it: pretty JSON and a newline.
     pub fn render(&self) -> String {
-        let mut text = serde_json::to_string_pretty(self).expect("a migration record serializes");
-        text.push('\n');
-        text
+        let text = specforge_common::remedy::json_document(self, true);
+        String::from(text.expect("a migration record serializes")) + "\n"
     }
 }
 

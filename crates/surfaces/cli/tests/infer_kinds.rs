@@ -201,3 +201,38 @@ fn the_guide_of_a_record_kind_says_agents_do_not_infer_it() {
         requirement.json
     );
 }
+
+/// A guide is the project's own text and an example holds a declared value: into a pipe too, the guide holds no control
+/// or bidirectional character, and keeps its lines (D-35(6)).
+#[specforge_test_macros::test(requirement = "FEATURE-053")]
+fn a_guide_s_text_acts_on_no_terminal_and_keeps_its_lines() {
+    let hostile = "first\u{1b}[31m\nsecond\u{202e}\u{85}";
+    let project = TestProject::new().enabling(&["@gsd/core"]).config(|c| {
+        c["inference"] = json!({"global": hostile, "kinds": {"requirement": hostile}});
+    });
+    for args in [&["infer-guide"][..], &["infer-guide", "requirement"]] {
+        let run = Cli::on(&project).run(args);
+        assert_eq!(run.code, 0, "{}", run.stderr);
+        assert!(
+            !run.stdout.contains(['\u{1b}', '\u{202e}', '\u{85}']),
+            "{args:?}: {:?}",
+            run.stdout
+        );
+        let lines: Vec<&str> = run.stdout.lines().map(str::trim).collect();
+        let at = lines
+            .iter()
+            .position(|line| line.ends_with(r"first\u{1b}[31m"));
+        let at = at.unwrap_or_else(|| panic!("{args:?}: {}", run.stdout));
+        assert_eq!(lines[at + 1], r"second\u{202e}\u{85}", "{args:?}");
+    }
+    // The document a program reads holds the text exact.
+    let document = Cli::on(&project).document(&["infer-guide", "requirement"]);
+    assert!(
+        document
+            .json
+            .to_string()
+            .contains(r"first\u001b[31m\nsecond"),
+        "{}",
+        document.json
+    );
+}

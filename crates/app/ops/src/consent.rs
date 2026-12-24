@@ -277,13 +277,13 @@ impl Consent for UserConsent {
             .map_err(|e| self.error(format!("it cannot be locked ({e})")))?;
         let mut approvals = self.read()?;
         change(&mut approvals);
-        let json = serde_json::to_string_pretty(&Stored {
+        let stored = Stored {
             version: VERSION,
             approvals,
-        })
-        .expect("approvals serialize");
+        };
+        let json = specforge_common::remedy::json_file(&stored, true);
         // The lock is released when `lock` drops, after the rename.
-        replace_private(&self.store, json.as_bytes())
+        replace_private(&self.store, &json)
             .map_err(|e| self.error(format!("it cannot be written ({e})")))
     }
 }

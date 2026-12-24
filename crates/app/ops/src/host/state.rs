@@ -171,7 +171,7 @@ pub fn apply(
                         "{extension}: the state '{name}' must stay a JSON object"
                     )));
                 }
-                let bytes = serde_json::to_vec(&merged).expect("a JSON value serializes");
+                let bytes = specforge_common::remedy::json_file(&merged, false);
                 if bytes.len() > CAP {
                     return Err(refused(format!(
                         "{extension}: the state '{name}' would be {} bytes, over the 64 KiB cap; nothing was written",

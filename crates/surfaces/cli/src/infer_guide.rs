@@ -97,7 +97,7 @@ fn print_overview(guide: &InferenceGuide, terminal: &Terminal) {
             .collect();
         outln!(terminal, "  fields: {}", fields.join(", "));
         if !kind.guide.is_empty() {
-            terminal.write_document(Stream::Out, &format!("{}\n", indented(&kind.guide, "  ")));
+            write_lines(&kind.guide, terminal);
         }
     }
     // One line per reason, in the order the reasons first come.
@@ -123,6 +123,13 @@ fn print_overview(guide: &InferenceGuide, terminal: &Terminal) {
     if let Some(conventions) = guide.conventions {
         outln!(terminal, "Conventions: {conventions}");
     }
+}
+
+/// The lines of a guide or an example, indented: they hold the project's own guide and a declared value, so they go
+/// through a door into a pipe too (D-35(6)).
+fn write_lines(text: &str, terminal: &Terminal) {
+    let text = format!("{}\n", indented(text, "  "));
+    terminal.write_document(Stream::Out, &terminal.out_text(&text));
 }
 
 fn print_kind(guide: &KindGuide, terminal: &Terminal) {
@@ -165,10 +172,7 @@ fn print_kind(guide: &KindGuide, terminal: &Terminal) {
         outln!(terminal, "Existing: {}", guide.existing.join(", "));
     }
     outln!(terminal, "Guide:");
-    terminal.write_document(Stream::Out, &format!("{}\n", indented(&guide.guide, "  ")));
+    write_lines(&guide.guide, terminal);
     outln!(terminal, "Example:");
-    terminal.write_document(
-        Stream::Out,
-        &format!("{}\n", indented(&guide.example(), "  ")),
-    );
+    write_lines(&guide.example(), terminal);
 }

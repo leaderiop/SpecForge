@@ -127,6 +127,18 @@ pub fn json_document<T: serde::Serialize + ?Sized>(
     }))
 }
 
+/// `value` as the bytes of a JSON file SpecForge writes and reads back (a cache, a lock, a store, a record): the
+/// document [`json_document`] makes, so a person who opens or compares the file reads no line a character reordered
+/// (D-35(8)).
+///
+/// # Panics
+///
+/// When `value` is no JSON: a map whose keys are no strings.
+pub fn json_file<T: serde::Serialize + ?Sized>(value: &T, pretty: bool) -> Vec<u8> {
+    let text = json_document(value, pretty).expect("what a file holds is JSON");
+    text.0.into_bytes()
+}
+
 /// `json`, the text of JSON another program wrote (one document, or several in a row; a language server's frame, a
 /// hook's answer, an export), as data: each character [`super::printable`] escapes inside its strings written as a JSON
 /// escape (`\u009b`), so it parses to the same values; the bytes between its tokens (a space, a tab, a carriage
@@ -144,6 +156,21 @@ pub fn exact_json(json: &str) -> Exact {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// What a file SpecForge writes holds is read back as it was, and shows no character raw (D-35(8)).
+    #[test]
+    fn a_json_file_holds_no_raw_control_or_bidirectional_character() {
+        let odd = "a\u{1b}\u{7f}\u{85}\u{202e}\u{2066}\n\tb";
+        let value = serde_json::json!({ odd: [odd] });
+        for pretty in [false, true] {
+            let bytes = json_file(&value, pretty);
+            assert!(bytes.is_ascii(), "{bytes:?}");
+            assert_eq!(
+                serde_json::from_slice::<serde_json::Value>(&bytes).unwrap(),
+                value
+            );
+        }
+    }
 
     const KEY: &str = "sk-21f575e1710302d99b29fac9c2b7d266";
 

@@ -148,8 +148,8 @@ const DOORS: &[(&str, &str, usize, &str)] = &[
     (
         "crates/surfaces/cli/src/infer_guide.rs",
         "write_document",
-        3,
-        "a kind's guide and example, indented",
+        1,
+        "a kind's guide and example, indented, through `Terminal::out_text`",
     ),
     (
         "crates/surfaces/cli/src/infer_status.rs",

@@ -84,7 +84,7 @@ fn declaration() -> Value {
         "validation_rules": [{
             "code": "W900", "severity": "warning", "message_template": "w:message", "check": "field_constraint",
             "target_kind": "widget", "edge_type": "touches", "field": "outcome", "wasm_function": "validate__a",
-            "constraint": {"kind": "one_of", "pattern": "^a$", "values": ["v:allowed"]}, "target_extension": "@a/peer",
+            "constraint": {"kind": "one_of", "pattern": "v:^a$", "values": ["v:allowed"]}, "target_extension": "@a/peer",
             "judged": {"judge": "a_judge", "outcomes": ["good"], "passing": ["good"], "values": ["one"],
                 "outcome_fields": ["outcome"], "targets": [{"kind": "widget", "unless_set": ["outcome"],
                     "inputs": [{"name": "an_input", "selector": "self"}], "judged_while": "a.setting"}]},
@@ -225,19 +225,46 @@ fn read(value: &Value) -> Result<Value, String> {
         .map_err(|e| e.to_string())
 }
 
+/// Whether `path` is an allowed value or a default of an entity's field, which a person writes in a `.spec` file: not a
+/// setting's, which `specforge.json` holds, nor an argument's.
+fn written_in_a_spec_file(path: &str) -> bool {
+    let of_a_field = ["/entities/", "/shared_fields/", "/enhancements/"];
+    of_a_field.iter().any(|at| path.starts_with(at))
+        && (path.ends_with("/default_value") || path.contains("/enum_values/"))
+}
+
 #[specforge_test_macros::test(requirement = "FEATURE-028")]
 fn a_value_is_exact_a_name_holds_no_control_character_and_a_word_is_printable() {
     let whole = declaration();
     read(&whole).expect("the declaration is one");
     let mut found = Vec::new();
     strings(&whole, "", &mut found);
-    let (mut values, mut words, mut names) = (0, 0, 0);
+    let (mut values, mut held, mut words, mut names) = (0, 0, 0, 0);
     let mut wrong = Vec::new();
     for (path, key) in &found {
         let (changed, text) = with(&whole, path, *key);
         let hostile = format!("{text}{HOSTILE}");
         let answer = read(&changed);
         let expected = match text.split_once(':').map(|(kind, _)| kind) {
+            // An allowed value or a default of an entity's field: the value a `.spec` file cannot hold is refused.
+            Some("v") if written_in_a_spec_file(path) => {
+                held += 1;
+                let member = if path.contains("/enum_values/") {
+                    "enum_values"
+                } else {
+                    "default_value"
+                };
+                let named = |why: &String| {
+                    why.contains(&format!("field 'a_field': its {member} '"))
+                        || why.contains(&format!("member 'a_field': its {member} '"))
+                };
+                if !answer.as_ref().is_err_and(named) {
+                    wrong.push(format!(
+                        "{path}: a value no .spec file can hold is not refused: {answer:?}"
+                    ));
+                }
+                continue;
+            }
             Some("v") => {
                 values += 1;
                 let raw: ExtensionDeclaration = serde_json::from_value(changed).unwrap();
@@ -273,8 +300,8 @@ fn a_value_is_exact_a_name_holds_no_control_character_and_a_word_is_printable() 
         }
     }
     assert!(wrong.is_empty(), "{wrong:#?}");
-    eprintln!("{values} values, {words} words, {names} names");
-    assert!(values > 40 && words > 40 && names > 150);
+    eprintln!("{values} values, {held} of a .spec file, {words} words, {names} names");
+    assert!(values > 40 && held == 12 && words > 40 && names > 150);
 }
 
 /// [`declaration`] sets every member the loader takes apart: each of its patterns' names is a key here.

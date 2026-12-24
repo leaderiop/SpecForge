@@ -231,9 +231,8 @@ impl<'a> Shelf<'a> {
         };
         book.trim();
         book.changed = false;
-        if let Ok(bytes) = serde_json::to_vec(book) {
-            let _ = specforge_common::fresh::replace_private(file, &bytes);
-        }
+        let bytes = specforge_common::remedy::json_file(book, false);
+        let _ = specforge_common::fresh::replace_private(file, &bytes);
     }
 }
 

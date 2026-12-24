@@ -217,7 +217,7 @@ pub fn capture(
         // The kept answer holds no argv, which a typed command may carry a token in; it is the request's, put back
         // when the answer is read.
         answer.argv.clear();
-        let payload = serde_json::to_vec(&answer).unwrap_or_default();
+        let payload = specforge_common::remedy::json_file(&answer, false);
         Answer {
             outcome: Outcome {
                 class: outcome.class.outcome(),

@@ -106,10 +106,11 @@ fn not_found(root: &Path) -> OpError {
     .with_suggestion("run `specforge init` first")
 }
 
-/// `config` as the project's `specforge.json` is written: pretty-printed, with a trailing newline.
+/// `config` as the project's `specforge.json` is written: pretty-printed, each control and bidirectional character an
+/// escape, with a trailing newline.
 pub fn render(config: &Value) -> Result<Vec<u8>, OpError> {
-    serde_json::to_string_pretty(config)
-        .map(|text| (text + "\n").into_bytes())
+    specforge_common::remedy::json_document(config, true)
+        .map(|text| (String::from(text) + "\n").into_bytes())
         .map_err(|e| OpError::new(OpErrorKind::SchemaMismatch, "config_invalid", e.to_string()))
 }
 

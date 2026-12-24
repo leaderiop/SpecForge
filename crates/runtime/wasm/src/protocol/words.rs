@@ -5,19 +5,20 @@
 //! - a word ([`words`]): prose a person or a model reads, through the display door, from the guest's raw text, so a line
 //!   break in one reads `\n`, or a space where a host's front matter holds it ([`folded`]);
 //! - a name ([`names`]), with the reader that acts on it named beside it: an id, a kind, a field, a route, an export, a
-//!   path, a pattern, a host, a version. It is exact, and it is refused when it holds a control or bidirectional
-//!   character ([`Checked`]): no name needs one, and nothing downstream has to ask;
+//!   path, a host, a version. It is exact, and it is refused when it holds a control or bidirectional character
+//!   ([`Checked`]): no name needs one, and nothing downstream has to ask;
 //! - a value ([`value`]), with its reader: what a program or a guest is given as it was declared (an argument of a
-//!   command line, a default, an allowed value, a preset's settings, a config file's template, a schema). It is left as
-//!   it is, line breaks and all. The host reads one through [`specforge_common::remedy::Values`], whose type names a
-//!   door wherever it is shown.
+//!   command line, a default, an allowed value, a rule's pattern, a preset's settings, a config file's template, a
+//!   schema). It is left as it is, line breaks and all. The host reads one through
+//!   [`specforge_common::remedy::Values`], whose type names a door wherever it is shown. One is refused: an allowed
+//!   value or a default of an entity's field that no `.spec` file can hold ([`entity_field`], D-35(7)).
 //!
 //! No member is passed over (no `_`, no `..`: this file's test reads it and [`surfaces`]), so a member the protocol adds
 //! does not build here until it is named one of the three. A member no host code reads is a word.
 
 use serde::Serialize;
 use serde_json::Value;
-use specforge_common::remedy::{hold_printable, holds_unprintable, printable};
+use specforge_common::remedy::{Values, hold_printable, holds_unprintable, printable};
 use specforge_protocol_types::{
     AutoDetectConfig, CapabilityDescriptor, CheckRef, CheckerDescriptor, CodeDescriptor,
     CollectorDescriptor, CompilerPassDescriptor, CompleteWhen, ContextDescriptor,
@@ -81,7 +82,7 @@ pub fn written(
     )?;
     of(
         DeclaredCategory::SharedFields,
-        each("field", shared_fields, |f| &f.name, field),
+        each("field", shared_fields, |f| &f.name, entity_field),
     )?;
     of(
         DeclaredCategory::Enhancements,
@@ -331,8 +332,33 @@ fn kind(kind: &mut EntityKindDescriptor) -> Checked {
     names!("the editor's legend and icons": semantic_token, lsp_icon);
     names!("the diagrams' node attributes": dot_shape, dot_color, dot_fillcolor);
     words(&mut [description, inference_guide, lifecycle_field]);
-    each("field", fields, |f| &f.name, field)?;
+    each("field", fields, |f| &f.name, entity_field)?;
     Ok(())
+}
+
+/// A field an entity is written with: [`field`], and a `.spec` file can hold each allowed value and default of it and
+/// of its members (D-35(7)).
+fn entity_field(declared: &mut FieldDescriptor) -> Checked {
+    field(declared)?;
+    writable(declared)
+}
+
+/// No `.spec` file holds a control or bidirectional character but a tab and a line break (E001), and a quoted value has
+/// no escape for another: such a value could be allowed, and no entity could be written with it.
+fn writable(field: &mut FieldDescriptor) -> Checked {
+    let default = field.declared_default().into_iter();
+    let default = default.map(|text| ("default_value", text));
+    let allowed = field.allowed().into_iter();
+    for (member, text) in default.chain(allowed.map(|text| ("enum_values", text))) {
+        if holds_unprintable(&text.exact().replace(['\t', '\n', '\r'], "")) {
+            return Err(format!(
+                "its {member} '{}' holds a control or bidirectional character, which no .spec file can hold, so no \
+                 entity could be written with it",
+                printable(text.exact())
+            ));
+        }
+    }
+    each("member", &mut field.members, |f| &f.name, writable)
 }
 
 fn field(field: &mut FieldDescriptor) -> Checked {
@@ -400,7 +426,7 @@ fn enhancement(enhancement: &mut EntityEnhancementDescriptor) -> Checked {
     } = enhancement;
     names!("the kind registry": target_kind);
     names!("the verify check": verify_kinds);
-    each("field", fields, |f| &f.name, field)?;
+    each("field", fields, |f| &f.name, entity_field)?;
     Ok(())
 }
 
@@ -428,7 +454,8 @@ fn rule(rule: &mut ValidationRuleDescriptor) -> Checked {
         values,
     }) = constraint
     {
-        names!("the rule engine": kind, pattern);
+        names!("the rule engine": kind);
+        value("the rule engine, which matches a field's value", pattern);
         value("the rule engine, which compares a field's value", values);
     }
     words(&mut [message_template]);

@@ -73,9 +73,9 @@ impl Store {
     /// The canonical bytes (ADR 0327 D2): two-space JSON, fields in key order, a final newline. Equal facts give
     /// equal bytes.
     pub fn bytes(&self) -> Vec<u8> {
-        let mut text = serde_json::to_string_pretty(self).expect("a store serializes");
-        text.push('\n');
-        text.into_bytes()
+        let mut bytes = specforge_common::remedy::json_file(self, true);
+        bytes.push(b'\n');
+        bytes
     }
 
     /// The store file of `collector` under `key`, from the project root.

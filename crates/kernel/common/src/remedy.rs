@@ -26,7 +26,7 @@ mod model;
 mod prose;
 mod schema;
 
-pub use data::{Exact, exact, exact_json, exact_lines, json_document};
+pub use data::{Exact, exact, exact_json, exact_lines, json_document, json_file};
 pub use declared::{Declared, Values, listed, schemas, starter};
 pub use diff::Diff;
 pub use held::{Held, Reply};

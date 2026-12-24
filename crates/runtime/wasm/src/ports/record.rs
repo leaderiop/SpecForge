@@ -49,7 +49,7 @@ fn carries_a_secret(name: &str) -> bool {
 
 /// `head`, then `bytes`.
 pub(super) fn sealed<H: Serialize>(head: &H, bytes: &[&[u8]]) -> Vec<u8> {
-    let mut payload = serde_json::to_vec(head).expect("a record's head is plain data");
+    let mut payload = specforge_common::remedy::json_file(head, false);
     payload.push(b'\n');
     payload.extend(bytes.iter().copied().flatten());
     payload

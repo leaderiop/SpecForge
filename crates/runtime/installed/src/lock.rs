@@ -231,13 +231,11 @@ impl LockFile {
 
 /// Write a lock file to disk as JSON.
 pub fn write_lock_file(lock: &LockFile, path: &Path) -> Result<(), Diagnostic> {
-    let json = serde_json::to_string_pretty(lock).map_err(|e| {
-        Diagnostic::new(codes::E033, format!("failed to serialize lock file: {}", e))
-    })?;
+    let json = specforge_common::remedy::json_file(lock, true);
 
     // Replace the lock by its name (ADR 0144): a write that fails part-way (a full disk) leaves the
     // old lock whole, and a link at the lock or its temporary file is never written through.
-    specforge_common::fresh::replace_file(path, json.as_bytes()).map_err(|e| {
+    specforge_common::fresh::replace_file(path, &json).map_err(|e| {
         Diagnostic::new(
             codes::E033,
             format!("failed to write lock file at '{}': {}", path.display(), e),
