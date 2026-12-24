@@ -5,6 +5,7 @@
 
 use std::path::{Path, PathBuf};
 
+use specforge_common::remedy::printable;
 use specforge_effects::git::{GitError, GitPlace, Staging};
 
 use crate::failed;
@@ -46,8 +47,10 @@ fn changed(
         }
     }
     let diff = repo.diff_index_to_workdir(Some(index), Some(&mut options))?;
+    // A repository of its own in the worktree is one path, `sub/`; the index names it `sub`.
+    let plain = |path: &Path| path.components().collect::<PathBuf>();
     Ok((diff.deltas())
-        .filter_map(|delta| Some((delta.old_file().path()?.into(), delta.new_file().exists())))
+        .filter_map(|delta| Some((plain(delta.old_file().path()?), delta.new_file().exists())))
         .collect())
 }
 
@@ -79,6 +82,21 @@ pub(crate) fn stage(
                      with git",
                     path.display(),
                 )));
+            }
+            // A repository of its own is staged as the commit it is at, and says so, as in git: a clone of this
+            // repository gets no file of it.
+            if place.toplevel.join(&path).join(".git").exists()
+                && index.get_path(&path, 0).is_none()
+            {
+                index.add_path(&path).map_err(|e| {
+                    let what = format!("stage {}, a repository of its own", path.display());
+                    failed(&what, &e)
+                })?;
+                eprintln!(
+                    "{} is a repository of its own: only the commit it is at is staged, not its files",
+                    printable(&path.display().to_string())
+                );
+                continue;
             }
             index.add_path(&path).map_err(staged)?;
         }

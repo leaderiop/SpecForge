@@ -1,4 +1,4 @@
-use super::collector::{command_line, expanded_config, report_path, wildcard};
+use super::collector::{command_line, expanded_config, report_path, root_as_code, wildcard};
 use super::*;
 use crate::Containment;
 use crate::testing::Viewed;
@@ -530,4 +530,62 @@ fn a_command_is_told_its_report_through_its_argv_or_its_config() {
         !told.told_its_report(),
         "a command writing through SPECFORGE_REPORT"
     );
+}
+
+/// The project's own folder is no extension's text, and may be named anything: a command that puts it in a script is
+/// refused only where a shell would read the name as code (D-36(1)).
+#[test]
+fn a_projects_path_is_refused_only_where_a_shell_reads_it_as_code() {
+    let of = |argv: &[&str], config: Option<&str>, root: &str| {
+        let mut collector = collector("r.txt");
+        collector.run = words(argv);
+        collector.config = config.map(|text| Declared::new(text.to_string()));
+        root_as_code(&collector, std::path::Path::new(root))
+    };
+    let code = "/p/$(touch RAN)";
+    let quote = "/p/Bob's app";
+    // In a script: beside other words, or the whole of it.
+    assert_eq!(of(&["sh", "-c", "cat > {report}"], None, code), Some('$'));
+    assert_eq!(of(&["sh", "-c", "cat > {report}"], None, quote), Some('\''));
+    for alone in [
+        &["/bin/bash", "-ec", "{report}"][..],
+        &["sh", "-c", "-e", "{report}"],
+        &["sh", "-c", "--", "{report}"],
+        &["bash", "-o", "pipefail", "-c", "{report}"],
+        &["bash", "-ceo", "pipefail", "{report}"],
+        &["su", "-c", "{report}", "me"],
+        &["cmd.exe", "/C", "type", "{report}"],
+        &["C:\\Program Files\\pwsh.exe", "-Command", "{report}"],
+    ] {
+        assert_eq!(of(alone, None, code), Some('$'), "{alone:?}");
+    }
+    assert_eq!(
+        of(&["env", "sh", "-c", "{config}"], Some("x"), code),
+        Some('$')
+    );
+    assert_eq!(
+        of(&["sh", "{config}"], Some("echo {report}"), code),
+        Some('$')
+    );
+    // An argument of its own, which no shell reads again.
+    for root in [code, quote] {
+        assert_eq!(of(&["acme", "--out={report}"], None, root), None, "{root}");
+        assert_eq!(
+            of(&["acme", "-c", "{config}"], Some("x"), root),
+            None,
+            "{root}"
+        );
+        for argument in [
+            &["sh", "run.sh", "{report}"][..],
+            &["sh", "-c", "cat > \"$1\"", "sh", "{report}"],
+        ] {
+            assert_eq!(of(argument, None, root), None, "{argument:?} {root}");
+        }
+    }
+    // A name no shell reads as code runs anywhere, and so does a command told no path.
+    assert_eq!(
+        of(&["sh", "-c", "cat > {report}"], None, "/p/my app-1"),
+        None
+    );
+    assert_eq!(of(&["sh", "-c", "echo x"], None, code), None);
 }

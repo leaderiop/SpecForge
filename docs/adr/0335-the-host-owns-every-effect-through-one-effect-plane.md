@@ -89,7 +89,10 @@ allows, what the project's effects ceiling leaves, and what this machine approve
   `secret_header`), `fs` (roots and ops: stat, read, walk, write), `process` (an argv template and a deadline) or
   `git` (read, write). A collector with a command names its `process` capability (`capability`); the SDK's
   `.run(argv)` declares that capability for it. A bad capability is W021 and grants nothing. `Operation`, the call
-  kind, is a wire type.
+  kind, is a wire type. What a person approves of a `process` scope is its words, not the program they find: a bare
+  name is looked up in `PATH`'s absolute entries at each run and a relative one from the project root, so another file
+  put there runs under the same approval, as it would from a shell. An approval trusts the extension's command on this
+  machine; it is no check of the machine's programs or of the project's own scripts.
 - **D2.2 Gated.** A fixed table of the host says which ports each call kind may use: a pass, validator or hook reads
   files and git; a prompt, render, scan or migrate reads files; collect may use every port; a command every port but
   process; an MCP tool or resource reads files and git and may use http; handshake and describe none.

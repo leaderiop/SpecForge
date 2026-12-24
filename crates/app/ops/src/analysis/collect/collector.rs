@@ -378,19 +378,20 @@ pub(super) fn expanded_config(template: &str, report: &Path) -> String {
 }
 
 /// The first character of `root`'s path that a shell reads as code, when `collector`'s command puts the path in a script:
-/// a placeholder beside other words in one argument, or a config file a shell reads. A project's own directory is no
-/// extension's text, so nothing refuses its name before (D-36(1)).
+/// a placeholder beside other words in one argument or alone as a shell's script, or a config file a shell reads. A
+/// project's own directory is no extension's text, so nothing refuses its name before (D-36(1)).
 pub(super) fn root_as_code(collector: &Collector, root: &Path) -> Option<char> {
     let argv = collector.run.exact();
     let plain = |c: char| c.is_alphanumeric() || " /._-+,@%=:~()[]".contains(c);
-    let in_a_script = argv.iter().any(|arg| {
+    let has_shell = argv.iter().any(|word| crate::shells::is_shell(word));
+    let in_a_script = argv.iter().enumerate().any(|(at, arg)| {
         let rest = arg
             .replace(REPORT_PLACEHOLDER, "")
             .replace(CONFIG_PLACEHOLDER, "");
-        rest.len() < arg.len() && rest.chars().any(|c| c == ' ' || !plain(c))
+        rest.len() < arg.len()
+            && (crate::shells::is_script(argv, at) || rest.chars().any(|c| c == ' ' || !plain(c)))
     });
-    let a_shell_s =
-        collector.config.is_some() && argv.iter().any(|word| crate::shells::is_shell(word));
+    let a_shell_s = collector.config.is_some() && has_shell;
     let root = root.display().to_string();
     // A Windows path's own separator is no escape to the programs that take one.
     let mut chars = root.chars().filter(|c| !(cfg!(windows) && *c == '\\'));
