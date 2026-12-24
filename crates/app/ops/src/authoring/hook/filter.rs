@@ -70,7 +70,7 @@ impl Filter {
         if self.paths.is_empty() {
             return true;
         }
-        facts::path_names(&tool.input).iter().any(|name| {
+        facts::path_names(tool).iter().any(|name| {
             facts::relative_to(root, cwd, name)
                 .is_some_and(|rel| self.paths.iter().any(|g| glob::matches(g, &rel)))
         })

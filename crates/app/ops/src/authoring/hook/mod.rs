@@ -14,7 +14,7 @@ use specforge_common::remedy::{Data, Prose, printable_lines};
 use specforge_protocol_types::{Decision, HookInput, HookTool, OnFailure, RawGraph};
 use specforge_wasm::{ExtensionCalls, Hooked};
 
-pub use facts::{commit, path_facts, path_names, relative_to, shell_words};
+pub use facts::{commit, named, path_facts, path_names, relative_to, shell_words};
 pub use filter::Filter;
 pub use unsaid::{missing, policy};
 
@@ -150,9 +150,12 @@ pub fn run(
         }),
         paths: {
             let mut paths = match (tool, &event.file) {
-                (Some(t), _) => facts::path_facts(root, &cwd, &spec, &t.input),
+                (Some(t), _) => {
+                    let content = t.input["content"].as_str();
+                    facts::path_facts(root, &cwd, &spec, facts::path_names(t), content)
+                }
                 (None, Some(file)) => {
-                    facts::path_facts(root, &cwd, &spec, &serde_json::json!({ "file_path": file }))
+                    facts::path_facts(root, &cwd, &spec, vec![file.clone()], None)
                 }
                 (None, None) => Vec::new(),
             };

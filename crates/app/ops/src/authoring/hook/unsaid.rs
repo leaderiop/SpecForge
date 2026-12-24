@@ -10,7 +10,7 @@ use specforge_common::remedy::{printable, printable_lines};
 use specforge_project::Environment;
 use specforge_protocol_types::{Decision, HookEvent, OnFailure};
 
-use super::{Outcome, facts};
+use super::{Outcome, facts, patch};
 use crate::host::HostHookEvent;
 
 /// The file a project says what it declares in.
@@ -108,8 +108,10 @@ fn mends(root: &Path, event: &HostHookEvent) -> bool {
         .cwd
         .as_deref()
         .map_or_else(|| root.to_path_buf(), Into::into);
-    let names = facts::path_names(&tool.input);
-    !names.is_empty()
+    // A patch with a marker this does not know may name a file no reading of it does (D-36(3)).
+    let read = patch::texts_of(tool).into_iter().all(patch::is_known);
+    let names = facts::path_names(tool);
+    read && !names.is_empty()
         && names
             .iter()
             .all(|name| facts::relative_to(root, &cwd, name).as_deref() == Some(PROJECT_FILE))

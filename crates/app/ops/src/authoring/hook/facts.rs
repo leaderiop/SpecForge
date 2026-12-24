@@ -7,6 +7,8 @@ use serde_json::Value;
 use specforge_effects::git::{Git, Located, locate_within};
 use specforge_protocol_types::{CommitFact, GitFacts, PathFact, shell};
 
+use crate::host::ToolUse;
+
 /// The secret guard's grammar (`@gsd/core`'s `secrets/grammar.rs` and its wrapper table `secrets/wrappers.rs`),
 /// compiled here as modules of this one: the commit fact and the guard read the same words one way.
 #[path = "../../../../../../gsd/core/src/hooks/secrets/grammar.rs"]
@@ -28,9 +30,17 @@ use crate::shells::{is_shell, program};
 use grammar::{git_subcommand, shell_scripts};
 use wrappers::{Runs, runs};
 
-/// The paths a tool's input names: `file_path`, `path`, `notebook_path`, each of `paths` and each file a patch text
-/// names.
-pub fn path_names(input: &Value) -> Vec<String> {
+/// The paths a tool's call names: the ones its input's members do ([`named`]) and each file its patch does
+/// ([`patch::texts_of`](super::patch::texts_of)).
+pub fn path_names(tool: &ToolUse) -> Vec<String> {
+    let mut out = named(&tool.input);
+    let patches = super::patch::texts_of(tool);
+    out.extend(patches.into_iter().flat_map(super::patch::paths));
+    out
+}
+
+/// The paths a tool's input names by a member: `file_path`, `path`, `notebook_path` and each of `paths`.
+pub fn named(input: &Value) -> Vec<String> {
     let mut out = Vec::new();
     for key in ["file_path", "path", "notebook_path"] {
         if let Some(path) = input.get(key).and_then(Value::as_str) {
@@ -39,9 +49,6 @@ pub fn path_names(input: &Value) -> Vec<String> {
     }
     if let Some(paths) = input.get("paths").and_then(Value::as_array) {
         out.extend(paths.iter().filter_map(Value::as_str).map(str::to_string));
-    }
-    if let Some(patch) = super::patch::text_of(input) {
-        out.extend(super::patch::paths(patch));
     }
     out
 }
@@ -55,13 +62,17 @@ pub fn relative_to(root: &Path, cwd: &Path, path: &str) -> Option<String> {
     Some(rel.to_string_lossy().replace('\\', "/"))
 }
 
-/// The fact about each path `input` names. `spec_root` is the spec directory relative to `root` (empty: the root).
-pub fn path_facts(root: &Path, cwd: &Path, spec_root: &str, input: &Value) -> Vec<PathFact> {
-    let new_bytes = input
-        .get("content")
-        .and_then(Value::as_str)
-        .map(|c| c.len() as u64);
-    path_names(input)
+/// The fact about each path of `names`, `content` the text the call writes. `spec_root` is the spec directory relative to
+/// `root` (empty: the root).
+pub fn path_facts(
+    root: &Path,
+    cwd: &Path,
+    spec_root: &str,
+    names: Vec<String>,
+    content: Option<&str>,
+) -> Vec<PathFact> {
+    let new_bytes = content.map(|c| c.len() as u64);
+    names
         .into_iter()
         .map(|name| match relative_to(root, cwd, &name) {
             Some(rel) => {
@@ -682,7 +693,8 @@ mod tests {
             dir.path(),
             dir.path(),
             "",
-            &json!({"file_path": "/etc/hosts", "content": "x"}),
+            named(&json!({"file_path": "/etc/hosts", "content": "x"})),
+            Some("x"),
         );
         assert_eq!(facts.len(), 1);
         assert!(!facts[0].in_project && !facts[0].exists && facts[0].bytes.is_none());

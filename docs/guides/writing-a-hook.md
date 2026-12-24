@@ -30,7 +30,8 @@ c.hook("write_guard", HookEvent::PreTool, |h| {
 
 `pre_tool`, `post_tool` and `pre_commit` fire for a tool and take `tools` (host-neutral classes; empty means every tool)
 and `paths` (project-relative globs a path of the tool's input must match, one `--paths` flag per glob in the installed
-command; a patch-text tool such as `apply_patch` names its files in the patch, which is read; `{spec_root}` is the spec root,
+command; a patch tool (`apply_patch`, `ApplyPatch`) names its files in the patch, which is read, however a header
+is spaced; the text of a write or an edit is never read as a patch; `{spec_root}` is the spec root,
 read when the hook runs; a glob holds letters, digits and `-_./*?{}@=+,~`, and `?` matches any other character). `file_changed` fires when a project file your hook names in `paths` (bare file names, no globs) is changed, added or removed; the host sends what happened in `change`, and Claude Code wires it (see below). The others
 are `user_prompt`, `session_start`, `stop`, `subagent_start`, `subagent_stop`, `pre_compact` and `statusline`. A host
 that has no such event reports it as `not_rendered` at install. `pre_commit` fires only for a shell tool running
