@@ -63,7 +63,7 @@ pub fn diagnostics(state: &LspState, uri: &Url) -> Vec<Diagnostic> {
     };
     let lines = crate::LineIndex::new(&text);
     let codes = state.registries().codes();
-    let unread = serde_json::from_str::<Value>(&text)
+    let unread = specforge_common::written_json::ordinary(text.as_bytes())
         .map(|config| specforge_common::unread_members(&text, &config))
         .unwrap_or_default();
     unread

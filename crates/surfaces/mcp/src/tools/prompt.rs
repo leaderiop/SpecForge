@@ -102,7 +102,9 @@ impl CoreTool for Tool {
             // The payload as the prompt made it for a model.
             let payload = texts
                 .next()
-                .and_then(|text| serde_json::from_str(text.text()).ok())
+                .and_then(|text| {
+                    specforge_common::written_json::ordinary(text.text().as_bytes()).ok()
+                })
                 .unwrap_or(Value::Null);
             return Ok(Reply {
                 messages: vec![Message {

@@ -91,7 +91,8 @@ c.hook("ui_gate", HookEvent::PreTool, |h| {
 - **`file_changed`** (ADR 0321): see Events. A hook that reads no graph and writes nothing is answered without a compile
   (ADR 0324).
 - **Fail closed** (ADR 0324): a hook whose policy is `deny` fails closed when `specforge` is missing from the host's
-  PATH; an `allow` hook fails open.
+  PATH; an `allow` hook fails open. The installed line carries the policy (`--on-failure`), which also answers when the
+  project cannot say what it declares (see Failure).
 
 ## Answers
 
@@ -107,7 +108,14 @@ reading and says so.
   everything else should not stop an agent. An event the host sends that cannot be read (over 4 MiB, or not the host's
   JSON) is a failure of the hook too, and `on_failure` answers it; the project is loaded for that, from the hook's
   working directory. A route the project does not declare (an extension was removed, install not run again) allows
-  with a line on stderr, since its policy is not known.
+  with a line on stderr.
+- **A broken project.** A project cannot say what it declares when `specforge.json` is missing, does not parse or holds
+  a refused value (E069), or when an extension it names did not load (E028). Then the hooks of the extension that did not
+  load answer by the policy in their installed line: `deny` denies and says why, `allow` allows. The host's own guards
+  (`core.spec_guard`, `core.human_guard`) deny what they watch, and while `specforge.json` itself is refused so does each
+  `deny` hook, since its settings cannot be read. One call is let through, and the reason names it: a write of the
+  project's own `specforge.json` alone. A line installed by an older version carries no policy: before an action it
+  denies.
 - **Plans.** A hook that declares `writes` may answer an edit plan. It is checked and applied exactly as a command's
   plan is, with the hook as its origin, so a computed value, a harness value you do not own and a person's own value are
   refused. A refused plan becomes a deny on a pre event and a notice otherwise, naming the refusal.

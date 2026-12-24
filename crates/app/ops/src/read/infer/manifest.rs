@@ -35,7 +35,10 @@ pub struct InferenceManifest {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sessions: Vec<InferenceSession>,
     /// Keys this version does not define, written back as read.
-    #[serde(flatten)]
+    #[serde(
+        flatten,
+        deserialize_with = "specforge_common::written_json::ordinary_members"
+    )]
     pub unknown: serde_json::Map<String, serde_json::Value>,
 }
 
@@ -49,7 +52,10 @@ pub struct SourceFileEntry {
     /// RFC 3339, UTC, whole seconds.
     pub analyzed_at: String,
     /// Keys this version does not define, written back as read.
-    #[serde(flatten)]
+    #[serde(
+        flatten,
+        deserialize_with = "specforge_common::written_json::ordinary_members"
+    )]
     pub unknown: serde_json::Map<String, serde_json::Value>,
 }
 
@@ -83,7 +89,10 @@ pub struct InferenceSession {
     pub agent: String,
     pub status: SessionStatus,
     /// Keys this version does not define, written back as read.
-    #[serde(flatten)]
+    #[serde(
+        flatten,
+        deserialize_with = "specforge_common::written_json::ordinary_members"
+    )]
     pub unknown: serde_json::Map<String, serde_json::Value>,
 }
 

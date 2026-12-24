@@ -382,7 +382,7 @@ pub fn parse_project_config(path: &Path, content: &str) -> ConfigRead {
         unread: Vec::new(),
         found: true,
     };
-    let value: serde_json::Value = match serde_json::from_str(content) {
+    let value = match crate::written_json::ordinary(content.as_bytes()) {
         Ok(value) => value,
         Err(e) => {
             return unusable(ConfigProblem::NotJson {

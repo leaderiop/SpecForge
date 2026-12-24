@@ -168,7 +168,7 @@ fn is_written(view: &ProjectView<'_>, request: &SetRequest<'_>) -> Result<bool, 
         .read_if_there()
         .ok()
         .flatten()
-        .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok());
+        .and_then(|bytes| specforge_common::written_json::ordinary(&bytes).ok());
     Ok(document.is_some_and(|document| {
         ["settings", request.extension, request.name]
             .iter()
@@ -328,7 +328,7 @@ fn write(view: &ProjectView<'_>, request: &SetRequest<'_>) -> Result<SetOutcome,
     let (_, text, after) = planned.into_inner().expect("the change was planned");
     // The value as the listing echoes it: a credential's shape masked, on every surface.
     let current = |file: &str| -> Option<Value> {
-        let document: Value = serde_json::from_str(file).ok()?;
+        let document = specforge_common::written_json::ordinary(file.as_bytes()).ok()?;
         path.iter()
             .try_fold(&document, |at, key| at.get(*key))
             .map(specforge_common::credential_shape::redacted_value)

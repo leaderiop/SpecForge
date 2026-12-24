@@ -2,32 +2,32 @@
   "hooks": {
     "preToolUse": [
       {
-        "command": "command -v specforge >/dev/null 2>&1 || { echo 'specforge is not on PATH: the hook t.write_guard cannot run, so it denies' >&2; exit 2; }; specforge hook t.write_guard --host cursor --event pre_tool --tools write # specforge-install"
+        "command": "command -v specforge >/dev/null 2>&1 || { echo 'specforge is not on PATH: the hook t.write_guard cannot run, so it denies' >&2; exit 2; }; specforge hook t.write_guard --host cursor --event pre_tool --on-failure deny --tools write # specforge-install"
       },
       {
-        "command": "command -v specforge >/dev/null 2>&1 || { echo 'specforge is not on PATH: the hook t.validate_commit cannot run, so it denies' >&2; exit 2; }; specforge hook t.validate_commit --host cursor --event pre_commit # specforge-install"
+        "command": "command -v specforge >/dev/null 2>&1 || { echo 'specforge is not on PATH: the hook t.validate_commit cannot run, so it denies' >&2; exit 2; }; specforge hook t.validate_commit --host cursor --event pre_commit --on-failure deny # specforge-install"
       },
       {
-        "command": "command -v specforge >/dev/null 2>&1 || { echo 'specforge is not on PATH: the hook core.spec_guard cannot run, so it denies' >&2; exit 2; }; specforge hook core.spec_guard --host cursor --event pre_tool --tools 'write,edit' --paths '{spec_root}/**/*.spec' # specforge-install"
+        "command": "command -v specforge >/dev/null 2>&1 || { echo 'specforge is not on PATH: the hook core.spec_guard cannot run, so it denies' >&2; exit 2; }; specforge hook core.spec_guard --host cursor --event pre_tool --on-failure deny --tools 'write,edit' --paths '{spec_root}/**/*.spec' # specforge-install"
       },
       {
-        "command": "command -v specforge >/dev/null 2>&1 || { echo 'specforge is not on PATH: the hook core.human_guard cannot run, so it denies' >&2; exit 2; }; specforge hook core.human_guard --host cursor --event pre_tool --tools shell # specforge-install"
+        "command": "command -v specforge >/dev/null 2>&1 || { echo 'specforge is not on PATH: the hook core.human_guard cannot run, so it denies' >&2; exit 2; }; specforge hook core.human_guard --host cursor --event pre_tool --on-failure deny --tools shell # specforge-install"
       }
     ],
     "postToolUse": [
       {
-        "command": "specforge hook t.injection_scan --host cursor --event post_tool --tools read # specforge-install"
+        "command": "specforge hook t.injection_scan --host cursor --event post_tool --on-failure allow --tools read # specforge-install"
       },
       {
-        "command": "specforge hook t.context_monitor --host cursor --event post_tool # specforge-install"
+        "command": "specforge hook t.context_monitor --host cursor --event post_tool --on-failure allow # specforge-install"
       },
       {
-        "command": "specforge hook t.record_hook --host cursor --event post_tool --tools write --paths '{spec_root}/**' # specforge-install"
+        "command": "specforge hook t.record_hook --host cursor --event post_tool --on-failure allow --tools write --paths '{spec_root}/**' # specforge-install"
       }
     ],
     "sessionStart": [
       {
-        "command": "specforge hook t.session_cursor --host cursor --event session_start # specforge-install"
+        "command": "specforge hook t.session_cursor --host cursor --event session_start --on-failure allow # specforge-install"
       }
     ]
   },

@@ -20,15 +20,15 @@ pub struct Filter {
 
 impl Filter {
     /// What a hook on `event` declares, for the project at `root`: `{spec_root}` in a path is where `spec_root` is from
-    /// it (nothing for the project root).
+    /// it (nothing for the project root), or any directory when the project cannot say (`None`).
     pub fn new(
         event: HookEvent,
         tools: Vec<String>,
         paths: &[String],
         root: &Path,
-        spec_root: &Path,
+        spec_root: Option<&Path>,
     ) -> Self {
-        let at = spec_root_from(root, spec_root);
+        let at = spec_root.map_or_else(|| "**".to_string(), |at| spec_root_from(root, at));
         let spelled = |glob: &String| match at.as_str() {
             "" => glob.replace("{spec_root}/", "").replace("{spec_root}", "."),
             at => glob.replace("{spec_root}", at),
@@ -102,7 +102,7 @@ mod tests {
                 vec!["write".into(), "mcp:ctx/get_*".into()],
                 &["{spec_root}/**/*.spec".to_string()],
                 root,
-                Path::new(spec_root),
+                (!spec_root.is_empty()).then_some(Path::new(spec_root)),
             )
         };
         let fires = |spec_root: &str, class: &str, file: &str| {
@@ -113,5 +113,9 @@ mod tests {
         assert!(fires("/p", "write", "spec/b.spec"));
         assert!(fires("/p", "mcp:ctx/get_docs", "b.spec"));
         assert!(!fires("/p", "mcp:ctx/put_docs", "b.spec"));
+        // A project that cannot say where its specs are: any directory (D-35(3)).
+        assert!(fires("", "write", "b.spec"));
+        assert!(fires("", "write", "x/y/b.spec"));
+        assert!(!fires("", "write", "x/y/b.md"));
     }
 }

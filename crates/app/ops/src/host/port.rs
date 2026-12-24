@@ -142,8 +142,8 @@ impl RenderedHook {
         }
     }
 
-    /// `specforge hook <route> --host <host> --event <event> [--tools …] [--paths …]`, with no guard, for sh and
-    /// PowerShell: the registry keeps every quote character out of a hook's words, so both read a quoted one alike.
+    /// `specforge hook <route> --host <host> --event <event> --on-failure <policy> [--tools …] [--paths …]`, with no
+    /// guard, for sh and PowerShell: the registry keeps every quote character out of a hook's words, so both read a quoted one alike.
     pub fn plain_command(&self, host: Host) -> String {
         let words: Vec<String> = self.words(host).iter().map(|word| quoted(word)).collect();
         format!("{} {HOOK_MARK}", words.join(" "))
@@ -164,6 +164,12 @@ impl RenderedHook {
             host.as_str(),
             "--event",
             self.event.as_str(),
+            // What a project that cannot say what it declares answers by (D-35(3)).
+            "--on-failure",
+            match self.on_failure {
+                OnFailure::Allow => "allow",
+                OnFailure::Deny => "deny",
+            },
         ]
         .map(str::to_string)
         .into();
@@ -267,6 +273,12 @@ pub struct ToolUse {
     pub class: ToolClass,
     #[serde(default)]
     pub input: Value,
+}
+
+/// `text`, JSON a host or a person wrote, as the value it is: a member named as serde_json names a raw value is an
+/// ordinary one (D-35(10)). What every adapter reads its host's stdin and files with.
+pub fn host_json(text: &[u8]) -> serde_json::Result<Value> {
+    specforge_common::written_json::ordinary(text)
 }
 
 /// A host's hook event, neutral: what every adapter reads its stdin into.
@@ -386,7 +398,7 @@ mod tests {
         assert_eq!(
             hook.command(Host::ClaudeCode),
             concat!(
-                "specforge hook t.g --host claude-code --event pre_tool ",
+                "specforge hook t.g --host claude-code --event pre_tool --on-failure allow ",
                 "--paths 'specs/**/*.{spec,md}' --paths 'a b/*.spec' # specforge-install"
             )
         );

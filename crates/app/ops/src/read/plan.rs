@@ -108,8 +108,8 @@ impl AgentPlan {
 
     /// The plan the JSON `text` holds ([`Self::read`] of its value).
     pub fn parse(text: &str) -> Result<AgentPlan, NotAPlan> {
-        let value =
-            serde_json::from_str::<Value>(text).map_err(|e| NotAPlan::NotJson(e.to_string()))?;
+        let value = specforge_common::written_json::ordinary(text.as_bytes())
+            .map_err(|e| NotAPlan::NotJson(e.to_string()))?;
         AgentPlan::read(&value)
     }
 }

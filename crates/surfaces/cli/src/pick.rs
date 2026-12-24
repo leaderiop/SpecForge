@@ -375,7 +375,7 @@ fn field_is(item: &Value, key: &[String], wanted: &str) -> bool {
         Some(Value::String(text)) => text == wanted,
         // the wanted text read as JSON: `2` is 2 and `true` is true; the integer 2 is not the float 2.0
         Some(scalar @ (Value::Bool(_) | Value::Number(_) | Value::Null)) => {
-            serde_json::from_str::<Value>(wanted).is_ok_and(|w| w == *scalar)
+            specforge_common::written_json::ordinary(wanted.as_bytes()).is_ok_and(|w| w == *scalar)
         }
         _ => false,
     }
@@ -601,7 +601,7 @@ impl Pick {
         if answer.trim().is_empty() {
             return Ok(String::new());
         }
-        let document = serde_json::from_str(answer)
+        let document = specforge_common::written_json::ordinary(answer.as_bytes())
             .map_err(|e| format!("error: --pick: the answer is not JSON ({e})\n"))?;
         let lines = match fields {
             Some(fields) => self.rows(&document, fields)?,

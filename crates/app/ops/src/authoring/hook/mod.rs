@@ -8,6 +8,7 @@ mod filter;
 pub mod human_guard;
 pub mod patch;
 pub mod spec_guard;
+mod unsaid;
 
 use specforge_common::remedy::{Data, Prose, printable_lines};
 use specforge_protocol_types::{Decision, HookInput, HookTool, OnFailure, RawGraph};
@@ -15,6 +16,7 @@ use specforge_wasm::{ExtensionCalls, Hooked};
 
 pub use facts::{commit, path_facts, path_names, relative_to, shell_words};
 pub use filter::Filter;
+pub use unsaid::{missing, policy};
 
 use crate::Caller;
 use crate::authoring::apply::{Origin, apply_plan};
@@ -45,21 +47,30 @@ fn spec_root_from(root: &std::path::Path, spec_root: &std::path::Path) -> String
     }
 }
 
-/// Run the hook routed `route` (`<short>.<id>`) for `event` over the project `view` reads.
+/// Run the hook routed `route` (`<short>.<id>`), installed with the policy `installed`, for `event` over the project
+/// `view` reads. A project that cannot say what it declares answers by policy (D-35(3)): the host's own guards deny, a
+/// route no extension that loaded declares answers by the one it was installed with, and a hook that denies on failure
+/// denies while `specforge.json` is refused, since its settings are not read. A hook whose own extension loaded judges
+/// as it does, whatever another extension's failure.
 pub fn run(
     view: &ProjectView<'_>,
     route: &str,
+    installed: OnFailure,
     event: &HostHookEvent,
     caller: Caller<'_>,
 ) -> Outcome {
+    let unsaid = unsaid::why(view.env());
     if route == crate::host::render::SPEC_GUARD {
-        return spec_guard::run(view, event);
+        return spec_guard::run(view, event, unsaid.as_deref());
     }
     if route == human_guard::HUMAN_GUARD {
-        return human_guard::run(view, event);
+        return human_guard::run(view, event, unsaid.as_deref());
     }
     let build = view.registries();
     let Some(hook) = build.hook(route) else {
+        if let Some(why) = unsaid {
+            return unsaid::held(view.env().root(), route, installed, event, &why);
+        }
         return Outcome {
             stderr: format!(
                 "unknown_hook: no hook '{route}' is declared by the project's extensions; run install again\n"
@@ -77,17 +88,24 @@ pub fn run(
     if !declared.hosts.is_empty() && !declared.hosts.contains(&event.host) {
         return Outcome::default();
     }
-    if !on(view, extension, &declared.when) {
-        return Outcome::default();
-    }
+    // What a refused `specforge.json` says of a setting or of the spec root is a default, not the project's word.
+    let refused = unsaid.filter(|_| !view.env().config_problems().is_empty());
     let filter = Filter::new(
         declared.event,
         declared.tools.clone(),
         &declared.paths,
         root,
-        view.env().spec_root(),
+        refused.is_none().then(|| view.env().spec_root()),
     );
     if !filter.matches(event, root, &cwd) {
+        return Outcome::default();
+    }
+    if declared.on_failure == OnFailure::Deny
+        && let Some(why) = &refused
+    {
+        return unsaid::held(root, route, OnFailure::Deny, event, why);
+    }
+    if !on(view, extension, &declared.when) {
         return Outcome::default();
     }
 
@@ -247,14 +265,22 @@ fn noted(outcome: &mut Outcome, note: String) {
 
 /// The answer for an event that could not be read (over the size limit, not the host's JSON): the policy of the hook
 /// routed `route`, as for a hook that trapped. The spec guard denies; a route the project does not declare cannot be
-/// known to object and allows.
-pub fn unreadable(view: &ProjectView<'_>, route: &str, why: &str) -> HookAnswer {
+/// known to object and allows, unless the project cannot say what it declares: then the policy it was `installed` with
+/// answers.
+pub fn unreadable(
+    view: &ProjectView<'_>,
+    route: &str,
+    installed: OnFailure,
+    why: &str,
+) -> HookAnswer {
     let policy = if route == crate::host::render::SPEC_GUARD || route == human_guard::HUMAN_GUARD {
         OnFailure::Deny
     } else {
-        view.registries()
-            .hook(route)
-            .map_or(OnFailure::Allow, |h| h.item.on_failure)
+        match view.registries().hook(route) {
+            Some(hook) => hook.item.on_failure,
+            None if unsaid::why(view.env()).is_some() => installed,
+            None => OnFailure::Allow,
+        }
     };
     failed(
         policy,

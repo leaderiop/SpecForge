@@ -571,7 +571,7 @@ pub(crate) fn decode<O: DeserializeOwned>(
     expected: &'static str,
 ) -> Result<O, CallError> {
     let decoded = if operation.reads_text() {
-        serde_json::from_slice::<Value>(answer).and_then(serde_json::from_value)
+        written_json::ordinary(answer).and_then(serde_json::from_value)
     } else {
         serde_json::from_slice(answer)
     };

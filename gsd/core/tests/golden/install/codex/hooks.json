@@ -4,8 +4,8 @@
       {
         "hooks": [
           {
-            "command": "specforge hook gsd.read_guard --host codex --event pre_tool --tools 'write,edit' # specforge-install",
-            "commandWindows": "specforge hook gsd.read_guard --host codex --event pre_tool --tools write,edit",
+            "command": "specforge hook gsd.read_guard --host codex --event pre_tool --on-failure allow --tools 'write,edit' # specforge-install",
+            "commandWindows": "specforge hook gsd.read_guard --host codex --event pre_tool --on-failure allow --tools write,edit",
             "timeout": 10,
             "type": "command"
           }
@@ -15,8 +15,8 @@
       {
         "hooks": [
           {
-            "command": "specforge hook gsd.write_guard --host codex --event pre_tool --tools write --paths '{spec_root}/**/*.spec' # specforge-install",
-            "commandWindows": "specforge hook gsd.write_guard --host codex --event pre_tool --tools write --paths {spec_root}/**/*.spec",
+            "command": "specforge hook gsd.write_guard --host codex --event pre_tool --on-failure allow --tools write --paths '{spec_root}/**/*.spec' # specforge-install",
+            "commandWindows": "specforge hook gsd.write_guard --host codex --event pre_tool --on-failure allow --tools write --paths {spec_root}/**/*.spec",
             "timeout": 10,
             "type": "command"
           }
@@ -26,8 +26,8 @@
       {
         "hooks": [
           {
-            "command": "command -v specforge >/dev/null 2>&1 || { echo 'specforge is not on PATH: the hook gsd.secret_read_guard cannot run, so it denies' >&2; exit 2; }; specforge hook gsd.secret_read_guard --host codex --event pre_tool --tools 'read,search,shell' # specforge-install",
-            "commandWindows": "specforge hook gsd.secret_read_guard --host codex --event pre_tool --tools read,search,shell",
+            "command": "command -v specforge >/dev/null 2>&1 || { echo 'specforge is not on PATH: the hook gsd.secret_read_guard cannot run, so it denies' >&2; exit 2; }; specforge hook gsd.secret_read_guard --host codex --event pre_tool --on-failure deny --tools 'read,search,shell' # specforge-install",
+            "commandWindows": "specforge hook gsd.secret_read_guard --host codex --event pre_tool --on-failure deny --tools read,search,shell",
             "timeout": 10,
             "type": "command"
           }
@@ -37,8 +37,8 @@
       {
         "hooks": [
           {
-            "command": "specforge hook gsd.prompt_guard --host codex --event pre_tool --tools 'write,edit' --paths '{spec_root}/**' # specforge-install",
-            "commandWindows": "specforge hook gsd.prompt_guard --host codex --event pre_tool --tools write,edit --paths {spec_root}/**",
+            "command": "specforge hook gsd.prompt_guard --host codex --event pre_tool --on-failure allow --tools 'write,edit' --paths '{spec_root}/**' # specforge-install",
+            "commandWindows": "specforge hook gsd.prompt_guard --host codex --event pre_tool --on-failure allow --tools write,edit --paths {spec_root}/**",
             "timeout": 10,
             "type": "command"
           }
@@ -48,8 +48,8 @@
       {
         "hooks": [
           {
-            "command": "specforge hook gsd.worktree_path_guard --host codex --event pre_tool --tools 'write,edit' # specforge-install",
-            "commandWindows": "specforge hook gsd.worktree_path_guard --host codex --event pre_tool --tools write,edit",
+            "command": "specforge hook gsd.worktree_path_guard --host codex --event pre_tool --on-failure allow --tools 'write,edit' # specforge-install",
+            "commandWindows": "specforge hook gsd.worktree_path_guard --host codex --event pre_tool --on-failure allow --tools write,edit",
             "timeout": 10,
             "type": "command"
           }
@@ -59,8 +59,8 @@
       {
         "hooks": [
           {
-            "command": "command -v specforge >/dev/null 2>&1 || { echo 'specforge is not on PATH: the hook core.spec_guard cannot run, so it denies' >&2; exit 2; }; specforge hook core.spec_guard --host codex --event pre_tool --tools 'write,edit' --paths '{spec_root}/**/*.spec' # specforge-install",
-            "commandWindows": "specforge hook core.spec_guard --host codex --event pre_tool --tools write,edit --paths {spec_root}/**/*.spec",
+            "command": "command -v specforge >/dev/null 2>&1 || { echo 'specforge is not on PATH: the hook core.spec_guard cannot run, so it denies' >&2; exit 2; }; specforge hook core.spec_guard --host codex --event pre_tool --on-failure deny --tools 'write,edit' --paths '{spec_root}/**/*.spec' # specforge-install",
+            "commandWindows": "specforge hook core.spec_guard --host codex --event pre_tool --on-failure deny --tools write,edit --paths {spec_root}/**/*.spec",
             "timeout": 15,
             "type": "command"
           }
@@ -70,8 +70,8 @@
       {
         "hooks": [
           {
-            "command": "command -v specforge >/dev/null 2>&1 || { echo 'specforge is not on PATH: the hook core.human_guard cannot run, so it denies' >&2; exit 2; }; specforge hook core.human_guard --host codex --event pre_tool --tools shell # specforge-install",
-            "commandWindows": "specforge hook core.human_guard --host codex --event pre_tool --tools shell",
+            "command": "command -v specforge >/dev/null 2>&1 || { echo 'specforge is not on PATH: the hook core.human_guard cannot run, so it denies' >&2; exit 2; }; specforge hook core.human_guard --host codex --event pre_tool --on-failure deny --tools shell # specforge-install",
+            "commandWindows": "specforge hook core.human_guard --host codex --event pre_tool --on-failure deny --tools shell",
             "timeout": 15,
             "type": "command"
           }
@@ -83,8 +83,8 @@
       {
         "hooks": [
           {
-            "command": "specforge hook gsd.workflow_marker --host codex --event user_prompt # specforge-install",
-            "commandWindows": "specforge hook gsd.workflow_marker --host codex --event user_prompt",
+            "command": "specforge hook gsd.workflow_marker --host codex --event user_prompt --on-failure allow # specforge-install",
+            "commandWindows": "specforge hook gsd.workflow_marker --host codex --event user_prompt --on-failure allow",
             "timeout": 10,
             "type": "command"
           }
@@ -95,8 +95,8 @@
       {
         "hooks": [
           {
-            "command": "specforge hook gsd.context_monitor --host codex --event post_tool --tools 'shell,write,edit,agent' # specforge-install",
-            "commandWindows": "specforge hook gsd.context_monitor --host codex --event post_tool --tools shell,write,edit,agent",
+            "command": "specforge hook gsd.context_monitor --host codex --event post_tool --on-failure allow --tools 'shell,write,edit,agent' # specforge-install",
+            "commandWindows": "specforge hook gsd.context_monitor --host codex --event post_tool --on-failure allow --tools shell,write,edit,agent",
             "timeout": 10,
             "type": "command"
           }
@@ -108,8 +108,8 @@
       {
         "hooks": [
           {
-            "command": "specforge hook gsd.context_compacted --host codex --event pre_compact # specforge-install",
-            "commandWindows": "specforge hook gsd.context_compacted --host codex --event pre_compact",
+            "command": "specforge hook gsd.context_compacted --host codex --event pre_compact --on-failure allow # specforge-install",
+            "commandWindows": "specforge hook gsd.context_compacted --host codex --event pre_compact --on-failure allow",
             "timeout": 10,
             "type": "command"
           }

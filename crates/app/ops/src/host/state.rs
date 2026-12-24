@@ -75,7 +75,7 @@ fn load(view: &ProjectView<'_>, root: &Path, extension: &str, name: &str) -> Map
             .open(&held.real)
             .and_then(|file| file.set_modified(SystemTime::now()));
     }
-    match serde_json::from_slice::<Value>(&bytes) {
+    match specforge_common::written_json::ordinary(&bytes) {
         Ok(Value::Object(map)) => map,
         _ => Map::new(),
     }
@@ -158,7 +158,7 @@ pub fn apply(
                     before
                         .as_deref()
                         .filter(|b| b.len() <= CAP)
-                        .and_then(|b| serde_json::from_slice::<Value>(b).ok())
+                        .and_then(|b| specforge_common::written_json::ordinary(b).ok())
                         .and_then(|v| match v {
                             Value::Object(map) => Some(map),
                             _ => None,

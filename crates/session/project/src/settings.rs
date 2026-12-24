@@ -150,7 +150,7 @@ fn read(
     explicit: &mut BTreeMap<String, BTreeMap<String, Option<Value>>>,
     found: &mut Vec<Diagnostic>,
 ) {
-    let Ok(Value::Object(root)) = serde_json::from_str::<Value>(text) else {
+    let Ok(Value::Object(root)) = specforge_common::written_json::ordinary(text.as_bytes()) else {
         return;
     };
     let Some(Value::Object(settings)) = root.get("settings") else {

@@ -37,7 +37,11 @@ struct Entry {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     probes: Vec<Probe>,
     /// What a judge asking for another round carries to it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "specforge_common::written_json::ordinary_member"
+    )]
     carry: Option<serde_json::Value>,
 }
 

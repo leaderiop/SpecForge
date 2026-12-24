@@ -27,7 +27,7 @@ pub fn declares(path: &[String], written: &[&str]) -> bool {
     }
     let Ok(values) = written
         .iter()
-        .map(|text| serde_json::from_str::<Value>(text))
+        .map(|text| crate::written_json::ordinary(text.as_bytes()))
         .collect::<Result<Vec<Value>, _>>()
     else {
         return false;

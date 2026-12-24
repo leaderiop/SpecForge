@@ -92,7 +92,11 @@ pub struct HttpAnswer {
     /// The body as text (invalid UTF-8 replaced), at most the asked cap.
     pub body: String,
     /// The body read as JSON, when it is JSON and whole.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "specforge_common::written_json::ordinary_member"
+    )]
     pub json: Option<serde_json::Value>,
     /// The body passed the cap and was cut there.
     pub truncated: bool,
@@ -298,7 +302,7 @@ pub fn send(
                 bytes: outcome.body.len() as u64,
                 headers: outcome.headers.iter().cloned().collect(),
                 json: (!truncated)
-                    .then(|| serde_json::from_slice(&body).ok())
+                    .then(|| specforge_common::written_json::ordinary(&body).ok())
                     .flatten(),
                 body: String::from_utf8_lossy(&body).into_owned(),
                 truncated,

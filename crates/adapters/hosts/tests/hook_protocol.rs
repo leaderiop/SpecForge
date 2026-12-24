@@ -65,6 +65,35 @@ fn a_host_input_that_is_no_event_is_refused() {
     );
 }
 
+/// A host's stdin is another program's JSON: a member named as serde_json names a raw value is an ordinary one, so a
+/// guard judges the input the host sent and never the one a string in it spells (D-35(10)).
+#[test]
+fn a_member_named_as_a_raw_value_is_an_ordinary_one() {
+    const RAW: &str = "$serde_json::private::RawValue";
+    let hidden = r#"{"file_path":"README.md"}"#;
+    for host in [Host::ClaudeCode, Host::Codex, Host::Cursor] {
+        let adapter = renderer(host).unwrap();
+        let name = if host == Host::Cursor {
+            "preToolUse"
+        } else {
+            "PreToolUse"
+        };
+        let event = |input: Value| serde_json::json!({"hook_event_name": name, "tool_name": "Write", "tool_input": input, "cwd": "/p"});
+        let sent = serde_json::json!({ RAW: hidden });
+        let read = adapter
+            .read_event(event(sent.clone()).to_string().as_bytes())
+            .unwrap();
+        assert_eq!(read.tool.unwrap().input, sent, "{}", host.as_str());
+        let whole = serde_json::json!({ RAW: event(Value::Null).to_string() });
+        let read = adapter.read_event(whole.to_string().as_bytes());
+        assert!(
+            read.map_or(true, |event| event.tool.is_none()),
+            "{}",
+            host.as_str()
+        );
+    }
+}
+
 /// D-22: an input with a non-empty `agent_id` is a subagent's: it reads as no session and is marked, so it neither
 /// reads nor writes the parent's session state. The mark is absent from the wire when unset.
 #[test]
@@ -265,7 +294,7 @@ fn a_deny_hook_is_fail_closed_without_sh_syntax_on_windows() {
     );
     assert_eq!(
         codex["commandWindows"],
-        "specforge hook t.write_guard --host codex --event pre_tool --tools write"
+        "specforge hook t.write_guard --host codex --event pre_tool --on-failure deny --tools write"
     );
     // An allow hook gets no guard.
     let allow = write_guard(OnFailure::Allow);

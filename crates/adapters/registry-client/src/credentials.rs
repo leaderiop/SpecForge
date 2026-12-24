@@ -76,7 +76,8 @@ pub(crate) fn foreign(path: &Path) -> bool {
 /// by member, each fault named by the member it is in.
 fn read_store(content: &str) -> Result<HashMap<RegistryRoot, CredentialEntry>, String> {
     use serde_json::Value;
-    let file: Value = serde_json::from_str(content).map_err(|e| e.to_string())?;
+    let file =
+        specforge_common::written_json::ordinary(content.as_bytes()).map_err(|e| e.to_string())?;
     let Value::Object(members) = &file else {
         return Err(format!("it must be an object, not {}", kind(&file)));
     };

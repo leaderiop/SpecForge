@@ -61,7 +61,9 @@ Install writes a file, or an entry in a shared config file, only when it can rec
   <kind> <id>; edits are overwritten; sha256:<digest>`; the digest covers the file without that line.
 - An owned hook entry in `settings.json` or `hooks.json` is one whose command ends with the comment
   `# specforge-install`, and the MCP server is the entry named `specforge` of `mcpServers` (or `[mcp_servers.specforge]`
-  in `config.toml`). A hook of yours that only mentions `specforge hook` is yours, and stays.
+  in `config.toml`). A hook of yours that only mentions `specforge hook` is yours, and stays. The line carries what the
+  hook does when the project is broken (`--on-failure deny`): see
+  [writing a hook](writing-a-hook.md#answers).
 - Everything else is never written, moved or removed: your own hooks, other MCP servers, settings, hand-written agents.
   Uninstall strips only what install marked, and deletes a config file only if install created it and nothing else is
   left in it. What install created is kept in `.specforge/install/<host>.json` ([ADR 0306](../adr/0306-install-refuses-an-unusable-specforge-json-and-uninstall-removes-only-what-install-created.md)):

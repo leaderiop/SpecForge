@@ -20,6 +20,7 @@
 mod clippy_escapes;
 mod declared_values;
 mod lexed;
+mod outside_json;
 mod value_display;
 
 use lexed::Lexed;

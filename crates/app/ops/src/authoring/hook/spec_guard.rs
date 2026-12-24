@@ -9,11 +9,11 @@ use std::collections::BTreeMap;
 use serde_json::Value;
 use specforge_common::remedy::printable_lines;
 use specforge_common::{Diagnostic, Severity, codes};
-use specforge_protocol_types::{Decision, HookEvent};
+use specforge_protocol_types::{Decision, HookEvent, OnFailure};
 
 use super::{Outcome, facts, filter::Filter, patch};
 use crate::authoring::apply::hand;
-use crate::host::render::{SPEC_GUARD_PATHS, SPEC_GUARD_TOOLS};
+use crate::host::render::{SPEC_GUARD, SPEC_GUARD_PATHS, SPEC_GUARD_TOOLS};
 use crate::host::{HookAnswer, HostHookEvent};
 use crate::view::ProjectView;
 
@@ -66,7 +66,9 @@ fn added(before: &[Diagnostic], after: &[Diagnostic]) -> Vec<Diagnostic> {
         .collect()
 }
 
-pub(super) fn run(view: &ProjectView<'_>, event: &HostHookEvent) -> Outcome {
+/// Its answer to `event`. A project that cannot say what it declares (`unsaid`: why) cannot say which values are
+/// computed or a person's, so a write of any spec file is denied (D-35(3)).
+pub(super) fn run(view: &ProjectView<'_>, event: &HostHookEvent, unsaid: Option<&str>) -> Outcome {
     let root = view.env().root();
     let cwd = event
         .cwd
@@ -77,7 +79,7 @@ pub(super) fn run(view: &ProjectView<'_>, event: &HostHookEvent) -> Outcome {
         SPEC_GUARD_TOOLS.iter().map(|t| (*t).to_string()).collect(),
         &[SPEC_GUARD_PATHS.to_string()],
         root,
-        view.env().spec_root(),
+        unsaid.is_none().then(|| view.env().spec_root()),
     );
     let Some(tool) = event
         .tool
@@ -86,6 +88,9 @@ pub(super) fn run(view: &ProjectView<'_>, event: &HostHookEvent) -> Outcome {
     else {
         return Outcome::default();
     };
+    if let Some(why) = unsaid {
+        return super::unsaid::held(root, SPEC_GUARD, OnFailure::Deny, event, why);
+    }
     let read = |key: &str| {
         view.containment()
             .resolve(&root.join(key))

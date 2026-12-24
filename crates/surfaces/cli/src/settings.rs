@@ -182,7 +182,7 @@ impl Args {
                 let json = match a
                     .json
                     .as_deref()
-                    .map(serde_json::from_str::<serde_json::Value>)
+                    .map(|text| specforge_common::written_json::ordinary(text.as_bytes()))
                 {
                     Some(Ok(value)) => Some(value),
                     Some(Err(error)) => {

@@ -137,6 +137,19 @@ impl<'p> Cli<'p> {
         self.finish(self.process(args, false, &[]))
     }
 
+    /// `line`, a command line a host runs (an installed hook's), run by `sh` with the binary under test on `PATH`.
+    #[cfg(unix)]
+    pub fn line(&self, line: &str) -> Run {
+        let mut command = Command::new("/bin/sh");
+        command.args(["-c", line]).current_dir(&self.cwd);
+        self.environment(&mut command);
+        let path = format!("{}:/usr/bin:/bin", Self::binary_dir().display());
+        self.finish({
+            command.env("PATH", path);
+            command
+        })
+    }
+
     /// [`Self::run`]'s command, unrun, for `assert_cmd`'s predicates.
     pub fn command(&self, args: &[&str]) -> assert_cmd::Command {
         self.assert(self.process(args, true, &[]))

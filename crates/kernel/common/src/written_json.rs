@@ -328,6 +328,24 @@ pub fn ordinary(text: &[u8]) -> serde_json::Result<Value> {
     Ok(value)
 }
 
+/// A member of a stored record that holds another program's value, read back as [`ordinary`] read it (`null`: none).
+pub fn ordinary_member<'de, D: serde::Deserializer<'de>>(
+    reader: D,
+) -> Result<Option<Value>, D::Error> {
+    let value = Ordinary.deserialize(reader)?;
+    Ok(Some(value).filter(|value| !value.is_null()))
+}
+
+/// The members of a document that its type does not name, each read as [`ordinary`] reads it.
+pub fn ordinary_members<'de, D: serde::Deserializer<'de>>(
+    reader: D,
+) -> Result<Map<String, Value>, D::Error> {
+    match reader.deserialize_map(Ordinary)? {
+        Value::Object(members) => Ok(members),
+        _ => Ok(Map::new()),
+    }
+}
+
 struct Ordinary;
 
 impl<'de> DeserializeSeed<'de> for Ordinary {
@@ -601,6 +619,30 @@ mod tests {
             let read = ordinary(text.as_bytes()).unwrap();
             assert_eq!(serde_json::to_string(&read).unwrap(), text);
         }
+    }
+
+    /// A document whose type holds another program's values reads each of them as [`ordinary`] does, a member it names
+    /// and the members it does not.
+    #[test]
+    fn a_document_s_own_type_holds_an_ordinary_value() {
+        #[derive(serde::Deserialize)]
+        struct Document {
+            #[serde(default, deserialize_with = "ordinary_member")]
+            answer: Option<Value>,
+            #[serde(flatten, deserialize_with = "ordinary_members")]
+            rest: Map<String, Value>,
+        }
+        const KEY: &str = "$serde_json::private::RawValue";
+        let spelled = serde_json::json!({ KEY: r#"{"a":1}"# });
+        let text = serde_json::json!({"answer": spelled, "other": spelled, "n": 1}).to_string();
+        let read: Document = serde_json::from_str(&text).unwrap();
+        assert_eq!(read.answer.as_ref(), Some(&spelled));
+        assert_eq!(
+            Value::Object(read.rest),
+            serde_json::json!({"other": spelled, "n": 1})
+        );
+        let read: Document = serde_json::from_str(r#"{"answer":null}"#).unwrap();
+        assert_eq!((read.answer, read.rest.len()), (None, 0));
     }
 
     /// Reading is linear in the text (before, each level was read again from its own text): a text nested as deep as

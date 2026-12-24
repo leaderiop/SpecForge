@@ -1,10 +1,12 @@
-//! `specforge hook <short>.<id> --host <host> --event <event> [--tools …] [--paths …]` (ADR 0292): the command a
-//! host's hook runs. The host's event is read from stdin through the host's adapter, filtered by the flags before
-//! anything is loaded, and, if it is one the hook fires on, answered by the hook in the project the event's `cwd`
-//! is in; the answer is written in the host's protocol. A hook never fails its host: whatever goes wrong answers by the
+//! `specforge hook <short>.<id> --host <host> --event <event> --on-failure <policy> [--tools …] [--paths …]` (ADR
+//! 0292): the command a host's hook runs. The host's event is read from stdin through the host's adapter, filtered by
+//! the flags before anything is loaded, and, if it is one the hook fires on, answered by the hook in the project the
+//! event's `cwd` is in; the answer is written in the host's protocol. A hook never fails its host: whatever goes wrong answers by the
 //! hook's own policy (`on_failure`; the spec guard denies), and allows only where no hook of the project is known to
-//! object: outside a project, or for a route the project does not declare. A hook that reads no graph and writes
-//! nothing is answered over the loaded environment, without reading the project's sources (ADR 0324).
+//! object: outside a project, or for a route a project that can say what it declares does not declare. One that cannot
+//! (`specforge.json` missing or refused, an extension that did not load) answers by the policy the line carries
+//! (D-35(3)). A hook that reads no graph and writes nothing is answered over the loaded environment, without reading
+//! the project's sources (ADR 0324).
 
 use std::io::Read as _;
 use std::path::{Path, PathBuf};
@@ -15,10 +17,10 @@ use crate::outcome::Exit;
 use crate::terminal::{Stream, Terminal, errln};
 use specforge_ops::authoring::hook::{self, Filter};
 use specforge_ops::host::render::SPEC_GUARD;
-use specforge_ops::host::{Host, HostHookEvent, HostRenderer, HostReply};
+use specforge_ops::host::{Host, HostHookEvent, HostRenderer, HostReply, record};
 use specforge_ops::view::ProjectView;
 use specforge_project::{CompiledProject, Environment};
-use specforge_protocol_types::HookEvent;
+use specforge_protocol_types::{HookEvent, OnFailure};
 
 /// The most stdin a host may send; more is a failure of the hook, not a truncated event.
 pub(crate) const STDIN_LIMIT: u64 = 4 * 1024 * 1024;
@@ -26,6 +28,13 @@ pub(crate) const STDIN_LIMIT: u64 = 4 * 1024 * 1024;
 /// How long a hook waits for its host to close stdin: upstream's value (#5784's stdin timer); a hung host must not
 /// hold the tool call.
 pub(crate) const STDIN_DEADLINE: Duration = Duration::from_secs(3);
+
+/// What a hook does when it cannot answer.
+#[derive(Debug, Clone, Copy, clap::ValueEnum)]
+enum Policy {
+    Allow,
+    Deny,
+}
 
 /// `specforge hook`'s command line.
 #[derive(clap::Args)]
@@ -41,6 +50,11 @@ pub(crate) struct Args {
     /// subagent_start, subagent_stop, pre_compact, statusline or file_changed
     #[arg(long)]
     event: String,
+
+    /// What it answers when the project cannot say what it declares (`specforge.json` missing or refused, an extension
+    /// that did not load); not given, a hook that runs before an action denies
+    #[arg(long, value_enum)]
+    on_failure: Option<Policy>,
 
     /// Tool classes the hook fires on, comma-separated (empty: any tool)
     #[arg(long, value_delimiter = ',')]
@@ -138,11 +152,45 @@ pub(crate) fn read_stdin(
         })
 }
 
-/// The nearest directory at or above `from` that holds `specforge.json`.
-fn project_at(from: &Path) -> Option<PathBuf> {
-    from.ancestors()
-        .find(|dir| dir.join("specforge.json").is_file())
-        .map(Path::to_path_buf)
+/// The nearest directory at or above `from` that is a project's, and whether its `specforge.json` is there. A project
+/// whose file is missing is told by what install left: its record, or a hook line of its own in the host's file (in a
+/// user's home that file is every project's, so it tells of none). A linked worktree with no `specforge.json` of its own
+/// is its main checkout's project.
+fn project_at(from: &Path, adapter: &dyn HostRenderer) -> Option<(PathBuf, bool)> {
+    let home = specforge_common::home::user_home();
+    let wired = |dir: &Path| {
+        home.as_deref() != Some(dir)
+            && adapter.merged_paths().iter().any(|file| {
+                std::fs::read(dir.join(file))
+                    .is_ok_and(|text| String::from_utf8_lossy(&text).contains("specforge hook "))
+            })
+    };
+    from.ancestors().find_map(|dir| {
+        if specforge_common::ProjectRoot::is_root(dir) {
+            return Some((dir.to_path_buf(), true));
+        }
+        let missing = dir.join("specforge.json").is_symlink()
+            || dir.join(record::path(adapter.host())).is_file()
+            || wired(dir);
+        missing.then(|| match in_main_checkout(dir) {
+            Some(main) if specforge_common::ProjectRoot::is_root(&main) => (main, true),
+            _ => (dir.to_path_buf(), false),
+        })
+    })
+}
+
+/// Where `dir`, in a linked worktree, is in the main checkout: the worktree's `.git` is a file that names
+/// `<main>/.git/worktrees/<name>`.
+fn in_main_checkout(dir: &Path) -> Option<PathBuf> {
+    let top = dir.ancestors().find(|top| top.join(".git").exists())?;
+    let link = std::fs::read_to_string(top.join(".git")).ok()?;
+    let git = top.join(link.strip_prefix("gitdir:")?.trim());
+    let main = git
+        .parent()
+        .filter(|at| at.ends_with(".git/worktrees"))?
+        .ancestors()
+        .nth(2)?;
+    Some(main.join(dir.strip_prefix(top).ok()?))
 }
 
 fn answer(
@@ -155,6 +203,11 @@ fn answer(
     terminal: &Terminal,
 ) -> HostReply {
     let nothing = HostReply::default();
+    let written = args.on_failure.map(|policy| match policy {
+        Policy::Allow => OnFailure::Allow,
+        Policy::Deny => OnFailure::Deny,
+    });
+    let installed = hook::policy(event, written);
     let parsed = match stdin {
         Err(why) => Err(why),
         Ok(stdin) if stdin.len() as u64 > STDIN_LIMIT => Err(format!(
@@ -168,17 +221,20 @@ fn answer(
         Err(why) => {
             errln!(terminal, "hook {}: {why}", args.route);
             // An event that cannot be read cannot be judged: the hook's own policy answers, as for a trap.
-            let Some(root) = project_at(process_cwd) else {
+            let Some((root, configured)) = project_at(process_cwd, adapter) else {
                 return nothing;
             };
-            let project = CompiledProject::unread(Arc::new(load(&root)));
-            let view = ProjectView::of(&project);
             let event = HostHookEvent {
                 event,
                 host: args.host.clone(),
                 ..HostHookEvent::default()
             };
-            let answer = hook::unreadable(&view, &args.route, &why);
+            let answer = if configured {
+                let project = CompiledProject::unread(Arc::new(load(&root)));
+                hook::unreadable(&ProjectView::of(&project), &args.route, installed, &why)
+            } else {
+                hook::missing(&root, &args.route, installed, &event).answer
+            };
             return adapter.write_answer(&event, &answer);
         }
     };
@@ -188,23 +244,42 @@ fn answer(
         .map(PathBuf::from)
         .unwrap_or_else(|| process_cwd.to_path_buf());
     // The project is found before the filter needs its paths made relative; outside one, the hook is a no-op.
-    let Some(root) = project_at(&cwd) else {
+    let Some((root, configured)) = project_at(&cwd, adapter) else {
         return nothing;
     };
-    let config = specforge_common::read_project_config(&root).config;
+    let config = specforge_common::read_project_config(&root);
+    let sources = config.config.sources(&root);
     let filter = Filter::new(
         event,
         args.tools.clone(),
         &args.paths,
         &root,
-        config.sources(&root).dir(),
+        (config.found && config.problems.is_empty()).then(|| sources.dir()),
     );
     if !filter.matches(&read, &root, &cwd) {
         return nothing;
     }
     // The event is the hook's: a commit is the host's pre event.
     read.event = event;
-    let env = load(&root);
+    let outcome = if configured {
+        judged(args, installed, load(&root), &read, terminal)
+    } else {
+        hook::missing(&root, &args.route, installed, &read)
+    };
+    if !outcome.stderr.is_empty() {
+        terminal.write_document(Stream::Err, &outcome.stderr);
+    }
+    adapter.write_answer(&read, &outcome.answer)
+}
+
+/// What the hook answers `event` over the loaded project `env`.
+fn judged(
+    args: &Args,
+    installed: OnFailure,
+    env: Environment,
+    event: &HostHookEvent,
+    terminal: &Terminal,
+) -> hook::Outcome {
     // The spec guard reads the graph for the spec root; an unknown route is answered from the registries alone.
     let compile = args.route == SPEC_GUARD
         || env.registries().hook(&args.route).is_some_and(|h| {
@@ -217,9 +292,5 @@ fn answer(
     };
     let view = ProjectView::of(&project);
     let caller = crate::caller::of(false, crate::outcome::OutputFormat::Human, terminal);
-    let outcome = hook::run(&view, &args.route, &read, caller);
-    if !outcome.stderr.is_empty() {
-        terminal.write_document(Stream::Err, &outcome.stderr);
-    }
-    adapter.write_answer(&read, &outcome.answer)
+    hook::run(&view, &args.route, installed, event, caller)
 }

@@ -17,6 +17,11 @@ Options:
       --event <EVENT>
           The event the hook is wired to: pre_tool, post_tool, pre_commit, user_prompt, session_start, stop, subagent_start, subagent_stop, pre_compact, statusline or file_changed
 
+      --on-failure <ON_FAILURE>
+          What it answers when the project cannot say what it declares (`specforge.json` missing or refused, an extension that did not load); not given, a hook that runs before an action denies
+          
+          [possible values: allow, deny]
+
       --tools <TOOLS>
           Tool classes the hook fires on, comma-separated (empty: any tool)
 

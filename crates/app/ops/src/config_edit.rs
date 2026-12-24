@@ -178,7 +178,8 @@ fn insert(text: &str, at: usize, with: &str) -> String {
 }
 
 fn parse(text: &str) -> Result<Value, String> {
-    serde_json::from_str(text).map_err(|e| format!("specforge.json is not JSON: {e}"))
+    specforge_common::written_json::ordinary(text.as_bytes())
+        .map_err(|e| format!("specforge.json is not JSON: {e}"))
 }
 
 fn lookup<'a>(document: &'a Value, path: &[&str]) -> Option<&'a Value> {
@@ -213,7 +214,7 @@ fn put(document: &mut Value, path: &[&str], value: Option<Value>) {
 
 /// The proof: `spliced` is JSON and is `expected`.
 fn prove(spliced: &str, expected: &Value) -> Result<(), String> {
-    match serde_json::from_str::<Value>(spliced) {
+    match specforge_common::written_json::ordinary(spliced.as_bytes()) {
         Ok(ref value) if value == expected => Ok(()),
         Ok(_) => Err("the edit would change more than the one setting".to_string()),
         Err(e) => Err(format!("the edit would not leave JSON: {e}")),

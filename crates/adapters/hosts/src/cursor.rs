@@ -156,7 +156,7 @@ impl HostRenderer for Cursor {
     }
 
     fn read_event(&self, stdin: &[u8]) -> Result<HostHookEvent, HookReadError> {
-        let v: Value = serde_json::from_slice(stdin)
+        let v = specforge_ops::host::host_json(stdin)
             .map_err(|e| HookReadError(format!("Cursor's hook input is not JSON: {e}")))?;
         if !v.is_object() {
             return Err(HookReadError("Cursor's hook input is not an object".into()));

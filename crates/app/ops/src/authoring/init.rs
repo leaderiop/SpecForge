@@ -17,7 +17,7 @@ use crate::change;
 use crate::extension::{self, Also, LockPlan, Names, Place};
 use crate::{Caller, Containment, OpError, OpErrorKind, Refusal, Writes};
 use serde::Serialize;
-use serde_json::{Value, json};
+use serde_json::json;
 use specforge_common::remedy::{Data, starter};
 use specforge_common::shape::Shape;
 use specforge_common::{PROJECT_FILE, ProjectRoot, validate_project_name};
@@ -591,7 +591,7 @@ fn uses_vitest(path: &Path, containment: &Containment) -> bool {
             .resolve(&path.join("package.json"))
             .ok()
             .and_then(|held| held.read_to_string().ok())
-            .and_then(|raw| serde_json::from_str::<Value>(&raw).ok())
+            .and_then(|raw| specforge_common::written_json::ordinary(raw.as_bytes()).ok())
             .is_some_and(|pkg| {
                 ["dependencies", "devDependencies"]
                     .iter()

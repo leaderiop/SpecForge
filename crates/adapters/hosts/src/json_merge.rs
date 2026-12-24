@@ -184,7 +184,7 @@ fn parse(text: &str) -> Result<Node, String> {
 }
 
 fn value_of(text: &str, node: &Node) -> Value {
-    serde_json::from_str(&text[node.start..node.end]).unwrap_or(Value::Null)
+    specforge_ops::host::host_json(&text.as_bytes()[node.start..node.end]).unwrap_or(Value::Null)
 }
 
 /// Whether `value` is a hook handler install wrote.

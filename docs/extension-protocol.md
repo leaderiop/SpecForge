@@ -616,7 +616,9 @@ names the files it watches in `paths` (file names, not globs) and carries what h
 `unlink`); only Claude Code wires it. A `setting` input (ADR 0323), `{"input": "setting", "extension", "name"}` of
 another extension, sends its value in `other_settings` under `<extension>:<name>`; one naming the hook's own extension
 is W021, served empty, and the hook is kept. A hook whose `on_failure` is `deny` is installed with a line that denies (exit
-2) when `specforge` is not on the host's PATH (ADR 0324).
+2) when `specforge` is not on the host's PATH (ADR 0324). Every installed line carries the policy (`--on-failure`),
+which answers for a hook whose extension did not load, or whose project's `specforge.json` is missing or refused: a
+`deny` hook denies and says why, but for a write of that `specforge.json` alone.
 
 **State (1.10.0, ADR 0292).** A hook, command or prompt that declares the `state` input is sent `state`:
 `{"project": {…}, "session": {…}}` (`session` only when the host names one; a CLI command has none). It answers a

@@ -125,12 +125,13 @@ impl AskArgs {
         }
         for field in &self.json_fields {
             let (key, value) = split_field(field)?;
-            let value = serde_json::from_str(value).map_err(|error| {
-                usage(format!(
-                    "--field-json {}: the value is no JSON ({error})",
-                    shown(field)
-                ))
-            })?;
+            let value =
+                specforge_common::written_json::ordinary(value.as_bytes()).map_err(|error| {
+                    usage(format!(
+                        "--field-json {}: the value is no JSON ({error})",
+                        shown(field)
+                    ))
+                })?;
             object.insert(key.to_string(), value);
         }
         let mut files = Vec::new();

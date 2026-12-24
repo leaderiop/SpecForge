@@ -4,7 +4,7 @@
       {
         "hooks": [
           {
-            "command": "specforge hook gsd.write_guard --host claude-code --event pre_tool --tools write --paths '{spec_root}/**/*.spec' # specforge-install",
+            "command": "specforge hook gsd.write_guard --host claude-code --event pre_tool --on-failure allow --tools write --paths '{spec_root}/**/*.spec' # specforge-install",
             "timeout": 10,
             "type": "command"
           }
@@ -14,7 +14,7 @@
       {
         "hooks": [
           {
-            "command": "specforge hook gsd.secret_read_guard --host claude-code --event pre_tool --tools 'read,search,shell' # specforge-install",
+            "command": "specforge hook gsd.secret_read_guard --host claude-code --event pre_tool --on-failure deny --tools 'read,search,shell' # specforge-install",
             "onFailure": "block",
             "timeout": 10,
             "type": "command"
@@ -25,7 +25,7 @@
       {
         "hooks": [
           {
-            "command": "specforge hook gsd.prompt_guard --host claude-code --event pre_tool --tools 'write,edit' --paths '{spec_root}/**' # specforge-install",
+            "command": "specforge hook gsd.prompt_guard --host claude-code --event pre_tool --on-failure allow --tools 'write,edit' --paths '{spec_root}/**' # specforge-install",
             "timeout": 10,
             "type": "command"
           }
@@ -35,7 +35,7 @@
       {
         "hooks": [
           {
-            "command": "specforge hook gsd.worktree_path_guard --host claude-code --event pre_tool --tools 'write,edit' # specforge-install",
+            "command": "specforge hook gsd.worktree_path_guard --host claude-code --event pre_tool --on-failure allow --tools 'write,edit' # specforge-install",
             "timeout": 10,
             "type": "command"
           }
@@ -45,7 +45,7 @@
       {
         "hooks": [
           {
-            "command": "specforge hook core.spec_guard --host claude-code --event pre_tool --tools 'write,edit' --paths '{spec_root}/**/*.spec' # specforge-install",
+            "command": "specforge hook core.spec_guard --host claude-code --event pre_tool --on-failure deny --tools 'write,edit' --paths '{spec_root}/**/*.spec' # specforge-install",
             "onFailure": "block",
             "timeout": 15,
             "type": "command"
@@ -56,7 +56,7 @@
       {
         "hooks": [
           {
-            "command": "specforge hook core.human_guard --host claude-code --event pre_tool --tools shell # specforge-install",
+            "command": "specforge hook core.human_guard --host claude-code --event pre_tool --on-failure deny --tools shell # specforge-install",
             "onFailure": "block",
             "timeout": 15,
             "type": "command"
@@ -69,7 +69,7 @@
       {
         "hooks": [
           {
-            "command": "specforge hook gsd.injection_scanner --host claude-code --event post_tool --tools 'read,web_fetch,web_search' # specforge-install",
+            "command": "specforge hook gsd.injection_scanner --host claude-code --event post_tool --on-failure allow --tools 'read,web_fetch,web_search' # specforge-install",
             "timeout": 10,
             "type": "command"
           }
@@ -79,7 +79,7 @@
       {
         "hooks": [
           {
-            "command": "specforge hook gsd.context_monitor --host claude-code --event post_tool --tools 'shell,write,edit,agent' # specforge-install",
+            "command": "specforge hook gsd.context_monitor --host claude-code --event post_tool --on-failure allow --tools 'shell,write,edit,agent' # specforge-install",
             "timeout": 10,
             "type": "command"
           }
@@ -91,7 +91,7 @@
       {
         "hooks": [
           {
-            "command": "specforge hook gsd.workflow_marker --host claude-code --event user_prompt # specforge-install",
+            "command": "specforge hook gsd.workflow_marker --host claude-code --event user_prompt --on-failure allow # specforge-install",
             "timeout": 10,
             "type": "command"
           }
@@ -102,7 +102,7 @@
       {
         "hooks": [
           {
-            "command": "specforge hook gsd.context_compacted --host claude-code --event pre_compact # specforge-install",
+            "command": "specforge hook gsd.context_compacted --host claude-code --event pre_compact --on-failure allow # specforge-install",
             "timeout": 10,
             "type": "command"
           }
@@ -113,7 +113,7 @@
       {
         "hooks": [
           {
-            "command": "specforge hook gsd.config_reload --host claude-code --event file_changed --paths specforge.json # specforge-install",
+            "command": "specforge hook gsd.config_reload --host claude-code --event file_changed --on-failure allow --paths specforge.json # specforge-install",
             "timeout": 10,
             "type": "command"
           }
@@ -123,7 +123,7 @@
     ]
   },
   "statusLine": {
-    "command": "specforge hook gsd.statusline --host claude-code --event statusline # specforge-install",
+    "command": "specforge hook gsd.statusline --host claude-code --event statusline --on-failure allow # specforge-install",
     "type": "command"
   }
 }

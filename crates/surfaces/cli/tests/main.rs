@@ -52,6 +52,8 @@ mod grants;
 mod hard_links;
 mod harness;
 mod history;
+#[cfg(unix)]
+mod hook_broken;
 mod hook_exit;
 mod host_ports;
 mod hostile_files;

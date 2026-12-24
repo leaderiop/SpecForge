@@ -242,7 +242,8 @@ impl ResolvedEffects {
         let Some(text) = config_text else {
             return resolved;
         };
-        let Ok(Value::Object(root)) = serde_json::from_str::<Value>(text) else {
+        let Ok(Value::Object(root)) = specforge_common::written_json::ordinary(text.as_bytes())
+        else {
             return resolved;
         };
         let mut reader = Reader {

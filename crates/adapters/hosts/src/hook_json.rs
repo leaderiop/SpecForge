@@ -3,7 +3,9 @@
 //! `decision: "block"` or a `systemMessage`.
 
 use serde_json::Value;
-use specforge_ops::host::{HookAnswer, HookReadError, Host, HostHookEvent, HostReply, ToolUse};
+use specforge_ops::host::{
+    HookAnswer, HookReadError, Host, HostHookEvent, HostReply, ToolUse, host_json,
+};
 use specforge_protocol_types::{Decision, HookEvent, ToolClass};
 
 /// `stdin` read as `host`'s event; `class` names the class of a tool the host names.
@@ -13,7 +15,7 @@ pub fn read(
     class: fn(&str) -> ToolClass,
 ) -> Result<HostHookEvent, HookReadError> {
     let label = host.as_str();
-    let v: Value = serde_json::from_slice(stdin)
+    let v = host_json(stdin)
         .map_err(|e| HookReadError(format!("{label}'s hook input is not JSON: {e}")))?;
     if !v.is_object() {
         return Err(HookReadError(format!(

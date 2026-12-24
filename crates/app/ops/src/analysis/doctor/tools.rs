@@ -173,7 +173,7 @@ fn bin_dirs(root: &Path, containment: &Containment) -> Vec<String> {
     let Ok((_, bytes)) = containment.read(&root.join("package.json")) else {
         return dirs;
     };
-    let Ok(manifest) = serde_json::from_slice::<serde_json::Value>(&bytes) else {
+    let Ok(manifest) = specforge_common::written_json::ordinary(&bytes) else {
         return dirs;
     };
     let workspaces = manifest.get("workspaces");

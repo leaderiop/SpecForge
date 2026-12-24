@@ -78,7 +78,7 @@ fn said(code: Code, message: String) -> Diagnostic {
 fn read_registries(config_json: &str) -> (Vec<RegistryConfig>, Vec<Diagnostic>) {
     let mut diagnostics = Vec::new();
 
-    let parsed: serde_json::Value = match serde_json::from_str(config_json) {
+    let parsed = match specforge_common::written_json::ordinary(config_json.as_bytes()) {
         Ok(v) => v,
         Err(e) => {
             diagnostics.push(

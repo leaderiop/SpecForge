@@ -31,6 +31,11 @@ silently skipped.
 - **D-K20c-9b.** A hook's line holds only what sh, PowerShell and cmd.exe read as words: the registry limits a route, a
   tool class and a path glob where they are declared (W021, E030), a glob's `{spec_root}` stays as declared and is read
   from `specforge.json` when the hook runs, and a word with `,`, `*` or a brace is in `'…'` for sh and PowerShell.
+- **D-K20c-9c.** A project that cannot say what it declares (`specforge.json` missing or refused, an extension it names
+  not loaded) has no policy to read for a route, so the line carries it: `--on-failure deny` or `allow`, on every line.
+  A `deny` hook denies and says why, but for a write whose every path is the project's own `specforge.json`, which the
+  reason names; the host's own guards deny what they watch. A line without the flag, from an older install, denies on
+  `pre_tool`, `pre_commit` and `user_prompt`. A route a project that loads whole does not declare still allows.
 - **D-K20c-9a.** `specforge hook` never exits 2 on its own refusals (an unknown host or event, a usage error): it
   exits 1, which every host reads as a non-blocking failure. Exit 2 is the hook's own deny.
 

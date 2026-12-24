@@ -12,7 +12,7 @@
 //! shortcut: a script file, a variable, `script(1)` typed by a person on the agent's behalf and a host with no shell
 //! hook are not seen; they are the bound ADR 0301 names. Upgrade when a host can say who typed.
 
-use specforge_protocol_types::{Decision, shell};
+use specforge_protocol_types::{Decision, OnFailure, shell};
 
 use super::Outcome;
 use crate::host::{HookAnswer, HostHookEvent};
@@ -83,7 +83,9 @@ fn human_in(view: &ProjectView<'_>, line: &str, depth: u8) -> Option<Found> {
     None
 }
 
-pub(super) fn run(view: &ProjectView<'_>, event: &HostHookEvent) -> Outcome {
+/// Its answer to `event`. A project that cannot say what it declares (`unsaid`: why) cannot say which commands are a
+/// person's, so every shell call is denied (D-35(3)).
+pub(super) fn run(view: &ProjectView<'_>, event: &HostHookEvent, unsaid: Option<&str>) -> Outcome {
     let Some(line) = event
         .tool
         .as_ref()
@@ -93,7 +95,13 @@ pub(super) fn run(view: &ProjectView<'_>, event: &HostHookEvent) -> Outcome {
         return Outcome::default();
     };
     let Some(found) = human_in(view, line, 0) else {
-        return Outcome::default();
+        return match unsaid {
+            Some(why) => {
+                let root = view.env().root();
+                super::unsaid::held(root, HUMAN_GUARD, OnFailure::Deny, event, why)
+            }
+            None => Outcome::default(),
+        };
     };
     let reason = match found {
         Found::Command(found) => format!(

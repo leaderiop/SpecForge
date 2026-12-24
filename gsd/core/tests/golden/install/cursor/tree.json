@@ -60,8 +60,8 @@
     "sha256": "4efbe2cf16c76eb9f13f0da117727ab9b9dd7788a11cff3437ef798f9380d3a6"
   },
   ".cursor/hooks.json": {
-    "bytes": 2085,
-    "sha256": "25473c2d36d6c2655bf8b45489358ba38858a02601b4b00c78cfa9949f32efc6"
+    "bytes": 2272,
+    "sha256": "4d0d47ed25702c71fd5b2032395e91c2e30908c6c01d2c7df79d7765372eb9fb"
   },
   ".cursor/mcp.json": {
     "bytes": 132,

@@ -20,6 +20,7 @@ pub use port::{
     HOOK_MARK, HookAnswer, HookReadError, HostHookEvent, HostRenderer, HostReply, HostTree,
     MISSING_GUARD, Merged, MergedEntry, MergedFile, ModelChoice, NotRendered, OwnedFile, Rendered,
     RenderedAgent, RenderedHook, RenderedSkill, RenderedSlash, SlashCall, Source, ToolUse,
+    host_json,
 };
 
 /// A host an extension renders for.
