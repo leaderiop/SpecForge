@@ -9,7 +9,7 @@ use crate::support::Cli;
 
 /// A hook `name` of `repo` that runs `body` under `/bin/sh`.
 #[cfg(unix)]
-fn hook(repo: &Repo, name: &str, body: &str) {
+pub(super) fn hook(repo: &Repo, name: &str, body: &str) {
     use std::os::unix::fs::PermissionsExt as _;
     let at = repo.git_dir().join("hooks").join(name);
     std::fs::create_dir_all(at.parent().unwrap()).unwrap();
@@ -35,13 +35,12 @@ fn a_failing_pre_commit_hook_refuses_and_nothing_is_committed() {
     );
     assert!(refused.stderr.contains("lint failed"), "{}", refused.stderr);
     assert_eq!(repo.sha("HEAD"), first, "no commit");
-    // as git leaves it: the change is staged
+    // as git leaves it: what the commit staged itself is not staged
     let staged = git(&project, &["diff", "--staged", "--pick", ".files[].path"]).exits(0);
-    assert_eq!(staged.stdout, "a.txt\n");
+    assert_eq!(staged.stdout, "");
     // --no-verify runs no hook
-    let answer = git(&project, &["commit", "--no-verify", "-m", "change"])
-        .exits(0)
-        .answer();
+    let again = &["commit", "--no-verify", "--add", "a.txt", "-m", "change"];
+    let answer = git(&project, again).exits(0).answer();
     assert_eq!(answer["files"], json!(["a.txt"]));
 }
 

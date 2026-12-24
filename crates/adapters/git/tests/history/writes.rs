@@ -267,7 +267,7 @@ fn a_locked_branch_is_refused_at_once_by_what_moves_it() {
         ];
         for refused in refused {
             let said = refused.unwrap_err().0;
-            assert!(said.contains(&format!("lock {name}:")), "{said}");
+            assert!(said.contains(&format!("{name}.lock exists")), "{said}");
         }
         std::fs::remove_file(lock).unwrap();
     }

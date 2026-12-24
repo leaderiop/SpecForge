@@ -13,7 +13,9 @@ use super::racy::side;
 
 /// Each file of the repository at `dir` but the lock and the objects: a ref, `HEAD`, a reflog, the index, a state file, a
 /// file of the worktree.
-fn held(dir: &std::path::Path) -> std::collections::BTreeMap<std::path::PathBuf, Vec<u8>> {
+pub(super) fn held(
+    dir: &std::path::Path,
+) -> std::collections::BTreeMap<std::path::PathBuf, Vec<u8>> {
     let mut found = std::collections::BTreeMap::new();
     let mut under = vec![dir.to_path_buf()];
     while let Some(at) = under.pop() {
@@ -99,7 +101,7 @@ fn a_locked_index_is_named_by_every_verb_that_writes_it() {
         ("switch -c, elsewhere", |git, at, side| {
             git.switch(at, "fresh", SwitchTo::MadeAt(side))
         }),
-        ("commit", |git, at, _| git.unlocked(at)),
+        ("commit", |git, at, _| git.hold_index(at).map(drop)),
         ("reset", |git, at, side| {
             git.reset(at, side, ResetMode::Mixed)
         }),

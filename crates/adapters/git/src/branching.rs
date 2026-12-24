@@ -1,13 +1,15 @@
-//! The `Git` port's branch, tag, switch and worktree writes (ADR 0339 D5): a ref is gix's to write, a
-//! checkout and a worktree libgit2's.
+//! The `Git` port's branch, tag, switch and worktree writes (ADR 0339 D5), libgit2's but for a branch's removal, gix's.
+//! libgit2 makes a branch or a tag and leaves `packed-refs` alone as git does: gix 0.84 takes its lock to make a ref,
+//! and is refused where git is not (D-36(8)).
 
 use std::path::{Path, PathBuf};
 
-use gix::refs::transaction::PreviousValue;
 use specforge_effects::git::{GitError, GitPlace, Sha, SwitchTo};
+use specforge_effects::leftover::whole;
 
-use crate::head::head_of;
-use crate::write::{gix_owned, libgit2, owned, safe, unlocked};
+use crate::head::{HeldHead, oid};
+use crate::held::{makeable, not_made, under};
+use crate::write::{gix_owned, libgit2, libgit2_read, owned, safe};
 use crate::{failed, id};
 
 /// `refs/heads/<name>`, refused when it is no valid branch name.
@@ -16,28 +18,41 @@ fn branch_ref(name: &str) -> Result<gix::refs::FullName, GitError> {
         .map_err(|e| failed(&format!("name a branch \"{name}\""), &e))
 }
 
-pub(crate) fn branch_create(place: &GitPlace, name: &str, at: &Sha) -> Result<(), GitError> {
-    let mut repo = gix_owned(place)?;
-    // the reflog line needs a name, and a branch needs no identity: git makes one up too
-    repo.committer_or_set_generic_fallback()
-        .map_err(|e| failed("read the committer", &e))?;
-    let full = branch_ref(name)?;
-    // as for a tag: an existing branch is refused even when it names `at` already
-    if repo
-        .try_find_reference(&full)
-        .map_err(|e| failed("read the branches", &e))?
-        .is_some()
-    {
-        return Err(GitError(format!("the branch {name} already exists")));
+/// Refused when `full` cannot be made: it is there, or a ref on its path is (`a` for `a/b`, and `a/b` for `a`), as git
+/// refuses them.
+fn free(repo: &git2::Repository, full: &str, what: &str) -> Result<(), GitError> {
+    let named = |name: &str| repo.find_reference(name).is_ok();
+    if named(full) {
+        return Err(GitError(format!("{what} already exists")));
     }
-    repo.reference(
-        full,
-        id(at)?,
-        PreviousValue::MustNotExist,
-        format!("branch: Created from {}", at.short()),
-    )
-    .map_err(|e| failed(&format!("create the branch {name}"), &e))?;
-    Ok(())
+    let above = (full.match_indices('/').skip(2)).map(|(at, _)| full[..at].to_string());
+    let below = repo
+        .references_glob(&format!("{full}/*"))
+        .ok()
+        .and_then(|mut found| found.names().next()?.ok().map(str::to_string));
+    match above.filter(|name| named(name)).chain(below).next() {
+        Some(other) => Err(GitError(format!(
+            "{what} cannot be made: {other} is in its way"
+        ))),
+        None => Ok(()),
+    }
+}
+
+/// The ref `full`, `what`, made on `to`. Its name is asked before its lock, for what is in its way, and again under it,
+/// for one another git made meanwhile.
+fn made(place: &GitPlace, full: &str, what: &str, to: &Sha, log: &str) -> Result<(), GitError> {
+    let repo = libgit2(place)?;
+    free(&repo, full, what)?;
+    let mut held = HeldHead::unlocked(&repo, place, &format!("create {what}"))?;
+    held.lock(full, &format!("create {what}"))?;
+    free(&repo, full, what)?;
+    held.make(full, to, log)
+}
+
+pub(crate) fn branch_create(place: &GitPlace, name: &str, at: &Sha) -> Result<(), GitError> {
+    let full = branch_ref(name)?.to_string();
+    let log = format!("branch: Created from {}", at.short());
+    made(place, &full, &format!("the branch {name}"), at, &log)
 }
 
 pub(crate) fn branch_delete(place: &GitPlace, name: &str) -> Result<Sha, GitError> {
@@ -60,9 +75,15 @@ pub(crate) fn branch_delete(place: &GitPlace, name: &str) -> Result<Sha, GitErro
         .try_id()
         .map(|id| Sha::new(id.to_string()))
         .ok_or_else(|| GitError(format!("the branch {name} names another ref")))?;
-    reference
-        .delete()
-        .map_err(|e| failed(&format!("delete the branch {name}"), &e))?;
+    let what = format!("delete the branch {name}");
+    // git rewrites `packed-refs` to delete one, or makes its lock at least; gix only where there is such a file
+    let [packed, own] = ["packed-refs.lock".into(), format!("refs/heads/{name}.lock")]
+        .map(|lock| place.common_dir.join(lock));
+    makeable(&what, &packed)?;
+    whole(|| reference.delete()).map_err(|e| match own.exists() {
+        true => not_made(&what, &own, &e),
+        false => failed(&what, &e),
+    })?;
     Ok(sha)
 }
 
@@ -72,103 +93,117 @@ pub(crate) fn tag(
     at: &Sha,
     message: Option<&str>,
 ) -> Result<Sha, GitError> {
-    let repo = gix_owned(place)?;
-    let full = format!("refs/tags/{name}");
-    let named = |e: &dyn std::fmt::Display| failed(&format!("create the tag {name}"), e);
-    // gix takes an existing ref that already names the commit as written: git refuses any existing tag
-    if repo
-        .try_find_reference(full.as_str())
-        .map_err(|e| named(&e))?
-        .is_some()
-    {
-        return Err(GitError(format!("the tag {name} already exists")));
-    }
+    let unmade = |e: &dyn std::fmt::Display| failed(&format!("create the tag {name}"), e);
+    let full = gix::refs::FullName::try_from(format!("refs/tags/{name}"))
+        .map_err(|e| unmade(&e))?
+        .to_string();
+    let what = format!("the tag {name}");
+    // before its object is written
+    free(&libgit2(place)?, &full, &what)?;
     let tagged = match message {
         Some(message) => {
-            let tagger = repo
+            let git = gix_owned(place)?;
+            let tagger = git
                 .committer()
                 .ok_or_else(|| {
                     GitError("no identity is configured to tag as (user.name, user.email)".into())
                 })?
-                .map_err(|e| named(&e))?;
-            repo.tag(
-                name,
-                id(at)?,
-                gix::objs::Kind::Commit,
-                Some(tagger),
-                message,
-                PreviousValue::MustNotExist,
-            )
-            .map_err(|e| named(&e))?
-            .id()
-            .detach()
+                .map_err(|e| unmade(&e))?;
+            let tag = gix::objs::Tag {
+                target: id(at)?,
+                target_kind: gix::objs::Kind::Commit,
+                name: name.into(),
+                tagger: Some(tagger.into()),
+                message: message.into(),
+                pgp_signature: None,
+            };
+            let written = git.write_object(&tag).map_err(|e| unmade(&e))?;
+            Sha::new(written.to_string())
         }
-        None => repo
-            .reference(full.as_str(), id(at)?, PreviousValue::MustNotExist, "tag")
-            .map_err(|e| named(&e))?
-            .id()
-            .detach(),
+        None => at.clone(),
     };
-    Ok(Sha::new(tagged.to_string()))
+    made(place, &full, &what, &tagged, "tag")?;
+    Ok(tagged)
 }
 
 pub(crate) fn switch(place: &GitPlace, branch: &str, to: SwitchTo<'_>) -> Result<(), GitError> {
-    let repo = libgit2(place)?;
     let what = format!("switch to {branch}");
+    // as git: a branch made where HEAD is moves HEAD alone, so another git may hold the index
+    if to == SwitchTo::MadeHere {
+        return switched(&libgit2(place)?, place, branch, to, &what);
+    }
+    under(place, &what, |repo| {
+        switched(repo, place, branch, to, &what)
+    })
+}
+
+/// `HEAD` on `branch`, made for it unless it exists, once its files are checked out.
+fn switched(
+    repo: &git2::Repository,
+    place: &GitPlace,
+    branch: &str,
+    to: SwitchTo<'_>,
+    what: &str,
+) -> Result<(), GitError> {
     // as git: a commit made after it would conclude the merge on the other branch
     if repo.state() != git2::RepositoryState::Clean {
         return Err(failed(
-            &what,
+            what,
             &"a merge, a cherry-pick or a revert is in progress: conclude or abort it first",
         ));
-    }
-    // as git: a branch made where HEAD is moves HEAD alone, so another git may hold the index
-    if to != SwitchTo::MadeHere {
-        unlocked(place, &what)?;
     }
     let index = repo.index().map_err(|e| failed("read the index", &e))?;
     if index.has_conflicts() {
         return Err(failed(
-            &what,
+            what,
             &"the index holds a conflict: resolve it first",
         ));
     }
+    let full = branch_ref(branch)?.to_string();
+    let heads = libgit2_read(place)?;
+    let mut head = HeldHead::alone(&heads, place, what)?;
     let made = match to {
         SwitchTo::Existing => None,
         SwitchTo::MadeHere => {
-            Some(head_of(&repo).ok_or_else(|| GitError("HEAD has no commit yet".into()))?)
+            Some((head.at.clone()).ok_or_else(|| GitError("HEAD has no commit yet".into()))?)
         }
         SwitchTo::MadeAt(at) => Some(at.clone()),
     };
-    if let Some(at) = &made {
-        branch_create(place, branch, at)?;
+    if made.is_some() {
+        let new = format!("the branch {branch}");
+        free(repo, &full, &new)?;
+        head.lock(&full, what)?;
+        free(repo, &full, &new)?;
+    } else {
+        elsewhere(place, branch, what)?;
     }
-    let moved = moved_to(&repo, branch, &what, to != SwitchTo::MadeHere);
-    if moved.is_err() && made.is_some() {
-        // nothing moved: the branch made for it goes too
-        let _ = branch_delete(place, branch);
-    }
-    moved
-}
-
-/// `HEAD` on `branch`, whose files are checked out first when `checkout`.
-fn moved_to(
-    repo: &git2::Repository,
-    branch: &str,
-    what: &str,
-    checkout: bool,
-) -> Result<(), GitError> {
-    let full = branch_ref(branch)?.to_string();
-    if checkout {
-        let target = repo
-            .revparse_single(&full)
-            .and_then(|object| object.peel(git2::ObjectType::Commit))
-            .map_err(|e| failed(&format!("find the branch {branch}"), &e))?;
+    if to != SwitchTo::MadeHere {
+        let target = match &made {
+            Some(at) => repo.find_object(oid(at)?, None),
+            None => repo.revparse_single(&full),
+        }
+        .and_then(|object| object.peel(git2::ObjectType::Commit))
+        .map_err(|e| failed(&format!("find the branch {branch}"), &e))?;
         repo.checkout_tree(&target, Some(&mut safe()))
             .map_err(|e| failed(what, &e))?;
     }
-    repo.set_head(&full)
-        .map_err(|e| failed(&format!("move HEAD to {branch}"), &e))
+    head.switch_to(&full, made.as_ref())
+}
+
+/// Refused when another worktree has `branch` checked out, as git refuses it: a commit in one would move the other's.
+fn elsewhere(place: &GitPlace, branch: &str, what: &str) -> Result<(), GitError> {
+    let real = |path: &Path| std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    let here = real(&place.toplevel);
+    let there = crate::refs::worktrees(&gix_owned(place)?)?
+        .into_iter()
+        .find(|tree| tree.branch.as_deref() == Some(branch) && real(&tree.path) != here);
+    match there {
+        Some(tree) => Err(failed(
+            what,
+            &format!("the worktree {} has it checked out", tree.path.display()),
+        )),
+        None => Ok(()),
+    }
 }
 
 pub(crate) fn worktree_add(place: &GitPlace, path: &Path, branch: &str) -> Result<(), GitError> {
@@ -183,12 +218,20 @@ pub(crate) fn worktree_add(place: &GitPlace, path: &Path, branch: &str) -> Resul
     let mut options = git2::WorktreeAddOptions::new();
     options.reference(Some(&reference));
     // as git: the parents are made, and two worktrees of one directory name take two records
+    let missing: Vec<&Path> = (path.ancestors().skip(1))
+        .take_while(|dir| !dir.exists())
+        .collect();
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)
             .map_err(|e| failed(&format!("make {}", parent.display()), &e))?;
     }
-    repo.worktree(&free_record(place, name), path, Some(&options))
-        .map_err(|e| failed(&format!("add a worktree at {}", path.display()), &e))?;
+    let added = repo.worktree(&free_record(place, name), path, Some(&options));
+    if added.is_err() {
+        for dir in missing {
+            let _ = std::fs::remove_dir(dir);
+        }
+    }
+    added.map_err(|e| failed(&format!("add a worktree at {}", path.display()), &e))?;
     Ok(())
 }
 

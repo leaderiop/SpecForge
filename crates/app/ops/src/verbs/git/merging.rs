@@ -56,10 +56,10 @@ pub struct PickEndAnswer {
     pub ended: bool,
 }
 
-/// `git stash push`'s answer.
+/// `git stash push`'s answer: the stash's commit, null when there was nothing to stash.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct StashAnswer {
-    pub sha: String,
+    pub sha: Option<String>,
 }
 
 /// `git stash list`'s answer.
@@ -263,7 +263,7 @@ pub fn stash_push(
         .stash_push(&place, message, untracked)
         .map_err(write_failed)?;
     Ok(StashAnswer {
-        sha: sha.as_str().to_string(),
+        sha: sha.map(|sha| sha.as_str().to_string()),
     })
 }
 

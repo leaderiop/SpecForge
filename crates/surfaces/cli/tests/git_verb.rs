@@ -8,6 +8,7 @@ use crate::support::{Cli, TestProject};
 
 mod diff;
 mod except;
+mod held;
 mod hooks;
 mod locked;
 mod picking;

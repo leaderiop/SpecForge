@@ -18,8 +18,8 @@ mod reach;
 pub use reach::{LedOutside, locate_within, within_roots};
 mod writing;
 pub use writing::{
-    Committed, ConflictSide, GitConflict, Merged, Merging, Recording, Removal, ResetMode,
-    Restoring, Staging, SwitchTo,
+    Committed, ConflictSide, GitConflict, HandedMessage, HeldIndex, Merged, Merging, Recording,
+    Removal, ResetMode, Restoring, Staging, SwitchTo,
 };
 
 /// A full commit id (hex).
@@ -66,6 +66,13 @@ pub struct GitPlace {
     pub shallow: bool,
     /// The index read in place of the git directory's own: a temporary one git hands a hook (`GIT_INDEX_FILE`).
     pub index: Option<PathBuf>,
+}
+
+impl GitPlace {
+    /// The file the index is read from and written to.
+    pub fn index_file(&self) -> PathBuf {
+        (self.index.clone()).unwrap_or_else(|| self.git_dir.join("index"))
+    }
 }
 
 /// What locating a repository found.
@@ -518,20 +525,15 @@ pub trait Git: Send + Sync {
     fn writable(&self, _place: &GitPlace) -> Result<(), GitError> {
         Err(GitError::unwritable())
     }
-    /// Whether the index at `place` is free: `Err` when another git holds its lock. git takes the lock before it changes a
-    /// file, a ref or the index, so each write below that needs the index refuses first; [`Self::commit_index`] alone
-    /// leaves it to its caller, who asks before a hook runs.
-    fn unlocked(&self, _place: &GitPlace) -> Result<(), GitError> {
+    /// Hold the index at `place` for a commit: its lock is made, so no other git writes the index, and what is staged is
+    /// staged in a copy until the commit is recorded. `Err` when another git holds it, or it cannot be made. Each write
+    /// below that needs the index holds it itself, from before its first change to its end.
+    fn hold_index(&self, _place: &GitPlace) -> Result<Box<dyn HeldIndex + '_>, GitError> {
         Err(GitError::unwritable())
     }
-    /// Write `message` where git hands a commit message to its `commit-msg` hook (`COMMIT_EDITMSG` in the git
-    /// directory): that file's path.
-    fn write_commit_message(&self, _place: &GitPlace, _message: &str) -> Result<PathBuf, GitError> {
+    /// `message` in a file the repository's hooks of a commit are handed, this commit's alone.
+    fn hand_message(&self, _place: &GitPlace, _message: &str) -> Result<HandedMessage, GitError> {
         Err(GitError::unwritable())
-    }
-    /// The message as the `commit-msg` hook left it in `COMMIT_EDITMSG`.
-    fn read_commit_message(&self, _place: &GitPlace) -> Result<String, GitError> {
-        Err(GitError::unanswered())
     }
     /// Write `staging` into the index.
     fn stage(&self, _place: &GitPlace, _staging: &Staging) -> Result<(), GitError> {
@@ -642,13 +644,14 @@ pub trait Git: Send + Sync {
     ) -> Result<(), GitError> {
         Err(GitError::unwritable())
     }
-    /// Stash the worktree's and the index's changes (and the untracked files with `untracked`): the stash's commit.
+    /// Stash the worktree's and the index's changes (and the untracked files with `untracked`): the stash's commit,
+    /// none when nothing changed.
     fn stash_push(
         &self,
         _place: &GitPlace,
         _message: Option<&str>,
         _untracked: bool,
-    ) -> Result<Sha, GitError> {
+    ) -> Result<Option<Sha>, GitError> {
         Err(GitError::unwritable())
     }
     /// Apply the stash at `index` and drop it; refused when it would overwrite a changed file.
@@ -680,15 +683,15 @@ pub trait Git: Send + Sync {
     /// Record the index (or, with `recording.only`, `HEAD`'s tree with the index's entries at those paths) as a
     /// commit on `HEAD` with `message` (kept byte for byte), committed by the identity the repository's
     /// configuration names and authored by it or by `recording.author_of`'s author, and move `HEAD`'s branch to it.
-    /// `Err` when the tree matches `HEAD`'s and `allow_empty` is false, or the index holds a conflict. It reads the index
-    /// and writes none: a commit asks [`Self::unlocked`] before its hooks run, as git takes the lock then and not after.
+    /// `Err` when the tree matches `HEAD`'s and `allow_empty` is false, or the index holds a conflict; the index is then as
+    /// it was.
     fn commit_index(
         &self,
-        _place: &GitPlace,
-        _message: &str,
-        _recording: &Recording,
+        place: &GitPlace,
+        message: &str,
+        recording: &Recording,
     ) -> Result<Committed, GitError> {
-        Err(GitError::unwritable())
+        self.hold_index(place)?.commit(message, recording)
     }
     /// The message of `commit`, byte for byte as it is stored (`git cat-file`'s, after the headers).
     fn message(&self, _place: &GitPlace, _commit: &Sha) -> Result<String, GitError> {

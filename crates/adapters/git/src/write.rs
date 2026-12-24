@@ -6,10 +6,12 @@
 use std::path::Path;
 
 use specforge_effects::git::{
-    Committed, DiffQuery, DiffSide, Git as _, GitError, GitPlace, Recording, Removal, Sha, Staging,
+    Committed, DiffQuery, DiffSide, Git as _, GitError, GitPlace, HandedMessage, Recording,
+    Removal, Sha,
 };
 
-use crate::head::{head_of, move_head};
+use crate::head::HeldHead;
+use crate::held::{Held, under};
 use crate::racy::write_index;
 use crate::{Gix, failed, id, open};
 
@@ -83,20 +85,6 @@ pub(crate) fn gix_owned(place: &GitPlace) -> Result<gix::Repository, GitError> {
     open(place)
 }
 
-/// Refused when another git holds `place`'s index, before `what` changes anything (D-35(9)). git takes the index's lock
-/// before it changes a file or a ref; libgit2 takes it only when it writes the index, with the files changed by then.
-/// A lock taken after this is libgit2's to find.
-pub(crate) fn unlocked(place: &GitPlace, what: &str) -> Result<(), GitError> {
-    match std::fs::symlink_metadata(place.git_dir.join("index.lock")) {
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        // as libgit2 says it
-        _ => Err(failed(
-            what,
-            &"the index is locked; this might be due to a concurrent or crashed process",
-        )),
-    }
-}
-
 /// The files of a merge, squash, cherry-pick or revert a commit concludes, which git removes once it is recorded. Never
 /// libgit2's `cleanup_state`, which also deletes a rebase's, a bisect's and a sequencer's.
 const CONCLUDED: [&str; 7] = [
@@ -122,117 +110,19 @@ pub(crate) fn conclude(place: &GitPlace) -> Result<(), GitError> {
     Ok(())
 }
 
-/// Where git hands a commit message to a hook: `COMMIT_EDITMSG` in this worktree's git directory.
-fn message_file(place: &GitPlace) -> std::path::PathBuf {
-    place.git_dir.join("COMMIT_EDITMSG")
-}
-
-pub(crate) fn write_commit_message(
-    place: &GitPlace,
-    message: &str,
-) -> Result<std::path::PathBuf, GitError> {
+/// `message` for a commit's hooks, in a file of this commit's own; and where git leaves the last one it wrote
+/// (`COMMIT_EDITMSG`), for a hook that reads that one.
+pub(crate) fn hand_message(place: &GitPlace, message: &str) -> Result<HandedMessage, GitError> {
     owned(place)?;
-    let file = message_file(place);
-    std::fs::write(&file, message).map_err(|e| failed("hand the message to its hook", &e))?;
-    Ok(file)
+    write_message(place, message)?;
+    HandedMessage::new(&place.git_dir, message)
+        .map_err(|e| failed("hand the message to its hook", &e))
 }
 
-pub(crate) fn read_commit_message(place: &GitPlace) -> Result<String, GitError> {
-    std::fs::read_to_string(message_file(place))
-        .map_err(|e| failed("read the message its hook left", &e))
-}
-
-pub(crate) fn stage(place: &GitPlace, staging: &Staging) -> Result<(), GitError> {
-    let repo = libgit2(place)?;
-    unlocked(place, "stage the files")?;
-    let mut index = repo.index().map_err(|e| failed("read the index", &e))?;
-    for path in staging.add.iter().filter(|path| *path != "*") {
-        added(place, &repo, &index, path, staging.force)?;
-    }
-    // Each file staged from the worktree is asked its `filter` attribute first: the first that names a driver
-    // stops the staging (libgit2 runs none, so it would be staged raw), and the refusal names it.
-    let refused = std::cell::RefCell::new(None);
-    let mut unfiltered = |path: &Path, _: &[u8]| -> i32 {
-        // a positive answer skips the file, as libgit2 reads it
-        if staging
-            .except
-            .iter()
-            .any(|except| except == "*" || path.starts_with(except))
-        {
-            return 1;
-        }
-        // a deletion reads no file, so no filter runs on it
-        if !place.toplevel.join(path).exists() {
-            return 0;
-        }
-        if let Err(error) = staged_once(&place.toplevel, path) {
-            *refused.borrow_mut() = Some(error);
-            return -1;
-        }
-        match filter_driver(&repo, path) {
-            Ok(None) => 0,
-            Ok(Some(driver)) => {
-                *refused.borrow_mut() = Some(GitError(format!(
-                    "{} names the filter driver `{}` in its attributes, which specforge does not run: stage it with \
-                     git",
-                    path.display(),
-                    driver
-                )));
-                -1
-            }
-            Err(error) => {
-                *refused.borrow_mut() = Some(error);
-                -1
-            }
-        }
-    };
-    let staged = |e: git2::Error| {
-        refused
-            .borrow_mut()
-            .take()
-            .unwrap_or_else(|| failed("stage the files", &e))
-    };
-    if !staging.add.is_empty() {
-        let option = if staging.force {
-            git2::IndexAddOption::FORCE
-        } else {
-            git2::IndexAddOption::DEFAULT
-        };
-        index
-            .add_all(&staging.add, option, Some(&mut unfiltered))
-            .map_err(staged)?;
-        // a deleted file leaves the index, as `git add <path>` does
-        index
-            .update_all(&staging.add, Some(&mut unfiltered))
-            .map_err(staged)?;
-    }
-    if !staging.remove.is_empty() {
-        index.remove_all(&staging.remove, None).map_err(staged)?;
-    }
-    if staging.all {
-        index
-            .update_all(["*"], Some(&mut unfiltered))
-            .map_err(staged)?;
-    }
-    write_index(&repo, &mut index)
-}
-
-/// `Err` when the file at `path` under `top` has more than one name (ADR 0146): its content would leave in a commit.
-/// A link stages its target's name and a directory (a submodule) nothing of its own, so neither is opened.
-fn staged_once(top: &Path, path: &Path) -> Result<(), GitError> {
-    let file = top.join(path);
-    if !std::fs::symlink_metadata(&file).is_ok_and(|meta| meta.is_file()) {
-        return Ok(());
-    }
-    let opened = specforge_common::regular::open_any(&file)
-        .map_err(|e| failed(&format!("read {}", path.display()), &e))?;
-    specforge_common::regular::refuse_if_linked(&opened).map_err(|why| {
-        let path = path.display();
-        GitError(format!(
-            "{path}: {why}, so nothing was staged: replace it with a plain copy (copy it to a new name, then move the \
-             copy over it), or leave it out with specforge git add --all --except {path}, then run this again"
-        ))
-    })
+/// The last message committed, where git leaves it.
+fn write_message(place: &GitPlace, message: &str) -> Result<(), GitError> {
+    std::fs::write(place.git_dir.join("COMMIT_EDITMSG"), message)
+        .map_err(|e| failed("write COMMIT_EDITMSG", &e))
 }
 
 /// `git rm`: the entries at `paths` out of the index and, unless cached, their files off the disk; nothing changes
@@ -242,8 +132,17 @@ pub(crate) fn remove(
     paths: &[String],
     removal: Removal,
 ) -> Result<Vec<String>, GitError> {
-    let repo = libgit2(place)?;
-    unlocked(place, "remove the files")?;
+    under(place, "remove the files", |repo| {
+        removed(repo, place, paths, removal)
+    })
+}
+
+fn removed(
+    repo: &git2::Repository,
+    place: &GitPlace,
+    paths: &[String],
+    removal: Removal,
+) -> Result<Vec<String>, GitError> {
     let mut index = repo.index().map_err(|e| failed("read the index", &e))?;
     let files: Vec<String> = index
         .iter()
@@ -270,7 +169,7 @@ pub(crate) fn remove(
     }
     if !removal.force {
         for path in &removed {
-            refuse_changed(&repo, path, removal.cached)?;
+            refuse_changed(repo, path, removal.cached)?;
         }
     }
     // every file is found before anything changes, so a refused one leaves the index and the disk as they were
@@ -280,16 +179,24 @@ pub(crate) fn remove(
             files.extend(landing(&place.toplevel, path)?);
         }
     }
+    // the files first, as git: one that cannot go before any went leaves everything as it was
+    let mut gone = files.iter();
+    if let Some(first) = gone.next() {
+        remove_file(&place.toplevel, first)?;
+    }
+    let left: Vec<GitError> = gone
+        .filter_map(|file| remove_file(&place.toplevel, file).err())
+        .collect();
     for path in &removed {
         index
             .remove_path(Path::new(path))
             .map_err(|e| failed(&format!("remove {path} from the index"), &e))?;
     }
-    write_index(&repo, &mut index)?;
-    for file in &files {
-        remove_file(&place.toplevel, file)?;
+    write_index(repo, &mut index)?;
+    match left.into_iter().next() {
+        Some(why) => Err(why),
+        None => Ok(removed.into_iter().collect()),
     }
-    Ok(removed.into_iter().collect())
 }
 
 /// git's pathspecs, parsed and matched by gix and combined as git combines them: a file is named when a spec names
@@ -457,63 +364,37 @@ fn remove_file(top: &Path, file: &Path) -> Result<(), GitError> {
     Ok(())
 }
 
-/// The filter driver `path`'s attributes name (`filter=lfs`), when they name one: git has no driver of its own, so
-/// any is a program the repository's config would run.
-fn filter_driver(repo: &git2::Repository, path: &Path) -> Result<Option<String>, GitError> {
-    let value = repo
-        .get_attr_bytes(path, "filter", git2::AttrCheckFlags::FILE_THEN_INDEX)
-        .map_err(|e| failed("read the attributes", &e))?;
-    Ok(match git2::AttrValue::from_bytes(value) {
-        git2::AttrValue::String(driver) => Some(driver.to_string()),
-        git2::AttrValue::Bytes(driver) => Some(String::from_utf8_lossy(driver).into_owned()),
-        git2::AttrValue::True | git2::AttrValue::False | git2::AttrValue::Unspecified => None,
-    })
+/// Refused while the index of `repo` holds a conflict: a commit has no place for one.
+pub(crate) fn settled(repo: &git2::Repository) -> Result<(), GitError> {
+    let index = repo.index().map_err(|e| failed("read the index", &e))?;
+    match index.has_conflicts() {
+        true => Err(GitError(
+            "the index holds a conflict: resolve it and stage the files first".into(),
+        )),
+        false => Ok(()),
+    }
 }
 
-/// `git add`'s refusals of a path it is given (from the repository's top): one that matches no file on disk or in
-/// the index, and an ignored one the index does not track, unless `force`.
-fn added(
-    place: &GitPlace,
-    repo: &git2::Repository,
-    index: &git2::Index,
-    path: &str,
-    force: bool,
-) -> Result<(), GitError> {
-    let under = format!("{path}/");
-    let tracked = index.iter().any(|entry| {
-        let at = entry.path.as_slice();
-        at == path.as_bytes() || at.starts_with(under.as_bytes())
-    });
-    if tracked {
-        return Ok(());
-    }
-    if std::fs::symlink_metadata(place.toplevel.join(path)).is_err() {
-        return Err(GitError(format!("{path} did not match any files")));
-    }
-    let ignored = repo
-        .is_path_ignored(path)
-        .map_err(|e| failed("read the ignore rules", &e))?;
-    if ignored && !force {
-        return Err(GitError(format!(
-            "{path} is ignored by the repository's ignore rules: it is staged only when forced, as with specforge git commit --force"
-        )));
-    }
-    Ok(())
-}
-
+/// The index `held` recorded as a commit, as a hook may have left it.
 pub(crate) fn commit(
     gix_port: &Gix,
-    place: &GitPlace,
+    held: &Held,
     message: &str,
     recording: &Recording,
 ) -> Result<Committed, GitError> {
+    let (place, repo) = (&held.place, &held.repo);
+    let mut own = libgit2(place)?;
+    let heads = libgit2_read(place)?;
+    let head = HeldHead::of(&heads, place, "commit")?;
+    repo.index()
+        .and_then(|mut index| index.read(true))
+        .map_err(|e| failed("read the index", &e))?;
     // a merge the user resolved concludes as git concludes it: MERGE_HEAD's commits are parents too, and the
     // operation's state (a merge's, a cherry-pick's, a revert's) is ended once the commit is recorded
-    let mut repo = libgit2(place)?;
-    let state = repo.state();
+    let state = own.state();
     let parents = if state == git2::RepositoryState::Merge {
-        let mut parents: Vec<Sha> = head_of(&repo).into_iter().collect();
-        repo.mergehead_foreach(|oid| {
+        let mut parents: Vec<Sha> = head.at.clone().into_iter().collect();
+        own.mergehead_foreach(|oid| {
             parents.push(Sha::new(oid.to_string()));
             true
         })
@@ -546,9 +427,13 @@ pub(crate) fn commit(
         )?),
         None => None,
     };
+    settled(repo)?;
+    write_message(place, message)?;
     let committed = record(
         gix_port,
         place,
+        repo,
+        head,
         message,
         parents,
         recording.allow_empty || merging,
@@ -623,12 +508,18 @@ fn only_tree(
     tree.write_tree_to(repo).map_err(at)
 }
 
-/// Record the index as a commit on `HEAD`: its parents `HEAD`'s commit unless `parents` names them (a merge), its
-/// author the configured identity unless `author` names one, its tree the index's, or `HEAD`'s with the index's
+/// Record the index of `repo` as a commit on `head`: its parents `HEAD`'s commit unless `parents` names them (a merge),
+/// its author the configured identity unless `author` names one, its tree the index's, or `HEAD`'s with the index's
 /// entries at `only`.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "what a commit is made of; a struct would only rename them"
+)]
 pub(crate) fn record(
     gix_port: &Gix,
     place: &GitPlace,
+    repo: &git2::Repository,
+    head: HeldHead<'_>,
     message: &str,
     parents: Option<Vec<Sha>>,
     allow_empty: bool,
@@ -636,19 +527,13 @@ pub(crate) fn record(
     only: &[String],
 ) -> Result<Committed, GitError> {
     let tree = {
-        let repo = libgit2(place)?;
         let mut index = repo.index().map_err(|e| failed("read the index", &e))?;
-        if index.has_conflicts() {
-            return Err(GitError(
-                "the index holds a conflict: resolve it and stage the files first".into(),
-            ));
-        }
         let tree = if only.is_empty() {
             index
                 .write_tree()
                 .map_err(|e| failed("write the index's tree", &e))?
         } else {
-            only_tree(&repo, &index, only)?
+            only_tree(repo, &index, only)?
         };
         gix::ObjectId::from_hex(tree.to_string().as_bytes())
             .map_err(|e| failed("read the index's tree", &e))?
@@ -656,12 +541,7 @@ pub(crate) fn record(
     let repo = gix_owned(place)?;
     let parents: Vec<gix::ObjectId> = match parents {
         Some(named) => named.iter().map(id).collect::<Result<_, _>>()?,
-        None => repo
-            .head_id()
-            .ok()
-            .map(gix::Id::detach)
-            .into_iter()
-            .collect(),
+        None => head.at.iter().map(id).collect::<Result<_, _>>()?,
     };
     let parent = parents.first().copied();
     let parent_tree = match parent {
@@ -712,13 +592,9 @@ pub(crate) fn record(
         })
         .map_err(|e| failed("record the commit", &e))?;
     let sha = Sha::new(sha.to_string());
-    move_head(
-        &libgit2(place)?,
-        place,
-        parent.map(|parent| Sha::new(parent.to_string())).as_ref(),
+    head.move_to(
         &sha,
         &gix::reference::log::message("commit", message.into(), parents.len()).to_string(),
-        || Ok(()),
     )?;
     let files = match &parent {
         Some(parent) => gix_port

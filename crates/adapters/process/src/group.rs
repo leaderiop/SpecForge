@@ -4,6 +4,8 @@
 
 use std::process::{Child, Command};
 
+use specforge_effects::leftover;
+
 /// How many groups the live list holds. shortcut: a run past this many at once is not ended by an interrupt (it still
 /// ends at its deadline); upgrade when the host runs that many processes concurrently.
 const LIVE: usize = 64;
@@ -195,11 +197,30 @@ pub fn live() -> usize {
     live::count()
 }
 
-/// On the host's SIGINT or SIGTERM, end every group the runner holds, then die of the signal as before.
+/// On the host's SIGINT, SIGTERM, SIGHUP or SIGQUIT, the ones git removes its locks on, end every group the runner holds,
+/// remove what the host must not leave behind ([`leftover`]), then die of the signal as before. One the host was started
+/// to ignore (`nohup`) stays ignored.
 #[cfg(unix)]
 pub fn stop_on_interrupt() {
     extern "C" fn on_signal(signal: libc::c_int) {
         live::stop_all();
+        if !leftover::waits(signal) {
+            end(signal);
+        }
+    }
+    /// The host ended by `signal`, with nothing of its own left behind.
+    fn end(signal: libc::c_int) {
+        // SAFETY: unlink(2) and rmdir(2) are async-signal-safe; each path is a NUL-terminated text that is never freed.
+        // The files first, then the directories that held them.
+        #[expect(unsafe_code, reason = "removing the files the host lists")]
+        unsafe {
+            leftover::each(|path| {
+                libc::unlink(path);
+            });
+            leftover::each(|path| {
+                libc::rmdir(path);
+            });
+        }
         // SAFETY: signal(2) and raise(3) are async-signal-safe; the default action ends the host as the signal would.
         #[expect(unsafe_code, reason = "restoring the default action and re-raising")]
         unsafe {
@@ -207,24 +228,48 @@ pub fn stop_on_interrupt() {
             libc::raise(signal);
         }
     }
-    for signal in [libc::SIGINT, libc::SIGTERM] {
+    leftover::ended_by(end);
+    for signal in [libc::SIGINT, libc::SIGTERM, libc::SIGHUP, libc::SIGQUIT] {
         // SAFETY: the handler only touches atomics and async-signal-safe calls.
         #[expect(unsafe_code, reason = "installing the interrupt handler")]
         unsafe {
-            libc::signal(
+            let before = libc::signal(
                 signal,
                 on_signal as extern "C" fn(libc::c_int) as libc::sighandler_t,
             );
+            if before == libc::SIG_IGN {
+                libc::signal(signal, libc::SIG_IGN);
+            }
         }
     }
 }
 
-/// On the host's Ctrl-C or Ctrl-Break (or its console closing), end every Job the runner holds, then let the default
-/// handler end the host.
+/// On the host's Ctrl-C or Ctrl-Break (or its console closing), end every Job the runner holds and remove what the host
+/// must not leave behind ([`leftover`]), then let the default handler end the host.
 #[cfg(windows)]
 pub fn stop_on_interrupt() {
     extern "system" fn on_control(_kind: u32) -> windows_sys::Win32::Foundation::BOOL {
         live::stop_all();
+        // This handler is a thread of its own, so it may wait and allocate. shortcut: five seconds, the time Windows gives
+        // one, for a change that is done whole.
+        for _ in 0..500 {
+            if !leftover::busy() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        let removing = |remove: fn(&str)| {
+            leftover::each(|path| {
+                // SAFETY: a listed path is a NUL-terminated text that is never freed.
+                #[expect(unsafe_code, reason = "reading a path the host lists")]
+                let path = unsafe { std::ffi::CStr::from_ptr(path) };
+                if let Ok(path) = path.to_str() {
+                    remove(path);
+                }
+            });
+        };
+        removing(|path| drop(std::fs::remove_file(path)));
+        removing(|path| drop(std::fs::remove_dir(path)));
         0
     }
     // SAFETY: the handler is a plain function that touches atomics and the Job handles only.

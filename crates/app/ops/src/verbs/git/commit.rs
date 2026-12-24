@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 use specforge_common::remedy::printable;
-use specforge_effects::git::{GitError, GitPlace, Recording, Removal, Staging};
+use specforge_effects::git::{GitError, GitPlace, Recording, Removal, Sha, Staging};
 use specforge_effects::process::{OUTPUT_CAP, USER_CEILING};
 use specforge_effects::{
     Ceiling, EffectRequest, EnvVar, Output, ProcessClass, ProcessRequest, RealFs, Shown,
@@ -61,8 +61,8 @@ pub fn commit(verbs: &Verbs, request: &CommitRequest) -> Result<CommitAnswer, Op
     let place = verbs.place_to_write("commit")?;
     refuse_signing(verbs, &place, Signed::Commit)?;
     let git = &verbs.ports().git;
-    // as git: before anything is staged or any hook runs
-    git.unlocked(&place).map_err(write_failed)?;
+    // as git: before anything is staged or any hook runs. Dropped by any refusal below, the index is as it was.
+    let mut held = git.hold_index(&place).map_err(write_failed)?;
     let reused = request
         .reuse_message
         .as_deref()
@@ -72,7 +72,7 @@ pub fn commit(verbs: &Verbs, request: &CommitRequest) -> Result<CommitAnswer, Op
         Some(sha) => git.message(&place, sha).map_err(write_failed)?,
         None => request.message.clone(),
     };
-    let mut message = cleaned(&typed).ok_or_else(empty_message)?;
+    let message = cleaned(&typed).ok_or_else(empty_message)?;
     let only = held_from_top(verbs, &place, &request.only)?;
     let mut add = held_from_top(verbs, &place, &request.add)?;
     add.extend(only.iter().cloned());
@@ -83,37 +83,28 @@ pub fn commit(verbs: &Verbs, request: &CommitRequest) -> Result<CommitAnswer, Op
         force: request.force,
         except: Vec::new(),
     };
-    if staging != Staging::default() {
-        git.stage(&place, &staging).map_err(write_failed)?;
+    let stages = staging != Staging::default();
+    if stages {
+        held.stage(&staging).map_err(write_failed)?;
     }
+    held.settled().map_err(write_failed)?;
     let hooks = Hooks::of(verbs, &place)?;
     let verify = !request.no_verify;
-    if verify {
-        hooks.run("pre-commit", &[])?;
-    }
-    // As git: the message is written to COMMIT_EDITMSG whatever hooks exist, `prepare-commit-msg` is handed it as
-    // a `message` (`-m`) even under --no-verify, and `commit-msg` then; what they leave is cleaned again.
-    let file = git
-        .write_commit_message(&place, &message)
-        .map_err(write_failed)?
-        .to_string_lossy()
-        .into_owned();
-    // as git hands the hook its source: `commit` and the commit for -C, else `message`
-    let source = match &reused {
-        Some(sha) => vec![file.clone(), "commit".to_string(), sha.as_str().to_string()],
-        None => vec![file.clone(), "message".to_string()],
+    let message = match hooks.before(verify) {
+        false => message,
+        // as git: what this commit staged is the lock's until it is recorded, and its hooks stage into that; a commit of
+        // the index as it stands lets it go while they run, so that one can stage a file with git
+        true if stages => handed(&hooks, held.file(), verify, &message, reused.as_ref())?,
+        true => {
+            drop(held);
+            let index = place.index_file();
+            let message = handed(&hooks, &index, verify, &message, reused.as_ref())?;
+            held = git.hold_index(&place).map_err(write_failed)?;
+            message
+        }
     };
-    hooks.run("prepare-commit-msg", &source)?;
-    if verify {
-        hooks.run("commit-msg", &[file])?;
-    }
-    message = git
-        .read_commit_message(&place)
-        .map_err(write_failed)
-        .and_then(|edited| cleaned(&edited).ok_or_else(empty_message))?;
-    let committed = git
-        .commit_index(
-            &place,
+    let committed = held
+        .commit(
             &message,
             &Recording {
                 allow_empty: request.allow_empty,
@@ -124,7 +115,7 @@ pub fn commit(verbs: &Verbs, request: &CommitRequest) -> Result<CommitAnswer, Op
         .map_err(write_failed)?;
     if verify {
         // as git: the commit is made, whatever post-commit answers
-        let _ = hooks.run("post-commit", &[]);
+        let _ = hooks.run("post-commit", &place.index_file(), &[]);
     }
     Ok(CommitAnswer {
         sha: committed.sha.as_str().to_string(),
@@ -136,6 +127,37 @@ pub fn commit(verbs: &Verbs, request: &CommitRequest) -> Result<CommitAnswer, Op
             .collect(),
         files: committed.files,
     })
+}
+
+/// `message` as the hooks that run before a commit leave it, `index` the index they read and stage into. As git:
+/// `prepare-commit-msg` is handed it as a `message` (`-m`) even without `verify`, and `commit-msg` then; what they leave
+/// is cleaned again. The file they are handed is this commit's alone, so no other commit's message is read back.
+fn handed(
+    hooks: &Hooks<'_>,
+    index: &Path,
+    verify: bool,
+    message: &str,
+    reused: Option<&Sha>,
+) -> Result<String, OpError> {
+    if verify {
+        hooks.run("pre-commit", index, &[])?;
+    }
+    let git = &hooks.verbs.ports().git;
+    let handed = git
+        .hand_message(hooks.place, message)
+        .map_err(write_failed)?;
+    let file = handed.file().to_string_lossy().into_owned();
+    // as git hands the hook its source: `commit` and the commit for -C, else `message`
+    let source = match reused {
+        Some(sha) => vec![file.clone(), "commit".to_string(), sha.as_str().to_string()],
+        None => vec![file.clone(), "message".to_string()],
+    };
+    hooks.run("prepare-commit-msg", index, &source)?;
+    if verify {
+        hooks.run("commit-msg", index, &[file])?;
+    }
+    let edited = handed.read().map_err(write_failed)?;
+    cleaned(&edited).ok_or_else(empty_message)
 }
 
 /// What `git add` is asked.
@@ -249,7 +271,7 @@ pub fn hook_run(
         ));
     }
     let place = verbs.place_to_write("hook run")?;
-    let ran = Hooks::of(verbs, &place)?.run_for(name, args, false)?;
+    let ran = Hooks::of(verbs, &place)?.run_for(name, &place.index_file(), args, false)?;
     if !ran && !ignore_missing {
         return Err(OpError::new(
             OpErrorKind::PreconditionFailed,
@@ -470,16 +492,30 @@ impl<'v> Hooks<'v> {
         meta.is_file().then_some(hook)
     }
 
-    /// Run the hook `name` with `args` in the working tree's top, when it is there: its output goes to stderr, so
-    /// stdout keeps the answer. A hook that fails refuses; one that cannot run refuses too (fail closed) and names
-    /// `--no-verify`.
-    pub(super) fn run(&self, name: &str, args: &[String]) -> Result<(), OpError> {
-        self.run_for(name, args, true).map(|_| ())
+    /// Whether a hook runs before a commit is recorded, `verify` or not.
+    fn before(&self, verify: bool) -> bool {
+        let skipped = |name: &str| !verify && name != "prepare-commit-msg";
+        ["pre-commit", "prepare-commit-msg", "commit-msg"]
+            .into_iter()
+            .any(|name| !skipped(name) && self.find(name).is_some())
+    }
+
+    /// Run the hook `name` with `args` in the working tree's top over the index at `index`, when it is there: its output
+    /// goes to stderr, so stdout keeps the answer. A hook that fails refuses; one that cannot run refuses too (fail
+    /// closed) and names `--no-verify`.
+    pub(super) fn run(&self, name: &str, index: &Path, args: &[String]) -> Result<(), OpError> {
+        self.run_for(name, index, args, true).map(|_| ())
     }
 
     /// [`Hooks::run`], and whether the hook was there to run; a failure names the commit it stops only when
     /// `committing`.
-    fn run_for(&self, name: &str, args: &[String], committing: bool) -> Result<bool, OpError> {
+    fn run_for(
+        &self,
+        name: &str,
+        index: &Path,
+        args: &[String],
+        committing: bool,
+    ) -> Result<bool, OpError> {
         let Some(hook) = self.find(name) else {
             return Ok(false);
         };
@@ -499,13 +535,7 @@ impl<'v> Hooks<'v> {
             argv,
             env: vec![EnvVar {
                 name: "GIT_INDEX_FILE".to_string(),
-                value: Some(
-                    self.place
-                        .git_dir
-                        .join("index")
-                        .to_string_lossy()
-                        .into_owned(),
-                ),
+                value: Some(index.to_string_lossy().into_owned()),
             }],
             stdin: Some(Vec::new()),
             deadline_ms: u64::try_from(USER_CEILING.as_millis()).unwrap_or(u64::MAX),

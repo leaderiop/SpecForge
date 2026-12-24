@@ -137,9 +137,9 @@ git installed. `GitCli` is deleted, with no shim.
   guest calls them.
 - Writes use gix where the spike below shows it covers them, and vendored libgit2 (`git2`) for the rest: C at build
   time, nothing to install (S-D1, S-D2). `git commit` runs the repository's `pre-commit`, `prepare-commit-msg`,
-  `commit-msg` and `post-commit` hooks through the Process port, as git runs them: the message is written to
-  `COMMIT_EDITMSG` whatever hooks exist, and `prepare-commit-msg` (handed `message`, as for `-m`) runs under
-  `--no-verify` too. It refuses when a hook exists that cannot run, or when the configuration asks to sign.
+  `commit-msg` and `post-commit` hooks through the Process port, as git runs them: they are handed the message in a
+  file of this commit's own, `COMMIT_EDITMSG` keeps it whatever hooks exist, and `prepare-commit-msg` (handed
+  `message`, as for `-m`) runs under `--no-verify` too. It refuses when a hook exists that cannot run, or when the configuration asks to sign.
 
 ### The S2 spike
 
@@ -348,3 +348,33 @@ path is held to the roots, the host's own state stays withheld.
 - **What stays.** Only push, fetch, `ls-remote` and `remote show` (D6): new-workspace, remove-workspace and
   worktree-path-safety's pin now call only specforge. Each side of the pin is one reader's spelling (links resolved), so
   aliases such as `/var` and `/private/var` compare equal.
+
+## Amendment (2026-12-24, what a verb takes before it changes anything)
+
+A verb that found a lock half-way had already moved files, a ref or the index, and two commits made at once could take
+each other's message. So a verb that writes takes what it needs before its first change and holds it to the end, as git
+does, and one that cannot take it refuses with nothing moved.
+
+- **The index.** `index.lock` is made, not looked for: where another git holds it, or the git directory cannot be
+  written, nothing has moved. The verb works on a copy beside it (`index.lock.d/index`), which becomes the lock and then
+  the index, each in one rename. A verb that is refused, `commit` with its `-a` or paths too, leaves the index as it was.
+- **`HEAD` and its branch.** What moves them holds `HEAD.lock` and the branch's own from before the first file is
+  written: `commit`, `merge`, `reset`, `cherry-pick`, `revert`, their `--abort`, `stash push`, and `switch` (`HEAD` alone).
+  `stash push` asks for `refs/stash.lock` too.
+- **`packed-refs`.** A branch, a tag and `switch -c` are made while another git holds `packed-refs.lock`, as in git:
+  libgit2 makes them, since gix 0.84 takes that lock to make any ref. Deleting a branch needs it.
+- **What git needs no lock for** takes none: `switch -c <branch>` where `HEAD` is, a soft reset, a tag.
+- **A refusal for a lock names the lock's path**, and says what to do when no git runs any more.
+- **A commit's message is its own.** The hooks are handed `specforge-commit-<pid>-<n>/COMMIT_EDITMSG` in the git
+  directory, and what they left of it is what is recorded; the repository's `COMMIT_EDITMSG`, which every commit writes, is
+  written under the locks and read by nobody. A plain `commit` gives the index up while its hooks run, so a hook may
+  stage, and takes it again before it records; one that stages keeps it, and its hooks are told the copy by
+  `GIT_INDEX_FILE`, as in git.
+- **Stopped half-way.** SIGINT, SIGTERM, SIGHUP and SIGQUIT take the locks, the copy and the message away, as git's own
+  handler does. A verb that has begun to change something ends that first (a commit and its index, a merge's files and its
+  ref); a second signal ends it at once. After SIGKILL the locks stay, as git's do, and the refusal names them.
+- **Staging reads the files it is asked for.** libgit2's `add_all` compares the whole worktree and maps each changed file
+  into memory, so a file somebody was saving meanwhile refused the staging, or ended the process with the lock held.
+  `add` and `commit` stage file by file, as git does; and a path is a path, not a pattern, so `a[1].txt` no longer takes
+  `a1.txt` with it. An entry whose file cannot be compared when the index is written is taken for changed, as in git.
+- **A branch checked out in another worktree** is not switched to, as in git: a commit in one would move the other's.

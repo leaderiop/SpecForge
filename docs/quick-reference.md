@@ -122,7 +122,7 @@ specforge git worktree add|remove|prune DIR        # add --branch B [--create]; 
 specforge git merge B [--ff-only|--no-ff]          # {sha,fast_forward,conflicts:[{path,kind}]}: conflicts exit 1
 specforge git reset [--soft|--hard --yes] REV      # {sha,mode}; --hard over changes needs --yes
 specforge git restore [--staged] [--source REV] P  # {restored}
-specforge git stash push|pop|list                  # push -m M -u; pop [N]; {stashes:[{index,message,sha}]}
+specforge git stash push|pop|list                  # push -m M -u: {sha}, null when nothing changed; pop [N]; {stashes:[{index,message,sha}]}
 specforge git cherry-pick|revert REV               # as merge: the new sha, or the conflicts (exit 1)
 
 # Extensions & registry

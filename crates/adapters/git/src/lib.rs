@@ -13,14 +13,15 @@ use std::path::{Path, PathBuf};
 use gix::bstr::ByteSlice as _;
 use gix::sec::trust::DefaultForLevel as _;
 use specforge_effects::git::{
-    Blob, CommitFile, Committed, DiffQuery, DiffSide, Git, GitBlob, GitBranch, GitBranchRef,
-    GitError, GitFileDiff, GitLog, GitPlace, GitRemote, GitStash, GitStatus, GitSubmodule,
-    GitWorktree, Located, LogQuery, Merged, Merging, ObjectKind, RENAME_PAIRS, Recording, Removal,
-    ResetMode, Restoring, Sha, Sized, Staging, SwitchTo, TreeEntry,
+    Blob, CommitFile, DiffQuery, DiffSide, Git, GitBlob, GitBranch, GitBranchRef, GitError,
+    GitFileDiff, GitLog, GitPlace, GitRemote, GitStash, GitStatus, GitSubmodule, GitWorktree,
+    HandedMessage, HeldIndex, Located, LogQuery, Merged, Merging, ObjectKind, RENAME_PAIRS,
+    Removal, ResetMode, Restoring, Sha, Sized, Staging, SwitchTo, TreeEntry,
 };
 
 mod branching;
 mod head;
+mod held;
 mod history;
 mod locate;
 mod merging;
@@ -28,6 +29,7 @@ mod racy;
 mod redirects;
 mod refs;
 use refs::{branch_of, local_branch};
+mod staging;
 mod status;
 #[cfg(feature = "testing")]
 pub mod testing;
@@ -584,16 +586,21 @@ impl Git for Gix {
         write::writable(place)
     }
 
-    fn write_commit_message(&self, place: &GitPlace, message: &str) -> Result<PathBuf, GitError> {
-        write::write_commit_message(place, message)
+    fn hold_index(&self, place: &GitPlace) -> Result<Box<dyn HeldIndex + '_>, GitError> {
+        Ok(Box::new(held::Lent {
+            port: self,
+            held: held::Held::of(place, "commit")?,
+        }))
     }
 
-    fn read_commit_message(&self, place: &GitPlace) -> Result<String, GitError> {
-        write::read_commit_message(place)
+    fn hand_message(&self, place: &GitPlace, message: &str) -> Result<HandedMessage, GitError> {
+        write::hand_message(place, message)
     }
 
     fn stage(&self, place: &GitPlace, staging: &Staging) -> Result<(), GitError> {
-        write::stage(place, staging)
+        held::under(place, "stage the files", |repo| {
+            staging::stage(repo, place, staging)
+        })
     }
 
     fn remove(
@@ -603,19 +610,6 @@ impl Git for Gix {
         removal: Removal,
     ) -> Result<Vec<String>, GitError> {
         write::remove(place, paths, removal)
-    }
-
-    fn unlocked(&self, place: &GitPlace) -> Result<(), GitError> {
-        write::unlocked(place, "commit")
-    }
-
-    fn commit_index(
-        &self,
-        place: &GitPlace,
-        message: &str,
-        recording: &Recording,
-    ) -> Result<Committed, GitError> {
-        write::commit(self, place, message, recording)
     }
 
     fn message(&self, place: &GitPlace, commit: &Sha) -> Result<String, GitError> {
@@ -648,7 +642,7 @@ impl Git for Gix {
     }
 
     fn switch(&self, place: &GitPlace, name: &str, to: SwitchTo<'_>) -> Result<(), GitError> {
-        racy::kept(place, || branching::switch(place, name, to))
+        branching::switch(place, name, to)
     }
 
     fn worktree_add(&self, place: &GitPlace, path: &Path, branch: &str) -> Result<(), GitError> {
@@ -682,11 +676,11 @@ impl Git for Gix {
     }
 
     fn merge(&self, place: &GitPlace, theirs: &Sha, merging: &Merging) -> Result<Merged, GitError> {
-        racy::kept(place, || merging::merge(self, place, theirs, merging))
+        merging::merge(self, place, theirs, merging)
     }
 
     fn reset(&self, place: &GitPlace, to: &Sha, mode: ResetMode) -> Result<(), GitError> {
-        racy::kept(place, || merging::reset(place, to, mode))
+        merging::reset(place, to, mode)
     }
 
     fn restore(
@@ -695,7 +689,7 @@ impl Git for Gix {
         paths: &[String],
         restoring: &Restoring,
     ) -> Result<(), GitError> {
-        racy::kept(place, || merging::restore(place, paths, restoring))
+        merging::restore(place, paths, restoring)
     }
 
     fn stash_push(
@@ -703,12 +697,12 @@ impl Git for Gix {
         place: &GitPlace,
         message: Option<&str>,
         untracked: bool,
-    ) -> Result<Sha, GitError> {
-        racy::kept(place, || merging::stash_push(place, message, untracked))
+    ) -> Result<Option<Sha>, GitError> {
+        merging::stash_push(place, message, untracked)
     }
 
     fn stash_pop(&self, place: &GitPlace, index: usize) -> Result<(), GitError> {
-        racy::kept(place, || merging::stash_pop(place, index))
+        merging::stash_pop(place, index)
     }
 
     fn stashes(&self, place: &GitPlace) -> Result<Vec<GitStash>, GitError> {
@@ -722,17 +716,15 @@ impl Git for Gix {
         revert: bool,
         record: bool,
     ) -> Result<Merged, GitError> {
-        racy::kept(place, || {
-            if record {
-                merging::pick(self, place, commit, revert)
-            } else {
-                merging::pick_staged(place, commit, revert)
-            }
-        })
+        if record {
+            merging::pick(self, place, commit, revert)
+        } else {
+            merging::pick_staged(place, commit, revert)
+        }
     }
 
     fn pick_end(&self, place: &GitPlace, abort: bool) -> Result<bool, GitError> {
-        racy::kept(place, || merging::pick_end(place, abort))
+        merging::pick_end(place, abort)
     }
 
     fn names_a_remote(&self, source: &str) -> bool {

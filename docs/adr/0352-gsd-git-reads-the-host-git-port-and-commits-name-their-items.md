@@ -85,8 +85,8 @@ repository it found are decided the same way, each by what git does with it:
 - `GIT_INDEX_FILE` replaces the index. git sets it for the pre-commit hook of `commit -a` and `commit <paths>` to a
   temporary index in the git directory, the one it is about to commit, so a hook reading the repository's own index
   would see another status than the one committed. One naming a file in the repository's git directory is read by
-  `status` and by a diff of the index or the worktree; one naming any other file refuses. A write by a verb is never
-  pointed at it: git holds `index.lock` while its hook runs, and a write takes that lock.
+  `status` and by a diff of the index or the worktree, and written by a verb, which takes that index's own lock, so what
+  a hook stages is in the commit as in git; one naming any other file refuses.
 
 In no repository only `GIT_DIR` and `GIT_WORK_TREE` refuse: git reads the others only of a repository it found.
 The repository found is held to the call's roots, as a person's verbs hold theirs: a `.git` file or link, a

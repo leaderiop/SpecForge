@@ -577,7 +577,10 @@ impl Action {
                 terminal,
                 ports,
                 |v| git::stash_push(v, args.message.as_deref(), args.include_untracked),
-                |t, a| outln!(t, "stashed {}", &a.sha[..a.sha.len().min(7)]),
+                |t, a| match &a.sha {
+                    Some(sha) => outln!(t, "stashed {}", &sha[..sha.len().min(7)]),
+                    None => outln!(t, "nothing to stash"),
+                },
             ),
             Action::Stash(StashAction::Pop(args)) => answer(
                 &args.verb,

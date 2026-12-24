@@ -1,6 +1,10 @@
 //! What a write of the port is told, and what it answers.
 
-use super::Sha;
+use std::path::Path;
+use std::sync::atomic::{AtomicU32, Ordering};
+
+use super::{GitError, Sha};
+use crate::leftover::{Leftover, whole};
 
 /// What `git add` stages, or a commit before it records the index: paths from the repository's top.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -121,4 +125,60 @@ pub enum SwitchTo<'a> {
     Existing,
     MadeHere,
     MadeAt(&'a Sha),
+}
+
+/// The index of one worktree while a commit holds its lock ([`Git::hold_index`](super::Git::hold_index)). Dropped, the
+/// index is as it was before it was held.
+pub trait HeldIndex {
+    /// The file the held index is in: what a hook that runs meanwhile is told to read and to stage into.
+    fn file(&self) -> &Path;
+    /// Write `staging` into it.
+    fn stage(&mut self, staging: &Staging) -> Result<(), GitError>;
+    /// Refused while it holds a conflict, as git refuses a commit before its hooks and its message.
+    fn settled(&self) -> Result<(), GitError>;
+    /// Record it, as a hook may have left it, as [`Git::commit_index`](super::Git::commit_index) says, and put it in the
+    /// index's place.
+    fn commit(self: Box<Self>, message: &str, recording: &Recording)
+    -> Result<Committed, GitError>;
+}
+
+/// A commit's message in a file of its own, `<git directory>/specforge-commit-<process>-<n>/COMMIT_EDITMSG`, for the
+/// hooks that read and edit it: another commit of the same worktree writes another file, where git's own one is
+/// everybody's. Removed when it is dropped.
+#[derive(Debug)]
+pub struct HandedMessage {
+    file: Leftover,
+    _dir: Leftover,
+}
+
+impl HandedMessage {
+    /// `message` handed over in the git directory `dir`.
+    pub fn new(dir: &Path, message: &str) -> std::io::Result<Self> {
+        static MADE: AtomicU32 = AtomicU32::new(0);
+        let made = loop {
+            let n = MADE.fetch_add(1, Ordering::Relaxed);
+            let own = dir.join(format!("specforge-commit-{}-{n}", std::process::id()));
+            let made = whole(|| std::fs::create_dir(&own).map(|()| Leftover::at(&own)));
+            match made {
+                Ok(made) => break made,
+                // One a process of this id left when it was killed.
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+                Err(e) => return Err(e),
+            }
+        };
+        // listed before it is made: the directory is this process's own
+        let file = Leftover::at(&made.path().join("COMMIT_EDITMSG"));
+        std::fs::write(file.path(), message)?;
+        Ok(HandedMessage { file, _dir: made })
+    }
+
+    pub fn file(&self) -> &Path {
+        self.file.path()
+    }
+
+    /// The message as the hooks left it.
+    pub fn read(&self) -> Result<String, GitError> {
+        std::fs::read_to_string(self.file())
+            .map_err(|e| GitError(format!("git cannot read the message its hook left: {e}")))
+    }
 }
