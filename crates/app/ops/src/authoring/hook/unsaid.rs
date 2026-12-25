@@ -10,11 +10,20 @@
 use std::path::Path;
 
 use specforge_common::remedy::printable_lines;
+use specforge_project::Environment;
 use specforge_protocol_types::{Decision, HookEvent, OnFailure};
 
 use super::{Outcome, facts, facts::Place, patch};
 use crate::extension::PROJECT_FILE;
 use crate::host::HostHookEvent;
+
+/// Whether `env`'s project cannot say what it declares of the hook routed `route`: it says nothing for sure, or it had
+/// refused what may be that hook.
+pub fn cannot_say(env: &Environment, route: &str) -> bool {
+    let build = env.registries();
+    crate::extension::undeclared(env).is_some()
+        || (build.hook(route).is_none() && build.refused_hook(route).is_some())
+}
 
 /// Whether a deny of `event` stops an action before it happens: a tool call or a commit.
 pub fn stops_an_action(event: HookEvent) -> bool {

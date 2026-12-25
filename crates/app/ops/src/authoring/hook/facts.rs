@@ -80,11 +80,16 @@ impl<'a> Place<'a> {
 
     /// `path` from the project's root with `/`, when it lies inside.
     pub fn key(&self, path: &str) -> Option<String> {
+        self.inside(path).map(|(_, key)| key)
+    }
+
+    /// [`Self::key`], and the folder it is from: the worktree's file and the main checkout's are two files of one key.
+    pub fn inside(&self, path: &str) -> Option<(&'a Path, String)> {
         let landed = self.landing(path);
         (self.worktree.into_iter().chain([self.root])).find_map(|base| {
             let real = std::fs::canonicalize(base).unwrap_or_else(|_| base.to_path_buf());
             let rel = landed.strip_prefix(&real).ok()?;
-            Some(rel.to_string_lossy().replace('\\', "/"))
+            Some((base, rel.to_string_lossy().replace('\\', "/")))
         })
     }
 }

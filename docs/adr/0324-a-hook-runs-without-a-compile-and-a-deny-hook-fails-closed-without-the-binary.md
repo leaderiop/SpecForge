@@ -48,11 +48,16 @@ silently skipped.
 - **D-K20c-9e (2026-12-24).** An event is judged by each project it touches, and any deny denies: a file by the project
   it is in, a call that names no file by the project of the event's folder, and either way by the project whose
   installed line runs. So neither a `cd`, a project nested in the first nor an event that names no folder opens a guard.
+  - A project that cannot say what it declares (D-K20c-9c) judges only where the hook that runs is installed in it, that
+    is where one of its host files holds the hook's route or cannot be read, or where its own line is the one that runs
+    (amended 2026-12-25). A test's broken fixture, or a neighbour that names an extension this machine does not have, was
+    never guarded: the line's own project judges a call on its files alone.
   - A team commits the file a line is in, so the line names no folder. The host says where it started
     (`CLAUDE_PROJECT_DIR`, `CURSOR_PROJECT_DIR`); without that, the line is looked for in the host's file at or above the
     event's folder and the hook process's.
   - A linked worktree with no `specforge.json` is judged as the same path of its main checkout, its own files read. It
-    is one when its `.git` names a record of the main checkout that names it back.
+    is one when its `.git` names a record of the main checkout that names it back. A call from it that names the main
+    checkout's file is judged on that file's text, and one that names both on each's (2026-12-25).
   - A project that does not declare the hook is not heard beside one that does. Asks and allows: an ask holds over an
     allow, and an allow, which spares the person's own confirmation, stands when each of them gives it.
 - **D-K20c-9a.** `specforge hook` never exits 2 on its own refusals (an unknown host or event, a usage error): it

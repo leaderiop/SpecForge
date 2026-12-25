@@ -189,8 +189,12 @@ fn a_file_is_judged_by_the_project_it_is_in() {
     let input = json!({"file_path": "plain/spec/a.spec", "content": "x"});
     let (denied, said) = wired.asks("claude-code", SPECS, &call, "Write", &input);
     assert!(!denied, "{said}");
-    // One whose file is refused cannot say: its files are held, but for the way out.
+    // One whose file is refused cannot say: guarded there, its files are held, but for the way out.
     write(&root.join("plain/specforge.json"), "{");
+    let (denied, said) = wired.asks("claude-code", SPECS, &call, "Write", &input);
+    assert!(!denied, "never guarded: {said}");
+    let settings = std::fs::read_to_string(root.join(".claude/settings.json")).unwrap();
+    write(&root.join("plain/.claude/settings.json"), &settings);
     let (denied, said) = wired.asks("claude-code", SPECS, &call, "Write", &input);
     assert!(denied && said.contains("plain/specforge.json"), "{said}");
     let mend = json!({"file_path": "plain/specforge.json", "content": PLAIN});
@@ -252,5 +256,155 @@ fn a_worktree_with_no_project_file_is_judged_as_its_main_checkout() {
             &json!({"command": "ls"}),
         );
         assert!(!denied, "{name}: {said}");
+    }
+}
+
+/// The calls that name `file` and that the hook routed `route` judges, as `host` spells them.
+fn naming(host: &str, route: &str, file: &str) -> Vec<(&'static str, Value)> {
+    let patch = format!("*** Begin Patch\n*** Add File: {file}\n+x\n*** End Patch\n");
+    match (route, host) {
+        (SPECS, "codex") => vec![("apply_patch", json!({ "command": patch }))],
+        (SPECS, _) => vec![("Write", json!({ "file_path": file, "content": "x" }))],
+        // Codex reads a file with its shell, which names none.
+        (_, "codex") => Vec::new(),
+        _ => vec![
+            ("Read", json!({ "file_path": file })),
+            ("Grep", json!({ "pattern": "x", "path": file })),
+            ("Glob", json!({ "pattern": "*", "path": file })),
+        ],
+    }
+}
+
+/// RR22-05: a neighbour or a fixture that cannot say what it declares judges a call only where the hook guards it.
+#[specforge_test_macros::test(requirement = "FEATURE-013")]
+fn a_broken_project_never_guarded_holds_nobody_s_call() {
+    let wired = Wired::new();
+    let root = wired.root();
+    let beside = tempfile::tempdir().unwrap();
+    let beside = std::fs::canonicalize(beside.path()).unwrap();
+    let missing =
+        r#"{"name": "in", "version": "0.1.0", "spec_root": "spec", "extensions": ["@not/here"]}"#;
+    let call = Call {
+        cwd: Some(&root),
+        process: &root,
+        env: &[],
+    };
+    for (at, config) in [
+        (root.join("fixtures/broken"), "{"),
+        (root.join("fixtures/unknown"), missing),
+        (beside.join("theirs"), "{"),
+        (beside.join("other"), missing),
+    ] {
+        write(&at.join("specforge.json"), config);
+        write(&at.join("README.md"), "hello\n");
+        let asked = |route: &str, file: &str, denies: Option<&str>| {
+            let named = at.join(file).display().to_string();
+            for (host, _) in HOSTS {
+                for (tool, input) in naming(host, route, &named) {
+                    let (denied, said) = wired.asks(host, route, &call, tool, &input);
+                    let case = format!("{host}: {route}: {tool} {named}: {said}");
+                    assert_eq!(denied, denies.is_some(), "{case}");
+                    assert!(denies.is_none_or(|why| said.contains(why)), "{case}");
+                }
+            }
+        };
+        asked(SECRET, "README.md", None);
+        asked(SPECS, "spec/a.spec", None);
+        // The healthy project's guard still judges the file.
+        for (host, tool) in [("claude-code", "Read"), ("cursor", "Read")] {
+            let input = json!({"file_path": at.join(".env")});
+            let (denied, said) = wired.asks(host, SECRET, &call, tool, &input);
+            assert!(denied && !said.contains("cannot judge"), "{host}: {said}");
+        }
+        // From the broken project's own folder, the line is still the healthy one's.
+        if at.starts_with(&root) {
+            let inside = Call {
+                cwd: Some(&at),
+                process: &at,
+                env: &[],
+            };
+            let ls = json!({"command": "ls"});
+            let (denied, said) = wired.asks("claude-code", SECRET, &inside, "Bash", &ls);
+            assert!(!denied, "{said}");
+        }
+        // Another hook installed there is not this one.
+        let theirs = at.join(".cursor/hooks.json");
+        write(
+            &theirs,
+            r#"{"command": "specforge hook gsd.write_guard --host cursor"}"#,
+        );
+        asked(SECRET, "README.md", None);
+        // Guarded there, by any host's file: it holds the calls on its files.
+        write(
+            &theirs,
+            r#"{"command": "specforge hook gsd.secret_read_guard --host cursor"}"#,
+        );
+        asked(SECRET, "README.md", Some("cannot judge"));
+        asked(SPECS, "spec/a.spec", None);
+        // A host file that cannot be read may hold any.
+        std::fs::remove_file(&theirs).unwrap();
+        std::fs::create_dir(&theirs).unwrap();
+        asked(SECRET, "README.md", Some("cannot judge"));
+        asked(SPECS, "spec/a.spec", Some("cannot judge"));
+    }
+}
+
+/// RR22-06: from a worktree judged as its main checkout, each file is judged on its own text.
+#[specforge_test_macros::test(requirement = "FEATURE-013")]
+fn a_guard_reads_the_file_the_call_names() {
+    let wired = Wired::new();
+    let root = wired.root();
+    let tree = root.join(".wt/in");
+    let git = root.join(".git/worktrees/in");
+    write(&tree.join(".git"), &format!("gitdir: {}\n", git.display()));
+    write(
+        &git.join("gitdir"),
+        &format!("{}\n", tree.join(".git").display()),
+    );
+    write(
+        &tree.join("spec/a.spec"),
+        &CLEAN.replace("tier v1", "tier v2"),
+    );
+    let main = root.join("spec/a.spec").display().to_string();
+    let own = tree.join("spec/a.spec").display().to_string();
+    let patch = |files: &[(&str, &str, &str)]| {
+        let sections = files.iter().map(|(file, old, new)| {
+            format!("*** Update File: {file}\n@@\n-  {old}\n+  {old}\n+  {new}\n")
+        });
+        let sections: String = sections.collect();
+        format!("*** Begin Patch\n{sections}*** End Patch\n")
+    };
+    let hand = "status complete";
+    let fine = "// a note";
+    for from in [&tree, &root] {
+        let call = Call {
+            cwd: Some(from),
+            process: from,
+            env: &[],
+        };
+        for (file, tier) in [(&main, "tier v1"), (&own, "tier v2")] {
+            for (added, denies) in [(hand, true), (fine, false)] {
+                let edit = json!({"file_path": file, "old_string": tier,
+                                  "new_string": format!("{tier}\n  {added}")});
+                for host in ["claude-code", "cursor"] {
+                    let (denied, said) = wired.asks(host, SPECS, &call, "Edit", &edit);
+                    assert_eq!(denied, denies, "{host}: {file}: {added}: {said}");
+                }
+                let patch = json!({ "command": patch(&[(file, tier, added)]) });
+                let (denied, said) = wired.asks("codex", SPECS, &call, "apply_patch", &patch);
+                assert_eq!(denied, denies, "{file}: {added}: {said}");
+            }
+        }
+        for (one, two, denies) in [(hand, fine, true), (fine, hand, true), (fine, fine, false)] {
+            let both = patch(&[(&main, "tier v1", one), (&own, "tier v2", two)]);
+            let (denied, said) = wired.asks(
+                "codex",
+                SPECS,
+                &call,
+                "apply_patch",
+                &json!({ "command": both }),
+            );
+            assert_eq!(denied, denies, "{one}, {two}: {said}");
+        }
     }
 }

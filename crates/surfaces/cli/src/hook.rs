@@ -2,8 +2,8 @@
 //! 0292): the command a host's hook runs. The host's event is read from stdin through the host's adapter, filtered by
 //! the flags before anything is loaded, and, if it is one the hook fires on, answered by the hook in each project that
 //! judges it ([`projects`]): the ones its files are in, or the one of its folder, and the one whose line runs, where any
-//! deny denies (D-36(6)). The answer is written in the host's protocol. A hook never fails its host: whatever goes wrong
-//! answers by the hook's own policy (`on_failure`; the spec guard denies), and allows only where no hook of the project
+//! deny denies (D-36(6)); one that cannot say what it declares only where this hook guards it (D-37(4)). The answer is
+//! written in the host's protocol. A hook never fails its host: whatever goes wrong answers by the hook's own policy (`on_failure`; the spec guard denies), and allows only where no hook of the project
 //! is known to object: outside a project, or for a route a project that can say what it declares does not declare. One
 //! that cannot (`specforge.json` missing or refused, an extension that did not load, or had the hook refused) answers by
 //! the policy the line carries, and denies only what stops an action (D-35(3), D-36(4)(5)). A hook that reads no graph
@@ -216,9 +216,19 @@ fn answer(
     for judge in scene.judges(&read, &cwd) {
         let root = &judge.root;
         read.worktree = judge.worktree.clone();
+        // A neighbour or a fixture that is broken and was never guarded holds nobody's call.
+        let guarded = scene.guarded(&judge);
+        if !judge.configured && !guarded {
+            continue;
+        }
+        let load = |root: &Path| {
+            let env = load(root);
+            (guarded || !hook::cannot_say(&env, &args.route)).then_some(env)
+        };
         if let Some(why) = &unread {
             outcomes.push(if judge.configured {
-                let project = CompiledProject::unread(Arc::new(load(root)));
+                let Some(env) = load(root) else { continue };
+                let project = CompiledProject::unread(Arc::new(env));
                 let view = ProjectView::of(&project);
                 hook::unreadable(&view, &args.route, installed, event, why)
             } else {
@@ -249,10 +259,15 @@ fn answer(
             ..read.clone()
         };
         outcomes.push(if judge.configured {
-            judged(args, installed, load(root), &asked, terminal)
+            let Some(env) = load(root) else { continue };
+            judged(args, installed, env, &asked, terminal)
         } else {
             hook::missing(root, &args.route, installed, &asked)
         });
+        // A status line is one project's, the nearest.
+        if event == HookEvent::Statusline {
+            break;
+        }
     }
     if outcomes.is_empty() {
         return nothing;

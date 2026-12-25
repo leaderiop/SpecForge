@@ -63,8 +63,9 @@ fn after_texts(input: &Value, current: Option<&str>) -> Vec<String> {
         .collect()
 }
 
-/// What the tool's call may leave of the spec files under `root`, one for each way its input is read: what its patch
-/// leaves, and what a write or an edit of the files it names does. A read that leaves nothing is the host's to refuse.
+/// What the tool's call may leave of the spec files `key` gives a name, one for each way its input is read: what its
+/// patch leaves, and what a write or an edit of the files it names does. A read that leaves nothing is the host's to
+/// refuse.
 fn left(
     tool: &ToolUse,
     key: impl Fn(&str) -> Option<String>,
@@ -129,46 +130,64 @@ pub(super) fn run(view: &ProjectView<'_>, event: &HostHookEvent, unsaid: Option<
     if let Some(why) = unsaid {
         return super::unsaid::held(root, SPEC_GUARD, OnFailure::Deny, event, why);
     }
-    // The worktree's own file where the event is in one, which no root of the project holds.
+    // A file is named by where it is, so a worktree's and the main checkout's stay two (D-37(5)). No root of the project
+    // holds the worktree's.
     let own = place.worktree.map(Containment::within);
-    let read = |key: &str| {
-        let held = |held: &Containment, base: &Path| {
-            let bytes = held.resolve(&base.join(key)).ok()?.read_if_there().ok()??;
-            Some(String::from_utf8_lossy(&bytes).into_owned())
-        };
-        (own.as_ref().zip(place.worktree))
-            .and_then(|(own, worktree)| held(own, worktree))
-            .or_else(|| held(view.containment(), root))
+    let named = |name: &str| {
+        let (base, key) = place.inside(name)?;
+        Some(base.join(key).to_string_lossy().into_owned())
     };
-    let left = left(tool, |name| place.key(name), read);
-    if left.is_empty() {
-        return Outcome::default();
-    }
-    let before = view.project().checked_diagnostics();
+    let read = |at: &str| {
+        let (base, _) = place.inside(at)?;
+        let held = (own.as_ref().filter(|_| place.worktree == Some(base)))
+            .unwrap_or_else(|| view.containment());
+        let bytes = held.resolve(Path::new(at)).ok()?.read_if_there().ok()??;
+        Some(String::from_utf8_lossy(&bytes).into_owned())
+    };
     let mut answer = HookAnswer::default();
-    for left in left {
-        let judged = judged(view, &before, &tool.name, &left);
-        if judged.decision.is_some() {
-            answer = judged;
-            break;
+    for left in left(tool, named, read) {
+        for base in place.worktree.into_iter().chain([root]) {
+            let key = |at: &String| {
+                let (of, key) = place.inside(at)?;
+                (of == base).then_some(key)
+            };
+            let here = patch::Left {
+                texts: (left.texts.iter())
+                    .filter_map(|(at, text)| Some((key(at)?, text.clone())))
+                    .collect(),
+                unread: left.unread.iter().filter_map(key).collect(),
+            };
+            if here == patch::Left::default() {
+                continue;
+            }
+            // What the write changes in a worktree is judged from the worktree's own text of the files it names.
+            let before = (place.worktree == Some(base)).then(|| {
+                let now =
+                    |(at, _): (&String, &String)| Some((key(at)?, read(at).unwrap_or_default()));
+                view.project()
+                    .edited(&left.texts.iter().filter_map(now).collect())
+            });
+            let judged = match &before {
+                Some(before) => judged(&ProjectView::of(before), &tool.name, &here),
+                None => judged(view, &tool.name, &here),
+            };
+            if judged.decision.is_some() {
+                return Outcome {
+                    answer: judged,
+                    ..Outcome::default()
+                };
+            }
+            answer.context = answer.context.or(judged.context);
         }
-        answer.context = answer.context.or(judged.context);
     }
     Outcome {
         answer,
-        called: false,
         ..Outcome::default()
     }
 }
 
-/// The answer to a call of the tool named `tool` that leaves the spec files as `left`; `before`, what the project reports
-/// as it is.
-fn judged(
-    view: &ProjectView<'_>,
-    before: &[Diagnostic],
-    tool: &str,
-    left: &patch::Left,
-) -> HookAnswer {
+/// The answer to a call of the tool named `tool` that leaves the spec files of the project `view` reads as `left`.
+fn judged(view: &ProjectView<'_>, tool: &str, left: &patch::Left) -> HookAnswer {
     let after = view.project().edited(&left.texts);
     let mut denied: Vec<String> = (left.unread.iter())
         .map(|at| {
@@ -177,7 +196,10 @@ fn judged(
             )
         })
         .collect();
-    let new = added(before, &after.checked_diagnostics());
+    let new = added(
+        &view.project().checked_diagnostics(),
+        &after.checked_diagnostics(),
+    );
     for d in new
         .iter()
         .filter(|d| d.code == codes::E082.id() || d.code == codes::E083.id())

@@ -18,7 +18,7 @@ use specforge_wasm::{ExtensionCalls, Hooked};
 pub use facts::{Place, commit, named, path_facts, path_names, shell_words};
 pub use filter::Filter;
 pub use judges::together;
-pub use unsaid::{missing, policy, stops_an_action};
+pub use unsaid::{cannot_say, missing, policy, stops_an_action};
 
 use crate::Caller;
 use crate::authoring::apply::{Origin, apply_plan};

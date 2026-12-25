@@ -1,15 +1,16 @@
 //! Which projects judge an event (D-36(6)). A guard judges a file by the project the file is in, and a call that names
 //! no file by the project of the event's folder; the project whose installed line runs judges too, so neither a `cd`, a
-//! nested project nor an event that names no folder opens a guard. No line says where its project is, since a team
+//! nested project nor an event that names no folder opens a guard. A project that cannot say what it declares judges only
+//! where the hook that runs is installed in it ([`Scene::guarded`]). No line says where its project is, since a team
 //! commits the file it is in: the host says it to the process, or the line is found in the host's file at or above the
 //! event's folder.
 
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use specforge_effects::RealFs;
 use specforge_ops::authoring::hook::{path_names, stops_an_action};
 use specforge_ops::host::{Host, HostHookEvent, HostRenderer, record};
-use specforge_protocol_types::HookEvent;
 
 /// One project an event is judged by.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -48,7 +49,7 @@ pub(super) fn started(host: Host, var: impl Fn(&str) -> Option<PathBuf>) -> Opti
 impl Scene<'_> {
     /// The projects that judge `event`, which happened in `cwd`, each once: the ones its files are in when the event stops
     /// an action, the one of `cwd` for an event that names no file of a project, and the ones whose installed line runs. None:
-    /// the event is no project's. A status line is one project's, the nearest.
+    /// the event is no project's.
     pub(super) fn judges(&self, event: &HostHookEvent, cwd: &Path) -> Vec<Judge> {
         let here = self.project_at(cwd);
         let mut found: Vec<Judge> = Vec::new();
@@ -89,10 +90,25 @@ impl Scene<'_> {
                 ..judge
             })
             .for_each(&mut add);
-        if event.event == HookEvent::Statusline {
-            found.truncate(1);
-        }
         found
+    }
+
+    /// Whether the hook that runs guards `judge`'s project: the line is its own, or a host file of the project, or of the
+    /// worktree that stands for it, holds one of its route. A host file that cannot be read may hold it.
+    pub(super) fn guarded(&self, judge: &Judge) -> bool {
+        let line = format!("specforge hook {} ", self.route);
+        let files: Vec<String> = (specforge_hosts::renderers().iter())
+            .flat_map(|host| host.merged_paths())
+            .collect();
+        let holds = |dir: &PathBuf| {
+            files
+                .iter()
+                .any(|file| match std::fs::read(dir.join(file)) {
+                    Ok(text) => String::from_utf8_lossy(&text).contains(&line),
+                    Err(e) => !matches!(e.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory),
+                })
+        };
+        judge.of_line || holds(&judge.root) || judge.worktree.as_ref().is_some_and(holds)
     }
 
     /// The projects whose installed line may be the one that runs: the one the host started in when it says so, else
