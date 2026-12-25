@@ -27,6 +27,8 @@ mod environment;
 mod guards;
 #[path = "history/held.rs"]
 mod held;
+#[path = "history/letters.rs"]
+mod letters;
 #[path = "history/locked.rs"]
 mod locked;
 #[path = "history/parted.rs"]

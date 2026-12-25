@@ -14,7 +14,8 @@ use specforge_effects::git::{
 use crate::files::{Files, Paths, announced, entries, head_commit, tree_of};
 use crate::head::{HeldHead, head_of, oid};
 use crate::held::{Held, under};
-use crate::{Gix, failed, id, open};
+use crate::letters::{own, taken};
+use crate::{Gix, failed, id, letters, open};
 
 /// A write only in a repository this user owns: one another user owns is read with reduced trust, and git refuses to
 /// change it.
@@ -361,9 +362,10 @@ pub(crate) fn planned(
         }
         _ => None,
     };
+    let me = configured_author(place)?;
     let author = match author {
         Some(commit) => author_of(&commit.map_err(|e| failed("read who wrote the commit", &e))?)?,
-        None => configured_author(place)?,
+        None => me,
     };
     let head = tree_id(repo, head_commit(repo)?.as_ref())?;
     Ok(Planned {
@@ -439,15 +441,28 @@ pub(crate) fn commit(
     Ok(committed)
 }
 
-/// Who the configuration of `place`, or the environment, names as the author of a commit made now.
+/// Who the configuration of `place`, or the environment, names as the author of a commit made now. Refused where it names
+/// nobody to commit it: asked before a first change, that is.
 pub(crate) fn configured_author(place: &GitPlace) -> Result<Author, GitError> {
     let repo = open(place)?;
     let author = repo.author().ok_or_else(nobody)?;
     let author = author.map_err(|e| failed("read the author", &e))?;
+    configured_committer(&repo)?;
     Ok(Author {
-        name: author.name.to_string(),
-        email: author.email.to_string(),
+        name: own(&repo, author.name, "the author's name")?,
+        email: own(&repo, author.email, "the author's address")?,
         time: author.time.to_string(),
+    })
+}
+
+/// Who commits, by the configuration or the environment.
+fn configured_committer(repo: &gix::Repository) -> Result<gix::actor::Signature, GitError> {
+    let read = |e: &dyn std::fmt::Display| failed("read the committer", e);
+    let who = repo.committer().ok_or_else(nobody)?.map_err(|e| read(&e))?;
+    Ok(gix::actor::Signature {
+        name: own(repo, who.name, "the committer's name")?.into(),
+        email: own(repo, who.email, "the committer's address")?.into(),
+        time: who.time().map_err(|e| read(&e))?,
     })
 }
 
@@ -464,16 +479,18 @@ fn nobody() -> GitError {
 
 /// The author of `commit`, its time as git writes one.
 pub(crate) fn author_of(commit: &git2::Commit<'_>) -> Result<Author, GitError> {
-    let who = commit.author();
-    let offset = who.when().offset_minutes().saturating_mul(60);
+    let when = commit.author().when();
+    let offset = when.offset_minutes().saturating_mul(60);
     // `write_to`, not `Display`: an offset past ±99 hours (a hostile commit's) is an error, never a panic.
     let mut time = Vec::new();
-    gix::date::Time::new(who.when().seconds(), offset)
+    gix::date::Time::new(when.seconds(), offset)
         .write_to(&mut time)
         .map_err(|e| failed("write the commit's author time", &e))?;
+    let line = taken(commit, letters::author(commit))?;
+    let (name, email) = letters::who(&line);
     Ok(Author {
-        name: String::from_utf8_lossy(who.name_bytes()).into_owned(),
-        email: String::from_utf8_lossy(who.email_bytes()).into_owned(),
+        name: name.into(),
+        email: email.into(),
         time: String::from_utf8_lossy(&time).into_owned(),
     })
 }
@@ -555,10 +572,7 @@ pub(crate) fn record(
         .head_name()
         .map_err(|e| failed("read HEAD", &e))?
         .map(|name| name.shorten().to_string());
-    let committer = repo
-        .committer()
-        .ok_or_else(nobody)?
-        .map_err(|e| failed("read the committer", &e))?;
+    let committer = configured_committer(&repo)?;
     let author = gix::actor::SignatureRef {
         name: author.name.as_str().into(),
         email: author.email.as_str().into(),
@@ -568,7 +582,7 @@ pub(crate) fn record(
         message: message.into(),
         tree,
         author: author.into(),
-        committer: committer.into(),
+        committer,
         encoding: None,
         parents: parents.iter().copied().collect(),
         extra_headers: Vec::new(),

@@ -6,6 +6,7 @@ use specforge_effects::git::{GitError, GitPlace, Sha};
 use specforge_effects::leftover::{Leftover, whole};
 
 use crate::held::not_made;
+use crate::letters::{own, shown};
 use crate::shared::{Shared, shared};
 use crate::{failed, open};
 
@@ -30,8 +31,9 @@ fn committer(place: &GitPlace) -> Result<Option<git2::Signature<'static>>, GitEr
     let who = who.map_err(|e| failed("read the committer", &e))?;
     let time = who.time().map_err(|e| failed("read the committer", &e))?;
     let time = git2::Time::new(time.seconds, time.offset / 60);
-    let name = who.name.to_string();
-    Ok(git2::Signature::new(&name, &who.email.to_string(), &time).ok())
+    // only a label of a ref's log: a commit by this name is refused where it cannot be read
+    let told = |bytes| own(&git, bytes, "a name").unwrap_or_else(|_| shown(bytes, None).into());
+    Ok(git2::Signature::new(&told(who.name), &told(who.email), &time).ok())
 }
 
 /// `ORIG_HEAD`: where `HEAD` was before a merge or a reset, for the person and for a `post-merge` hook.

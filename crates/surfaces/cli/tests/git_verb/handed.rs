@@ -102,6 +102,27 @@ fn an_edit_of_gits_own_message_file_is_in_the_message() {
     assert_eq!(message(&project), "own");
 }
 
+/// An edit that is no UTF-8 text is said, in either file: the commit is not made without it.
+#[test]
+fn a_message_a_hook_leaves_in_bytes_that_are_no_text_is_refused() {
+    for file in [".git/COMMIT_EDITMSG", "$1"] {
+        let (project, repo) = ready();
+        let head = repo.sha("HEAD");
+        hook(
+            &repo,
+            "commit-msg",
+            &format!("printf 'R\\351sum\\351\\n' > \"{file}\""),
+        );
+        let refused = git(&project, &["commit", "-m", "x"]).exits(1);
+        assert!(
+            refused.stdout.contains("the message its hook left"),
+            "{}",
+            refused.stdout
+        );
+        assert_eq!(repo.sha("HEAD"), head, "{file}");
+    }
+}
+
 #[test]
 fn a_hook_is_told_the_index_by_gits_name_for_it() {
     for args in EACH_COMMIT {

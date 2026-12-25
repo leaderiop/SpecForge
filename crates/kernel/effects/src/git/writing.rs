@@ -300,8 +300,14 @@ impl HandedMessage {
             |e: std::io::Error| GitError(format!("git cannot read the message its hook left: {e}"));
         let handed = std::fs::read_to_string(self.file()).map_err(unread)?;
         // read before the question: who writes it says so first
-        let fixed = std::fs::read_to_string(&self.fixed).ok();
-        let fixed = fixed.filter(|_| alone && !self.shared.path().exists());
+        let fixed = std::fs::read_to_string(&self.fixed);
+        let own = alone && !self.shared.path().exists();
+        let fixed = match fixed {
+            Ok(fixed) => own.then_some(fixed),
+            // an edit that is no text is refused, as it is in the file that was handed over
+            Err(e) if own && e.kind() == std::io::ErrorKind::InvalidData => return Err(unread(e)),
+            Err(_) => None,
+        };
         let text = match fixed {
             Some(fixed) if handed == self.text && fixed != self.text => {
                 std::fs::write(self.file(), &fixed).map_err(unread)?;

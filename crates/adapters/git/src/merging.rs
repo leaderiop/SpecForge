@@ -7,10 +7,11 @@ use specforge_effects::git::{
 };
 
 use crate::files::{
-    Files, Labels, entries, head_commit, stash_popped, stash_pushed, tree_in, tree_of,
+    Files, Labels, entries, head_commit, stash_popped, stash_pushed, stashed, tree_in, tree_of,
 };
 use crate::head::{HeldHead, head_of, moving_from, oid, resetting};
 use crate::held::{makeable, under};
+use crate::letters::{author, shown, taken, told, who};
 use crate::shared::shared;
 use crate::write::{
     author_of, conclude, configured_author, index_tree, libgit2, libgit2_read, record, written_tree,
@@ -46,7 +47,7 @@ pub(crate) fn message(place: &GitPlace, given: Option<&str>) -> Result<String, G
     }
     let text = std::fs::read(place.git_dir.join("MERGE_MSG"));
     let text = text.map_err(|e| failed("read MERGE_MSG", &e))?;
-    Ok(String::from_utf8_lossy(&text).into_owned())
+    crate::letters::own(&crate::open(place)?, &text, "MERGE_MSG")
 }
 
 /// Refused as git refuses what makes a commit of its own: another operation waits for its commit, or something is
@@ -180,6 +181,11 @@ fn merged(
         return Err(GitError("HEAD has no commit to merge into".into()));
     };
     unbusy(repo, "merge")?;
+    // asked before the first change, as all that can refuse the commit is
+    let me = head
+        .as_ref()
+        .map(|_| configured_author(place))
+        .transpose()?;
     let read = |e: git2::Error| failed("read the commits to merge", &e);
     let (from, to) = (
         repo.find_commit(oid(&ours)?).map_err(read)?,
@@ -214,8 +220,8 @@ fn merged(
         };
         left(place, "MERGE_MODE", mode)?;
     }
-    let head = match head {
-        Some(head) if conflicts.is_empty() => head,
+    let (head, me) = match (head, me) {
+        (Some(head), Some(me)) if conflicts.is_empty() => (head, me),
         // left as git leaves it: staged for the commit that records it, or in progress for the user to resolve
         _ => {
             return Ok(Merged {
@@ -233,7 +239,7 @@ fn merged(
         &merging.message,
         vec![ours, theirs.clone()],
         true,
-        &configured_author(place)?,
+        &me,
         &format!("merge {}", merging.name),
     )?;
     conclude(place)?;
@@ -258,14 +264,13 @@ fn squashed(
     let mut message = String::from("Squashed commit of the following:\n");
     for commit in walk {
         let commit = repo.find_commit(commit.map_err(at)?).map_err(at)?;
-        let who = commit.author();
+        let line = told(&commit, author(&commit));
+        let (name, address) = who(&line);
         message.push_str(&format!(
-            "\ncommit {}\nAuthor: {} <{}>\n\n",
-            commit.id(),
-            String::from_utf8_lossy(who.name_bytes()),
-            String::from_utf8_lossy(who.email_bytes())
+            "\ncommit {}\nAuthor: {name} <{address}>\n\n",
+            commit.id()
         ));
-        for line in String::from_utf8_lossy(commit.message_bytes()).lines() {
+        for line in told(&commit, commit.message_bytes()).lines() {
             message.push_str(&format!("    {line}\n"));
         }
     }
@@ -376,18 +381,13 @@ pub(crate) fn stash_pop(place: &GitPlace, index: usize) -> Result<(), GitError> 
 }
 
 pub(crate) fn stashes(place: &GitPlace) -> Result<Vec<GitStash>, GitError> {
-    let mut repo = libgit2_read(place)?;
-    let mut out = Vec::new();
-    repo.stash_foreach(|index, message, oid| {
-        out.push(GitStash {
-            index,
-            message: message.to_string(),
-            sha: Sha::new(oid.to_string()),
-        });
-        true
-    })
-    .map_err(|e| failed("list the stashes", &e))?;
-    Ok(out)
+    let stashed = stashed(&libgit2_read(place)?).map_err(|e| failed("list the stashes", &e))?;
+    let stash = |(index, (oid, message)): (usize, (git2::Oid, Vec<u8>))| GitStash {
+        index,
+        message: shown(&message, None).into_owned(),
+        sha: Sha::new(oid.to_string()),
+    };
+    Ok(stashed.into_iter().enumerate().map(stash).collect())
 }
 
 /// Apply `commit` onto `HEAD` (or its inverse, `revert`), and with `record` record it when nothing conflicts: a
@@ -423,7 +423,14 @@ fn picked_onto(
     let picked = repo
         .find_commit(oid(commit)?)
         .map_err(|e| failed("read the commit", &e))?;
-    let (message, conflicts) = applied(place, repo, &picked, revert)?;
+    // what the new commit takes is read before the first change
+    let me = configured_author(place)?;
+    let author = match revert {
+        true => me,
+        false => author_of(&picked)?,
+    };
+    let original = taken(&picked, picked.message_bytes())?;
+    let (message, conflicts) = applied(place, repo, &picked, revert, original)?;
     let (what, name) = match revert {
         true => ("revert", "REVERT_HEAD"),
         false => ("cherry-pick", "CHERRY_PICK_HEAD"),
@@ -439,10 +446,6 @@ fn picked_onto(
             conflicts,
         });
     }
-    let author = match revert {
-        true => configured_author(place)?,
-        false => author_of(&picked)?,
-    };
     let committed = record(
         port,
         place,
@@ -485,7 +488,9 @@ pub(crate) fn pick_staged(
             .find_commit(oid(commit)?)
             .map_err(|e| failed("read the commit", &e))?;
         crate::write::settled(repo)?;
-        let (_, conflicts) = applied(place, repo, &picked, revert)?;
+        // a draft for the person who commits it
+        let original = told(&picked, picked.message_bytes());
+        let (_, conflicts) = applied(place, repo, &picked, revert, original)?;
         if revert {
             left(place, "REVERT_HEAD", &format!("{}\n", commit.as_str()))?;
         }
@@ -497,13 +502,14 @@ pub(crate) fn pick_staged(
     })
 }
 
-/// `picked`, or its inverse, onto the index and the files: the message git gives its commit, left in `MERGE_MSG`, and
-/// what conflicts.
+/// `picked`, whose message is `original`, or its inverse, onto the index and the files: the message git gives its commit,
+/// left in `MERGE_MSG`, and what conflicts.
 fn applied(
     place: &GitPlace,
     repo: &git2::Repository,
     picked: &git2::Commit<'_>,
     revert: bool,
+    original: String,
 ) -> Result<(String, Vec<GitConflict>), GitError> {
     let what = if revert { "revert" } else { "cherry-pick" };
     let commit = Sha::new(picked.id().to_string());
@@ -537,7 +543,6 @@ fn applied(
     let mut merged = repo
         .merge_trees(base_tree, &ours, theirs_tree, None)
         .map_err(|e| failed(what, &e))?;
-    let original = String::from_utf8_lossy(picked.message_bytes()).into_owned();
     let short = (picked.as_object().short_id()).map_err(read)?;
     let named = format!(
         "{} ({})",

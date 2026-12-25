@@ -1,0 +1,294 @@
+//! A commit's author and message in another encoding than UTF-8 (ADR 0339 D5): what a new commit takes of them is written
+//! in UTF-8, or refused with nothing moved; what a person reads never has a letter in the place of one nobody could read.
+
+use gix::objs::{Write as _, WriteTo as _};
+use specforge_effects::git::{Git, LogQuery, Merging, Picking, Recording, ResetMode, Sha};
+use specforge_git::Gix;
+use specforge_git::testing::Repo;
+
+use super::place;
+
+/// (header, the author, the message, what each reads as)
+type Said<'a> = (
+    Option<&'a str>,
+    &'a [u8],
+    &'a [u8],
+    Option<(&'a str, &'a str)>,
+);
+
+const SAID: [Said<'_>; 10] = [
+    (
+        Some("ISO-8859-1"),
+        b"Ren\xe9 M\xfcller",
+        b"R\xe9sum\xe9\n",
+        Some(("René Müller", "Résumé")),
+    ),
+    (
+        Some("windows-1252"),
+        b"Ren\xe9",
+        b"\x93R\xe9\x94 \x80\n",
+        Some(("René", "\u{201c}Ré\u{201d} €")),
+    ),
+    (
+        Some("Shift_JIS"),
+        b"\x8eR\x93c",
+        b"\x93\xfa\x96{\n",
+        Some(("山田", "日本")),
+    ),
+    (
+        Some("CP932"),
+        b"\x8eR\x93c",
+        b"\x93\xfa\x96{\n",
+        Some(("山田", "日本")),
+    ),
+    // escapes at both ends of the name, and the `>` of an address inside a letter
+    (
+        Some("ISO-2022-JP"),
+        b"\x1b$B>.NS\x1b(B",
+        b"\x1b$BF|K\\\x1b(B\n",
+        Some(("小林", "日本")),
+    ),
+    // libgit2 takes the last dot off
+    (None, b"Martin Jr.", b"dot\n", Some(("Martin Jr.", "dot"))),
+    // a header that lies, and none at all
+    (Some("UTF-8"), b"Ren\xe9", b"R\xe9sum\xe9\n", None),
+    (
+        Some("Shift_JIS"),
+        b"Ren\xe9 M\xfcller",
+        b"R\xe9sum\xe9\n",
+        None,
+    ),
+    (None, b"Ren\xe9", b"R\xe9sum\xe9\n", None),
+    (Some("x-nobody"), b"Ren\xe9", b"R\xe9sum\xe9\n", None),
+];
+
+/// `main` one commit past `side`'s parent, and `side`, a commit that says `said` in bytes of its own.
+fn sided(said: &Said<'_>) -> (tempfile::TempDir, Repo, Sha) {
+    let dir = tempfile::tempdir().unwrap();
+    let repo = Repo::init(dir.path());
+    repo.write("a.txt", "one\n");
+    let first = repo.commit_all("first");
+    repo.write("a.txt", "two\n");
+    let changed = repo.commit_all("changed");
+    let open = repo.open();
+    let changed = open.find_commit(changed.parse::<gix::ObjectId>().unwrap());
+    let changed = changed.unwrap();
+    let mut commit: gix::objs::Commit = changed.decode().unwrap().try_into().unwrap();
+    commit.author.name = "NAME".into();
+    commit.encoding = said.0.map(Into::into);
+    commit.message = said.2.into();
+    // gix writes no name with the sign of an address in it, which a letter may hold
+    let mut bytes = Vec::new();
+    commit.write_to(&mut bytes).unwrap();
+    let at = bytes.windows(4).position(|word| word == b"NAME").unwrap();
+    bytes.splice(at..at + 4, said.1.iter().copied());
+    let side = open.objects.write_buf(gix::objs::Kind::Commit, &bytes);
+    let side = side.unwrap().to_string();
+    repo.branch("side", &side);
+    repo.set_ref("refs/heads/main", &first);
+    Gix::default()
+        .reset(
+            &place(&repo),
+            &Sha::new(first.as_str()),
+            "main",
+            ResetMode::Hard,
+        )
+        .unwrap();
+    repo.write("b.txt", "b\n");
+    repo.stage(&["b.txt"]);
+    repo.commit("main work");
+    (dir, repo, Sha::new(side))
+}
+
+/// The author, the encoding and the message of `HEAD`, as the object has them.
+fn head(repo: &Repo) -> (String, Option<String>, String) {
+    let open = repo.open();
+    let commit = open.head_commit().unwrap();
+    let commit = commit.decode().unwrap();
+    let text = |bytes: &[u8]| String::from_utf8(bytes.to_vec()).unwrap();
+    (
+        text(commit.author().unwrap().name),
+        commit.encoding.map(|name| text(name)),
+        text(commit.message),
+    )
+}
+
+#[test]
+fn a_pick_takes_the_letters_or_nothing_moves() {
+    for said in &SAID {
+        let (_dir, repo, side) = sided(said);
+        let place = place(&repo);
+        let before = (repo.sha("HEAD"), Gix::default().status(&place).unwrap());
+        let picked = Gix::default().pick(&place, &side, false, Picking::Recorded);
+        match said.3 {
+            Some((who, subject)) => {
+                assert!(picked.unwrap().sha.is_some());
+                assert_eq!(head(&repo), (who.into(), None, format!("{subject}\n")));
+            }
+            None => {
+                let refused = picked.unwrap_err().0;
+                assert!(refused.contains("is not text in"), "{refused}");
+                assert!(!refused.contains('\u{fffd}'), "{refused}");
+                let after = (repo.sha("HEAD"), Gix::default().status(&place).unwrap());
+                assert_eq!(after, before, "nothing moved");
+                assert!(!repo.git_dir().join("CHERRY_PICK_HEAD").exists());
+                // the way out it names: the changes alone, a draft of the message beside them
+                let staged = Gix::default().pick(&place, &side, false, Picking::Staged);
+                staged.unwrap();
+                let draft = std::fs::read_to_string(repo.git_dir().join("MERGE_MSG")).unwrap();
+                assert_eq!(draft, "R\\xE9sum\\xE9\n");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_revert_and_a_reused_message_take_the_letters_or_are_refused() {
+    for said in &SAID {
+        let (_dir, repo, side) = sided(said);
+        let place = place(&repo);
+        let git = Gix::default();
+        let message = git.message(&place, &side);
+        let author = git.hold_index(&place).unwrap().planned(&Recording {
+            allow_empty: true,
+            author_of: Some(side.clone()),
+        });
+        match said.3 {
+            Some((who, subject)) => {
+                assert_eq!(message.unwrap(), format!("{subject}\n"));
+                assert_eq!(author.unwrap().author.name, who);
+            }
+            None => assert!(message.is_err() && author.is_err()),
+        }
+        repo.set_ref("refs/heads/main", side.as_str());
+        git.reset(&place, &side, "side", ResetMode::Hard).unwrap();
+        let reverted = git.pick(&place, &side, true, Picking::Recorded);
+        match said.3 {
+            Some((_, subject)) => {
+                assert!(reverted.unwrap().sha.is_some());
+                let made = head(&repo).2;
+                assert!(
+                    made.starts_with(&format!("Revert \"{subject}\"\n")),
+                    "{made}"
+                );
+            }
+            None => {
+                assert!(reverted.is_err());
+                assert_eq!(repo.sha("HEAD"), side.as_str(), "nothing is recorded");
+                assert!(
+                    git.status(&place).unwrap().entries.is_empty(),
+                    "nothing moved"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn a_log_a_stash_and_a_squash_say_the_letters() {
+    for said in &SAID {
+        let (_dir, repo, side) = sided(said);
+        let place = place(&repo);
+        let git = Gix::default();
+        let (who, subject) = said.3.unwrap_or(match said.1.len() {
+            4 => ("Ren\\xE9", "R\\xE9sum\\xE9"),
+            _ => ("Ren\\xE9 M\\xFCller", "R\\xE9sum\\xE9"),
+        });
+        let query = |grep: Option<&str>| LogQuery {
+            tips: vec![side.clone()],
+            max: Some(1),
+            grep: grep.map(Into::into),
+            ..LogQuery::default()
+        };
+        let log = git.log(&place, &query(None)).unwrap();
+        let found = &log.commits[0];
+        assert_eq!(
+            (found.author.name.as_str(), found.subject.as_str()),
+            (who, subject)
+        );
+        // what a person greps for is what the log says
+        let grep = subject.replace('\\', "\\\\");
+        assert_eq!(
+            git.log(&place, &query(Some(&grep))).unwrap().commits.len(),
+            1
+        );
+        let merging = Merging {
+            name: "side".into(),
+            message: "x".into(),
+            squash: true,
+            ..Merging::default()
+        };
+        git.merge(&place, &side, &merging).unwrap();
+        let squash = std::fs::read_to_string(repo.git_dir().join("SQUASH_MSG")).unwrap();
+        assert!(squash.contains(&format!("Author: {who} <")), "{squash}");
+        assert!(squash.contains(&format!("    {subject}\n")), "{squash}");
+        repo.set_ref("refs/heads/main", side.as_str());
+        git.reset(&place, &side, "side", ResetMode::Hard).unwrap();
+        repo.write("a.txt", "mine\n");
+        git.stash_push(&place, None, false).unwrap().unwrap();
+        let label = &git.stashes(&place).unwrap()[0].message;
+        assert!(label.ends_with(&format!(" {subject}")), "{label}");
+    }
+}
+
+/// git labels a stash with the bytes of its commit's subject: the list, a pop and a drop of one read them.
+#[test]
+fn a_stash_labelled_in_bytes_that_are_no_text_is_listed_and_popped() {
+    let dir = tempfile::tempdir().unwrap();
+    let repo = Repo::init(dir.path());
+    repo.write("a.txt", "one\n");
+    repo.commit_all("first");
+    let place = place(&repo);
+    let git = Gix::default();
+    repo.write("a.txt", "mine\n");
+    git.stash_push(&place, Some("LABEL"), false)
+        .unwrap()
+        .unwrap();
+    let log = repo.git_dir().join("logs/refs/stash");
+    let text = std::fs::read(&log).unwrap();
+    let at = text.windows(5).position(|word| word == b"LABEL").unwrap();
+    let text = [&text[..at], b"R\xe9sum\xe9", &text[at + 5..]].concat();
+    std::fs::write(&log, text).unwrap();
+    let label = &git.stashes(&place).unwrap()[0].message;
+    assert_eq!(label, "On main: R\\xE9sum\\xE9");
+    git.stash_pop(&place, 0).unwrap();
+    let back = std::fs::read_to_string(repo.dir().join("a.txt")).unwrap();
+    assert_eq!(back, "mine\n");
+}
+
+/// A name of the configuration that is no UTF-8 is read in the encoding git writes this repository's commits in; with
+/// none, no commit says it was made by somebody else.
+#[test]
+fn who_commits_is_read_in_the_encoding_of_the_repository_or_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let repo = Repo::init(dir.path());
+    repo.write("a.txt", "one\n");
+    repo.commit_all("first");
+    let place = place(&repo);
+    let git = Gix::default();
+    let config = repo.git_dir().join("config");
+    let plain = std::fs::read(&config).unwrap();
+    let named = |more: &[u8]| {
+        let who = b"\n[user]\n\tname = Ren\xe9\n\temail = r@x\n";
+        std::fs::write(&config, [&plain, &who[..], more].concat()).unwrap();
+    };
+    let recording = Recording {
+        allow_empty: true,
+        author_of: None,
+    };
+    named(b"");
+    let refused = git.hold_index(&place).unwrap().planned(&recording);
+    let refused = refused.unwrap_err().0;
+    assert!(refused.contains("i18n.commitEncoding"), "{refused}");
+    repo.write("a.txt", "mine\n");
+    assert!(git.stash_push(&place, None, false).is_err());
+    let left = std::fs::read_to_string(repo.dir().join("a.txt")).unwrap();
+    assert_eq!(left, "mine\n", "the changes stand");
+    named(b"[i18n]\n\tcommitEncoding = ISO-8859-1\n");
+    let held = git.hold_index(&place).unwrap();
+    let planned = held.planned(&recording).unwrap();
+    assert_eq!(planned.author.name, "René");
+    held.commit("x", &planned).unwrap();
+    assert_eq!(head(&repo).0, "René");
+    git.stash_push(&place, None, false).unwrap().unwrap();
+}

@@ -26,6 +26,7 @@ mod files;
 mod head;
 mod held;
 mod history;
+mod letters;
 mod locate;
 mod merging;
 mod racy;
@@ -650,14 +651,11 @@ impl Git for Gix {
     }
 
     fn message(&self, place: &GitPlace, commit: &Sha) -> Result<String, GitError> {
-        let repo = open(place)?;
+        let repo = write::libgit2_read(place)?;
         let found = repo
-            .find_commit(id(commit)?)
+            .find_commit(head::oid(commit)?)
             .map_err(|e| failed(&format!("read {}", commit.short()), &e))?;
-        let message = found
-            .message_raw()
-            .map_err(|e| failed(&format!("read {}", commit.short()), &e))?;
-        Ok(String::from_utf8_lossy(message).into_owned())
+        letters::taken(&found, found.message_raw_bytes())
     }
 
     fn branch_create(

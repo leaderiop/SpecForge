@@ -11,6 +11,7 @@ use super::{
 };
 use crate::failed;
 use crate::head::HeldHead;
+use crate::letters::{own, shown, told};
 
 /// The trees of a stash, as the indexes that write them.
 struct Aside {
@@ -66,10 +67,15 @@ pub(crate) fn push<'r>(
 
     let held = held()?;
     let named = |e: git2::Error| failed("name who stashes (user.name, user.email)", &e);
-    let (author, committer) = (
-        repo.author_from_env().map_err(named)?,
-        repo.committer_from_env().map_err(named)?,
-    );
+    let config = crate::open(place)?;
+    let signed = |who: Result<git2::Signature<'static>, git2::Error>| {
+        let who = who.map_err(named)?;
+        let name = own(&config, who.name_bytes(), "user.name")?;
+        let email = own(&config, who.email_bytes(), "user.email")?;
+        git2::Signature::new(&name, &email, &who.when()).map_err(named)
+    };
+    let author = signed(repo.author_from_env())?;
+    let committer = signed(repo.committer_from_env())?;
     let record = |index: &mut git2::Index, message: &str, parents: &[&git2::Commit<'_>]| {
         let tree = index
             .write_tree_to(repo)
@@ -79,13 +85,13 @@ pub(crate) fn push<'r>(
     };
     let head_ref = repo.head().map_err(at)?;
     let branch = match head_ref.is_branch() {
-        true => String::from_utf8_lossy(head_ref.shorthand_bytes()).into_owned(),
+        true => shown(head_ref.shorthand_bytes(), None).into_owned(),
         false => "(no branch)".into(),
     };
     let on = format!(
         "{branch}: {} {}",
         String::from_utf8_lossy(&base.as_object().short_id().map_err(at)?),
-        String::from_utf8_lossy(base.summary_bytes().unwrap_or_default())
+        told(&base, base.summary_bytes().unwrap_or_default())
     );
     let staged = record(&mut aside.staged, &format!("index on {on}\n"), &[&base]).map_err(at)?;
     let beside = (aside.loose.as_mut())
@@ -114,6 +120,19 @@ pub(crate) fn push<'r>(
     Ok(Some(Sha::new(stash.id().to_string())))
 }
 
+/// Each stash and its label, the last one first: libgit2's own list ends the process at a label that is not UTF-8.
+pub(crate) fn stashed(repo: &git2::Repository) -> Result<Vec<(git2::Oid, Vec<u8>)>, git2::Error> {
+    if repo.find_reference("refs/stash").is_err() {
+        return Ok(Vec::new());
+    }
+    let log = repo.reflog("refs/stash")?;
+    let entry = |entry: git2::ReflogEntry<'_>| {
+        let label = entry.message_bytes().unwrap_or_default();
+        (entry.id_new(), label.to_vec())
+    };
+    Ok(log.iter().map(entry).collect())
+}
+
 /// The stash at `at` applied onto the index and the files, and dropped, as git: what it changes comes back unstaged, a
 /// file it adds staged. Where it conflicts, the conflict is left in the files and the stash stays.
 pub(crate) fn pop(
@@ -123,13 +142,7 @@ pub(crate) fn pop(
 ) -> Result<(), GitError> {
     let what = format!("apply stash@{{{at}}}");
     let failing = |e: git2::Error| failed(&what, &e);
-    let mut oid = None;
-    repo.stash_foreach(|index, _, found| {
-        oid = (index == at).then_some(*found);
-        oid.is_none()
-    })
-    .map_err(failing)?;
-    let Some(oid) = oid else {
+    let Some((oid, _)) = stashed(repo).map_err(failing)?.into_iter().nth(at) else {
         return Err(failed(&what, &"there is no such stash"));
     };
     let conflicts = {

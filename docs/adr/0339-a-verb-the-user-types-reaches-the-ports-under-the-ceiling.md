@@ -442,6 +442,12 @@ Measured beside git 2.54: 40 hooks by 11 forms of a commit, a merge that commits
   `post-commit`. One of these hooks that refuses leaves the operation applied and staged, for `specforge git commit` to
   record or `specforge git reset --hard HEAD` to drop.
 - **`--no-verify`** skips `pre-commit` and `commit-msg`, and nothing else.
+- **A commit in another encoding than UTF-8.** Its text is read by its `encoding` header, whole and then taken apart, as
+  git does, and written again in UTF-8 by a cherry-pick, a revert and `commit -C`. Bytes that are no text of the encoding
+  named (UTF-8 where none is) are refused there, before the first change: git takes them for Latin-1, which is a guess
+  about somebody's name. `-n` applies such a commit without its text. What only a person reads (a log, a stash's label, the
+  draft of a squash or of `-n`) has such a byte as `\xE9`. A name of the configuration and a message git left are
+  UTF-8, or in `i18n.commitEncoding`; every commit made here is in UTF-8.
 - **A commit that concludes a cherry-pick** keeps its author; one that concludes it with nothing is refused.
 - **`ORIG_HEAD`** is where `HEAD` was before a merge or a reset, for a `post-merge` hook to compare with. A stash and an
   abort end with a reset, so they leave it too, and a new worktree has its own.
