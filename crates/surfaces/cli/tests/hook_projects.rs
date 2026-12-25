@@ -430,6 +430,106 @@ fn a_guard_in_the_person_s_own_settings_guards_a_broken_project() {
     wired.guards("home", &call, true, Some(&root.join("spec/a.spec")));
 }
 
+/// A host's settings name a hook elsewhere than where they run it: a person's allowed commands are kept in the same file,
+/// and so is a note. Only a line the host runs guards a project, or tells that a folder is one.
+#[specforge_test_macros::test(requirement = "FEATURE-013")]
+fn a_hook_that_settings_only_name_guards_nothing() {
+    let wired = Wired::new();
+    let root = wired.root();
+    let beside = tempfile::tempdir().unwrap();
+    let beside = std::fs::canonicalize(beside.path()).unwrap();
+    let run = "specforge hook core.spec_guard --host claude-code --event pre_tool";
+    let secret = "specforge hook gsd.secret_read_guard --host claude-code --event pre_tool";
+    let named = json!({"permissions": {"allow": [format!("Bash({run}:*)"), format!("Bash({secret})")]},
+        "env": {"NOTE": run}, "hooks": {"PreToolUse": []}});
+    let runs = json!({"hooks": {"PreToolUse": [{"matcher": "Write",
+        "hooks": [{"type": "command", "command": run}, {"type": "command", "command": secret}]}]}});
+    let broken = beside.join("broken");
+    write(&broken.join("specforge.json"), "{");
+    // No project at all, and none of ours: a person let the agent run a hook by hand there once.
+    let plain = beside.join("plain");
+    write(&plain.join("README.md"), "hello\n");
+    let local = ".claude/settings.local.json";
+    let denies = |cwd: &Path, tool: &str, input: Value| {
+        let call = Call {
+            cwd: Some(cwd),
+            process: cwd,
+            env: &[],
+        };
+        let route = if tool == "Bash" { SECRET } else { SPECS };
+        wired.asks("claude-code", route, &call, tool, &input).0
+    };
+    let a_write = || json!({"file_path": broken.join("spec/a.spec"), "content": by_hand()});
+    let a_read = || json!({"command": "ls"});
+    for text in [
+        named.to_string(),
+        format!("\u{feff}{named}"),
+        named.to_string().replace(' ', "\\u0020"),
+    ] {
+        for at in [
+            broken.join(local),
+            wired.project.home().join(local.replace(".local", "")),
+        ] {
+            write(&at, &text);
+            assert!(
+                !denies(&root, "Write", a_write()),
+                "{}: {text}",
+                at.display()
+            );
+            std::fs::remove_file(&at).unwrap();
+        }
+        write(&plain.join(local), &text);
+        assert!(!denies(&plain, "Bash", a_read()), "{text}");
+    }
+    // The same line where the host runs it, however JSON spells it; and a file that is no JSON, read as text.
+    for text in [
+        runs.to_string(),
+        format!("\u{feff}{runs}"),
+        runs.to_string().replace(' ', "\\u0020"),
+        format!("// mine\n{runs}"),
+    ] {
+        write(&broken.join(local), &text);
+        assert!(denies(&root, "Write", a_write()), "{text}");
+    }
+}
+
+/// The person's own settings guard every project and are no project's: the folder above them, whatever link it is
+/// reached through, is not a project that lost its `specforge.json`.
+#[cfg(unix)]
+#[specforge_test_macros::test(requirement = "FEATURE-013")]
+fn the_person_s_own_settings_make_no_project_of_the_folder_above_them() {
+    let wired = Wired::new();
+    let at = tempfile::tempdir().unwrap();
+    let at = std::fs::canonicalize(at.path()).unwrap();
+    let (home, link, work) = (at.join("home"), at.join("me"), at.join("work"));
+    let guard = format!("{{\"command\": \"specforge hook {SPECS} --host x\"}}");
+    for folder in [&home, &work] {
+        write(&folder.join(".claude/settings.json"), &guard);
+        write(&folder.join("notes/README.md"), "hello\n");
+        write(&folder.join("broken/specforge.json"), "{");
+    }
+    std::os::unix::fs::symlink(&home, &link).unwrap();
+    let moved = work.join(".claude");
+    let envs: [(&Path, &[(&str, &Path)]); 3] = [
+        (&home, &[("HOME", &home)]),
+        (&home, &[("HOME", &link)]),
+        (&work, &[("HOME", &link), ("CLAUDE_CONFIG_DIR", &moved)]),
+    ];
+    for (folder, env) in envs {
+        for (name, denies) in [("notes", false), ("broken", true)] {
+            let cwd = folder.join(name);
+            let call = Call {
+                cwd: Some(&cwd),
+                process: &cwd,
+                env,
+            };
+            let input = json!({"file_path": cwd.join("spec/a.spec"), "content": by_hand()});
+            let (denied, said) = wired.asks("claude-code", SPECS, &call, "Write", &input);
+            assert_eq!(denied, denies, "{env:?}: {name}: {said}");
+        }
+    }
+}
+
 /// D-38(5): local settings that hold a guard say whose line runs and that a folder is a project, as the shared ones do.
 #[specforge_test_macros::test(requirement = "FEATURE-013")]
 fn a_project_guarded_by_its_local_settings_alone_is_found_by_them() {

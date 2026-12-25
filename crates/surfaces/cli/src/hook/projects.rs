@@ -12,6 +12,8 @@ use specforge_effects::RealFs;
 use specforge_ops::authoring::hook::{path_names, stops_an_action};
 use specforge_ops::host::{Host, HostHookEvent, HostRenderer, record};
 
+use super::runs::runs;
+
 /// One project an event is judged by.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Judge {
@@ -95,13 +97,13 @@ impl Scene<'_> {
         found
     }
 
-    /// Whether the hook that runs guards `judge`'s project: the line is its own, or a file some host runs hooks from holds
+    /// Whether the hook that runs guards `judge`'s project: the line is its own, or a file some host runs hooks from runs
     /// one of its route: one of the project, or of the worktree that stands for it, a person's local settings there among
     /// them, or one whose hooks run in every project (D-38(5)). A file that cannot be read may hold it.
     pub(super) fn guarded(&self, judge: &Judge) -> bool {
         let line = format!("specforge hook {} ", self.route);
         let holds = |file: &Path| match std::fs::read(file) {
-            Ok(text) => String::from_utf8_lossy(&text).contains(&line),
+            Ok(text) => runs(&text, &line),
             Err(e) => !matches!(e.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory),
         };
         let hosts = specforge_hosts::renderers();
@@ -174,20 +176,27 @@ impl Scene<'_> {
         .or_else(|| self.project_at(linked.as_ref()?.0.parent()?))
     }
 
-    /// Whether a file of `dir` the host runs hooks from holds `line`. A user's home holds every project's lines, so it tells of none.
+    /// Whether a file of `dir` the host runs hooks from runs `line`. A file whose hooks run in every project tells of
+    /// none, nor does any in the user's home, however either is spelled.
     fn wired(&self, dir: &Path, line: &str) -> bool {
-        specforge_common::home::user_home().as_deref() != Some(dir)
-            && self.adapter.hook_files().project.iter().any(|file| {
-                std::fs::read(dir.join(file))
-                    .is_ok_and(|text| String::from_utf8_lossy(&text).contains(line))
-            })
+        let home = specforge_common::home::user_home();
+        self.adapter.hook_files().project.iter().any(|file| {
+            let file = dir.join(file);
+            std::fs::read(&file).is_ok_and(|text| runs(&text, line))
+                && !self.everywhere.iter().any(|own| real(own) == real(&file))
+                && home.as_deref().is_none_or(|home| real(home) != real(dir))
+        })
     }
+}
+
+/// `path` with no link on its way, or as it is when it cannot be followed.
+fn real(path: &Path) -> PathBuf {
+    std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
 }
 
 /// Whether two judges are one project, whatever link each was reached through: a main checkout is the one its worktree
 /// stands for, two worktrees are not one another.
 fn same(a: &Judge, b: &Judge) -> bool {
-    let real = |path: &Path| std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
     let one_worktree = match (&a.worktree, &b.worktree) {
         (Some(a), Some(b)) => real(a) == real(b),
         _ => true,

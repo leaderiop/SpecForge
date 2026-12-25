@@ -49,11 +49,14 @@ silently skipped.
   it is in, a call that names no file by the project of the event's folder, and either way by the project whose
   installed line runs. So neither a `cd`, a project nested in the first nor an event that names no folder opens a guard.
   - A project that cannot say what it declares (D-K20c-9c) judges only where the hook that runs is installed in it, that
-    is where a file some host runs hooks from holds the hook's route or cannot be read, or where its own line is the one
+    is where a file some host runs hooks from runs the hook's route or cannot be read, or where its own line is the one
     that runs (amended 2026-12-25). The person's own settings are such files: the project's local ones
     (`.claude/settings.local.json`) for that project, the home's for every project, and so are an administrator's for
-    the machine. A test's broken fixture, or a neighbour that names an extension this machine does not have, was
-    never guarded: the line's own project judges a call on its files alone.
+    the machine. A line those files only name, among the commands a person allowed, is none. A test's broken fixture, or a
+    neighbour that names an extension this machine does not have, was never guarded: the line's own project judges a call
+    on its files alone.
+  - A file whose hooks run in every project tells of no project: the folder above the person's own settings, however it is
+    reached, is not one that lost its `specforge.json`.
   - A team commits the file a line is in, so the line names no folder. The host says where it started
     (`CLAUDE_PROJECT_DIR`, `CURSOR_PROJECT_DIR`); without that, the line is looked for in the host's file at or above the
     event's folder and the hook process's.

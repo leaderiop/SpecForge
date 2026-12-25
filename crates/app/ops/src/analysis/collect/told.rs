@@ -7,11 +7,16 @@ use specforge_effects::leftover::Leftover;
 use std::path::{Path, PathBuf};
 
 /// Whether `path` holds only letters, digits, `/`, `.`, `_` and `-` (on Windows its own separator and its drive's colon
-/// too): no shell, no program and no format reads any of them as anything but a name.
+/// too, and the `\\?\` the system itself puts before a path it resolved): no shell, no program and no format reads any of
+/// them as anything but a name.
 #[must_use]
 pub fn is_plain(path: &Path) -> bool {
     let Some(text) = path.to_str() else {
         return false;
+    };
+    let text = match text.strip_prefix(r"\\?\") {
+        Some(rest) if cfg!(windows) => rest,
+        _ => text,
     };
     let text = match text.split_once(':') {
         Some((drive, rest)) if cfg!(windows) && drive.len() == 1 => rest,
@@ -122,7 +127,12 @@ mod tests {
             assert!(!is_plain(Path::new(odd)), "{odd}");
         }
         assert_eq!(is_plain(Path::new("/p/a\\b")), cfg!(windows));
-        assert_eq!(is_plain(Path::new("C:\\p\\a")), cfg!(windows));
+        for windows in [r"C:\p\a", r"\\?\C:\p\a"] {
+            assert_eq!(is_plain(Path::new(windows)), cfg!(windows), "{windows}");
+        }
+        for odd in [r"C:\p\a?b", r"C:\p\R&D", r"\\?\C:\p a"] {
+            assert!(!is_plain(Path::new(odd)), "{odd}");
+        }
     }
 
     #[cfg(unix)]

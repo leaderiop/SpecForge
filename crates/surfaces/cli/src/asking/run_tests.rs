@@ -224,7 +224,7 @@ fn code_ran(at: &Path) -> bool {
 #[specforge_test_macros::test(requirement = "FEATURE-128")]
 fn a_project_s_folder_may_be_named_anything_and_its_name_never_runs() {
     let script = Some("echo made > {report}\n");
-    let forms: [(&[&str], Option<&str>); 10] = [
+    let forms: [(&[&str], Option<&str>); 11] = [
         (&["/bin/sh", "-c", "echo made > {report}"], None),
         (&["/bin/sh", "-c", "echo made > \"{report}\""], None),
         (&["/bin/sh", "-c", "echo made > '{report}'"], None),
@@ -254,6 +254,17 @@ fn a_project_s_folder_may_be_named_anything_and_its_name_never_runs() {
         ),
         (&["/bin/sh", "{config}"], script),
         (&["/bin/sh", "-c", ". {config}"], script),
+        // Inside an argument, as `dotnet test --logger` takes it.
+        (
+            &[
+                "/bin/sh",
+                "-c",
+                "echo made > \"${1#*=}\"",
+                "sh",
+                "trx;LogFileName={report}",
+            ],
+            None,
+        ),
         // A command that changes folder first still writes where it is told.
         (&["/bin/sh", "-c", "cd / && echo made > {report}"], None),
     ];

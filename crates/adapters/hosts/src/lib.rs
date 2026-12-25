@@ -7,10 +7,12 @@ mod cursor;
 mod hook_json;
 mod json_merge;
 mod markdown;
+mod runs;
 mod toml_merge;
 mod tools;
 mod trampoline;
 
+pub use runs::{is_command, toml_commands};
 use specforge_ops::host::{Host, HostRenderer};
 
 /// The adapter of `host`; none for a host whose adapter is not written yet.
