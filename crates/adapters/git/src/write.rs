@@ -1,5 +1,5 @@
-//! The `Git` port's writes (ADR 0339 D5). A commit's object is gix's; what moves a ref, and what meets the
-//! index or the working tree, is libgit2's (`git2`, built from source), because gix 0.84.0 has no worktree-to-index
+//! The `Git` port's writes (ADR 0339 D5). A commit's text is made by gix; what writes an object, moves a ref, or meets
+//! the index or the working tree is libgit2's (`git2`, built from source), because gix 0.84.0 has no worktree-to-index
 //! pipeline (ignore rules under a directory, filters) and no checkout over an existing tree. Neither runs a program:
 //! a hook is the caller's to run, through the Process port.
 
@@ -65,6 +65,28 @@ pub(crate) fn writable(place: &GitPlace) -> Result<(), GitError> {
         ))),
         None => Ok(()),
     }
+}
+
+/// `object` in the store. libgit2 writes it, never gix: a write that is killed leaves `tmp_…`, which `git gc` clears,
+/// where gix's `.tmp…` stays for good.
+pub(crate) fn stored(
+    place: &GitPlace,
+    object: &impl gix::objs::WriteTo,
+    what: &str,
+) -> Result<Sha, GitError> {
+    let mut text = Vec::new();
+    object.write_to(&mut text).map_err(|e| failed(what, &e))?;
+    let kind = match object.kind() {
+        gix::objs::Kind::Commit => git2::ObjectType::Commit,
+        gix::objs::Kind::Tag => git2::ObjectType::Tag,
+        gix::objs::Kind::Tree => git2::ObjectType::Tree,
+        gix::objs::Kind::Blob => git2::ObjectType::Blob,
+    };
+    let id = libgit2(place)?
+        .odb()
+        .and_then(|store| store.write(kind, &text))
+        .map_err(|e| failed(what, &e))?;
+    Ok(Sha::new(id.to_string()))
 }
 
 /// The repository at `place` through libgit2, once [`owned`], to read.
@@ -590,18 +612,16 @@ pub(crate) fn record(
         email: author.email.as_str().into(),
         time: &author.time,
     };
-    let sha = repo
-        .write_object(&gix::objs::Commit {
-            message: message.into(),
-            tree,
-            author: author.into(),
-            committer: committer.into(),
-            encoding: None,
-            parents: parents.iter().copied().collect(),
-            extra_headers: Vec::new(),
-        })
-        .map_err(|e| failed("record the commit", &e))?;
-    let sha = Sha::new(sha.to_string());
+    let commit = gix::objs::Commit {
+        message: message.into(),
+        tree,
+        author: author.into(),
+        committer: committer.into(),
+        encoding: None,
+        parents: parents.iter().copied().collect(),
+        extra_headers: Vec::new(),
+    };
+    let sha = stored(place, &commit, "record the commit")?;
     let said = match action.starts_with("merge ") {
         true => "Merge made by specforge.",
         false => message.lines().next().unwrap_or_default(),

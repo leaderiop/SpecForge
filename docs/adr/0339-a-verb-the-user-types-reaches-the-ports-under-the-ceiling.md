@@ -373,7 +373,8 @@ does, and one that cannot take it refuses with nothing moved.
   `GIT_INDEX_FILE`, as in git.
 - **Stopped half-way.** SIGINT, SIGTERM, SIGHUP and SIGQUIT take the locks, the copy and the message away, as git's own
   handler does. A verb that has begun to change something ends that first (a commit and its index, a merge's files and its
-  ref); a second signal ends it at once. After SIGKILL the locks stay, as git's do, and the refusal names them.
+  ref); a second signal ends it at once. After SIGKILL the locks stay, as git's do, and the refusal names them; a half-written
+  object stays under a name `git gc` clears.
 - **Staging reads the files it is asked for.** libgit2's `add_all` compares the whole worktree and maps each changed file
   into memory, so a file somebody was saving meanwhile refused the staging, or ended the process with the lock held.
   `add` and `commit` stage file by file, as git does; and a path is a path, not a pattern, so `a[1].txt` no longer takes

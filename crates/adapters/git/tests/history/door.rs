@@ -771,3 +771,29 @@ fn nothing_goes_round_the_door() {
     assert!(seen > 10, "the sources were read");
     assert_eq!(round, [""; 0]);
 }
+
+/// Every object is written by libgit2 (`write::stored`): what gix leaves of a write that is killed, `git gc` never
+/// clears. The one blob gix is handed, by a diff, goes to memory.
+#[test]
+fn no_object_is_written_by_gix() {
+    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let (mut folders, mut seen, mut written) = (vec![src], 0, Vec::new());
+    while let Some(folder) = folders.pop() {
+        for entry in std::fs::read_dir(folder).unwrap() {
+            let at = entry.unwrap().path();
+            if at.is_dir() {
+                folders.push(at);
+                continue;
+            }
+            seen += 1;
+            let text = std::fs::read_to_string(&at).unwrap();
+            let by_gix = text.contains(".write_object(") || text.contains(".commit_as(");
+            // `testing.rs` has the helpers of tests
+            if by_gix && !at.ends_with("testing.rs") {
+                written.push(at);
+            }
+        }
+    }
+    assert!(seen > 20, "the sources were read");
+    assert_eq!(written, Vec::<std::path::PathBuf>::new());
+}

@@ -11,7 +11,7 @@ use crate::files::{Files, clone_into, entries, head_commit, tree_of, worktree_at
 use crate::head::{HeldHead, created, oid};
 use crate::held::{makeable, not_made, under};
 use crate::shared::shared;
-use crate::write::{gix_owned, libgit2, libgit2_read};
+use crate::write::{gix_owned, libgit2, libgit2_read, stored};
 use crate::{failed, id};
 
 /// `refs/heads/<name>`, refused when it is no valid branch name.
@@ -130,8 +130,7 @@ pub(crate) fn tag(
                 message: message.into(),
                 pgp_signature: None,
             };
-            let written = git.write_object(&tag).map_err(|e| unmade(&e))?;
-            Sha::new(written.to_string())
+            stored(place, &tag, &format!("create the tag {name}"))?
         }
         None => at.clone(),
     };
