@@ -589,3 +589,121 @@ fn a_projects_path_is_refused_only_where_a_shell_reads_it_as_code() {
     );
     assert_eq!(of(&["sh", "-c", "echo x"], None, code), None);
 }
+
+/// RR22-10: `R&D` and `it's mine` are honest names. They are refused where a shell reads them, and only there.
+#[test]
+fn a_projects_name_is_refused_nowhere_but_where_a_shell_reads_it() {
+    let of = |argv: &[&str], config: Option<&str>, root: &str| {
+        let mut collector = collector("r.txt");
+        collector.run = words(argv);
+        collector.config = config.map(|text| Declared::new(text.to_string()));
+        root_as_code(&collector, std::path::Path::new(root))
+    };
+    let (amp, apostrophe, code) = ("/p/R&D", "/p/it's mine", "/p/$(touch RAN)");
+    // No shell in the command.
+    for argv in [
+        &["/usr/bin/env", "true", "trx;LogFileName={report}"][..],
+        &["dotnet", "test", "--logger", "trx;LogFileName={report}"],
+        &["acme", "-c", "write to {report}"],
+        &["acme", "{config}", "a b {report}"],
+    ] {
+        for root in [amp, apostrophe, code] {
+            assert_eq!(
+                of(argv, Some("[a]\npath = \"{report}\""), root),
+                None,
+                "{argv:?} {root}"
+            );
+        }
+    }
+    let script = |text: &str, root: &str| of(&["sh", "-c", text], None, root);
+    // The quotes that hold it, each for what it holds.
+    for text in [
+        "echo made > \"{report}\"",
+        "# don't\necho made > \"{report}\"",
+        "echo \\\" > \"{report}\"",
+        "mkdir -p \"$(dirname \"{report}\")\"",
+        "echo $'it\\'s' > \"{report}\"",
+        "sh build.sh; cp out \"{report}\"",
+        "cat <<< \"to {report}\"",
+        "acme 2>&1 | tee \"{report}\"",
+    ] {
+        assert_eq!(script(text, amp), None, "{text}");
+        assert_eq!(script(text, apostrophe), None, "{text}");
+        assert_eq!(script(text, code), Some('$'), "{text}");
+        assert_eq!(script(text, "/p/a\\b"), None, "{text}");
+    }
+    assert_eq!(script("acme > '{report}'", amp), None);
+    assert_eq!(script("acme > '{report}'", code), None);
+    assert_eq!(script("acme > '{report}'", apostrophe), Some('\''));
+    // Quotes that do not hold it.
+    for text in [
+        "acme > {report}",
+        "acme '' > {report}",
+        "acme \"a\"{report}\"b\"",
+        "echo \"$(basename {report})\"",
+        "echo \"`basename {report}`\"",
+        "sh -c \"cat '{report}'\"",
+        "eval 2>&1 \"cat {report}\"",
+        "trap 'rm \"{report}\"' EXIT",
+        "echo \"{report}\" | sh",
+        "cat <<< \"{report}\" | sh",
+        "cat <<END\ndon't\nEND\nacme > {report} # '",
+        "# don't\nacme > {report}",
+        "echo \\' > {report}",
+        "echo $'\\'' > {report}",
+    ] {
+        assert_eq!(script(text, amp), Some('&'), "{text}");
+    }
+    // A shell's script has options of its own.
+    for argv in [
+        &["sh", "run.sh", "-c", "{report}"][..],
+        &["sh", "run.sh", "--command={report}"],
+        &["bash", "-e", "run.sh", "-c{report}"],
+    ] {
+        assert_eq!(of(argv, None, amp), None, "{argv:?}");
+    }
+    // The other ways to give a shell its script.
+    for argv in [
+        &["fish", "-cacme > {report}"][..],
+        &["su", "--command=acme > {report}", "me"],
+        &["su", "me", "-c", "acme > {report}"],
+        &["bash", "--rcfile", "x", "-c", "acme > {report}"],
+        &["env", "-S", "sh -c 'acme > \"{report}\"'"],
+    ] {
+        assert_eq!(of(argv, None, amp), Some('&'), "{argv:?}");
+    }
+    assert_eq!(of(&["cmd", "/C", "acme > \"{report}\""], None, amp), None);
+    assert_eq!(
+        of(&["cmd", "/C", "acme > '{report}'"], None, amp),
+        Some('&')
+    );
+    assert_eq!(
+        of(&["pwsh", "-Command", "acme '{report}'"], None, amp),
+        None
+    );
+    // A config file a shell reads, and one it only passes on.
+    let bare = Some("acme > {report}");
+    for argv in [
+        &["sh", "{config}"][..],
+        &["env", "bash", "-e", "{config}"],
+        &["bash", "-o", "pipefail", "{config}"],
+        &["bash", "--rcfile", "{config}", "-i"],
+        &["bash", "--rcfile", "{config}", "-c", "acme"],
+        &["env", "BASH_ENV={config}", "bash", "run.sh"],
+        &["sh", "-c", ". \"{config}\""],
+        &["sh", "-c", "cat \"{config}\" | sh"],
+    ] {
+        assert_eq!(of(argv, bare, amp), Some('&'), "{argv:?}");
+        assert_eq!(of(argv, Some("acme > \"{report}\""), amp), None, "{argv:?}");
+        assert_eq!(of(argv, Some("acme"), amp), None, "{argv:?}");
+    }
+    for argv in [
+        &["sh", "-c", "acme --config \"$1\"", "sh", "{config}"][..],
+        &["sh", "-c", "acme --config \"{config}\""],
+        &["sh", "run.sh", "{config}"],
+        &["sh", "run.sh", "ENV={config}"],
+        &["acme", "{config}", "--", "sh", "run.sh"],
+    ] {
+        assert_eq!(of(argv, bare, amp), None, "{argv:?}");
+    }
+}

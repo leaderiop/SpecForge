@@ -72,7 +72,12 @@ So one value, `CollectorRun` (the collector's name, its report, its config file,
 and `grants` show, what a stored approval holds and what the run is told; a changed one asks again. A name or a report
 that is not plain to a shell and to a path is W021 and the collector does not run. The project's own directory is no
 extension's text and is shown as it is: a command that puts a placeholder inside a script is refused (E045) where that
-path holds a character a shell reads as code, and an argument that is the placeholder is only a path anywhere.
+path holds a character the shell reads as code there, and an argument that is the placeholder is only a path anywhere.
+Only a shell reads a script (amended 2026-12-25): a word of the command names one and the placeholder stands in what it
+runs, or it reads the config file and `{report}` stands in that. There the quotes around the placeholder count: single
+quotes hold all but `'`, double quotes all but `$`, a backquote, `"` and a `\` before another, unless a second shell
+reads the text once they are off (`sh -c "cat '{report}'"`, `eval`, a pipe to `sh`, a here-document). So `R&D` and
+`it's mine` run `trx;LogFileName={report}` and `cat > "{report}"`.
 
 A placeholder is the host's to fill (amended 2026-11-09). The host's run of a collector's command is admitted by its
 template, placeholders included (`Grant::permits_command`: a process capability whose argv equals it), then filled with

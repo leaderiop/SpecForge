@@ -1,7 +1,7 @@
 //! The collectors runner extensions declare: what selects each, the command it runs, where its report
 //! lands.
 
-use crate::{Containment, Held, OpError, OpErrorKind};
+use crate::{Containment, Held, OpError, OpErrorKind, shells};
 use specforge_common::codes;
 use specforge_common::remedy::Declared;
 use specforge_effects::collected::{CAPTURE_STDOUT, collector_refusal};
@@ -377,27 +377,27 @@ pub(super) fn expanded_config(template: &str, report: &Path) -> String {
     template.replace(REPORT_PLACEHOLDER, &escaped)
 }
 
-/// The first character of `root`'s path that a shell reads as code, when `collector`'s command puts the path in a script:
-/// a placeholder beside other words in one argument or alone as a shell's script, or a config file a shell reads. A
-/// project's own directory is no extension's text, so nothing refuses its name before (D-36(1)).
+/// The first character of `root`'s path that a shell reads as code: the path stands in a script outside the quotes that
+/// would hold it, the command's own or the config file a shell reads. A project's own directory is no extension's text,
+/// so nothing refuses its name before (D-36(1)), and no name is refused where no shell reads it (D-37(6)).
 pub(super) fn root_as_code(collector: &Collector, root: &Path) -> Option<char> {
     let argv = collector.run.exact();
-    let plain = |c: char| c.is_alphanumeric() || " /._-+,@%=:~()[]".contains(c);
-    let has_shell = argv.iter().any(|word| crate::shells::is_shell(word));
-    let in_a_script = argv.iter().enumerate().any(|(at, arg)| {
-        let rest = arg
-            .replace(REPORT_PLACEHOLDER, "")
-            .replace(CONFIG_PLACEHOLDER, "");
-        rest.len() < arg.len()
-            && (crate::shells::is_script(argv, at) || rest.chars().any(|c| c == ' ' || !plain(c)))
-    });
-    let a_shell_s = collector.config.is_some() && has_shell;
     let root = root.display().to_string();
-    // A Windows path's own separator is no escape to the programs that take one.
-    let mut chars = root.chars().filter(|c| !(cfg!(windows) && *c == '\\'));
-    (in_a_script || a_shell_s)
-        .then(|| chars.find(|c| !plain(*c)))
-        .flatten()
+    let read = |text: &str, slot: &str, grammar| {
+        (shells::slots(text, slot, grammar).into_iter())
+            .find_map(|quoted| shells::code(&root, quoted, grammar))
+    };
+    let in_a_script = argv.iter().enumerate().find_map(|(at, arg)| {
+        let grammar = shells::script(argv, at)?;
+        [REPORT_PLACEHOLDER, CONFIG_PLACEHOLDER]
+            .into_iter()
+            .find_map(|slot| read(arg, slot, grammar))
+    });
+    in_a_script.or_else(|| {
+        let config = collector.config.as_ref()?;
+        let grammar = shells::reads_file(argv, CONFIG_PLACEHOLDER)?;
+        read(config.exact(), REPORT_PLACEHOLDER, grammar)
+    })
 }
 
 impl Collector {
