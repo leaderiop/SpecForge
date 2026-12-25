@@ -2,8 +2,8 @@
 
 use std::path::Path;
 
-/// Every source of the crate, its path from `src` and its code without comments and tests; `testing.rs`, the helpers of
-/// tests, is none.
+/// Every source of the crate, whole but for its comments, and its path from `src`: its tests and `testing.rs` too, for what
+/// is passed over is where a call goes unseen (D-38(6)).
 fn sources() -> Vec<(String, Vec<String>)> {
     let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let (mut folders, mut out) = (vec![src.clone()], Vec::new());
@@ -18,12 +18,8 @@ fn sources() -> Vec<(String, Vec<String>)> {
             let name = name
                 .to_string_lossy()
                 .replace(std::path::MAIN_SEPARATOR, "/");
-            if name == "testing.rs" || name.ends_with("tests.rs") {
-                continue;
-            }
             let text = std::fs::read_to_string(&at).unwrap();
             let code = (text.lines())
-                .take_while(|line| line.trim() != "#[cfg(test)]" && line.trim() != "mod tests {")
                 .map(|line| line.split("//").next().unwrap_or_default().to_string())
                 .collect();
             out.push((name, code));
@@ -94,7 +90,7 @@ fn no_source_outside_the_door_writes_a_file_of_the_worktree() {
         ".set_len(",
     ];
     /// How many of them each source has, and what they write.
-    const KNOWN: [(&str, usize, &str); 6] = [
+    const KNOWN: [(&str, usize, &str); 8] = [
         (
             "branching.rs",
             3,
@@ -107,7 +103,13 @@ fn no_source_outside_the_door_writes_a_file_of_the_worktree() {
             4,
             "MERGE_MSG and its like, the sequencer's state",
         ),
+        ("racy/tests.rs", 2, "a test's own repository"),
         ("shared.rs", 1, "the modes of a shared git directory"),
+        (
+            "testing.rs",
+            18,
+            "the repositories tests make, which no product code reads",
+        ),
         ("write.rs", 1, "the files of a merge that is concluded"),
     ];
     let mut found = Vec::new();
@@ -124,7 +126,7 @@ fn no_source_outside_the_door_writes_a_file_of_the_worktree() {
 }
 
 /// Every object is written by libgit2 (`write::stored`): what gix leaves of a write that is killed, `git gc` never
-/// clears. The one blob gix is handed, by a diff, goes to memory.
+/// clears. The one blob gix is handed, by a diff, goes to memory; the repositories tests make are gix's.
 #[test]
 fn no_object_is_written_by_gix() {
     let mut written = Vec::new();
@@ -134,5 +136,5 @@ fn no_object_is_written_by_gix() {
             written.push(name);
         }
     }
-    assert_eq!(written, [""; 0]);
+    assert_eq!(written, ["testing.rs"]);
 }
