@@ -250,6 +250,7 @@ pub fn switch(
         (true, Some(at)) => SwitchTo::MadeAt(at, start.unwrap_or("HEAD")),
     };
     let hooks = Hooks::of(verbs, &place)?;
+    hooks.may(&["post-checkout"])?;
     let from = hooks.head()?;
     git.switch(&place, name, to).map_err(write_failed)?;
     // before the first commit a new branch checks nothing out
@@ -298,6 +299,7 @@ pub fn worktree_add(
 ) -> Result<Worktree, OpError> {
     let place = verbs.place_to_write("worktree add")?;
     let at = fresh(verbs, path)?;
+    Hooks::of(verbs, &place)?.may(&["post-checkout"])?;
     let git = &verbs.ports().git;
     let named = path.file_name().map(|n| n.to_string_lossy().into_owned());
     let branch = branch.map(str::to_string).or(named).ok_or_else(|| {

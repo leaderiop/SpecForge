@@ -175,7 +175,11 @@ pub fn merge(
     };
     let hooks = Hooks::of(verbs, &place)?;
     // recorded by itself unless a hook of its commit has to run in between
-    let hooked = commits && hooks.any(&["pre-merge-commit", "prepare-commit-msg", "commit-msg"]);
+    let between = ["pre-merge-commit", "prepare-commit-msg", "commit-msg"];
+    let hooked = commits && hooks.any(&between);
+    if hooked {
+        hooks.may(&between)?;
+    }
     let merging = Merging {
         fast_forward: mode,
         message,
@@ -255,12 +259,13 @@ pub fn restore(
         worktree: request.worktree || !request.staged,
         side: request.side,
     };
+    let hooks = Hooks::of(verbs, &place)?;
+    hooks.may(&["post-checkout"])?;
     verbs
         .ports()
         .git
         .restore(&place, &restored, &restoring)
         .map_err(write_failed)?;
-    let hooks = Hooks::of(verbs, &place)?;
     hooks.after_checkout(hooks.head()?.as_ref(), false, None)?;
     Ok(RestoreAnswer { restored })
 }
@@ -317,6 +322,9 @@ pub fn pick(
     }
     let commit = commit_named(verbs, &place, revision)?;
     let hooks = Hooks::of(verbs, &place)?;
+    if record {
+        hooks.may(&["prepare-commit-msg"])?;
+    }
     let picking = match record {
         false => Picking::Staged,
         true if hooks.any(&["prepare-commit-msg", "post-commit"]) => Picking::Applied,

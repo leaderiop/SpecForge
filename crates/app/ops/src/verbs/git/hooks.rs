@@ -160,6 +160,18 @@ impl<'v> Hooks<'v> {
         names.iter().any(|name| self.find(name).is_some())
     }
 
+    /// Refused where the project lets no program run and git would run one of `names`: asked before a verb changes
+    /// anything, when its hook runs after it.
+    pub(super) fn may(&self, names: &[&str]) -> Result<(), OpError> {
+        for hook in names.iter().filter_map(|name| self.find(name)) {
+            self.verbs.permit(&EffectRequest::Process(ProcessRequest {
+                argv: vec![slashed(&hook)],
+                ..ProcessRequest::default()
+            }))?;
+        }
+        Ok(())
+    }
+
     /// The variables git gives a hook. Its own programs' folder is not among them: specforge runs none.
     fn env(&self, told: &Told<'_>) -> Vec<EnvVar> {
         let top = told.added_from.unwrap_or(&self.place.toplevel);
@@ -233,6 +245,7 @@ impl<'v> Hooks<'v> {
         self.verbs
             .permit(&EffectRequest::Process(request.clone()))
             .map_err(advice)?;
+        let stands = told.stops.map_or("", Stops::said);
         let outcome = self.verbs.ports().process.run_within(
             &request,
             &self.place.toplevel,
@@ -248,16 +261,13 @@ impl<'v> Hooks<'v> {
                 Err(advice(OpError::new(
                     OpErrorKind::PreconditionFailed,
                     super::HOOK_CANNOT_RUN,
-                    format!("the {name} hook {shown} {}", outcome.class),
+                    format!("the {name} hook {shown} {}{stands}", outcome.class),
                 )))
             }
             class => Err(advice(OpError::new(
                 OpErrorKind::PreconditionFailed,
                 super::HOOK_REFUSED,
-                format!(
-                    "the {name} hook {shown} {class}{}",
-                    told.stops.map_or("", Stops::said)
-                ),
+                format!("the {name} hook {shown} {class}{stands}"),
             ))),
         }
     }

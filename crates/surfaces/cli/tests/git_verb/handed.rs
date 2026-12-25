@@ -4,6 +4,7 @@
 
 #![cfg(unix)]
 
+use serde_json::json;
 use specforge_git::testing::Repo;
 
 use super::held::{left, quoted_binary, subjects};
@@ -403,6 +404,7 @@ fn a_shared_repository_keeps_the_mode_it_asks_for() {
         repo.write("a.txt", "shared\n");
         git(&project, &["commit", "-a", "-m", "x"]).exits(0);
         git(&project, &["branch", "create", "deep/new"]).exits(0);
+        git(&project, &["merge", "deep/new"]).exits(0);
         let mode = |rel: &str| {
             let meta = std::fs::metadata(repo.git_dir().join(rel)).unwrap();
             meta.permissions().mode() & 0o770
@@ -412,6 +414,7 @@ fn a_shared_repository_keeps_the_mode_it_asks_for() {
             "refs/heads/main",
             "refs/heads/deep/new",
             "logs/HEAD",
+            "ORIG_HEAD",
         ] {
             assert_eq!(mode(rel), file, "{asked}: {rel}");
         }
@@ -468,4 +471,49 @@ fn a_verb_that_checks_files_out_runs_post_checkout() {
     );
     let on = git(&project, &["head", "--pick", ".branch"]);
     assert_eq!(on.exits(0).stdout.trim(), "main");
+}
+
+/// Where the project lets no program run, a verb whose hook runs after its work is refused before it.
+#[test]
+fn a_hook_that_may_not_run_refuses_the_verb_before_its_work() {
+    for (name, args) in [
+        ("post-checkout", &["switch", "side"][..]),
+        ("post-checkout", &["switch", "-c", "new"]),
+        ("post-checkout", &["restore", "a.txt"]),
+        (
+            "post-checkout",
+            &["worktree", "add", "wt", "--branch", "new", "--create"],
+        ),
+        ("commit-msg", &["merge", "side"]),
+        ("prepare-commit-msg", &["cherry-pick", "side"]),
+        ("prepare-commit-msg", &["revert", "HEAD"]),
+    ] {
+        let (project, repo) = forked();
+        let project = project.config(|config| config["effects"] = json!({"process": "off"}));
+        repo.commit_all("no program runs");
+        // a change `restore` would discard; the others ask for a clean tree
+        if args[0] == "restore" {
+            repo.write("a.txt", "mine\n");
+        }
+        hook(&repo, name, "exit 0");
+        let state = || {
+            let status = git(&project, &["status"]).exits(0).answer();
+            (
+                status,
+                repo.sha("HEAD"),
+                left(&repo),
+                repo.git_dir().join("refs/heads/new").exists(),
+            )
+        };
+        let was = state();
+        let refused = git(&project, args).exits(1);
+        assert_eq!(
+            refused.json()["code"],
+            "E090",
+            "{args:?} {}",
+            refused.stdout
+        );
+        assert_eq!(state(), was, "{args:?}");
+        assert!(!project.root().join("wt").exists());
+    }
 }

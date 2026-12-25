@@ -433,6 +433,7 @@ Measured beside git 2.54: 40 hooks by 11 forms of a commit, a merge that commits
   says who made it, where git's names its strategy.
 - **A checkout's hook.** `switch`, `restore` and `worktree add` run `post-checkout` as git does, in the new worktree for the
   last: the files are checked out, and the verb fails where the hook does. `reference-transaction` and
-  `post-index-change`, which watch git's own files and not a person's verb, run for git alone.
+  `post-index-change`, which watch git's own files and not a person's verb, run for git alone. Where the project lets no
+  program run, a verb whose hook runs after its work is refused before it.
 - **`core.hooksPath` set to nothing** turns every hook off, as in git.
 - **`core.sharedRepository`** gives what a verb makes in the git directory the mode git gives it.

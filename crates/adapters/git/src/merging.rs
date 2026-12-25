@@ -9,6 +9,7 @@ use specforge_effects::git::{
 use crate::files::{Files, Labels, entries, head_commit, stash_popped, stash_pushed, tree_of};
 use crate::head::{HeldHead, head_of, moving_from, oid, resetting};
 use crate::held::{makeable, under};
+use crate::shared::shared;
 use crate::write::{
     author_of, conclude, configured_author, index_tree, libgit2, libgit2_read, record, written_tree,
 };
@@ -108,6 +109,7 @@ pub(crate) fn merge(
     let analysis = analyzed(&repo, theirs)?;
     if analysis.is_up_to_date() {
         let head = head_of(&repo);
+        let _shared = shared(place)?;
         moving_from(place, head.as_ref())?;
         return Ok(Merged {
             sha: head,
