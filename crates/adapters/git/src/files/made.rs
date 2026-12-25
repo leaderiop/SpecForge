@@ -11,9 +11,7 @@ use specforge_common::remedy::printable;
 use specforge_effects::git::GitError;
 use specforge_effects::leftover::{Leftover, whole};
 
-use super::{
-    Files, Labels, Paths, Plan, STAGES, Stands, announced, attributes, copied, is_link, unread,
-};
+use super::{Files, Labels, Paths, Plan, STAGES, Stands, announced, attributes, is_link, unread};
 use crate::failed;
 
 /// A file to put in the worktree.
@@ -244,18 +242,21 @@ fn runs(_: &std::fs::Metadata) -> bool {
     false
 }
 
-/// The attributes that say how a file is written: the index's and, where it has none for a folder, the file that is there.
+/// The attributes that say how the files of a plan are written, one `.gitattributes` for a path.
+#[derive(Default)]
 struct Rules {
     held: Vec<git2::IndexEntry>,
     loose: BTreeMap<Vec<u8>, Vec<u8>>,
 }
 
+/// One of them: an entry, or the text of a file of the worktree.
+enum Rule {
+    Held(git2::IndexEntry),
+    Loose(Vec<u8>),
+}
+
 impl Rules {
     fn of(files: &Files<'_>, plan: &Plan) -> Result<Self, GitError> {
-        let held: Vec<git2::IndexEntry> = (files.index.iter())
-            .filter(|entry| entry.flags & STAGES == 0 && attributes(&entry.path))
-            .map(|entry| copied(&entry))
-            .collect();
         let mut asked = Paths::new();
         for path in plan.write.keys().chain(&plan.conflicts) {
             let folders = (path.iter().enumerate()).filter(|(_, byte)| **byte == b'/');
@@ -263,23 +264,40 @@ impl Rules {
                 asked.insert([&path[..at], b".gitattributes"].concat());
             }
         }
-        for entry in &held {
-            asked.remove(&entry.path);
-        }
-        let mut loose = BTreeMap::new();
+        let mut rules = Rules::default();
         for path in asked {
-            let written = plan.write.contains_key(&path) || plan.conflicts.contains(&path);
-            let goes = plan.gone.contains(&path) || plan.loose.contains(&path);
-            if written || goes || files.stands(&path)? != Stands::File {
-                continue;
-            }
-            let at = files.at(&path)?;
-            // git follows no link to one
-            if !at.is_symlink() {
-                let text = std::fs::read(&at).map_err(|e| failed("read the attributes", &e))?;
-                loose.insert(path, text);
+            match Rule::of(files, plan, &path)? {
+                None => {}
+                Some(Rule::Held(entry)) => rules.held.push(unread(&entry, 0, 0)),
+                Some(Rule::Loose(text)) => _ = rules.loose.insert(path, text),
             }
         }
-        Ok(Rules { held, loose })
+        Ok(rules)
+    }
+}
+
+impl Rule {
+    /// The one at `path`: the index's and, where it has none, the file that is there and stays.
+    fn of(files: &Files<'_>, plan: &Plan, path: &[u8]) -> Result<Option<Self>, GitError> {
+        if let Some(held) = files.index.get_path(gix::path::from_byte_slice(path), 0) {
+            return Ok(Some(Rule::Held(held)));
+        }
+        let written = plan.write.contains_key(path) || plan.conflicts.contains(path);
+        let goes = plan.gone.contains(path) || plan.loose.contains(path);
+        if written || goes {
+            return Ok(None);
+        }
+        Ok(files.attributes_there(path)?.map(Rule::Loose))
+    }
+}
+
+impl Files<'_> {
+    /// The text of the `.gitattributes` at `path` of the worktree. None for a link: git follows none to one.
+    fn attributes_there(&self, path: &[u8]) -> Result<Option<Vec<u8>>, GitError> {
+        let at = self.at(path)?;
+        if self.stands(path)? != Stands::File || at.is_symlink() {
+            return Ok(None);
+        }
+        (std::fs::read(&at).map(Some)).map_err(|e| failed("read the attributes", &e))
     }
 }
