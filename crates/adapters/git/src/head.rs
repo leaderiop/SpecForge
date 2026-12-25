@@ -4,6 +4,7 @@ use specforge_effects::git::{GitError, GitPlace, Sha};
 use specforge_effects::leftover::{Leftover, whole};
 
 use crate::held::not_made;
+use crate::shared::{Shared, shared};
 use crate::{failed, open};
 
 /// `HEAD`'s commit, when it has one.
@@ -45,6 +46,7 @@ pub(crate) struct HeldHead<'r> {
     /// The commit it names; none before the first.
     pub(crate) at: Option<Sha>,
     who: Option<git2::Signature<'static>>,
+    _shared: Shared,
 }
 
 impl<'r> HeldHead<'r> {
@@ -76,6 +78,7 @@ impl<'r> HeldHead<'r> {
             name: String::new(),
             at: None,
             who: committer(place)?,
+            _shared: shared(place)?,
         })
     }
 

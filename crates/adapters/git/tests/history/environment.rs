@@ -270,6 +270,9 @@ fn an_index_file_in_the_git_directory_is_read_and_one_elsewhere_refuses() {
     assert_eq!(staged(&Vars::default()), [None]);
     let hook = Vars::default().set("GIT_INDEX_FILE", git_dir.join("index.lock"));
     assert_eq!(staged(&hook), [Some(GitChange::Modified)]);
+    // from the repository's top, wherever this runs
+    let relative = Vars::default().set("GIT_INDEX_FILE", ".git/index.lock");
+    assert_eq!(staged(&relative), [Some(GitChange::Modified)]);
     std::fs::copy(git_dir.join("index.lock"), real.join("stray-index")).unwrap();
     Vars::default()
         .set("GIT_INDEX_FILE", real.join("stray-index"))

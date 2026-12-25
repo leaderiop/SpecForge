@@ -10,6 +10,7 @@ use specforge_effects::leftover::whole;
 use crate::files::{Files, clone_into, entries, head_commit, tree_of, worktree_at, worktree_gone};
 use crate::head::{HeldHead, oid};
 use crate::held::{makeable, not_made, under};
+use crate::shared::shared;
 use crate::write::{gix_owned, libgit2, libgit2_read};
 use crate::{failed, id};
 
@@ -101,6 +102,7 @@ pub(crate) fn tag(
     let what = format!("the tag {name}");
     // before its object is written
     free(&libgit2(place)?, &full, &what)?;
+    let _shared = shared(place)?;
     let tagged = match message {
         Some(message) => {
             let git = gix_owned(place)?;
@@ -208,6 +210,7 @@ fn elsewhere(place: &GitPlace, branch: &str, what: &str) -> Result<(), GitError>
 
 pub(crate) fn worktree_add(place: &GitPlace, path: &Path, branch: &str) -> Result<(), GitError> {
     let repo = libgit2(place)?;
+    let _shared = shared(place)?;
     let name = path
         .file_name()
         .and_then(|n| n.to_str())
@@ -304,6 +307,7 @@ pub(crate) fn worktree_lock(
     reason: Option<&str>,
 ) -> Result<(), GitError> {
     let repo = libgit2(place)?;
+    let _shared = shared(place)?;
     let worktree = linked(&repo, path)?;
     let at = |e: git2::Error| failed(&format!("read the worktree at {}", path.display()), &e);
     let locked = !matches!(

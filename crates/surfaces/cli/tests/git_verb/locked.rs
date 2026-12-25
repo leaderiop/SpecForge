@@ -148,7 +148,12 @@ fn a_verb_git_allows_under_a_locked_index_moves_what_git_moves() {
         (
             clean,
             &["reset", "--soft", "side"],
-            &["logs/HEAD", "logs/refs/heads/main", "refs/heads/main"],
+            &[
+                "ORIG_HEAD",
+                "logs/HEAD",
+                "logs/refs/heads/main",
+                "refs/heads/main",
+            ],
         ),
         (clean, &["merge", "old"], &[]),
         (

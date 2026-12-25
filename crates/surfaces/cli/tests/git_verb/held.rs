@@ -14,11 +14,11 @@ use super::{committed, git};
 use crate::support::{Cli, TestProject};
 
 /// The binary under test as a word of a hook's shell line.
-fn quoted_binary() -> String {
+pub(super) fn quoted_binary() -> String {
     format!("'{}'", Cli::binary_dir().join("specforge").display())
 }
 
-fn subjects(project: &TestProject) -> Vec<String> {
+pub(super) fn subjects(project: &TestProject) -> Vec<String> {
     let log = git(
         project,
         &["log", "--max", "500", "--pick", ".commits[].subject"],
@@ -28,7 +28,7 @@ fn subjects(project: &TestProject) -> Vec<String> {
 }
 
 /// What of its own a commit left in the git directory.
-fn left(repo: &Repo) -> Vec<String> {
+pub(super) fn left(repo: &Repo) -> Vec<String> {
     let ours = |name: &str| name.ends_with(".lock") || name.starts_with("specforge-commit-");
     std::fs::read_dir(repo.git_dir())
         .unwrap()
@@ -66,7 +66,8 @@ fn a_refused_commit_leaves_the_index_as_it_was() {
     }
 }
 
-/// Another commit made while this one's hook runs: each has its own message.
+/// Another commit made while this one's hook runs keeps its own message, and this one is refused, as git refuses it: it
+/// was planned on another `HEAD`.
 #[test]
 fn a_commit_made_during_anothers_hook_takes_no_message_of_it() {
     let (project, repo, _) = committed();
@@ -78,12 +79,12 @@ fn a_commit_made_during_anothers_hook_takes_no_message_of_it() {
             quoted_binary()
         ),
     );
-    git(&project, &["commit", "--allow-empty", "-m", "outer"]).exits(0);
-    assert_eq!(subjects(&project), ["outer", "inner", "first"]);
+    let refused = git(&project, &["commit", "--allow-empty", "-m", "outer"]).exits(1);
+    assert!(refused.stdout.contains("HEAD"), "{}", refused.stdout);
+    assert_eq!(subjects(&project), ["inner", "first"]);
     assert_eq!(left(&repo), [""; 0]);
 }
 
-/// As git: what a `pre-commit` hook stages is in the commit, whether the commit staged anything itself or not.
 /// As git: a conflict is found before a hook runs or the last message is written over.
 #[test]
 fn a_commit_of_a_conflict_runs_no_hook_and_keeps_the_last_message() {
@@ -107,6 +108,7 @@ fn a_commit_of_a_conflict_runs_no_hook_and_keeps_the_last_message() {
     assert_eq!(last.trim_end(), "the last");
 }
 
+/// As git: what a `pre-commit` hook stages is in the commit, whether the commit staged anything itself or not.
 #[test]
 fn what_a_hook_stages_is_committed() {
     for args in [

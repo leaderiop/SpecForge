@@ -9,12 +9,22 @@ use specforge_effects::git::{
 use crate::files::{Files, Labels, entries, head_commit, stash_popped, stash_pushed, tree_of};
 use crate::head::{HeldHead, head_of, oid};
 use crate::held::{makeable, under};
-use crate::write::{author_of, conclude, libgit2, libgit2_read, record, written_tree};
+use crate::write::{
+    author_of, conclude, configured_author, index_tree, libgit2, libgit2_read, record, written_tree,
+};
 use crate::{Gix, failed};
 
 /// What git leaves in the repository beside the index and the files, for the commit that concludes the operation.
 fn left(place: &GitPlace, name: &str, text: &str) -> Result<(), GitError> {
     std::fs::write(place.git_dir.join(name), text).map_err(|e| failed(&format!("write {name}"), &e))
+}
+
+/// `ORIG_HEAD`: where `HEAD` was before a merge or a reset, for the person and for a `post-merge` hook.
+fn moving_from(place: &GitPlace, head: Option<&Sha>) -> Result<(), GitError> {
+    match head {
+        Some(head) => left(place, "ORIG_HEAD", &format!("{}\n", head.as_str())),
+        None => Ok(()),
+    }
 }
 
 /// `message` for that commit, and the files in conflict as git lists them, in comments.
@@ -31,6 +41,17 @@ fn message_left(
         text.push_str(&format!("#\t{}\n", conflict.path));
     }
     left(place, "MERGE_MSG", &text)
+}
+
+/// The message left for that commit, `given` written there first.
+pub(crate) fn message(place: &GitPlace, given: Option<&str>) -> Result<String, GitError> {
+    crate::write::owned(place)?;
+    if let Some(given) = given {
+        left(place, "MERGE_MSG", given)?;
+    }
+    let text = std::fs::read(place.git_dir.join("MERGE_MSG"));
+    let text = text.map_err(|e| failed("read MERGE_MSG", &e))?;
+    Ok(String::from_utf8_lossy(&text).into_owned())
 }
 
 /// Refused as git refuses what makes a commit of its own: another operation waits for its commit, or something is
@@ -140,6 +161,7 @@ fn merged(
             None => HeldHead::of(&heads, place, "merge")?,
         };
         let from = entries(&tree_of(head_commit(repo)?.as_ref())?);
+        moving_from(place, head.at.as_ref())?;
         Files::of(repo, place, "merge")?.forward(&from, &mut tree_of(Some(&target))?, None)?;
         head.move_to(theirs, "merge: Fast-forward")?;
         return Ok(Merged {
@@ -171,6 +193,7 @@ fn merged(
         theirs: merging.name.clone(),
     };
     let from = entries(&tree_of(Some(&from))?);
+    moving_from(place, Some(&ours))?;
     Files::of(repo, place, "merge")?.forward(&from, &mut merged, Some(&labels))?;
     let conflicts = conflicts(repo)?;
     if merging.squash {
@@ -198,13 +221,12 @@ fn merged(
     let committed = record(
         port,
         place,
-        repo,
+        index_tree(repo)?,
         head,
         &merging.message,
-        Some(vec![ours, theirs.clone()]),
+        vec![ours, theirs.clone()],
         true,
-        None,
-        &[],
+        &configured_author(place)?,
     )?;
     conclude(place)?;
     Ok(Merged {
@@ -253,7 +275,10 @@ pub(crate) fn reset(place: &GitPlace, to: &Sha, mode: ResetMode) -> Result<(), G
                 "a merge is in progress: a soft reset would keep its index, so conclude or abort it first".into(),
             ));
         }
-        return HeldHead::of(&libgit2(place)?, place, "reset")?.move_to(to, &log);
+        let heads = libgit2(place)?;
+        let head = HeldHead::of(&heads, place, "reset")?;
+        moving_from(place, head.at.as_ref())?;
+        return head.move_to(to, &log);
     }
     under(place, "reset", |repo| {
         let heads = libgit2_read(place)?;
@@ -268,6 +293,7 @@ pub(crate) fn reset(place: &GitPlace, to: &Sha, mode: ResetMode) -> Result<(), G
             ResetMode::Hard => files.back(&goal, true)?,
             _ => files.unstaged(&goal)?,
         }
+        moving_from(place, head.at.as_ref())?;
         head.move_to(to, &log)?;
         conclude(place)
     })
@@ -327,7 +353,12 @@ pub(crate) fn stash_pop(place: &GitPlace, index: usize) -> Result<(), GitError> 
     under(place, &what, |repo| {
         // libgit2 takes this to drop the stash, once its files are there
         makeable(&what, &place.common_dir.join("refs/stash.lock"))?;
-        stash_popped(repo, place, index)
+        stash_popped(repo, place, index)?;
+        // libgit2 leaves the last stash's reflog, empty
+        if repo.find_reference("refs/stash").is_err() {
+            let _ = std::fs::remove_file(place.common_dir.join("logs/refs/stash"));
+        }
+        Ok(())
     })
 }
 
@@ -346,17 +377,18 @@ pub(crate) fn stashes(place: &GitPlace) -> Result<Vec<GitStash>, GitError> {
     Ok(out)
 }
 
-/// Apply `commit` onto `HEAD` (or its inverse, `revert`), and record it when nothing conflicts: a cherry-pick keeps the
-/// commit's author and message, a revert says what it reverts.
+/// Apply `commit` onto `HEAD` (or its inverse, `revert`), and with `record` record it when nothing conflicts: a
+/// cherry-pick keeps the commit's author and message, a revert says what it reverts.
 pub(crate) fn pick(
     port: &Gix,
     place: &GitPlace,
     commit: &Sha,
     revert: bool,
+    record: bool,
 ) -> Result<Merged, GitError> {
     let what = if revert { "revert" } else { "cherry-pick" };
     under(place, what, |repo| {
-        picked_onto(port, place, repo, commit, revert)
+        picked_onto(port, place, repo, commit, revert, record)
     })
 }
 
@@ -366,6 +398,7 @@ fn picked_onto(
     repo: &git2::Repository,
     commit: &Sha,
     revert: bool,
+    recorded: bool,
 ) -> Result<Merged, GitError> {
     let what = if revert { "revert" } else { "cherry-pick" };
     let heads = libgit2_read(place)?;
@@ -382,8 +415,11 @@ fn picked_onto(
         true => "REVERT_HEAD",
         false => "CHERRY_PICK_HEAD",
     };
-    left(place, name, &format!("{}\n", commit.as_str()))?;
-    if !conflicts.is_empty() {
+    // as git: a revert that conflicts with nothing is not in progress while its hooks run
+    if recorded || !revert || !conflicts.is_empty() {
+        left(place, name, &format!("{}\n", commit.as_str()))?;
+    }
+    if !recorded || !conflicts.is_empty() {
         return Ok(Merged {
             sha: None,
             fast_forward: false,
@@ -391,19 +427,18 @@ fn picked_onto(
         });
     }
     let author = match revert {
-        true => None,
-        false => Some(author_of(&picked)?),
+        true => configured_author(place)?,
+        false => author_of(&picked)?,
     };
     let committed = record(
         port,
         place,
-        repo,
+        index_tree(repo)?,
         head,
         &message,
-        Some(vec![onto]),
+        vec![onto],
         false,
-        author.as_ref(),
-        &[],
+        &author,
     )?;
     conclude(place)?;
     Ok(Merged {

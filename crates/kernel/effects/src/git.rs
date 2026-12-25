@@ -18,8 +18,8 @@ mod reach;
 pub use reach::{LedOutside, locate_within, within_roots};
 mod writing;
 pub use writing::{
-    Committed, ConflictSide, GitConflict, HandedMessage, HeldIndex, Merged, Merging, Recording,
-    Removal, ResetMode, Restoring, Staging, SwitchTo,
+    Author, Committed, ConflictSide, GitConflict, HandedMessage, HeldIndex, Merged, Merging,
+    Picking, Planned, Recording, Removal, ResetMode, Restoring, Staging, SwitchTo,
 };
 
 /// A full commit id (hex).
@@ -72,6 +72,27 @@ impl GitPlace {
     /// The file the index is read from and written to.
     pub fn index_file(&self) -> PathBuf {
         (self.index.clone()).unwrap_or_else(|| self.git_dir.join("index"))
+    }
+
+    /// Whether the git directory is the top's own `.git`, and no file there names it.
+    fn own(&self) -> bool {
+        let real = |path: &Path| std::fs::canonicalize(path).ok();
+        let own = self.toplevel.join(".git");
+        own.is_dir() && real(&own) == real(&self.git_dir)
+    }
+
+    /// [`GitPlace::index_file`] as git tells it to the hooks of a commit that stages nothing: from the top where the git
+    /// directory is the top's own `.git`, so that git run by a hook in another repository reads that one's.
+    pub fn index_told(&self) -> PathBuf {
+        match self.index.is_none() && self.own() {
+            true => ".git/index".into(),
+            false => self.index_file(),
+        }
+    }
+
+    /// The git directory as git tells it to a hook: only where a file names it, in a linked worktree or a submodule.
+    pub fn git_dir_told(&self) -> Option<&Path> {
+        (!self.own()).then_some(self.git_dir.as_path())
     }
 }
 
@@ -535,6 +556,11 @@ pub trait Git: Send + Sync {
     fn hand_message(&self, _place: &GitPlace, _message: &str) -> Result<HandedMessage, GitError> {
         Err(GitError::unwritable())
     }
+    /// The message of the merge, the cherry-pick or the revert in progress (`MERGE_MSG`), `given` written there first: a
+    /// merge's hooks are handed that file.
+    fn merge_message(&self, _place: &GitPlace, _given: Option<&str>) -> Result<String, GitError> {
+        Err(GitError::unwritable())
+    }
     /// Write `staging` into the index.
     fn stage(&self, _place: &GitPlace, _staging: &Staging) -> Result<(), GitError> {
         Err(GitError::unwritable())
@@ -662,15 +688,15 @@ pub trait Git: Send + Sync {
     fn stashes(&self, _place: &GitPlace) -> Result<Vec<GitStash>, GitError> {
         Err(GitError::unanswered())
     }
-    /// Apply `commit` onto `HEAD` (`revert`: its inverse) and record it, or the conflicts. Unless `record`, it is
-    /// applied onto the index as it stands and left staged (`--no-commit`), a revert's `REVERT_HEAD` kept as git
-    /// keeps it.
+    /// Apply `commit` onto `HEAD` (`revert`: its inverse) and go as far as `picking` says, or the conflicts. One left
+    /// staged keeps a revert's `REVERT_HEAD`, one applied a cherry-pick's `CHERRY_PICK_HEAD`, as git keeps them; both keep
+    /// the message in `MERGE_MSG`.
     fn pick(
         &self,
         _place: &GitPlace,
         _commit: &Sha,
         _revert: bool,
-        _record: bool,
+        _picking: Picking,
     ) -> Result<Merged, GitError> {
         Err(GitError::unwritable())
     }
@@ -680,18 +706,17 @@ pub trait Git: Send + Sync {
     fn pick_end(&self, _place: &GitPlace, _abort: bool) -> Result<bool, GitError> {
         Err(GitError::unwritable())
     }
-    /// Record the index (or, with `recording.only`, `HEAD`'s tree with the index's entries at those paths) as a
-    /// commit on `HEAD` with `message` (kept byte for byte), committed by the identity the repository's
-    /// configuration names and authored by it or by `recording.author_of`'s author, and move `HEAD`'s branch to it.
-    /// `Err` when the tree matches `HEAD`'s and `allow_empty` is false, or the index holds a conflict; the index is then as
-    /// it was.
+    /// Record the index as a commit on `HEAD`, as [`HeldIndex::planned`] and [`HeldIndex::commit`] say, with no hook
+    /// between the two.
     fn commit_index(
         &self,
         place: &GitPlace,
         message: &str,
         recording: &Recording,
     ) -> Result<Committed, GitError> {
-        self.hold_index(place)?.commit(message, recording)
+        let held = self.hold_index(place)?;
+        let planned = held.planned(recording)?;
+        held.commit(message, &planned)
     }
     /// The message of `commit`, byte for byte as it is stored (`git cat-file`'s, after the headers).
     fn message(&self, _place: &GitPlace, _commit: &Sha) -> Result<String, GitError> {

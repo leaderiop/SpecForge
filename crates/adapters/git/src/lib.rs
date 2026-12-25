@@ -15,8 +15,8 @@ use gix::sec::trust::DefaultForLevel as _;
 use specforge_effects::git::{
     Blob, CommitFile, DiffQuery, DiffSide, Git, GitBlob, GitBranch, GitBranchRef, GitError,
     GitFileDiff, GitLog, GitPlace, GitRemote, GitStash, GitStatus, GitSubmodule, GitWorktree,
-    HandedMessage, HeldIndex, Located, LogQuery, Merged, Merging, ObjectKind, RENAME_PAIRS,
-    Removal, ResetMode, Restoring, Sha, Sized, Staging, SwitchTo, TreeEntry,
+    HandedMessage, HeldIndex, Located, LogQuery, Merged, Merging, ObjectKind, Picking,
+    RENAME_PAIRS, Removal, ResetMode, Restoring, Sha, Sized, Staging, SwitchTo, TreeEntry,
 };
 
 mod branching;
@@ -30,6 +30,7 @@ mod racy;
 mod redirects;
 mod refs;
 use refs::{branch_of, local_branch};
+mod shared;
 mod staging;
 mod status;
 #[cfg(feature = "testing")]
@@ -590,12 +591,17 @@ impl Git for Gix {
     fn hold_index(&self, place: &GitPlace) -> Result<Box<dyn HeldIndex + '_>, GitError> {
         Ok(Box::new(held::Lent {
             port: self,
+            only: None,
             held: held::Held::of(place, "commit")?,
         }))
     }
 
     fn hand_message(&self, place: &GitPlace, message: &str) -> Result<HandedMessage, GitError> {
         write::hand_message(place, message)
+    }
+
+    fn merge_message(&self, place: &GitPlace, given: Option<&str>) -> Result<String, GitError> {
+        merging::message(place, given)
     }
 
     fn stage(&self, place: &GitPlace, staging: &Staging) -> Result<(), GitError> {
@@ -715,12 +721,12 @@ impl Git for Gix {
         place: &GitPlace,
         commit: &Sha,
         revert: bool,
-        record: bool,
+        picking: Picking,
     ) -> Result<Merged, GitError> {
-        if record {
-            merging::pick(self, place, commit, revert)
-        } else {
-            merging::pick_staged(place, commit, revert)
+        match picking {
+            Picking::Recorded => merging::pick(self, place, commit, revert, true),
+            Picking::Applied => merging::pick(self, place, commit, revert, false),
+            Picking::Staged => merging::pick_staged(place, commit, revert),
         }
     }
 

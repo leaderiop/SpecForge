@@ -3,7 +3,8 @@
 //! said by then: they answered `no error; code=Locked (-14)`.
 
 use specforge_effects::git::{
-    Git, GitError, GitPlace, Merging, Removal, ResetMode, Restoring, Sha, Staging, SwitchTo,
+    Git, GitError, GitPlace, Merging, Picking, Removal, ResetMode, Restoring, Sha, Staging,
+    SwitchTo,
 };
 use specforge_git::Gix;
 use specforge_git::testing::Repo;
@@ -40,18 +41,18 @@ type Verb = fn(&Gix, &GitPlace, &Sha) -> Result<(), GitError>;
 fn a_locked_index_is_named_by_every_verb_that_writes_it() {
     let verbs: &[(&str, Verb)] = &[
         ("cherry-pick", |git, at, side| {
-            git.pick(at, side, false, true).map(drop)
+            git.pick(at, side, false, Picking::Recorded).map(drop)
         }),
         ("cherry-pick -n", |git, at, side| {
-            git.pick(at, side, false, false).map(drop)
+            git.pick(at, side, false, Picking::Staged).map(drop)
         }),
         ("revert", |git, at, _| {
             let head = git.commit(at, "HEAD")?.expect("a commit");
-            git.pick(at, &head, true, true).map(drop)
+            git.pick(at, &head, true, Picking::Recorded).map(drop)
         }),
         ("revert -n", |git, at, _| {
             let head = git.commit(at, "HEAD")?.expect("a commit");
-            git.pick(at, &head, true, false).map(drop)
+            git.pick(at, &head, true, Picking::Staged).map(drop)
         }),
         ("merge", |git, at, side| {
             let merging = Merging {
@@ -168,7 +169,7 @@ fn a_locked_index_is_named_by_every_verb_that_writes_it() {
             // picked onto a commit that adds the same file: the pick stops at the conflict
             "cherry-pick --abort" => {
                 repo.write("d.txt", "clash\n").commit_all("clash");
-                git.pick(&place, &side, false, true).unwrap();
+                git.pick(&place, &side, false, Picking::Recorded).unwrap();
             }
             _ => {}
         }

@@ -7,7 +7,7 @@ use std::fs::File;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use specforge_effects::git::{
-    Git, GitChange, Merging, Removal, ResetMode, Restoring, Sha, Staging, SwitchTo,
+    Git, GitChange, Merging, Picking, Removal, ResetMode, Restoring, Sha, Staging, SwitchTo,
 };
 use specforge_git::Gix;
 use specforge_git::testing::Repo;
@@ -280,17 +280,17 @@ fn a_stash_takes_a_racy_rewrite_and_its_pop_brings_it_back_seen() {
 
 #[test]
 fn a_pick_recorded_or_staged_keeps_a_racy_rewrite_seen() {
-    for record in [true, false] {
+    for picking in [Picking::Recorded, Picking::Applied, Picking::Staged] {
         let (_dir, repo, side) = forked("c\n", "m\n");
         let picked = Gix::default()
-            .pick(&place(&repo), &Sha::new(side), false, record)
+            .pick(&place(&repo), &Sha::new(side), false, picking)
             .unwrap();
         assert!(picked.conflicts.is_empty(), "{picked:?}");
         assert!(repo.dir().join("d.txt").exists(), "the pick ran");
         assert_eq!(
             worktree_change(&repo, "a.txt"),
             Some(GitChange::Modified),
-            "record {record}"
+            "{picking:?}"
         );
     }
 }
@@ -299,7 +299,7 @@ fn a_pick_recorded_or_staged_keeps_a_racy_rewrite_seen() {
 fn an_aborted_pick_keeps_a_racy_rewrite_seen() {
     let (_dir, repo, side) = forked("s\n", "m\n");
     let picked = Gix::default()
-        .pick(&place(&repo), &Sha::new(side), false, true)
+        .pick(&place(&repo), &Sha::new(side), false, Picking::Recorded)
         .unwrap();
     assert!(!picked.conflicts.is_empty(), "c.txt conflicts: {picked:?}");
     assert!(Gix::default().pick_end(&place(&repo), true).unwrap());

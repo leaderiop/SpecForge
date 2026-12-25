@@ -8,6 +8,7 @@ use crate::support::{Cli, TestProject};
 
 mod diff;
 mod except;
+mod handed;
 mod held;
 mod hooks;
 mod locked;
@@ -35,7 +36,12 @@ fn git(project: &TestProject, args: &[&str]) -> crate::support::Run {
     let empty = tempfile::tempdir().unwrap();
     let mut all = vec!["git"];
     all.extend_from_slice(args);
-    Cli::on(project).env("PATH", empty.path()).run(&all)
+    let cli = Cli::on(project).env("PATH", empty.path());
+    // the harness's trailing --path would land after `--`, among the paths
+    match args.contains(&"--") {
+        true => cli.bare(&all),
+        false => cli.run(&all),
+    }
 }
 
 #[test]

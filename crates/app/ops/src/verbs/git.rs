@@ -19,6 +19,7 @@ use specforge_effects::RealFs;
 
 mod branching;
 mod commit;
+mod hooks;
 mod merging;
 mod repos;
 mod spec_paths;
@@ -29,10 +30,8 @@ pub use branching::{
     CloneAnswer, InitAnswer, LockAnswer, PrunedAnswer, RefAnswer, branch_create, branch_delete,
     clone, init, switch, tag, worktree_add, worktree_lock, worktree_prune, worktree_remove,
 };
-pub use commit::{
-    AddRequest, CommitAnswer, CommitRequest, HookAnswer, RmAnswer, add, cleaned, commit, hook_run,
-    rm,
-};
+pub use commit::{AddRequest, CommitAnswer, CommitRequest, RmAnswer, add, cleaned, commit, rm};
+pub use hooks::{HookAnswer, hook_run};
 pub use merging::{
     FastForward, MergeAnswer, MergeRequest, PickEndAnswer, ResetAnswer, RestoreAnswer,
     RestoreRequest, StashAnswer, StashesAnswer, merge, pick, pick_end, reset, restore, stash_list,

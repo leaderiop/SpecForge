@@ -3,8 +3,8 @@
 //! one that is held stops nothing.
 
 use specforge_effects::git::{
-    Git, GitError, GitPlace, Merging, Recording, Removal, ResetMode, Restoring, Sha, Staging,
-    SwitchTo,
+    Committed, Git, GitError, GitPlace, HeldIndex, Merging, Picking, Recording, Removal, ResetMode,
+    Restoring, Sha, Staging, SwitchTo,
 };
 use specforge_git::Gix;
 use specforge_git::testing::Repo;
@@ -52,11 +52,11 @@ const MOVES: &[(&str, Verb)] = &[
         git.merge(at, side, &Merging::default()).map(drop)
     }),
     ("cherry-pick", |git, at, side| {
-        git.pick(at, side, false, true).map(drop)
+        git.pick(at, side, false, Picking::Recorded).map(drop)
     }),
     ("revert", |git, at, _| {
         let head = git.commit(at, "HEAD")?.expect("a commit");
-        git.pick(at, &head, true, true).map(drop)
+        git.pick(at, &head, true, Picking::Recorded).map(drop)
     }),
     ("stash push", |git, at, _| {
         git.stash_push(at, None, true).map(drop)
@@ -111,7 +111,7 @@ const WRITES: &[(&str, Verb)] = &[
         git.restore(at, &["a.txt".into()], &restoring)
     }),
     ("cherry-pick -n", |git, at, side| {
-        git.pick(at, side, false, false).map(drop)
+        git.pick(at, side, false, Picking::Staged).map(drop)
     }),
     ("merge --squash", |git, at, side| {
         git.merge(
@@ -147,7 +147,7 @@ fn ready(dir: &std::path::Path, verb: &str) -> (Repo, GitPlace, Sha) {
         // picked onto a commit that adds the same file: the pick stops at the conflict
         "cherry-pick --abort" => {
             repo.write("d.txt", "clash\n").commit_all("clash");
-            git.pick(&place, &side, false, true).unwrap();
+            git.pick(&place, &side, false, Picking::Recorded).unwrap();
         }
         _ => {}
     }
@@ -348,7 +348,7 @@ fn a_held_index_dropped_is_as_it_was_and_no_other_holds_it() {
     assert_eq!(before, held(dir.path()));
     let mut index = git.hold_index(&place).unwrap();
     index.stage(&staging).unwrap();
-    let made = index.commit("m", &Recording::default()).unwrap();
+    let made = commit_held(index).unwrap();
     assert_eq!(made.files, ["loose.txt"]);
     assert!(!repo.git_dir().join("index.lock").exists() && !left.exists());
 }
@@ -467,8 +467,11 @@ fn a_repository_with_no_index_is_held_too() {
             ..Staging::default()
         })
         .unwrap();
-    assert_eq!(
-        index.commit("m", &Recording::default()).unwrap().files,
-        ["a.txt"]
-    );
+    assert_eq!(commit_held(index).unwrap().files, ["a.txt"]);
+}
+
+/// The held index recorded, with no hook in between.
+fn commit_held(index: Box<dyn HeldIndex + '_>) -> Result<Committed, GitError> {
+    let planned = index.planned(&Recording::default())?;
+    index.commit("m", &planned)
 }

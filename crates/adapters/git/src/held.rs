@@ -6,10 +6,13 @@
 
 use std::path::{Path, PathBuf};
 
-use specforge_effects::git::{Committed, GitError, GitPlace, HeldIndex, Recording, Staging};
+use specforge_effects::git::{
+    Committed, GitError, GitPlace, HeldIndex, Planned, Recording, Staging,
+};
 use specforge_effects::leftover::{Leftover, whole};
 
 use crate::racy::{self, Stamp};
+use crate::shared::{Shared, shared};
 use crate::write::libgit2;
 use crate::{Gix, failed};
 
@@ -53,6 +56,7 @@ pub(crate) struct Held {
     index: PathBuf,
     /// When the index was last written; none for a repository that has none yet.
     stamp: Option<Stamp>,
+    _shared: Shared,
 }
 
 /// The directory beside the lock, and what is in it.
@@ -117,6 +121,7 @@ impl Held {
     /// Hold the index of `place` to do `what`.
     pub(crate) fn of(place: &GitPlace, what: &str) -> Result<Self, GitError> {
         let repo = libgit2(place)?;
+        let shared = shared(place)?;
         let index = place.index_file();
         let path = beside(&index, ".lock");
         let lock = whole(|| {
@@ -146,6 +151,7 @@ impl Held {
             lock,
             stamp: Stamp::of(&index),
             index,
+            _shared: shared,
         })
     }
 
@@ -211,12 +217,34 @@ pub(crate) fn under<T>(
 /// The index the port lends a commit, from before its first change to its end.
 pub(crate) struct Lent<'g> {
     pub(crate) port: &'g Gix,
+    /// The index of a commit of some paths alone, beside the copy. Dropped first: the copy's directory is its own.
+    pub(crate) only: Option<Only>,
     pub(crate) held: Held,
+}
+
+pub(crate) struct Only {
+    index: Leftover,
+    _lock: Leftover,
 }
 
 impl HeldIndex for Lent<'_> {
     fn file(&self) -> &Path {
-        self.held.copy.index.path()
+        match &self.only {
+            Some(only) => only.index.path(),
+            None => self.held.copy.index.path(),
+        }
+    }
+
+    fn only(&mut self, paths: &[String]) -> Result<(), GitError> {
+        crate::write::partial(&self.held.place)?;
+        let at = self.held.copy.index.path().with_file_name("next-index");
+        let only = Only {
+            _lock: Leftover::at(&beside(&at, ".lock")),
+            index: Leftover::at(&at),
+        };
+        crate::staging::only(&self.held.repo, &self.held.place, paths, &at)?;
+        self.only = Some(only);
+        Ok(())
     }
 
     fn stage(&mut self, staging: &Staging) -> Result<(), GitError> {
@@ -227,14 +255,16 @@ impl HeldIndex for Lent<'_> {
         crate::write::settled(&self.held.repo)
     }
 
-    fn commit(
-        self: Box<Self>,
-        message: &str,
-        recording: &Recording,
-    ) -> Result<Committed, GitError> {
-        let Lent { port, held } = *self;
+    fn planned(&self, recording: &Recording) -> Result<Planned, GitError> {
+        let own = self.only.as_ref().map(|only| only.index.path());
+        crate::write::planned(&self.held, own, recording)
+    }
+
+    fn commit(self: Box<Self>, message: &str, planned: &Planned) -> Result<Committed, GitError> {
+        let Lent { port, only, held } = *self;
+        drop(only);
         whole(|| {
-            let committed = crate::write::commit(port, &held, message, recording)?;
+            let committed = crate::write::commit(port, &held, message, planned)?;
             held.install().map_err(|why| {
                 GitError(format!(
                     "the commit {} is made, but the index was not written after it: {}",

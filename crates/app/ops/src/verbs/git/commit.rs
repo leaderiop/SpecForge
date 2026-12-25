@@ -6,13 +6,11 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 use specforge_common::remedy::printable;
-use specforge_effects::git::{GitError, GitPlace, Recording, Removal, Sha, Staging};
-use specforge_effects::process::{OUTPUT_CAP, USER_CEILING};
-use specforge_effects::{
-    Ceiling, EffectRequest, EnvVar, Output, ProcessClass, ProcessRequest, RealFs, Shown,
-};
+use specforge_effects::RealFs;
+use specforge_effects::git::{GitError, GitPlace, Recording, Removal, Staging};
 
 use super::super::{Access, Verbs, slashed};
+use super::hooks::{Commit, Hooks};
 use crate::{OpError, OpErrorKind};
 
 /// What `git commit` is asked.
@@ -74,49 +72,46 @@ pub fn commit(verbs: &Verbs, request: &CommitRequest) -> Result<CommitAnswer, Op
     };
     let message = cleaned(&typed).ok_or_else(empty_message)?;
     let only = held_from_top(verbs, &place, &request.only)?;
-    let mut add = held_from_top(verbs, &place, &request.add)?;
-    add.extend(only.iter().cloned());
+    if request.all && !only.is_empty() {
+        return Err(OpError::new(
+            OpErrorKind::InvalidInput,
+            OpErrorKind::InvalidInput.as_str(),
+            "specforge git commit --all takes every tracked file, and paths only those: ask for one of the two",
+        ));
+    }
     let staging = Staging {
-        add,
+        add: held_from_top(verbs, &place, &request.add)?,
         remove: held_from_top(verbs, &place, &request.remove)?,
         all: request.all,
         force: request.force,
         except: Vec::new(),
     };
-    let stages = staging != Staging::default();
+    let stages = staging != Staging::default() || !only.is_empty();
     if stages {
         held.stage(&staging).map_err(write_failed)?;
     }
-    held.settled().map_err(write_failed)?;
-    let hooks = Hooks::of(verbs, &place)?;
-    let verify = !request.no_verify;
-    let message = match hooks.before(verify) {
-        false => message,
-        // as git: what this commit staged is the lock's until it is recorded, and its hooks stage into that; a commit of
-        // the index as it stands lets it go while they run, so that one can stage a file with git
-        true if stages => handed(&hooks, held.file(), verify, &message, reused.as_ref())?,
-        true => {
-            drop(held);
-            let index = place.index_file();
-            let message = handed(&hooks, &index, verify, &message, reused.as_ref())?;
-            held = git.hold_index(&place).map_err(write_failed)?;
-            message
-        }
-    };
-    let committed = held
-        .commit(
-            &message,
-            &Recording {
-                allow_empty: request.allow_empty,
-                only,
-                author_of: reused,
-            },
-        )
-        .map_err(write_failed)?;
-    if verify {
-        // as git: the commit is made, whatever post-commit answers
-        let _ = hooks.run("post-commit", &place.index_file(), &[]);
+    match only.is_empty() {
+        true => held.settled(),
+        // as git: a conflict elsewhere stays in the index, for a later commit
+        false => held.only(&only),
     }
+    .map_err(write_failed)?;
+    let recording = Recording {
+        allow_empty: request.allow_empty,
+        author_of: reused,
+    };
+    let hooks = Hooks::of(verbs, &place)?;
+    let source = match &request.reuse_message {
+        Some(revision) => vec!["commit", revision],
+        None => vec!["message"],
+    };
+    let committed = Commit {
+        hooks: &hooks,
+        kept: stages,
+        verify: !request.no_verify,
+        source,
+    }
+    .record(held, &message, &recording)?;
     Ok(CommitAnswer {
         sha: committed.sha.as_str().to_string(),
         branch: committed.branch,
@@ -127,37 +122,6 @@ pub fn commit(verbs: &Verbs, request: &CommitRequest) -> Result<CommitAnswer, Op
             .collect(),
         files: committed.files,
     })
-}
-
-/// `message` as the hooks that run before a commit leave it, `index` the index they read and stage into. As git:
-/// `prepare-commit-msg` is handed it as a `message` (`-m`) even without `verify`, and `commit-msg` then; what they leave
-/// is cleaned again. The file they are handed is this commit's alone, so no other commit's message is read back.
-fn handed(
-    hooks: &Hooks<'_>,
-    index: &Path,
-    verify: bool,
-    message: &str,
-    reused: Option<&Sha>,
-) -> Result<String, OpError> {
-    if verify {
-        hooks.run("pre-commit", index, &[])?;
-    }
-    let git = &hooks.verbs.ports().git;
-    let handed = git
-        .hand_message(hooks.place, message)
-        .map_err(write_failed)?;
-    let file = handed.file().to_string_lossy().into_owned();
-    // as git hands the hook its source: `commit` and the commit for -C, else `message`
-    let source = match reused {
-        Some(sha) => vec![file.clone(), "commit".to_string(), sha.as_str().to_string()],
-        None => vec![file.clone(), "message".to_string()],
-    };
-    hooks.run("prepare-commit-msg", index, &source)?;
-    if verify {
-        hooks.run("commit-msg", index, &[file])?;
-    }
-    let edited = handed.read().map_err(write_failed)?;
-    cleaned(&edited).ok_or_else(empty_message)
 }
 
 /// What `git add` is asked.
@@ -240,49 +204,6 @@ pub fn rm(verbs: &Verbs, paths: &[PathBuf], removal: Removal) -> Result<RmAnswer
     Ok(RmAnswer { removed })
 }
 
-/// `git hook run`'s answer.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct HookAnswer {
-    /// The hook was there and ran (and passed); false only under `ignore_missing`.
-    pub ran: bool,
-}
-
-/// `git hook run <name> -- <args>`: the repository's hook `name`, found and run as a commit runs its hooks. A hook
-/// that is not there is refused unless `ignore_missing`; a name is a hook's file name, never a path.
-pub fn hook_run(
-    verbs: &Verbs,
-    name: &str,
-    args: &[String],
-    ignore_missing: bool,
-) -> Result<HookAnswer, OpError> {
-    let named = !name.is_empty()
-        && !name.starts_with('.')
-        && name
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'));
-    if !named {
-        return Err(OpError::new(
-            OpErrorKind::InvalidInput,
-            OpErrorKind::InvalidInput.as_str(),
-            format!(
-                "{} names no hook: a hook's name is its file's, such as pre-commit",
-                printable(name)
-            ),
-        ));
-    }
-    let place = verbs.place_to_write("hook run")?;
-    let ran = Hooks::of(verbs, &place)?.run_for(name, &place.index_file(), args, false)?;
-    if !ran && !ignore_missing {
-        return Err(OpError::new(
-            OpErrorKind::PreconditionFailed,
-            super::HOOK_CANNOT_RUN,
-            format!("the repository has no {name} hook git would run"),
-        )
-        .with_suggestion("specforge git hook run --ignore-missing answers ran: false instead"));
-    }
-    Ok(HookAnswer { ran })
-}
-
 /// What git signs when the repository asks: every commit, or every annotated tag.
 #[derive(Debug, Clone, Copy)]
 pub(super) enum Signed {
@@ -320,7 +241,7 @@ pub(super) fn refuse_signing(verbs: &Verbs, place: &GitPlace, what: Signed) -> R
     Ok(())
 }
 
-fn empty_message() -> OpError {
+pub(super) fn empty_message() -> OpError {
     OpError::new(
         OpErrorKind::InvalidInput,
         OpErrorKind::InvalidInput.as_str(),
@@ -454,139 +375,6 @@ pub(super) fn refuse_withheld(rel: &str, typed: &str, done: &str) -> Result<(), 
             printable(typed)
         ),
     ))
-}
-
-/// The repository's hooks, where git finds them.
-pub(super) struct Hooks<'v> {
-    verbs: &'v Verbs,
-    place: &'v GitPlace,
-    dir: PathBuf,
-}
-
-impl<'v> Hooks<'v> {
-    /// `core.hooksPath` as git interpolates it (`~/`, `~user/`), from the top when relative, else the common
-    /// directory's `hooks`.
-    pub(super) fn of(verbs: &'v Verbs, place: &'v GitPlace) -> Result<Self, OpError> {
-        let configured = verbs
-            .ports()
-            .git
-            .config_path(place, "core.hooksPath")
-            .map_err(write_failed)?;
-        let dir = match configured {
-            Some(path) => place.toplevel.join(path),
-            None => place.common_dir.join("hooks"),
-        };
-        Ok(Hooks { verbs, place, dir })
-    }
-
-    /// The hook `name`, when git would run it: a file, executable on Unix (git passes over one that is not).
-    fn find(&self, name: &str) -> Option<PathBuf> {
-        let hook = self.dir.join(name);
-        let meta = std::fs::metadata(&hook).ok()?;
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt as _;
-            (meta.is_file() && meta.permissions().mode() & 0o111 != 0).then_some(hook)
-        }
-        #[cfg(not(unix))]
-        meta.is_file().then_some(hook)
-    }
-
-    /// Whether a hook runs before a commit is recorded, `verify` or not.
-    fn before(&self, verify: bool) -> bool {
-        let skipped = |name: &str| !verify && name != "prepare-commit-msg";
-        ["pre-commit", "prepare-commit-msg", "commit-msg"]
-            .into_iter()
-            .any(|name| !skipped(name) && self.find(name).is_some())
-    }
-
-    /// Run the hook `name` with `args` in the working tree's top over the index at `index`, when it is there: its output
-    /// goes to stderr, so stdout keeps the answer. A hook that fails refuses; one that cannot run refuses too (fail
-    /// closed) and names `--no-verify`.
-    pub(super) fn run(&self, name: &str, index: &Path, args: &[String]) -> Result<(), OpError> {
-        self.run_for(name, index, args, true).map(|_| ())
-    }
-
-    /// [`Hooks::run`], and whether the hook was there to run; a failure names the commit it stops only when
-    /// `committing`.
-    fn run_for(
-        &self,
-        name: &str,
-        index: &Path,
-        args: &[String],
-        committing: bool,
-    ) -> Result<bool, OpError> {
-        let Some(hook) = self.find(name) else {
-            return Ok(false);
-        };
-        let advice = |error: OpError| match committing {
-            true => error.with_suggestion(no_verify(name)),
-            false => error,
-        };
-        let program = slashed(&hook);
-        // Windows runs a hook script through the `sh` the runner finds, as Git for Windows does.
-        let mut argv = if cfg!(windows) {
-            vec!["sh".to_string(), program]
-        } else {
-            vec![program]
-        };
-        argv.extend(args.iter().cloned());
-        let request = ProcessRequest {
-            argv,
-            env: vec![EnvVar {
-                name: "GIT_INDEX_FILE".to_string(),
-                value: Some(index.to_string_lossy().into_owned()),
-            }],
-            stdin: Some(Vec::new()),
-            deadline_ms: u64::try_from(USER_CEILING.as_millis()).unwrap_or(u64::MAX),
-            output_cap: OUTPUT_CAP,
-            ..ProcessRequest::default()
-        };
-        let shown = printable(&hook.to_string_lossy()).to_string();
-        self.verbs
-            .permit(&EffectRequest::Process(request.clone()))
-            .map_err(advice)?;
-        let outcome = self.verbs.ports().process.run_within(
-            &request,
-            &self.place.toplevel,
-            Output::Tee {
-                capture: &mut std::io::sink(),
-                shown: Shown::Stderr,
-            },
-            Ceiling::User,
-        );
-        let stopped = if committing {
-            ": nothing was committed"
-        } else {
-            ""
-        };
-        match outcome.class {
-            ProcessClass::Exited(0) => Ok(true),
-            ProcessClass::NotFound | ProcessClass::CannotStart(_) | ProcessClass::NoDirectory => {
-                Err(advice(OpError::new(
-                    OpErrorKind::PreconditionFailed,
-                    super::HOOK_CANNOT_RUN,
-                    format!("the {name} hook {shown} {}", outcome.class),
-                )))
-            }
-            class => Err(advice(OpError::new(
-                OpErrorKind::PreconditionFailed,
-                super::HOOK_REFUSED,
-                format!("the {name} hook {shown} {class}{stopped}"),
-            ))),
-        }
-    }
-}
-
-fn no_verify(name: &str) -> String {
-    if name == "prepare-commit-msg" {
-        return format!(
-            "fix what the {name} hook reports: git runs it even when no hook is to run, and so does specforge"
-        );
-    }
-    format!(
-        "fix what the {name} hook reports, or run specforge git commit --no-verify to commit without the repository's hooks"
-    )
 }
 
 #[cfg(test)]

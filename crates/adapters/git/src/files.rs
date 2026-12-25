@@ -59,6 +59,11 @@ pub(crate) fn skipped(entry: &git2::IndexEntry) -> bool {
     entry.flags_extended & SKIP != 0
 }
 
+/// Under `assume-unchanged`: nobody asks whether its file changed.
+pub(crate) fn assumed(entry: &git2::IndexEntry) -> bool {
+    entry.flags & ASSUMED != 0
+}
+
 /// Announced with `git add -N` and not staged.
 pub(crate) fn announced(entry: &git2::IndexEntry) -> bool {
     entry.flags_extended & LATER != 0

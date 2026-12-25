@@ -31,6 +31,8 @@ mod locked;
 mod picking;
 #[path = "history/racy.rs"]
 mod racy;
+#[path = "history/removing.rs"]
+mod removing;
 #[path = "history/spike.rs"]
 mod spike;
 #[path = "history/worktrees.rs"]

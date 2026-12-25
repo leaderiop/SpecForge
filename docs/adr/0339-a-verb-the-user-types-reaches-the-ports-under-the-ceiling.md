@@ -137,9 +137,9 @@ git installed. `GitCli` is deleted, with no shim.
   guest calls them.
 - Writes use gix where the spike below shows it covers them, and vendored libgit2 (`git2`) for the rest: C at build
   time, nothing to install (S-D1, S-D2). `git commit` runs the repository's `pre-commit`, `prepare-commit-msg`,
-  `commit-msg` and `post-commit` hooks through the Process port, as git runs them: they are handed the message in a
-  file of this commit's own, `COMMIT_EDITMSG` keeps it whatever hooks exist, and `prepare-commit-msg` (handed
-  `message`, as for `-m`) runs under `--no-verify` too. It refuses when a hook exists that cannot run, or when the configuration asks to sign.
+  `commit-msg` and `post-commit` hooks through the Process port, as git runs them (what each is handed, and what is
+  taken of its work: the 2026-12-25 amendment). It refuses when a hook exists that cannot run, or when the configuration
+  asks to sign.
 
 ### The S2 spike
 
@@ -366,8 +366,8 @@ does, and one that cannot take it refuses with nothing moved.
 - **What git needs no lock for** takes none: `switch -c <branch>` where `HEAD` is, a soft reset, a tag.
 - **A refusal for a lock names the lock's path**, and says what to do when no git runs any more.
 - **A commit's message is its own.** The hooks are handed `specforge-commit-<pid>-<n>/COMMIT_EDITMSG` in the git
-  directory, and what they left of it is what is recorded; the repository's `COMMIT_EDITMSG`, which every commit writes, is
-  written under the locks and read by nobody. A plain `commit` gives the index up while its hooks run, so a hook may
+  directory, and what they left of it is what is recorded, or what they left of the repository's own `COMMIT_EDITMSG`
+  where they edited only that one and no other commit wrote it (the 2026-12-25 amendment). A plain `commit` gives the index up while its hooks run, so a hook may
   stage, and takes it again before it records; one that stages keeps it, and its hooks are told the copy by
   `GIT_INDEX_FILE`, as in git.
 - **Stopped half-way.** SIGINT, SIGTERM, SIGHUP and SIGQUIT take the locks, the copy and the message away, as git's own
@@ -404,3 +404,26 @@ anywhere else. The measure is git 2.54, verb by verb.
 - **Staging passes over what is left out,** and refuses a path that names nothing else. A linked worktree is as sparse
   as the checkout it is made from.
 - **A split index** (`core.splitIndex`) is refused by every verb that writes: libgit2 does not read one.
+
+## Amendment (2026-12-25, what a hook is handed, and what is taken of its work)
+
+Measured beside git 2.54: 40 hooks by 11 forms of a commit, a merge that commits, a cherry-pick and a revert.
+
+- **The message.** A hook that edits git's own `COMMIT_EDITMSG` and not the file it was handed is taken at its word, and
+  the next hook reads the edit in both. The text of that file is never read once another commit of specforge wrote it, or
+  once `HEAD` moved.
+- **The index by git's name for it.** `GIT_INDEX_FILE` is `.git/index` for a commit of the index as it stands, relative
+  as git's is, so a hook that works in another repository works on that one's; and the absolute path of the commit's own
+  index where it stages something itself or is of some paths alone. A hook that breaks that index from another repository
+  is refused, where git records the breakage.
+- **What is recorded is settled once `pre-commit` has run**, and whether there is anything to record before it: a commit
+  of nothing is refused whatever its hook stages, and what a message hook stages is for the next commit. A commit whose
+  `HEAD` or `MERGE_HEAD` moved under its hooks is refused.
+- **A merge that commits** runs `pre-merge-commit`, `prepare-commit-msg` and `commit-msg` over `MERGE_MSG`, and
+  `post-merge` after it, as after a fast-forward and a squash; **a cherry-pick and a revert** run `prepare-commit-msg` and
+  `post-commit`. One of these hooks that refuses leaves the operation applied and staged, for `specforge git commit` to
+  record or `specforge git reset --hard HEAD` to drop.
+- **`--no-verify`** skips `pre-commit` and `commit-msg`, and nothing else.
+- **A commit that concludes a cherry-pick** keeps its author; one that concludes it with nothing is refused.
+- **`ORIG_HEAD`** is where `HEAD` was before a merge or a reset, for a `post-merge` hook to compare with.
+- **`core.sharedRepository`** gives what a verb makes in the git directory the mode git gives it.

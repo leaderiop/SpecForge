@@ -1,6 +1,8 @@
 //! The Git port's writes through `Gix` (ADR 0339 D5): staging is libgit2's, the commit object and its ref move gix's.
 
-use specforge_effects::git::{ConflictSide, Git, Recording, Removal, Restoring, Staging};
+use specforge_effects::git::{
+    Committed, ConflictSide, Git, GitError, GitPlace, Recording, Removal, Restoring, Staging,
+};
 use specforge_git::Gix;
 use specforge_git::testing::Repo;
 
@@ -15,7 +17,7 @@ fn empty() -> Recording {
 }
 
 /// The paths `repo`'s index holds.
-fn indexed(repo: &Repo) -> Vec<String> {
+pub(super) fn indexed(repo: &Repo) -> Vec<String> {
     let index = repo.open().index().unwrap();
     index
         .entries()
@@ -596,80 +598,6 @@ fn restoring_combines_the_pathspecs_an_exclude_keeping_its_file_as_it_is() {
 }
 
 #[test]
-fn removing_a_changed_file_needs_force_and_cached_keeps_it_on_disk() {
-    let dir = tempfile::tempdir().unwrap();
-    let repo = Repo::init(dir.path());
-    repo.write("a.txt", "a").write("b.txt", "b");
-    repo.commit_all("first");
-    repo.write("a.txt", "changed");
-    let place = place(&repo);
-    let git = Gix::default();
-    let refused = git
-        .remove(&place, &["a.txt".into()], Removal::default())
-        .unwrap_err();
-    assert!(refused.0.contains("local modifications"), "{refused}");
-    assert!(
-        refused.0.contains("specforge git rm -f -- a.txt")
-            && refused.0.contains("specforge git rm --cached -- a.txt"),
-        "{refused}"
-    );
-    let cached = Removal {
-        cached: true,
-        ..Removal::default()
-    };
-    // the index still matches HEAD, so --cached loses nothing
-    assert_eq!(
-        git.remove(&place, &["a.txt".into()], cached).unwrap(),
-        ["a.txt"]
-    );
-    assert!(repo.dir().join("a.txt").is_file());
-    repo.write("b.txt", "changed");
-    let forced = Removal {
-        force: true,
-        ..Removal::default()
-    };
-    assert_eq!(
-        git.remove(&place, &["b.txt".into()], forced).unwrap(),
-        ["b.txt"]
-    );
-    assert!(!repo.dir().join("b.txt").exists());
-    assert_eq!(indexed(&repo), Vec::<String>::new());
-}
-
-#[test]
-fn removing_a_conflicted_path_takes_every_stage() {
-    let dir = tempfile::tempdir().unwrap();
-    let repo = Repo::init(dir.path());
-    repo.write("keep.txt", "k");
-    repo.commit_all("first");
-    repo.conflict("c.txt", "base\n", "ours\n", "theirs\n");
-    let removed = Gix::default()
-        .remove(&place(&repo), &["c.txt".into()], Removal::default())
-        .unwrap();
-    assert_eq!(removed, ["c.txt"]);
-    assert_eq!(indexed(&repo), ["keep.txt"]);
-}
-
-#[cfg(unix)]
-#[test]
-fn removing_never_follows_a_link_out_of_the_worktree() {
-    let outside = tempfile::tempdir().unwrap();
-    std::fs::write(outside.path().join("x.txt"), "precious").unwrap();
-    let dir = tempfile::tempdir().unwrap();
-    let repo = Repo::init(dir.path());
-    repo.write("d/x.txt", "x");
-    repo.commit_all("first");
-    std::fs::remove_dir_all(repo.dir().join("d")).unwrap();
-    std::os::unix::fs::symlink(outside.path(), repo.dir().join("d")).unwrap();
-    let refused = Gix::default()
-        .remove(&place(&repo), &["d/x.txt".into()], Removal::default())
-        .unwrap_err();
-    assert!(refused.0.contains("beyond a symbolic link"), "{refused}");
-    assert!(outside.path().join("x.txt").is_file());
-    assert_eq!(indexed(&repo), ["d/x.txt"], "nothing changed");
-}
-
-#[test]
 fn restoring_takes_a_side_of_a_conflict_or_head_into_the_index_and_the_files() {
     let dir = tempfile::tempdir().unwrap();
     let repo = Repo::init(dir.path());
@@ -731,6 +659,20 @@ fn restoring_takes_a_side_of_a_conflict_or_head_into_the_index_and_the_files() {
     );
 }
 
+/// `git commit -- <paths>`.
+pub(super) fn commit_only(
+    place: &GitPlace,
+    message: &str,
+    paths: &[String],
+    recording: &Recording,
+) -> Result<Committed, GitError> {
+    let git = Gix::default();
+    let mut held = git.hold_index(place)?;
+    held.only(paths)?;
+    let planned = held.planned(recording)?;
+    held.commit(message, &planned)
+}
+
 #[test]
 fn a_commit_of_some_paths_on_an_unborn_head_starts_from_nothing_and_a_broken_head_refuses() {
     let dir = tempfile::tempdir().unwrap();
@@ -738,22 +680,15 @@ fn a_commit_of_some_paths_on_an_unborn_head_starts_from_nothing_and_a_broken_hea
     repo.write("a.txt", "a").write("b.txt", "b");
     repo.stage_all();
     let place = place(&repo);
-    let only = Recording {
-        only: vec!["a.txt".into()],
-        ..Recording::default()
-    };
-    let committed = Gix::default()
-        .commit_index(&place, "root\n", &only)
-        .unwrap();
+    let only = ["a.txt".to_string()];
+    let committed = commit_only(&place, "root\n", &only, &Recording::default()).unwrap();
     assert_eq!(
         committed.files,
         ["a.txt"],
         "an unborn HEAD is the empty tree"
     );
     repo.detach(&"1".repeat(40));
-    let refused = Gix::default()
-        .commit_index(&place, "lost\n", &only)
-        .unwrap_err();
+    let refused = commit_only(&place, "lost\n", &only, &Recording::default()).unwrap_err();
     assert!(refused.0.contains("HEAD"), "{refused}");
 }
 
@@ -769,14 +704,12 @@ fn a_commit_of_some_paths_leaves_the_rest_staged_and_takes_an_author() {
         .write("d/c.txt", "c");
     repo.stage_all();
     let place = place(&repo);
-    let only = Recording {
-        only: vec!["a.txt".into(), "d".into()],
+    let recording = Recording {
         author_of: Some(Sha::new(first.as_str())),
         ..Recording::default()
     };
-    let committed = Gix::default()
-        .commit_index(&place, "some\n", &only)
-        .unwrap();
+    let only = ["a.txt".to_string(), "d".to_string()];
+    let committed = commit_only(&place, "some\n", &only, &recording).unwrap();
     assert_eq!(committed.files, ["a.txt", "d/c.txt"]);
     let status = Gix::default().status(&place).unwrap();
     let staged: Vec<_> = status.entries.iter().map(|e| e.path.as_str()).collect();

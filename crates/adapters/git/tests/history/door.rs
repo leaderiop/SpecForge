@@ -4,8 +4,8 @@
 use std::path::Path;
 
 use specforge_effects::git::{
-    Git, GitError, GitPlace, Located, Merging, Recording, Removal, ResetMode, Restoring, Sha,
-    Staging, SwitchTo,
+    Git, GitError, GitPlace, Located, Merging, Picking, Recording, Removal, ResetMode, Restoring,
+    Sha, Staging, SwitchTo,
 };
 use specforge_git::Gix;
 use specforge_git::testing::Repo;
@@ -75,14 +75,20 @@ const VERBS: &[(&str, Verb)] = &[
         Gix::default().merge(at, &side(repo), &merging).map(drop)
     }),
     ("cherry-pick side", |at, repo| {
-        Gix::default().pick(at, &side(repo), false, true).map(drop)
+        Gix::default()
+            .pick(at, &side(repo), false, Picking::Recorded)
+            .map(drop)
     }),
     ("cherry-pick -n side", |at, repo| {
-        Gix::default().pick(at, &side(repo), false, false).map(drop)
+        Gix::default()
+            .pick(at, &side(repo), false, Picking::Staged)
+            .map(drop)
     }),
     ("revert HEAD", |at, repo| {
         let head = Sha::new(repo.sha("HEAD"));
-        Gix::default().pick(at, &head, true, true).map(drop)
+        Gix::default()
+            .pick(at, &head, true, Picking::Recorded)
+            .map(drop)
     }),
     ("restore .", |at, _| {
         Gix::default().restore(at, &everything(), &Restoring::default())
@@ -698,36 +704,6 @@ fn files_restored_from_a_commit_are_not_staged() {
     assert_eq!(read(&dir.path().join("a.txt")).as_deref(), Some("side\n"));
     assert_eq!(read(&dir.path().join("new.txt")).as_deref(), Some("new\n"));
     assert_eq!(read(&dir.path().join("c.txt")), None, "side has none");
-}
-
-/// RR22-12: a file only announced (`git add -N`) is in no commit, and no stash would hold its text.
-#[test]
-fn a_file_only_announced_is_neither_recorded_nor_stashed() {
-    let (dir, repo) = forked();
-    repo.write("later.txt", MINE).write("dir/one", "changed\n");
-    stage(&repo, "dir/one");
-    stage(&repo, "later.txt");
-    let own = git2::Repository::open(repo.dir()).unwrap();
-    let mut index = own.index().unwrap();
-    let mut entry = index.get_path(Path::new("later.txt"), 0).unwrap();
-    entry.flags_extended |= git2::IndexEntryExtendedFlag::INTENT_TO_ADD.bits();
-    entry.id = own.blob(b"").unwrap();
-    index.add(&entry).unwrap();
-    index.write().unwrap();
-    let place = place(&repo);
-    let refused = Gix::default().stash_push(&place, None, false).unwrap_err();
-    assert!(refused.0.contains("later.txt"), "{refused}");
-    assert_eq!(read(&dir.path().join("later.txt")).as_deref(), Some(MINE));
-    let committed = Gix::default()
-        .commit_index(&place, "x\n", &Recording::default())
-        .unwrap();
-    assert_eq!(committed.files, ["dir/one"]);
-    let nothing = Gix::default().commit_index(&place, "again\n", &Recording::default());
-    assert!(nothing.is_err(), "nothing else is staged");
-    // gone from the disk, there is nothing of it to hold
-    std::fs::remove_file(dir.path().join("later.txt")).unwrap();
-    assert!((Gix::default().stash_push(&place, None, false).unwrap()).is_some());
-    assert!(Gix::default().status(&place).unwrap().entries.is_empty());
 }
 
 /// A program the attributes name writes the file git would write: libgit2 runs none, so nothing moves.

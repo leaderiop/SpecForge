@@ -6,12 +6,12 @@
 use std::path::Path;
 
 use specforge_effects::git::{
-    Committed, DiffQuery, DiffSide, Git as _, GitError, GitPlace, HandedMessage, Recording,
-    Removal, Sha,
+    Author, Committed, DiffQuery, DiffSide, Git as _, GitError, GitPlace, HandedMessage, Planned,
+    Recording, Removal, Sha,
 };
 
-use crate::files::{Files, Paths, announced, head_commit, tree_of};
-use crate::head::HeldHead;
+use crate::files::{Files, Paths, announced, head_commit};
+use crate::head::{HeldHead, head_of, oid};
 use crate::held::{Held, under};
 use crate::{Gix, failed, id, open};
 
@@ -111,18 +111,11 @@ pub(crate) fn conclude(place: &GitPlace) -> Result<(), GitError> {
 }
 
 /// `message` for a commit's hooks, in a file of this commit's own; and where git leaves the last one it wrote
-/// (`COMMIT_EDITMSG`), for a hook that reads that one.
+/// (`COMMIT_EDITMSG`), for a hook that reads or edits that one.
 pub(crate) fn hand_message(place: &GitPlace, message: &str) -> Result<HandedMessage, GitError> {
     owned(place)?;
-    write_message(place, message)?;
     HandedMessage::new(&place.git_dir, message)
         .map_err(|e| failed("hand the message to its hook", &e))
-}
-
-/// The last message committed, where git leaves it.
-fn write_message(place: &GitPlace, message: &str) -> Result<(), GitError> {
-    std::fs::write(place.git_dir.join("COMMIT_EDITMSG"), message)
-        .map_err(|e| failed("write COMMIT_EDITMSG", &e))
 }
 
 /// `git rm`: the entries at `paths` out of the index and, unless cached, their files off the disk; nothing changes
@@ -336,82 +329,155 @@ pub(crate) fn settled(repo: &git2::Repository) -> Result<(), GitError> {
     }
 }
 
-/// The index `held` recorded as a commit, as a hook may have left it.
-pub(crate) fn commit(
-    gix_port: &Gix,
-    held: &Held,
-    message: &str,
-    recording: &Recording,
-) -> Result<Committed, GitError> {
-    let (place, repo) = (&held.place, &held.repo);
-    let mut own = libgit2(place)?;
-    let heads = libgit2_read(place)?;
-    let head = HeldHead::of(&heads, place, "commit")?;
-    repo.index()
-        .and_then(|mut index| index.read(true))
-        .map_err(|e| failed("read the index", &e))?;
-    // a merge the user resolved concludes as git concludes it: MERGE_HEAD's commits are parents too, and the
-    // operation's state (a merge's, a cherry-pick's, a revert's) is ended once the commit is recorded
-    let state = own.state();
-    let parents = if state == git2::RepositoryState::Merge {
-        let mut parents: Vec<Sha> = head.at.clone().into_iter().collect();
-        own.mergehead_foreach(|oid| {
+/// Refused while the commit at `place` concludes something, which some paths alone cannot.
+pub(crate) fn partial(place: &GitPlace) -> Result<(), GitError> {
+    use git2::RepositoryState::{CherryPick, Merge, Revert};
+    match libgit2_read(place)?.state() {
+        Merge | CherryPick | Revert => Err(GitError(
+            "a merge, cherry-pick or revert is in progress: it is concluded by a commit of the whole index, not of \
+             some paths"
+                .into(),
+        )),
+        _ => Ok(()),
+    }
+}
+
+/// The commits one made at `place` now goes on: `HEAD`'s, and `MERGE_HEAD`'s of a merge it concludes.
+fn parents(place: &GitPlace) -> Result<Vec<Sha>, GitError> {
+    let mut repo = libgit2_read(place)?;
+    let mut parents: Vec<Sha> = head_of(&repo).into_iter().collect();
+    if repo.state() == git2::RepositoryState::Merge {
+        repo.mergehead_foreach(|oid| {
             parents.push(Sha::new(oid.to_string()));
             true
         })
         .map_err(|e| failed("read MERGE_HEAD", &e))?;
-        Some(parents)
-    } else {
-        None
+    }
+    Ok(parents)
+}
+
+/// The index of `repo` as it is on the disk, where a hook may have written it.
+fn reread(repo: &git2::Repository) -> Result<(), GitError> {
+    (repo.index().and_then(|mut index| index.read(true))).map_err(|e| failed("read the index", &e))
+}
+
+/// What a commit of the index `held` records, or of the one at `own`, that of a commit of some paths.
+pub(crate) fn planned(
+    held: &Held,
+    own: Option<&Path>,
+    recording: &Recording,
+) -> Result<Planned, GitError> {
+    let (place, repo) = (&held.place, &held.repo);
+    let read = |e: git2::Error| failed("read the index", &e);
+    let tree = match own {
+        Some(own) => written_tree(repo, &mut git2::Index::open(own).map_err(read)?)?,
+        None => {
+            reread(repo)?;
+            settled(repo)?;
+            index_tree(repo)?
+        }
     };
-    let merging = matches!(
-        state,
-        git2::RepositoryState::Merge
-            | git2::RepositoryState::CherryPick
-            | git2::RepositoryState::Revert
-    );
-    if merging && !recording.only.is_empty() {
+    let state = libgit2_read(place)?;
+    let author = match (&recording.author_of, state.state()) {
+        (Some(sha), _) => Some(repo.find_commit(oid(sha)?)),
+        // as git: a cherry-pick somebody resolved is still its author's
+        (None, git2::RepositoryState::CherryPick) => {
+            let picked = state.revparse_single("CHERRY_PICK_HEAD");
+            Some(picked.and_then(|picked| picked.peel_to_commit()))
+        }
+        _ => None,
+    };
+    let author = match author {
+        Some(commit) => author_of(&commit.map_err(|e| failed("read who wrote the commit", &e))?)?,
+        None => configured_author(place)?,
+    };
+    let head = tree_id(repo, head_commit(repo)?.as_ref())?;
+    Ok(Planned {
+        nothing: !recording.allow_empty
+            && state.state() != git2::RepositoryState::Merge
+            && tree == head,
+        tree: Sha::new(tree.to_string()),
+        parents: parents(place)?,
+        author,
+        unfinished: false,
+    })
+}
+
+/// The tree of `commit`, the empty one of none.
+fn tree_id(
+    repo: &git2::Repository,
+    commit: Option<&git2::Commit<'_>>,
+) -> Result<git2::Oid, GitError> {
+    match commit {
+        Some(commit) => Ok(commit.tree_id()),
+        None => {
+            let empty = git2::Index::new().and_then(|mut empty| empty.write_tree_to(repo));
+            empty.map_err(|e| failed("write the empty tree", &e))
+        }
+    }
+}
+
+/// `planned` recorded as a commit, under the lock of the index `held`.
+pub(crate) fn commit(
+    gix_port: &Gix,
+    held: &Held,
+    message: &str,
+    planned: &Planned,
+) -> Result<Committed, GitError> {
+    let place = &held.place;
+    let heads = libgit2_read(place)?;
+    let head = HeldHead::of(&heads, place, "commit")?;
+    if planned.nothing {
+        return Err(nothing());
+    }
+    if parents(place)? != planned.parents {
         return Err(GitError(
-            "a merge, cherry-pick or revert is in progress: it is concluded by a commit of the whole index, not of \
-             some paths"
+            "HEAD, or the merge in progress, is not what it was when this commit began: a hook or another git changed \
+             it meanwhile, so nothing is committed: look at specforge git status, then commit again"
                 .into(),
         ));
     }
-    let author = match &recording.author_of {
-        Some(sha) => Some(author_of(
-            &repo
-                .find_commit(
-                    git2::Oid::from_str(sha.as_str())
-                        .map_err(|e| failed("read a commit id", &e))?,
-                )
-                .map_err(|e| failed(&format!("read {}", sha.short()), &e))?,
-        )?),
-        None => None,
-    };
-    settled(repo)?;
-    write_message(place, message)?;
+    // the index this puts in place, as the hooks left it
+    reread(&held.repo)?;
+    index_tree(&held.repo)?;
     let committed = record(
         gix_port,
         place,
-        repo,
+        oid(&planned.tree)?,
         head,
         message,
-        parents,
-        recording.allow_empty || merging,
-        author.as_ref(),
-        &recording.only,
+        planned.parents.clone(),
+        true,
+        &planned.author,
     )?;
-    // as git: a commit ends what the files describe, a squash's SQUASH_MSG too
-    conclude(place)?;
+    // as git: a commit ends what the files describe (a merge, a cherry-pick, a revert), a squash's SQUASH_MSG too
+    if !planned.unfinished {
+        conclude(place)?;
+    }
     Ok(committed)
 }
 
-/// Who made a commit another one records again (a cherry-pick keeps its author), its time as git writes it
-/// (`<seconds> <+hhmm>`).
-pub(crate) struct Author {
-    pub name: String,
-    pub email: String,
-    pub time: String,
+/// Who the configuration of `place`, or the environment, names as the author of a commit made now.
+pub(crate) fn configured_author(place: &GitPlace) -> Result<Author, GitError> {
+    let repo = open(place)?;
+    let author = repo.author().ok_or_else(nobody)?;
+    let author = author.map_err(|e| failed("read the author", &e))?;
+    Ok(Author {
+        name: author.name.to_string(),
+        email: author.email.to_string(),
+        time: author.time.to_string(),
+    })
+}
+
+fn nothing() -> GitError {
+    GitError(
+        "nothing to commit: the index matches HEAD (stage a change, or allow an empty commit)"
+            .into(),
+    )
+}
+
+fn nobody() -> GitError {
+    GitError("no identity is configured to commit as (user.name, user.email)".into())
 }
 
 /// The author of `commit`, its time as git writes one.
@@ -430,54 +496,47 @@ pub(crate) fn author_of(commit: &git2::Commit<'_>) -> Result<Author, GitError> {
     })
 }
 
-/// `index` as a tree, without what it only announces (`git add -N`), as git records one.
+/// `index` as a tree, without what it only announces (`git add -N`), as git records one. Refused where it names what this
+/// repository does not have: a commit of it could not be read again.
 pub(crate) fn written_tree(
     repo: &git2::Repository,
     index: &mut git2::Index,
 ) -> Result<git2::Oid, GitError> {
     let at = |e: git2::Error| failed("write the index's tree", &e);
-    if !index.iter().any(|entry| announced(&entry)) {
-        return index.write_tree_to(repo).map_err(at);
-    }
-    let mut staged = git2::Index::new().map_err(at)?;
-    for entry in index.iter().filter(|entry| !announced(entry)) {
-        staged.add(&entry).map_err(at)?;
-    }
-    staged.write_tree_to(repo).map_err(at)
-}
-
-/// `HEAD`'s tree with the index's entries at or under `only` in place of its own there, as `git commit -- <paths>`
-/// records it.
-fn only_tree(
-    repo: &git2::Repository,
-    index: &git2::Index,
-    only: &[String],
-) -> Result<git2::Oid, GitError> {
-    let at = |e: git2::Error| failed("build the commit's tree", &e);
-    let under = |path: &[u8]| {
-        only.iter().any(|o| {
-            o == "*" || path == o.as_bytes() || path.starts_with(format!("{o}/").as_bytes())
-        })
+    let tree = if index.iter().any(|entry| announced(&entry)) {
+        let mut staged = git2::Index::new().map_err(at)?;
+        for entry in index.iter().filter(|entry| !announced(entry)) {
+            staged.add(&entry).map_err(at)?;
+        }
+        staged.write_tree_to(repo)
+    } else {
+        index.write_tree_to(repo)
     };
-    // only an unborn HEAD starts from nothing: a HEAD that cannot be read is an error, never an empty base
-    let mut tree = tree_of(head_commit(repo)?.as_ref())?;
-    let dropped: Vec<std::path::PathBuf> = tree
-        .iter()
-        .filter(|entry| under(&entry.path))
-        .map(|entry| gix::path::from_byte_slice(&entry.path).to_path_buf())
-        .collect();
-    for path in dropped {
-        tree.remove_path(&path).map_err(at)?;
+    // libgit2 answers the tree the index remembers without a look at it
+    match tree.and_then(|tree| repo.find_tree(tree).map(|tree| tree.id())) {
+        Ok(tree) => Ok(tree),
+        Err(e) if matches!(e.class(), git2::ErrorClass::Tree | git2::ErrorClass::Odb) => {
+            Err(failed(
+                "write the index's tree",
+                &format!(
+                    "the index names what this repository does not have ({}): git was run in another repository with \
+                     this one's index, by a hook that must unset GIT_INDEX_FILE first. specforge git reset puts back an \
+                     index left like that",
+                    e.message()
+                ),
+            ))
+        }
+        Err(e) => Err(at(e)),
     }
-    for entry in (index.iter()).filter(|entry| under(&entry.path) && !announced(entry)) {
-        tree.add(&entry).map_err(at)?;
-    }
-    tree.write_tree_to(repo).map_err(at)
 }
 
-/// Record the index of `repo` as a commit on `head`: its parents `HEAD`'s commit unless `parents` names them (a merge),
-/// its author the configured identity unless `author` names one, its tree the index's, or `HEAD`'s with the index's
-/// entries at `only`.
+/// The index of `repo` as a tree.
+pub(crate) fn index_tree(repo: &git2::Repository) -> Result<git2::Oid, GitError> {
+    let mut index = repo.index().map_err(|e| failed("read the index", &e))?;
+    written_tree(repo, &mut index)
+}
+
+/// Record `tree` as a commit on `head`, whose parents are `parents`, written by `author`.
 #[expect(
     clippy::too_many_arguments,
     reason = "what a commit is made of; a struct would only rename them"
@@ -485,29 +544,17 @@ fn only_tree(
 pub(crate) fn record(
     gix_port: &Gix,
     place: &GitPlace,
-    repo: &git2::Repository,
+    tree: git2::Oid,
     head: HeldHead<'_>,
     message: &str,
-    parents: Option<Vec<Sha>>,
+    parents: Vec<Sha>,
     allow_empty: bool,
-    author: Option<&Author>,
-    only: &[String],
+    author: &Author,
 ) -> Result<Committed, GitError> {
-    let tree = {
-        let mut index = repo.index().map_err(|e| failed("read the index", &e))?;
-        let tree = if only.is_empty() {
-            written_tree(repo, &mut index)?
-        } else {
-            only_tree(repo, &index, only)?
-        };
-        gix::ObjectId::from_hex(tree.to_string().as_bytes())
-            .map_err(|e| failed("read the index's tree", &e))?
-    };
+    let tree = gix::ObjectId::from_hex(tree.to_string().as_bytes())
+        .map_err(|e| failed("read the index's tree", &e))?;
     let repo = gix_owned(place)?;
-    let parents: Vec<gix::ObjectId> = match parents {
-        Some(named) => named.iter().map(id).collect::<Result<_, _>>()?,
-        None => head.at.iter().map(id).collect::<Result<_, _>>()?,
-    };
+    let parents: Vec<gix::ObjectId> = parents.iter().map(id).collect::<Result<_, _>>()?;
     let parent = parents.first().copied();
     let parent_tree = match parent {
         Some(parent) => repo
@@ -519,31 +566,20 @@ pub(crate) fn record(
         None => repo.empty_tree().id,
     };
     if !allow_empty && parent_tree == tree {
-        return Err(GitError(
-            "nothing to commit: the index matches HEAD (stage a change, or allow an empty commit)"
-                .into(),
-        ));
+        return Err(nothing());
     }
     let branch = repo
         .head_name()
         .map_err(|e| failed("read HEAD", &e))?
         .map(|name| name.shorten().to_string());
-    let nobody =
-        || GitError("no identity is configured to commit as (user.name, user.email)".into());
     let committer = repo
         .committer()
         .ok_or_else(nobody)?
         .map_err(|e| failed("read the committer", &e))?;
-    let author = match author {
-        None => repo
-            .author()
-            .ok_or_else(nobody)?
-            .map_err(|e| failed("read the author", &e))?,
-        Some(author) => gix::actor::SignatureRef {
-            name: author.name.as_str().into(),
-            email: author.email.as_str().into(),
-            time: &author.time,
-        },
+    let author = gix::actor::SignatureRef {
+        name: author.name.as_str().into(),
+        email: author.email.as_str().into(),
+        time: &author.time,
     };
     let sha = repo
         .write_object(&gix::objs::Commit {
