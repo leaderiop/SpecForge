@@ -140,37 +140,51 @@ fn a_reaction_watches_and_reports_progress_only_for_a_client_that_takes_them() {
     assert_eq!(counts(&shown), (0, 2), "{shown:?}");
 }
 
-/// What only the process can show: nothing of its runtime waits for the input the editor keeps open.
+/// What only the process can show: nothing of its runtime waits for the input the editor keeps open, and its exit code is
+/// the protocol's, 0 after a `shutdown` and 1 for an `exit` without one (D-37(7)).
 #[test]
-fn the_process_ends_at_exit_with_its_input_open() {
-    let mut server = Command::new(env!("CARGO_BIN_EXE_specforge-lsp"))
-        .env_clear()
-        .stdin(Stdio::piped())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .unwrap();
-    let mut input = server.stdin.take().unwrap();
-    for body in [
-        r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"capabilities":{}}}"#,
-        r#"{"jsonrpc":"2.0","id":2,"method":"shutdown"}"#,
-        r#"{"jsonrpc":"2.0","method":"exit"}"#,
+fn the_process_ends_at_exit_with_its_input_open_and_says_whether_it_was_shut_down() {
+    const OPENED: &str =
+        r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"capabilities":{}}}"#;
+    const SHUT: &str = r#"{"jsonrpc":"2.0","id":2,"method":"shutdown"}"#;
+    const NO_REQUEST: &str = r#"{"jsonrpc":"2.0","method":"shutdown"}"#;
+    const EXIT: &str = r#"{"jsonrpc":"2.0","method":"exit"}"#;
+    for (said, closed, code) in [
+        (&[OPENED, SHUT, EXIT][..], false, 0),
+        (&[OPENED, EXIT], false, 1),
+        (&[EXIT], false, 1),
+        (&[OPENED, NO_REQUEST, EXIT], false, 1),
+        (&[OPENED, EXIT, SHUT], false, 1),
+        (&[OPENED, SHUT], true, 0),
+        (&[OPENED], true, 0),
     ] {
-        write!(input, "Content-Length: {}\r\n\r\n{body}", body.len()).unwrap();
+        let mut server = Command::new(env!("CARGO_BIN_EXE_specforge-lsp"))
+            .env_clear()
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap();
+        let mut input = server.stdin.take().unwrap();
+        let frames: String = (said.iter())
+            .map(|body| format!("Content-Length: {}\r\n\r\n{body}", body.len()))
+            .collect();
+        input.write_all(frames.as_bytes()).unwrap();
+        input.flush().unwrap();
+        let open = (!closed).then_some(input);
+        let started = Instant::now();
+        let ended = loop {
+            match server.try_wait().unwrap() {
+                Some(status) => break status.code(),
+                None if started.elapsed() > SOON => {
+                    server.kill().unwrap();
+                    server.wait().unwrap();
+                    break None;
+                }
+                None => std::thread::sleep(Duration::from_millis(20)),
+            }
+        };
+        assert_eq!(ended, Some(code), "{said:?}, input closed {closed}");
+        drop(open);
     }
-    input.flush().unwrap();
-    let started = Instant::now();
-    let ended = loop {
-        match server.try_wait().unwrap() {
-            Some(status) => break Some(status),
-            None if started.elapsed() > SOON => break None,
-            None => std::thread::sleep(Duration::from_millis(20)),
-        }
-    };
-    if ended.is_none() {
-        server.kill().unwrap();
-        server.wait().unwrap();
-    }
-    assert!(ended.is_some_and(|status| status.success()), "{ended:?}");
-    drop(input);
 }

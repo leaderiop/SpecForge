@@ -24,9 +24,23 @@ use tower_lsp::{ClientSocket, LspService, Server};
 
 use crate::backend::Backend;
 
+/// How the client left. The protocol asks a server told `exit` for an exit code: 0 after a `shutdown`, 1 without one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Ended {
+    /// It asked for `shutdown` before its `exit`, or closed the input and said no `exit`.
+    Well,
+    /// It said `exit` and had asked for no `shutdown`.
+    WithoutShutdown,
+}
+
 /// Serve `service` on `input` and `output` until the client says `exit` or closes `input`: the server's frames go
 /// through [`held_frames`] on their way to `output`.
-pub async fn serve<I, O>(input: I, output: O, service: LspService<Backend>, socket: ClientSocket)
+pub async fn serve<I, O>(
+    input: I,
+    output: O,
+    service: LspService<Backend>,
+    socket: ClientSocket,
+) -> Ended
 where
     I: AsyncRead + Unpin,
     O: AsyncWrite + Unpin,
@@ -47,7 +61,8 @@ where
         // `written` drops here: the frames end, and so does the writer.
     };
     // A failed write ends the writer; the server ends with its input, as it does without this writer.
-    let _ = tokio::join!(feeding, served, held_frames(read, output));
+    let (fed, ..) = tokio::join!(feeding, served, held_frames(read, output));
+    fed.unwrap_or(Ended::Well)
 }
 
 /// The server's input, which says in `gone` that the server has read all of it: every answer the client gave is taken
@@ -72,7 +87,7 @@ impl AsyncRead for Ending {
     }
 }
 
-/// The longest body looked at for `exit`: the notification has no params, so its message is short.
+/// The longest body looked at for `exit` or `shutdown`: neither has params, so its message is short.
 const EXIT_AT_MOST: u64 = 1024;
 
 /// Copy `input` to `server`, byte for byte, up to the `exit` notification, that one included, or to its end. The frames
@@ -80,7 +95,8 @@ const EXIT_AT_MOST: u64 = 1024;
 async fn until_exit(
     mut input: impl AsyncBufRead + Unpin,
     mut server: impl AsyncWrite + Unpin,
-) -> io::Result<()> {
+) -> io::Result<Ended> {
+    let mut ended = Ended::WithoutShutdown;
     let mut length = 0;
     let mut line = Vec::new();
     while input.read_until(b'\n', &mut line).await? > 0 {
@@ -98,14 +114,18 @@ async fn until_exit(
             (&mut input).take(length).read_to_end(&mut body).await?;
             server.write_all(&body).await?;
             length = 0;
-            let said = specforge_common::written_json::ordinary(&body);
-            if said.is_ok_and(|message| message["method"] == "exit") {
-                break;
+            let said = specforge_common::written_json::ordinary(&body).unwrap_or_default();
+            if said["method"] == "exit" {
+                return Ok(ended);
+            }
+            // A request: what has no `id` asks for nothing.
+            if said["method"] == "shutdown" && said.get("id").is_some() {
+                ended = Ended::Well;
             }
         }
         line.clear();
     }
-    Ok(())
+    Ok(Ended::Well)
 }
 
 /// Copy the frames of `server` (`Content-Length: n`, a blank line, `n` bytes of JSON) to `output`, each body
