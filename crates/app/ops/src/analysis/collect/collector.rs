@@ -1,7 +1,7 @@
 //! The collectors runner extensions declare: what selects each, the command it runs, where its report
 //! lands.
 
-use crate::{Containment, Held, OpError, OpErrorKind, shells};
+use crate::{Containment, Held, OpError, OpErrorKind};
 use specforge_common::codes;
 use specforge_common::remedy::Declared;
 use specforge_effects::collected::{CAPTURE_STDOUT, collector_refusal};
@@ -336,11 +336,11 @@ pub(super) fn read_capture(held: &Held) -> Option<String> {
 pub(super) struct ConfigFile {
     /// `.specforge/reports/<collector>.<name>`, a name the run owns.
     pub(super) held: Held,
-    /// The template, each `{report}` the report's absolute path.
+    /// The template, each `{report}` the path the command is told.
     pub(super) text: String,
 }
 
-/// The collector's config file for a run whose report is at `report`; none when its command reads no config.
+/// The collector's config file for a run whose command is told its report is at `report`; none when its command reads no config.
 pub(super) fn config_file(
     collector: &Collector,
     root: &Path,
@@ -377,30 +377,12 @@ pub(super) fn expanded_config(template: &str, report: &Path) -> String {
     template.replace(REPORT_PLACEHOLDER, &escaped)
 }
 
-/// The first character of `root`'s path that a shell reads as code: the path stands in a script outside the quotes that
-/// would hold it, the command's own or the config file a shell reads. A project's own directory is no extension's text,
-/// so nothing refuses its name before (D-36(1)), and no name is refused where no shell reads it (D-37(6)).
-pub(super) fn root_as_code(collector: &Collector, root: &Path) -> Option<char> {
-    let argv = collector.run.exact();
-    let root = root.display().to_string();
-    let read = |text: &str, slot: &str, grammar| {
-        (shells::slots(text, slot, grammar).into_iter())
-            .find_map(|quoted| shells::code(&root, quoted, grammar))
-    };
-    let in_a_script = argv.iter().enumerate().find_map(|(at, arg)| {
-        let grammar = shells::script(argv, at)?;
-        [REPORT_PLACEHOLDER, CONFIG_PLACEHOLDER]
-            .into_iter()
-            .find_map(|slot| read(arg, slot, grammar))
-    });
-    in_a_script.or_else(|| {
-        let config = collector.config.as_ref()?;
-        let grammar = shells::reads_file(argv, CONFIG_PLACEHOLDER)?;
-        read(config.exact(), REPORT_PLACEHOLDER, grammar)
-    })
-}
-
 impl Collector {
+    /// Whether its command is told the path of a file of the project, in its argv or in its config.
+    pub(super) fn is_told_a_path(&self) -> bool {
+        self.config.is_some() || self.told_its_report()
+    }
+
     /// Whether its command is told where its report goes, through `{report}` in its argv or its config: then it writes
     /// the report itself, and `SPECFORGE_REPORT` is not set for it.
     pub fn told_its_report(&self) -> bool {

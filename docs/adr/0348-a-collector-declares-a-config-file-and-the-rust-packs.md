@@ -51,7 +51,7 @@ config on the capability `.run(argv)` declares (`Capability::config` for a capab
 ## D2. The host writes it fresh before the run
 
 Under a run (`Mode::Run`), after the stale report is removed and before the command starts, the host writes the
-template, each `{report}` replaced by the report's absolute path, to `.specforge/reports/<collector>.<name>`, held by
+template, each `{report}` replaced by the report's absolute path (D3 says by which name of the project's folder), to `.specforge/reports/<collector>.<name>`, held by
 the collect's containment (a link that leaves the project is `outside_root`, as for the report), created fresh at its
 own name: the config, the report and the captured output are names the run owns (ADR 0171), so a link at one is
 replaced, never written through. The expansion is escaped for the inside of a double-quoted TOML or JSON string:
@@ -71,13 +71,25 @@ What fills a placeholder is approved too (amended 2026-12-24). A `report` of `r$
 So one value, `CollectorRun` (the collector's name, its report, its config file, its kept output), is what the question
 and `grants` show, what a stored approval holds and what the run is told; a changed one asks again. A name or a report
 that is not plain to a shell and to a path is W021 and the collector does not run. The project's own directory is no
-extension's text and is shown as it is: a command that puts a placeholder inside a script is refused (E045) where that
-path holds a character the shell reads as code there, and an argument that is the placeholder is only a path anywhere.
-Only a shell reads a script (amended 2026-12-25): a word of the command names one and the placeholder stands in what it
-runs, or it reads the config file and `{report}` stands in that. There the quotes around the placeholder count: single
-quotes hold all but `'`, double quotes all but `$`, a backquote, `"` and a `\` before another, unless a second shell
-reads the text once they are off (`sh -c "cat '{report}'"`, `eval`, a pipe to `sh`, a here-document). So `R&D` and
-`it's mine` run `trx;LogFileName={report}` and `cat > "{report}"`.
+extension's text and is shown as it is.
+
+A project's own path never enters a command (amended 2026-12-25, replacing a reader of scripts that refused some names).
+A folder may be named `R&D`, `it's mine` or `x$(touch RAN)`, and what reads a command's words is not the host's to know:
+a shell in a container, `awk`'s `system`, `eval`, `python3 -c`. So where the root's path holds a character other than a
+letter `a`-`z` or `A`-`Z`, a digit, `/`, `.`, `_` or `-` (on Windows its own separator and the drive's colon too),
+`{report}` and `{config}`, in the argv and in the config file, name the project's folder by a link with a plain name:
+`<temporary folder>/specforge-<16 hex>/project`, made for this run in a folder only its user may enter, and removed with it,
+by a signal too. No folder is refused for its name and nothing judges which program is a shell. A link, not a path
+relative to the root, because the tools we ship packs for read one otherwise: nextest refuses a relative
+`--tool-config-file` and puts a relative report under `target/nextest`, and api-extractor reads one from its config's
+folder. The question says the command is told the folder by another path. The config file left after such a run names
+the link, which is gone: a person who reruns the tool by hand writes their own path in it.
+
+Where no link can be made (Windows without the right to make one, no plain folder for temporary files), the two are the
+path relative to the root, where the command starts, written `./…`: a command that changes folder first does not find its
+report there, and so do nextest and api-extractor, and the E045 of the missing report says so. `SPECFORGE_REPORT` and the
+folder the command starts in stay the project's own path: neither is a text of the command, and a shell reads what a
+variable holds as text, as it does `$PWD`, which holds the same path.
 
 A placeholder is the host's to fill (amended 2026-11-09). The host's run of a collector's command is admitted by its
 template, placeholders included (`Grant::permits_command`: a process capability whose argv equals it), then filled with

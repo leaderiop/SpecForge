@@ -200,24 +200,6 @@ fn a_command_a_part_of_which_is_not_shown_as_it_runs_is_neither_asked_for_nor_ru
             },
             "refused (W021",
         ),
-        // The project's own directory, where a script or a config file a shell reads names a file of it.
-        (
-            Declared {
-                argv: told,
-                at: "p$(touch RAN)",
-                ..PLAIN
-            },
-            "holds '$', which a shell reads as code",
-        ),
-        (
-            Declared {
-                argv: &["/bin/sh", "{config}"],
-                template: Some("echo \"{report}\"\n"),
-                at: "p$(touch RAN)",
-                ..PLAIN
-            },
-            "holds '$', which a shell reads as code",
-        ),
     ] {
         let did = collected(&hidden, |_| {});
         let what = (hidden.name, hidden.argv, hidden.report);
@@ -225,6 +207,113 @@ fn a_command_a_part_of_which_is_not_shown_as_it_runs_is_neither_asked_for_nor_ru
         assert_eq!(did.read("RAN"), None, "{what:?}");
         let why = did.refused.unwrap();
         assert!(why.contains(said), "{what:?}: {why}");
+    }
+}
+
+/// Whether a file named `RAN` is anywhere under `at`: what each hostile name below makes where it is read as code.
+fn code_ran(at: &Path) -> bool {
+    std::fs::read_dir(at).unwrap().any(|entry| {
+        let entry = entry.unwrap();
+        entry.file_name() == "RAN"
+            || (entry.file_type().unwrap().is_dir() && code_ran(&entry.path()))
+    })
+}
+
+/// D-38(1): a project's folder may be named anything, and its name is code nowhere: not in a shell's script, not where a
+/// program we know nothing of has another read it, not in a file one reads. It collects there as anywhere.
+#[specforge_test_macros::test(requirement = "FEATURE-128")]
+fn a_project_s_folder_may_be_named_anything_and_its_name_never_runs() {
+    let script = Some("echo made > {report}\n");
+    let forms: [(&[&str], Option<&str>); 10] = [
+        (&["/bin/sh", "-c", "echo made > {report}"], None),
+        (&["/bin/sh", "-c", "echo made > \"{report}\""], None),
+        (&["/bin/sh", "-c", "echo made > '{report}'"], None),
+        (
+            &[
+                "/bin/bash",
+                "-O",
+                "extglob",
+                "-c",
+                "echo made > \"{report}\"",
+            ],
+            None,
+        ),
+        (&["/bin/sh", "-c", "eval \"echo made > '{report}'\""], None),
+        (
+            &[
+                "/usr/bin/env",
+                "sh",
+                "-c",
+                "sh -c \"echo made > '{report}'\"",
+            ],
+            None,
+        ),
+        (
+            &["awk", "BEGIN { system(\"echo made > '{report}'\") }"],
+            None,
+        ),
+        (&["/bin/sh", "{config}"], script),
+        (&["/bin/sh", "-c", ". {config}"], script),
+        // A command that changes folder first still writes where it is told.
+        (&["/bin/sh", "-c", "cd / && echo made > {report}"], None),
+    ];
+    for at in [
+        "p",
+        "my app",
+        "R&D",
+        "it's mine",
+        "\u{e9}t\u{e9}",
+        "p$(touch RAN)",
+        "p`touch RAN`",
+        "p';touch RAN;'",
+        "p\";touch RAN;\"",
+        "p\\\";touch RAN;",
+        "p\ntouch RAN\n",
+    ] {
+        for (argv, template) in forms {
+            let did = collected(
+                &Declared {
+                    argv,
+                    template,
+                    at,
+                    ..PLAIN
+                },
+                |_| {},
+            );
+            let what = format!("{at:?} {argv:?}: {:?}", did.refused);
+            assert!(did.ran && did.refused.is_none(), "{what}");
+            assert!(!code_ran(did._dir.path()), "its name ran: {what}");
+            assert_eq!(did.read("r.txt").as_deref(), Some("made\n"), "{what}");
+            // The question says it is not told the folder by its own name.
+            let other = did
+                .asked
+                .contains("and is told that folder by another path");
+            assert_eq!(other, at != "p", "{what}\n{}", did.asked);
+        }
+    }
+}
+
+/// D-38(1): the path a command is told reaches the project however it is reached: the project's folder through a link of
+/// any name, the report's in a folder that is itself a link.
+#[specforge_test_macros::test(requirement = "FEATURE-128")]
+fn a_project_reached_by_a_link_collects_and_so_does_a_report_under_one() {
+    for at in ["p", "R&D $(touch RAN)"] {
+        let did = collected(
+            &Declared {
+                argv: &["/bin/sh", "-c", "echo made > {report}"],
+                report: Some("notes/r.txt"),
+                at,
+                ..PLAIN
+            },
+            |top| {
+                std::fs::create_dir(top.join("real; touch RAN;")).unwrap();
+                std::os::unix::fs::symlink("real; touch RAN;", top.join("notes")).unwrap();
+            },
+        );
+        assert_eq!(did.refused, None, "{at}");
+        assert!(!code_ran(did._dir.path()), "{at}");
+        let read = did.read("real; touch RAN;/r.txt");
+        assert_eq!(read.as_deref(), Some("made\n"), "{at}");
     }
 }
 

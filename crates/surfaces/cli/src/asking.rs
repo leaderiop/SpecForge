@@ -5,8 +5,11 @@
 use crate::outcome::OutputFormat;
 use crate::shown;
 use crate::terminal::{Facts, Terminal};
+use specforge_effects::collected::tells_its_report;
 use specforge_effects::scope;
+use specforge_ops::analysis::collect::is_plain;
 use specforge_ops::asking::{Asker, Asking, ExpectedFrom, Question};
+use std::path::Path;
 
 /// Who a command can ask: `--yes` answers everything; a human-format command whose stdin is a terminal asks
 /// it; under `--format json`, or with nobody at stdin, nobody can be asked.
@@ -69,6 +72,14 @@ fn approval(question: &Question<'_>) -> String {
                 .into_iter()
                 .map(|given| format!("and {}\n", shown::line(&given)))
                 .collect();
+            // D-38(1): its placeholders are not filled with the folder's own path.
+            let told = process.config.is_some() || tells_its_report(process);
+            let told = match told && !is_plain(Path::new(project)) {
+                true => {
+                    "and is told that folder by another path: its own holds what a program could read as code\n"
+                }
+                false => "",
+            };
             let files = specforge_effects::collected::config_files(process, runs);
             let config = (process.config.iter().zip(files)).map(|(config, files)| {
                 let file: String = scope::template_lines(&config.template)
@@ -82,7 +93,7 @@ fn approval(question: &Question<'_>) -> String {
             });
             let config = config.collect::<String>();
             format!(
-                "{} wants to run this command in {}:\n  {}\n{given}{config}Allow it for this project? [y/N] ",
+                "{} wants to run this command in {}:\n  {}\n{told}{given}{config}Allow it for this project? [y/N] ",
                 shown::line(extension),
                 shown::line(project),
                 shown::line(&scope::argv_line(&process.argv))

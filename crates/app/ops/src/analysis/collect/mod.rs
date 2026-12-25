@@ -23,6 +23,7 @@ mod facts;
 mod merge;
 mod order;
 mod process;
+mod told;
 mod warnings;
 
 pub use crate::machine::{
@@ -38,6 +39,7 @@ use merge::{KnownEntities, merge};
 pub use process::ProcessMachine;
 use specforge_common::remedy::Data;
 pub use specforge_source::SyntaxWork;
+pub use told::is_plain;
 
 use crate::view::ProjectView;
 use crate::{Caller, Held, OpError, OpErrorKind, Refusal};

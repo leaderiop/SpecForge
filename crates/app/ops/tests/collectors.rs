@@ -420,3 +420,119 @@ fn a_package_json_selects_node_test_among_several_collectors() {
     assert_eq!(machine.runs().len(), 1);
     assert_eq!(machine.runs()[0].argv[0], "node");
 }
+
+/// D-38(1): the command of every collector we ship, in projects of honest and of hostile names: what it is told holds
+/// nothing but plain characters, is absolute (nextest and api-extractor read a relative path from a folder of their
+/// own), and is the project's own report.
+#[cfg(unix)]
+#[specforge_test_macros::test(requirement = "FEATURE-128")]
+fn every_shipped_collector_is_told_a_plain_path_of_its_report_in_a_project_of_any_name() {
+    use specforge_ops::analysis::collect::{CollectorCommand, CollectorMachine, Ran, RunFailure};
+    use specforge_ops::testing::Viewed;
+    use specforge_project::testing::Assembled;
+    use std::path::Path;
+    use std::sync::Mutex;
+
+    /// Writes the report where the command was told it goes, and keeps what it was told.
+    struct Told(Mutex<Vec<String>>);
+    impl CollectorMachine for Told {
+        fn run(
+            &self,
+            command: &CollectorCommand<'_>,
+            _: Option<&mut dyn std::io::Write>,
+        ) -> Result<Ran, RunFailure> {
+            let mut texts = command.argv.to_vec();
+            for arg in command.argv {
+                let path = arg
+                    .split_once([':', '='])
+                    .map_or(arg.as_str(), |(_, at)| at);
+                if [".toml", ".json"].iter().any(|end| path.ends_with(end)) && !arg.contains("sbom")
+                {
+                    texts.extend(std::fs::read_to_string(path));
+                }
+            }
+            let started = std::time::SystemTime::UNIX_EPOCH;
+            let name = command.report.file_name().unwrap().to_str().unwrap();
+            for text in &texts {
+                for word in text.split(['"', '=', ' ', '\n']) {
+                    if word.ends_with(name) && Path::new(word).is_absolute() {
+                        std::fs::write(word, "told").unwrap();
+                    }
+                }
+            }
+            self.0.lock().unwrap().extend(texts);
+            Ok(Ran {
+                exit_code: Some(0),
+                started,
+            })
+        }
+    }
+
+    let shipped = [
+        "@rust/test",
+        "@rust/coverage",
+        "@rust/deps",
+        "@javascript/vitest",
+        "@javascript/jest",
+        "@javascript/node-test",
+        "@javascript/lint",
+        "@javascript/api",
+        "@javascript/deps",
+    ];
+    let mut told_one = Vec::new();
+    for extension in shipped {
+        let manifest = load_via_protocol(extension);
+        for collector in collectors(std::slice::from_ref(&manifest)) {
+            let template = collector.config.as_ref().map(|config| config.exact());
+            let tells = (collector.run.exact().iter().chain(template))
+                .any(|text| text.contains("{report}"));
+            if !tells {
+                continue;
+            }
+            told_one.push(collector.name.clone());
+            for name in ["my app", "R&D", "it's mine", "\u{e9}", "x$(touch RAN)"] {
+                let dir = tempfile::tempdir().unwrap();
+                let root = dir.path().join(name);
+                std::fs::create_dir(&root).unwrap();
+                let config = r#"{"name": "demo"}"#;
+                std::fs::write(root.join("specforge.json"), config).unwrap();
+                let p = Assembled::assembling_at(&root, |root| {
+                    specforge_project::Environment::assemble(
+                        specforge_common::parse_project_config(
+                            &root.join("specforge.json"),
+                            config,
+                        ),
+                        specforge_installed::Installed::unread(root),
+                        specforge_project::ExtensionLoad::In {
+                            runtime: Arc::new(specforge_wasm::testing::InProcessRuntime::new()),
+                            loaded: specforge_project::Loaded {
+                                enabled: Vec::new(),
+                                declarations: vec![manifest.clone()],
+                            },
+                        },
+                    )
+                });
+                let machine = Told(Mutex::default());
+                let done = collect(
+                    &p.view(),
+                    Request {
+                        runner: Some(&collector.name),
+                        mode: Mode::Run(RunnerOutput::Discard),
+                        announce: &mut |_, _| {},
+                        filter: None,
+                        caller: Caller::new(&Containment::unbounded(), Asking::Yes),
+                    },
+                    &machine,
+                    &MemoryConsent::default(),
+                );
+                let told = machine.0.into_inner().unwrap();
+                let what = format!("{} in {name}: {told:?} {:?}", collector.name, done.err());
+                assert!(!told.is_empty(), "{what}");
+                assert!(!told.iter().any(|text| text.contains(name)), "{what}");
+                let report = root.join(collector.report().unwrap());
+                assert_eq!(std::fs::read_to_string(report).unwrap(), "told", "{what}");
+            }
+        }
+    }
+    assert!(told_one.len() >= 7, "{told_one:?}");
+}

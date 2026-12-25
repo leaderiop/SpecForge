@@ -697,7 +697,8 @@ Returns the test-result collectors a runner extension contributes
 select it (`auto_detect.file_patterns`, last segment may use `*`; with `auto_detect.repository`, any git repository the
 project is in, at its top or below), the `process`
 capability whose command `specforge collect` runs once this machine approves it (`capability`, a name from the
-extension's `capabilities`; `{report}` in its `argv` or its config expands to the absolute report path; a command
+extension's `capabilities`; `{report}` in its `argv` or its config expands to the absolute report path, through a link with a plain name where
+the project's own path holds more than letters, digits, `/`, `.`, `_` and `-` (ADR 0348 D3); a command
 told the path no such way gets it as `SPECFORGE_REPORT`, set over any value the caller's environment holds, for a
 runner integration to write to, and a command told it through `{report}` runs with `SPECFORGE_REPORT` removed from
 its environment, so a value the caller exported never reaches it; none for a collector
@@ -1062,7 +1063,8 @@ the host's gate allows for its port) and what it reaches on one `port`:
 - `process`: `argv` (the program, then its arguments), an optional `deadline_ms`, held to the host's ceiling, and an
   optional `config` (`name`, one segment ending `.toml` or `.json`; `template`, at most 16 KiB): the file the host
   writes to `.specforge/reports/<collector>.<name>` before a collector's run, `{report}` in it replaced by the report's
-  absolute path escaped for a quoted TOML or JSON string, and `{config}` in the argv its absolute path (ADR 0348). A
+  absolute path escaped for a quoted TOML or JSON string, and `{config}` in the argv its absolute path, both through a
+  link with a plain name where the project's own path is not plain (ADR 0348). A
   person approves the template with the command, and with it each file the collectors that name the capability are told
   or write (the report, the config file, the kept output): a changed one is asked again. An argv naming `{report}` or `{config}` is the host's alone to run:
   a guest's `process_run` is never admitted by it. An optional `filter` (2.2.0, ADR 0360) lists the arguments the host
