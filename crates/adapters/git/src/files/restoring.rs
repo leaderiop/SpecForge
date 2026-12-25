@@ -7,6 +7,7 @@ use std::path::PathBuf;
 use specforge_effects::git::{ConflictSide, GitError, Restoring};
 
 use super::{Entries, Files, Paths, Plan, copied, is_link, read_as, same, skipped};
+use crate::comparing::typed;
 use crate::failed;
 use crate::write::pathspecs;
 
@@ -35,7 +36,7 @@ impl Files<'_> {
             .filter(|path| restoring.staged || !self.held.get(*path).is_some_and(skipped))
             .cloned()
             .collect();
-        let mut specs = pathspecs(specs)?;
+        let mut specs = pathspecs(&typed(self.repo, specs))?;
         if let Some(spec) = specs.unmatched(&known) {
             return Err(GitError(format!("{spec} did not match any files")));
         }
@@ -69,7 +70,8 @@ impl Files<'_> {
                         let at = gix::path::from_byte_slice(&path);
                         match self.index.get_path(at, stage(side)) {
                             Some(entry) => _ = plan.write.insert(path, entry),
-                            None => _ = stuck.insert(path),
+                            // as git: the side deleted it
+                            None => _ = plan.gone.insert(path),
                         }
                     }
                     (None, None) => _ = stuck.insert(path),
@@ -104,15 +106,12 @@ impl Files<'_> {
             }
         }
         if !stuck.is_empty() {
-            let why = match restoring.side {
-                Some(_) => "its conflict has no such side",
-                None => {
-                    "in conflict, and there is no one version of it to put back: take a side of it (specforge git \
-                     restore --ours, or specforge git restore --theirs), or resolve it and stage it (specforge git \
-                     add), or take it out (specforge git rm)"
-                }
-            };
-            return Err(self.refused(&stuck, why));
+            return Err(self.refused(
+                &stuck,
+                "in conflict, and there is no one version of it to put back: take a side of it (specforge git restore \
+                 --ours, or specforge git restore --theirs), or resolve it and stage it (specforge git add), or take it \
+                 out (specforge git rm)",
+            ));
         }
         self.done(plan, None)
     }

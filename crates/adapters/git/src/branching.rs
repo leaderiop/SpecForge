@@ -240,7 +240,8 @@ pub(crate) fn worktree_add(place: &GitPlace, path: &Path, branch: &str) -> Resul
         std::fs::create_dir_all(parent)
             .map_err(|e| failed(&format!("make {}", parent.display()), &e))?;
     }
-    let added = worktree_at(&repo, place, &free_record(place, name), path, &reference);
+    let added = unused(place, branch, path)
+        .and_then(|()| worktree_at(place, &free_record(place, name), path, &reference));
     if added.is_err() {
         for dir in missing {
             let _ = std::fs::remove_dir(dir);
@@ -249,12 +250,31 @@ pub(crate) fn worktree_add(place: &GitPlace, path: &Path, branch: &str) -> Resul
     added
 }
 
-/// The first of `name`, `name1`, `name2`… no record under `worktrees/` holds, as git numbers them.
-fn free_record(place: &GitPlace, name: &str) -> String {
+/// Refused when any worktree has `branch` checked out, as git refuses a new one at `path` for it.
+fn unused(place: &GitPlace, branch: &str, path: &Path) -> Result<(), GitError> {
+    let there = crate::refs::worktrees(&gix_owned(place)?)?;
+    match there
+        .iter()
+        .find(|tree| tree.branch.as_deref() == Some(branch))
+    {
+        Some(tree) => Err(failed(
+            &format!("add a worktree at {}", path.display()),
+            &format!(
+                "the worktree {} has {branch} checked out",
+                tree.path.display()
+            ),
+        )),
+        None => Ok(()),
+    }
+}
+
+/// The folder of the first of `name`, `name1`, `name2`… no record under `worktrees/` holds, as git numbers them.
+fn free_record(place: &GitPlace, name: &str) -> PathBuf {
     let records = place.common_dir.join("worktrees");
     std::iter::once(name.to_string())
         .chain((1u32..).map(|n| format!("{name}{n}")))
-        .find(|record| records.join(record).symlink_metadata().is_err())
+        .map(|record| records.join(record))
+        .find(|record| record.symlink_metadata().is_err())
         .expect("the numbers do not run out")
 }
 

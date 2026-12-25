@@ -4,9 +4,10 @@
 
 use specforge_effects::git::{GitError, GitPlace, Sha};
 
+use super::looking::LEFT;
 use super::{
-    ASSUMED, Entries, Files, LEFT, Labels, Paths, Stands, Way, announced, converted, copied,
-    entries, head_commit, is_link, same, skipped, tree_of, unmerged, unread,
+    ASSUMED, Entries, Files, Labels, Paths, Stands, Way, announced, converted, copied, entries,
+    head_commit, is_link, same, skipped, tree_in, tree_of, unmerged, unread,
 };
 use crate::failed;
 use crate::head::HeldHead;
@@ -51,7 +52,8 @@ pub(crate) fn push<'r>(
         return Ok(None);
     };
     let mut back = Files::of(repo, place, WHAT)?;
-    let plan = back.backwards(&head, true)?;
+    let mut plan = back.backwards(&head, true)?;
+    plan.loose = loose;
     if !untracked {
         // git deletes these: nobody asked to lose them, and the stash would not have them
         let over: Paths = (plan.write.keys())
@@ -60,8 +62,7 @@ pub(crate) fn push<'r>(
             .collect();
         back.free(&over, &plan)?;
     }
-    back.decided(&plan)?;
-    (repo.index().and_then(|mut index| index.read(true))).map_err(at)?;
+    let ready = back.decided(plan, None)?;
 
     let held = held()?;
     let named = |e: git2::Error| failed("name who stashes (user.name, user.email)", &e);
@@ -103,10 +104,12 @@ pub(crate) fn push<'r>(
         .and_then(|()| repo.reference("refs/stash", stash.id(), true, &line))
         .map_err(at)?;
 
-    if let Some(why) = Files::of(repo, place, WHAT)?.off(&loose)? {
-        return Err(why);
-    }
-    Files::of(repo, place, WHAT)?.back(&head, true)?;
+    back.carried(ready).map_err(|why| {
+        GitError(format!(
+            "{why}. The stash is made all the same and holds the changes: take it off with specforge git stash pop once \
+             the files can be written"
+        ))
+    })?;
     held.stays(Some("HEAD"))?;
     Ok(Some(Sha::new(stash.id().to_string())))
 }
@@ -157,11 +160,12 @@ pub(crate) fn pop(
             base: "Stash base".into(),
             ours: "Updated upstream".into(),
             theirs: "Stashed changes".into(),
+            other: entries(&tree_of(Some(&stash))?),
+            before: entries(&tree_in(&base)?),
         };
-        let mut from = git2::Index::new().map_err(failing)?;
-        from.read_tree(&ours).map_err(failing)?;
-        Files::of(repo, place, &what)?.applied(&entries(&from), &mut merged, &labels, loose)?;
-        unmerged(&merged)
+        let from = entries(&tree_in(&ours)?);
+        Files::of(repo, place, &what)?.applied(&from, &mut merged, &labels, loose)?;
+        unmerged(&repo.index().map_err(failing)?)
     };
     if !conflicts.is_empty() {
         return Err(failed(
@@ -179,13 +183,9 @@ pub(crate) fn pop(
 impl Files<'_> {
     /// The untracked files, but a repository of its own.
     fn untracked(&self) -> Result<Paths, GitError> {
-        let found = crate::staging::untracked(self.repo, &self.index)
-            .map_err(|e| failed("list the untracked files", &e))?;
         let mut out = Paths::new();
-        for path in found {
-            let path =
-                gix::path::to_unix_separators_on_windows(gix::path::into_bstr(&path)).to_vec();
-            if !self.held.contains_key(&path) && self.stands(&path)? == Stands::File {
+        for path in self.loose(b"", false)? {
+            if self.stands(&path)? == Stands::File {
                 out.insert(path);
             }
         }
@@ -319,7 +319,7 @@ impl Files<'_> {
         if !taken.is_empty() {
             return Err(self.refused(&taken, LEFT));
         }
-        self.done(plan, Some((to, Some(labels))))
+        self.done(plan, Some((to, labels)))
     }
 
     /// What will stand where an untracked file at `path` goes, once `plan` is done.

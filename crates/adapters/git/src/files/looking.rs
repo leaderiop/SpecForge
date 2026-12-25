@@ -1,0 +1,427 @@
+//! What stands in the worktree beside what the index says, asked before a verb changes anything: a file that is not as
+//! its entry has it, one the index does not hold, and what of either stands where another goes.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::ffi::OsString;
+use std::fs::FileType;
+use std::path::Path;
+
+use specforge_common::remedy::printable;
+use specforge_effects::git::GitError;
+
+use super::{
+    ASSUMED, Entries, Files, Paths, Plan, Stands, alike, announced, copied, is_link, read_as,
+    skipped,
+};
+use crate::comparing::{composes, differing, listed};
+use crate::failed;
+
+/// Why a file of the person's refuses the one that would go there.
+pub(super) const LEFT: &str =
+    "untracked, and this would write over it or remove it: move it away, or commit it first";
+
+/// What stands where a file would go, and is not known to be free to go.
+enum Blocks {
+    /// One the index does not hold.
+    Loose(Vec<u8>),
+    /// One the index holds under another name, or in a folder that would go: free when it is as the index has it.
+    Held(Vec<u8>),
+    /// One the index holds in a folder where a file goes, though nothing takes it out of the index.
+    Under(Vec<u8>),
+}
+
+impl Files<'_> {
+    /// Those of `paths` (every one the index holds, for none) whose file is not as the index says, whatever flag its entry
+    /// has, and whether something is there.
+    pub(super) fn changed(
+        &self,
+        paths: Option<&Paths>,
+    ) -> Result<BTreeMap<Vec<u8>, bool>, GitError> {
+        let asked: Vec<&git2::IndexEntry> = match paths {
+            Some(paths) => paths
+                .iter()
+                .filter_map(|path| self.held.get(path))
+                .collect(),
+            None => self.held.values().collect(),
+        };
+        let entries = asked.iter().copied().map(copied).collect();
+        let mut out = differing(self.repo, entries, self.stamp, false)
+            .map_err(|e| failed("compare the files with the index", &e))?;
+        for (path, there) in &mut out {
+            *there = *there || self.stands(path)? != Stands::Nothing;
+        }
+        // as git, which never looks into a flagged file: one written since the index last read it may be the person's
+        for entry in asked {
+            if (skipped(entry) || entry.flags & ASSUMED != 0)
+                && let Ok(meta) = std::fs::symlink_metadata(self.at(&entry.path)?)
+                && !meta.is_dir()
+                && !read_as(entry, &meta)
+            {
+                out.insert(entry.path.clone(), true);
+            }
+        }
+        Ok(out)
+    }
+
+    /// The files `named` takes that are not as the index has them, and whether each is on the disk: those in conflict
+    /// always, and none under a flag.
+    pub(crate) fn unstaged_of(
+        &self,
+        named: &dyn Fn(&[u8]) -> bool,
+    ) -> Result<BTreeMap<Vec<u8>, bool>, GitError> {
+        let asked = (self.held.values())
+            .filter(|entry| !skipped(entry) && entry.flags & ASSUMED == 0 && named(&entry.path));
+        let mut out = differing(self.repo, asked.map(copied).collect(), self.stamp, true)
+            .map_err(|e| failed("compare the files with the index", &e))?;
+        // as git: a file two entries name, on a disk that takes the two for one, is staged when it is as neither has it
+        if self.folds() && !out.is_empty() {
+            let folded: BTreeSet<Vec<u8>> = out.keys().map(|p| p.to_ascii_lowercase()).collect();
+            let twins: Vec<_> = (self.held.values())
+                .filter(|entry| !out.contains_key(&entry.path))
+                .filter(|entry| folded.contains(&entry.path.to_ascii_lowercase()))
+                .collect();
+            let asked = twins.iter().copied().map(copied).collect();
+            let changed = differing(self.repo, asked, self.stamp, true)
+                .map_err(|e| failed("compare the files with the index", &e))?;
+            let same: BTreeSet<Vec<u8>> = (twins.iter())
+                .filter(|entry| !changed.contains_key(&entry.path))
+                .map(|entry| entry.path.to_ascii_lowercase())
+                .collect();
+            out.retain(|path, _| !same.contains(&path.to_ascii_lowercase()));
+        }
+        for path in self.unmerged.iter().filter(|path| named(path)) {
+            let there = matches!(self.stands(path)?, Stands::File | Stands::Folder);
+            out.insert(path.clone(), there);
+        }
+        Ok(out)
+    }
+
+    /// Refused where one of `paths` holds what the index does not: a write would lose it.
+    pub(super) fn unchanged(&self, paths: &Paths) -> Result<(), GitError> {
+        let edited: Paths = (self.changed(Some(paths))?.into_iter())
+            .filter_map(|(path, there)| there.then_some(path))
+            .collect();
+        match edited.is_empty() {
+            true => Ok(()),
+            false => Err(self.refused(
+                &edited,
+                "local changes the index does not hold, which this would lose: commit them or stash them (specforge git \
+                 stash push), or put the file back (specforge git restore)",
+            )),
+        }
+    }
+
+    /// Refused as `git rm` refuses without `-f`: a file whose entry differs from `head` and from the disk, or (unless
+    /// `cached`, which keeps the file) either one. A file that is gone, or in conflict, is removed whatever its sides hold.
+    pub(crate) fn unlost(
+        &self,
+        head: &Entries,
+        paths: &Paths,
+        cached: bool,
+    ) -> Result<(), GitError> {
+        let changed = self.changed(Some(paths))?;
+        for (path, now) in paths
+            .iter()
+            .filter_map(|path| self.held.get_key_value(path))
+        {
+            let local = match self.stands(path)? {
+                Stands::File => !super::assumed(now) && changed.contains_key(path),
+                // a repository that holds its own `.git` has nowhere else to be, so it always has something to lose
+                Stands::Folder if is_link(now) => self.at(path)?.join(".git").is_dir(),
+                _ => continue,
+            };
+            let staged = !alike(head.get(path), Some(now));
+            let refused = match cached {
+                true => staged && local && !announced(now),
+                false => staged || local,
+            };
+            if !refused {
+                continue;
+            }
+            let what = match (staged, local) {
+                (true, true) => "staged content different from both the file and HEAD",
+                (true, false) => "changes staged in the index",
+                _ => "local modifications",
+            };
+            let path = String::from_utf8_lossy(path);
+            return Err(GitError(format!(
+                "{path} has {what}: remove it with specforge git rm -f -- {path}, or keep the file with specforge git \
+                 rm --cached -- {path}"
+            )));
+        }
+        Ok(())
+    }
+
+    /// Refused where a file of `plan` would go over what the person has there and the index does not hold.
+    pub(super) fn free(&self, paths: &Paths, plan: &Plan) -> Result<(), GitError> {
+        let (mut loose, mut held, mut under) = (Paths::new(), Paths::new(), Paths::new());
+        for path in paths {
+            match self.in_the_way(path, plan)? {
+                None => {}
+                Some(Blocks::Loose(at)) => _ = loose.insert(at),
+                Some(Blocks::Held(at)) => _ = held.insert(at),
+                Some(Blocks::Under(at)) => _ = under.insert(at),
+            }
+        }
+        if !loose.is_empty() {
+            return Err(self.refused(&loose, LEFT));
+        }
+        if !under.is_empty() {
+            return Err(self.refused(
+                &under,
+                "in a folder that goes for a file of the same name, and nothing takes it out of the index: remove it \
+                 first (specforge git rm), or move it away",
+            ));
+        }
+        // as git: an entry in another case is this file only when the file is as the entry has it
+        self.unchanged(&held)
+    }
+
+    /// What of the person's may stand where the file at `path` goes: a file or a link, a folder with one in it. As git,
+    /// one the ignore rules name is nobody's.
+    fn in_the_way(&self, path: &[u8], plan: &Plan) -> Result<Option<Blocks>, GitError> {
+        let at = match self.stands(path)? {
+            Stands::Nothing => return Ok(None),
+            Stands::File => path.to_vec(),
+            Stands::Behind(above) => self.path_of(&above),
+            // the folder is the repository's own, whatever it holds: only its entry comes
+            Stands::Folder if plan.write.get(path).is_some_and(is_link) => return Ok(None),
+            Stands::Folder => {
+                let found = self.untracked_under(path, plan)?;
+                return Ok(found.map(|at| match self.held.contains_key(&at) {
+                    true => Blocks::Under(at),
+                    false => Blocks::Loose(at),
+                }));
+            }
+        };
+        if plan.gone.contains(&at) {
+            return Ok(None);
+        }
+        Ok(match self.known(&at) {
+            Some(held) => Some(Blocks::Held(held)),
+            None if self.ignored(&at)? => None,
+            None => Some(Blocks::Loose(at)),
+        })
+    }
+
+    /// The name the index holds `path` under: its own or, where the disk takes the two for one, one in another case.
+    fn known(&self, path: &[u8]) -> Option<Vec<u8>> {
+        let folded = |other: &&Vec<u8>| other.eq_ignore_ascii_case(path);
+        match self.held.contains_key(path) {
+            true => Some(path.to_vec()),
+            false if self.folds() => self.held.keys().find(folded).cloned(),
+            false => None,
+        }
+    }
+
+    pub(crate) fn folds(&self) -> bool {
+        (self.repo.config())
+            .and_then(|config| config.get_bool("core.ignorecase"))
+            .unwrap_or(false)
+    }
+
+    fn ignored(&self, path: &[u8]) -> Result<bool, GitError> {
+        (self.repo.is_path_ignored(gix::path::from_byte_slice(path)))
+            .map_err(|e| failed("read the ignore rules", &e))
+    }
+
+    /// The first file under the folder at `path` that is neither the index's to lose nor ignored.
+    pub(super) fn untracked_under(
+        &self,
+        path: &[u8],
+        plan: &Plan,
+    ) -> Result<Option<Vec<u8>>, GitError> {
+        for (at, name, kind) in self.below(path)? {
+            if name.eq_ignore_ascii_case(".git") {
+                return Ok(Some(path.to_vec()));
+            }
+            if self.ignored(&at)? {
+                continue;
+            }
+            match kind.is_dir() {
+                true => {
+                    if let Some(found) = self.untracked_under(&at, plan)? {
+                        return Ok(Some(found));
+                    }
+                }
+                false if plan.gone.contains(&at) => {}
+                false => return Ok(Some(at)),
+            }
+        }
+        Ok(None)
+    }
+
+    /// What is in the folder at `path` (the top, for none), in order: its path, its name and what it is.
+    fn below(&self, path: &[u8]) -> Result<Vec<(Vec<u8>, OsString, FileType)>, GitError> {
+        let dir = match path.is_empty() {
+            true => self.top.to_path_buf(),
+            false => self.at(path)?,
+        };
+        let read = |e: std::io::Error| failed(&format!("read {}", dir.display()), &e);
+        let mut below = Vec::new();
+        for entry in std::fs::read_dir(&dir).map_err(read)? {
+            let entry = entry.map_err(read)?;
+            let mut at = path.to_vec();
+            if !at.is_empty() {
+                at.push(b'/');
+            }
+            at.extend(entry.file_name().as_encoded_bytes());
+            below.push((at, entry.file_name(), entry.file_type().map_err(read)?));
+        }
+        below.sort_by(|a, b| a.0.cmp(&b.0));
+        Ok(below)
+    }
+
+    /// Whether a repository of its own is in the folder at `path`, whatever ignores it.
+    pub(super) fn repository_under(&self, dir: &Path) -> Result<bool, GitError> {
+        let read = |e: std::io::Error| failed(&format!("read {}", dir.display()), &e);
+        for entry in std::fs::read_dir(dir).map_err(read)? {
+            let entry = entry.map_err(read)?;
+            if entry.file_name().eq_ignore_ascii_case(".git")
+                || entry.file_type().map_err(read)?.is_dir()
+                    && self.repository_under(&entry.path())?
+            {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    /// The files at or under `path` (every one, for none) that the index does not hold, but the ignored ones unless
+    /// `forced`; a repository of its own is one path. Where the disk takes two names that differ in case for one, a file
+    /// the index holds under the other is not among them, and a folder is spelled as the index has it; `path` itself, as
+    /// git, names only what the disk spells so.
+    pub(crate) fn loose(&self, path: &[u8], forced: bool) -> Result<Paths, GitError> {
+        let mut listing = Listing {
+            files: self,
+            forced,
+            composed: composes(self.repo),
+            folded: self.folds().then(|| Folded::of(self)),
+            out: Paths::new(),
+        };
+        match path.is_empty() {
+            true => listing.under(path)?,
+            false if listing.folded.is_some() && !self.spelled(path, listing.composed)? => {}
+            false => match self.stands(path)? {
+                Stands::Nothing => {}
+                Stands::Behind(above) if above.is_symlink() => {
+                    let path = String::from_utf8_lossy(path);
+                    return Err(GitError(format!(
+                        "{} is beyond a symbolic link: it is no file of this worktree",
+                        printable(&path)
+                    )));
+                }
+                Stands::Behind(_) => {}
+                Stands::File => listing.file(path),
+                Stands::Folder => listing.folder(path)?,
+            },
+        }
+        Ok(listing.out)
+    }
+
+    /// Whether the disk spells `path` so, each folder of it too.
+    fn spelled(&self, path: &[u8], composed: bool) -> Result<bool, GitError> {
+        let slashes = (path.iter().enumerate()).filter(|(_, byte)| **byte == b'/');
+        let mut above: &[u8] = b"";
+        for end in slashes.map(|(at, _)| at).chain([path.len()]) {
+            let part = listed(&path[..end], composed);
+            let there = self.below(above)?;
+            if !(there.iter()).any(|(at, ..)| listed(at, composed) == part) {
+                return Ok(false);
+            }
+            above = &path[..end];
+        }
+        Ok(true)
+    }
+}
+
+/// The names the index holds, as a disk that folds case tells them apart.
+struct Folded {
+    files: BTreeSet<Vec<u8>>,
+    /// Each folder by its name folded, as the index spells it.
+    folders: BTreeMap<Vec<u8>, Vec<u8>>,
+}
+
+impl Folded {
+    fn of(files: &Files<'_>) -> Self {
+        let mut out = Folded {
+            files: BTreeSet::new(),
+            folders: BTreeMap::new(),
+        };
+        for path in files.held.keys().chain(&files.unmerged) {
+            out.files.insert(path.to_ascii_lowercase());
+            for (at, _) in path.iter().enumerate().filter(|(_, byte)| **byte == b'/') {
+                (out.folders.entry(path[..at].to_ascii_lowercase()))
+                    .or_insert_with(|| path[..at].to_vec());
+            }
+        }
+        out
+    }
+
+    /// `path` with its folders as the index spells them, the longest it has.
+    fn spelled(&self, path: &[u8]) -> Vec<u8> {
+        let slashes = (path.iter().enumerate()).filter(|(_, byte)| **byte == b'/');
+        for (at, _) in slashes.rev() {
+            if let Some(folder) = self.folders.get(&path[..at].to_ascii_lowercase()) {
+                return [folder, &path[at..]].concat();
+            }
+        }
+        path.to_vec()
+    }
+}
+
+struct Listing<'f, 'r> {
+    files: &'f Files<'r>,
+    forced: bool,
+    composed: bool,
+    folded: Option<Folded>,
+    out: Paths,
+}
+
+impl Listing<'_, '_> {
+    fn file(&mut self, path: &[u8]) {
+        let path = listed(path, self.composed);
+        let held = self.files.held.contains_key(&path) || self.files.unmerged.contains(&path);
+        match &self.folded {
+            _ if held => {}
+            Some(folded) if folded.files.contains(&path.to_ascii_lowercase()) => {}
+            Some(folded) => _ = self.out.insert(folded.spelled(&path)),
+            None => _ = self.out.insert(path),
+        }
+    }
+
+    fn folder(&mut self, path: &[u8]) -> Result<(), GitError> {
+        match (self.files.at(path)?.join(".git")).symlink_metadata() {
+            Ok(_) => {
+                self.file(path);
+                Ok(())
+            }
+            Err(_) => self.under(path),
+        }
+    }
+
+    fn under(&mut self, path: &[u8]) -> Result<(), GitError> {
+        // as git, which says so and goes on
+        if !path.is_empty()
+            && let Err(e) = std::fs::read_dir(self.files.at(path)?)
+            && e.kind() == std::io::ErrorKind::PermissionDenied
+        {
+            eprintln!(
+                "{} is not read: {e}",
+                printable(&String::from_utf8_lossy(path))
+            );
+            return Ok(());
+        }
+        for (at, name, kind) in self.files.below(path)? {
+            if name.eq_ignore_ascii_case(".git") || !self.forced && self.files.ignored(&at)? {
+                continue;
+            }
+            if kind.is_dir() {
+                self.folder(&at)?;
+            } else if kind.is_file() || kind.is_symlink() {
+                self.file(&at);
+            }
+        }
+        Ok(())
+    }
+}

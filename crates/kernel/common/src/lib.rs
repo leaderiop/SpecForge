@@ -29,6 +29,7 @@ pub mod remedy;
 pub mod retired;
 pub mod scheme;
 pub mod shape;
+mod slashed;
 mod slug;
 mod span;
 pub mod structural;
@@ -53,6 +54,7 @@ pub use project::{
 };
 pub use project_path::ProjectPath;
 pub use project_root::{NoSuchPath, PROJECT_FILE, ProjectRoot};
+pub use slashed::{slashed, slashes};
 pub use slug::slug;
 pub use span::SourceSpan;
 /// Core diagnostic codes as typed constants (`codes::W112`), so a host

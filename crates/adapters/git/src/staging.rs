@@ -3,12 +3,13 @@
 //! meanwhile, and nobody asked for, refused the staging or ended the process. Here the files asked for are the only ones
 //! read, as in git. A path is a path, never a pattern: the `[1]` of `a[1].txt` is part of its name.
 
-use std::collections::BTreeSet;
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use specforge_common::remedy::printable;
 use specforge_effects::git::{GitError, GitPlace, Staging};
 
+use crate::comparing::typed;
 use crate::failed;
 use crate::files::{Files, Paths, Way, announced, assumed, converted, head_commit, tree_of};
 use crate::racy::write_index;
@@ -19,53 +20,6 @@ fn named(at: &str, path: &Path) -> bool {
     at == "*" || path.starts_with(at)
 }
 
-/// Which files of the worktree beside those the index tracks.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Untracked {
-    Out,
-    In,
-    /// The ignored ones too.
-    Forced,
-}
-
-/// The files at or under `paths` that are not as the index has them, and whether each is on the disk.
-fn changed(
-    repo: &git2::Repository,
-    index: &git2::Index,
-    paths: &[String],
-    untracked: Untracked,
-) -> Result<Vec<(PathBuf, bool)>, git2::Error> {
-    let mut options = git2::DiffOptions::new();
-    options
-        .update_index(false)
-        .include_typechange(true)
-        .disable_pathspec_match(true)
-        .include_untracked(untracked != Untracked::Out)
-        .recurse_untracked_dirs(untracked != Untracked::Out)
-        .include_ignored(untracked == Untracked::Forced)
-        .recurse_ignored_dirs(untracked == Untracked::Forced);
-    if !paths.iter().any(|path| path == "*") {
-        for path in paths {
-            options.pathspec(path)?;
-        }
-    }
-    let diff = repo.diff_index_to_workdir(Some(index), Some(&mut options))?;
-    // A repository of its own in the worktree is one path, `sub/`; the index names it `sub`.
-    let plain = |path: &Path| path.components().collect::<PathBuf>();
-    Ok((diff.deltas())
-        .filter_map(|delta| Some((plain(delta.old_file().path()?), delta.new_file().exists())))
-        .collect())
-}
-
-/// The files `index` does not hold, as a stash takes them; a repository of its own is one path.
-pub(crate) fn untracked(
-    repo: &git2::Repository,
-    index: &git2::Index,
-) -> Result<Vec<PathBuf>, git2::Error> {
-    let found = changed(repo, index, &["*".into()], Untracked::In)?;
-    Ok(found.into_iter().map(|(path, _)| path).collect())
-}
-
 /// `staging` written into the index of `repo`, which is `place`'s.
 pub(crate) fn stage(
     repo: &git2::Repository,
@@ -73,6 +27,12 @@ pub(crate) fn stage(
     staging: &Staging,
 ) -> Result<(), GitError> {
     let staged = |e: git2::Error| failed("stage the files", &e);
+    let staging = &Staging {
+        add: typed(repo, &staging.add),
+        remove: typed(repo, &staging.remove),
+        except: typed(repo, &staging.except),
+        ..staging.clone()
+    };
     let worktree = Files::of(repo, place, "stage the files")?;
     let left_out = |path: &Path| {
         let path = gix::path::to_unix_separators_on_windows(gix::path::into_bstr(path));
@@ -82,8 +42,25 @@ pub(crate) fn stage(
     for path in staging.add.iter().filter(|path| *path != "*") {
         added(place, repo, &index, path, staging.force, &left_out)?;
     }
-    let take = |index: &mut git2::Index, paths: &[String], untracked| {
-        for (path, there) in changed(repo, index, paths, untracked).map_err(staged)? {
+    let take = |index: &mut git2::Index, paths: &[String], untracked: bool| {
+        // the index as it is by now
+        let worktree = Files::of(repo, place, "stage the files")?;
+        let asked = |path: &[u8]| {
+            let path = gix::path::from_byte_slice(path);
+            paths.iter().any(|at| named(at, path))
+        };
+        let mut found: BTreeMap<Vec<u8>, bool> = worktree.unstaged_of(&asked)?;
+        for path in paths.iter().filter(|_| untracked) {
+            let at = if path == "*" {
+                ""
+            } else {
+                path.trim_end_matches('/')
+            };
+            let loose = worktree.loose(at.as_bytes(), staging.force)?;
+            found.extend(loose.into_iter().map(|path| (path, true)));
+        }
+        for (path, there) in found {
+            let path = gix::path::from_byte_slice(&path).to_path_buf();
             if staging.except.iter().any(|except| named(except, &path)) {
                 continue;
             }
@@ -102,11 +79,7 @@ pub(crate) fn stage(
         Ok(())
     };
     if !staging.add.is_empty() {
-        let untracked = match staging.force {
-            true => Untracked::Forced,
-            false => Untracked::In,
-        };
-        take(&mut index, &staging.add, untracked)?;
+        take(&mut index, &staging.add, true)?;
     }
     if !staging.remove.is_empty() {
         let removed: Vec<PathBuf> = (index.iter())
@@ -118,7 +91,7 @@ pub(crate) fn stage(
         }
     }
     if staging.all {
-        take(&mut index, &["*".into()], Untracked::Out)?;
+        take(&mut index, &["*".into()], false)?;
     }
     write_index(repo, &mut index)
 }
@@ -164,6 +137,7 @@ pub(crate) fn only(
 ) -> Result<(), GitError> {
     let staged = |e: git2::Error| failed("stage the files", &e);
     let worktree = Files::of(repo, place, "stage the files")?;
+    let paths = &typed(repo, paths);
     let mut index = repo.index().map_err(|e| failed("read the index", &e))?;
     let head = tree_of(head_commit(repo)?.as_ref())?;
     let tracked: Paths = index.iter().chain(head.iter()).map(|e| e.path).collect();
@@ -180,14 +154,10 @@ pub(crate) fn only(
         paths.iter().any(|path| named(path, &at(file)))
             && !(index.get_path(&at(file), 0).is_some() && worktree.left_out(file))
     });
-    let differs: BTreeSet<PathBuf> = changed(repo, &index, paths, Untracked::Out)
-        .map_err(staged)?
-        .into_iter()
-        .map(|(path, _)| path)
-        .collect();
-    for path in taken.iter().map(|path| at(path)) {
+    let differs = worktree.unstaged_of(&|path| taken.contains(path))?;
+    for (file, path) in taken.iter().map(|file| (file, at(file))) {
         let held = index.get_path(&path, 0);
-        if !differs.contains(&path) && held.is_some_and(|e| !assumed(&e) && !announced(&e)) {
+        if !differs.contains_key(file) && held.is_some_and(|e| !assumed(&e) && !announced(&e)) {
             continue;
         }
         let file = place.toplevel.join(&path);

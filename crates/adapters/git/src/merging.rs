@@ -6,7 +6,9 @@ use specforge_effects::git::{
     GitConflict, GitError, GitPlace, GitStash, Merged, Merging, ResetMode, Restoring, Sha,
 };
 
-use crate::files::{Files, Labels, entries, head_commit, stash_popped, stash_pushed, tree_of};
+use crate::files::{
+    Files, Labels, entries, head_commit, stash_popped, stash_pushed, tree_in, tree_of,
+};
 use crate::head::{HeldHead, head_of, moving_from, oid, resetting};
 use crate::held::{makeable, under};
 use crate::shared::shared;
@@ -87,6 +89,9 @@ fn conflicts(repo: &git2::Repository) -> Result<Vec<GitConflict>, GitError> {
             (None, Some(_), Some(_)) => "both_added",
             (Some(_), None, Some(_)) => "deleted_by_us",
             (Some(_), Some(_), None) => "deleted_by_them",
+            (None, Some(_), None) => "added_by_us",
+            (None, None, Some(_)) => "added_by_them",
+            (Some(_), None, None) => "both_deleted",
             _ => "both_modified",
         };
         out.push(GitConflict {
@@ -183,10 +188,16 @@ fn merged(
     let mut merged = repo
         .merge_commits(&from, &to, None)
         .map_err(|e| failed("merge", &e))?;
+    // none for two histories that share nothing
+    let before = (repo.merge_base(from.id(), to.id()))
+        .and_then(|base| repo.find_commit(base))
+        .ok();
     let labels = Labels {
         base: "merged common ancestors".into(),
         ours: "HEAD".into(),
         theirs: merging.name.clone(),
+        other: entries(&tree_of(Some(&to))?),
+        before: entries(&tree_of(before.as_ref())?),
     };
     let from = entries(&tree_of(Some(&from))?);
     moving_from(place, Some(&ours))?;
@@ -518,13 +529,13 @@ fn applied(
     let ours = written_tree(repo, &mut index)?;
     let ours = repo.find_tree(ours).map_err(read)?;
     let own = picked.tree().map_err(read)?;
-    let (base, theirs) = if revert {
+    let (base_tree, theirs_tree) = if revert {
         (&own, &parent)
     } else {
         (&parent, &own)
     };
     let mut merged = repo
-        .merge_trees(base, &ours, theirs, None)
+        .merge_trees(base_tree, &ours, theirs_tree, None)
         .map_err(|e| failed(what, &e))?;
     let original = String::from_utf8_lossy(picked.message_bytes()).into_owned();
     let short = (picked.as_object().short_id()).map_err(read)?;
@@ -543,9 +554,10 @@ fn applied(
         base,
         ours: "HEAD".into(),
         theirs,
+        other: entries(&tree_in(theirs_tree)?),
+        before: entries(&tree_in(base_tree)?),
     };
-    let mut from = git2::Index::new().map_err(read)?;
-    from.read_tree(&ours).map_err(read)?;
+    let from = tree_in(&ours)?;
     drop(index);
     Files::of(repo, place, what)?.forward(&entries(&from), &mut merged, Some(&labels))?;
     let conflicts = conflicts(repo)?;

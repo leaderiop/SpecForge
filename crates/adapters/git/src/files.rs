@@ -16,10 +16,15 @@ use specforge_common::remedy::printable;
 use specforge_effects::git::{GitError, GitPlace};
 
 use crate::failed;
+use crate::racy::Stamp;
 
 mod carrying;
 mod cone;
 mod fresh;
+mod journal;
+mod looking;
+mod made;
+mod parting;
 mod restoring;
 mod stashing;
 pub(crate) use carrying::{Way, converted};
@@ -32,22 +37,10 @@ pub(crate) type Entries = BTreeMap<Vec<u8>, git2::IndexEntry>;
 pub(crate) type Paths = BTreeSet<Vec<u8>>;
 
 const LINK: u32 = 0o160000;
-/// Why a file of the person's refuses the one that would go there.
-const LEFT: &str =
-    "untracked, and this would write over it or remove it: move it away, or commit it first";
-
-/// What a conflict's file is named after, where another thing stands at its path.
-fn renamed(path: &[u8], label: &str) -> Vec<u8> {
-    let mut name = path.to_vec();
-    name.push(b'~');
-    name.extend(label.replace('/', "_").into_bytes());
-    name
-}
-
-const SKIP: u16 = git2::IndexEntryExtendedFlag::SKIP_WORKTREE.bits();
+pub(crate) const SKIP: u16 = git2::IndexEntryExtendedFlag::SKIP_WORKTREE.bits();
 const LATER: u16 = git2::IndexEntryExtendedFlag::INTENT_TO_ADD.bits();
-const ASSUMED: u16 = git2::IndexEntryFlag::VALID.bits();
-const STAGES: u16 = 0x3000;
+pub(crate) const ASSUMED: u16 = git2::IndexEntryFlag::VALID.bits();
+pub(crate) const STAGES: u16 = 0x3000;
 
 /// Whether `entry` is a repository inside the worktree or a submodule: the commit it is at.
 pub(crate) fn is_link(entry: &git2::IndexEntry) -> bool {
@@ -84,15 +77,57 @@ fn unmerged(index: &git2::Index) -> Paths {
         .collect()
 }
 
+/// Whether `path` names a file of attributes.
+pub(crate) fn attributes(path: &[u8]) -> bool {
+    path == b".gitattributes" || path.ends_with(b"/.gitattributes")
+}
+
 /// `commit`'s tree as an index of its own; empty for none, a branch without a commit.
 pub(crate) fn tree_of(commit: Option<&git2::Commit<'_>>) -> Result<git2::Index, GitError> {
     let read = |e: git2::Error| failed("read a commit's files", &e);
-    let mut index = git2::Index::new().map_err(read)?;
-    if let Some(commit) = commit {
-        let tree = commit.tree().map_err(read)?;
-        index.read_tree(&tree).map_err(read)?;
+    match commit {
+        Some(commit) => tree_in(&commit.tree().map_err(read)?),
+        None => git2::Index::new().map_err(read),
     }
+}
+
+/// `tree` as an index of its own. Refused where it holds a name git takes for no path of a worktree (`/abs`, `..`):
+/// `git fsck` refuses such a tree.
+pub(crate) fn tree_in(tree: &git2::Tree<'_>) -> Result<git2::Index, GitError> {
+    let read = |e: git2::Error| failed("read a commit's files", &e);
+    let mut index = git2::Index::new().map_err(read)?;
+    index.read_tree(tree).map_err(read)?;
+    index
+        .iter()
+        .try_for_each(|entry| inside(&entry.path).map(drop))?;
     Ok(index)
+}
+
+/// `index` without the names that are no path of a worktree: no file is one of them, and git2 panics on them.
+fn named_well(index: &mut git2::Index) -> Result<(), GitError> {
+    if index.iter().all(|entry| inside(&entry.path).is_ok()) {
+        return Ok(());
+    }
+    let kept: Vec<git2::IndexEntry> = (index.iter())
+        .filter(|entry| inside(&entry.path).is_ok())
+        .collect();
+    (index.clear())
+        .and_then(|()| kept.iter().try_for_each(|entry| index.add(entry)))
+        .map_err(|e| failed("read the index", &e))
+}
+
+/// `path` as one of the disk's, each of its parts a name and none of them git's own folder.
+pub(crate) fn inside(path: &[u8]) -> Result<&Path, GitError> {
+    let plain = |part: std::path::Component<'_>| matches!(part, std::path::Component::Normal(name) if !name.eq_ignore_ascii_case(".git"));
+    (gix::path::try_from_byte_slice(path).ok())
+        .filter(|rel| !path.is_empty() && rel.components().all(plain))
+        .ok_or_else(|| {
+            let path = String::from_utf8_lossy(path);
+            GitError(format!(
+                "{} is no path inside the worktree",
+                printable(&path)
+            ))
+        })
 }
 
 /// `HEAD`'s commit; none on a branch without one.
@@ -118,7 +153,7 @@ fn alike(a: Option<&git2::IndexEntry>, b: Option<&git2::IndexEntry>) -> bool {
 }
 
 /// `entry` again: git2's has no copy of its own.
-fn copied(entry: &git2::IndexEntry) -> git2::IndexEntry {
+pub(crate) fn copied(entry: &git2::IndexEntry) -> git2::IndexEntry {
     git2::IndexEntry {
         path: entry.path.clone(),
         ..*entry
@@ -160,11 +195,33 @@ fn read_as(entry: &git2::IndexEntry, meta: &std::fs::Metadata) -> bool {
     same && time == Some(entry.mtime.seconds()) && u64::from(entry.file_size) == meta.len()
 }
 
-/// The names a conflict's markers give its sides.
+/// `entry` with what `meta` says of its file, just written.
+fn stamped(entry: &git2::IndexEntry, meta: &std::fs::Metadata) -> git2::IndexEntry {
+    let mut out = copied(entry);
+    let since = (meta.modified().ok())
+        .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+        .unwrap_or_default();
+    // an index keeps the low half of each number
+    out.mtime = git2::IndexTime::new(since.as_secs() as i32, since.subsec_nanos());
+    out.file_size = meta.len() as u32;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt as _;
+        out.ctime = git2::IndexTime::new(meta.ctime() as i32, meta.ctime_nsec() as u32);
+        (out.dev, out.ino) = (meta.dev() as u32, meta.ino() as u32);
+        (out.uid, out.gid) = (meta.uid(), meta.gid());
+    }
+    out
+}
+
+/// The names a conflict gives its sides.
 pub(crate) struct Labels {
     pub(crate) base: String,
     pub(crate) ours: String,
     pub(crate) theirs: String,
+    /// The files of the other side, and those of the common ancestor.
+    pub(crate) other: Entries,
+    pub(crate) before: Entries,
 }
 
 /// What stands on the disk at a path, no link followed.
@@ -189,6 +246,8 @@ struct Plan {
     write: Entries,
     /// Off the disk.
     gone: Paths,
+    /// Off the disk too, files no index holds: one that cannot go ends the verb.
+    loose: Paths,
     /// Written on the disk and in the index as conflicts.
     conflicts: Paths,
     /// Those of them a side of which is a repository's commit: no file is written there.
@@ -224,6 +283,8 @@ pub(crate) struct Files<'r> {
     index: git2::Index,
     held: Entries,
     unmerged: Paths,
+    /// The second the index was written in, which its entries are judged against.
+    stamp: Option<i64>,
     cone: Option<Cone>,
 }
 
@@ -233,13 +294,15 @@ impl<'r> Files<'r> {
         place: &'r GitPlace,
         what: &str,
     ) -> Result<Self, GitError> {
-        let index = repo.index().map_err(|e| failed("read the index", &e))?;
+        let mut index = repo.index().map_err(|e| failed("read the index", &e))?;
+        named_well(&mut index)?;
         let mut files = Files {
             repo,
             top: &place.toplevel,
             what: what.to_string(),
             held: entries(&index),
             unmerged: unmerged(&index),
+            stamp: index.path().and_then(Stamp::of).map(|stamp| stamp.second),
             index,
             cone: Cone::of(place)?,
         };
@@ -282,21 +345,9 @@ impl<'r> Files<'r> {
         failed(&self.what, &format!("{}: {why}", named(paths)))
     }
 
-    /// `path` under the top, each of its parts a name and none of them git's own folder.
+    /// `path` under the top.
     fn at(&self, path: &[u8]) -> Result<PathBuf, GitError> {
-        let outside = || {
-            let path = String::from_utf8_lossy(path);
-            GitError(format!(
-                "{} is no path inside the worktree",
-                printable(&path)
-            ))
-        };
-        let rel = gix::path::try_from_byte_slice(path).map_err(|_| outside())?;
-        let plain = |part: std::path::Component<'_>| matches!(part, std::path::Component::Normal(name) if !name.eq_ignore_ascii_case(".git"));
-        match rel.components().all(plain) && !path.is_empty() {
-            true => Ok(self.top.join(rel)),
-            false => Err(outside()),
-        }
+        Ok(self.top.join(inside(path)?))
     }
 
     fn stands(&self, path: &[u8]) -> Result<Stands, GitError> {
@@ -316,171 +367,6 @@ impl<'r> Files<'r> {
         Ok(Stands::Folder)
     }
 
-    /// Those of `paths` (every one the index holds, for none) whose file is not as the index says, whatever flag its entry
-    /// has, and whether something is there.
-    fn changed(&mut self, paths: Option<&Paths>) -> Result<BTreeMap<Vec<u8>, bool>, GitError> {
-        let compare = |e: git2::Error| failed("compare the files with the index", &e);
-        let mut options = git2::DiffOptions::new();
-        options
-            .update_index(false)
-            .include_typechange(true)
-            .ignore_submodules(true)
-            .disable_pathspec_match(true);
-        if let Some(paths) = paths {
-            if paths.is_empty() {
-                return Ok(BTreeMap::new());
-            }
-            for path in paths {
-                options.pathspec(path.as_slice()).map_err(compare)?;
-            }
-        }
-        // libgit2 takes a flagged entry for unchanged and looks at no file of it
-        let flagged: Vec<git2::IndexEntry> = (self.held.values())
-            .filter(|entry| skipped(entry) || entry.flags & ASSUMED != 0)
-            .filter(|entry| paths.is_none_or(|paths| paths.contains(&entry.path)))
-            .map(copied)
-            .collect();
-        for entry in &flagged {
-            let mut plain = copied(entry);
-            plain.flags &= !ASSUMED;
-            plain.flags_extended &= !SKIP;
-            self.index.add(&plain).map_err(compare)?;
-        }
-        let found = self
-            .repo
-            .diff_index_to_workdir(Some(&self.index), Some(&mut options));
-        for entry in &flagged {
-            self.index.add(entry).map_err(compare)?;
-        }
-        let mut out = BTreeMap::new();
-        for delta in found.map_err(compare)?.deltas() {
-            let Some(path) = delta.old_file().path_bytes().map(<[u8]>::to_vec) else {
-                continue;
-            };
-            let there =
-                delta.status() != git2::Delta::Deleted || self.stands(&path)? != Stands::Nothing;
-            out.insert(path, there);
-        }
-        // as git, which never looks into a flagged file: one written since the index last read it may be the person's
-        for entry in &flagged {
-            if let Ok(meta) = std::fs::symlink_metadata(self.at(&entry.path)?)
-                && !meta.is_dir()
-                && !read_as(entry, &meta)
-            {
-                out.insert(entry.path.clone(), true);
-            }
-        }
-        Ok(out)
-    }
-
-    /// Refused where one of `paths` holds what the index does not: a write would lose it.
-    fn unchanged(&mut self, paths: &Paths) -> Result<(), GitError> {
-        let edited: Paths = (self.changed(Some(paths))?.into_iter())
-            .filter_map(|(path, there)| there.then_some(path))
-            .collect();
-        match edited.is_empty() {
-            true => Ok(()),
-            false => Err(self.refused(
-                &edited,
-                "local changes the index does not hold, which this would lose: commit them or stash them (specforge git \
-                 stash push), or put the file back (specforge git restore)",
-            )),
-        }
-    }
-
-    /// What of the person's stands where a file that `paths` name would go: a file or a link the index does not hold, a
-    /// folder with one in it. As git, one the ignore rules name is nobody's.
-    fn in_the_way(&self, path: &[u8], plan: &Plan) -> Result<Option<Vec<u8>>, GitError> {
-        let at = match self.stands(path)? {
-            Stands::Nothing => return Ok(None),
-            Stands::File => path.to_vec(),
-            Stands::Behind(above) => self.path_of(&above),
-            // the folder is the repository's own, whatever it holds: only its entry comes
-            Stands::Folder if plan.write.get(path).is_some_and(is_link) => return Ok(None),
-            Stands::Folder => return self.untracked_under(path, plan),
-        };
-        Ok((!self.known(&at, plan) && !self.ignored(&at)?).then_some(at))
-    }
-
-    /// Whether the index holds `path`, under its name or, where the disk takes the two for one, in another case.
-    fn known(&self, path: &[u8], plan: &Plan) -> bool {
-        let folded = |other: &Vec<u8>| other.eq_ignore_ascii_case(path);
-        plan.gone.contains(path)
-            || self.held.contains_key(path)
-            || self.folds() && self.held.keys().any(folded)
-    }
-
-    fn folds(&self) -> bool {
-        (self.repo.config())
-            .and_then(|config| config.get_bool("core.ignorecase"))
-            .unwrap_or(false)
-    }
-
-    fn ignored(&self, path: &[u8]) -> Result<bool, GitError> {
-        (self.repo.is_path_ignored(gix::path::from_byte_slice(path)))
-            .map_err(|e| failed("read the ignore rules", &e))
-    }
-
-    /// The first file under the folder at `path` that is neither the index's to lose nor ignored.
-    fn untracked_under(&self, path: &[u8], plan: &Plan) -> Result<Option<Vec<u8>>, GitError> {
-        let dir = self.at(path)?;
-        let read = |e: std::io::Error| failed(&format!("read {}", dir.display()), &e);
-        let mut below = Vec::new();
-        for entry in std::fs::read_dir(&dir).map_err(read)? {
-            let entry = entry.map_err(read)?;
-            let mut at = path.to_vec();
-            at.push(b'/');
-            at.extend(entry.file_name().as_encoded_bytes());
-            below.push((at, entry.file_name(), entry.file_type().map_err(read)?));
-        }
-        below.sort_by(|a, b| a.0.cmp(&b.0));
-        for (at, name, kind) in below {
-            if name.eq_ignore_ascii_case(".git") {
-                return Ok(Some(path.to_vec()));
-            }
-            if self.ignored(&at)? {
-                continue;
-            }
-            match kind.is_dir() {
-                true => {
-                    if let Some(found) = self.untracked_under(&at, plan)? {
-                        return Ok(Some(found));
-                    }
-                }
-                false if plan.gone.contains(&at) => {}
-                false => return Ok(Some(at)),
-            }
-        }
-        Ok(None)
-    }
-
-    /// Whether a repository of its own is in the folder at `path`, whatever ignores it.
-    fn repository_under(&self, dir: &Path) -> Result<bool, GitError> {
-        let read = |e: std::io::Error| failed(&format!("read {}", dir.display()), &e);
-        for entry in std::fs::read_dir(dir).map_err(read)? {
-            let entry = entry.map_err(read)?;
-            if entry.file_name().eq_ignore_ascii_case(".git")
-                || entry.file_type().map_err(read)?.is_dir()
-                    && self.repository_under(&entry.path())?
-            {
-                return Ok(true);
-            }
-        }
-        Ok(false)
-    }
-
-    /// Refused where a file of `plan` would go over what the person has there and the index does not hold.
-    fn free(&self, paths: &Paths, plan: &Plan) -> Result<(), GitError> {
-        let mut found = Paths::new();
-        for path in paths {
-            found.extend(self.in_the_way(path, plan)?);
-        }
-        match found.is_empty() {
-            true => Ok(()),
-            false => Err(self.refused(&found, LEFT)),
-        }
-    }
-
     /// `at`, a path of the disk, from the top.
     fn path_of(&self, at: &Path) -> Vec<u8> {
         let rel = at.strip_prefix(self.top).unwrap_or(at);
@@ -497,39 +383,7 @@ impl<'r> Files<'r> {
         labels: Option<&Labels>,
     ) -> Result<(), GitError> {
         let plan = self.ahead(from, to, labels)?;
-        self.done(plan, Some((to, labels)))
-    }
-
-    /// A conflict between a file and a repository's commit, as git leaves it: the file takes another name, so each side
-    /// is somewhere.
-    fn parted(
-        &self,
-        to: &mut git2::Index,
-        labels: &Labels,
-        plan: &mut Plan,
-    ) -> Result<(), GitError> {
-        for path in unmerged(to) {
-            let at = gix::path::from_byte_slice(&path);
-            let (ours, theirs) = (to.get_path(at, 2), to.get_path(at, 3));
-            let (stage, mut file, label) = match (ours, theirs) {
-                (Some(ours), Some(theirs)) if is_link(&ours) && !is_link(&theirs) => {
-                    (3, theirs, &labels.theirs)
-                }
-                (Some(ours), Some(theirs)) if !is_link(&ours) && is_link(&theirs) => {
-                    (2, ours, &labels.ours)
-                }
-                _ => continue,
-            };
-            let moved = |e: git2::Error| failed(&self.what, &e);
-            to.remove(at, stage).map_err(moved)?;
-            file.path = renamed(&path, label);
-            to.add(&file).map_err(moved)?;
-            if self.held.get(&path).is_some_and(|now| !is_link(now)) {
-                plan.gone.insert(path.clone());
-            }
-            plan.links.insert(path);
-        }
-        Ok(())
+        self.done(plan, labels.map(|labels| (to, labels)))
     }
 
     /// What [`Files::forward`] does, nothing of it done yet.
@@ -541,7 +395,7 @@ impl<'r> Files<'r> {
     ) -> Result<Plan, GitError> {
         let mut plan = Plan::default();
         if let Some(labels) = labels {
-            self.parted(to, labels, &mut plan)?;
+            self.parted(from, to, labels, &mut plan)?;
         }
         plan.conflicts = unmerged(to);
         let goal = entries(to);
@@ -724,10 +578,7 @@ impl<'r> Files<'r> {
             }
             plan.gone = paths.clone();
         }
-        // the files first, as git: one that cannot go before any went leaves everything as it was
-        let left = self.off(&plan.gone)?;
-        self.indexed(&plan)?;
-        self.saved()?;
+        let left = self.taken_off(&plan)?;
         left.map_or(Ok(()), Err)
     }
 }

@@ -51,6 +51,10 @@ impl Cone {
 
     /// Whether the file at `path` is kept.
     pub(crate) fn holds(&self, path: &[u8]) -> bool {
+        // no name of a file, though a tree made by hand holds it; gix panics on one
+        if path.starts_with(b"/") {
+            return false;
+        }
         let mut at = path;
         let mut folder = false;
         loop {

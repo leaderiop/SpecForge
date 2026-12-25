@@ -7,7 +7,9 @@ use std::path::Path;
 
 use specforge_effects::git::GitError;
 
+use crate::comparing::differing;
 use crate::failed;
+use crate::files::{copied, inside};
 
 /// `index` written with git's racy-clean rule kept: an entry staged in or after the second its file was last written
 /// whose file now differs is smudged (size 0) first, so every reader compares that file's content. libgit2 judges this
@@ -27,7 +29,7 @@ pub(crate) fn write_index(
 /// When an index was last written: the second git and gix judge its entries against, and the full time.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Stamp {
-    second: i64,
+    pub(crate) second: i64,
     pub(crate) time: std::time::SystemTime,
 }
 
@@ -76,42 +78,30 @@ fn smudge_racy(
 ) -> Result<bool, GitError> {
     const STAGE_MASK: u16 = 0x3000;
     const GITLINK: u32 = 0o160000;
-    let racy: Vec<std::path::PathBuf> = index
+    let racy: Vec<git2::IndexEntry> = index
         .iter()
         .filter(|entry| {
             entry.flags & STAGE_MASK == 0
                 && entry.mode != GITLINK
                 && entry.file_size != 0
+                && inside(&entry.path).is_ok()
                 && i64::from(entry.mtime.seconds()) >= written
         })
-        .map(|entry| gix::path::from_byte_slice(&entry.path).to_path_buf())
         .collect();
     if racy.is_empty() {
         return Ok(false);
     }
-    let mut options = git2::DiffOptions::new();
-    options
-        // a comparison only: libgit2 would otherwise restamp the entries this judges
-        .update_index(false)
-        .include_typechange(true)
-        .ignore_submodules(true)
-        .disable_pathspec_match(true);
-    for path in &racy {
-        options
-            .pathspec(path)
-            .map_err(|e| failed("compare the index with the files", &e))?;
-    }
-    let changed: Vec<std::path::PathBuf> =
-        match repo.diff_index_to_workdir(Some(index), Some(&mut options)) {
-            Ok(diff) => (diff.deltas())
-                .filter_map(|delta| delta.old_file().path().map(Path::to_path_buf))
-                .collect(),
-            // as git: one that cannot be compared, a file being written now, is taken for changed
-            Err(_) => racy,
-        };
+    // as git: where one cannot be compared, a file being written now, each is taken for changed
+    let changed = differing(
+        repo,
+        racy.iter().map(copied).collect(),
+        Some(written),
+        false,
+    )
+    .ok();
     let mut smudged = false;
-    for path in changed {
-        if let Some(mut entry) = index.get_path(&path, 0) {
+    for mut entry in racy {
+        if (changed.as_ref()).is_none_or(|changed| changed.contains_key(&entry.path)) {
             entry.file_size = 0;
             index
                 .add(&entry)

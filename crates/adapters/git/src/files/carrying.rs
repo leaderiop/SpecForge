@@ -1,17 +1,32 @@
-//! A plan carried out: what cannot be done whole is found first, then the files that go, then the way cleared, then the
-//! files written by libgit2, each by its name, and last the index.
+//! A plan carried out: what cannot be done whole is found first, each file written in the git directory; then the files
+//! that go, then those that come, and last the index. A failure in the middle puts every file back.
 
 use std::path::Path;
 
+use specforge_common::remedy::printable;
 use specforge_effects::git::GitError;
-use specforge_effects::leftover::Leftover;
 
-use super::{Files, Labels, Paths, Plan, STAGES, Stands, announced, copied, is_link, unread};
+use super::journal::Journal;
+use super::made::{Made, One, scratch};
+use super::{Files, Labels, Paths, Plan, STAGES, Stands, is_link, stamped};
 use crate::failed;
 
+/// A plan that can be carried out: every file it writes is written, elsewhere.
+pub(super) struct Ready {
+    plan: Plan,
+    made: Made,
+    /// The sides of its conflicts, as the index has them.
+    sides: Vec<git2::IndexEntry>,
+}
+
 impl Files<'_> {
-    /// The paths `plan` puts a file at, with the index in memory as it will be; an error where it cannot all be done.
-    pub(super) fn decided(&mut self, plan: &Plan) -> Result<Paths, GitError> {
+    /// `plan` with its files made, and the index in memory as it will be; an error where it cannot all be done. `merged` has
+    /// the conflicts of `plan`, and is left with them alone.
+    pub(super) fn decided(
+        &mut self,
+        plan: Plan,
+        merged: Option<(&mut git2::Index, &Labels)>,
+    ) -> Result<Ready, GitError> {
         let mut land = Paths::new();
         for (path, entry) in &plan.write {
             match is_link(entry) {
@@ -19,7 +34,7 @@ impl Files<'_> {
                 _ => _ = land.insert(path.clone()),
             }
         }
-        land.extend(self.written_conflicts(plan)?);
+        land.extend(plan.conflicts.difference(&plan.links).cloned());
         let mut kept = Paths::new();
         for path in &land {
             if self.stands(path)? == Stands::Folder && self.repository_under(&self.at(path)?)? {
@@ -32,71 +47,117 @@ impl Files<'_> {
                 "a repository of its own is there, where this puts a file: move it away first",
             ));
         }
-        self.indexed(plan)?;
+        self.indexed(&plan)?;
         self.undriven(&land)?;
-        Ok(land)
-    }
-
-    /// The conflicts of `plan` whose sides go in a file: one between a repository's commits is written by nobody.
-    fn written_conflicts(&self, plan: &Plan) -> Result<Paths, GitError> {
-        let mut out = Paths::new();
-        for path in &plan.conflicts {
-            let link = self.held.get(path).is_some_and(is_link) || plan.links.contains(path);
-            if !link && self.stands(path)? != Stands::Folder {
-                out.insert(path.clone());
+        let mut sides = Vec::new();
+        if let Some((merged, _)) = &merged {
+            sides.extend(merged.iter().filter(|side| side.flags & STAGES != 0));
+        }
+        let mut made = self.made(&plan, merged)?;
+        // as git: the mode of the side that changed it, and ours where both did
+        for one in made.files.iter_mut().filter(|one| one.id.is_none()) {
+            let mode = |stage: u16| {
+                (sides.iter())
+                    .find(|side| side.path == one.path && (side.flags & STAGES) >> 12 == stage)
+                    .map(|side| side.mode)
+            };
+            if let (Some(ours), Some(theirs)) = (mode(2), mode(3)) {
+                let changed = ours != theirs && mode(1) != Some(ours);
+                one.runs = (if changed { ours } else { theirs }) & 0o111 != 0;
             }
         }
-        Ok(out)
+        // libgit2 names some of a conflict's files by itself
+        let named = made
+            .files
+            .iter()
+            .filter(|one| one.id.is_none())
+            .map(|one| &one.path);
+        self.free(
+            &named
+                .filter(|path| !land.contains(*path))
+                .cloned()
+                .collect(),
+            &plan,
+        )?;
+        Ok(Ready { plan, made, sides })
     }
 
     /// `plan` carried out, decided to the end first, so what is refused moved nothing.
     pub(super) fn done(
         &mut self,
         plan: Plan,
-        merged: Option<(&mut git2::Index, Option<&Labels>)>,
+        merged: Option<(&mut git2::Index, &Labels)>,
     ) -> Result<(), GitError> {
-        let land = self.decided(&plan)?;
-        let conflicts = self.written_conflicts(&plan)?;
-        if let Some(why) = self.off(&plan.gone)? {
-            // as git: the file stays, as one the index does not hold
-            eprintln!("{why}");
-        }
-        for path in &land {
-            self.cleared(path)?;
-        }
-        let write = |e: git2::Error| failed("write the index", &e);
-        let mut source = git2::Index::new().map_err(write)?;
-        for (path, entry) in &plan.write {
-            if is_link(entry) {
-                std::fs::create_dir_all(self.at(path)?).map_err(|e| failed(&self.what, &e))?;
-                continue;
+        let ready = self.decided(plan, merged)?;
+        self.carried(ready)
+    }
+
+    /// `ready` carried out. Every file is as it was when it fails.
+    pub(super) fn carried(&mut self, ready: Ready) -> Result<(), GitError> {
+        let Ready { plan, made, sides } = ready;
+        self.undone(made.dir.path(), |files, journal| {
+            if let Some(why) = files.off(&plan.loose, journal)? {
+                return Err(why);
             }
-            if announced(entry) {
-                // git has the empty file built in, so none may be in the store
-                self.repo.blob(b"").map_err(write)?;
+            if let Some(why) = files.off(&plan.gone, journal)? {
+                // as git: the file stays, as one the index does not hold
+                eprintln!("{why}");
             }
-            source.add(&unread(entry, 0, 0)).map_err(write)?;
-        }
-        // the attributes first: they say how the others are written
-        let (attributes, rest): (Vec<&[u8]>, Vec<&[u8]>) = (plan.write.iter())
-            .filter(|(_, entry)| !is_link(entry))
-            .map(|(path, _)| path.as_slice())
-            .partition(|path| path.ends_with(b".gitattributes"));
-        for names in [attributes, rest] {
-            self.written(&mut source, &names, None, &plan)?;
-        }
-        if let Some((merged, labels)) = merged {
-            let names: Vec<&[u8]> = conflicts.iter().map(Vec::as_slice).collect();
-            self.written(merged, &names, labels, &plan)?;
+            for path in plan
+                .write
+                .iter()
+                .filter(|(_, entry)| is_link(entry))
+                .map(|(path, _)| path)
+            {
+                if files.stands(path)? != Stands::Folder {
+                    files.cleared(path, journal)?;
+                    let at = files.at(path)?;
+                    (journal.made(&at))
+                        .map_err(|e| failed(&format!("make {}", at.display()), &e))?;
+                }
+            }
+            for one in &made.files {
+                files.placed(one, &plan, journal)?;
+            }
+            let write = |e: git2::Error| failed("write the index", &e);
             for path in &plan.conflicts {
-                let at = gix::path::from_byte_slice(path);
-                self.index.remove_path(at).map_err(write)?;
+                (files.index.remove_path(gix::path::from_byte_slice(path))).map_err(write)?;
             }
-            for side in merged.iter().filter(|side| side.flags & STAGES != 0) {
-                self.index.add(&side).map_err(write)?;
+            for side in &sides {
+                files.index.add(side).map_err(write)?;
             }
-        }
-        self.saved()
+            // whatever the cause: a file that is not there would be a deletion nobody made
+            for one in &made.files {
+                if files.stands(&one.path)? != Stands::File {
+                    let path = String::from_utf8_lossy(&one.path);
+                    let why = format!("{} was written and is not there", printable(&path));
+                    return Err(failed(&files.what, &why));
+                }
+            }
+            files.saved()
+        })
+    }
+
+    /// The files of `plan` that go off the disk and out of the index: what says that one stays, when one does.
+    pub(super) fn taken_off(&mut self, plan: &Plan) -> Result<Option<GitError>, GitError> {
+        let dir = scratch(self.repo).map_err(|e| failed(&self.what, &e))?;
+        self.undone(dir.path(), |files, journal| {
+            // the files first, as git: one that cannot go before any went leaves everything as it was
+            let left = files.off(&plan.gone, journal)?;
+            files.indexed(plan)?;
+            files.saved()?;
+            Ok(left)
+        })
+    }
+
+    /// `change` with a journal kept in `scratch`; when it fails, each of its steps undone.
+    fn undone<T>(
+        &mut self,
+        scratch: &Path,
+        change: impl FnOnce(&mut Self, &mut Journal) -> Result<T, GitError>,
+    ) -> Result<T, GitError> {
+        let mut journal = Journal::of(scratch).map_err(|e| failed(&self.what, &e))?;
+        change(self, &mut journal).map_err(|why| journal.back(&why, self.repo.path()))
     }
 
     /// Refused where one of `paths` is written through a program its attributes name, or in an encoding of theirs: libgit2
@@ -132,22 +193,22 @@ impl Files<'_> {
     /// The files at `paths` off the disk, and the folders that leaves empty but the one this runs in. A repository's folder
     /// goes only when it is empty, and nothing behind a link is touched. `Err` when the first cannot go, for nothing has
     /// changed then; `Some` for a later one, which stays.
-    pub(super) fn off(&self, paths: &Paths) -> Result<Option<GitError>, GitError> {
+    fn off(&self, paths: &Paths, journal: &mut Journal) -> Result<Option<GitError>, GitError> {
         let here = std::env::current_dir().and_then(std::fs::canonicalize).ok();
         let (mut any, mut left) = (false, None);
         for path in paths {
             let at = self.at(path)?;
-            let done = match self.stands(path)? {
-                Stands::File => std::fs::remove_file(&at),
+            match self.stands(path)? {
+                Stands::File => {}
                 Stands::Folder => {
                     if self.held.get(path).is_some_and(is_link) {
-                        let _ = std::fs::remove_dir(&at);
+                        let _ = journal.unmade(&at);
                     }
                     continue;
                 }
                 Stands::Nothing | Stands::Behind(_) => continue,
-            };
-            match done {
+            }
+            match journal.moved(&at) {
                 Ok(()) => any = true,
                 Err(e) => {
                     let why = failed(&format!("remove {}", at.display()), &e);
@@ -162,86 +223,32 @@ impl Files<'_> {
             while dir.pop()
                 && dir != self.top
                 && Some(&dir) != here.as_ref()
-                && std::fs::remove_dir(&dir).is_ok()
+                && journal.unmade(&dir).is_ok()
             {}
         }
         Ok(left)
     }
 
     /// Nothing at `path` any more, nor above it where a folder goes.
-    fn cleared(&self, path: &[u8]) -> Result<(), GitError> {
-        let at = self.at(path)?;
-        let (at, gone) = match self.stands(path)? {
+    fn cleared(&self, path: &[u8], journal: &mut Journal) -> Result<(), GitError> {
+        let at = match self.stands(path)? {
             Stands::Nothing => return Ok(()),
-            Stands::File => (at.clone(), std::fs::remove_file(&at)),
-            Stands::Folder => (at.clone(), std::fs::remove_dir_all(&at)),
-            Stands::Behind(above) => {
-                let gone = std::fs::remove_file(&above);
-                (above, gone)
-            }
+            Stands::File | Stands::Folder => self.at(path)?,
+            Stands::Behind(above) => above,
         };
-        gone.map_err(|e| failed(&format!("replace {}", at.display()), &e))
+        (journal.moved(&at)).map_err(|e| failed(&format!("replace {}", at.display()), &e))
     }
 
-    /// The files `names` as `source` has them, by libgit2, which knows the line ends, the modes and the links of this
-    /// disk. Every name is of a path where nothing stands. An entry `plan` puts in the index takes what the disk then says
-    /// of its file.
-    fn written(
-        &mut self,
-        source: &mut git2::Index,
-        names: &[&[u8]],
-        labels: Option<&Labels>,
-        plan: &Plan,
-    ) -> Result<(), GitError> {
-        // no name would be every name
-        if names.is_empty() {
-            return Ok(());
-        }
-        let what = self.what.clone();
-        let write = |e: git2::Error| failed(&what, &e);
-        // libgit2 writes what differs from `HEAD`'s tree, unless the repository has no index yet: then it writes what it
-        // is asked. So it gets one of its own, with no file on the disk, and the attributes the checkout is read by.
-        let seen = (self.index.path()).map(|index| index.with_file_name("specforge-written"));
-        let seen = Leftover::at(&seen.ok_or_else(|| failed(&what, &"the index has no file"))?);
-        let mut disk = git2::Index::open(seen.path()).map_err(write)?;
-        for entry in self.held.values().chain(plan.index.values()) {
-            if entry.path.ends_with(b".gitattributes") && !plan.unindexed.contains(&entry.path) {
-                disk.add(entry).map_err(write)?;
-            }
-        }
-        let mut checkout = git2::build::CheckoutBuilder::new();
-        checkout
-            .force()
-            .remove_untracked(false)
-            .allow_conflicts(true)
-            .disable_pathspec_match(true);
-        if let Some(labels) = labels {
-            checkout.ancestor_label(&labels.base).map_err(write)?;
-            checkout.our_label(&labels.ours).map_err(write)?;
-            checkout.their_label(&labels.theirs).map_err(write)?;
-        }
-        for name in names {
-            checkout.path(*name).map_err(write)?;
-        }
-        self.repo.set_index(&mut disk).map_err(write)?;
-        let done = (self.repo).checkout_index(Some(source), Some(&mut checkout));
-        self.repo.set_index(&mut self.index).map_err(write)?;
-        done.map_err(write)?;
-        for name in names {
-            let found = disk.get_path(gix::path::from_byte_slice(name), 0);
-            if let (Some(planned), Some(found)) = (plan.index.get(*name), found)
-                && planned.id == found.id
-            {
-                let own = copied(planned);
-                let entry = git2::IndexEntry {
-                    mode: own.mode,
-                    flags: own.flags,
-                    flags_extended: own.flags_extended,
-                    path: own.path,
-                    ..found
-                };
-                self.index.add(&entry).map_err(write)?;
-            }
+    /// `one` in its place. An entry `plan` puts in the index for it takes what the disk then says of its file.
+    fn placed(&mut self, one: &One, plan: &Plan, journal: &mut Journal) -> Result<(), GitError> {
+        self.cleared(&one.path, journal)?;
+        let at = self.at(&one.path)?;
+        let meta = (journal.wrote(&one.at, &at, one.runs))
+            .map_err(|e| failed(&format!("write {}", at.display()), &e))?;
+        let planned = plan.index.get(&one.path);
+        if let Some(planned) = planned.filter(|planned| Some(planned.id) == one.id) {
+            (self.index.add(&stamped(planned, &meta)))
+                .map_err(|e| failed("write the index", &e))?;
         }
         Ok(())
     }
@@ -255,8 +262,6 @@ pub(crate) enum Way<'c> {
     In,
     /// By this configuration: a driver it does not give converts nothing, as in git.
     Out(&'c git2::Config),
-    /// The same, where no file stands yet to say more than the index.
-    Fresh(&'c git2::Config),
 }
 
 /// Why libgit2 does not convert the file at `path` as git does: a filter driver its attributes name, or an encoding of
@@ -269,7 +274,6 @@ pub(crate) fn converted(
     let from = match way {
         Way::In => git2::AttrCheckFlags::FILE_THEN_INDEX,
         Way::Out(_) => git2::AttrCheckFlags::INDEX_THEN_FILE,
-        Way::Fresh(_) => git2::AttrCheckFlags::INDEX_ONLY,
     };
     let value = |name: &str| {
         let value = (repo.get_attr_bytes(path, name, from))
@@ -283,12 +287,10 @@ pub(crate) fn converted(
     if let Some(driver) = value("filter")? {
         let runs = match way {
             Way::In => true,
-            Way::Out(config) | Way::Fresh(config) => {
-                ["smudge", "process", "required"].iter().any(|key| {
-                    let entry = config.get_entry(&format!("filter.{driver}.{key}"));
-                    entry.is_ok_and(|entry| !entry.value_bytes().is_empty())
-                })
-            }
+            Way::Out(config) => ["smudge", "process", "required"].iter().any(|key| {
+                let entry = config.get_entry(&format!("filter.{driver}.{key}"));
+                entry.is_ok_and(|entry| !entry.value_bytes().is_empty())
+            }),
         };
         if runs {
             return Ok(Some(format!(

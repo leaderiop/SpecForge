@@ -10,7 +10,7 @@ use specforge_effects::git::{
     Recording, Removal, Sha,
 };
 
-use crate::files::{Files, Paths, announced, head_commit};
+use crate::files::{Files, Paths, announced, entries, head_commit, tree_of};
 use crate::head::{HeldHead, head_of, oid};
 use crate::held::{Held, under};
 use crate::{Gix, failed, id, open};
@@ -158,6 +158,7 @@ fn removed(
     paths: &[String],
     removal: Removal,
 ) -> Result<Vec<String>, GitError> {
+    let paths = &crate::comparing::typed(repo, paths);
     let worktree = Files::of(repo, place, "remove the files")?;
     let index = repo.index().map_err(|e| failed("read the index", &e))?;
     let mut files: Paths = index.iter().map(|entry| entry.path).collect();
@@ -188,9 +189,8 @@ fn removed(
         removed.insert(file);
     }
     if !removal.force {
-        for path in &removed {
-            refuse_changed(repo, path, removal.cached)?;
-        }
+        let head = entries(&tree_of(head_commit(repo)?.as_ref())?);
+        worktree.unlost(&head, &removed, removal.cached)?;
     }
     worktree.removed(&removed, removal.cached)?;
     Ok((removed.iter())
@@ -248,15 +248,12 @@ pub(crate) fn pathspecs(texts: &[String]) -> Result<Pathspecs, GitError> {
 
 fn named_by(search: &mut gix::pathspec::Search, path: &[u8]) -> Option<(usize, bool)> {
     use gix::pathspec::search::MatchKind;
-    search
-        .pattern_matching_relative_path(path.into(), Some(false), &mut |_, _, _, _| false)
-        .filter(|found| !found.is_excluded())
-        .map(|found| {
-            (
-                found.sequence_number,
-                matches!(found.kind, MatchKind::Prefix | MatchKind::Always),
-            )
-        })
+    crate::matched(search, path, Some(false)).map(|found| {
+        (
+            found.sequence_number,
+            matches!(found.kind, MatchKind::Prefix | MatchKind::Always),
+        )
+    })
 }
 
 impl Pathspecs {
@@ -292,52 +289,6 @@ pub(crate) fn only_left_out(spec: &str) -> GitError {
         "{spec} names only files left out of the worktree (a sparse checkout, or skip-worktree), which are not \
          touched: take them in first with git (git sparse-checkout add, or git update-index with no-skip-worktree)"
     ))
-}
-
-/// Refused as `git rm` refuses without `-f`: a file whose index differs from `HEAD` and from the disk, or (unless
-/// `cached`, which keeps the file) either one. A conflicted file is removed whatever its sides hold.
-fn refuse_changed(repo: &git2::Repository, path: &[u8], cached: bool) -> Result<(), GitError> {
-    use git2::Status;
-    let mode =
-        |index: git2::Index| (index.get_path(gix::path::from_byte_slice(path), 0)).map(|e| e.mode);
-    let link = repo.index().ok().and_then(mode) == Some(0o160000);
-    // as git: a folder where the file was is the same as no file
-    let at = (repo.workdir()).map(|top| top.join(gix::path::from_byte_slice(path)));
-    if !link && at.is_some_and(|at| at.is_dir() && !at.is_symlink()) {
-        return Ok(());
-    }
-    let status = repo.status_file(gix::path::from_byte_slice(path));
-    let path = String::from_utf8_lossy(path);
-    let status = status.map_err(|e| failed(&format!("read {path}'s status"), &e))?;
-    if status.contains(Status::CONFLICTED) {
-        return Ok(());
-    }
-    let staged = status.intersects(
-        Status::INDEX_NEW
-            | Status::INDEX_MODIFIED
-            | Status::INDEX_RENAMED
-            | Status::INDEX_TYPECHANGE,
-    );
-    // as git: a repository that holds its own `.git` has nowhere else to be, so it always has something to lose
-    let own = || (repo.workdir()).is_some_and(|top| top.join(&*path).join(".git").is_dir());
-    let local = status.intersects(Status::WT_MODIFIED | Status::WT_TYPECHANGE) || link && own();
-    let refused = if cached {
-        staged && local
-    } else {
-        staged || local
-    };
-    if !refused {
-        return Ok(());
-    }
-    let what = match (staged, local) {
-        (true, true) => "staged content different from both the file and HEAD",
-        (true, false) => "changes staged in the index",
-        _ => "local modifications",
-    };
-    Err(GitError(format!(
-        "{path} has {what}: remove it with specforge git rm -f -- {path}, or keep the file with \
-         specforge git rm --cached -- {path}"
-    )))
 }
 
 /// Refused while the index of `repo` holds a conflict: a commit has no place for one.

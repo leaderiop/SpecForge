@@ -94,9 +94,9 @@ impl Copy {
         Ok(copy)
     }
 
-    /// The copy as libgit2 opens the repository's own index, by its `core.ignorecase`, `core.filemode` and
-    /// `core.symlinks`: an index opened by its path alone knows none of them. So the directory is a git directory of the
-    /// repository for as long as it is opened.
+    /// The copy as libgit2 opens the repository's own index, by its `core.filemode` and `core.symlinks`: an index opened
+    /// by its path alone knows neither. So the directory is a git directory of the repository for as long as it is
+    /// opened.
     fn opened(&self, place: &GitPlace, dir: &Path) -> Result<git2::Index, GitError> {
         let read = |e: &dyn std::fmt::Display| failed("read the index", e);
         let [head, common, config] =
@@ -110,11 +110,23 @@ impl Copy {
             std::fs::copy(&own, &config).map_err(|e| read(&e))?;
         }
         let index = git2::Repository::open_bare(dir)
-            .and_then(|repo| repo.index())
-            .map_err(|e| read(&e))?;
+            .map_err(|e| read(&e))
+            .and_then(|repo| named_exactly(&repo, dir))?;
         drop(listed);
         Ok(index)
     }
+}
+
+/// The index of `repo`, just opened, by its configuration but `core.ignorecase`: git keeps two entries whose names differ
+/// in case, where libgit2 would keep one of them (RR23-09). What says so to libgit2 is a file, `dir` its folder.
+pub(crate) fn named_exactly(repo: &git2::Repository, dir: &Path) -> Result<git2::Index, GitError> {
+    let read = |e: &dyn std::fmt::Display| failed("read the index", e);
+    let own = Leftover::at(&dir.join("specforge-config"));
+    std::fs::write(own.path(), "[core]\n\tignorecase = false\n").map_err(|e| read(&e))?;
+    repo.config()
+        .and_then(|mut config| config.add_file(own.path(), git2::ConfigLevel::App, true))
+        .and_then(|()| repo.index())
+        .map_err(|e| read(&e))
 }
 
 impl Held {

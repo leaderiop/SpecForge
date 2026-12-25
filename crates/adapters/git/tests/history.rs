@@ -23,10 +23,14 @@ mod door;
 mod embedded;
 #[path = "history/environment.rs"]
 mod environment;
+#[path = "history/guards.rs"]
+mod guards;
 #[path = "history/held.rs"]
 mod held;
 #[path = "history/locked.rs"]
 mod locked;
+#[path = "history/parted.rs"]
+mod parted;
 #[path = "history/picking.rs"]
 mod picking;
 #[path = "history/racy.rs"]
@@ -39,6 +43,8 @@ mod spike;
 mod worktrees;
 #[path = "history/writes.rs"]
 mod writes;
+#[path = "history/written.rs"]
+mod written;
 
 /// What a baseline asks the files of: the specs and the harness ledger.
 fn baseline(path: &Path) -> bool {

@@ -1,0 +1,285 @@
+//! The files a plan puts in the worktree, written by libgit2 in the git directory first (D-38(2)): what cannot be written
+//! (a path it refuses, a text the repository lacks, a full disk) is known before a file is touched. libgit2 knows the line
+//! ends of this repository, how a conflict is written, and whether this disk has links. It writes in a folder that is
+//! empty, from an index of these files alone, so it is given no name, which it would read as a pattern, and finds nothing
+//! to compare with.
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+use specforge_common::remedy::printable;
+use specforge_effects::git::GitError;
+use specforge_effects::leftover::{Leftover, whole};
+
+use super::{
+    Files, Labels, Paths, Plan, STAGES, Stands, announced, attributes, copied, is_link, unread,
+};
+use crate::failed;
+
+/// A file to put in the worktree.
+pub(super) struct One {
+    pub(super) path: Vec<u8>,
+    /// Where it is written already.
+    pub(super) at: PathBuf,
+    pub(super) runs: bool,
+    /// The object it is; none for a conflict's.
+    pub(super) id: Option<git2::Oid>,
+}
+
+pub(super) struct Made {
+    /// The folder they are in, which goes with this.
+    pub(super) dir: Leftover,
+    pub(super) files: Vec<One>,
+}
+
+/// The folder of the git directory where a verb keeps what it is about to put in the worktree, and what it takes off.
+/// Its names are short: a file is written under it at its whole path, and a system takes no path over a length.
+pub(super) fn scratch(repo: &git2::Repository) -> std::io::Result<Leftover> {
+    let at = repo.path().join("specforge");
+    match std::fs::remove_dir_all(&at) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e),
+        _ => {}
+    }
+    whole(|| std::fs::create_dir(&at).map(|()| Leftover::at(&at)))
+}
+
+impl Files<'_> {
+    /// The files `plan` writes, and those of the conflicts `merged` holds, the index in memory as `plan` has it.
+    pub(super) fn made(
+        &self,
+        plan: &Plan,
+        merged: Option<(&mut git2::Index, &Labels)>,
+    ) -> Result<Made, GitError> {
+        let dir = scratch(self.repo).map_err(|e| failed(&self.what, &e))?;
+        let rules = Rules::of(self, plan)?;
+        let mut files = Vec::new();
+        let written = plan.write.values().filter(|entry| !is_link(entry));
+        // by themselves, for a file is written by the attributes the index has
+        let (first, rest): (Vec<_>, Vec<_>) = written.partition(|entry| attributes(&entry.path));
+        let mut rounds = vec![rest, first];
+        let mut tops = 0..;
+        while let Some(now) = rounds.pop() {
+            if now.is_empty() {
+                continue;
+            }
+            let mut source = git2::Index::new().map_err(|e| failed(&self.what, &e))?;
+            for entry in &now {
+                if announced(entry) {
+                    // git has the empty file built in, so none may be in the store
+                    self.repo.blob(b"").map_err(|e| failed(&self.what, &e))?;
+                }
+                source
+                    .add(&unread(entry, 0, 0))
+                    .map_err(|e| failed(&self.what, &e))?;
+            }
+            let top = dir.path().join(tops.next().unwrap_or(0).to_string());
+            self.checked_out(&top, &mut source, None, &rules)?;
+            let (whole, alone) = apart(&top, now).map_err(|path| self.unwritten(&path))?;
+            files.extend(whole.into_iter().map(|entry| One {
+                at: top.join(gix::path::from_byte_slice(&entry.path)),
+                path: entry.path.clone(),
+                runs: entry.mode & 0o111 != 0,
+                id: Some(entry.id),
+            }));
+            rounds.extend(alone.into_iter().rev().map(|entry| vec![entry]));
+        }
+        if let Some((merged, labels)) = merged
+            && plan.conflicts.iter().any(|path| !plan.links.contains(path))
+        {
+            let top = dir.path().join("c");
+            self.only_conflicts(merged, plan)?;
+            self.checked_out(&top, merged, Some(labels), &rules)?;
+            let found = files.len();
+            self.found(&top, &top, &rules, &mut files)?;
+            if files.len() == found {
+                return Err(self.unwritten(plan.conflicts.first().map_or(b"", Vec::as_slice)));
+            }
+        }
+        Ok(Made { dir, files })
+    }
+
+    fn unwritten(&self, path: &[u8]) -> GitError {
+        let path = String::from_utf8_lossy(path);
+        failed(
+            &self.what,
+            &format!("{} is not written on this disk", printable(&path)),
+        )
+    }
+
+    /// `merged` with its conflicts alone, but those of a repository's commit, which no file is.
+    fn only_conflicts(&self, merged: &mut git2::Index, plan: &Plan) -> Result<(), GitError> {
+        let gone: Vec<(Vec<u8>, i32)> = (merged.iter())
+            .map(|entry| (i32::from((entry.flags & STAGES) >> 12), entry.path))
+            .filter(|(stage, path)| *stage == 0 || plan.links.contains(path))
+            .map(|(stage, path)| (path, stage))
+            .collect();
+        // the last first: each is then taken off the end
+        for (path, stage) in gone.iter().rev() {
+            (merged.remove(gix::path::from_byte_slice(path), *stage))
+                .map_err(|e| failed(&self.what, &e))?;
+        }
+        Ok(())
+    }
+
+    /// `source` written in the folder `top`, made for it, by `rules`.
+    fn checked_out(
+        &self,
+        top: &Path,
+        source: &mut git2::Index,
+        labels: Option<&Labels>,
+        rules: &Rules,
+    ) -> Result<(), GitError> {
+        let write = |e: &dyn std::fmt::Display| failed(&self.what, e);
+        std::fs::create_dir(top).map_err(|e| write(&e))?;
+        for (path, text) in &rules.loose {
+            let at = top.join(gix::path::from_byte_slice(path));
+            (at.parent().map_or(Ok(()), std::fs::create_dir_all))
+                .and_then(|()| std::fs::write(at, text))
+                .map_err(|e| write(&e))?;
+        }
+        // no index is at this path, so libgit2 takes every file for a new one
+        let mut index = git2::Index::open(&top.with_extension("index")).map_err(|e| write(&e))?;
+        for entry in &rules.held {
+            index.add(entry).map_err(|e| write(&e))?;
+        }
+        let mut checkout = git2::build::CheckoutBuilder::new();
+        checkout
+            .safe()
+            .recreate_missing(true)
+            .allow_conflicts(true)
+            .update_index(false);
+        if let Some(labels) = labels {
+            (checkout.ancestor_label(&labels.base))
+                .and_then(|checkout| checkout.our_label(&labels.ours))
+                .and_then(|checkout| checkout.their_label(&labels.theirs))
+                .map_err(|e| write(&e))?;
+        }
+        git2::Repository::open(self.repo.path())
+            .and_then(|mut repo| {
+                repo.set_workdir(top, false)?;
+                repo.set_index(&mut index)?;
+                repo.checkout_index(Some(source), Some(&mut checkout))
+            })
+            .map_err(|e| write(&e))
+    }
+
+    /// What libgit2 wrote under `dir` for the conflicts, `top` its worktree: it names some of them itself.
+    fn found(
+        &self,
+        top: &Path,
+        dir: &Path,
+        rules: &Rules,
+        out: &mut Vec<One>,
+    ) -> Result<(), GitError> {
+        let read = |e: std::io::Error| failed(&self.what, &e);
+        let mut there: Vec<_> = std::fs::read_dir(dir)
+            .and_then(Iterator::collect)
+            .map_err(read)?;
+        there.sort_by_key(std::fs::DirEntry::file_name);
+        for entry in there {
+            let (at, meta) = (entry.path(), entry.metadata().map_err(read)?);
+            if meta.is_dir() {
+                self.found(top, &at, rules, out)?;
+                continue;
+            }
+            let rel = at.strip_prefix(top).unwrap_or(&at);
+            let path = gix::path::to_unix_separators_on_windows(gix::path::into_bstr(rel)).to_vec();
+            if !rules.loose.contains_key(&path) {
+                out.push(One {
+                    runs: runs(&meta),
+                    path,
+                    at,
+                    id: None,
+                });
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Those of `entries` that stand under `top` each as a file of its own, and those that do not: two names this disk takes
+/// for one, of which it holds the last. `Err`: one that is not there.
+type Apart<'e> = (Vec<&'e git2::IndexEntry>, Vec<&'e git2::IndexEntry>);
+fn apart<'e>(top: &Path, entries: Vec<&'e git2::IndexEntry>) -> Result<Apart<'e>, Vec<u8>> {
+    let mut of = BTreeMap::<_, Vec<_>>::new();
+    for entry in entries {
+        let meta = std::fs::symlink_metadata(top.join(gix::path::from_byte_slice(&entry.path)))
+            .ok()
+            .filter(|meta| !meta.is_dir())
+            .ok_or_else(|| entry.path.clone())?;
+        of.entry(one(&entry.path, &meta)).or_default().push(entry);
+    }
+    let (mut whole, mut alone) = (Vec::new(), Vec::new());
+    for group in of.into_values() {
+        match group.len() {
+            1 => whole.extend(group),
+            _ => alone.extend(group),
+        }
+    }
+    // each comes after those before it in the index, as git writes them
+    for list in [&mut whole, &mut alone] {
+        list.sort_by(|a, b| a.path.cmp(&b.path));
+    }
+    Ok((whole, alone))
+}
+
+/// What tells the file at `path` from the others of its folder.
+#[cfg(unix)]
+fn one(_: &[u8], meta: &std::fs::Metadata) -> u64 {
+    std::os::unix::fs::MetadataExt::ino(meta)
+}
+
+#[cfg(not(unix))]
+fn one(path: &[u8], _: &std::fs::Metadata) -> String {
+    String::from_utf8_lossy(path).to_lowercase()
+}
+
+#[cfg(unix)]
+fn runs(meta: &std::fs::Metadata) -> bool {
+    std::os::unix::fs::PermissionsExt::mode(&meta.permissions()) & 0o100 != 0
+}
+
+#[cfg(not(unix))]
+fn runs(_: &std::fs::Metadata) -> bool {
+    false
+}
+
+/// The attributes that say how a file is written: the index's and, where it has none for a folder, the file that is there.
+struct Rules {
+    held: Vec<git2::IndexEntry>,
+    loose: BTreeMap<Vec<u8>, Vec<u8>>,
+}
+
+impl Rules {
+    fn of(files: &Files<'_>, plan: &Plan) -> Result<Self, GitError> {
+        let held: Vec<git2::IndexEntry> = (files.index.iter())
+            .filter(|entry| entry.flags & STAGES == 0 && attributes(&entry.path))
+            .map(|entry| copied(&entry))
+            .collect();
+        let mut asked = Paths::new();
+        for path in plan.write.keys().chain(&plan.conflicts) {
+            let folders = (path.iter().enumerate()).filter(|(_, byte)| **byte == b'/');
+            for at in std::iter::once(0).chain(folders.map(|(at, _)| at + 1)) {
+                asked.insert([&path[..at], b".gitattributes"].concat());
+            }
+        }
+        for entry in &held {
+            asked.remove(&entry.path);
+        }
+        let mut loose = BTreeMap::new();
+        for path in asked {
+            let written = plan.write.contains_key(&path) || plan.conflicts.contains(&path);
+            let goes = plan.gone.contains(&path) || plan.loose.contains(&path);
+            if written || goes || files.stands(&path)? != Stands::File {
+                continue;
+            }
+            let at = files.at(&path)?;
+            // git follows no link to one
+            if !at.is_symlink() {
+                let text = std::fs::read(&at).map_err(|e| failed("read the attributes", &e))?;
+                loose.insert(path, text);
+            }
+        }
+        Ok(Rules { held, loose })
+    }
+}

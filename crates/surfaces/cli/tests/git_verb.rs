@@ -13,6 +13,8 @@ mod held;
 mod hooks;
 mod locked;
 mod picking;
+#[cfg(unix)]
+mod placed;
 mod redirects;
 mod reflog;
 mod repos;

@@ -386,9 +386,10 @@ does, and one that cannot take it refuses with nothing moved.
 libgit2's checkout, stash and reset compare the files by themselves: handed a tree, a pattern or "everything", they
 delete a repository inside the worktree with its commits, a file taken out of the index, an edit under `skip-worktree`.
 So every write to a worktree's files goes through one door of the adapter (`files`), which works out, path by path and
-before the first change, what is written, deleted and left, by git's own rules (`unpack-trees`); libgit2 is handed only
-names, each of a path where nothing stands any more. A test refuses a call of its checkout, stash, merge, pick or reset
-anywhere else. The measure is git 2.54, verb by verb.
+before the first change, what is written, deleted and left, by git's own rules (`unpack-trees`); libgit2 writes each file
+in the git directory first, from an index of those files alone, and never in the worktree. A test refuses a call of its
+checkout, stash, merge, pick or reset anywhere else, and a write of `std::fs` to the worktree outside the door. The
+measure is git 2.54, verb by verb.
 
 - **Left alone whatever a verb asks:** a repository inside the worktree and a submodule, its folder, its `.git` and its
   files, when an entry for it goes; a file the index does not hold; an entry under `skip-worktree`, the file and the
@@ -401,7 +402,22 @@ anywhere else. The measure is git 2.54, verb by verb.
 - **A stash is made here:** libgit2's takes a file left out of the worktree for deleted. Its commits are git's, so
   either reads the other's.
 - **A file is written by its attributes whatever its name:** libgit2 writes a worktree and a clone by name order, so
-  `+page.txt` was written before the `.gitattributes` that says how; such files are written again.
+  `+page.txt` was written before the `.gitattributes` that says how; the attributes are written first here, and those a
+  stash takes off are not read.
+- **A name is never a pattern, and never another name.** libgit2 is given none: it read `a\b`, `x*` and a name that
+  begins another as patterns, wrote nothing for them, and the verb then recorded deletions nobody made. What is typed is
+  what the disk and the index spell so, composed on macOS (`core.precomposeUnicode`) as git composes its arguments.
+- **An entry in another case** is this file only when the file is as the index has it. An index that holds two names of
+  one file on this disk keeps both, and staging changes neither, as in git.
+- **Known before the first change:** a path no worktree takes (`.git`, `..`, an absolute one), a link named `.gitmodules`,
+  a text the repository lacks, a name this disk refuses. A file is on the disk after the last write or the verb fails,
+  before the index is written and before a stash is dropped.
+- **A failure in the middle puts every file back**, where git leaves the worktree half done; what cannot be put back is
+  kept in `.git/specforge-kept-<n>` and named.
+- **A file where the other side has a folder** is a conflict to resolve, under git's names (`a~HEAD`) and stages, with
+  git's three ways out; so are two types, and two modes of one added text. `restore --ours` and `--theirs` take a side
+  that deleted the file as a deletion.
+- **A new file takes the umask's mode**, 0664 under 002.
 - **`restore --staged` before the first commit** is refused, as in git: there is no commit to restore from.
 - **Staging passes over what is left out,** and refuses a path that names nothing else. A linked worktree is as sparse
   as the checkout it is made from.

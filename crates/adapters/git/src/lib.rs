@@ -20,6 +20,7 @@ use specforge_effects::git::{
 };
 
 mod branching;
+mod comparing;
 mod files;
 mod head;
 mod held;
@@ -175,6 +176,27 @@ fn id(sha: &Sha) -> Result<gix::ObjectId, GitError> {
     gix::ObjectId::from_hex(sha.as_str().as_bytes()).map_err(|e| failed("read a commit id", &e))
 }
 
+/// What of `search` names `path`, `folder` when that is known, and no exclude takes it back. A tree made by hand may hold
+/// a name that begins with `/`: it is no file of a worktree, nothing names it, and gix panics on it (RR23-10).
+fn matched<'s>(
+    search: &'s mut gix::pathspec::Search,
+    path: &[u8],
+    folder: Option<bool>,
+) -> Option<gix::pathspec::search::Match<'s>> {
+    if path.starts_with(b"/") {
+        return None;
+    }
+    search
+        .pattern_matching_relative_path(path.into(), folder, &mut |_, _, _, _| false)
+        .filter(|found| !found.is_excluded())
+}
+
+/// Whether `repo` reads the names of this disk composed.
+fn composes(repo: &gix::Repository) -> bool {
+    cfg!(target_os = "macos")
+        && (repo.config_snapshot()).boolean("core.precomposeUnicode") == Some(true)
+}
+
 /// `path` as a slash-separated tree path; `None` when it is not UTF-8 (a tree path the host could not name back).
 fn tree_path(path: &Path) -> Option<String> {
     path.to_str().map(|p| p.replace('\\', "/"))
@@ -198,7 +220,7 @@ fn tree_under<'r>(
         GitError("the project's directory is not valid UTF-8, so git cannot list it".into())
     })?;
     let Some(entry) = tree
-        .lookup_entry_by_path(&dir)
+        .lookup_entry_by_path(comparing::composed(&dir, composes(repo)))
         .map_err(|e| failed("read a tree", &e))?
     else {
         return Ok(None);
@@ -237,7 +259,9 @@ fn listing(repo: &gix::Repository, commit: &Sha, dir: &Path) -> Result<Vec<Liste
 
 /// The object at `path` (from the top) in a commit's `tree`, when it holds a blob there (a file or a link).
 fn blob_at(tree: &gix::Tree<'_>, path: &Path) -> Option<gix::ObjectId> {
-    let entry = tree.lookup_entry_by_path(tree_path(path)?).ok()??;
+    let path = tree_path(path)?;
+    let found = |path: &str| tree.lookup_entry_by_path(path).ok().flatten();
+    let entry = found(&path).or_else(|| found(&comparing::composed(&path, composes(tree.repo))))?;
     entry.mode().is_blob_or_symlink().then(|| entry.object_id())
 }
 
@@ -458,7 +482,7 @@ impl Git for Gix {
             Some(base) => tree_of(&repo, base)?,
             None => repo.empty_tree().id,
         };
-        let paths = wanted_paths(&query.paths);
+        let paths = wanted_paths(&repo, &query.paths);
         // the bound twice over: once for the worktree's files on disk, once for the repository's sides
         let (on_disk, reads) = (Reads::up_to(query.budget), Reads::up_to(query.budget));
         let (head, disk) = match &query.head {
@@ -525,7 +549,8 @@ impl Git for Gix {
 
     fn blob(&self, place: &GitPlace, revision: &str) -> Result<Option<GitBlob>, GitError> {
         let repo = open(place)?;
-        let Ok(id) = repo.rev_parse_single(revision) else {
+        let revision = comparing::composed(revision, composes(&repo));
+        let Ok(id) = repo.rev_parse_single(revision.as_str()) else {
             return Ok(None);
         };
         // the header first: a blob over the cap is sized, never inflated

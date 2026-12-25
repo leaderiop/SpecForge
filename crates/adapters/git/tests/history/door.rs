@@ -12,10 +12,10 @@ use specforge_git::testing::Repo;
 
 use super::place;
 
-const MINE: &str = "my own work, in no commit\n";
+pub(super) const MINE: &str = "my own work, in no commit\n";
 
 /// `main` and `side` from one commit: `side` changes `a.txt`, adds `new.txt` and has no `c.txt`; `main` changes `b.txt`.
-fn forked() -> (tempfile::TempDir, Repo) {
+pub(super) fn forked() -> (tempfile::TempDir, Repo) {
     let dir = tempfile::tempdir().unwrap();
     let repo = Repo::init(dir.path());
     for name in ["a.txt", "b.txt", "c.txt", "dir/one", "dir/two"] {
@@ -37,7 +37,7 @@ fn forked() -> (tempfile::TempDir, Repo) {
 }
 
 /// One more commit on `side`, of what `change` does to its files; back on `main` after it.
-fn on_side(repo: &Repo, change: impl FnOnce(&Repo)) {
+pub(super) fn on_side(repo: &Repo, change: impl FnOnce(&Repo)) {
     let git = Gix::default();
     (git.switch(&place(repo), "side", SwitchTo::Existing)).unwrap();
     change(repo);
@@ -45,18 +45,18 @@ fn on_side(repo: &Repo, change: impl FnOnce(&Repo)) {
     (git.switch(&place(repo), "main", SwitchTo::Existing)).unwrap();
 }
 
-type Verb = fn(&GitPlace, &Repo) -> Result<(), GitError>;
+pub(super) type Verb = fn(&GitPlace, &Repo) -> Result<(), GitError>;
 
-fn everything() -> Vec<String> {
+pub(super) fn everything() -> Vec<String> {
     vec!["*".into()]
 }
 
-fn side(repo: &Repo) -> Sha {
+pub(super) fn side(repo: &Repo) -> Sha {
     Sha::new(repo.sha("side"))
 }
 
 /// Each verb that writes files.
-const VERBS: &[(&str, Verb)] = &[
+pub(super) const VERBS: &[(&str, Verb)] = &[
     ("reset --hard HEAD", |at, repo| {
         Gix::default().reset(at, &Sha::new(repo.sha("HEAD")), "side", ResetMode::Hard)
     }),
@@ -141,7 +141,7 @@ fn skipped(repo: &Repo) -> Vec<String> {
 }
 
 /// What the index of `repo` stages against `HEAD`, `<letter> <path>`.
-fn staged(repo: &Repo) -> Vec<String> {
+pub(super) fn staged(repo: &Repo) -> Vec<String> {
     let own = git2::Repository::open(repo.dir()).unwrap();
     let head = own.head().unwrap().peel_to_tree().unwrap();
     let diff = own.diff_tree_to_index(Some(&head), None, None).unwrap();
@@ -153,7 +153,7 @@ fn staged(repo: &Repo) -> Vec<String> {
         .collect()
 }
 
-fn read(at: &Path) -> Option<String> {
+pub(super) fn read(at: &Path) -> Option<String> {
     std::fs::read_to_string(at).ok()
 }
 
@@ -166,12 +166,12 @@ fn inner(repo: &Repo) -> Repo {
     lib
 }
 
-fn commit(repo: &Repo) {
+pub(super) fn commit(repo: &Repo) {
     let recording = Recording::default();
     (Gix::default().commit_index(&place(repo), "with lib\n", &recording)).unwrap();
 }
 
-fn stage(repo: &Repo, path: &str) {
+pub(super) fn stage(repo: &Repo, path: &str) {
     let staging = Staging {
         add: vec![path.into()],
         ..Staging::default()
@@ -729,71 +729,4 @@ fn a_file_written_through_a_filter_driver_refuses_the_verb() {
         );
         assert_eq!(read(&dir.path().join("new.txt")), None, "{name}");
     }
-}
-
-/// D-37(1): every write to the worktree goes through `files`. libgit2's own checkout, stash and reset compare by
-/// themselves, and delete what the verb never named.
-#[test]
-fn nothing_goes_round_the_door() {
-    const ITS_OWN: [&str; 13] = [
-        "checkout_",
-        "CheckoutBuilder",
-        "stash_save",
-        "stash_apply",
-        ".stash_pop(",
-        ".reset(",
-        "reset_default",
-        ".merge(",
-        ".cherrypick(",
-        ".revert(",
-        "RepoBuilder",
-        ".worktree(",
-        "WorktreePruneOptions",
-    ];
-    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-    let mut seen = 0;
-    let mut round = Vec::new();
-    for entry in std::fs::read_dir(&src).unwrap() {
-        let at = entry.unwrap().path();
-        let name = at.file_name().unwrap().to_string_lossy().into_owned();
-        // the door, the port's own names for its verbs, and the helpers of tests
-        if at.is_dir() || ["files.rs", "lib.rs", "testing.rs"].contains(&name.as_str()) {
-            continue;
-        }
-        seen += 1;
-        for (n, line) in std::fs::read_to_string(&at).unwrap().lines().enumerate() {
-            let code = line.split("//").next().unwrap_or_default();
-            for call in ITS_OWN.iter().filter(|call| code.contains(**call)) {
-                round.push(format!("{name}:{}: {call}", n + 1));
-            }
-        }
-    }
-    assert!(seen > 10, "the sources were read");
-    assert_eq!(round, [""; 0]);
-}
-
-/// Every object is written by libgit2 (`write::stored`): what gix leaves of a write that is killed, `git gc` never
-/// clears. The one blob gix is handed, by a diff, goes to memory.
-#[test]
-fn no_object_is_written_by_gix() {
-    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-    let (mut folders, mut seen, mut written) = (vec![src], 0, Vec::new());
-    while let Some(folder) = folders.pop() {
-        for entry in std::fs::read_dir(folder).unwrap() {
-            let at = entry.unwrap().path();
-            if at.is_dir() {
-                folders.push(at);
-                continue;
-            }
-            seen += 1;
-            let text = std::fs::read_to_string(&at).unwrap();
-            let by_gix = text.contains(".write_object(") || text.contains(".commit_as(");
-            // `testing.rs` has the helpers of tests
-            if by_gix && !at.ends_with("testing.rs") {
-                written.push(at);
-            }
-        }
-    }
-    assert!(seen > 20, "the sources were read");
-    assert_eq!(written, Vec::<std::path::PathBuf>::new());
 }

@@ -127,7 +127,7 @@ pub struct Committed {
 }
 
 /// A path a merge, a cherry-pick, a revert or a stash left in conflict, and how (`both_modified`, `both_added`,
-/// `deleted_by_us`, `deleted_by_them`), as `git status` names it.
+/// `deleted_by_us`, `deleted_by_them`, `added_by_us`, `added_by_them`, `both_deleted`), as `git status` names it.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct GitConflict {
     pub path: String,

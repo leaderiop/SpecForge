@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use gix::bstr::ByteSlice as _;
+use specforge_common::slashes;
 use specforge_effects::contained::withheld;
 use specforge_effects::git::{
     BLOB_CAP, GitCommit, GitError, GitLog, GitPerson, LogQuery, PickaxeReads, Sha, is_binary,
@@ -31,7 +32,7 @@ pub(crate) fn log(repo: &gix::Repository, query: &LogQuery) -> Result<GitLog, Gi
         walk = walk.first_parent_only();
     }
     let walk = walk.all().map_err(|e| failed("walk the history", &e))?;
-    let paths = wanted_paths(&query.paths);
+    let paths = wanted_paths(repo, &query.paths);
     let filter = Filter::of(query)?;
     let mut log = GitLog::default();
     let mut count = 0;
@@ -358,10 +359,11 @@ fn picked(
 }
 
 /// The paths a log or a diff keeps, slash-separated with no trailing slash; empty when one of them is the top.
-pub(crate) fn wanted_paths(paths: &[String]) -> Vec<String> {
+pub(crate) fn wanted_paths(repo: &gix::Repository, paths: &[String]) -> Vec<String> {
+    let composes = crate::composes(repo);
     let paths: Vec<String> = paths
         .iter()
-        .map(|p| p.replace('\\', "/").trim_matches('/').to_string())
+        .map(|p| crate::comparing::composed(slashes(p).trim_matches('/'), composes))
         .collect();
     if paths.iter().any(|p| p.is_empty() || p == ".") {
         return Vec::new();
@@ -388,9 +390,7 @@ fn kept(location: &str, paths: &[String]) -> bool {
     let Ok(mut search) = gix::pathspec::Search::from_specs(specs, None, Path::new("")) else {
         return false;
     };
-    search
-        .pattern_matching_relative_path(location.into(), None, &mut |_, _, _, _| false)
-        .is_some_and(|found| !found.is_excluded())
+    crate::matched(&mut search, location.as_bytes(), None).is_some()
 }
 
 /// What `tree` holds at each of `paths`.
