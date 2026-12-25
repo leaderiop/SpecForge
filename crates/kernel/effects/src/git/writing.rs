@@ -98,6 +98,8 @@ pub struct Planned {
     /// `HEAD`'s commit, and the others of a merge in progress.
     pub parents: Vec<Sha>,
     pub author: Author,
+    /// What the reflog calls it, before the message's subject: `commit (merge)`, `revert`, `merge <revision>`.
+    pub action: String,
     /// The tree is `HEAD`'s, and nobody allowed an empty commit.
     pub nothing: bool,
 }
@@ -156,7 +158,8 @@ pub enum ResetMode {
 pub enum SwitchTo<'a> {
     Existing,
     MadeHere,
-    MadeAt(&'a Sha),
+    /// With how it was named, for the branch's reflog.
+    MadeAt(&'a Sha, &'a str),
 }
 
 /// The index of one worktree while a commit holds its lock ([`Git::hold_index`](super::Git::hold_index)). Dropped, the

@@ -14,6 +14,7 @@ mod hooks;
 mod locked;
 mod picking;
 mod redirects;
+mod reflog;
 mod repos;
 mod roots;
 mod signing;

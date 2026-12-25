@@ -122,7 +122,7 @@ fn a_mixed_reset_keeps_a_racy_rewrite_seen() {
     let (_dir, repo) = raced();
     let head = Sha::new(repo.sha("HEAD"));
     Gix::default()
-        .reset(&place(&repo), &head, ResetMode::Mixed)
+        .reset(&place(&repo), &head, "side", ResetMode::Mixed)
         .unwrap();
     assert_eq!(worktree_change(&repo, "a.txt"), Some(GitChange::Modified));
 }
@@ -176,7 +176,7 @@ fn a_hard_reset_over_a_racy_rewrite_leaves_the_commit_and_reads_clean() {
     let (_dir, repo) = raced();
     let head = Sha::new(repo.sha("HEAD"));
     Gix::default()
-        .reset(&place(&repo), &head, ResetMode::Hard)
+        .reset(&place(&repo), &head, "side", ResetMode::Hard)
         .unwrap();
     assert_eq!(
         std::fs::read_to_string(repo.dir().join("a.txt")).unwrap(),

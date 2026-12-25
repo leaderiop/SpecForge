@@ -399,6 +399,13 @@ pub(crate) fn planned(
         tree: Sha::new(tree.to_string()),
         parents: parents(place)?,
         author,
+        action: match state.state() {
+            _ if head_commit(repo)?.is_none() => "commit (initial)",
+            git2::RepositoryState::Merge => "commit (merge)",
+            git2::RepositoryState::CherryPick => "commit (cherry-pick)",
+            _ => "commit",
+        }
+        .into(),
         unfinished: false,
     })
 }
@@ -449,6 +456,7 @@ pub(crate) fn commit(
         planned.parents.clone(),
         true,
         &planned.author,
+        &planned.action,
     )?;
     // as git: a commit ends what the files describe (a merge, a cherry-pick, a revert), a squash's SQUASH_MSG too
     if !planned.unfinished {
@@ -536,7 +544,7 @@ pub(crate) fn index_tree(repo: &git2::Repository) -> Result<git2::Oid, GitError>
     written_tree(repo, &mut index)
 }
 
-/// Record `tree` as a commit on `head`, whose parents are `parents`, written by `author`.
+/// Record `tree` as a commit on `head`, whose parents are `parents`, written by `author`, `action` in the reflog.
 #[expect(
     clippy::too_many_arguments,
     reason = "what a commit is made of; a struct would only rename them"
@@ -550,6 +558,7 @@ pub(crate) fn record(
     parents: Vec<Sha>,
     allow_empty: bool,
     author: &Author,
+    action: &str,
 ) -> Result<Committed, GitError> {
     let tree = gix::ObjectId::from_hex(tree.to_string().as_bytes())
         .map_err(|e| failed("read the index's tree", &e))?;
@@ -593,10 +602,11 @@ pub(crate) fn record(
         })
         .map_err(|e| failed("record the commit", &e))?;
     let sha = Sha::new(sha.to_string());
-    head.move_to(
-        &sha,
-        &gix::reference::log::message("commit", message.into(), parents.len()).to_string(),
-    )?;
+    let said = match action.starts_with("merge ") {
+        true => "Merge made by specforge.",
+        false => message.lines().next().unwrap_or_default(),
+    };
+    head.move_to(&sha, &format!("{action}: {said}"))?;
     let files = match &parent {
         Some(parent) => gix_port
             .diff(

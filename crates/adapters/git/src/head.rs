@@ -1,5 +1,7 @@
 //! `HEAD` and what moves the branch it is on: a commit, a fast-forward, a reset, a switch.
 
+use std::io::Write;
+
 use specforge_effects::git::{GitError, GitPlace, Sha};
 use specforge_effects::leftover::{Leftover, whole};
 
@@ -30,6 +32,70 @@ fn committer(place: &GitPlace) -> Result<Option<git2::Signature<'static>>, GitEr
     let time = git2::Time::new(time.seconds, time.offset / 60);
     let name = who.name.to_string();
     Ok(git2::Signature::new(&name, &who.email.to_string(), &time).ok())
+}
+
+/// `ORIG_HEAD`: where `HEAD` was before a merge or a reset, for the person and for a `post-merge` hook.
+pub(crate) fn moving_from(place: &GitPlace, head: Option<&Sha>) -> Result<(), GitError> {
+    let Some(head) = head else { return Ok(()) };
+    std::fs::write(
+        place.git_dir.join("ORIG_HEAD"),
+        format!("{}\n", head.as_str()),
+    )
+    .map_err(|e| failed("write ORIG_HEAD", &e))
+}
+
+/// Lines of the reflog of `place`'s `HEAD`: from where, to where, and what is said. libgit2 writes one where a ref moves;
+/// git also does for a reset to where `HEAD` is, and for a worktree it makes.
+pub(crate) fn logged(
+    place: &GitPlace,
+    lines: &[(Option<&Sha>, &Sha, &str)],
+) -> Result<(), GitError> {
+    let path = place.git_dir.join("logs/HEAD");
+    let config = open(place)?;
+    let kept = config.config_snapshot().boolean("core.logAllRefUpdates") != Some(false);
+    if !kept && !path.exists() {
+        return Ok(());
+    }
+    let who = match committer(place)? {
+        Some(who) => {
+            let (when, zone) = (who.when().seconds(), who.when().offset_minutes());
+            format!(
+                "{} <{}> {when} {}{:02}{:02}",
+                String::from_utf8_lossy(who.name_bytes()),
+                String::from_utf8_lossy(who.email_bytes()),
+                if zone < 0 { '-' } else { '+' },
+                zone.abs() / 60,
+                zone.abs() % 60
+            )
+        }
+        // as libgit2 names nobody
+        None => format!("unknown <unknown> {} +0000", now()),
+    };
+    let none = "0".repeat(40);
+    let text: String = (lines.iter())
+        .map(|(from, to, said)| {
+            let from = from.map_or(none.as_str(), Sha::as_str);
+            // a line of it is one line
+            let said = said.split_whitespace().collect::<Vec<_>>().join(" ");
+            let tab = if said.is_empty() { "" } else { "\t" };
+            format!("{from} {} {who}{tab}{said}\n", to.as_str())
+        })
+        .collect();
+    std::fs::create_dir_all(place.git_dir.join("logs"))
+        .and_then(|()| {
+            (std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(&path))?
+            .write_all(text.as_bytes())
+        })
+        .map_err(|e| failed("write HEAD's reflog", &e))
+}
+
+fn now() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |since| since.as_secs())
 }
 
 /// `HEAD` held: locked, and the branch it is on too when that moves, from before the first change to the end, so no
@@ -138,10 +204,23 @@ impl<'r> HeldHead<'r> {
         .map_err(|e| failed(what, &e))
     }
 
-    /// The branch, or a detached `HEAD` itself, on `to`, with `log` in the reflog of each.
+    /// The branch, or a detached `HEAD` itself, on `to`, with `log` in the reflog of each. As git, one that is there
+    /// already gets a line in `HEAD`'s alone.
     pub(crate) fn move_to(mut self, to: &Sha, log: &str) -> Result<(), GitError> {
+        if self.at.as_ref() == Some(to) {
+            return logged(self.place, &[(Some(to), to, log)]);
+        }
         let name = std::mem::take(&mut self.name);
         self.make(&name, to, log)
+    }
+
+    /// `HEAD` where it is, as git ends a stash and an abort: with a reset, to what it calls `named`.
+    pub(crate) fn stays(self, named: Option<&str>) -> Result<(), GitError> {
+        let Some(at) = self.at.clone() else {
+            return Ok(());
+        };
+        moving_from(self.place, Some(&at))?;
+        self.move_to(&at, &resetting(named.unwrap_or(at.as_str())))
     }
 
     /// The ref `name`, [`HeldHead::lock`]ed, on `to`.
@@ -153,25 +232,30 @@ impl<'r> HeldHead<'r> {
         self.done(&what)
     }
 
-    /// `HEAD` on the ref `full`, [`HeldHead::lock`]ed and put on `made` first when it is made for this.
-    pub(crate) fn switch_to(mut self, full: &str, made: Option<&Sha>) -> Result<(), GitError> {
+    /// `HEAD` on the ref `full`.
+    pub(crate) fn switch_to(mut self, full: &str) -> Result<(), GitError> {
         let short = |name: &str| name.trim_start_matches("refs/heads/").to_string();
         let from = match (self.name.as_str(), &self.at) {
             ("HEAD", Some(at)) => at.as_str().to_string(),
             (name, _) => short(name),
         };
         let to = short(full);
-        let who = self.who.as_ref();
-        let moving = &mut self.moving;
-        made.map_or(Ok(()), |at| {
-            let log = format!("branch: Created from {}", at.short());
-            moving.set_target(full, git2::Oid::from_str(at.as_str())?, who, &log)
-        })
-        .and_then(|()| {
-            let log = format!("checkout: moving from {from} to {to}");
-            moving.set_symbolic_target("HEAD", full, who, &log)
-        })
-        .map_err(|e| failed(&format!("move HEAD to {to}"), &e))?;
-        self.done(&format!("move HEAD to {to}"))
+        let what = format!("move HEAD to {to}");
+        // what `git switch -` reads
+        let log = format!("checkout: moving from {from} to {to}");
+        self.moving
+            .set_symbolic_target("HEAD", full, self.who.as_ref(), &log)
+            .map_err(|e| failed(&what, &e))?;
+        self.done(&what)
     }
+}
+
+/// What git's reflog says of a reset to what a person calls `named`.
+pub(crate) fn resetting(named: &str) -> String {
+    format!("reset: moving to {named}")
+}
+
+/// What it says of a branch made at what a person calls `named`.
+pub(crate) fn created(named: &str) -> String {
+    format!("branch: Created from {named}")
 }

@@ -37,13 +37,13 @@ const MOVES: &[(&str, Verb)] = &[
         .map(drop)
     }),
     ("reset --soft", |git, at, side| {
-        git.reset(at, side, ResetMode::Soft)
+        git.reset(at, side, "side", ResetMode::Soft)
     }),
     ("reset", |git, at, side| {
-        git.reset(at, side, ResetMode::Mixed)
+        git.reset(at, side, "side", ResetMode::Mixed)
     }),
     ("reset --hard", |git, at, side| {
-        git.reset(at, side, ResetMode::Hard)
+        git.reset(at, side, "side", ResetMode::Hard)
     }),
     ("merge", |git, at, side| {
         git.merge(at, side, &FORCED).map(drop)
@@ -75,7 +75,7 @@ const SWITCHES: &[(&str, Verb)] = &[
         git.switch(at, "fresh", SwitchTo::MadeHere)
     }),
     ("switch -c --at", |git, at, side| {
-        git.switch(at, "fresh", SwitchTo::MadeAt(side))
+        git.switch(at, "fresh", SwitchTo::MadeAt(side, "side"))
     }),
 ];
 
@@ -201,7 +201,7 @@ fn a_lock_of_head_or_its_branch_refuses_what_moves_it_before_anything_moves() {
 fn a_lock_of_the_packed_refs_stops_a_deletion_alone() {
     let made: &[(&str, Verb)] = &[
         ("branch", |git, at, side| {
-            git.branch_create(at, "fresh", side)
+            git.branch_create(at, "fresh", side, "side")
         }),
         ("tag", |git, at, side| {
             git.tag(at, "t", side, None).map(drop)
@@ -213,7 +213,7 @@ fn a_lock_of_the_packed_refs_stops_a_deletion_alone() {
             git.switch(at, "fresh", SwitchTo::MadeHere)
         }),
         ("switch -c --at", |git, at, side| {
-            git.switch(at, "fresh", SwitchTo::MadeAt(side))
+            git.switch(at, "fresh", SwitchTo::MadeAt(side, "side"))
         }),
         ("commit", MOVES[0].1),
     ];
@@ -260,7 +260,7 @@ fn a_lock_of_the_stash_refuses_a_push_and_a_pop_with_nothing_moved() {
 fn a_lock_of_another_branch_is_named_by_what_writes_it() {
     let verbs: &[(&str, Verb)] = &[
         ("branch", |git, at, side| {
-            git.branch_create(at, "side", side).map(drop)
+            git.branch_create(at, "side", side, "side").map(drop)
         }),
         ("branch delete", |git, at, _| {
             git.branch_delete(at, "side").map(drop)
@@ -269,7 +269,7 @@ fn a_lock_of_another_branch_is_named_by_what_writes_it() {
             git.switch(at, "side", SwitchTo::MadeHere)
         }),
         ("switch -c --at", |git, at, side| {
-            git.switch(at, "side", SwitchTo::MadeAt(side))
+            git.switch(at, "side", SwitchTo::MadeAt(side, "side"))
         }),
     ];
     let mut wrong = Vec::new();

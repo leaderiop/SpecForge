@@ -148,7 +148,10 @@ pub fn merge(
     if commits {
         refuse_signing(verbs, &place, Signed::Commit)?;
     }
-    clean_tree(verbs, &place, "a merge", COMMIT_OR_STASH)?;
+    // as git: what is already in changes nothing, whatever the tree holds
+    if !up_to_date {
+        clean_tree(verbs, &place, "a merge", COMMIT_OR_STASH)?;
+    }
     let branch = git.head(&place).map_err(failed)?.head;
     let message = match request.message.as_deref() {
         Some(message) => super::cleaned(message).ok_or_else(|| {
@@ -212,7 +215,7 @@ pub fn reset(
     verbs
         .ports()
         .git
-        .reset(&place, &to, mode)
+        .reset(&place, &to, revision, mode)
         .map_err(write_failed)?;
     Ok(ResetAnswer {
         sha: to.as_str().to_string(),

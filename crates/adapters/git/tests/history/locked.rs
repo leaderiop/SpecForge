@@ -100,14 +100,14 @@ fn a_locked_index_is_named_by_every_verb_that_writes_it() {
             git.switch(at, "side", SwitchTo::Existing)
         }),
         ("switch -c, elsewhere", |git, at, side| {
-            git.switch(at, "fresh", SwitchTo::MadeAt(side))
+            git.switch(at, "fresh", SwitchTo::MadeAt(side, "side"))
         }),
         ("commit", |git, at, _| git.hold_index(at).map(drop)),
         ("reset", |git, at, side| {
-            git.reset(at, side, ResetMode::Mixed)
+            git.reset(at, side, "side", ResetMode::Mixed)
         }),
         ("reset --hard", |git, at, side| {
-            git.reset(at, side, ResetMode::Hard)
+            git.reset(at, side, "side", ResetMode::Hard)
         }),
         ("restore", |git, at, _| {
             git.restore(

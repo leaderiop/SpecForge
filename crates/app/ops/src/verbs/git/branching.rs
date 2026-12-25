@@ -184,10 +184,13 @@ fn current(verbs: &Verbs, place: &GitPlace) -> Result<Option<String>, OpError> {
 pub fn branch_create(verbs: &Verbs, name: &str, start: Option<&str>) -> Result<RefAnswer, OpError> {
     let place = verbs.place_to_write("branch create")?;
     let sha = commit_named(verbs, &place, start.unwrap_or("HEAD"))?;
+    // as git: at `HEAD`, the branch it is on
+    let here = current(verbs, &place)?;
+    let named = start.or(here.as_deref()).unwrap_or("HEAD");
     verbs
         .ports()
         .git
-        .branch_create(&place, name, &sha)
+        .branch_create(&place, name, &sha, named)
         .map_err(write_failed)?;
     Ok(RefAnswer {
         name: name.to_string(),
@@ -244,7 +247,7 @@ pub fn switch(
     let to = match (create, &at) {
         (false, _) => SwitchTo::Existing,
         (true, None) => SwitchTo::MadeHere,
-        (true, Some(at)) => SwitchTo::MadeAt(at),
+        (true, Some(at)) => SwitchTo::MadeAt(at, start.unwrap_or("HEAD")),
     };
     let hooks = Hooks::of(verbs, &place)?;
     let from = hooks.head()?;
@@ -309,8 +312,9 @@ pub fn worktree_add(
         .map_err(failed)?
         .is_some();
     if create || !exists {
-        let sha = commit_named(verbs, &place, start.unwrap_or("HEAD"))?;
-        git.branch_create(&place, &branch, &sha)
+        let start = start.unwrap_or("HEAD");
+        let sha = commit_named(verbs, &place, start)?;
+        git.branch_create(&place, &branch, &sha, start)
             .map_err(write_failed)?;
     }
     git.worktree_add(&place, &at, &branch)

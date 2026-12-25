@@ -634,8 +634,14 @@ impl Git for Gix {
         Ok(String::from_utf8_lossy(message).into_owned())
     }
 
-    fn branch_create(&self, place: &GitPlace, name: &str, at: &Sha) -> Result<(), GitError> {
-        branching::branch_create(place, name, at)
+    fn branch_create(
+        &self,
+        place: &GitPlace,
+        name: &str,
+        at: &Sha,
+        named: &str,
+    ) -> Result<(), GitError> {
+        branching::branch_create(place, name, at, named)
     }
 
     fn branch_delete(&self, place: &GitPlace, name: &str) -> Result<Sha, GitError> {
@@ -690,8 +696,14 @@ impl Git for Gix {
         merging::merge(self, place, theirs, merging)
     }
 
-    fn reset(&self, place: &GitPlace, to: &Sha, mode: ResetMode) -> Result<(), GitError> {
-        merging::reset(place, to, mode)
+    fn reset(
+        &self,
+        place: &GitPlace,
+        to: &Sha,
+        named: &str,
+        mode: ResetMode,
+    ) -> Result<(), GitError> {
+        merging::reset(place, to, named, mode)
     }
 
     fn restore(

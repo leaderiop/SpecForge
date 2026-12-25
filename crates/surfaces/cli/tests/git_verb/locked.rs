@@ -1,6 +1,6 @@
 //! `specforge git`'s writes while another git holds the index (`.git/index.lock`): a verb git refuses then refuses before
 //! it changes a file, a ref, a state file or the index, and one git allows does what git does (D-35(9)). Each row's
-//! answer is what git 2.54 did on the same repository; it also moves `ORIG_HEAD`, which SpecForge never writes.
+//! answer is what git 2.54 did on the same repository, but that git moves `ORIG_HEAD` before it refuses a merge.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -155,7 +155,7 @@ fn a_verb_git_allows_under_a_locked_index_moves_what_git_moves() {
                 "refs/heads/main",
             ],
         ),
-        (clean, &["merge", "old"], &[]),
+        (clean, &["merge", "old"], &["ORIG_HEAD"]),
         (
             picking,
             &["cherry-pick", "--quit"],

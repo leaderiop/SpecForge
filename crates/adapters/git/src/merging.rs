@@ -7,7 +7,7 @@ use specforge_effects::git::{
 };
 
 use crate::files::{Files, Labels, entries, head_commit, stash_popped, stash_pushed, tree_of};
-use crate::head::{HeldHead, head_of, oid};
+use crate::head::{HeldHead, head_of, moving_from, oid, resetting};
 use crate::held::{makeable, under};
 use crate::write::{
     author_of, conclude, configured_author, index_tree, libgit2, libgit2_read, record, written_tree,
@@ -17,14 +17,6 @@ use crate::{Gix, failed};
 /// What git leaves in the repository beside the index and the files, for the commit that concludes the operation.
 fn left(place: &GitPlace, name: &str, text: &str) -> Result<(), GitError> {
     std::fs::write(place.git_dir.join(name), text).map_err(|e| failed(&format!("write {name}"), &e))
-}
-
-/// `ORIG_HEAD`: where `HEAD` was before a merge or a reset, for the person and for a `post-merge` hook.
-fn moving_from(place: &GitPlace, head: Option<&Sha>) -> Result<(), GitError> {
-    match head {
-        Some(head) => left(place, "ORIG_HEAD", &format!("{}\n", head.as_str())),
-        None => Ok(()),
-    }
 }
 
 /// `message` for that commit, and the files in conflict as git lists them, in comments.
@@ -115,8 +107,10 @@ pub(crate) fn merge(
     let repo = libgit2(place)?;
     let analysis = analyzed(&repo, theirs)?;
     if analysis.is_up_to_date() {
+        let head = head_of(&repo);
+        moving_from(place, head.as_ref())?;
         return Ok(Merged {
-            sha: head_of(&repo),
+            sha: head,
             fast_forward: false,
             conflicts: Vec::new(),
         });
@@ -163,7 +157,7 @@ fn merged(
         let from = entries(&tree_of(head_commit(repo)?.as_ref())?);
         moving_from(place, head.at.as_ref())?;
         Files::of(repo, place, "merge")?.forward(&from, &mut tree_of(Some(&target))?, None)?;
-        head.move_to(theirs, "merge: Fast-forward")?;
+        head.move_to(theirs, &format!("merge {}: Fast-forward", merging.name))?;
         return Ok(Merged {
             sha: Some(theirs.clone()),
             fast_forward: true,
@@ -227,6 +221,7 @@ fn merged(
         vec![ours, theirs.clone()],
         true,
         &configured_author(place)?,
+        &format!("merge {}", merging.name),
     )?;
     conclude(place)?;
     Ok(Merged {
@@ -266,8 +261,13 @@ fn squashed(
 
 /// `HEAD`'s branch on `to`, and the index, and with `hard` the files. libgit2's own `reset` moves the branch itself, and
 /// would find the lock this holds from before the first change.
-pub(crate) fn reset(place: &GitPlace, to: &Sha, mode: ResetMode) -> Result<(), GitError> {
-    let log = format!("reset: moving to {}", to.as_str());
+pub(crate) fn reset(
+    place: &GitPlace,
+    to: &Sha,
+    named: &str,
+    mode: ResetMode,
+) -> Result<(), GitError> {
+    let log = resetting(named);
     if mode == ResetMode::Soft {
         // as git: "Cannot do a soft reset in the middle of a merge"
         if place.git_dir.join("MERGE_HEAD").exists() {
@@ -411,9 +411,9 @@ fn picked_onto(
         .find_commit(oid(commit)?)
         .map_err(|e| failed("read the commit", &e))?;
     let (message, conflicts) = applied(place, repo, &picked, revert)?;
-    let name = match revert {
-        true => "REVERT_HEAD",
-        false => "CHERRY_PICK_HEAD",
+    let (what, name) = match revert {
+        true => ("revert", "REVERT_HEAD"),
+        false => ("cherry-pick", "CHERRY_PICK_HEAD"),
     };
     // as git: a revert that conflicts with nothing is not in progress while its hooks run
     if recorded || !revert || !conflicts.is_empty() {
@@ -439,6 +439,7 @@ fn picked_onto(
         vec![onto],
         false,
         &author,
+        what,
     )?;
     conclude(place)?;
     Ok(Merged {
@@ -585,9 +586,10 @@ pub(crate) fn pick_end(place: &GitPlace, abort: bool) -> Result<bool, GitError> 
         under(place, "abort", |repo| {
             // git's is a reset, which moves `HEAD` to where it is
             let heads = libgit2_read(place)?;
-            let _head = HeldHead::of(&heads, place, "abort")?;
+            let held = HeldHead::of(&heads, place, "abort")?;
             let head = entries(&tree_of(head_commit(repo)?.as_ref())?);
-            Files::of(repo, place, "abort")?.back(&head, false)
+            Files::of(repo, place, "abort")?.back(&head, false)?;
+            held.stays(None)
         })?;
     }
     if sequenced {

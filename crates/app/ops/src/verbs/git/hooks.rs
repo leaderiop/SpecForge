@@ -343,9 +343,10 @@ impl Hooks<'_> {
         reflog: &str,
         given: Option<&str>,
     ) -> Result<Committed, OpError> {
-        let planned = (self.hold()?)
+        let mut planned = (self.hold()?)
             .planned(&Recording::default())
             .map_err(write_failed)?;
+        planned.action = reflog.into();
         let index = self.place.index_told();
         let told = Told {
             index: Some(&index),
@@ -380,6 +381,7 @@ impl Hooks<'_> {
             .planned(&Recording::default())
             .map_err(write_failed)?;
         planned.unfinished = what == "cherry-pick";
+        planned.action = what.into();
         let index = self.place.index_told();
         let told = Told {
             index: Some(&index),

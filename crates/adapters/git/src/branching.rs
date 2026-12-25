@@ -8,7 +8,7 @@ use specforge_effects::git::{GitError, GitPlace, Sha, SwitchTo};
 use specforge_effects::leftover::whole;
 
 use crate::files::{Files, clone_into, entries, head_commit, tree_of, worktree_at, worktree_gone};
-use crate::head::{HeldHead, oid};
+use crate::head::{HeldHead, created, oid};
 use crate::held::{makeable, not_made, under};
 use crate::shared::shared;
 use crate::write::{gix_owned, libgit2, libgit2_read};
@@ -51,10 +51,20 @@ fn made(place: &GitPlace, full: &str, what: &str, to: &Sha, log: &str) -> Result
     held.make(full, to, log)
 }
 
-pub(crate) fn branch_create(place: &GitPlace, name: &str, at: &Sha) -> Result<(), GitError> {
+pub(crate) fn branch_create(
+    place: &GitPlace,
+    name: &str,
+    at: &Sha,
+    named: &str,
+) -> Result<(), GitError> {
     let full = branch_ref(name)?.to_string();
-    let log = format!("branch: Created from {}", at.short());
-    made(place, &full, &format!("the branch {name}"), at, &log)
+    made(
+        place,
+        &full,
+        &format!("the branch {name}"),
+        at,
+        &created(named),
+    )
 }
 
 pub(crate) fn branch_delete(place: &GitPlace, name: &str) -> Result<Sha, GitError> {
@@ -164,24 +174,25 @@ fn switched(
     }
     let full = branch_ref(branch)?.to_string();
     let heads = libgit2_read(place)?;
-    let mut head = HeldHead::alone(&heads, place, what)?;
+    let head = HeldHead::alone(&heads, place, what)?;
     let made = match to {
         SwitchTo::Existing => None,
         // before the first commit there is no branch to make: `HEAD` names the new one, as git
-        SwitchTo::MadeHere => head.at.clone(),
-        SwitchTo::MadeAt(at) => Some(at.clone()),
+        SwitchTo::MadeHere => head.at.clone().map(|at| (at, "HEAD")),
+        SwitchTo::MadeAt(at, named) => Some((at.clone(), named)),
     };
+    let mut making = HeldHead::unlocked(&heads, place, what)?;
     if to != SwitchTo::Existing {
         let new = format!("the branch {branch}");
         free(repo, &full, &new)?;
-        head.lock(&full, what)?;
+        making.lock(&full, what)?;
         free(repo, &full, &new)?;
     } else {
         elsewhere(place, branch, what)?;
     }
     if to != SwitchTo::MadeHere {
         let target = match &made {
-            Some(at) => repo.find_object(oid(at)?, None),
+            Some((at, _)) => repo.find_object(oid(at)?, None),
             None => repo.revparse_single(&full),
         }
         .and_then(|object| object.peel_to_commit())
@@ -189,7 +200,11 @@ fn switched(
         let from = entries(&tree_of(head_commit(repo)?.as_ref())?);
         Files::of(repo, place, what)?.forward(&from, &mut tree_of(Some(&target))?, None)?;
     }
-    head.switch_to(&full, made.as_ref())
+    // as git, before `HEAD` moves: its reflog then has the one line of the switch
+    if let Some((at, named)) = made {
+        making.make(&full, &at, &created(named))?;
+    }
+    head.switch_to(&full)
 }
 
 /// Refused when another worktree has `branch` checked out, as git refuses it: a commit in one would move the other's.

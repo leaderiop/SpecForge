@@ -566,7 +566,6 @@ pub trait Git: Send + Sync {
     fn stage(&self, _place: &GitPlace, _staging: &Staging) -> Result<(), GitError> {
         Err(GitError::unwritable())
     }
-    /// Create the branch `name` at `at`; `Err` when it exists or is no valid branch name.
     /// Take the index entries at `paths` (from the repository's top; `*` the top itself) out of the index, a
     /// conflicted one's every stage, and unless `removal.cached` their files, as `git rm` does: the paths removed.
     /// Nothing is removed when one is refused: a path matching no entry, a directory without `recursive`, a file
@@ -579,7 +578,15 @@ pub trait Git: Send + Sync {
     ) -> Result<Vec<String>, GitError> {
         Err(GitError::unwritable())
     }
-    fn branch_create(&self, _place: &GitPlace, _name: &str, _at: &Sha) -> Result<(), GitError> {
+    /// Create the branch `name` at `at`, `named` in its reflog as the person named it; `Err` when it exists or is no valid
+    /// branch name.
+    fn branch_create(
+        &self,
+        _place: &GitPlace,
+        _name: &str,
+        _at: &Sha,
+        _named: &str,
+    ) -> Result<(), GitError> {
         Err(GitError::unwritable())
     }
     /// Delete the branch `name`: the commit it named.
@@ -656,8 +663,15 @@ pub trait Git: Send + Sync {
     ) -> Result<Merged, GitError> {
         Err(GitError::unwritable())
     }
-    /// Move `HEAD` to `to`, and the index (`mixed`) and the files (`hard`) with it.
-    fn reset(&self, _place: &GitPlace, _to: &Sha, _mode: ResetMode) -> Result<(), GitError> {
+    /// Move `HEAD` to `to`, and the index (`mixed`) and the files (`hard`) with it; `named` in the reflog as the person
+    /// named it.
+    fn reset(
+        &self,
+        _place: &GitPlace,
+        _to: &Sha,
+        _named: &str,
+        _mode: ResetMode,
+    ) -> Result<(), GitError> {
         Err(GitError::unwritable())
     }
     /// The files at `paths` back as `restoring` says: the files as the index (or its `source`) has them; with

@@ -58,10 +58,10 @@ fn side(repo: &Repo) -> Sha {
 /// Each verb that writes files.
 const VERBS: &[(&str, Verb)] = &[
     ("reset --hard HEAD", |at, repo| {
-        Gix::default().reset(at, &Sha::new(repo.sha("HEAD")), ResetMode::Hard)
+        Gix::default().reset(at, &Sha::new(repo.sha("HEAD")), "side", ResetMode::Hard)
     }),
     ("reset --hard side", |at, repo| {
-        Gix::default().reset(at, &side(repo), ResetMode::Hard)
+        Gix::default().reset(at, &side(repo), "side", ResetMode::Hard)
     }),
     ("switch side", |at, _| {
         Gix::default().switch(at, "side", SwitchTo::Existing)
@@ -422,7 +422,7 @@ fn a_new_worktree_and_a_clone_write_each_file_by_its_attributes() {
     );
     let first = repo.commit_all("first");
     let (git, place) = (Gix::default(), place(&repo));
-    git.branch_create(&place, "side", &Sha::new(first.as_str()))
+    git.branch_create(&place, "side", &Sha::new(first.as_str()), "side")
         .unwrap();
     let made = [dir.path().join("worktree"), dir.path().join("clone")];
     git.worktree_add(&place, &made[0], "side").unwrap();
@@ -472,7 +472,7 @@ fn a_hard_reset_leaves_the_index_of_its_target() {
             let (_dir, repo) = forked();
             state(&repo);
             let to = Sha::new(repo.sha(target));
-            (Gix::default().reset(&place(&repo), &to, ResetMode::Hard)).unwrap();
+            (Gix::default().reset(&place(&repo), &to, "side", ResetMode::Hard)).unwrap();
             assert_eq!(staged(&repo), [""; 0], "{name}, to {target}");
             let status = Gix::default().status(&place(&repo)).unwrap();
             assert_eq!(status.entries, [], "{name}, to {target}");

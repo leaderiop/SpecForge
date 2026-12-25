@@ -9,6 +9,7 @@ use super::{
     entries, head_commit, is_link, same, skipped, tree_of, unmerged, unread,
 };
 use crate::failed;
+use crate::head::HeldHead;
 
 /// The trees of a stash, as the indexes that write them.
 struct Aside {
@@ -23,12 +24,12 @@ struct Aside {
 /// The changes of the index and the worktree set aside, the untracked files too when asked, and the tree as `HEAD` has
 /// it; none when there is nothing to set aside. `held` takes the locks git takes once there is something: everything that
 /// can refuse the stash is asked before it is recorded, and an untracked file goes only once the stash holds it.
-pub(crate) fn push<L>(
+pub(crate) fn push<'r>(
     repo: &git2::Repository,
     place: &GitPlace,
     message: Option<&str>,
     untracked: bool,
-    held: impl FnOnce() -> Result<L, GitError>,
+    held: impl FnOnce() -> Result<HeldHead<'r>, GitError>,
 ) -> Result<Option<Sha>, GitError> {
     const WHAT: &str = "stash the changes";
     let at = |e: git2::Error| failed(WHAT, &e);
@@ -62,7 +63,7 @@ pub(crate) fn push<L>(
     back.decided(&plan)?;
     (repo.index().and_then(|mut index| index.read(true))).map_err(at)?;
 
-    let _locks = held()?;
+    let held = held()?;
     let named = |e: git2::Error| failed("name who stashes (user.name, user.email)", &e);
     let (author, committer) = (
         repo.author_from_env().map_err(named)?,
@@ -106,6 +107,7 @@ pub(crate) fn push<L>(
         return Err(why);
     }
     Files::of(repo, place, WHAT)?.back(&head, true)?;
+    held.stays(Some("HEAD"))?;
     Ok(Some(Sha::new(stash.id().to_string())))
 }
 

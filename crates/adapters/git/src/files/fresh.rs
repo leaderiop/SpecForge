@@ -3,10 +3,11 @@
 
 use std::path::Path;
 
-use specforge_effects::git::{GitError, GitPlace};
+use specforge_effects::git::{GitError, GitPlace, Sha};
 
 use super::{Cone, Files, Plan, Way, converted, copied, entries, head_commit, is_link, tree_of};
 use crate::failed;
+use crate::head::{logged, moving_from, resetting};
 use crate::write::libgit2_read;
 
 /// Refused where a file of `commit`, in `place`'s repository, is written through a program or an encoding: libgit2 does
@@ -57,6 +58,14 @@ pub(crate) fn worktree_at(
         shallow: place.shallow,
         index: None,
     };
+    // as git, which makes `HEAD` and then resets the files to it
+    let at = reference.peel_to_commit().map_err(|e| failed(&what, &e))?;
+    let at = Sha::new(at.id().to_string());
+    moving_from(&new, Some(&at))?;
+    logged(
+        &new,
+        &[(None, &at, ""), (Some(&at), &at, &resetting("HEAD"))],
+    )?;
     Files::of(&made, &new, &what)?.attributed()?;
     if Cone::of(place)?.is_none() {
         return Ok(());

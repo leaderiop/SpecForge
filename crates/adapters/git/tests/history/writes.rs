@@ -173,7 +173,7 @@ fn a_soft_reset_in_the_middle_of_a_merge_is_refused() {
     repo.write("a.txt", "b");
     let second = repo.commit_all("second");
     std::fs::write(repo.git_dir().join("MERGE_HEAD"), format!("{first}\n")).unwrap();
-    let refused = Gix::default().reset(&place(&repo), &Sha::new(first), ResetMode::Soft);
+    let refused = Gix::default().reset(&place(&repo), &Sha::new(first), "side", ResetMode::Soft);
     assert!(refused.is_err());
     assert_eq!(repo.sha("HEAD"), second);
 }
@@ -265,7 +265,7 @@ fn a_locked_branch_is_refused_at_once_by_what_moves_it() {
             git.commit_index(&place(&repo), "m", &empty()).map(drop),
             git.merge(&place(&repo), &side, &Merging::default())
                 .map(drop),
-            git.reset(&place(&repo), &side, ResetMode::Soft),
+            git.reset(&place(&repo), &side, "side", ResetMode::Soft),
         ];
         for refused in refused {
             let said = refused.unwrap_err().0;
