@@ -392,6 +392,9 @@ mod tests {
         fn merged_paths(&self) -> Vec<String> {
             vec![".mcp.json".into()]
         }
+        fn hook_files(&self) -> crate::host::HookFiles {
+            unreachable!("no hook runs in these tests")
+        }
         fn merge(
             &self,
             _: &str,

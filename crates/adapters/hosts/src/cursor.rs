@@ -6,8 +6,8 @@
 use serde_json::{Value, json};
 use specforge_ops::host::marker::{PLACEHOLDER, stamp};
 use specforge_ops::host::{
-    HookAnswer, HookReadError, Host, HostHookEvent, HostRenderer, HostReply, HostTree, Merged,
-    MergedEntry, MergedFile, NotRendered, OwnedFile, Rendered, Source, ToolUse,
+    HookAnswer, HookFiles, HookReadError, Host, HostHookEvent, HostRenderer, HostReply, HostTree,
+    Merged, MergedEntry, MergedFile, NotRendered, OwnedFile, Rendered, Source, ToolUse,
 };
 use specforge_protocol_types::{Attribution, Decision, HookEvent};
 
@@ -17,6 +17,14 @@ use crate::{json_merge, trampoline};
 
 const HOOKS: &str = ".cursor/hooks.json";
 const MCP: &str = ".cursor/mcp.json";
+/// The hooks an administrator keeps for every project of the machine.
+const MACHINE: &[&str] = if cfg!(target_os = "macos") {
+    &["/Library/Application Support/Cursor/hooks.json"]
+} else if cfg!(windows) {
+    &[r"C:\ProgramData\Cursor\hooks.json"]
+} else {
+    &["/etc/cursor/hooks.json"]
+};
 
 pub struct Cursor;
 
@@ -118,6 +126,16 @@ impl HostRenderer for Cursor {
 
     fn merged_paths(&self) -> Vec<String> {
         vec![HOOKS.into(), MCP.into()]
+    }
+
+    fn hook_files(&self) -> HookFiles {
+        HookFiles {
+            project: &[HOOKS],
+            folder: ".cursor",
+            moved_by: None,
+            own: &["hooks.json"],
+            machine: MACHINE,
+        }
     }
 
     fn merge(

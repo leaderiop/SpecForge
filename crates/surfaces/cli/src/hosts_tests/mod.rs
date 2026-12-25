@@ -238,6 +238,7 @@ pub fn hook_on(
         &crate::hook::Started {
             process: project.root().to_path_buf(),
             host: None,
+            everywhere: Vec::new(),
         },
         |_| {
             let env = project.environment_in(Arc::clone(&runtime) as SharedRuntime);

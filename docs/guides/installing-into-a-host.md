@@ -112,3 +112,7 @@ then no hook runs; install writes the bare command name, and `doctor` cannot see
 project no longer declares (an extension was removed and install not run again) is a no-op with a line on stderr, and
 `doctor` reports the stale install. On a very large project the compile the guard runs may outlast the host's own hook
 timeout, and the host then lets the write through: it has no deadline of its own.
+
+A project whose `specforge.json` cannot be read denies only where a guard is installed: by a line in a host's file of that
+project, your own `.claude/settings.local.json` among them, or in the host's file of your home, which guards every
+project ([ADR 0324](../adr/0324-a-hook-runs-without-a-compile-and-a-deny-hook-fails-closed-without-the-binary.md)).

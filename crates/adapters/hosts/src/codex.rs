@@ -5,8 +5,9 @@
 use serde_json::{Value, json};
 use specforge_ops::host::marker::{PLACEHOLDER, stamp};
 use specforge_ops::host::{
-    HookAnswer, HookReadError, Host, HostHookEvent, HostRenderer, HostReply, HostTree, Merged,
-    MergedEntry, MergedFile, ModelChoice, NotRendered, OwnedFile, Rendered, RenderedHook, Source,
+    HookAnswer, HookFiles, HookReadError, Host, HostHookEvent, HostRenderer, HostReply, HostTree,
+    Merged, MergedEntry, MergedFile, ModelChoice, NotRendered, OwnedFile, Rendered, RenderedHook,
+    Source,
 };
 use specforge_protocol_types::{Attribution, HookEvent};
 
@@ -207,6 +208,20 @@ impl HostRenderer for Codex {
 
     fn merged_paths(&self) -> Vec<String> {
         vec![HOOKS.into(), CONFIG.into()]
+    }
+
+    /// Codex runs the hooks of `hooks.json` and of the `hooks` tables of `config.toml`, in each folder it reads.
+    fn hook_files(&self) -> HookFiles {
+        HookFiles {
+            project: &[HOOKS, CONFIG],
+            folder: ".codex",
+            moved_by: Some("CODEX_HOME"),
+            own: &["hooks.json", "config.toml"],
+            machine: match cfg!(windows) {
+                true => &[],
+                false => &["/etc/codex/hooks.json", "/etc/codex/config.toml"],
+            },
+        }
     }
 
     fn merge(

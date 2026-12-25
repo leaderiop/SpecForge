@@ -349,6 +349,116 @@ fn a_broken_project_never_guarded_holds_nobody_s_call() {
     }
 }
 
+/// RR23-07: a guard in the person's own settings guards too: in the project's local ones that project, in the home's
+/// every one. Each file a host runs hooks from is asked, where the host reads it.
+#[specforge_test_macros::test(requirement = "FEATURE-013")]
+fn a_guard_in_the_person_s_own_settings_guards_a_broken_project() {
+    let wired = Wired::new();
+    let root = wired.root();
+    let beside = tempfile::tempdir().unwrap();
+    let beside = std::fs::canonicalize(beside.path()).unwrap();
+    let (broken, other) = (beside.join("broken"), beside.join("other"));
+    for at in [&broken, &other] {
+        write(&at.join("specforge.json"), "{");
+    }
+    // What a write of `at`'s spec answers in a session of the healthy project.
+    let denies = |at: &Path, env: &[(&str, &Path)]| {
+        let call = Call {
+            cwd: Some(&root),
+            process: &root,
+            env,
+        };
+        let input = json!({"file_path": at.join("spec/a.spec"), "content": by_hand()});
+        let (denied, said) = wired.asks("claude-code", SPECS, &call, "Write", &input);
+        assert_eq!(denied, said.contains("cannot judge"), "{said}");
+        denied
+    };
+    let line = |route: &str| format!("\"command\": \"specforge hook {route} --host x\"");
+    let (guard, another) = (line(SPECS), line("gsd.write_guard"));
+    assert!(!denies(&broken, &[]), "no guard is installed anywhere");
+
+    let local = broken.join(".claude/settings.local.json");
+    write(&local, &another);
+    assert!(!denies(&broken, &[]), "another hook's line is not this one");
+    write(&local, &guard);
+    assert!(denies(&broken, &[]), "the project's local settings");
+    assert!(!denies(&other, &[]), "guard no other project");
+    std::fs::remove_file(&local).unwrap();
+    std::fs::create_dir(&local).unwrap();
+    assert!(denies(&broken, &[]), "local settings that cannot be read");
+    std::fs::remove_dir(&local).unwrap();
+    write(&broken.join(".codex/config.toml"), &guard);
+    assert!(denies(&broken, &[]), "Codex reads hooks in its config too");
+    std::fs::remove_file(broken.join(".codex/config.toml")).unwrap();
+
+    let (home, moved) = (wired.project.home().to_path_buf(), beside.join("moved"));
+    for (file, moved_by) in [
+        (".claude/settings.json", Some("CLAUDE_CONFIG_DIR")),
+        (".codex/hooks.json", Some("CODEX_HOME")),
+        (".codex/config.toml", Some("CODEX_HOME")),
+        (".cursor/hooks.json", None),
+    ] {
+        let at = home.join(file);
+        write(&at, &another);
+        assert!(!denies(&broken, &[]), "{file}: another hook");
+        write(&at, &guard);
+        for project in [&broken, &other] {
+            assert!(denies(project, &[]), "{file}: every project");
+        }
+        if let Some(var) = moved_by {
+            // The host reads them where its variable says, and nowhere else.
+            let env: [(&str, &Path); 1] = [(var, &moved)];
+            assert!(!denies(&broken, &env), "{file}: {var} names another folder");
+            let there = moved.join(at.file_name().unwrap());
+            write(&there, &guard);
+            assert!(denies(&broken, &env), "{file}: {var}");
+            std::fs::remove_file(&there).unwrap();
+        }
+        std::fs::remove_file(&at).unwrap();
+        std::fs::create_dir(&at).unwrap();
+        assert!(denies(&other, &[]), "{file} cannot be read");
+        std::fs::remove_dir(&at).unwrap();
+    }
+    assert!(!denies(&broken, &[]), "no guard is left");
+    // A healthy project's own answers are what they were.
+    write(&home.join(".claude/settings.json"), &guard);
+    let call = Call {
+        cwd: Some(&root),
+        process: &root,
+        env: &[],
+    };
+    wired.guards("home", &call, true, Some(&root.join("spec/a.spec")));
+}
+
+/// D-38(5): local settings that hold a guard say whose line runs and that a folder is a project, as the shared ones do.
+#[specforge_test_macros::test(requirement = "FEATURE-013")]
+fn a_project_guarded_by_its_local_settings_alone_is_found_by_them() {
+    let wired = Wired::new();
+    let root = wired.root();
+    let shared = root.join(".claude/settings.json");
+    std::fs::rename(&shared, root.join(".claude/settings.local.json")).unwrap();
+    let elsewhere = tempfile::tempdir().unwrap();
+    let elsewhere = std::fs::canonicalize(elsewhere.path()).unwrap();
+    // No host variable: the hook's process stayed in the project, the event's folder left it.
+    let call = Call {
+        cwd: Some(&elsewhere),
+        process: &root,
+        env: &[],
+    };
+    let input = json!({"command": "cat .env"});
+    let (denied, said) = wired.asks("claude-code", SECRET, &call, "Bash", &input);
+    assert!(denied, "{said}");
+    // Its `specforge.json` and install's record are gone: the line in the local settings is what tells it.
+    std::fs::remove_file(root.join("specforge.json")).unwrap();
+    std::fs::remove_dir_all(root.join(".specforge")).unwrap();
+    let call = Call {
+        cwd: Some(&root),
+        ..call
+    };
+    let (denied, said) = wired.asks("claude-code", SECRET, &call, "Bash", &input);
+    assert!(denied && said.contains("specforge.json"), "{said}");
+}
+
 /// RR22-06: from a worktree judged as its main checkout, each file is judged on its own text.
 #[specforge_test_macros::test(requirement = "FEATURE-013")]
 fn a_guard_reads_the_file_the_call_names() {

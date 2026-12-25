@@ -68,21 +68,26 @@ pub(crate) struct Args {
     paths: Vec<String>,
 }
 
-/// Where a hook process started: its own folder, and the one its host says it started in.
+/// Where a hook process started: its own folder, and the one its host says it started in; and the files whose hooks run
+/// in every project.
 pub(crate) struct Started {
     pub(crate) process: PathBuf,
     pub(crate) host: Option<PathBuf>,
+    pub(crate) everywhere: Vec<PathBuf>,
 }
 
 impl Args {
     /// The hook reads git through its own timed port, not `_ports.git`, so its host never waits on a status.
     pub(crate) fn run(self, terminal: &Terminal, _ports: &specforge_effects::Ports) -> Exit {
         let stdin = read_stdin(|reader| std::thread::Builder::new().spawn(reader).map(drop));
+        let var = |name: &str| std::env::var_os(name).map(PathBuf::from);
+        let home = specforge_common::home::user_home();
         let at = Started {
             process: std::env::current_dir().unwrap_or_default(),
-            host: Host::from_flag(&self.host).and_then(|host| {
-                projects::started(host, |name| std::env::var_os(name).map(PathBuf::from))
-            }),
+            host: Host::from_flag(&self.host).and_then(|host| projects::started(host, var)),
+            everywhere: (specforge_hosts::renderers().iter())
+                .flat_map(|host| host.hook_files().everywhere(home.as_deref(), var))
+                .collect(),
         };
         // A hook's git status degrades quietly after 1.5 s, as upstream's probes do (ADR 0320).
         let git: specforge_effects::SharedGit = Arc::new(specforge_git::Gix::within(
@@ -210,6 +215,7 @@ fn answer(
         route: &args.route,
         started: at.host.clone(),
         process: &at.process,
+        everywhere: &at.everywhere,
     };
     // The projects are found before the filter needs its paths made relative; outside one, the hook is a no-op.
     let mut outcomes = Vec::new();

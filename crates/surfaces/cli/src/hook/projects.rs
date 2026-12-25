@@ -34,6 +34,8 @@ pub(super) struct Scene<'a> {
     pub(super) started: Option<PathBuf>,
     /// The hook process's own folder.
     pub(super) process: &'a Path,
+    /// The files whose hooks run in every project, of every host.
+    pub(super) everywhere: &'a [PathBuf],
 }
 
 /// The folder `host` tells its hooks it started in, `var` reading the environment.
@@ -93,22 +95,21 @@ impl Scene<'_> {
         found
     }
 
-    /// Whether the hook that runs guards `judge`'s project: the line is its own, or a host file of the project, or of the
-    /// worktree that stands for it, holds one of its route. A host file that cannot be read may hold it.
+    /// Whether the hook that runs guards `judge`'s project: the line is its own, or a file some host runs hooks from holds
+    /// one of its route: one of the project, or of the worktree that stands for it, a person's local settings there among
+    /// them, or one whose hooks run in every project (D-38(5)). A file that cannot be read may hold it.
     pub(super) fn guarded(&self, judge: &Judge) -> bool {
         let line = format!("specforge hook {} ", self.route);
-        let files: Vec<String> = (specforge_hosts::renderers().iter())
-            .flat_map(|host| host.merged_paths())
-            .collect();
-        let holds = |dir: &PathBuf| {
-            files
-                .iter()
-                .any(|file| match std::fs::read(dir.join(file)) {
-                    Ok(text) => String::from_utf8_lossy(&text).contains(&line),
-                    Err(e) => !matches!(e.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory),
-                })
+        let holds = |file: &Path| match std::fs::read(file) {
+            Ok(text) => String::from_utf8_lossy(&text).contains(&line),
+            Err(e) => !matches!(e.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory),
         };
-        judge.of_line || holds(&judge.root) || judge.worktree.as_ref().is_some_and(holds)
+        let hosts = specforge_hosts::renderers();
+        let of_project = || (hosts.iter()).flat_map(|host| host.hook_files().project);
+        judge.of_line
+            || (std::iter::once(&judge.root).chain(&judge.worktree))
+                .any(|dir| of_project().any(|file| holds(&dir.join(file))))
+            || self.everywhere.iter().any(|file| holds(file))
     }
 
     /// The projects whose installed line may be the one that runs: the one the host started in when it says so, else
@@ -173,10 +174,10 @@ impl Scene<'_> {
         .or_else(|| self.project_at(linked.as_ref()?.0.parent()?))
     }
 
-    /// Whether the host's file at `dir` holds `line`. A user's home holds every project's lines, so it tells of none.
+    /// Whether a file of `dir` the host runs hooks from holds `line`. A user's home holds every project's lines, so it tells of none.
     fn wired(&self, dir: &Path, line: &str) -> bool {
         specforge_common::home::user_home().as_deref() != Some(dir)
-            && self.adapter.merged_paths().iter().any(|file| {
+            && self.adapter.hook_files().project.iter().any(|file| {
                 std::fs::read(dir.join(file))
                     .is_ok_and(|text| String::from_utf8_lossy(&text).contains(line))
             })

@@ -5,6 +5,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use specforge_protocol_types::{Attribution, Decision, HookEvent, OnFailure, ToolClass};
+use std::path::{Path, PathBuf};
 
 use super::Host;
 
@@ -348,6 +349,38 @@ impl std::fmt::Display for HookReadError {
     }
 }
 
+/// Every file a host runs hooks from, the ones install does not write among them (ADR 0324).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HookFiles {
+    /// In a project, from its root: the ones a team shares and the ones a person keeps out of the repository.
+    pub project: &'static [&'static str],
+    /// The person's folder for this host, from their home.
+    pub folder: &'static str,
+    /// The variable that names another folder instead.
+    pub moved_by: Option<&'static str>,
+    /// In that folder: their hooks run in every project.
+    pub own: &'static [&'static str],
+    /// The ones an administrator keeps for the machine: absolute, and theirs run in every project too.
+    pub machine: &'static [&'static str],
+}
+
+impl HookFiles {
+    /// The files whose hooks run in every project, for the person whose home is `home`, `var` reading the environment.
+    pub fn everywhere(
+        &self,
+        home: Option<&Path>,
+        var: impl Fn(&str) -> Option<PathBuf>,
+    ) -> Vec<PathBuf> {
+        let folder = (self.moved_by.and_then(var))
+            .filter(|folder| folder.is_absolute())
+            .or_else(|| home.map(|home| home.join(self.folder)));
+        let own = folder
+            .into_iter()
+            .flat_map(|folder| self.own.iter().map(move |file| folder.join(file)));
+        own.chain(self.machine.iter().map(PathBuf::from)).collect()
+    }
+}
+
 /// One host's layout and hook protocol (ADR 0292). Implemented in `specforge-hosts`.
 pub trait HostRenderer: Send + Sync {
     fn host(&self) -> Host;
@@ -361,6 +394,9 @@ pub trait HostRenderer: Send + Sync {
 
     /// Every config file this host merges entries into, project-relative: uninstall strips them all.
     fn merged_paths(&self) -> Vec<String>;
+
+    /// Where this host reads the hooks it runs.
+    fn hook_files(&self) -> HookFiles;
 
     /// `existing` (the file, if there is one) with every entry it owns replaced by `entries` (none: removed), and
     /// every other key untouched. `made` are the containers an earlier install created in the file (ADR 0306): an
@@ -387,6 +423,30 @@ pub trait HostRenderer: Send + Sync {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_person_s_hook_files_are_where_the_host_reads_them() {
+        let files = HookFiles {
+            project: &["p"],
+            folder: ".x",
+            moved_by: Some("X_HOME"),
+            own: &["a", "b"],
+            machine: &["/etc/x"],
+        };
+        let home = std::env::temp_dir();
+        let of = |home: Option<&Path>, at: Option<PathBuf>| {
+            files.everywhere(home, |name| at.clone().filter(|_| name == "X_HOME"))
+        };
+        let machine = PathBuf::from("/etc/x");
+        let own = [home.join(".x/a"), home.join(".x/b"), machine.clone()];
+        assert_eq!(of(Some(&home), None), own);
+        assert_eq!(of(Some(&home), Some("relative".into())), own);
+        let moved = home.join("moved");
+        let there = [moved.join("a"), moved.join("b"), machine.clone()];
+        assert_eq!(of(Some(&home), Some(moved.clone())), there);
+        assert_eq!(of(None, Some(moved)), there);
+        assert_eq!(of(None, None), [machine]);
+    }
 
     #[specforge_test_macros::test(requirement = "FEATURE-013")]
     fn a_hook_command_passes_each_glob_whole() {

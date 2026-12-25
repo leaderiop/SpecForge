@@ -49,8 +49,10 @@ silently skipped.
   it is in, a call that names no file by the project of the event's folder, and either way by the project whose
   installed line runs. So neither a `cd`, a project nested in the first nor an event that names no folder opens a guard.
   - A project that cannot say what it declares (D-K20c-9c) judges only where the hook that runs is installed in it, that
-    is where one of its host files holds the hook's route or cannot be read, or where its own line is the one that runs
-    (amended 2026-12-25). A test's broken fixture, or a neighbour that names an extension this machine does not have, was
+    is where a file some host runs hooks from holds the hook's route or cannot be read, or where its own line is the one
+    that runs (amended 2026-12-25). The person's own settings are such files: the project's local ones
+    (`.claude/settings.local.json`) for that project, the home's for every project, and so are an administrator's for
+    the machine. A test's broken fixture, or a neighbour that names an extension this machine does not have, was
     never guarded: the line's own project judges a call on its files alone.
   - A team commits the file a line is in, so the line names no folder. The host says where it started
     (`CLAUDE_PROJECT_DIR`, `CURSOR_PROJECT_DIR`); without that, the line is looked for in the host's file at or above the
@@ -71,8 +73,9 @@ silently skipped.
 - Codex tells a hook nothing of where it started: a session that moved its folder out of the project, with the hook's
   process moved too, has its files judged by their own project, and a shell command by the folder it runs in.
 - A line in the host's file of the person's home runs in every project and tells of none: a call is then judged by its
-  files and its folder alone, and a project that cannot say what it declares, whose own host files
-  hold no line, denies nothing there.
+  files and its folder alone. It guards each of them, so one that cannot say what it declares denies there.
+- A hook that a plugin, a skill or an agent of the host's carries is in none of the host's own files: such a line guards
+  no broken project of another session.
 - Git Bash and PowerShell on Claude Code, and fish as a login shell on Cursor or Codex, never see the sh line; the
   Windows rows above cover PowerShell, and a fish user has the plain line's fail-open behaviour at worst.
 - A Cursor install made on Unix and run on Windows keeps the sh line; re-install there.
