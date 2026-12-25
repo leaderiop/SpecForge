@@ -56,12 +56,21 @@ impl Files<'_> {
             }
             false => Default::default(),
         };
+        let twins = if files {
+            self.twins(&named)
+        } else {
+            Paths::new()
+        };
         for path in named {
+            // as git, which looks at each file once those before it are written: of two names of one, the last stands
+            let changed = changed.contains_key(&path)
+                || twins.contains(&path)
+                    && (plan.write.keys()).any(|other| other.eq_ignore_ascii_case(&path));
             let conflicted = self.unmerged.contains(&path);
             let now = self.held.get(&path);
             let Some(source) = source else {
                 match (now, restoring.side) {
-                    (Some(now), _) if changed.contains_key(&path) => {
+                    (Some(now), _) if changed => {
                         plan.index.insert(path.clone(), copied(now));
                         plan.write.insert(path, copied(now));
                     }
@@ -98,7 +107,7 @@ impl Files<'_> {
             if restoring.staged && held.is_none() {
                 plan.set(&path, new, skip);
             }
-            if files && !skip && (held.is_none() || changed.contains_key(&path)) {
+            if files && !skip && (held.is_none() || changed) {
                 if let Some(now) = held {
                     plan.index.insert(path.clone(), copied(now));
                 }
@@ -114,6 +123,20 @@ impl Files<'_> {
             ));
         }
         self.done(plan, None)
+    }
+
+    /// Those of `paths` that name one file with another of them, on a disk that takes the two for one.
+    fn twins(&self, paths: &Paths) -> Paths {
+        let mut of = BTreeMap::<Vec<u8>, Vec<&Vec<u8>>>::new();
+        if self.folds() {
+            for path in paths {
+                of.entry(path.to_ascii_lowercase()).or_default().push(path);
+            }
+        }
+        (of.into_values().filter(|names| names.len() > 1))
+            .flatten()
+            .cloned()
+            .collect()
     }
 
     /// Those of `paths` the disk has under a name of another case, where it takes the two for one, and git would write

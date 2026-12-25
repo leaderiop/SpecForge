@@ -240,3 +240,155 @@ fn two_modes_of_one_new_file_are_a_conflict() {
         assert_eq!(mode.permissions().mode() & 0o111, 0, "ours is not run");
     }
 }
+
+/// Two sides from `base`, each the files it has beside `a.txt`; `main` checked out.
+fn sides(
+    base: &[(&str, &str)],
+    ours: &[(&str, &str)],
+    theirs: &[(&str, &str)],
+) -> (tempfile::TempDir, Repo) {
+    let dir = tempfile::tempdir().unwrap();
+    let repo = Repo::init(dir.path());
+    let holds = |files: &[(&str, &str)], message: &str| {
+        for entry in std::fs::read_dir(dir.path()).unwrap() {
+            let at = entry.unwrap().path();
+            match at.is_dir() {
+                true if at.ends_with(".git") => {}
+                true => std::fs::remove_dir_all(at).unwrap(),
+                false => std::fs::remove_file(at).unwrap(),
+            }
+        }
+        repo.write("a.txt", "a\n");
+        for (path, text) in files {
+            repo.write(path, text);
+        }
+        repo.commit_all(message)
+    };
+    let first = holds(base, "first");
+    let side = holds(theirs, "side work");
+    repo.branch("side", &side);
+    repo.set_ref("refs/heads/main", &first);
+    holds(ours, "ours");
+    (dir, repo)
+}
+
+const BASE: &str = "0\n1\n2\n3\nbase\n";
+const OURS: &str = "0\n1\n2\n3\nours\n";
+const THEIRS: &str = "0\n1\n2\n3\ntheirs\n";
+
+/// A file the other side renamed into a folder of its name is one file with two edits: it is merged there, and nothing
+/// goes beside the folder. The same where we renamed it.
+#[test]
+fn a_file_renamed_into_a_folder_of_its_name_is_merged_there() {
+    for ours_renamed in [false, true] {
+        let (ours, theirs) = match ours_renamed {
+            true => ("w/in", "w"),
+            false => ("w", "w/in"),
+        };
+        let (dir, repo) = sides(&[("w", BASE)], &[(ours, OURS)], &[(theirs, THEIRS)]);
+        merge_side(&repo);
+        let merged = read(&dir.path().join("w/in")).unwrap();
+        for part in ["<<<<<<<", "ours\n", "theirs\n", ">>>>>>>"] {
+            assert!(merged.contains(part), "{ours_renamed}: {part}: {merged}");
+        }
+        let beside: Vec<_> = (std::fs::read_dir(dir.path()).unwrap())
+            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+            .filter(|name| name.contains('~'))
+            .collect();
+        assert_eq!(beside, [""; 0], "{ours_renamed}");
+    }
+}
+
+/// A folder only the ancestor has stands nowhere: no file makes way for it.
+#[test]
+fn a_folder_both_sides_left_moves_no_file() {
+    let (_dir, repo) = sides(
+        &[("deep/z", BASE)],
+        &[("deep", THEIRS), ("-other", OURS)],
+        &[("deep", THEIRS)],
+    );
+    merge_side(&repo);
+    let held = conflicts(&repo);
+    assert!(!held.iter().any(|path| path.contains('~')), "{held:?}");
+}
+
+/// A file both sides renamed is taken off its old name, and off that name alone: one we have under it in another case is
+/// another file.
+#[test]
+fn a_file_of_the_old_name_in_another_case_stays() {
+    let (dir, repo) = sides(
+        &[("r", BASE)],
+        &[("R", "another\n"), ("x", OURS)],
+        &[("w", THEIRS)],
+    );
+    let folds = dir.path().join("A.TXT").exists();
+    repo.config(&format!("[core]\n\tignorecase = {folds}\n"));
+    merge_side(&repo);
+    let there = read(&dir.path().join("R"));
+    assert_eq!(there.as_deref(), Some("another\n"));
+}
+
+/// Two conflicts whose names are one file on this disk have room for one text: nothing moves, where one side's would be
+/// nowhere.
+#[test]
+fn two_conflicts_that_are_one_file_here_move_nothing() {
+    const OTHER: [&str; 3] = ["a\nb\nc\nd\ne\n", "a\nb\nc\nd\nmine\n", "a\nb\nc\nd\nits\n"];
+    let (dir, repo) = sides(
+        &[("r", BASE), ("s", OTHER[0])],
+        &[("P", OURS), ("t", OTHER[1])],
+        &[("q", THEIRS), ("p", OTHER[2])],
+    );
+    if !dir.path().join("A.TXT").exists() {
+        return;
+    }
+    repo.config("[core]\n\tignorecase = true\n");
+    let merging = Merging {
+        name: "side".into(),
+        ..Merging::default()
+    };
+    let theirs = Sha::new(repo.sha("side"));
+    let refused = Gix::default().merge(&place(&repo), &theirs, &merging);
+    let why = refused.map(|_| ()).unwrap_err().0;
+    assert!(why.contains("one file on this disk"), "{why}");
+    assert_eq!(read(&dir.path().join("P")).as_deref(), Some(OURS));
+    assert_eq!(read(&dir.path().join("t")).as_deref(), Some(OTHER[1]));
+    assert!(!dir.path().join("q").exists());
+    assert!(!repo.git_dir().join("MERGE_HEAD").exists());
+}
+
+/// A file whose name one side wrote in another case, and both edited, is one file: it is merged with its marks.
+#[test]
+fn a_name_one_side_wrote_in_another_case_is_merged() {
+    for (ours, theirs) in [("R", "r"), ("r", "R")] {
+        let (dir, repo) = sides(&[("r", BASE)], &[(ours, OURS)], &[(theirs, THEIRS)]);
+        let folds = dir.path().join("A.TXT").exists();
+        repo.config(&format!("[core]\n\tignorecase = {folds}\n"));
+        merge_side(&repo);
+        let merged = read(&dir.path().join(ours)).unwrap();
+        for part in ["<<<<<<<", "ours\n", "theirs\n", ">>>>>>>"] {
+            assert!(merged.contains(part), "{ours}: {part}: {merged}");
+        }
+    }
+}
+
+/// Where libgit2 writes the two sides of a conflict beside its path, no file stays at the path: one side alone there, with
+/// no mark, would be taken for the merge of both.
+#[test]
+fn a_conflict_written_beside_its_path_leaves_no_side_there_unmarked() {
+    let (dir, repo) = sides(
+        &[("r", BASE)],
+        &[("r", BASE), ("d", OURS)],
+        &[("d", THEIRS), ("e", "0\n1\n2\n3\nelse\n")],
+    );
+    merge_side(&repo);
+    let there = read(&dir.path().join("d"));
+    assert!(there.is_none_or(|text| text.contains("<<<<<<<")));
+    let mut texts = String::new();
+    for entry in std::fs::read_dir(dir.path()).unwrap() {
+        texts += &read(&entry.unwrap().path()).unwrap_or_default();
+    }
+    assert!(
+        texts.contains("ours\n") && texts.contains("theirs\n"),
+        "{texts}"
+    );
+}

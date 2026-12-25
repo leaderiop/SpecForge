@@ -252,6 +252,8 @@ struct Plan {
     conflicts: Paths,
     /// Those of them a side of which is a repository's commit: no file is written there.
     links: Paths,
+    /// Those of them whose file is merged under the name a side gave it: nothing stands at the old one.
+    renamed: Paths,
 }
 
 impl Plan {
@@ -443,9 +445,10 @@ impl<'r> Files<'r> {
         }
         for path in &plan.conflicts {
             match self.held.contains_key(path) {
-                true => tracked.insert(path.clone()),
-                false => absent.insert(path.clone()),
-            };
+                true => _ = tracked.insert(path.clone()),
+                false if plan.renamed.contains(path) => {}
+                false => _ = absent.insert(path.clone()),
+            }
         }
         if !staged.is_empty() {
             return Err(self.refused(

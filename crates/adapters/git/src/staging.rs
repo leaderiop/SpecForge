@@ -56,7 +56,7 @@ pub(crate) fn stage(
             } else {
                 path.trim_end_matches('/')
             };
-            let loose = worktree.loose(at.as_bytes(), staging.force)?;
+            let loose = worktree.loose(at.as_bytes(), staging.force, &found)?;
             found.extend(loose.into_iter().map(|path| (path, true)));
         }
         for (path, there) in found {

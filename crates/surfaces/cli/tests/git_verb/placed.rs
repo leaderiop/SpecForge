@@ -51,6 +51,34 @@ fn a_path_typed_with_a_backslash_is_the_file_of_that_name() {
     assert!(absent.stdout.contains(r"logs\\no"), "{}", absent.stdout);
 }
 
+/// As git: a name is read in the case it was typed in, whatever case the disk has it in. `restore -s side d/x` is their
+/// `d/x`, and our `D/x` is not one their side deleted. What is left out is left out in any case.
+#[test]
+fn a_name_is_read_in_the_case_it_was_typed_in() {
+    let (project, repo, first) = committed();
+    repo.write("d/x", "theirs\n");
+    let side = repo.commit_all("side");
+    repo.branch("side", &side);
+    repo.set_ref("refs/heads/main", &first);
+    std::fs::remove_dir_all(repo.dir().join("d")).unwrap();
+    repo.write("D/x", "ours\n");
+    repo.commit_all("main");
+    if !repo.dir().join("d/x").exists() {
+        return; // a disk that tells the two apart
+    }
+    let read = |rel: &str| std::fs::read_to_string(repo.dir().join(rel)).ok();
+    git(&project, &["restore", "--source", "side", "--", "d/x"]).exits(0);
+    assert_eq!(read("D/x").as_deref(), Some("theirs\n"));
+    git(&project, &["restore", "--", "d/x"]).exits(1);
+    git(&project, &["rm", "--force", "--", "d/x"]).exits(1);
+    assert_eq!(read("D/x").as_deref(), Some("theirs\n"));
+    git(&project, &["add", "--all", "--except", "d/x"]).exits(0);
+    let staged = git(&project, &["diff", "--staged", "--pick", ".files[].path"]).exits(0);
+    assert!(!staged.stdout.contains("D/x"), "{}", staged.stdout);
+    git(&project, &["restore", "--", "D/x"]).exits(0);
+    assert_eq!(read("D/x").as_deref(), Some("ours\n"));
+}
+
 /// A folder with a backslash in its name is a folder: its hooks are where they are.
 #[test]
 fn the_hooks_of_a_repository_under_a_backslash_run() {

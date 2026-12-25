@@ -98,7 +98,7 @@ impl Files<'_> {
         Ok(Made { dir, files })
     }
 
-    fn unwritten(&self, path: &[u8]) -> GitError {
+    pub(super) fn unwritten(&self, path: &[u8]) -> GitError {
         let path = String::from_utf8_lossy(path);
         failed(
             &self.what,

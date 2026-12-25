@@ -197,7 +197,7 @@ impl Files<'_> {
     /// The untracked files, but a repository of its own.
     fn untracked(&self) -> Result<Paths, GitError> {
         let mut out = Paths::new();
-        for path in self.loose(b"", false)? {
+        for path in self.loose(b"", false, &Default::default())? {
             if self.stands(&path)? == Stands::File {
                 out.insert(path);
             }

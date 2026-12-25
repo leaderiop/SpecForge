@@ -88,6 +88,12 @@ impl Files<'_> {
                 .map(|entry| entry.path.to_ascii_lowercase())
                 .collect();
             out.retain(|path, _| !same.contains(&path.to_ascii_lowercase()));
+            // and under the last of them alone, so the other keeps its text
+            let last: BTreeMap<Vec<u8>, Vec<u8>> = (out.iter())
+                .filter(|(_, there)| **there)
+                .map(|(path, _)| (path.to_ascii_lowercase(), path.clone()))
+                .collect();
+            out.retain(|path, there| !*there || last.get(&path.to_ascii_lowercase()) == Some(path));
         }
         for path in self.unmerged.iter().filter(|path| named(path)) {
             let there = matches!(self.stands(path)?, Stands::File | Stands::Folder);
@@ -289,14 +295,19 @@ impl Files<'_> {
 
     /// The files at or under `path` (every one, for none) that the index does not hold, but the ignored ones unless
     /// `forced`; a repository of its own is one path. Where the disk takes two names that differ in case for one, a file
-    /// the index holds under the other is not among them, and a folder is spelled as the index has it; `path` itself, as
-    /// git, names only what the disk spells so.
-    pub(crate) fn loose(&self, path: &[u8], forced: bool) -> Result<Paths, GitError> {
+    /// the index holds under the other is not among them, and a folder is spelled as the index has it, but for the files of `found`
+    /// that are gone; `path` itself, as git, names only what the disk spells so.
+    pub(crate) fn loose(
+        &self,
+        path: &[u8],
+        forced: bool,
+        found: &BTreeMap<Vec<u8>, bool>,
+    ) -> Result<Paths, GitError> {
         let mut listing = Listing {
             files: self,
             forced,
             composed: composes(self.repo),
-            folded: self.folds().then(|| Folded::of(self)),
+            folded: self.folds().then(|| Folded::of(self, found)),
             out: Paths::new(),
         };
         match path.is_empty() {
@@ -343,13 +354,16 @@ struct Folded {
 }
 
 impl Folded {
-    fn of(files: &Files<'_>) -> Self {
+    fn of(files: &Files<'_>, found: &BTreeMap<Vec<u8>, bool>) -> Self {
         let mut out = Folded {
             files: BTreeSet::new(),
             folders: BTreeMap::new(),
         };
         for path in files.held.keys().chain(&files.unmerged) {
             out.files.insert(path.to_ascii_lowercase());
+            if found.get(path) == Some(&false) {
+                continue;
+            }
             for (at, _) in path.iter().enumerate().filter(|(_, byte)| **byte == b'/') {
                 (out.folders.entry(path[..at].to_ascii_lowercase()))
                     .or_insert_with(|| path[..at].to_vec());

@@ -147,7 +147,8 @@ pub fn add(verbs: &Verbs, request: &AddRequest) -> Result<super::StatusAnswer, O
     if add.is_empty() && request.all {
         add.push("*".to_string());
     }
-    let mut except = held_from_top(verbs, &place, &request.except)?;
+    // left out in any case it is typed in: a miss would stage it
+    let mut except = from_top_by(verbs, &place, &request.except, |at, _| at)?;
     if request.except_spec {
         let specs = super::spec_paths(verbs, &place);
         let changed = verbs
@@ -277,10 +278,38 @@ pub(super) fn held_from_top(
     place: &GitPlace,
     typed: &[PathBuf],
 ) -> Result<Vec<String>, OpError> {
+    from_top_by(verbs, place, typed, |at, path| {
+        as_typed(at, &verbs.cwd().join(path))
+    })
+}
+
+/// `at`, where `written` landed, with the names it ends with in the case they were typed in: a system that takes two
+/// cases for one gives the disk's, and git reads a name as it was typed.
+fn as_typed(mut at: PathBuf, written: &Path) -> PathBuf {
+    let (mut typed, mut names) = (written.to_path_buf(), Vec::new());
+    while let (Some(landed), Some(name)) = (at.file_name(), typed.file_name()) {
+        let folded = |name: &std::ffi::OsStr| name.to_string_lossy().to_lowercase();
+        if landed != name && (folded(landed) != folded(name) || typed.is_symlink()) {
+            break;
+        }
+        names.push(name.to_os_string());
+        at.pop();
+        typed.pop();
+    }
+    at.extend(names.iter().rev());
+    at
+}
+
+fn from_top_by(
+    verbs: &Verbs,
+    place: &GitPlace,
+    typed: &[PathBuf],
+    spelled: impl Fn(PathBuf, &Path) -> PathBuf,
+) -> Result<Vec<String>, OpError> {
     typed
         .iter()
         .map(|path| {
-            let at = held(verbs, path)?;
+            let at = spelled(held(verbs, path)?, path);
             let rel = from_top(place, &at, path)?;
             // the top itself: every path under it
             Ok(if rel.is_empty() { "*".to_string() } else { rel })

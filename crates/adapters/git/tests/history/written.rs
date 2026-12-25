@@ -273,6 +273,109 @@ fn staging_every_file_leaves_two_names_of_one_file_their_texts() {
     }
 }
 
+/// The two names of one file, `side` checked out with a text for each, where this disk takes them for one.
+fn two_names() -> Option<(tempfile::TempDir, Repo)> {
+    let (dir, repo) = forked();
+    if !folds(&repo) {
+        return None;
+    }
+    beside(
+        &repo,
+        &[
+            (0o100_644, "TWO.txt", "upper\n"),
+            (0o100_644, "two.txt", "lower\n"),
+        ],
+    );
+    (Gix::default().switch(&place(&repo), "side", SwitchTo::Existing)).unwrap();
+    Some((dir, repo))
+}
+
+/// As git: a text neither of two names of one file has is staged under the last, and the other keeps its own.
+#[test]
+fn an_edit_of_two_names_of_one_file_is_staged_under_one() {
+    for all in [true, false] {
+        let Some((_dir, repo)) = two_names() else {
+            return;
+        };
+        let text = |name: &str| {
+            let index = git2::Index::open(&repo.git_dir().join("index")).unwrap();
+            index.get_path(Path::new(name), 0).unwrap().id
+        };
+        let upper = text("TWO.txt");
+        repo.write("two.txt", MINE);
+        let staging = Staging {
+            add: if all { Vec::new() } else { everything() },
+            all,
+            ..Staging::default()
+        };
+        Gix::default().stage(&place(&repo), &staging).unwrap();
+        assert_eq!(text("TWO.txt"), upper, "{all}");
+        let mine = git2::Oid::hash_object(git2::ObjectType::Blob, MINE.as_bytes()).unwrap();
+        assert_eq!(text("two.txt"), mine, "{all}");
+    }
+}
+
+/// As git: a new file's folder is spelled as the files that stay in the index spell it, not as one that goes with it.
+#[test]
+fn a_folder_is_spelled_as_the_files_that_stay_spell_it() {
+    let (_dir, repo) = forked();
+    if !folds(&repo) {
+        return;
+    }
+    beside(
+        &repo,
+        &[(0o100_644, "D/x", "x\n"), (0o100_644, "d/y", "y\n")],
+    );
+    (Gix::default().switch(&place(&repo), "side", SwitchTo::Existing)).unwrap();
+    repo.delete("D/x").write("D/x/mine", MINE);
+    let staging = Staging {
+        add: everything(),
+        ..Staging::default()
+    };
+    Gix::default().stage(&place(&repo), &staging).unwrap();
+    let index = git2::Index::open(&repo.git_dir().join("index")).unwrap();
+    let names: Vec<_> = (index.iter())
+        .map(|entry| String::from_utf8(entry.path).unwrap())
+        .filter(|name| name.to_lowercase().starts_with("d/"))
+        .collect();
+    assert_eq!(names, ["d/x/mine", "d/y"]);
+}
+
+/// As git, which looks at each file once those before it are written: the last of two names of one file stands, however
+/// often they are put back.
+#[test]
+fn restoring_two_names_of_one_file_leaves_the_last() {
+    let Some((dir, repo)) = two_names() else {
+        return;
+    };
+    let head = Restoring {
+        staged: true,
+        worktree: true,
+        ..Restoring::default()
+    };
+    for restoring in [Restoring::default(), Restoring::default(), head] {
+        (Gix::default().restore(&place(&repo), &everything(), &restoring)).unwrap();
+        let there = read(&dir.path().join("two.txt"));
+        assert_eq!(there.as_deref(), Some("lower\n"), "{restoring:?}");
+    }
+}
+
+/// As git: the folder of a file the person deleted already goes with the file's entry, when nothing else is in it.
+#[test]
+fn the_folder_a_deleted_file_leaves_empty_goes_with_its_entry() {
+    let dir = tempfile::tempdir().unwrap();
+    let repo = Repo::init(dir.path());
+    repo.write("a.txt", "a\n");
+    let first = repo.commit_all("first");
+    repo.write("d/e/x", "x\n").write("f/x", "x\n");
+    repo.commit_all("second");
+    repo.branch("side", &first);
+    repo.delete("d/e/x").delete("f/x").write("f/mine", MINE);
+    (Gix::default().switch(&place(&repo), "side", SwitchTo::Existing)).unwrap();
+    assert!(!dir.path().join("d").exists());
+    assert_eq!(read(&dir.path().join("f/mine")).as_deref(), Some(MINE));
+}
+
 /// macOS keeps a name as it was written, and the index holds it composed: git composes every name it is given, typed or
 /// listed.
 #[cfg(target_os = "macos")]

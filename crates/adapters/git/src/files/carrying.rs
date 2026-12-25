@@ -66,6 +66,32 @@ impl Files<'_> {
                 one.runs = (if changed { ours } else { theirs }) & 0o111 != 0;
             }
         }
+        // both sides of a conflict are somewhere, before the file at its path goes
+        for path in plan.conflicts.difference(&plan.links) {
+            let has = |stage: u16| {
+                (sides.iter())
+                    .any(|side| side.path == *path && (side.flags & STAGES) >> 12 == stage)
+            };
+            let beside = [path, b"~".as_slice()].concat();
+            let written = |one: &One| one.path == *path || one.path.starts_with(&beside);
+            if made.files.iter().any(written) {
+                continue;
+            }
+            if has(2) && has(3) {
+                return Err(self.unwritten(path));
+            }
+            let over = (made.files.iter()).find(|one| one.path.eq_ignore_ascii_case(path));
+            if (has(2) || has(3))
+                && let Some(over) = over
+                && !merged_in(&over.at).map_err(|e| failed(&self.what, &e))?
+            {
+                return Err(self.refused(
+                    &Paths::from([path.clone(), over.path.clone()]),
+                    "in conflict, and one file on this disk, which has room for one of the two: merge them where names \
+                     that differ in case are two files",
+                ));
+            }
+        }
         // libgit2 names some of a conflict's files by itself
         let named = made
             .files
@@ -115,6 +141,16 @@ impl Files<'_> {
                     (journal.made(&at))
                         .map_err(|e| failed(&format!("make {}", at.display()), &e))?;
                 }
+            }
+            // a conflict libgit2 writes under other names leaves no side at its path, where no mark would say so
+            let mut unmarked = plan.conflicts.clone();
+            unmarked.retain(|path| {
+                files.held.contains_key(path)
+                    && !plan.links.contains(path)
+                    && !made.files.iter().any(|one| one.path == *path)
+            });
+            if let Some(why) = files.off(&unmarked, journal)? {
+                return Err(why);
             }
             for one in &made.files {
                 files.placed(one, &plan, journal)?;
@@ -199,25 +235,26 @@ impl Files<'_> {
         for path in paths {
             let at = self.at(path)?;
             match self.stands(path)? {
-                Stands::File => {}
+                Stands::File => match journal.moved(&at) {
+                    Ok(()) => any = true,
+                    Err(e) => {
+                        let why = failed(&format!("remove {}", at.display()), &e);
+                        if !any {
+                            return Err(why);
+                        }
+                        left.get_or_insert(why);
+                        continue;
+                    }
+                },
+                // as git: the folder of one that is gone already goes too
+                Stands::Nothing => {}
                 Stands::Folder => {
                     if self.held.get(path).is_some_and(is_link) {
                         let _ = journal.unmade(&at);
                     }
                     continue;
                 }
-                Stands::Nothing | Stands::Behind(_) => continue,
-            }
-            match journal.moved(&at) {
-                Ok(()) => any = true,
-                Err(e) => {
-                    let why = failed(&format!("remove {}", at.display()), &e);
-                    if !any {
-                        return Err(why);
-                    }
-                    left.get_or_insert(why);
-                    continue;
-                }
+                Stands::Behind(_) => continue,
             }
             let mut dir = at;
             while dir.pop()
@@ -252,6 +289,12 @@ impl Files<'_> {
         }
         Ok(())
     }
+}
+
+/// Whether the file at `at` holds both sides of a conflict, between its marks.
+fn merged_in(at: &Path) -> std::io::Result<bool> {
+    let text = std::fs::read(at)?;
+    Ok((text.split(|byte| *byte == b'\n')).any(|line| line.starts_with(b"<<<<<<<")))
 }
 
 /// Which way a file is converted: into the repository or out of it.

@@ -408,7 +408,9 @@ measure is git 2.54, verb by verb.
   begins another as patterns, wrote nothing for them, and the verb then recorded deletions nobody made. What is typed is
   what the disk and the index spell so, composed on macOS (`core.precomposeUnicode`) as git composes its arguments.
 - **An entry in another case** is this file only when the file is as the index has it. An index that holds two names of
-  one file on this disk keeps both, and staging changes neither, as in git.
+  one file on this disk keeps both. As in git, staging changes neither while the file is as one of them has it, and else
+  the last alone; `restore` leaves the last on the disk. Two conflicts that are one file here are refused: the disk has
+  room for one side's text. A name typed keeps its case, whatever the disk calls the file.
 - **Known before the first change:** a path no worktree takes (`.git`, `..`, an absolute one), a link named `.gitmodules`,
   a text the repository lacks, a name this disk refuses. A file is on the disk after the last write or the verb fails,
   before the index is written and before a stash is dropped.
@@ -416,7 +418,8 @@ measure is git 2.54, verb by verb.
   kept in `.git/specforge-kept-<n>` and named.
 - **A file where the other side has a folder** is a conflict to resolve, under git's names (`a~HEAD`) and stages, with
   git's three ways out; so are two types, and two modes of one added text. `restore --ours` and `--theirs` take a side
-  that deleted the file as a deletion.
+  that deleted the file as a deletion. A file the other side renamed is merged where it went, and nothing stands at its
+  old name.
 - **A new file takes the umask's mode**, 0664 under 002.
 - **`restore --staged` before the first commit** is refused, as in git: there is no commit to restore from.
 - **Staging passes over what is left out,** and refuses a path that names nothing else. A linked worktree is as sparse

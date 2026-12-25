@@ -31,6 +31,37 @@ fn renamed(path: &[u8], label: &str, taken: &Paths) -> Vec<u8> {
 }
 
 impl Files<'_> {
+    /// The name `side` gave the file `path` of `before`, where a merge of libgit2's says it renamed it.
+    fn new_name(
+        &self,
+        before: &Entries,
+        side: &Entries,
+        path: &[u8],
+    ) -> Result<Option<Vec<u8>>, GitError> {
+        let failing = |e: git2::Error| failed(&self.what, &e);
+        let index = |entries: &Entries| {
+            let mut index = git2::Index::new()?;
+            for entry in entries.values() {
+                index.add(&unread(entry, 0, 0))?;
+            }
+            Ok(index)
+        };
+        let (old, new) = (
+            index(before).map_err(failing)?,
+            index(side).map_err(failing)?,
+        );
+        let mut diff = (self.repo.diff_index_to_index(&old, &new, None)).map_err(failing)?;
+        diff.find_similar(Some(git2::DiffFindOptions::new().renames(true)))
+            .map_err(failing)?;
+        let name = (diff.deltas())
+            .find(|delta| {
+                delta.status() == git2::Delta::Renamed
+                    && delta.old_file().path_bytes() == Some(path)
+            })
+            .and_then(|delta| delta.new_file().path_bytes().map(<[u8]>::to_vec));
+        Ok(name)
+    }
+
     /// `to`, what a merge makes of `from` (ours), with a file beside the folder, or beside what is no file, that has its
     /// path. libgit2 leaves the two at one path, and a file and a folder in one index where a name sorts between them.
     pub(super) fn parted(
@@ -60,10 +91,14 @@ impl Files<'_> {
         taken.extend(folders);
         let below = |path: &[u8]| {
             let under = [path, b"/"].concat();
-            (at.range(under.clone()..).next()).is_some_and(|(next, _)| next.starts_with(&under))
+            // what the ancestor alone has stands nowhere
+            (at.range(under.clone()..)
+                .take_while(|(next, _)| next.starts_with(&under)))
+            .any(|(_, sides)| sides.keys().any(|stage| *stage != BASE))
         };
         let failing = |e: git2::Error| failed(&self.what, &e);
         let mut moves: Vec<(Vec<u8>, i32, Vec<i32>)> = Vec::new();
+        let mut renamed_away = Vec::new();
         for (path, sides) in &at {
             let kind = |stage: i32| sides.get(&stage).map(|entry| entry.mode & TYPE);
             if below(path) {
@@ -73,7 +108,20 @@ impl Files<'_> {
                     None if kind(OURS).is_some() => OURS,
                     None => THEIRS,
                 };
-                moves.push((path.clone(), side, sides.keys().copied().collect()));
+                let its = (path.clone(), side, sides.keys().copied().collect());
+                let (other, stage) = match side {
+                    OURS => (&labels.other, THEIRS),
+                    _ => (from, OURS),
+                };
+                // the other side renamed it: libgit2 merges the two edits under the new name, and nothing stands here
+                let merged = kind(BASE).is_some()
+                    && (self.new_name(&labels.before, other, path)?)
+                        .and_then(|name| at.get(&name))
+                        .is_some_and(|sides| sides.contains_key(&stage));
+                match merged {
+                    true => renamed_away.push(its),
+                    false => moves.push(its),
+                }
                 continue;
             }
             let (Some(ours), Some(theirs)) = (kind(OURS), kind(THEIRS)) else {
@@ -102,6 +150,13 @@ impl Files<'_> {
             }
         }
         let moved = !moves.is_empty();
+        match moved {
+            // the renames go too, below
+            true => moves.extend(renamed_away),
+            false => plan
+                .renamed
+                .extend(renamed_away.into_iter().map(|(path, ..)| path)),
+        }
         for (path, side, stages) in moves {
             let label = if side == OURS {
                 &labels.ours
