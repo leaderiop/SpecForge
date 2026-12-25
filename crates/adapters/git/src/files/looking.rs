@@ -15,6 +15,7 @@ use super::{
 };
 use crate::comparing::{composes, differing, listed};
 use crate::failed;
+use crate::write::only_left_out;
 
 /// Why a file of the person's refuses the one that would go there.
 pub(super) const LEFT: &str =
@@ -293,57 +294,110 @@ impl Files<'_> {
         Ok(false)
     }
 
-    /// The files at or under `path` (every one, for none) that the index does not hold, but the ignored ones unless
-    /// `forced`; a repository of its own is one path. Where the disk takes two names that differ in case for one, a file
-    /// the index holds under the other is not among them, and a folder is spelled as the index has it, but for the files of `found`
-    /// that are gone; `path` itself, as git, names only what the disk spells so.
+    /// The files the index does not hold, but the ignored ones unless `forced`; a repository of its own is one path. Where
+    /// the disk takes two names that differ in case for one, a file the index holds under the other is not among them, and
+    /// a folder is spelled as the index has it, but for the files of `found` that are gone.
     pub(crate) fn loose(
+        &self,
+        forced: bool,
+        found: &BTreeMap<Vec<u8>, bool>,
+    ) -> Result<Paths, GitError> {
+        let mut listing = self.listing(forced, found);
+        listing.under(b"")?;
+        Ok(listing.out)
+    }
+
+    /// Those of [`Files::loose`] that `path` takes in, as a person typed it. Refused, with why, where nothing is there and
+    /// the index holds nothing at or under it either.
+    pub(crate) fn typed(
         &self,
         path: &[u8],
         forced: bool,
         found: &BTreeMap<Vec<u8>, bool>,
     ) -> Result<Paths, GitError> {
-        let mut listing = Listing {
+        let said = |why: &str| {
+            let path = String::from_utf8_lossy(path);
+            GitError(format!("{} {why}", printable(&path)))
+        };
+        let under = [path, b"/"].concat();
+        let mut held = (self.held.keys().chain(&self.unmerged))
+            .filter(|at| at.as_slice() == path || at.starts_with(&under))
+            .peekable();
+        let holds = held.peek().is_some();
+        if holds && held.all(|at| self.left_out(at)) {
+            return Err(only_left_out(&String::from_utf8_lossy(path)));
+        }
+        let there = self.reached(path)?;
+        if let Reached::Nothing(why) = &there
+            && !holds
+        {
+            return Err(said(why));
+        }
+        if !holds && !forced && self.ignored(path)? {
+            return Err(said(
+                "is ignored by the repository's ignore rules: it is staged only when forced, as with specforge git commit \
+                 --force",
+            ));
+        }
+        let mut listing = self.listing(forced, found);
+        match there {
+            Reached::Nothing(_) | Reached::Misspelt => {}
+            Reached::File => listing.file(path),
+            Reached::Folder => listing.folder(path)?,
+        }
+        Ok(listing.out)
+    }
+
+    fn listing(&self, forced: bool, found: &BTreeMap<Vec<u8>, bool>) -> Listing<'_, '_> {
+        Listing {
             files: self,
             forced,
             composed: composes(self.repo),
             folded: self.folds().then(|| Folded::of(self, found)),
             out: Paths::new(),
-        };
-        match path.is_empty() {
-            true => listing.under(path)?,
-            false if listing.folded.is_some() && !self.spelled(path, listing.composed)? => {}
-            false => match self.stands(path)? {
-                Stands::Nothing => {}
-                Stands::Behind(above) if above.is_symlink() => {
-                    let path = String::from_utf8_lossy(path);
-                    return Err(GitError(format!(
-                        "{} is beyond a symbolic link: it is no file of this worktree",
-                        printable(&path)
-                    )));
-                }
-                Stands::Behind(_) => {}
-                Stands::File => listing.file(path),
-                Stands::Folder => listing.folder(path)?,
-            },
         }
-        Ok(listing.out)
     }
 
-    /// Whether the disk spells `path` so, each folder of it too.
-    fn spelled(&self, path: &[u8], composed: bool) -> Result<bool, GitError> {
+    /// What the typed `path` comes to on the disk, one name after the other from the top. As git, on a disk that folds case
+    /// it names only what is spelled so there.
+    fn reached(&self, path: &[u8]) -> Result<Reached, GitError> {
+        let whole = self.at(path)?;
+        let Ok(end) = std::fs::symlink_metadata(&whole) else {
+            return Ok(Reached::Nothing("did not match any files".into()));
+        };
+        let (composed, folds) = (composes(self.repo), self.folds());
         let slashes = (path.iter().enumerate()).filter(|(_, byte)| **byte == b'/');
         let mut above: &[u8] = b"";
-        for end in slashes.map(|(at, _)| at).chain([path.len()]) {
-            let part = listed(&path[..end], composed);
-            let there = self.below(above)?;
-            if !(there.iter()).any(|(at, ..)| listed(at, composed) == part) {
-                return Ok(false);
+        for at in slashes.map(|(at, _)| at).chain([path.len()]) {
+            let part = &path[..at];
+            let name = listed(part, composed);
+            if folds && !(self.below(above)?.iter()).any(|(at, ..)| listed(at, composed) == name) {
+                return Ok(Reached::Misspelt);
             }
-            above = &path[..end];
+            if part.len() < path.len() && self.at(part)?.is_symlink() {
+                let path = String::from_utf8_lossy(path);
+                return Err(GitError(format!(
+                    "{} is beyond a symbolic link: it is no file of this worktree",
+                    printable(&path)
+                )));
+            }
+            above = part;
         }
-        Ok(true)
+        Ok(match end.is_dir() {
+            true => Reached::Folder,
+            false => Reached::File,
+        })
     }
+}
+
+/// What a typed path comes to.
+enum Reached {
+    File,
+    Folder,
+    /// What is there has its name in another case.
+    Misspelt,
+    /// Nothing to stage, and why.
+    Nothing(String),
 }
 
 /// The names the index holds, as a disk that folds case tells them apart.

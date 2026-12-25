@@ -39,9 +39,6 @@ pub(crate) fn stage(
         worktree.left_out(&path)
     };
     let mut index = repo.index().map_err(|e| failed("read the index", &e))?;
-    for path in staging.add.iter().filter(|path| *path != "*") {
-        added(place, repo, &index, path, staging.force, &left_out)?;
-    }
     let take = |index: &mut git2::Index, paths: &[String], untracked: bool| {
         // the index as it is by now
         let worktree = Files::of(repo, place, "stage the files")?;
@@ -51,12 +48,10 @@ pub(crate) fn stage(
         };
         let mut found: BTreeMap<Vec<u8>, bool> = worktree.unstaged_of(&asked)?;
         for path in paths.iter().filter(|_| untracked) {
-            let at = if path == "*" {
-                ""
-            } else {
-                path.trim_end_matches('/')
+            let loose = match path.trim_end_matches('/') {
+                "" | "*" => worktree.loose(staging.force, &found)?,
+                path => worktree.typed(path.as_bytes(), staging.force, &found)?,
             };
-            let loose = worktree.loose(at.as_bytes(), staging.force, &found)?;
             found.extend(loose.into_iter().map(|path| (path, true)));
         }
         for (path, there) in found {
@@ -213,39 +208,4 @@ fn staged_once(top: &Path, path: &Path) -> Result<(), GitError> {
              copy over it), or leave it out with specforge git add --all --except {path}, then run this again"
         ))
     })
-}
-
-/// `git add`'s refusals of a path it is given (from the repository's top): one that matches no file on disk or in
-/// the index, and an ignored one the index does not track, unless `force`.
-fn added(
-    place: &GitPlace,
-    repo: &git2::Repository,
-    index: &git2::Index,
-    path: &str,
-    force: bool,
-    left_out: &dyn Fn(&Path) -> bool,
-) -> Result<(), GitError> {
-    let under = format!("{path}/");
-    let mut tracked = (index.iter())
-        .map(|entry| entry.path)
-        .filter(|at| at == path.as_bytes() || at.starts_with(under.as_bytes()))
-        .peekable();
-    if tracked.peek().is_some() {
-        return match tracked.any(|at| !left_out(gix::path::from_byte_slice(&at))) {
-            true => Ok(()),
-            false => Err(only_left_out(path)),
-        };
-    }
-    if std::fs::symlink_metadata(place.toplevel.join(path)).is_err() {
-        return Err(GitError(format!("{path} did not match any files")));
-    }
-    let ignored = repo
-        .is_path_ignored(path)
-        .map_err(|e| failed("read the ignore rules", &e))?;
-    if ignored && !force {
-        return Err(GitError(format!(
-            "{path} is ignored by the repository's ignore rules: it is staged only when forced, as with specforge git commit --force"
-        )));
-    }
-    Ok(())
 }
