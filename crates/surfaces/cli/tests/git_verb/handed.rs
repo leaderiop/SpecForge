@@ -421,3 +421,51 @@ fn a_shared_repository_keeps_the_mode_it_asks_for() {
         assert_eq!(mode(&format!("objects/{fan}/{rest}")), object, "{asked}");
     }
 }
+
+/// As git: `post-checkout` runs where a verb checked files out, in that worktree, and fails the verb that did its work.
+#[test]
+fn a_verb_that_checks_files_out_runs_post_checkout() {
+    let (project, repo) = forked();
+    let (main, side) = (repo.sha("main"), repo.sha("side"));
+    let none = "0".repeat(40);
+    let common = repo.git_dir().display().to_string();
+    let note = |after: &str| {
+        let note = format!("echo \"$* ${{PWD##*/}} ${{GIT_DIR-}}\" >> '{common}/noted'{after}");
+        hook(&repo, "post-checkout", &note);
+    };
+    let top = std::fs::canonicalize(project.root()).unwrap();
+    let top = top.file_name().unwrap().to_string_lossy().into_owned();
+    note("");
+    for (args, handed) in [
+        (&["switch", "side"][..], format!("{main} {side} 1 {top} ")),
+        (&["switch", "main"], format!("{side} {main} 1 {top} ")),
+        (&["switch", "-c", "new"], format!("{main} {main} 1 {top} ")),
+        (&["restore", "a.txt"], format!("{main} {main} 0 {top} ")),
+        (
+            &["worktree", "add", "wt", "--branch", "side"],
+            format!("{none} {side} 1 wt "),
+        ),
+    ] {
+        git(&project, args).exits(0);
+        assert_eq!(noted(&repo), [handed], "{args:?}");
+        std::fs::remove_file(repo.git_dir().join("noted")).unwrap();
+    }
+    // no file of the worktree is checked out
+    for args in [
+        &["branch", "create", "other"][..],
+        &["reset", "--soft", "HEAD"],
+    ] {
+        git(&project, args).exits(0);
+        assert_eq!(noted(&repo), [""; 0], "{args:?}");
+    }
+    note("; exit 1");
+    let refused = git(&project, &["switch", "main"]).exits(1);
+    assert_eq!(refused.json()["code"], "hook_refused", "{}", refused.stdout);
+    assert!(
+        refused.stdout.contains("the files are checked out"),
+        "{}",
+        refused.stdout
+    );
+    let on = git(&project, &["head", "--pick", ".branch"]);
+    assert_eq!(on.exits(0).stdout.trim(), "main");
+}

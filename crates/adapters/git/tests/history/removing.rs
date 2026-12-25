@@ -1,8 +1,9 @@
-//! What `git rm` takes out of the index and off the disk, and what an entry only announced is in.
+//! What `git rm` takes out of the index and off the disk, what an entry only announced is in, and what a file that is
+//! converted on its way in or out is read as.
 
 use std::path::Path;
 
-use specforge_effects::git::{Git, Recording, Removal};
+use specforge_effects::git::{Git, GitChange, Recording, Removal, Staging};
 use specforge_git::Gix;
 use specforge_git::testing::Repo;
 
@@ -115,4 +116,64 @@ fn a_file_only_announced_is_neither_recorded_nor_stashed() {
     std::fs::remove_file(dir.path().join("later.txt")).unwrap();
     assert!((Gix::default().stash_push(&place, None, false).unwrap()).is_some());
     assert!(Gix::default().status(&place).unwrap().entries.is_empty());
+}
+
+/// `core.safecrlf` keeps git from recording line ends that would not come back, never from reading a status.
+#[test]
+fn a_status_reads_line_ends_that_would_not_be_recorded() {
+    let dir = tempfile::tempdir().unwrap();
+    let repo = Repo::init(dir.path());
+    repo.write("a.txt", "a\n").write("b.txt", "b\n");
+    repo.commit_all("first");
+    repo.config("[core]\n\tautocrlf = true\n\tsafecrlf = true");
+    repo.write("a.txt", "one\r\ntwo\n");
+    let place = place(&repo);
+    let status = Gix::default().status(&place).unwrap();
+    let changed: Vec<_> = (status.entries.iter())
+        .map(|entry| (entry.path.as_str(), entry.worktree))
+        .collect();
+    assert_eq!(changed, [("a.txt", Some(GitChange::Modified))]);
+    let add = Staging {
+        add: vec!["a.txt".into()],
+        ..Staging::default()
+    };
+    let refused = Gix::default().stage(&place, &add).unwrap_err();
+    assert!(refused.0.contains("CRLF"), "{refused}");
+}
+
+/// A clean filter keeps a text out of the repository. No verb runs one, so none records what the disk holds.
+#[test]
+fn a_text_a_filter_driver_keeps_out_is_never_stored() {
+    let dir = tempfile::tempdir().unwrap();
+    let repo = Repo::init(dir.path());
+    repo.write(".gitattributes", "key.txt filter=mask\n")
+        .write("key.txt", "MASK\n")
+        .write("b.txt", "b\n");
+    repo.commit_all("first");
+    repo.config("[filter \"mask\"]\n\tclean = sed s/secret/MASK/\n\tsmudge = sed s/MASK/secret/");
+    repo.write("key.txt", "secret\n").write("b.txt", "mine\n");
+    let place = place(&repo);
+    let git = Gix::default();
+    let all = Staging {
+        all: true,
+        ..Staging::default()
+    };
+    let named = Staging {
+        add: vec!["key.txt".into()],
+        ..Staging::default()
+    };
+    let refusals = [
+        git.stage(&place, &all).unwrap_err(),
+        git.stage(&place, &named).unwrap_err(),
+        git.stash_push(&place, None, false).unwrap_err(),
+        git.stash_push(&place, None, true).unwrap_err(),
+    ];
+    for refused in refusals {
+        assert!(refused.0.contains("filter driver `mask`"), "{refused}");
+    }
+    let own = git2::Repository::open(repo.dir()).unwrap();
+    let raw = git2::Oid::hash_object(git2::ObjectType::Blob, b"secret\n").unwrap();
+    assert!(own.find_blob(raw).is_err(), "the raw text is an object");
+    let kept = std::fs::read_to_string(dir.path().join("key.txt")).unwrap();
+    assert_eq!(kept, "secret\n");
 }

@@ -71,7 +71,8 @@ silently skipped.
 - Codex tells a hook nothing of where it started: a session that moved its folder out of the project, with the hook's
   process moved too, has its files judged by their own project, and a shell command by the folder it runs in.
 - A line in the host's file of the person's home runs in every project and tells of none: a call is then judged by its
-  files and its folder alone.
+  files and its folder alone, and a project that cannot say what it declares, whose own host files
+  hold no line, denies nothing there.
 - Git Bash and PowerShell on Claude Code, and fish as a login shell on Cursor or Codex, never see the sh line; the
   Windows rows above cover PowerShell, and a fish user has the plain line's fail-open behaviour at worst.
 - A Cursor install made on Unix and run on Windows keeps the sh line; re-install there.

@@ -72,6 +72,8 @@ pub(super) struct Told<'a> {
     pub(super) reflog: Option<&'a str>,
     /// What a refusal of the hook stops, and what to do then.
     pub(super) stops: Option<Stops>,
+    /// The top of the worktree the verb ran in, for a hook that runs in one it just added, which git leaves it to find.
+    added_from: Option<&'a Path>,
 }
 
 /// What a hook that refuses stops.
@@ -81,6 +83,8 @@ pub(super) enum Stops {
     Commit,
     /// A merge, a cherry-pick or a revert, applied and not recorded.
     Applied(&'static str),
+    /// Nothing: the files are checked out.
+    Checkout,
 }
 
 impl Stops {
@@ -88,6 +92,7 @@ impl Stops {
         match self {
             Stops::Commit => ": nothing was committed",
             Stops::Applied(_) => ": it is applied and staged, and not committed",
+            Stops::Checkout => ": the files are checked out",
         }
     }
 
@@ -104,6 +109,10 @@ impl Stops {
                 "fix what the {name} hook reports and record the {what} with specforge git commit, or drop it with \
                  specforge git reset --hard HEAD"
             ),
+            Stops::Checkout => format!(
+                "fix what the {name} hook reports and run it again with specforge git hook run {name}: the verb did its \
+                 work, and fails as git's does"
+            ),
         }
     }
 }
@@ -117,7 +126,8 @@ pub(super) struct Hooks<'v> {
 
 impl<'v> Hooks<'v> {
     /// `core.hooksPath` as git interpolates it (`~/`, `~user/`), from the top when relative, else the common
-    /// directory's `hooks`.
+    /// directory's `hooks`. Set to nothing it is the root of the file system, which holds no hook: how a person turns
+    /// them off.
     pub(super) fn of(verbs: &'v Verbs, place: &'v GitPlace) -> Result<Self, OpError> {
         let configured = verbs
             .ports()
@@ -125,6 +135,7 @@ impl<'v> Hooks<'v> {
             .config_path(place, "core.hooksPath")
             .map_err(write_failed)?;
         let dir = match configured {
+            Some(path) if path.as_os_str().is_empty() => PathBuf::from("/"),
             Some(path) => place.toplevel.join(path),
             None => place.common_dir.join("hooks"),
         };
@@ -151,7 +162,8 @@ impl<'v> Hooks<'v> {
 
     /// The variables git gives a hook. Its own programs' folder is not among them: specforge runs none.
     fn env(&self, told: &Told<'_>) -> Vec<EnvVar> {
-        let from_top = self.verbs.cwd().strip_prefix(&self.place.toplevel);
+        let top = told.added_from.unwrap_or(&self.place.toplevel);
+        let from_top = self.verbs.cwd().strip_prefix(top);
         let prefix = match from_top.map(slashed) {
             Ok(rel) if !rel.is_empty() => format!("{rel}/"),
             _ => String::new(),
@@ -162,7 +174,11 @@ impl<'v> Hooks<'v> {
             env.push(("GIT_EDITOR", ":".into()));
             env.push(("GIT_INDEX_FILE", index.to_string_lossy().into_owned()));
         }
-        if let Some(git_dir) = self.place.git_dir_told() {
+        if let Some(git_dir) = self
+            .place
+            .git_dir_told()
+            .filter(|_| told.added_from.is_none())
+        {
             env.push(("GIT_DIR", git_dir.to_string_lossy().into_owned()));
         }
         if let Some(author) = told.author {
@@ -248,7 +264,7 @@ impl<'v> Hooks<'v> {
 }
 
 impl Hooks<'_> {
-    fn head(&self) -> Result<Option<Sha>, OpError> {
+    pub(super) fn head(&self) -> Result<Option<Sha>, OpError> {
         let git = &self.verbs.ports().git;
         git.commit(self.place, "HEAD").map_err(super::failed)
     }
@@ -296,6 +312,29 @@ impl Hooks<'_> {
         let _ = self.run("post-merge", &told, &[squash.to_string()]);
     }
 
+    /// `post-checkout` of the files a verb checked out: `from`, the commit they were at, and whether it moved to a branch
+    /// or restored files of one; `added_from`, the worktree the verb ran in where it added this one. As git, the verb is
+    /// done and fails with the hook.
+    pub(super) fn after_checkout(
+        &self,
+        from: Option<&Sha>,
+        branch: bool,
+        added_from: Option<&Path>,
+    ) -> Result<(), OpError> {
+        let told = Told {
+            stops: Some(Stops::Checkout),
+            added_from,
+            ..Told::default()
+        };
+        let named = |sha: Option<&Sha>| match sha {
+            Some(sha) => sha.as_str().to_string(),
+            None => "0".repeat(40),
+        };
+        let branch = if branch { "1" } else { "0" };
+        let args = [named(from), named(self.head()?.as_ref()), branch.into()];
+        self.run("post-checkout", &told, &args).map(drop)
+    }
+
     /// The merge that is applied and staged, recorded. As git: its files are settled before `pre-merge-commit`, and
     /// `prepare-commit-msg` and `commit-msg` are handed git's `MERGE_MSG`, which only one merge of a worktree has.
     /// A message `given` with the merge is there without its last line's end.
@@ -312,7 +351,7 @@ impl Hooks<'_> {
             index: Some(&index),
             reflog: Some(reflog),
             stops: Some(Stops::Applied("merge")),
-            author: None,
+            ..Told::default()
         };
         self.run("pre-merge-commit", &told, &[])?;
         let file = self.place.git_dir.join("MERGE_MSG");

@@ -392,6 +392,12 @@ fn a_config_path_is_interpolated_as_git_does() {
             .unwrap(),
         Some(std::path::PathBuf::from("rel/hooks"))
     );
+    repo.config("[core]\n\thooksPath =");
+    assert_eq!(
+        (Gix::default().config_path(&place, "core.hooksPath")).unwrap(),
+        Some(std::path::PathBuf::new()),
+        "set to nothing is not unset"
+    );
     let Some((user, home)) = super::running_user() else {
         return; // a uid the password database does not hold: no `~user/` to name
     };

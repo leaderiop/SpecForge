@@ -95,19 +95,23 @@ fn open(place: &GitPlace) -> Result<gix::Repository, GitError> {
         gix::sec::Trust::from_path_ownership(&place.git_dir).unwrap_or(gix::sec::Trust::Reduced);
     let mut repo = gix::open_opts(&place.toplevel, options(trust))
         .map_err(|e| failed("open the repository", &e))?;
-    without_drivers(&mut repo)?;
+    for_reading(&mut repo)?;
     Ok(repo)
 }
 
-/// `repo` with no filter or diff driver: each names a program (`filter.<x>.clean`, `smudge`, `process`,
+/// `repo` as this adapter reads it. A read records nothing, so `core.safecrlf`, which has git refuse to record line ends
+/// that would not come back, holds none: gix would fail the whole status on the first such file. And with no filter or
+/// diff driver: each names a program (`filter.<x>.clean`, `smudge`, `process`,
 /// `diff.<x>.textconv`, `command`) that gix would run through `sh` with no deadline when it hashes a worktree file, and
 /// a committed or cloned config, or a global LFS install, would run it on every status. Only the in-memory config
 /// changes. gix has no fsmonitor and no network here, so `core.fsmonitor`, `core.sshCommand` and credential helpers
 /// run nothing either; hooks are run only by `commit`, which a person asks for.
 // shortcut: a worktree file whose clean filter changes its bytes (LFS, a custom filter) reads as modified once its
 // stat changes, where git, running the filter, sees it clean. Upgrade if a person needs LFS worktrees clean.
-fn without_drivers(repo: &mut gix::Repository) -> Result<(), GitError> {
+fn for_reading(repo: &mut gix::Repository) -> Result<(), GitError> {
     let mut config = repo.config_snapshot_mut();
+    let wrong = |e: &dyn std::fmt::Display| failed("read the config", e);
+    (config.set_raw_value("core.safecrlf", "false")).map_err(|e| wrong(&e))?;
     for name in ["filter", "diff"] {
         let drivers: Vec<_> = config
             .sections_and_ids_by_name(name)
@@ -120,10 +124,7 @@ fn without_drivers(repo: &mut gix::Repository) -> Result<(), GitError> {
             config.remove_section_by_id(id);
         }
     }
-    config
-        .commit()
-        .map(drop)
-        .map_err(|e| failed("read the config", &e))
+    config.commit().map(drop).map_err(|e| wrong(&e))
 }
 
 /// Whether a diff from `old` to `new` with `budget` may search renames by similarity: unbounded (a person's diff), or
@@ -420,11 +421,14 @@ impl Git for Gix {
     fn config_path(&self, place: &GitPlace, key: &str) -> Result<Option<PathBuf>, GitError> {
         let repo = open(place)?;
         let config = repo.config_snapshot();
-        config
-            .trusted_path(key)
-            .transpose()
-            .map(|path| path.map(std::borrow::Cow::into_owned))
-            .map_err(|e| failed(&format!("read the path {key}"), &e))
+        let path = (config.trusted_path(key).transpose())
+            .map_err(|e| failed(&format!("read the path {key}"), &e))?;
+        // gix says a path set to nothing is unset
+        let empty = || {
+            let value = config.string(key)?;
+            value.is_empty().then(PathBuf::new)
+        };
+        Ok(path.map(std::borrow::Cow::into_owned).or_else(empty))
     }
 
     fn config_flag(&self, place: &GitPlace, key: &str) -> Result<Option<bool>, GitError> {

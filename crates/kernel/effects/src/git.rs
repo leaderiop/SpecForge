@@ -499,6 +499,7 @@ pub trait Git: Send + Sync {
     }
     /// The path `key` names, interpolated as git interpolates a path (`~/` and `~user/` from a home directory): none
     /// when unset. A relative path is returned as written.
+    /// Set to nothing, it is the empty path.
     fn config_path(&self, _place: &GitPlace, _key: &str) -> Result<Option<PathBuf>, GitError> {
         Err(GitError::unanswered())
     }

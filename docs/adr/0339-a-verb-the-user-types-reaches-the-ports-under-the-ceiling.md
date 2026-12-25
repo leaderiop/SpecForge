@@ -128,6 +128,7 @@ git installed. `GitCli` is deleted, with no shim.
   `smudge`, `process`) and diff driver (`diff.<x>.textconv`, `command`) from the config it opens, so neither a
   committed or cloned config nor a global LFS install runs through `sh` on `status`, a worktree diff or a hook's facts.
   gix has no fsmonitor, and no network here, so `core.fsmonitor`, `core.sshCommand` and credential helpers run nothing.
+  A read records nothing either, so `core.safecrlf` fails no status, as in git (2026-12-25); a write still keeps it.
   The cost: a file whose clean filter changes its bytes (an LFS file, a custom filter) reads as modified once its stat
   changes, where git, running the filter, sees it clean.
 - A hook's status is given up after 1.5 s (ADR 0320): its facts carry no status rather than keep the host waiting.
@@ -426,4 +427,8 @@ Measured beside git 2.54: 40 hooks by 11 forms of a commit, a merge that commits
 - **`--no-verify`** skips `pre-commit` and `commit-msg`, and nothing else.
 - **A commit that concludes a cherry-pick** keeps its author; one that concludes it with nothing is refused.
 - **`ORIG_HEAD`** is where `HEAD` was before a merge or a reset, for a `post-merge` hook to compare with.
+- **A checkout's hook.** `switch`, `restore` and `worktree add` run `post-checkout` as git does, in the new worktree for the
+  last: the files are checked out, and the verb fails where the hook does. `reference-transaction` and
+  `post-index-change`, which watch git's own files and not a person's verb, run for git alone.
+- **`core.hooksPath` set to nothing** turns every hook off, as in git.
 - **`core.sharedRepository`** gives what a verb makes in the git directory the mode git gives it.

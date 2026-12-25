@@ -144,6 +144,22 @@ fn hooks_path_reads_from_the_home_directory_as_git_does() {
     assert!(refused.stdout.contains("pre-commit"), "{}", refused.stdout);
 }
 
+/// As git: `core.hooksPath` set to nothing names the root of the file system, so no hook of the repository runs.
+#[cfg(unix)]
+#[test]
+fn a_hooks_path_set_to_nothing_runs_no_hook() {
+    let (project, repo, _) = committed();
+    hook(&repo, "pre-commit", "exit 1");
+    // nor one that lies at the worktree's own top
+    repo.write("pre-commit", "#!/bin/sh\nexit 1\n");
+    let at = project.root().join("pre-commit");
+    std::fs::copy(repo.git_dir().join("hooks/pre-commit"), at).unwrap();
+    let commit = ["commit", "--allow-empty", "-m", "x"];
+    git(&project, &commit).exits(1);
+    repo.config("[core]\n\thooksPath =");
+    git(&project, &commit).exits(0);
+}
+
 #[cfg(unix)]
 #[test]
 fn a_hook_that_cannot_run_refuses_the_commit() {

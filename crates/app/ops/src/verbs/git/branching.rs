@@ -10,6 +10,7 @@ use specforge_effects::git::{GitPlace, GitRemote, Located, Sha, SwitchTo};
 use specforge_effects::{FsOp, RealFs};
 
 use super::commit::{Signed, held, refuse_signing, write_failed};
+use super::hooks::Hooks;
 use super::{HeadAnswer, Worktree, commit_named, failed, head, slashed};
 use crate::verbs::{Access, Verbs};
 use crate::{OpError, OpErrorKind};
@@ -245,7 +246,13 @@ pub fn switch(
         (true, None) => SwitchTo::MadeHere,
         (true, Some(at)) => SwitchTo::MadeAt(at),
     };
+    let hooks = Hooks::of(verbs, &place)?;
+    let from = hooks.head()?;
     git.switch(&place, name, to).map_err(write_failed)?;
+    // before the first commit a new branch checks nothing out
+    if from.is_some() || !matches!(to, SwitchTo::MadeHere) {
+        hooks.after_checkout(from.as_ref(), true, None)?;
+    }
     head(verbs)
 }
 
@@ -319,6 +326,9 @@ pub fn worktree_add(
                 "the new worktree is not listed".into(),
             ))
         })?;
+    if let Located::Repo(there) = git.locate(&added.path) {
+        Hooks::of(verbs, &there)?.after_checkout(None, true, Some(&place.toplevel))?;
+    }
     Ok(Worktree {
         path: slashed(&added.path),
         branch: added.branch,

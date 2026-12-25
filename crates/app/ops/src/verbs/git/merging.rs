@@ -257,6 +257,8 @@ pub fn restore(
         .git
         .restore(&place, &restored, &restoring)
         .map_err(write_failed)?;
+    let hooks = Hooks::of(verbs, &place)?;
+    hooks.after_checkout(hooks.head()?.as_ref(), false, None)?;
     Ok(RestoreAnswer { restored })
 }
 
