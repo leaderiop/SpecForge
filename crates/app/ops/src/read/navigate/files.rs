@@ -22,10 +22,10 @@ pub enum FileMatch {
     None,
 }
 
-/// A path's components: separators canonicalized to `/`, empty and `.`
-/// components dropped (`./src/a.rs` and `src\a.rs` are `src/a.rs`).
+/// A path's components, by this system's separators, empty and `.` ones dropped (`./src/a.rs` is `src/a.rs`, and so is
+/// `src\a.rs` on Windows).
 fn components(path: &str) -> Vec<&str> {
-    path.split(['/', '\\'])
+    path.split(std::path::is_separator)
         .filter(|c| !c.is_empty() && *c != ".")
         .collect()
 }

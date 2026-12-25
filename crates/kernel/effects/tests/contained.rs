@@ -135,6 +135,36 @@ fn contained_reads_a_backslash_as_a_slash() {
     assert!(resolved.backslashes && resolved.exists);
 }
 
+/// A path of this disk is read as this system reads it; the prefix that names a root is no part of it.
+#[test]
+fn contained_reads_a_path_of_this_disk_as_the_system_does() {
+    let roots = roots();
+    let disk = Listings::default()
+        .with("/p", &["a", "a\\b"])
+        .with("/p/a", &["b"])
+        .with("/v", &["a", "a\\b"])
+        .with("/v/a", &["b"]);
+    let contained = Contained::new(&roots, &disk);
+    let name = if cfg!(windows) { "a/b" } else { "a\\b" };
+    for (path, root) in [
+        ("a\\b", Root::Project),
+        ("<vendor>/a\\b", Root::parse("vendor").unwrap()),
+    ] {
+        let resolved = contained.on_disk(path, Root::Project).unwrap();
+        assert_eq!((resolved.root, resolved.rel.as_str()), (root, name));
+        assert!(resolved.exists && !resolved.backslashes, "{path}");
+    }
+    assert_eq!(contained.on_disk("a/b", Root::Project).unwrap().rel, "a/b");
+    for refused in ["<ven\\dor>/a", "<vendor>\\a\\b<"] {
+        let refused = contained.on_disk(refused, Root::Project);
+        assert_eq!(refused.is_err(), cfg!(not(windows)), "{refused:?}");
+    }
+    assert_eq!(
+        contained.on_disk("../a\\b", Root::Project),
+        Err(Refused::Climbs)
+    );
+}
+
 #[test]
 fn contained_compares_case_with_the_listing() {
     let roots = roots();

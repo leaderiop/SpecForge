@@ -120,7 +120,7 @@ pub(crate) fn cited_of(view: &ProjectView<'_>, cites: &[Cite]) -> Result<Cited, 
                 // RealFs is only Contained's Lookup here (it looks paths up, reads no file): not an Fs effect.
                 let held = view.root().is_some_and(|_| {
                     Contained::new(&view.env().read_roots(), &RealFs)
-                        .resolve(file, Root::Project)
+                        .on_disk(file, Root::Project)
                         .is_ok_and(|resolved| resolved.exists && resolved.case.is_none())
                 });
                 if !held {

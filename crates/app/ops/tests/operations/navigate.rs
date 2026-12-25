@@ -684,7 +684,7 @@ fn match_file_is_component_wise() {
         match_file("src/auth", "src/auth/login.rs"),
         FileMatch::Directory
     );
-    assert_eq!(match_file("src\\auth.rs", "src/auth.rs"), FileMatch::Exact);
+    assert!(cfg!(windows) == (match_file("a\\b.rs", "a/b.rs") == FileMatch::Exact));
     // `.` components are dropped: ./src/login.rs is src/login.rs.
     assert_eq!(
         match_file("./src/login.rs", "src/login.rs"),

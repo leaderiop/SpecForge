@@ -74,7 +74,6 @@ fn every_source_path_argument_reads_one_table_of_spellings() {
     for spelling in [
         "src/lib.rs",
         "./src//lib.rs",
-        "src\\lib.rs",
         absolute.as_str(),
         "src/../src/lib.rs",
     ] {
@@ -90,6 +89,13 @@ fn every_source_path_argument_reads_one_table_of_spellings() {
         let prompt = prompt_payload(&scoped(&mut server, spelling));
         assert_eq!(prompt["match_mode"], "exact", "{spelling}: {prompt}");
     }
+    // a separator on Windows, a character of a name elsewhere: no such file is there
+    let by_name = marked(&mut server, "src\\lib.rs");
+    assert_eq!(
+        by_name["result"]["isError"],
+        cfg!(not(windows)),
+        "{by_name}"
+    );
     let other = tempfile::TempDir::new().unwrap();
     let elsewhere = other.path().join("lib.rs").display().to_string();
     let beyond = format!("{}/../o/lib.rs", root.display());

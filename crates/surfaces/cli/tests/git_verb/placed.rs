@@ -4,12 +4,78 @@ use std::fs::Permissions;
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
 
+use specforge_git::testing::Repo;
+
+use super::hooks::hook;
 use super::{committed, git};
 use crate::support::Cli;
 
 fn mode(at: &Path) -> u32 {
     let meta = at.metadata().unwrap_or_else(|e| panic!("{at:?}: {e}"));
     meta.permissions().mode() & 0o777
+}
+
+/// Outside Windows `logs\out` is one file and `logs/out` another: a verb acts on the one that was typed.
+#[test]
+fn a_path_typed_with_a_backslash_is_the_file_of_that_name() {
+    const NAME: &str = "logs\\out";
+    let (project, repo, _) = committed();
+    repo.write("logs/out", "in the folder\n")
+        .write(NAME, "by name\n");
+    repo.commit_all("both");
+    let read = |rel: &str| std::fs::read_to_string(repo.dir().join(rel)).ok();
+    let both = || {
+        repo.write("logs/out", "MINE\n").write(NAME, "edited\n");
+    };
+    let staged = |args: &[&str]| {
+        let args = [&["diff", "--pick", ".files[].path"], args].concat();
+        git(&project, &args).exits(0).stdout
+    };
+    both();
+    git(&project, &["restore", "--", NAME]).exits(0);
+    assert_eq!(read(NAME).as_deref(), Some("by name\n"));
+    assert_eq!(read("logs/out").as_deref(), Some("MINE\n"));
+    both();
+    git(&project, &["add", "--", NAME]).exits(0);
+    assert_eq!(staged(&["--staged"]), format!("{NAME}\n"));
+    let of_one = ["log", "--pick", ".commits[].subject", "--", NAME];
+    assert_eq!(git(&project, &of_one).exits(0).stdout, "both\n");
+    let committed = git(&project, &["commit", "-m", "one", "--", NAME]).exits(0);
+    assert_eq!(committed.answer()["files"], serde_json::json!([NAME]));
+    let removed = git(&project, &["rm", "--force", "--", NAME]).exits(0);
+    assert!(removed.stdout.contains(r"logs\\out"), "{}", removed.stdout);
+    assert_eq!(read(NAME), None);
+    assert_eq!(read("logs/out").as_deref(), Some("MINE\n"));
+    // what is not there is said by the name that was typed
+    let absent = git(&project, &["restore", "--", "logs\\no"]).exits(1);
+    assert!(absent.stdout.contains(r"logs\\no"), "{}", absent.stdout);
+}
+
+/// A folder with a backslash in its name is a folder: its hooks are where they are.
+#[test]
+fn the_hooks_of_a_repository_under_a_backslash_run() {
+    let (project, ..) = committed();
+    let at = project.root().join("a\\b");
+    std::fs::create_dir(&at).unwrap();
+    let repo = Repo::init(&at);
+    repo.write(
+        "specforge.json",
+        std::fs::read(project.root().join("specforge.json")).unwrap(),
+    )
+    .write("a.txt", "one\n");
+    repo.commit_all("first");
+    hook(&repo, "pre-commit", "echo ran > .git/ran");
+    repo.write("a.txt", "two\n");
+    let run = Cli::on(&project).in_dir(&at);
+    run.bare(&["git", "commit", "-a", "-m", "second"]).exits(0);
+    assert!(at.join(".git/ran").exists());
+    let answer = run.bare(&["git", "repo"]).exits(0).answer();
+    let top = answer["top"].as_str().unwrap();
+    assert!(top.ends_with("/a\\b"), "{top}");
+    let hook = ["git", "hook", "run", "pre-commit"];
+    let _ = std::fs::remove_file(at.join(".git/ran"));
+    run.bare(&hook).exits(0);
+    assert!(at.join(".git/ran").exists());
 }
 
 /// A team's shared checkout runs with umask 002: its group writes what a verb made, as with git.

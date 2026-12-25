@@ -5,6 +5,7 @@
 
 use std::path::Path;
 
+use specforge_common::slashed;
 use specforge_effects::git::{
     Author, Committed, DiffQuery, DiffSide, Git as _, GitError, GitPlace, HandedMessage, Planned,
     Recording, Removal, Sha,
@@ -598,7 +599,7 @@ pub(crate) fn record(
         None => gix_port
             .tree(place, &sha, Path::new(""))?
             .into_iter()
-            .map(|(path, _)| path.to_string_lossy().replace('\\', "/"))
+            .map(|(path, _)| slashed(&path))
             .collect(),
     };
     Ok(Committed {

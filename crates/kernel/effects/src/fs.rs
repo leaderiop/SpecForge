@@ -282,7 +282,7 @@ pub fn held(
             host_state: false,
         });
     }
-    match Contained::new(roots, lookup).resolve(&request.path, name) {
+    match Contained::new(roots, lookup).on_disk(&request.path, name) {
         Ok(resolved) if resolved.host_state => Err(OutcomeClass::Denied),
         Ok(resolved) if resolved.exists && resolved.case.is_none() => Ok(resolved),
         Ok(_) => Err(OutcomeClass::Missing),

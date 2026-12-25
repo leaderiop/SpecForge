@@ -123,7 +123,7 @@ fn walk(
                 "" => format!("<{}>/{relative}", resolved.root),
                 rel => format!("<{}>/{rel}/{relative}", resolved.root),
             };
-            let Ok(entry) = contained.resolve(&written, resolved.root.clone()) else {
+            let Ok(entry) = contained.on_disk(&written, resolved.root.clone()) else {
                 continue;
             };
             if entry.withheld {

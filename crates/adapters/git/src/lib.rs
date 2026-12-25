@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 
 use gix::bstr::ByteSlice as _;
 use gix::sec::trust::DefaultForLevel as _;
+use specforge_common::slashes;
 use specforge_effects::git::{
     Blob, CommitFile, DiffQuery, DiffSide, Git, GitBlob, GitBranch, GitBranchRef, GitError,
     GitFileDiff, GitLog, GitPlace, GitRemote, GitStash, GitStatus, GitSubmodule, GitWorktree,
@@ -199,7 +200,7 @@ fn composes(repo: &gix::Repository) -> bool {
 
 /// `path` as a slash-separated tree path; `None` when it is not UTF-8 (a tree path the host could not name back).
 fn tree_path(path: &Path) -> Option<String> {
-    path.to_str().map(|p| p.replace('\\', "/"))
+    path.to_str().map(|p| slashes(p).into_owned())
 }
 
 /// The tree of `commit`, and its subtree at `dir` (`None` when the commit holds no directory there).

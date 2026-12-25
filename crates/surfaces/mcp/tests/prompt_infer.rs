@@ -667,13 +667,7 @@ fn entity_ids(entities: &Value) -> Vec<String> {
 #[specforge_test(requirement = "FEATURE-053")]
 fn infer_file_scope_agrees_with_find_spec_for_source() {
     let (mut server, _dir) = anchored_project();
-    for spelling in [
-        "src/login.rs",
-        "./src/login.rs",
-        "src\\login.rs",
-        "src",
-        "login.rs",
-    ] {
+    for spelling in ["src/login.rs", "./src/login.rs", "src", "login.rs"] {
         let infer = prompt_payload(&infer(
             &mut server,
             json!({"scope": format!("file:{spelling}")}),
@@ -686,6 +680,9 @@ fn infer_file_scope_agrees_with_find_spec_for_source() {
         assert_eq!(infer["match_mode"], tool["match_mode"], "{spelling}");
         assert_eq!(entity_ids(&tool["entities"]), ["alpha"], "{spelling}");
     }
+    // a separator on Windows, a character of a name elsewhere
+    let tool = find_spec_for_source(&mut server, "src\\login.rs");
+    assert_eq!(entity_ids(&tool["entities"]).is_empty(), cfg!(not(windows)));
     let tool = find_spec_for_source(&mut server, "src/login.rs");
     let alpha = &tool["entities"][0];
     assert_eq!(alpha["kind"], "requirement");

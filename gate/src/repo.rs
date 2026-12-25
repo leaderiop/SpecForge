@@ -317,8 +317,11 @@ fn dependencies(root: &Path, package: &Value) -> Result<Vec<Dependency>, String>
 
 /// `path` relative to `root`, `/`-separated (`""` for the root itself); None outside it.
 fn relative(root: &Path, path: &Path) -> Option<String> {
-    let inside = path.strip_prefix(root).ok()?;
-    Some(inside.to_string_lossy().replace('\\', "/"))
+    let inside = path.strip_prefix(root).ok()?.to_string_lossy();
+    Some(match cfg!(windows) {
+        true => inside.replace('\\', "/"),
+        false => inside.into_owned(),
+    })
 }
 
 /// `base/rel` as a repo-relative path: `.` segments vanish, so `join(".", "spec")` is `spec` and

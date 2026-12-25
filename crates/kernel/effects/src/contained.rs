@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, VecDeque};
 use std::ffi::OsString;
 use std::path::{Component, Path, PathBuf};
 
-use specforge_common::find_close_match;
+use specforge_common::{find_close_match, slashed, slashes};
 use specforge_protocol_types::{PrefixProblem, Root, RootedPath};
 
 /// The name of the verbs' scratch root (ADR 0339).
@@ -213,7 +213,7 @@ pub fn landing(lookup: &dyn Lookup, path: &Path) -> PathBuf {
     landed
 }
 
-/// `written` as a rooted path, a `\\` read as `/`: a prefix [`RootedPath::parse`] refuses names no root (E095).
+/// `written`, a spec's text, as a rooted path, a `\\` read as `/` on every system: a prefix [`RootedPath::parse`] refuses names no root (E095).
 fn rooted(written: &str, default: Root) -> Result<RootedPath, Refused> {
     let text = written.replace('\\', "/");
     RootedPath::parse(&text, default).map_err(|problem| match problem {
@@ -306,6 +306,26 @@ impl<'a> Contained<'a> {
         Ok(resolved)
     }
 
+    /// [`Self::resolve`] for a path that is no text of a spec: one a person typed, a request asks for or this disk listed.
+    /// Outside Windows a `\` in it is a character of a name, as it is for the system that opens it.
+    pub fn on_disk(&self, path: &str, default: Root) -> Result<Resolved, Refused> {
+        let text = slashes(path);
+        if !text.contains('\\') {
+            return self.resolve(&text, default);
+        }
+        // `RootedPath::parse` reads a spec's text, in which no name holds one: it is given the prefix alone
+        let (root, path) = match text.starts_with('<').then(|| text.split_once('/')) {
+            Some(Some((prefix, rest))) => (rooted(prefix, default)?.root, rest),
+            Some(None) => return Err(Refused::UnknownRoot(text.to_string())),
+            None => (default, &*text),
+        };
+        self.resolve_rooted(&RootedPath {
+            root,
+            path: path.to_string(),
+            written_root: None,
+        })
+    }
+
     /// [`Self::resolve`]'s lexical half (ADR 0350 D5): `written` read in its root without asking the disk. It refuses
     /// what `resolve` refuses before the disk (an unknown root, an absolute path, a climb out, a path naming nothing);
     /// a link, a case difference and existence are the disk's to say.
@@ -379,9 +399,7 @@ impl<'a> Contained<'a> {
             });
         let withheld = host_state
             || credential(&rel)
-            || real
-                .as_ref()
-                .is_some_and(|real| credential(&real.to_string_lossy().replace('\\', "/")));
+            || real.as_ref().is_some_and(|real| credential(&slashed(real)));
         Ok(Resolved {
             root,
             rel,
@@ -470,7 +488,7 @@ pub fn in_host_state(path: &str) -> bool {
 /// Whether `real`, under `root`, is in the host's own state seen from `root`.
 fn under_host_state(real: &Path, root: &Path) -> bool {
     real.strip_prefix(root)
-        .is_ok_and(|rel| in_host_state(&rel.to_string_lossy().replace('\\', "/")))
+        .is_ok_and(|rel| in_host_state(&slashed(rel)))
 }
 
 /// Whether `real` lands in the project's own state: a named root can be a directory inside it.

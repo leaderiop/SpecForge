@@ -4,7 +4,7 @@
 use std::path::{Component, Path, PathBuf};
 
 use specforge_common::remedy::printable;
-use specforge_common::{Diagnostic, codes};
+use specforge_common::{Diagnostic, codes, slashed};
 use specforge_effects::{Consent, MachineRoot};
 use specforge_project::not_a_root_name;
 
@@ -65,7 +65,7 @@ pub(crate) fn not_a_machine_root(
             }
         }
     }
-    if specforge_effects::contained::withheld(&target.to_string_lossy().replace('\\', "/")) {
+    if specforge_effects::contained::withheld(&slashed(target)) {
         return Some(
             "is named as the host's own state or a credential is, so it is no directory of its own",
         );

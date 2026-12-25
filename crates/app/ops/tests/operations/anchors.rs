@@ -213,9 +213,11 @@ fn the_tightest_match_wins() {
         found("a.rs"),
         (FileMatch::Exact, vec!["rust:p::top".into()])
     );
-    for spelling in ["./a.rs", "a.rs", ".\\a.rs"] {
+    for spelling in ["./a.rs", "a.rs", "sub/.././a.rs"] {
         assert_eq!(found(spelling).1, ["rust:p::top"], "{spelling}");
     }
+    // a separator on Windows, a character of a name elsewhere
+    assert_eq!(found(".\\a.rs").1.is_empty(), cfg!(not(windows)));
     assert_eq!(
         found("./sub"),
         (

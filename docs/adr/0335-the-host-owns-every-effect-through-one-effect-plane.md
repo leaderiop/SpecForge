@@ -53,7 +53,9 @@ a check, a CLI verb or the host's own baseline. It has four ports, each an objec
   (`spec`, `project` or a named root), not in the project; `"<root>/rest"` names the root inside the string. It checks
   lexically (an absolute path or a `..` that climbs is **E094**), then for real, hop by hop (a link that lands outside
   is **E094**), and compares each name with the directory listing (a case variant is **W174** on every OS). A
-  backslash is read as `/` and reported (**W175**). An unknown `<name>` is **E095**. It applies the ADR 0293 D3a
+  backslash in a spec's text is read as `/` and reported (**W175**): a spec is read alike on every OS. In a path a person
+  typed, a guest asks for or the disk listed it is a separator on Windows alone (`Contained::on_disk`): elsewhere
+  `logs\out` is a file of that name, never `logs/out`. An unknown `<name>` is **E095**. It applies the ADR 0293 D3a
   credential deny-list. A suggestion is only ever drawn from a parent `Contained` holds.
 - **A `spec_root` outside the project** (ADR 0145 D4) is its own root: `spec`-rooted paths are contained in it, and
   `Roots` flags it as outside, so a grant can treat it as an outside root.

@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use serde::Serialize;
-use specforge_common::{ProjectRoot, codes};
+use specforge_common::{ProjectRoot, codes, slashed};
 use specforge_effects::contained::temp_root;
 use specforge_effects::grant::one_line;
 use specforge_effects::{
@@ -479,11 +479,6 @@ pub struct Located {
     pub rel: String,
     /// Where it lands, links resolved.
     pub at: PathBuf,
-}
-
-/// `path` with `/` between its components.
-fn slashed(path: &Path) -> String {
-    path.to_string_lossy().replace('\\', "/")
 }
 
 /// A refusal of an fs answer of `class` for the path `shown`.

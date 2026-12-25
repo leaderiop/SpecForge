@@ -224,7 +224,7 @@ impl FakeFs {
                     .keys()
                     .filter_map(|f| f.strip_prefix(&root).ok())
                     .filter(|f| f.starts_with(rel) || rel.is_empty())
-                    .map(|f| f.to_string_lossy().replace('\\', "/"))
+                    .map(specforge_common::slashed)
                     .filter(|f| !crate::contained::in_host_state(f))
                     .filter(|f| {
                         glob.as_deref()

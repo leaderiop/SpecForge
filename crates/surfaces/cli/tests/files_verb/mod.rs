@@ -47,6 +47,31 @@ fn stat_answers_each_path_kind_and_size() {
     insta::assert_json_snapshot!("files_stat", steady(run.answer()));
 }
 
+/// Outside Windows a `\` is a character of a name, for every file verb.
+#[cfg(not(windows))]
+#[test]
+fn a_path_typed_with_a_backslash_is_the_file_of_that_name() {
+    let project = project();
+    let root = project.root().to_path_buf();
+    std::fs::write(root.join("src\\main.rs"), "by name\n").unwrap();
+    let files = |args: &[&str]| {
+        let args = [&["files"], args].concat();
+        Cli::on(&project).run(&args).exits(0)
+    };
+    let read = files(&["read", "src\\main.rs"]);
+    assert!(read.stdout.contains("by name"), "{}", read.stdout);
+    let listed = files(&["list", "--pick", ".entries[].path"]).stdout;
+    assert!(
+        listed.lines().any(|line| line == "src\\main.rs"),
+        "{listed}"
+    );
+    let found = files(&["search", "by name"]);
+    assert!(found.stdout.contains(r"src\\main.rs"), "{}", found.stdout);
+    files(&["move", "src\\main.rs", "src\\new.rs"]);
+    files(&["remove", "src\\new.rs"]);
+    assert!(root.join("src/main.rs").exists() && !root.join("src\\new.rs").exists());
+}
+
 #[test]
 fn list_honours_gitignore_and_never_lists_the_hosts_state() {
     let project = project();

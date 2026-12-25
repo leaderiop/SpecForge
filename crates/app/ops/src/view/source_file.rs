@@ -175,7 +175,6 @@ mod tests {
         for named in [
             "src/a.rs",
             "./src//a.rs",
-            "src\\a.rs",
             "src/./a.rs",
             "src/../src/a.rs",
             absolute.as_str(),
@@ -183,6 +182,13 @@ mod tests {
         ] {
             assert_eq!(keyed(&project, named).unwrap(), "src/a.rs", "{named}");
         }
+        // a separator on Windows, a character of a name elsewhere
+        let by_name = if cfg!(windows) {
+            "src/a.rs"
+        } else {
+            "src\\a.rs"
+        };
+        assert_eq!(keyed(&project, "src\\a.rs").unwrap(), by_name);
         let view = project.view();
         for named in [
             ".",
@@ -205,7 +211,6 @@ mod tests {
         for named in [
             "../x",
             "/x",
-            "\\x",
             "C:\\x",
             "c:/x",
             elsewhere.as_str(),

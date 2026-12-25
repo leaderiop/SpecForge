@@ -4,6 +4,7 @@
 use std::path::{Path, PathBuf};
 
 use serde_json::Value;
+use specforge_common::slashed;
 use specforge_effects::git::{Git, Located, locate_within};
 use specforge_protocol_types::{CommitFact, GitFacts, PathFact, shell};
 
@@ -89,7 +90,7 @@ impl<'a> Place<'a> {
         (self.worktree.into_iter().chain([self.root])).find_map(|base| {
             let real = std::fs::canonicalize(base).unwrap_or_else(|_| base.to_path_buf());
             let rel = landed.strip_prefix(&real).ok()?;
-            Some((base, rel.to_string_lossy().replace('\\', "/")))
+            Some((base, slashed(rel)))
         })
     }
 }
