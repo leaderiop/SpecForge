@@ -254,6 +254,8 @@ struct Plan {
     links: Paths,
     /// Those of them whose file is merged under the name a side gave it: nothing stands at the old one.
     renamed: Paths,
+    /// Whether the attributes on the disk come before the index's, as for `git restore`.
+    by_disk: bool,
 }
 
 impl Plan {

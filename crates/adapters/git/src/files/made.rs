@@ -11,7 +11,10 @@ use specforge_common::remedy::printable;
 use specforge_effects::git::GitError;
 use specforge_effects::leftover::{Leftover, whole};
 
-use super::{Files, Labels, Paths, Plan, STAGES, Stands, announced, attributes, is_link, unread};
+use super::{
+    Files, Labels, Paths, Plan, STAGES, Stands, Way, announced, attributes, converted, copied,
+    is_link, unread,
+};
 use crate::failed;
 
 /// A file to put in the worktree.
@@ -49,14 +52,26 @@ impl Files<'_> {
         merged: Option<(&mut git2::Index, &Labels)>,
     ) -> Result<Made, GitError> {
         let dir = scratch(self.repo).map_err(|e| failed(&self.what, &e))?;
-        let rules = Rules::of(self, plan)?;
+        let conflicted = merged.as_ref().map(|(merged, _)| &**merged);
+        let rules = Rules::of(self, plan, conflicted, false)?;
         let mut files = Vec::new();
         let written = plan.write.values().filter(|entry| !is_link(entry));
-        // by themselves, for a file is written by the attributes the index has
-        let (first, rest): (Vec<_>, Vec<_>) = written.partition(|entry| attributes(&entry.path));
-        let mut rounds = vec![rest, first];
+        // the untracked files of a stash, which has no entry for them
+        let (tracked, loose): (Vec<_>, Vec<_>) =
+            written.partition(|entry| plan.by_disk || plan.index.contains_key(&entry.path));
+        let beside = match loose.is_empty() {
+            true => Rules::default(),
+            false => Rules::of(self, plan, conflicted, true)?,
+        };
+        let mut rounds = Vec::new();
+        for (written, rules) in [(loose, &beside), (tracked, &rules)] {
+            // by themselves, for a file is written by the attributes the index has
+            let (first, rest): (Vec<_>, Vec<_>) =
+                (written.into_iter()).partition(|entry| attributes(&entry.path));
+            rounds.extend([(rest, rules), (first, rules)]);
+        }
         let mut tops = 0..;
-        while let Some(now) = rounds.pop() {
+        while let Some((now, rules)) = rounds.pop() {
             if now.is_empty() {
                 continue;
             }
@@ -71,7 +86,7 @@ impl Files<'_> {
                     .map_err(|e| failed(&self.what, &e))?;
             }
             let top = dir.path().join(tops.next().unwrap_or(0).to_string());
-            self.checked_out(&top, &mut source, None, &rules)?;
+            self.checked_out(&top, &mut source, None, rules)?;
             let (whole, alone) = apart(&top, now).map_err(|path| self.unwritten(&path))?;
             files.extend(whole.into_iter().map(|entry| One {
                 at: top.join(gix::path::from_byte_slice(&entry.path)),
@@ -79,7 +94,7 @@ impl Files<'_> {
                 runs: entry.mode & 0o111 != 0,
                 id: Some(entry.id),
             }));
-            rounds.extend(alone.into_iter().rev().map(|entry| vec![entry]));
+            rounds.extend(alone.into_iter().rev().map(|entry| (vec![entry], rules)));
         }
         if let Some((merged, labels)) = merged
             && plan.conflicts.iter().any(|path| !plan.links.contains(path))
@@ -119,7 +134,8 @@ impl Files<'_> {
         Ok(())
     }
 
-    /// `source` written in the folder `top`, made for it, by `rules`.
+    /// `source` written in the folder `top`, made for it, by `rules`. Refused where they name a program or an encoding for
+    /// a file: libgit2 does neither, and what it would write is not the file.
     fn checked_out(
         &self,
         top: &Path,
@@ -152,13 +168,18 @@ impl Files<'_> {
                 .and_then(|checkout| checkout.their_label(&labels.theirs))
                 .map_err(|e| write(&e))?;
         }
-        git2::Repository::open(self.repo.path())
-            .and_then(|mut repo| {
-                repo.set_workdir(top, false)?;
-                repo.set_index(&mut index)?;
-                repo.checkout_index(Some(source), Some(&mut checkout))
-            })
-            .map_err(|e| write(&e))
+        let mut repo = git2::Repository::open(self.repo.path()).map_err(|e| write(&e))?;
+        (repo.set_workdir(top, false))
+            .and_then(|()| repo.set_index(&mut index))
+            .map_err(|e| write(&e))?;
+        let config = (self.repo.config()).map_err(|e| failed("read the config", &e))?;
+        for entry in source.iter() {
+            let path = gix::path::from_byte_slice(&entry.path);
+            if let Some(why) = converted(&repo, path, Way::Out(&config))? {
+                return Err(write(&format!("{why}: use git for it")));
+            }
+        }
+        (repo.checkout_index(Some(source), Some(&mut checkout))).map_err(|e| write(&e))
     }
 
     /// What libgit2 wrote under `dir` for the conflicts, `top` its worktree: it names some of them itself.
@@ -256,7 +277,13 @@ enum Rule {
 }
 
 impl Rules {
-    fn of(files: &Files<'_>, plan: &Plan) -> Result<Self, GitError> {
+    /// Those of `plan`, `merged` its conflicts. `beside`: for the untracked files of a stash, which are written last.
+    fn of(
+        files: &Files<'_>,
+        plan: &Plan,
+        merged: Option<&git2::Index>,
+        beside: bool,
+    ) -> Result<Self, GitError> {
         let mut asked = Paths::new();
         for path in plan.write.keys().chain(&plan.conflicts) {
             let folders = (path.iter().enumerate()).filter(|(_, byte)| **byte == b'/');
@@ -266,7 +293,11 @@ impl Rules {
         }
         let mut rules = Rules::default();
         for path in asked {
-            match Rule::of(files, plan, &path)? {
+            let rule = match plan.by_disk {
+                true => Rule::by_disk(files, plan, &path)?,
+                false => Rule::by_index(files, plan, merged, beside, &path)?,
+            };
+            match rule {
                 None => {}
                 Some(Rule::Held(entry)) => rules.held.push(unread(&entry, 0, 0)),
                 Some(Rule::Loose(text)) => _ = rules.loose.insert(path, text),
@@ -277,17 +308,62 @@ impl Rules {
 }
 
 impl Rule {
-    /// The one at `path`: the index's and, where it has none, the file that is there and stays.
-    fn of(files: &Files<'_>, plan: &Plan, path: &[u8]) -> Result<Option<Self>, GitError> {
-        if let Some(held) = files.index.get_path(gix::path::from_byte_slice(path), 0) {
-            return Ok(Some(Rule::Held(held)));
+    /// The one at `path` for a switch, a merge, a reset or a stash: the one that stands there once `plan` is done. The
+    /// untracked files of a stash (`beside`) are written after that, and no index has theirs: git reads the disk, then those
+    /// that come with them. They are for no tracked file.
+    fn by_index(
+        files: &Files<'_>,
+        plan: &Plan,
+        merged: Option<&git2::Index>,
+        beside: bool,
+        path: &[u8],
+    ) -> Result<Option<Self>, GitError> {
+        let new = plan.write.get(path).map(copied).map(Rule::Held);
+        if new.is_some() && plan.index.contains_key(path) {
+            return Ok(new);
         }
-        let written = plan.write.contains_key(path) || plan.conflicts.contains(path);
-        let goes = plan.gone.contains(path) || plan.loose.contains(path);
-        if written || goes {
-            return Ok(None);
+        if plan.conflicts.contains(path) {
+            let left = merged.map(|merged| files.left_by(merged, path));
+            return Ok(left.transpose()?.flatten().map(Rule::Held));
         }
-        Ok(files.attributes_there(path)?.map(Rule::Loose))
+        if !plan.gone.contains(path) && !plan.loose.contains(path) {
+            let held = files.index.get_path(gix::path::from_byte_slice(path), 0);
+            if let Some(held) = held.filter(|_| !beside) {
+                return Ok(Some(Rule::Held(held)));
+            }
+            if let Some(text) = files.attributes_there(path)? {
+                return Ok(Some(Rule::Loose(text)));
+            }
+        }
+        Ok(new.filter(|_| beside))
+    }
+
+    /// The one at `path` for `git restore`, which looks on the disk first, once for a folder, then in the index as the verb
+    /// has it. git takes a file off before it writes it again, so one that is written is not on the disk by then, unless a
+    /// file before it in its folder is written first and has them read.
+    fn by_disk(files: &Files<'_>, plan: &Plan, path: &[u8]) -> Result<Option<Self>, GitError> {
+        let (new, held) = (plan.write.get(path), files.held.get(path));
+        let folder = path[..path.len() - b".gitattributes".len()].to_vec();
+        let early = plan.write.range(folder..).next();
+        let goes = new.is_some() || plan.gone.contains(path);
+        let text = match goes && early.is_none_or(|(early, _)| early.as_slice() >= path) {
+            true => None,
+            false => files.attributes_there(path)?,
+        };
+        Ok(match (text, new) {
+            // the new one is written where this one would be read
+            (Some(text), Some(new)) => {
+                let mut there = copied(new);
+                there.id = (files.repo.blob(&text)).map_err(|e| failed(&files.what, &e))?;
+                Some(Rule::Held(there))
+            }
+            (Some(text), None) => Some(Rule::Loose(text)),
+            // of a conflict, git reads our side
+            (None, _) if files.unmerged.contains(path) => {
+                (files.index.get_path(gix::path::from_byte_slice(path), 2)).map(Rule::Held)
+            }
+            (None, new) => new.or(held).map(copied).map(Rule::Held),
+        })
     }
 }
 
@@ -299,5 +375,33 @@ impl Files<'_> {
             return Ok(None);
         }
         (std::fs::read(&at).map(Some)).map_err(|e| failed("read the attributes", &e))
+    }
+
+    /// What the conflict of `merged` at `path` leaves there: both texts with their marks, or the one a side still has.
+    fn left_by(
+        &self,
+        merged: &git2::Index,
+        path: &[u8],
+    ) -> Result<Option<git2::IndexEntry>, GitError> {
+        let failing = |e: git2::Error| failed(&self.what, &e);
+        let side = |stage: i32| merged.get_path(gix::path::from_byte_slice(path), stage);
+        let (mut ours, theirs) = match (side(2), side(3)) {
+            (Some(ours), Some(theirs)) => (ours, theirs),
+            (ours, theirs) => return Ok(ours.or(theirs)),
+        };
+        let text = |entry: &git2::IndexEntry| {
+            let blob = self.repo.find_blob(entry.id).map_err(failing)?;
+            Ok(blob.content().to_vec())
+        };
+        let before = side(1).as_ref().map(text).transpose()?.unwrap_or_default();
+        let texts = [before, text(&ours)?, text(&theirs)?];
+        let [before, own, other] = texts.each_ref().map(|text| {
+            let mut input = git2::MergeFileInput::new();
+            input.content(text);
+            input
+        });
+        let left = git2::merge_file(&before, &own, &other, None).map_err(failing)?;
+        ours.id = self.repo.blob(left.content()).map_err(failing)?;
+        Ok(Some(ours))
     }
 }

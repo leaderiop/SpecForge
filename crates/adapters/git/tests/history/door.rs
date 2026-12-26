@@ -712,6 +712,12 @@ fn a_file_written_through_a_filter_driver_refuses_the_verb() {
     let (dir, repo) = forked();
     repo.write(".gitattributes", "a.txt filter=mask\n");
     repo.commit_all("attributes");
+    // git reads the attributes of the side it goes to
+    let changed = [
+        (0o100_644, "a.txt", "side\n"),
+        (0o100_644, "new.txt", "new\n"),
+    ];
+    super::written::beside(&repo, &changed);
     // git writes a file as it is when its driver is not configured
     (Gix::default().switch(&place(&repo), "side", SwitchTo::Existing)).unwrap();
     (Gix::default().switch(&place(&repo), "main", SwitchTo::Existing)).unwrap();

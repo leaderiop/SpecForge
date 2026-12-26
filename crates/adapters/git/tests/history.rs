@@ -39,6 +39,8 @@ mod picking;
 mod racy;
 #[path = "history/removing.rs"]
 mod removing;
+#[path = "history/ruled.rs"]
+mod ruled;
 #[path = "history/spike.rs"]
 mod spike;
 #[path = "history/typed.rs"]

@@ -42,7 +42,10 @@ impl Files<'_> {
         }
         let mut named = known;
         named.retain(|path| specs.matches(path));
-        let mut plan = Plan::default();
+        let mut plan = Plan {
+            by_disk: true,
+            ..Plan::default()
+        };
         let mut stuck = Paths::new();
         // the files, unless only their entries are asked for
         let files = restoring.worktree || !restoring.staged;

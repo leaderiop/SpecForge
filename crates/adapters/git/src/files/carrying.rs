@@ -48,7 +48,6 @@ impl Files<'_> {
             ));
         }
         self.indexed(&plan)?;
-        self.undriven(&land)?;
         let mut sides = Vec::new();
         if let Some((merged, _)) = &merged {
             sides.extend(merged.iter().filter(|side| side.flags & STAGES != 0));
@@ -194,19 +193,6 @@ impl Files<'_> {
     ) -> Result<T, GitError> {
         let mut journal = Journal::of(scratch).map_err(|e| failed(&self.what, &e))?;
         change(self, &mut journal).map_err(|why| journal.back(&why, self.repo.path()))
-    }
-
-    /// Refused where one of `paths` is written through a program its attributes name, or in an encoding of theirs: libgit2
-    /// does neither, and what it would write is not the file.
-    fn undriven(&self, paths: &Paths) -> Result<(), GitError> {
-        let config = (self.repo.config()).map_err(|e| failed("read the config", &e))?;
-        for path in paths {
-            let path = gix::path::from_byte_slice(path);
-            if let Some(why) = converted(self.repo, path, Way::Out(&config))? {
-                return Err(failed(&self.what, &format!("{why}: use git for it")));
-            }
-        }
-        Ok(())
     }
 
     /// The index in memory as `plan` has it.
