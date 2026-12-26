@@ -41,6 +41,8 @@ mod racy;
 mod removing;
 #[path = "history/spike.rs"]
 mod spike;
+#[path = "history/typed.rs"]
+mod typed;
 #[path = "history/worktrees.rs"]
 mod worktrees;
 #[path = "history/writes.rs"]

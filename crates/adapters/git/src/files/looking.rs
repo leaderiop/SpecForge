@@ -381,12 +381,39 @@ impl Files<'_> {
                     printable(&path)
                 )));
             }
+            if part.len() < path.len() && self.at(part)?.join(".git").symlink_metadata().is_ok() {
+                let own = String::from_utf8_lossy(part);
+                return Ok(Reached::Nothing(format!(
+                    "is in {}, a repository of its own: stage it from there",
+                    printable(&own)
+                )));
+            }
             above = part;
         }
         Ok(match end.is_dir() {
             true => Reached::Folder,
-            false => Reached::File,
+            false if kept(&end) => Reached::File,
+            false => Reached::Nothing(NEITHER.into()),
         })
+    }
+}
+
+/// Why a pipe, a socket or a device is not taken in.
+const NEITHER: &str = "is no file, link or folder, and git keeps no other: leave it out";
+
+fn kept(meta: &std::fs::Metadata) -> bool {
+    meta.is_file() || meta.is_symlink() || meta.is_dir()
+}
+
+/// Refused where what is at `path` under `top` is of a kind git does not keep: libgit2 opens a pipe and waits for who writes to
+/// it.
+pub(crate) fn refuse_other(top: &Path, path: &Path) -> Result<(), GitError> {
+    match top.join(path).symlink_metadata() {
+        Ok(meta) if !kept(&meta) => Err(GitError(format!(
+            "{} {NEITHER}",
+            printable(&path.display().to_string())
+        ))),
+        _ => Ok(()),
     }
 }
 

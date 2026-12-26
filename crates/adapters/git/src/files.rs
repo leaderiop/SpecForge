@@ -22,7 +22,7 @@ mod carrying;
 mod cone;
 mod fresh;
 mod journal;
-mod looking;
+pub(crate) mod looking;
 mod made;
 mod parting;
 mod restoring;

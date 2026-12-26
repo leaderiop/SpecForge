@@ -11,6 +11,7 @@ use specforge_effects::git::{GitError, GitPlace, Staging};
 
 use crate::comparing::typed;
 use crate::failed;
+use crate::files::looking::refuse_other;
 use crate::files::{Files, Paths, Way, announced, assumed, converted, head_commit, tree_of};
 use crate::racy::write_index;
 use crate::write::only_left_out;
@@ -98,6 +99,7 @@ fn as_it_is(
     index: &mut git2::Index,
     path: &Path,
 ) -> Result<(), GitError> {
+    refuse_other(&place.toplevel, path)?;
     staged_once(&place.toplevel, path)?;
     if let Some(why) = converted(repo, path, Way::In)? {
         return Err(GitError(format!("{why}: stage it with git")));

@@ -4,7 +4,7 @@
 
 use specforge_effects::git::{GitError, GitPlace, Sha};
 
-use super::looking::LEFT;
+use super::looking::{LEFT, refuse_other};
 use super::{
     ASSUMED, Entries, Files, Labels, Paths, Stands, Way, announced, converted, copied, entries,
     head_commit, is_link, same, skipped, tree_in, tree_of, unmerged, unread,
@@ -284,6 +284,7 @@ impl Files<'_> {
     /// The file at `path` in the repository's store, and its entry.
     fn read(&mut self, path: &[u8]) -> Result<git2::IndexEntry, GitError> {
         let at = gix::path::from_byte_slice(path);
+        refuse_other(self.top, at)?;
         if let Some(why) = converted(self.repo, at, Way::In)? {
             return Err(failed(&self.what, &format!("{why}: use git for it")));
         }
