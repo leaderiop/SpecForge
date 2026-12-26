@@ -43,6 +43,8 @@ mod removing;
 mod ruled;
 #[path = "history/spike.rs"]
 mod spike;
+#[path = "history/stashed.rs"]
+mod stashed;
 #[path = "history/typed.rs"]
 mod typed;
 #[path = "history/worktrees.rs"]

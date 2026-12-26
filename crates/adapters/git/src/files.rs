@@ -15,6 +15,7 @@ use std::path::{Path, PathBuf};
 use specforge_common::remedy::printable;
 use specforge_effects::git::{GitError, GitPlace};
 
+use crate::comparing::{composes, listed};
 use crate::failed;
 use crate::racy::Stamp;
 
@@ -469,11 +470,13 @@ impl<'r> Files<'r> {
     /// file whose own change would be lost refuses it (`reset --merge`). An edit under `skip-worktree` or
     /// `assume-unchanged` that would be written over refuses either.
     pub(crate) fn back(mut self, goal: &Entries, lose: bool) -> Result<(), GitError> {
-        let plan = self.backwards(goal, lose)?;
+        let plan = self.backwards(goal, lose, &Paths::new())?;
         self.done(plan, None)
     }
 
-    fn backwards(&mut self, goal: &Entries, lose: bool) -> Result<Plan, GitError> {
+    /// What [`Files::back`] does, nothing of it done yet. `first`: the files no index holds that go before it, as a disk
+    /// lists them.
+    fn backwards(&mut self, goal: &Entries, lose: bool, first: &Paths) -> Result<Plan, GitError> {
         let mut plan = Plan::default();
         let (mut tracked, mut absent) = (Paths::new(), Paths::new());
         let changed = match lose {
@@ -481,6 +484,11 @@ impl<'r> Files<'r> {
                 let mut changed = self.changed(None)?;
                 let misspelt = self.misspelt(&mut self.held.values())?;
                 changed.extend(misspelt.into_iter().map(|path| (path, true)));
+                // one of them may be the file of an entry that spells its accents another way: it is not there by then
+                let composed = composes(self.repo);
+                let twice =
+                    (self.held.keys()).filter(|path| first.contains(&listed(path, composed)));
+                changed.extend(twice.map(|path| (path.clone(), true)));
                 changed
             }
             false => BTreeMap::new(),

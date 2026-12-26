@@ -53,7 +53,7 @@ pub(crate) fn push<'r>(
         return Ok(None);
     };
     let mut back = Files::of(repo, place, WHAT)?;
-    let mut plan = back.backwards(&head, true)?;
+    let mut plan = back.backwards(&head, true, &loose)?;
     plan.loose = loose;
     if !untracked {
         // git deletes these: nobody asked to lose them, and the stash would not have them
