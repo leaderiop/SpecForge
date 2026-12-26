@@ -80,7 +80,7 @@ pub fn commit(verbs: &Verbs, request: &CommitRequest) -> Result<CommitAnswer, Op
         ));
     }
     let staging = Staging {
-        add: held_from_top(verbs, &place, &request.add)?,
+        add: added(verbs, &place, &request.add)?,
         remove: held_from_top(verbs, &place, &request.remove)?,
         all: request.all,
         force: request.force,
@@ -143,7 +143,7 @@ pub struct AddRequest {
 /// status after.
 pub fn add(verbs: &Verbs, request: &AddRequest) -> Result<super::StatusAnswer, OpError> {
     let place = verbs.place_to_write("add")?;
-    let mut add = held_from_top(verbs, &place, &request.paths)?;
+    let mut add = added(verbs, &place, &request.paths)?;
     if add.is_empty() && request.all {
         add.push("*".to_string());
     }
@@ -281,6 +281,19 @@ pub(super) fn held_from_top(
     from_top_by(verbs, place, typed, |at, path| {
         as_typed(at, &verbs.cwd().join(path))
     })
+}
+
+/// [`held_from_top`] of what is to be staged. A folder typed as one keeps its slash: git then takes it in whatever the case of
+/// its name.
+fn added(verbs: &Verbs, place: &GitPlace, typed: &[PathBuf]) -> Result<Vec<String>, OpError> {
+    let mut paths = held_from_top(verbs, place, typed)?;
+    for (path, typed) in paths.iter_mut().zip(typed) {
+        let last = typed.as_os_str().as_encoded_bytes().last();
+        if last.is_some_and(|byte| std::path::is_separator(char::from(*byte))) && path != "*" {
+            path.push('/');
+        }
+    }
+    Ok(paths)
 }
 
 /// `at`, where `written` landed, with the names it ends with in the case they were typed in: a system that takes two

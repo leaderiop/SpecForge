@@ -218,3 +218,27 @@ fn a_commit_takes_in_a_path_typed_in_another_case() {
     let made: serde_json::Value = serde_json::from_str(&run.stdout).unwrap();
     assert_eq!(made["files"], serde_json::json!(["Docs/new", "a.txt"]));
 }
+
+/// As git: a folder typed with its slash is taken in, in whatever case, and one that has nothing new is not refused; its name
+/// alone is, by the one it has. A slash makes no folder of a file.
+#[test]
+fn a_folder_typed_with_its_slash_is_taken_in_in_any_case() {
+    let (project, repo, _) = committed();
+    repo.write("Docs/new", "new\n").write("a.txt", "edited\n");
+    if !repo.dir().join("DOCS").exists() {
+        return;
+    }
+    let refused = git(&project, &["add", "docs"]).exits(1);
+    assert!(refused.stdout.contains("docs is Docs here"));
+    git(&project, &["add", "A.TXT/"]).exits(1);
+    git(&project, &["add", "docs/"]).exits(0);
+    git(&project, &["add", "docs/"]).exits(0);
+    let staged = git(&project, &["diff", "--staged", "--pick", ".files[].path"]).exits(0);
+    assert_eq!(staged.stdout, "Docs/new\n");
+    repo.write("Docs/Sub/more", "new\n");
+    let commit = ["commit", "-m", "x", "--add", "DOCS/sub/"];
+    let run = git(&project, &commit).exits(0);
+    let made: serde_json::Value = serde_json::from_str(&run.stdout).unwrap();
+    let files = serde_json::json!(["Docs/Sub/more", "Docs/new"]);
+    assert_eq!(made["files"], files);
+}

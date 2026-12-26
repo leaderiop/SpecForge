@@ -117,7 +117,7 @@ fn what_is_no_file_is_refused_and_never_opened() {
 }
 
 /// A name typed in another case is a file of the worktree's by the folders on the way to it, or it is refused: what is typed is
-/// never passed over without a word, alone or with others.
+/// never passed over without a word, alone or with others. One with its slash is such a folder, as in git.
 #[test]
 fn a_name_typed_in_another_case_is_staged_or_refused() {
     let made = |index: &str, disk: &str| {
@@ -249,6 +249,52 @@ fn a_name_typed_in_another_case_is_staged_or_refused() {
             false,
             Err("is Docs/Sub here"),
         ),
+        // with its slash it is a folder, and all that is new in it is taken in, or nothing where there is none
+        (
+            "Docs",
+            "Docs",
+            &["docs/"],
+            false,
+            Ok(&["Added Docs/Sub/deep", "Added Docs/new"]),
+        ),
+        (
+            "Docs",
+            "Docs",
+            &["DOCS/sub/", "a.txt"],
+            false,
+            Ok(&["Added Docs/Sub/deep", "Modified a.txt"]),
+        ),
+        (
+            "Docs",
+            "docs",
+            &["DOCS/"],
+            false,
+            Ok(&["Added Docs/Sub/deep", "Added Docs/new"]),
+        ),
+        (
+            "Docs",
+            "Docs",
+            &["fresh/"],
+            false,
+            Ok(&["Added Fresh/Two/two"]),
+        ),
+        ("Docs", "Docs", &["EMPTY/"], false, Ok(&[])),
+        ("Docs", "Docs", &["OBJS/"], false, Ok(&[])),
+        ("Docs", "Docs", &["DIR/"], false, Ok(&[])),
+        (
+            "Docs",
+            "Docs",
+            &["A.TXT/"],
+            false,
+            Err("did not match any files"),
+        ),
+        (
+            "Docs",
+            "Docs",
+            &["a.txt/"],
+            false,
+            Err("did not match any files"),
+        ),
         ("Docs", "Docs", &["fresh"], false, Err("is Fresh here")),
         ("Docs", "Docs", &["new.txt"], false, Err("is New.txt here")),
         ("Docs", "Docs", &["A.TXT"], false, Err("is a.txt here")),
@@ -284,6 +330,20 @@ fn a_name_typed_in_another_case_is_staged_or_refused() {
                 assert_eq!(staged, [""; 0], "{add:?}");
             }
         }
+    }
+}
+
+/// With its slash a name is a folder's: the files that stood in one whose place a file has are gone, and that file is not named.
+#[test]
+fn a_name_with_its_slash_is_no_file_s() {
+    let (dir, repo) = forked();
+    std::fs::remove_dir_all(dir.path().join("dir")).unwrap();
+    repo.write("dir", MINE).write("a.txt", MINE);
+    staging(&repo, &["dir/"], false).1.unwrap();
+    assert_eq!(staged(&repo), ["Deleted dir/one", "Deleted dir/two"]);
+    for path in ["a.txt/", "A.TXT/", "DIR/"] {
+        let why = staging(&repo, &[path], false).1.unwrap_err();
+        assert!(why.contains("did not match any files"), "{why}");
     }
 }
 

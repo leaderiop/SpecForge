@@ -6,8 +6,10 @@ use specforge_effects::git::{Git, Staging};
 use specforge_git::Gix;
 use specforge_git::testing::Repo;
 
+use super::door::staged;
 use super::place;
 use super::typed::ends;
+use super::written::folds;
 
 fn paths(repo: &Repo) -> Vec<String> {
     let index = git2::Index::open(&repo.git_dir().join("index")).unwrap();
@@ -298,6 +300,26 @@ fn a_folder_is_a_repository_of_its_own_as_git_answers() {
         wrong.len(),
         wrong.join("\n")
     );
+}
+
+/// One typed in another case, with its slash, is staged by the name it has; one the index has is said by it, where a folder
+/// that has nothing new is not.
+#[test]
+fn a_repository_typed_in_another_case_is_staged_or_named() {
+    let repository = DOTS.iter().find(|dot| dot.0 == "a repository").unwrap();
+    for (holds, now) in [("nothing", "Added p"), ("a commit", "")] {
+        let (_dir, repo) = with(repository, holds);
+        if !folds(repo.write("a.txt", "a\n")) {
+            return;
+        }
+        let add = Staging {
+            add: vec!["P/".into()],
+            ..Staging::default()
+        };
+        let done = Gix::default().stage(&place(&repo), &add);
+        assert_eq!(staged(&repo).concat(), now);
+        assert_eq!(done.is_err(), now.is_empty(), "{done:?}");
+    }
 }
 
 /// The same answer for the untracked files a stash takes.

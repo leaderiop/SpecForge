@@ -53,7 +53,10 @@ pub(crate) fn stage(
         for path in paths.iter().filter(|_| untracked) {
             let loose = match path.trim_end_matches('/') {
                 "" | "*" => worktree.loose(staging.force, &found)?,
-                path => worktree.typed(path.as_bytes(), staging.force, &found)?,
+                name => {
+                    let folder = name.len() < path.len();
+                    worktree.typed(name.as_bytes(), folder, staging.force, &found)?
+                }
             };
             found.extend(loose.into_iter().map(|path| (path, true)));
         }

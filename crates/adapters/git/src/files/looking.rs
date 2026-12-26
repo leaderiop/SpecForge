@@ -308,10 +308,12 @@ impl Files<'_> {
     }
 
     /// Those of [`Files::loose`] that `path` takes in, as a person typed it. Where the index holds nothing at or under it, it
-    /// is never passed over in silence: refused, with why, but for a folder that has nothing new.
+    /// is never passed over in silence: refused, with why, but for a folder that has nothing new. Where it is typed as a folder,
+    /// with its `slash`, the case of its last name is as free as that of the ones before it; without, as git, it is not.
     pub(crate) fn typed(
         &self,
         path: &[u8],
+        slash: bool,
         forced: bool,
         found: &BTreeMap<Vec<u8>, bool>,
     ) -> Result<Paths, GitError> {
@@ -345,7 +347,15 @@ impl Files<'_> {
             let path = listed(path, listing.composed);
             path.rsplit(|byte| *byte == b'/').next().map(<[u8]>::to_vec)
         };
-        if !holds && last(&at) != last(path) {
+        if slash && !folder {
+            // a file where the index has a folder: its files are gone
+            let mut tracked = self.held.keys().chain(&self.unmerged);
+            return match tracked.any(|at| at.starts_with(&under)) {
+                true => Ok(listing.out),
+                false => Err(said("did not match any files")),
+            };
+        }
+        if !holds && !slash && last(&at) != last(path) {
             return Err(named(&at, "here"));
         }
         if !holds && !forced && self.ignored(&at)? {
@@ -358,8 +368,10 @@ impl Files<'_> {
             true => listing.folder(&at)?,
             false => listing.file(&at),
         }
+        // a folder that has nothing new is no mistake, unless it is one entry
+        let passed = holds || slash && !listing.own(&at)?;
         match listing.held_as(&at) {
-            Some(held) if !holds && listing.out.is_empty() => Err(named(&held, "in the index")),
+            Some(held) if !passed && listing.out.is_empty() => Err(named(&held, "in the index")),
             _ => Ok(listing.out),
         }
     }
