@@ -16,7 +16,7 @@ type Said<'a> = (
     Option<(&'a str, &'a str)>,
 );
 
-const SAID: [Said<'_>; 10] = [
+const SAID: [Said<'_>; 31] = [
     (
         Some("ISO-8859-1"),
         b"Ren\xe9 M\xfcller",
@@ -50,6 +50,129 @@ const SAID: [Said<'_>; 10] = [
     ),
     // libgit2 takes the last dot off
     (None, b"Martin Jr.", b"dot\n", Some(("Martin Jr.", "dot"))),
+    // good UTF-8 under a header that names another, or nothing anybody knows
+    (
+        Some("x-nobody"),
+        "René".as_bytes(),
+        "Résumé\n".as_bytes(),
+        Some(("René", "Résumé")),
+    ),
+    (
+        Some(""),
+        "René".as_bytes(),
+        "Résumé\n".as_bytes(),
+        Some(("René", "Résumé")),
+    ),
+    (
+        Some("x-user-defined"),
+        "René".as_bytes(),
+        "Résumé\n".as_bytes(),
+        Some(("René", "Résumé")),
+    ),
+    (
+        Some("ISO-2022-KR"),
+        "a".as_bytes(),
+        "plain\n".as_bytes(),
+        Some(("a", "plain")),
+    ),
+    (
+        Some("ISO-2022-KR"),
+        "René".as_bytes(),
+        "Résumé\n".as_bytes(),
+        Some(("René", "Résumé")),
+    ),
+    (
+        Some("HZ-GB-2312"),
+        "日本語".as_bytes(),
+        "日本語\n".as_bytes(),
+        Some(("日本語", "日本語")),
+    ),
+    (
+        Some("ISO-2022-CN"),
+        "日本語".as_bytes(),
+        "日本語\n".as_bytes(),
+        Some(("日本語", "日本語")),
+    ),
+    (
+        Some("ISO-2022-JP"),
+        "日本語".as_bytes(),
+        "日本語\n".as_bytes(),
+        Some(("日本語", "日本語")),
+    ),
+    (
+        Some("Shift_JIS"),
+        "日本語".as_bytes(),
+        "日本語\n".as_bytes(),
+        Some(("日本語", "日本語")),
+    ),
+    (
+        Some("EUC-JP"),
+        "日本語".as_bytes(),
+        "日本語\n".as_bytes(),
+        Some(("日本語", "日本語")),
+    ),
+    (
+        Some("EUC-KR"),
+        "日本語".as_bytes(),
+        "日本語\n".as_bytes(),
+        Some(("日本語", "日本語")),
+    ),
+    (
+        Some("Big5"),
+        "日本語".as_bytes(),
+        "日本語\n".as_bytes(),
+        Some(("日本語", "日本語")),
+    ),
+    (
+        Some("GBK"),
+        "日本語".as_bytes(),
+        "日本語\n".as_bytes(),
+        Some(("日本語", "日本語")),
+    ),
+    (
+        Some("GB18030"),
+        "日本語".as_bytes(),
+        "日本語\n".as_bytes(),
+        Some(("日本語", "日本語")),
+    ),
+    (
+        Some("windows-1253"),
+        "日本語".as_bytes(),
+        "日本語\n".as_bytes(),
+        Some(("日本語", "日本語")),
+    ),
+    (
+        Some("Shift_JIS"),
+        "日本語".as_bytes(),
+        "Résumé\n".as_bytes(),
+        Some(("日本語", "Résumé")),
+    ),
+    (
+        Some("Shift_JIS"),
+        "Résumé".as_bytes(),
+        "日本語\n".as_bytes(),
+        Some(("Résumé", "日本語")),
+    ),
+    // and what is what its header says
+    (
+        Some("KOI8-R"),
+        b"\xf2\xd5\xd3\xd8",
+        b"\xf2\xd5\xd3\xd8\n",
+        Some(("Русь", "Русь")),
+    ),
+    (
+        Some("GB18030"),
+        b"\xc8\xd5\xb1\xbe",
+        b"\xc8\xd5\xb1\xbe\n",
+        Some(("日本", "日本")),
+    ),
+    (
+        Some("macintosh"),
+        b"Ren\x8e",
+        b"R\x8esum\x8e\n",
+        Some(("René", "Résumé")),
+    ),
+    (Some("US-ASCII"), b"Ren\xe9", b"R\xe9sum\xe9\n", None),
     // a header that lies, and none at all
     (Some("UTF-8"), b"Ren\xe9", b"R\xe9sum\xe9\n", None),
     (
@@ -75,13 +198,19 @@ fn sided(said: &Said<'_>) -> (tempfile::TempDir, Repo, Sha) {
     let changed = changed.unwrap();
     let mut commit: gix::objs::Commit = changed.decode().unwrap().try_into().unwrap();
     commit.author.name = "NAME".into();
-    commit.encoding = said.0.map(Into::into);
+    commit.encoding = said.0.map(|_| "CODE".into());
     commit.message = said.2.into();
-    // gix writes no name with the sign of an address in it, which a letter may hold
+    // gix writes no name with the sign of an address in it, which a letter may hold, and no empty encoding
     let mut bytes = Vec::new();
     commit.write_to(&mut bytes).unwrap();
-    let at = bytes.windows(4).position(|word| word == b"NAME").unwrap();
-    bytes.splice(at..at + 4, said.1.iter().copied());
+    let mut put = |word: &[u8], text: &[u8]| {
+        let at = bytes.windows(4).position(|at| at == word).unwrap();
+        bytes.splice(at..at + 4, text.iter().copied());
+    };
+    put(b"NAME", said.1);
+    if let Some(name) = said.0 {
+        put(b"CODE", name.as_bytes());
+    }
     let side = open.objects.write_buf(gix::objs::Kind::Commit, &bytes);
     let side = side.unwrap().to_string();
     repo.branch("side", &side);
@@ -124,6 +253,13 @@ fn a_pick_takes_the_letters_or_nothing_moves() {
             Some((who, subject)) => {
                 assert!(picked.unwrap().sha.is_some());
                 assert_eq!(head(&repo), (who.into(), None, format!("{subject}\n")));
+                // and the draft of one that records nothing
+                let (_dir, repo, side) = sided(said);
+                let staged =
+                    Gix::default().pick(&super::place(&repo), &side, false, Picking::Staged);
+                staged.unwrap();
+                let draft = std::fs::read_to_string(repo.git_dir().join("MERGE_MSG")).unwrap();
+                assert_eq!(draft, format!("{subject}\n"));
             }
             None => {
                 let refused = picked.unwrap_err().0;
@@ -181,6 +317,20 @@ fn a_revert_and_a_reused_message_take_the_letters_or_are_refused() {
                 );
             }
         }
+    }
+}
+
+/// Only the message is taken by a revert: an author nobody can read does not refuse it.
+#[test]
+fn a_revert_needs_the_message_alone() {
+    let said = |header| (header, &b"Ren\xe9"[..], &b"plain\n"[..], None);
+    for header in [None, Some("x-nobody"), Some("Shift_JIS")] {
+        let (_dir, repo, side) = sided(&said(header));
+        let (git, at) = (Gix::default(), place(&repo));
+        repo.set_ref("refs/heads/main", side.as_str());
+        git.reset(&at, &side, "side", ResetMode::Hard).unwrap();
+        git.pick(&at, &side, true, Picking::Recorded).unwrap();
+        assert!(head(&repo).2.starts_with("Revert \"plain\"\n"));
     }
 }
 

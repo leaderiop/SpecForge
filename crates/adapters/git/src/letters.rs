@@ -48,17 +48,26 @@ impl Letters {
             .any(|page| label.contains_str(page));
         Some(match encoding.name() {
             "UTF-8" => Letters::Utf8,
+            // what the Standard has for a page that must not be read, and for bytes without letters
+            "replacement" | "x-user-defined" => return None,
             name if name.starts_with("UTF-16") => Letters::Never,
             name if name.starts_with("windows-") && !windows => Letters::Page(encoding),
             _ => Letters::By(encoding),
         })
     }
 
-    /// Those of `commit`, its bytes from the first one: what every part of it is read in.
+    /// Those of `commit`, its bytes from the first one: what every part of it is read in. Its header only claims an encoding:
+    /// as git, it is the commit's when the whole of it is a text of it, and else the bytes are UTF-8 when they are good
+    /// UTF-8. Where they are neither, what the header names tells which part cannot be read.
     pub(crate) fn of(commit: &[u8]) -> Self {
-        encoding(commit).map_or(Letters::Utf8, |named| {
-            Self::known(named).unwrap_or(Letters::Never)
-        })
+        let Some(named) = encoding(commit).and_then(Self::known) else {
+            return Letters::Utf8;
+        };
+        let good = |letters: Self| letters.read(commit).is_some();
+        match !matches!(named, Letters::Never) && !good(named) && good(Letters::Utf8) {
+            true => Letters::Utf8,
+            false => named,
+        }
     }
 
     /// `bytes` as a text; none where they are none in this encoding.
@@ -210,10 +219,60 @@ mod tests {
             (Some("US-ASCII"), b"R\xe9", None),
             (Some("x-nobody"), b"R\xe9", None),
             (Some("x-nobody"), b"Re", Some("Re")),
+            (Some("KOI8-R"), b"\xf2\xd5\xd3\xd8", Some("Русь")),
+            (Some("GB18030"), b"\xc8\xd5\xb1\xbe", Some("日本")),
+            (Some("macintosh"), b"R\x8esum\x8e", Some("Résumé")),
+            // a UTF-16 commit is no text of UTF-8's
+            (Some("UTF-16"), "Résumé".as_bytes(), None),
         ] {
             let read = Letters::of(&commit(name, bytes)).read(bytes);
             assert_eq!(read.as_deref(), text, "{name:?} {bytes:?}");
         }
+    }
+
+    /// RR24-04: a name nobody knows, one that is of no letters, and one the text is not in, over good UTF-8.
+    #[test]
+    fn a_name_is_a_claim_and_good_utf_8_is_taken() {
+        for name in [
+            "x-nobody",
+            "",
+            "US-ASCII",
+            "646",
+            "UTF-7",
+            "UTF-32",
+            "x-user-defined",
+            "ISO-2022-KR",
+            "HZ-GB-2312",
+            "ISO-2022-CN",
+            "ISO-2022-JP",
+            "Shift_JIS",
+            "EUC-JP",
+            "EUC-KR",
+            "Big5",
+            "GBK",
+            "GB18030",
+            "windows-1253",
+        ] {
+            for text in ["日本語", "plain"] {
+                let read = Letters::of(&commit(Some(name), text.as_bytes())).read(text.as_bytes());
+                assert_eq!(read.as_deref(), Some(text), "{name}");
+            }
+        }
+    }
+
+    /// Settled on the whole commit, so no two parts of it are read in two encodings; one that is in none is not refused whole.
+    #[test]
+    fn every_part_of_a_commit_is_read_in_one_encoding() {
+        // a text of Shift_JIS by itself, beside one that is not
+        let utf_8 = commit(Some("Shift_JIS"), "日本語 Résumé".as_bytes());
+        let read = Letters::of(&utf_8).read("Résumé".as_bytes());
+        assert_eq!(read.as_deref(), Some("Résumé"));
+        let neither = commit(Some("Shift_JIS"), b"\x93\xfa\x96{ R\xe9");
+        assert_eq!(
+            Letters::of(&neither).read(b"\x93\xfa\x96{").as_deref(),
+            Some("日本")
+        );
+        assert_eq!(Letters::of(&neither).read(b"R\xe9"), None);
     }
 
     #[test]
