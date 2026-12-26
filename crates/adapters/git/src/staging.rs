@@ -11,8 +11,10 @@ use specforge_effects::git::{GitError, GitPlace, Staging};
 
 use crate::comparing::typed;
 use crate::failed;
-use crate::files::looking::refuse_other;
-use crate::files::{Files, Paths, Way, announced, assumed, converted, head_commit, tree_of};
+use crate::files::looking::{refuse_other, repository};
+use crate::files::{
+    Files, Paths, Way, announced, assumed, converted, head_commit, is_link, tree_of,
+};
 use crate::racy::write_index;
 use crate::write::only_left_out;
 
@@ -121,7 +123,8 @@ fn as_it_is(
     if let Some(why) = converted(repo, path, Way::In)? {
         return Err(GitError(format!("{why}: stage it with git")));
     }
-    let own = place.toplevel.join(path).join(".git").exists() && index.get_path(path, 0).is_none();
+    let new = || index.get_path(path, 0).is_none_or(|held| !is_link(&held));
+    let own = repository(&place.toplevel.join(path)) && new();
     index.add_path(path).map_err(|e| match own {
         true => failed(
             &format!("stage {}, a repository of its own", path.display()),
@@ -175,7 +178,7 @@ pub(crate) fn only(
         let stands = !beyond(&place.toplevel, &path) && file.symlink_metadata().is_ok();
         if !stands {
             index.remove_path(&path).map_err(staged)?;
-        } else if file.is_dir() && !file.is_symlink() && !file.join(".git").exists() {
+        } else if file.is_dir() && !file.is_symlink() && !repository(&file) {
             return Err(GitError(format!(
                 "{} is a folder now: stage what is in it first, with specforge git add",
                 path.display()

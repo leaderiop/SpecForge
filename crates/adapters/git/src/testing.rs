@@ -206,6 +206,7 @@ impl Repo {
             let kind = match entry.mode {
                 Mode::SYMLINK => EntryKind::Link,
                 Mode::FILE_EXECUTABLE => EntryKind::BlobExecutable,
+                Mode::COMMIT => EntryKind::Commit,
                 _ => EntryKind::Blob,
             };
             tree.upsert(entry.path(&index).to_str().unwrap(), kind, entry.id)

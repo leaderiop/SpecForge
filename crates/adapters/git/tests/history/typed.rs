@@ -10,7 +10,7 @@ use super::place;
 use super::written::folds;
 
 /// `verb` over in a while, or the test ends: a pipe that is opened waits for who writes to it.
-fn ends<T: Send + 'static>(verb: impl FnOnce() -> T + Send + 'static) -> T {
+pub(crate) fn ends<T: Send + 'static>(verb: impl FnOnce() -> T + Send + 'static) -> T {
     let (done, over) = std::sync::mpsc::channel();
     std::thread::spawn(move || done.send(verb()));
     (over.recv_timeout(std::time::Duration::from_secs(60))).expect("the verb does not end")

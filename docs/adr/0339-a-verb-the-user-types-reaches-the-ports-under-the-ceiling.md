@@ -395,6 +395,8 @@ measure is git 2.54, verb by verb.
   files, when an entry for it goes; a file the index does not hold; an entry under `skip-worktree`, the file and the
   flag, in a stash too; what lies outside a sparse checkout. git's `restore --source` writes over the last two, and its
   `rm` deletes a submodule: here the first leaves them, and the second takes only the entry out, with `--cached`.
+  A folder is such a repository, as in git, where the index holds a commit at it, or holds no file under it and its `.git`
+  opens as a repository: a typed path, a listing and a stash ask the one question.
 - **Refused, nothing moved,** where git refuses and in three places it does not: a file that would go where a repository
   of its own is, a file or an encoding its attributes send through a program (`filter.<x>.smudge`, `process`,
   `working-tree-encoding`), and a `stash push` that would delete an untracked file it was not asked to set aside.

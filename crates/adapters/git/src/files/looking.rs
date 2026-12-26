@@ -328,7 +328,7 @@ impl Files<'_> {
             return Err(only_left_out(&String::from_utf8_lossy(path)));
         }
         let mut listing = self.listing(forced, found);
-        let (at, folder) = match self.reached(path)? {
+        let (at, folder) = match self.reached(path, &listing)? {
             Reached::File(at) => (at, false),
             Reached::Folder(at) => (at, true),
             Reached::Nothing(_) if holds => return Ok(listing.out),
@@ -365,18 +365,33 @@ impl Files<'_> {
     }
 
     fn listing(&self, forced: bool, found: &BTreeMap<Vec<u8>, bool>) -> Listing<'_, '_> {
-        Listing {
+        let folded = self.folds().then(|| Folded::of(self, found));
+        let mut listing = Listing {
             files: self,
             forced,
             composed: composes(self.repo),
-            folded: self.folds().then(|| Folded::of(self, found)),
+            folded,
+            links: Paths::new(),
+            folders: Paths::new(),
             out: Paths::new(),
+        };
+        for path in self.held.keys().chain(&self.unmerged) {
+            let slashes = (path.iter().enumerate()).filter(|(_, byte)| **byte == b'/');
+            for (at, _) in slashes.rev() {
+                // the ones above it are in already
+                if !listing.folders.insert(listing.told(&path[..at])) {
+                    break;
+                }
+            }
         }
+        let links = self.held.values().filter(|entry| is_link(entry));
+        listing.links = links.map(|entry| listing.told(&entry.path)).collect();
+        listing
     }
 
     /// What the typed `path` comes to on the disk, one name after the other from the top. Where the disk folds case, a name is
     /// the one spelled so there and, for want of one, the one that differs in case alone.
-    fn reached(&self, path: &[u8]) -> Result<Reached, GitError> {
+    fn reached(&self, path: &[u8], listing: &Listing<'_, '_>) -> Result<Reached, GitError> {
         let Ok(end) = std::fs::symlink_metadata(self.at(path)?) else {
             return Ok(Reached::Nothing("did not match any files".into()));
         };
@@ -394,7 +409,7 @@ impl Files<'_> {
                         printable(&path)
                     )));
                 }
-                if above.join(".git").symlink_metadata().is_ok() {
+                if listing.own(&at)? {
                     let own = String::from_utf8_lossy(&at);
                     return Ok(Reached::Nothing(format!(
                         "is in {}, a repository of its own: stage it from there",
@@ -439,6 +454,35 @@ pub(crate) fn refuse_other(top: &Path, path: &Path) -> Result<(), GitError> {
             printable(&path.display().to_string())
         ))),
         _ => Ok(()),
+    }
+}
+
+/// Whether the `.git` of the folder `dir` is a repository's, as git answers: one that is empty, of no sense or names none is
+/// not, and a file nobody may read is taken for one.
+pub(crate) fn repository(dir: &Path) -> bool {
+    let dot = dir.join(".git");
+    let git_dir = match is_file(&dot) {
+        true if std::fs::File::open(&dot).is_err() => return true,
+        true => gix::discover::path::from_gitdir_file(&dot).ok(),
+        false => Some(dot.clone()),
+    };
+    git_dir.is_some_and(|at| is_head(&at.join("HEAD"))) && gix::discover::is_git(&dot).is_ok()
+}
+
+/// A file, or a link to one: what is neither, a pipe, is never opened.
+fn is_file(at: &Path) -> bool {
+    at.metadata().is_ok_and(|meta| meta.is_file())
+}
+
+/// Whether the file at `at` says where a `HEAD` is, a reference or a commit: gix takes any text for one.
+fn is_head(at: &Path) -> bool {
+    let text = match is_file(at) {
+        true => std::fs::read(at).unwrap_or_default(),
+        false => return false,
+    };
+    match text.strip_prefix(b"ref:") {
+        Some(name) => name.trim_ascii_start().starts_with(b"refs/"),
+        None => text.len() >= 40 && text[..40].iter().all(u8::is_ascii_hexdigit),
     }
 }
 
@@ -493,10 +537,29 @@ struct Listing<'f, 'r> {
     forced: bool,
     composed: bool,
     folded: Option<Folded>,
+    /// The commits of other repositories the index holds, and the folders it has a file under, as [`Listing::told`] says them.
+    links: Paths,
+    folders: Paths,
     out: Paths,
 }
 
 impl Listing<'_, '_> {
+    /// `path` as this disk tells it apart from others.
+    fn told(&self, path: &[u8]) -> Vec<u8> {
+        match self.folded {
+            Some(_) => path.to_ascii_lowercase(),
+            None => path.to_vec(),
+        }
+    }
+
+    /// Whether the folder at `path` is a repository of its own, as git answers: the index holds a commit there or, where it
+    /// holds no file under it, its `.git` is a repository's.
+    fn own(&self, path: &[u8]) -> Result<bool, GitError> {
+        let told = self.told(&listed(path, self.composed));
+        Ok(self.links.contains(&told)
+            || !self.folders.contains(&told) && repository(&self.files.at(path)?))
+    }
+
     /// The name the index has what is at `path` by, where the disk takes the two for one: a folder, or a file.
     fn held_as(&self, path: &[u8]) -> Option<Vec<u8>> {
         let path = listed(path, self.composed);
@@ -519,13 +582,16 @@ impl Listing<'_, '_> {
     }
 
     fn folder(&mut self, path: &[u8]) -> Result<(), GitError> {
-        match (self.files.at(path)?.join(".git")).symlink_metadata() {
-            Ok(_) => {
-                self.file(path);
-                Ok(())
-            }
-            Err(_) => self.under(path),
+        if !self.own(path)? {
+            return self.under(path);
         }
+        let path = listed(path, self.composed);
+        match self.files.held.get(&path) {
+            // in the place of a file
+            Some(held) if !is_link(held) => _ = self.out.insert(path),
+            _ => self.file(&path),
+        }
+        Ok(())
     }
 
     fn under(&mut self, path: &[u8]) -> Result<(), GitError> {
