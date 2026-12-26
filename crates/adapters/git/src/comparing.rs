@@ -5,6 +5,7 @@
 
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
+use std::io::ErrorKind;
 
 use crate::files::{ASSUMED, SKIP, STAGES, attributes, copied};
 use crate::racy::racy;
@@ -40,9 +41,11 @@ pub(crate) fn differing(
         }
         let mut asked = beside.index()?;
         asked.clear()?;
-        // what is asked goes over one of these
+        // what is asked goes over one of these, which are there to be read by and not compared
         for entry in &rules {
-            asked.add(entry)?;
+            let mut rule = copied(entry);
+            rule.flags |= ASSUMED;
+            asked.add(&rule)?;
         }
         let mut of = BTreeMap::new();
         for (name, entry) in now {
@@ -69,10 +72,19 @@ pub(crate) fn differing(
             .update_index(false)
             .include_typechange(true)
             .ignore_submodules(!links);
-        for delta in beside
-            .diff_index_to_workdir(Some(&asked), Some(&mut options))?
-            .deltas()
-        {
+        let mut compared = beside.diff_index_to_workdir(Some(&asked), Some(&mut options));
+        if compared.is_err() {
+            // as git: a file nobody may read is a changed one
+            for (name, entry) in now.iter().filter(|(name, _)| shut(repo, name)) {
+                let mut left = copied(entry);
+                left.path.clone_from(name);
+                left.flags |= ASSUMED;
+                asked.add(&left)?;
+                out.insert(entry.path.clone(), true);
+            }
+            compared = beside.diff_index_to_workdir(Some(&asked), Some(&mut options));
+        }
+        for delta in compared?.deltas() {
             let entry = delta.old_file().path_bytes().and_then(|at| now.get(at));
             if let Some(entry) = entry {
                 out.insert(entry.path.clone(), delta.new_file().exists());
@@ -81,6 +93,17 @@ pub(crate) fn differing(
         rest = later.into_iter().chain(lost).collect();
     }
     Ok(out)
+}
+
+/// Whether the file at `path` of the worktree is there and may not be read.
+fn shut(repo: &git2::Repository, path: &[u8]) -> bool {
+    let at = repo
+        .workdir()
+        .map(|top| top.join(gix::path::from_byte_slice(path)));
+    at.is_some_and(|at| {
+        at.symlink_metadata().is_ok_and(|meta| meta.is_file())
+            && std::fs::File::open(at).is_err_and(|e| e.kind() == ErrorKind::PermissionDenied)
+    })
 }
 
 /// Whether the names of this disk are read composed, as git reads them there: macOS keeps them as they were written.

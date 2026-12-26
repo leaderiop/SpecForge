@@ -3,7 +3,9 @@
 
 use std::path::Path;
 
-use specforge_effects::git::{Git, GitPlace, Merging, Picking, ResetMode, Restoring, Sha};
+use specforge_effects::git::{
+    Git, GitPlace, Merging, Picking, ResetMode, Restoring, Sha, Staging, SwitchTo,
+};
 use specforge_git::Gix;
 use specforge_git::testing::Repo;
 
@@ -268,4 +270,75 @@ fn attributes_in_conflict_write_the_files_by_the_text_they_are_left_with() {
             holds(dir.path(), path, "theirs\r\n", name);
         }
     }
+}
+
+/// Attributes nobody may read are none, as in git: the index's rule, no verb that names other files is refused for them, and
+/// one that puts them back does. A file nobody may read is a changed one, which a switch does not write over.
+#[cfg(unix)]
+#[test]
+fn a_file_nobody_may_read_refuses_no_verb_that_leaves_it() {
+    use std::os::unix::fs::PermissionsExt as _;
+    // `side` changes the texts alone
+    let shut = |shut: &str| {
+        let (dir, repo) = ruled(Some(CRLF), Some(CRLF));
+        repo.write("d/.gitattributes", OTHER)
+            .write("b", "b\n")
+            .stage(&["d/.gitattributes", "b"]);
+        let base = repo.commit("ours");
+        repo.write("a.txt", "theirs\n").write("d/a.txt", "theirs\n");
+        repo.stage(&["a.txt", "d/a.txt"]);
+        let side = repo.commit("side work");
+        repo.branch("side", &side);
+        repo.set_ref("refs/heads/main", &base);
+        let hard = ResetMode::Hard;
+        (Gix::default().reset(&place(&repo), &Sha::new(base), "main", hard)).unwrap();
+        let mode = |mode| std::fs::Permissions::from_mode(mode);
+        std::fs::set_permissions(dir.path().join(shut), mode(0)).unwrap();
+        (dir, repo)
+    };
+    for path in [".gitattributes", "d/.gitattributes", "b"] {
+        let (dir, repo) = shut(path);
+        if std::fs::read(dir.path().join(path)).is_ok() {
+            return; // an administrator reads all
+        }
+        let (git, at) = (Gix::default(), place(&repo));
+        let restore = |paths: &[&str], from_side: bool| {
+            let paths: Vec<String> = paths.iter().map(ToString::to_string).collect();
+            let from = Restoring {
+                source: from_side.then(|| side(&repo)),
+                ..Restoring::default()
+            };
+            git.restore(&at, &paths, &from).map_err(|e| e.0).unwrap();
+        };
+        repo.write("a.txt", "mine\n").write("d/a.txt", "mine\n");
+        restore(&["a.txt", "d/a.txt"], false);
+        holds(dir.path(), "a.txt", "one\r\n", path);
+        holds(dir.path(), "d/a.txt", "one\r\n", path);
+        restore(&["a.txt", "d/a.txt"], true);
+        holds(dir.path(), "a.txt", "theirs\r\n", path);
+        restore(&["a.txt", "d/a.txt"], false);
+        git.switch(&at, "side", SwitchTo::Existing).unwrap();
+        holds(dir.path(), "d/a.txt", "theirs\r\n", path);
+        assert!(std::fs::read(dir.path().join(path)).is_err(), "it is left");
+        git.switch(&at, "main", SwitchTo::Existing).unwrap();
+        repo.write("a.txt", "mine\n");
+        let add = Staging {
+            add: vec!["a.txt".into()],
+            ..Staging::default()
+        };
+        git.stage(&at, &add).map_err(|e| e.0).unwrap();
+        // and it is put back where it is named
+        restore(&[path], false);
+        assert!(std::fs::read(dir.path().join(path)).is_ok(), "{path}");
+    }
+    let (dir, repo) = shut("a.txt");
+    if std::fs::read(dir.path().join("a.txt")).is_ok() {
+        return;
+    }
+    let refused = Gix::default().switch(&place(&repo), "side", SwitchTo::Existing);
+    let why = refused.unwrap_err().0;
+    assert!(
+        why.contains("a.txt") && why.contains("local changes"),
+        "{why}"
+    );
 }

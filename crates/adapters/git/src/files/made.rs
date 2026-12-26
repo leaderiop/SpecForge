@@ -369,13 +369,24 @@ impl Rule {
 }
 
 impl Files<'_> {
-    /// The text of the `.gitattributes` at `path` of the worktree. None for a link: git follows none to one.
+    /// The text of the `.gitattributes` at `path` of the worktree. None for a link: git follows none to one; nor for one nobody
+    /// may read, which git says and goes on.
     fn attributes_there(&self, path: &[u8]) -> Result<Option<Vec<u8>>, GitError> {
         let at = self.at(path)?;
         if self.stands(path)? != Stands::File || at.is_symlink() {
             return Ok(None);
         }
-        (std::fs::read(&at).map(Some)).map_err(|e| failed("read the attributes", &e))
+        match std::fs::read(&at) {
+            Ok(text) => Ok(Some(text)),
+            Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => {
+                eprintln!(
+                    "{} is not read: {e}",
+                    printable(&String::from_utf8_lossy(path))
+                );
+                Ok(None)
+            }
+            Err(e) => Err(failed("read the attributes", &e)),
+        }
     }
 
     /// What the conflict of `merged` at `path` leaves there: both texts with their marks, or the one a side still has.
