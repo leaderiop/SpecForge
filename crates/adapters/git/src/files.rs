@@ -262,8 +262,10 @@ struct Plan {
     links: Paths,
     /// Those of them whose file is merged under the name a side gave it: nothing stands at the old one.
     renamed: Paths,
-    /// How libgit2 writes the files those are now.
-    renames: Vec<pairs::Renames>,
+    /// The file each of those is now, by its name, and what stands beside one that has another's.
+    edited: Entries,
+    /// The stages of conflicts `edited` has the files of, which libgit2 is not to write.
+    settled: BTreeSet<(Vec<u8>, i32)>,
     /// `git restore`'s: the attributes on the disk come before the index's, and the folders it empties go last.
     restoring: bool,
 }

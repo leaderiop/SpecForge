@@ -1,16 +1,16 @@
-//! Which files a merge of libgit2's took for renamed. It makes one conflict of one: what the ancestor and the other side have
-//! stays at the old name, the side's is at the new one, and what says that the two are one file is beside the entries, where
-//! git2 has no call for it. An index on the disk has it in a part of its own, `NAME`. It is read there, for a second search
-//! for the renames could find others, and it is written there, for libgit2 to write such a file with its marks.
+//! Which files a merge of libgit2's took for renamed, and the one text each has now. It makes one conflict of one: what the
+//! ancestor and the other side have stays at the old name, the side's is at the new one, and what says that the two are one file
+//! is beside the entries, where git2 has no call for it. An index on the disk has it in a part of its own, `NAME`, read here: a
+//! second search for the renames could find others. libgit2 is not given such a file to write: it says whether marks go in it,
+//! and where it goes, from the entries of one of its names.
 
 use std::collections::BTreeMap;
-use std::path::Path;
 
 use specforge_effects::git::GitError;
 
 use super::made::scratch;
-use super::parting::{BASE, OURS, Stages, THEIRS, staged_as};
-use super::{Files, Paths, STAGES, unread};
+use super::parting::{BASE, FILE, OURS, Stages, THEIRS, TYPE};
+use super::{Files, Labels, STAGES, copied};
 use crate::failed;
 
 /// The names of one file: the ancestor's, ours and theirs, none where a side has none.
@@ -28,110 +28,105 @@ impl Renamed {
             .into_iter()
             .filter(|(_, name)| !name.is_empty() && *name != self.old())
     }
-}
 
-/// Renamed files for libgit2 to write in one folder.
-pub(super) struct Renames {
-    files: Vec<Renamed>,
-    entries: Vec<git2::IndexEntry>,
-    /// The one of them that takes a name of its own, and that name: it has a folder to itself, since what it makes way for may
-    /// be another of them.
-    pub(super) named: Option<(Vec<u8>, Vec<u8>)>,
-}
-
-impl Renames {
-    /// `files`, whose stages are `at`, those that take a name of their own in `named`, each by its path and its side.
-    pub(super) fn of(
-        files: &[Renamed],
-        at: &Stages,
-        named: &BTreeMap<(Vec<u8>, i32), Vec<u8>>,
-    ) -> Vec<Self> {
-        let its = |one: &Renamed| {
-            one.went().find_map(|(side, new)| {
-                let name = named.get(&(new.clone(), side))?;
-                Some((new.clone(), name.clone()))
-            })
-        };
-        let entries = |files: &[Renamed], alone: bool| {
-            let mut entries = Vec::new();
-            for (path, sides) in at {
-                let old = files.iter().any(|one| one.old() == path);
-                let new = |side: i32| {
-                    let of = |one: &Renamed| one.went().any(|new| new == (side, path));
-                    match alone {
-                        true => files.iter().any(of),
-                        // with what another side has there, but for what goes elsewhere
-                        false => {
-                            !named.contains_key(&(path.clone(), side))
-                                && files
-                                    .iter()
-                                    .any(|one| one.went().any(|(_, new)| new == path))
-                        }
-                    }
-                };
-                let taken = sides.iter().filter(|(side, _)| old || new(**side));
-                entries.extend(taken.map(|(side, entry)| unread(entry, staged_as(*side), 0)));
-            }
-            entries
-        };
-        let (mut out, mut rest) = (Vec::new(), Vec::new());
-        for one in files {
-            let Some(named) = its(one) else {
-                rest.push(one.clone());
-                continue;
-            };
-            let files = vec![one.clone()];
-            out.push(Renames {
-                entries: entries(&files, true),
-                files,
-                named: Some(named),
-            });
-        }
-        if !rest.is_empty() {
-            out.push(Renames {
-                entries: entries(&rest, false),
-                files: rest,
-                named: None,
-            });
-        }
-        out
+    /// The one name its file has now, and a side that gave it: none where a side has no file, or each side another name.
+    pub(super) fn now(&self) -> Option<(i32, &Vec<u8>)> {
+        let mut went = self.went();
+        let (side, new) = went.next()?;
+        let one = self.0.iter().all(|name| !name.is_empty()) && went.all(|(_, other)| other == new);
+        one.then_some((side, new))
     }
 
-    /// The names they have in the index that is saved: the old ones, and those the files are at.
-    pub(super) fn paths(&self) -> (Paths, Paths) {
-        let at = |new: &Vec<u8>| match &self.named {
-            Some((from, to)) if from == new => to.clone(),
-            _ => new.clone(),
-        };
-        let new = self.files.iter().flat_map(Renamed::went);
-        (
-            self.files.iter().map(|one| one.old().clone()).collect(),
-            new.map(|(_, new)| at(new)).collect(),
-        )
-    }
-
-    /// An index of them alone that says which are one file, by way of `file`, where none is.
-    pub(super) fn index(&self, file: &Path) -> Result<git2::Index, Box<dyn std::error::Error>> {
-        let mut names = Vec::new();
-        for name in self.files.iter().flat_map(|one| &one.0) {
-            names.extend_from_slice(name);
-            names.push(0);
-        }
-        // version 2, no entry, one part, and a sum of zeros, which says that none was made
-        let mut bytes = b"DIRC\0\0\0\x02\0\0\0\0NAME".to_vec();
-        bytes.extend(u32::try_from(names.len())?.to_be_bytes());
-        bytes.extend(names);
-        bytes.extend([0; 20]);
-        std::fs::write(file, bytes)?;
-        let mut index = git2::Index::open(file)?;
-        for entry in &self.entries {
-            index.add(entry)?;
-        }
-        Ok(index)
+    /// Its stages, each by the name that side has it under.
+    pub(super) fn stages(&self) -> impl Iterator<Item = (&Vec<u8>, i32)> {
+        self.0.iter().zip([BASE, OURS, THEIRS])
     }
 }
+
+/// The labels of the two sides between the marks of a conflict.
+pub(super) type Said = [Vec<u8>; 2];
 
 impl Files<'_> {
+    /// The file that `one`, whose stages are in `at`, is at `name`, the way git merges it: it runs where the side that changed that
+    /// says so. None where a side has no plain file.
+    pub(super) fn merged_file(
+        &self,
+        one: &Renamed,
+        at: &Stages,
+        name: &[u8],
+        labels: &Labels,
+    ) -> Result<Option<git2::IndexEntry>, GitError> {
+        let mut sides = (one.stages()).map(|(path, stage)| at.get(path)?.get(&stage));
+        let (Some(Some(base)), Some(Some(ours)), Some(Some(theirs))) =
+            (sides.next(), sides.next(), sides.next())
+        else {
+            return Ok(None);
+        };
+        if [ours, theirs].iter().any(|side| side.mode & TYPE != FILE) {
+            return Ok(None);
+        }
+        let mut file = copied(ours);
+        file.path = name.to_vec();
+        if base.mode == ours.mode {
+            file.mode = theirs.mode;
+        }
+        if !self.unmarked(name)? {
+            let said = |label: &str, side: &git2::IndexEntry| {
+                [label.as_bytes(), b":", side.path.as_slice()].concat()
+            };
+            let said = [said(&labels.ours, ours), said(&labels.theirs, theirs)];
+            file.id = self.in_one(Some(base), ours, theirs, Some(said))?;
+        }
+        Ok(Some(file))
+    }
+
+    /// Whether the attributes of `path` say that a merge puts no marks in it.
+    fn unmarked(&self, path: &[u8]) -> Result<bool, GitError> {
+        let from = git2::AttrCheckFlags::FILE_THEN_INDEX;
+        let value = (self.repo)
+            .get_attr_bytes(gix::path::from_byte_slice(path), "merge", from)
+            .map_err(|e| failed("read the attributes", &e))?;
+        Ok(match git2::AttrValue::from_bytes(value) {
+            git2::AttrValue::False => true,
+            git2::AttrValue::String(driver) => driver == "binary",
+            _ => false,
+        })
+    }
+
+    /// The text the three of one file make: both sides' with their marks, or ours where one of the three is binary.
+    pub(super) fn in_one(
+        &self,
+        base: Option<&git2::IndexEntry>,
+        ours: &git2::IndexEntry,
+        theirs: &git2::IndexEntry,
+        said: Option<Said>,
+    ) -> Result<git2::Oid, GitError> {
+        let failing = |e: git2::Error| failed(&self.what, &e);
+        let text = |entry: &git2::IndexEntry| {
+            let blob = self.repo.find_blob(entry.id).map_err(failing)?;
+            Ok(blob.content().to_vec())
+        };
+        let base = base.map(text).transpose()?.unwrap_or_default();
+        let texts = [base, text(ours)?, text(theirs)?];
+        let [base, own, other] = texts.each_ref().map(|text| {
+            let mut input = git2::MergeFileInput::new();
+            input.content(text);
+            input
+        });
+        let mut options = git2::MergeFileOptions::new();
+        if let Some([ours, theirs]) = said {
+            (options.our_label(ours))
+                .and_then(|options| options.their_label(theirs))
+                .map_err(failing)?;
+        }
+        let one = git2::merge_file(&base, &own, &other, Some(&mut options)).map_err(failing)?;
+        // libgit2 gives a binary file no name, and no text
+        match one.path_bytes() {
+            None => Ok(ours.id),
+            Some(_) => self.repo.blob(one.content()).map_err(failing),
+        }
+    }
+
     /// The renamed files among the conflicts of `merged`, whose stages are `at`.
     pub(super) fn renames(
         &self,
@@ -172,6 +167,8 @@ impl Files<'_> {
             .recreate_missing(true)
             .allow_conflicts(true)
             .disable_filters(true)
+            // it merges no text then, which it cannot where the side that was renamed is binary
+            .use_ours(true)
             .disable_pathspec_match(true);
         for (path, _) in at.iter().filter(|(_, of)| !of.contains_key(&0)) {
             checkout.path(path.as_slice()).map_err(failing)?;

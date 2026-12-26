@@ -5,12 +5,12 @@ use std::collections::BTreeMap;
 
 use specforge_effects::git::GitError;
 
-use super::pairs::{Renamed, Renames};
+use super::pairs::Renamed;
 use super::{Entries, Files, Labels, Paths, Plan, STAGES, is_link, unread};
 use crate::failed;
 
-const TYPE: u32 = 0o170_000;
-const FILE: u32 = 0o100_000;
+pub(super) const TYPE: u32 = 0o170_000;
+pub(super) const FILE: u32 = 0o100_000;
 
 /// The stages of an index: the common ancestor's, ours and theirs.
 pub(super) const BASE: i32 = 1;
@@ -145,6 +145,10 @@ impl Files<'_> {
                 .chain(labels.before.keys())
                 .chain(at.keys()),
         );
+        let beside = |path: &[u8], side: i32, taken: &Paths| match side == OURS {
+            true => renamed(path, &labels.ours, taken),
+            false => renamed(path, &labels.theirs, taken),
+        };
         let mut moves = Vec::new();
         for (path, sides) in &at {
             if !sides.keys().any(|stage| stands(&renames, path, *stage)) {
@@ -172,12 +176,7 @@ impl Files<'_> {
         }
         let (asked, mut named) = (stages(to), BTreeMap::new());
         for Move { path, side, stages } in moves {
-            let label = if side == OURS {
-                &labels.ours
-            } else {
-                &labels.theirs
-            };
-            let name = renamed(&path, label, &taken);
+            let name = beside(&path, side, &taken);
             taken.insert(name.clone());
             named.insert((path.clone(), side), name.clone());
             for stage in stages {
@@ -212,8 +211,40 @@ impl Files<'_> {
                 }
             }
         }
+        for one in &renames {
+            let Some((side, new)) = one.now() else {
+                continue;
+            };
+            let moved = |path: &Vec<u8>, side: i32| {
+                let name = named.get(&(path.clone(), side));
+                name.unwrap_or(path).clone()
+            };
+            let mut name = moved(new, side);
+            // another file has that name too: each stands beside it, for one alone there would be taken for the merge of both
+            let another = (asked.get(new).into_iter().flatten())
+                .find(|(stage, _)| !one.stages().any(|own| own == (new, **stage)))
+                .filter(|_| name == *new);
+            if another.is_some() {
+                name = beside(new, side, &taken);
+            }
+            let Some(file) = self.merged_file(one, &asked, &name, labels)? else {
+                continue;
+            };
+            taken.insert(name.clone());
+            if let Some((stage, other)) = another {
+                let mut other = unread(other, 0, 0);
+                other.path = beside(new, *stage, &taken);
+                taken.insert(other.path.clone());
+                plan.settled.insert((new.clone(), *stage));
+                plan.edited.insert(other.path.clone(), other);
+            }
+            let own = one
+                .stages()
+                .map(|(path, stage)| (moved(path, stage), stage));
+            plan.settled.extend(own);
+            plan.edited.insert(name, file);
+        }
         if !renames.is_empty() {
-            plan.renames = Renames::of(&renames, &asked, &named);
             // without the renames libgit2 keeps beside its entries, which name the paths they had
             let mut plain = git2::Index::new().map_err(failing)?;
             to.iter()

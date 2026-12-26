@@ -163,8 +163,18 @@ fn cases() -> Vec<Case> {
     ]
 }
 
-/// What the worktree has: a link as `->` and where it goes, a file with marks as what has them, a name of its own up to its
-/// `~`.
+/// `x:` for a file that runs.
+fn runs(at: &Path) -> &'static str {
+    #[cfg(unix)]
+    if std::os::unix::fs::PermissionsExt::mode(&at.metadata().unwrap().permissions()) & 0o100 != 0 {
+        return "x:";
+    }
+    let _ = at;
+    ""
+}
+
+/// What the worktree has: a link as `->` and where it goes, one that runs with `x:` before its text, a file with marks as what
+/// has them, a name of its own up to its `~`, two of one as both.
 fn stands(top: &Path) -> BTreeMap<String, String> {
     let mut out = BTreeMap::new();
     let mut left = vec![top.to_path_buf()];
@@ -180,20 +190,23 @@ fn stands(top: &Path) -> BTreeMap<String, String> {
                 left.push(at);
                 continue;
             } else {
-                std::fs::read_to_string(&at).unwrap()
+                format!("{}{}", runs(&at), std::fs::read_to_string(&at).unwrap())
             };
             let both = |tag| text.contains(&format!("{tag} line 3\n"));
             let text = match ["<<<<<<<", "ours\n", "theirs\n", ">>>>>>>"]
                 .iter()
                 .all(|part| text.contains(part))
             {
-                true if both("f") => marks("f"),
+                true if both("f") => format!("{}{}", runs(&at), marks("f")),
                 true => marks("g"),
                 false => text,
             };
             let name = at.strip_prefix(top).unwrap().to_str().unwrap();
             let name = name.split_inclusive('~').next().unwrap().to_string();
-            assert!(out.insert(name.clone(), text).is_none(), "{name} twice");
+            let mut texts = vec![text];
+            texts.extend(out.remove(&name));
+            texts.sort();
+            out.insert(name, texts.join(" and "));
         }
     }
     out
@@ -211,6 +224,13 @@ fn holds(repo: &Repo, tree: &Tree) {
     }
     repo.write("keep", "keep\n");
     for (path, text) in tree {
+        #[cfg(unix)]
+        if let Some(text) = text.strip_prefix("x:") {
+            repo.write(path, text);
+            let mode = std::os::unix::fs::PermissionsExt::from_mode(0o755);
+            std::fs::set_permissions(repo.dir().join(path), mode).unwrap();
+            continue;
+        }
         match text.strip_prefix("->") {
             None => _ = repo.write(path, text),
             #[cfg(unix)]
@@ -274,23 +294,239 @@ fn together(
     (dir, repo)
 }
 
-#[test]
-fn a_renamed_file_is_one_whatever_stands_beside_it() {
+/// Every one of `cases` by each of `verbs`, and what stands after it.
+fn hold(cases: &[Case], verbs: &[&str]) {
     let mut wrong = Vec::new();
-    for case in cases() {
-        for verb in VERBS {
-            let (dir, _repo) = together(verb, &case, "");
+    for case in cases {
+        for verb in verbs {
+            let what = format!("{}, {verb}", case.0);
+            let told = std::panic::catch_unwind(|| {
+                let (dir, _repo) = together(verb, case, "");
+                stands(dir.path())
+            });
             let mut want: BTreeMap<String, String> = (case.4.iter())
                 .map(|(path, text)| ((*path).into(), text.clone()))
                 .collect();
             want.insert("keep".into(), "keep\n".into());
-            let there = stands(dir.path());
-            if there != want {
-                wrong.push(format!("{}, {verb}: {:?}", case.0, there.keys()));
+            match told {
+                Ok(there) if there == want => {}
+                Ok(there) => {
+                    let short = |text: &String| text.chars().take(9).collect::<String>();
+                    let there: Vec<_> = there.iter().map(|(p, t)| (p, short(t))).collect();
+                    wrong.push(format!("{what}: {there:?}"));
+                }
+                Err(_) => wrong.push(format!("{what}: failed")),
             }
         }
     }
-    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    assert!(
+        wrong.is_empty(),
+        "{} wrong\n{}",
+        wrong.len(),
+        wrong.join("\n")
+    );
+}
+
+#[test]
+fn a_renamed_file_is_one_whatever_stands_beside_it() {
+    hold(&cases(), &VERBS);
+}
+
+/// What git puts no marks in: (what it is, whether it is so, the ends of the ancestor's text, of ours and of theirs, the
+/// attributes).
+const KINDS: [(&str, bool, [&str; 3], &str); 12] = [
+    ("NUL in all", true, ["\0", "\0", "\0"], ""),
+    ("NUL in ours", true, ["", "\0", ""], ""),
+    ("NUL in theirs", true, ["", "", "\0"], ""),
+    ("NUL in both sides", true, ["", "\0", "\0"], ""),
+    ("NUL in the ancestor's", true, ["\0", "", ""], ""),
+    ("binary", true, ["", "", ""], "* binary\n"),
+    ("-merge", true, ["", "", ""], "* -merge\n"),
+    ("merge=binary", true, ["", "", ""], "* merge=binary\n"),
+    ("-merge where it is", true, ["", "", ""], "g -merge\n"),
+    ("-merge where it was", false, ["", "", ""], "f -merge\n"),
+    ("-diff", false, ["", "", ""], "* -diff\n"),
+    // libgit2 takes these for binary, git for text
+    (
+        "bytes that print nothing",
+        false,
+        ["\u{1}\u{2}\u{3}"; 3],
+        "",
+    ),
+];
+
+/// The three texts of a file, each with its end.
+fn sides(ends: [&str; 3]) -> [String; 3] {
+    let of = |n: usize| text("f", &format!("{}{}", ends[n], ["end", "ours", "theirs"][n]));
+    [of(0), of(1), of(2)]
+}
+
+/// Whichever text has what no marks go in, and whoever renamed it.
+#[test]
+fn a_renamed_file_no_marks_go_in_is_ours_at_its_new_name() {
+    let mut cases: Vec<Case> = Vec::new();
+    for (_, plain, ends, rules) in KINDS {
+        let [f, fo, ft] = sides(ends);
+        let left = if plain { fo.clone() } else { marks("f") };
+        for (ours, theirs) in [("f", "g"), ("g", "f"), ("g", "g")] {
+            let with = |path: &'static str, text: &String| -> Tree {
+                let rules = (!rules.is_empty()).then(|| (".gitattributes", rules.to_string()));
+                rules.into_iter().chain([(path, text.clone())]).collect()
+            };
+            let after = with("g", &left);
+            cases.push(("", with("f", &f), with(ours, &fo), with(theirs, &ft), after));
+        }
+    }
+    let names: Vec<String> = (KINDS.iter())
+        .flat_map(|kind| ["there", "here", "both"].map(|who| format!("{}, {who}", kind.0)))
+        .collect();
+    for (case, name) in cases.iter_mut().zip(&names) {
+        case.0 = Box::leak(name.clone().into_boxed_str());
+    }
+    hold(&cases, &["merge"]);
+}
+
+/// By every verb, beside what else the merge has.
+#[test]
+fn a_renamed_file_no_marks_go_in_is_ours_whatever_stands_beside_it() {
+    let [f, fo, ft] = sides(["", "\0", ""]);
+    let (g, go, gt) = (text("g", "end"), text("g", "ours"), text("g", "theirs"));
+    let (n, m) = (text("n", "one"), text("m", "two"));
+    let of = |files: &[(&'static str, &String)]| -> Tree {
+        (files.iter())
+            .map(|(path, text)| (*path, (*text).clone()))
+            .collect()
+    };
+    let (mg, two) = (marks("g"), format!("{fo} and {n}"));
+    let mut cases = vec![
+        (
+            "theirs renamed",
+            of(&[("f", &f)]),
+            of(&[("f", &fo)]),
+            of(&[("g", &ft)]),
+            of(&[("g", &fo)]),
+        ),
+        (
+            "ours renamed",
+            of(&[("f", &f)]),
+            of(&[("g", &fo)]),
+            of(&[("f", &ft)]),
+            of(&[("g", &fo)]),
+        ),
+        (
+            "both renamed",
+            of(&[("f", &f)]),
+            of(&[("g", &fo)]),
+            of(&[("g", &ft)]),
+            of(&[("g", &fo)]),
+        ),
+        (
+            "each renamed it otherwise",
+            of(&[("f", &f)]),
+            of(&[("g", &fo)]),
+            of(&[("h", &ft)]),
+            of(&[("g", &fo), ("h", &ft)]),
+        ),
+        (
+            "their new name is our folder",
+            of(&[("f", &f)]),
+            of(&[("f", &fo), ("g/in", &m)]),
+            of(&[("g", &ft)]),
+            of(&[("g/in", &m), ("g~", &fo)]),
+        ),
+        (
+            "our new name is their folder",
+            of(&[("f", &f)]),
+            of(&[("g", &fo)]),
+            of(&[("f", &ft), ("g/in", &m)]),
+            of(&[("g/in", &m), ("g~", &fo)]),
+        ),
+        (
+            "theirs renamed, another against a folder",
+            of(&[("f", &f)]),
+            of(&[("f", &fo), ("n", &n)]),
+            of(&[("g", &ft), ("n/in", &m)]),
+            of(&[("g", &fo), ("n/in", &m), ("n~", &n)]),
+        ),
+        (
+            "renamed into a folder of its name",
+            of(&[("f", &f)]),
+            of(&[("f", &fo)]),
+            of(&[("f/g", &ft)]),
+            of(&[("f/g", &fo)]),
+        ),
+        (
+            "moved up onto the name of its folder",
+            of(&[("d/f", &f)]),
+            of(&[("d/f", &fo)]),
+            of(&[("d", &ft)]),
+            of(&[("d", &fo)]),
+        ),
+        (
+            "beside a renamed text",
+            of(&[("f", &f), ("k", &g)]),
+            of(&[("f", &fo), ("k", &go)]),
+            of(&[("g", &ft), ("l", &gt)]),
+            of(&[("g", &fo), ("l", &mg)]),
+        ),
+        // git has one of the two in the index alone, and the other at the name
+        (
+            "their new name is a file of ours",
+            of(&[("f", &f)]),
+            of(&[("f", &fo), ("g", &n)]),
+            of(&[("g", &ft)]),
+            of(&[("g~", &two)]),
+        ),
+        (
+            "our new name is a file of theirs",
+            of(&[("f", &f)]),
+            of(&[("g", &fo)]),
+            of(&[("f", &ft), ("g", &n)]),
+            of(&[("g~", &two)]),
+        ),
+    ];
+    #[cfg(unix)]
+    cases.extend({
+        let (link, x) = ("->to".to_string(), |text: &String| format!("x:{text}"));
+        [
+            (
+                "their new name is our link",
+                of(&[("f", &f)]),
+                of(&[("f", &fo), ("g", &link)]),
+                of(&[("g", &ft)]),
+                of(&[("g", &link), ("g~", &fo)]),
+            ),
+            (
+                "theirs renamed, and runs there",
+                of(&[("f", &f)]),
+                of(&[("f", &fo)]),
+                of(&[("g", &x(&ft))]),
+                of(&[("g", &x(&fo))]),
+            ),
+            (
+                "theirs renamed, and runs here",
+                of(&[("f", &f)]),
+                of(&[("f", &x(&fo))]),
+                of(&[("g", &ft)]),
+                of(&[("g", &x(&fo))]),
+            ),
+            (
+                "ours renamed, and runs there",
+                of(&[("f", &f)]),
+                of(&[("g", &fo)]),
+                of(&[("f", &x(&ft))]),
+                of(&[("g", &x(&fo))]),
+            ),
+            (
+                "ours renamed, and ran before",
+                of(&[("f", &x(&f))]),
+                of(&[("g", &fo)]),
+                of(&[("f", &x(&ft))]),
+                of(&[("g", &fo)]),
+            ),
+        ]
+    });
+    hold(&cases, &VERBS);
 }
 
 /// The renames a merge finds are bounded by a configuration of its own: a search that asks another one finds others.

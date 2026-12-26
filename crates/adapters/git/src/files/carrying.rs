@@ -68,50 +68,49 @@ impl Files<'_> {
         // both sides of a conflict are somewhere, before the file at its path goes
         for path in plan.conflicts.difference(&plan.links) {
             let has = |stage: u16| {
-                (sides.iter())
-                    .any(|side| side.path == *path && (side.flags & STAGES) >> 12 == stage)
+                !plan.settled.contains(&(path.clone(), stage.into()))
+                    && (sides.iter())
+                        .any(|side| side.path == *path && (side.flags & STAGES) >> 12 == stage)
             };
             let beside = [path, b"~".as_slice()].concat();
             let written = |one: &One| one.path == *path || one.path.starts_with(&beside);
-            if made.files.iter().any(written) {
+            if made.files.iter().any(written) || !has(2) && !has(3) {
                 continue;
             }
-            if has(2) && has(3) {
-                return Err(self.unwritten(path));
-            }
             let over = (made.files.iter()).find(|one| one.path.eq_ignore_ascii_case(path));
-            if (has(2) || has(3))
-                && let Some(over) = over
-                && !merged_in(&over.at).map_err(|e| failed(&self.what, &e))?
-            {
-                return Err(self.refused(
-                    &Paths::from([path.clone(), over.path.clone()]),
-                    "in conflict, and one file on this disk, which has room for one of the two: merge them where names \
-                     that differ in case are two files",
-                ));
+            match over.filter(|_| !(has(2) && has(3))) {
+                None => return Err(self.unwritten(path)),
+                Some(over) if !merged_in(&over.at).map_err(|e| failed(&self.what, &e))? => {
+                    return Err(self.one_of_two(path, &over.path));
+                }
+                Some(_) => {}
             }
         }
-        // a renamed file has a text where it is now, whatever stages it has there
-        for path in plan.renames.iter().flat_map(|own| own.paths().1) {
-            let beside = [&path, b"~".as_slice()].concat();
-            if !(made.files.iter()).any(|one| one.path == path || one.path.starts_with(&beside)) {
-                return Err(self.unwritten(&path));
+        // a renamed file is at one name alone, which this disk may take for another's
+        for path in plan.edited.keys().filter(|_| self.folds()) {
+            let over = |one: &&One| one.path != *path && one.path.eq_ignore_ascii_case(path);
+            if let Some(over) = made.files.iter().find(over) {
+                return Err(self.one_of_two(path, &over.path));
             }
         }
         // libgit2 names some of a conflict's files by itself
-        let named = made
-            .files
-            .iter()
+        let named = (made.files.iter())
             .filter(|one| one.id.is_none())
             .map(|one| &one.path);
-        self.free(
-            &named
-                .filter(|path| !land.contains(*path))
-                .cloned()
-                .collect(),
-            &plan,
-        )?;
+        let named = (named.chain(plan.edited.keys()))
+            .filter(|path| !land.contains(*path))
+            .cloned()
+            .collect();
+        self.free(&named, &plan)?;
         Ok(Ready { plan, made, sides })
+    }
+
+    fn one_of_two(&self, path: &[u8], other: &[u8]) -> GitError {
+        self.refused(
+            &Paths::from([path.to_vec(), other.to_vec()]),
+            "in conflict, and one file on this disk, which has room for one of the two: merge them where names that differ in \
+             case are two files",
+        )
     }
 
     /// `plan` carried out, decided to the end first, so what is refused moved nothing.

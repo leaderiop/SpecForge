@@ -57,8 +57,9 @@ impl Files<'_> {
         let mut files = Vec::new();
         let written = plan.write.values().filter(|entry| !is_link(entry));
         // the untracked files of a stash, which has no entry for them
-        let (tracked, loose): (Vec<_>, Vec<_>) =
+        let (mut tracked, loose): (Vec<_>, Vec<_>) =
             written.partition(|entry| plan.restoring || plan.index.contains_key(&entry.path));
+        tracked.extend(plan.edited.values());
         let beside = match loose.is_empty() {
             true => Rules::default(),
             false => Rules::of(self, plan, conflicted, true)?,
@@ -96,34 +97,16 @@ impl Files<'_> {
             }));
             rounds.extend(alone.into_iter().rev().map(|entry| (vec![entry], rules)));
         }
-        let mut apart = Paths::new();
-        for (n, own) in plan.renames.iter().enumerate() {
-            let top = dir.path().join(format!("r{n}"));
-            let mut source = own
-                .index(&top.with_extension("own"))
-                .map_err(|e| failed(&self.what, &e))?;
-            let labels = merged.as_ref().map(|(_, labels)| *labels);
-            self.checked_out(&top, &mut source, labels, &rules)?;
-            let found = files.len();
-            self.found(&top, &top, &rules, &mut files)?;
-            for one in &mut files[found..] {
-                if let Some((_, name)) = own.named.as_ref().filter(|(path, _)| *path == one.path) {
-                    one.path.clone_from(name);
+        if let Some((merged, labels)) = merged {
+            self.only_conflicts(merged, plan)?;
+            if !merged.is_empty() {
+                let top = dir.path().join("c");
+                self.checked_out(&top, merged, Some(labels), &rules)?;
+                let found = files.len();
+                self.found(&top, &top, &rules, &mut files)?;
+                if files.len() == found {
+                    return Err(self.unwritten(plan.conflicts.first().map_or(b"", Vec::as_slice)));
                 }
-            }
-            let (old, new) = own.paths();
-            apart.extend(old.into_iter().chain(new));
-        }
-        if let Some((merged, labels)) = merged
-            && (plan.conflicts.difference(&plan.links)).any(|path| !apart.contains(path))
-        {
-            let top = dir.path().join("c");
-            self.only_conflicts(merged, plan, &apart)?;
-            self.checked_out(&top, merged, Some(labels), &rules)?;
-            let found = files.len();
-            self.found(&top, &top, &rules, &mut files)?;
-            if files.len() == found {
-                return Err(self.unwritten(plan.conflicts.first().map_or(b"", Vec::as_slice)));
             }
         }
         Ok(Made { dir, files })
@@ -137,20 +120,12 @@ impl Files<'_> {
         )
     }
 
-    /// `merged` with its conflicts alone, but those of a repository's commit, which no file is, and those `apart`, which are
-    /// written.
-    fn only_conflicts(
-        &self,
-        merged: &mut git2::Index,
-        plan: &Plan,
-        apart: &Paths,
-    ) -> Result<(), GitError> {
+    /// `merged` with its conflicts alone, but those of a repository's commit, which no file is, and those `plan` has the file
+    /// of.
+    fn only_conflicts(&self, merged: &mut git2::Index, plan: &Plan) -> Result<(), GitError> {
         let gone: Vec<(Vec<u8>, i32)> = (merged.iter())
-            .map(|entry| (i32::from((entry.flags & STAGES) >> 12), entry.path))
-            .filter(|(stage, path)| {
-                *stage == 0 || plan.links.contains(path) || apart.contains(path)
-            })
-            .map(|(stage, path)| (path, stage))
+            .map(|entry| (entry.path, i32::from((entry.flags & STAGES) >> 12)))
+            .filter(|of| of.1 == 0 || plan.links.contains(&of.0) || plan.settled.contains(of))
             .collect();
         // the last first: each is then taken off the end
         for (path, stage) in gone.iter().rev() {
@@ -409,25 +384,12 @@ impl Files<'_> {
         merged: &git2::Index,
         path: &[u8],
     ) -> Result<Option<git2::IndexEntry>, GitError> {
-        let failing = |e: git2::Error| failed(&self.what, &e);
         let side = |stage: i32| merged.get_path(gix::path::from_byte_slice(path), stage);
         let (mut ours, theirs) = match (side(2), side(3)) {
             (Some(ours), Some(theirs)) => (ours, theirs),
             (ours, theirs) => return Ok(ours.or(theirs)),
         };
-        let text = |entry: &git2::IndexEntry| {
-            let blob = self.repo.find_blob(entry.id).map_err(failing)?;
-            Ok(blob.content().to_vec())
-        };
-        let before = side(1).as_ref().map(text).transpose()?.unwrap_or_default();
-        let texts = [before, text(&ours)?, text(&theirs)?];
-        let [before, own, other] = texts.each_ref().map(|text| {
-            let mut input = git2::MergeFileInput::new();
-            input.content(text);
-            input
-        });
-        let left = git2::merge_file(&before, &own, &other, None).map_err(failing)?;
-        ours.id = self.repo.blob(left.content()).map_err(failing)?;
+        ours.id = self.in_one(side(1).as_ref(), &ours, &theirs, None)?;
         Ok(Some(ours))
     }
 }
