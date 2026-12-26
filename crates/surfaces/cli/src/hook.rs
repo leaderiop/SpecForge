@@ -10,7 +10,6 @@
 //! and writes nothing is answered over the loaded environment, without reading the project's sources (ADR 0324).
 
 mod projects;
-mod runs;
 
 use std::io::Read as _;
 use std::path::{Path, PathBuf};

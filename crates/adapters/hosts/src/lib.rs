@@ -12,7 +12,7 @@ mod toml_merge;
 mod tools;
 mod trampoline;
 
-pub use runs::{is_command, toml_commands};
+pub use runs::runs;
 use specforge_ops::host::{Host, HostRenderer};
 
 /// The adapter of `host`; none for a host whose adapter is not written yet.
