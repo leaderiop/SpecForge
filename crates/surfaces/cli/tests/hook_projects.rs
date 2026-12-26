@@ -461,8 +461,13 @@ fn a_hook_that_settings_only_name_guards_nothing() {
     };
     let a_write = || json!({"file_path": broken.join("spec/a.spec"), "content": by_hand()});
     let a_read = || json!({"command": "ls"});
+    // what a handler tells a person or a model, and one that starts no program
+    let told = json!({"hooks": {"description": run, "PreToolUse": [{"hooks": [
+        {"type": "command", "command": "ls", "statusMessage": run, "env": {"command": run}},
+        {"type": "prompt", "prompt": secret, "command": run}]}]}});
     for text in [
         named.to_string(),
+        told.to_string(),
         format!("\u{feff}{named}"),
         named.to_string().replace(' ', "\\u0020"),
     ] {

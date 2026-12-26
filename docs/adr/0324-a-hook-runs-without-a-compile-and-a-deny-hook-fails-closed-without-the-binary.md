@@ -52,9 +52,9 @@ silently skipped.
     is where a file some host runs hooks from runs the hook's route or cannot be read, or where its own line is the one
     that runs (amended 2026-12-25). The person's own settings are such files: the project's local ones
     (`.claude/settings.local.json`) for that project, the home's for every project, and so are an administrator's for
-    the machine. What a file runs is told by its place, below `hooks` or `statusLine`: every string there, in a list of
-    arguments too, but the condition of an entry (`matcher`, `if`) and a comment. A line those files only name, among the
-    commands a person allowed, is none. A test's broken fixture, or a neighbour that names an extension this machine does
+    the machine. What a file runs is told by its place, below `hooks` or `statusLine`: what a handler of the type
+    `command`, or of none, is started from, its `command...`, its `args` and a system's own form of them. A line those
+    files only name, among the commands a person allowed, in a spinner's text or a prompt, is none. A test's broken fixture, or a neighbour that names an extension this machine does
     not have, was never guarded: the line's own project judges a call on its files alone.
   - A file whose hooks run in every project tells of no project: the folder above the person's own settings, however it is
     reached, is not one that lost its `specforge.json`.

@@ -9,16 +9,15 @@ use toml_edit::{DocumentMut, Item};
 /// a server.
 const RUN_FROM: [&str; 2] = ["hooks", "statusLine"];
 
-/// Whether `text`, a file a host runs hooks from, runs `line`: a string of its JSON or its TOML that stands where the host
-/// runs from has it, whatever its member is called, or any part of a file that is neither has, for the host may still read
-/// what we cannot.
+/// Whether `text`, a file a host runs hooks from, runs `line`: a handler of its JSON or its TOML that stands where the host runs
+/// from has it as what it runs, or any part of a file that is neither has, for the host may still read what we cannot.
 pub fn runs(text: &[u8], line: &str) -> bool {
     let text = String::from_utf8_lossy(text);
     let text = text.trim_start_matches('\u{feff}');
     match settings(text) {
         Some(settings) => (RUN_FROM.iter())
             .filter_map(|place| settings.get(place))
-            .any(|entries| said(entries, line)),
+            .any(|entries| ran(entries, line)),
         None => text.contains(line),
     }
 }
@@ -51,16 +50,39 @@ fn of_toml(item: &Item) -> Value {
     item.as_str().map_or(Value::Null, Value::from)
 }
 
-/// Whether a member of an entry is one the host reads and never runs: what the entry is for, and a comment (`_note`, `//`).
-fn only_read(key: &str) -> bool {
-    ["matcher", "if"].contains(&key) || !key.starts_with(char::is_alphanumeric)
+/// Whether the member `key` of a handler is what a host runs, by the hosts' own documentation: its command, one system's form
+/// of it, and what they are given. Any other is read and not run: a message, a prompt, an address.
+fn is_run(key: &str) -> bool {
+    key.starts_with("command")
+        || ["args", "bash", "powershell", "windows", "linux", "osx"].contains(&key)
 }
 
-fn said(value: &Value, line: &str) -> bool {
+/// Whether the member `key` holds no handler: what an entry is for, what a program or an address is given, a comment (`_note`,
+/// `//`).
+fn holds_none(key: &str) -> bool {
+    ["matcher", "if", "env", "headers", "input"].contains(&key)
+        || !key.starts_with(char::is_alphanumeric)
+}
+
+/// Whether a handler in `value` runs `line`. One of another type than `command` runs none; one of no type is Cursor's.
+fn ran(value: &Value, line: &str) -> bool {
     match value {
         Value::Object(members) => {
-            (members.iter()).any(|(key, value)| !only_read(key) && said(value, line))
+            (members.get("type").and_then(Value::as_str)).is_none_or(|kind| kind == "command")
+                && (members.iter()).any(|(key, value)| match is_run(key) {
+                    true => said(value, line),
+                    false => !holds_none(key) && ran(value, line),
+                })
         }
+        Value::Array(items) => items.iter().any(|item| ran(item, line)),
+        _ => false,
+    }
+}
+
+/// Whether `value`, what a handler runs, says `line` in any of its strings.
+fn said(value: &Value, line: &str) -> bool {
+    match value {
+        Value::Object(members) => members.values().any(|value| said(value, line)),
         Value::Array(items) => items.iter().any(|item| said(item, line)),
         Value::String(text) => text.contains(line),
         _ => false,
@@ -136,7 +158,7 @@ mod tests {
 
     /// RR24-03: what a handler runs may be a list, stand beside its program, or be a system's own.
     #[test]
-    fn every_string_of_a_handler_is_run_but_what_it_is_for() {
+    fn what_a_handler_runs_may_be_a_list_or_a_system_s_own() {
         const LINE: &str = "specforge hook a.b ";
         for (entry, run) in [
             (r#"{"command": "specforge hook a.b -x"}"#, true),
@@ -174,6 +196,77 @@ mod tests {
             for text in wrapped(entry) {
                 assert_eq!(runs(text.as_bytes(), LINE), run, "{text}");
             }
+        }
+    }
+
+    /// RR25-04: by the hosts' own documentation a handler runs its `command`, a system's own form of it, and their `args`, when it
+    /// is of the type `command` or says none. Every other member, and every handler of another type, is read and never run.
+    #[test]
+    fn what_a_handler_does_not_run_guards_nothing() {
+        const LINE: &str = "specforge hook a.b ";
+        const RAN: [&str; 9] = [
+            "command",
+            "commandWindows",
+            "command_windows",
+            "bash",
+            "powershell",
+            "windows",
+            "linux",
+            "osx",
+            "args",
+        ];
+        for kind in ["", r#""type": "command", "#] {
+            for key in RAN {
+                for value in [
+                    r#""specforge hook a.b -x""#,
+                    r#"["-c", "specforge hook a.b -x"]"#,
+                ] {
+                    for text in wrapped(&format!("{{{kind}{key:?}: {value}}}")) {
+                        assert!(runs(text.as_bytes(), LINE), "{text}");
+                    }
+                }
+            }
+            for key in [
+                "statusMessage",
+                "prompt",
+                "description",
+                "url",
+                "model",
+                "cwd",
+                "name",
+                "comment",
+            ] {
+                for text in wrapped(&format!(
+                    r#"{{{kind}"command": "ls", {key:?}: "specforge hook a.b -x"}}"#
+                )) {
+                    assert!(!runs(text.as_bytes(), LINE), "{text}");
+                }
+            }
+        }
+        for kind in ["prompt", "agent", "http", "mcp_tool"] {
+            for key in RAN.iter().chain(&["prompt", "url", "headers", "input"]) {
+                for text in wrapped(&format!(
+                    r#"{{"type": {kind:?}, {key:?}: "specforge hook a.b -x"}}"#
+                )) {
+                    assert!(!runs(text.as_bytes(), LINE), "{text}");
+                }
+            }
+        }
+        for text in [
+            r#"{"hooks": {"description": "specforge hook a.b -x", "PreToolUse": []}}"#,
+            r#"{"hooks": [{"command": "ls", "env": {"command": "specforge hook a.b -x"}}]}"#,
+            r#"{"hooks": [{"command": "ls", "headers": {"args": "specforge hook a.b -x"}}]}"#,
+            r#"{"hooks": [{"_off": {"command": "specforge hook a.b -x"}}]}"#,
+            r#"{"statusLine": {"type": "static", "command": "specforge hook a.b -x"}}"#,
+        ] {
+            assert!(!runs(text.as_bytes(), LINE), "{text}");
+        }
+        // what a system runs may stand in a table of its own
+        for text in [
+            r#"{"hooks": [{"windows": {"command": "specforge hook a.b -x"}}]}"#,
+            r#"{"hooks": [{"command": {"osx": "specforge hook a.b -x"}}]}"#,
+        ] {
+            assert!(runs(text.as_bytes(), LINE), "{text}");
         }
     }
 
