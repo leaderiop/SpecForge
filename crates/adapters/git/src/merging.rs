@@ -384,7 +384,7 @@ pub(crate) fn stashes(place: &GitPlace) -> Result<Vec<GitStash>, GitError> {
     let stashed = stashed(&libgit2_read(place)?).map_err(|e| failed("list the stashes", &e))?;
     let stash = |(index, (oid, message)): (usize, (git2::Oid, Vec<u8>))| GitStash {
         index,
-        message: shown(&message, None).into_owned(),
+        message: shown(&message).into_owned(),
         sha: Sha::new(oid.to_string()),
     };
     Ok(stashed.into_iter().enumerate().map(stash).collect())

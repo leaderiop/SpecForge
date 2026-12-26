@@ -22,52 +22,82 @@ const ALSO: [(&[u8], &[u8]); 8] = [
     (b"eucjp", b"euc-jp"),
 ];
 
-/// `bytes` as a text of the encoding `named`, UTF-8 where a commit names none; none where they are no text of it.
-fn read<'a>(bytes: &'a [u8], named: Option<&BStr>) -> Option<Cow<'a, str>> {
-    let label = named.map_or(&b"utf-8"[..], |name| name.trim());
-    let label = label.to_ascii_lowercase();
-    let also = ALSO.iter().find(|(name, _)| *name == label);
-    let label = also.map_or(&label[..], |(_, standard)| standard);
-    let ascii = [&b"ascii"[..], b"us-ascii", b"ansi_x3.4-1968"].contains(&label);
-    let encoding = match Encoding::for_label(label) {
-        Some(encoding) if !ascii && !encoding.name().starts_with("UTF-16") => encoding,
-        // nothing else is known of an encoding nobody knows, or that no commit can be in
-        _ => {
-            return bytes
-                .to_str()
-                .ok()
-                .filter(|text| text.is_ascii())
-                .map(Cow::Borrowed);
-        }
-    };
-    // the Standard reads `iso-8859-1` and its like as the Windows page of the same letters, which differs in 32 controls
-    let windows = [&b"125"[..], b"874"]
-        .iter()
-        .any(|page| label.contains_str(page));
-    if windows || !encoding.name().starts_with("windows-") {
-        return encoding.decode_without_bom_handling_and_without_replacement(bytes);
-    }
-    let control = |byte: &u8| (0x80..=0x9f).contains(byte);
-    bytes
-        .chunk_by(|a, b| control(a) == control(b))
-        .map(|run| match control(&run[0]) {
-            true => Some(run.iter().map(|byte| char::from(*byte)).collect()),
-            false => encoding.decode_without_bom_handling_and_without_replacement(run),
-        })
-        .collect::<Option<String>>()
-        .map(Cow::Owned)
+/// How the text of a commit, or another text of this repository, is read.
+#[derive(Clone, Copy)]
+pub(crate) enum Letters {
+    Utf8,
+    /// An encoding no commit can be in: only what is ASCII is read.
+    Never,
+    By(&'static Encoding),
+    /// ISO-8859's and their like, which the Encoding Standard reads as the Windows page of the same letters.
+    Page(&'static Encoding),
 }
 
-/// `bytes` for a person to read: a byte that is no text of its encoding is written `\xE9`.
-pub(crate) fn shown<'a>(bytes: &'a [u8], named: Option<&BStr>) -> Cow<'a, str> {
-    read(bytes, named).unwrap_or_else(|| {
-        let mut out = String::new();
-        for chunk in bytes.utf8_chunks() {
-            out.push_str(chunk.valid());
-            out.extend(chunk.invalid().iter().map(|byte| format!("\\x{byte:02X}")));
+impl Letters {
+    /// The encoding `named`; none for a name nobody knows, and for one that says only that a text is ASCII or is no text.
+    fn known(named: &BStr) -> Option<Self> {
+        let label = named.trim().to_ascii_lowercase();
+        let also = ALSO.iter().find(|(name, _)| *name == label);
+        let label = also.map_or(&label[..], |(_, standard)| standard);
+        if [&b"ascii"[..], b"us-ascii", b"ansi_x3.4-1968"].contains(&label) {
+            return None;
         }
-        Cow::Owned(out)
-    })
+        let encoding = Encoding::for_label(label)?;
+        let windows = [&b"125"[..], b"874"]
+            .iter()
+            .any(|page| label.contains_str(page));
+        Some(match encoding.name() {
+            "UTF-8" => Letters::Utf8,
+            name if name.starts_with("UTF-16") => Letters::Never,
+            name if name.starts_with("windows-") && !windows => Letters::Page(encoding),
+            _ => Letters::By(encoding),
+        })
+    }
+
+    /// Those of `commit`, its bytes from the first one: what every part of it is read in.
+    pub(crate) fn of(commit: &[u8]) -> Self {
+        encoding(commit).map_or(Letters::Utf8, |named| {
+            Self::known(named).unwrap_or(Letters::Never)
+        })
+    }
+
+    /// `bytes` as a text; none where they are none in this encoding.
+    fn read<'a>(self, bytes: &'a [u8]) -> Option<Cow<'a, str>> {
+        let encoding = match self {
+            Letters::Utf8 => return bytes.to_str().ok().map(Cow::Borrowed),
+            Letters::Never => {
+                return (bytes.to_str().ok())
+                    .filter(|text| text.is_ascii())
+                    .map(Cow::Borrowed);
+            }
+            Letters::By(encoding) => {
+                return encoding.decode_without_bom_handling_and_without_replacement(bytes);
+            }
+            Letters::Page(encoding) => encoding,
+        };
+        // the two differ in 32 controls
+        let control = |byte: &u8| (0x80..=0x9f).contains(byte);
+        bytes
+            .chunk_by(|a, b| control(a) == control(b))
+            .map(|run| match control(&run[0]) {
+                true => Some(run.iter().map(|byte| char::from(*byte)).collect()),
+                false => encoding.decode_without_bom_handling_and_without_replacement(run),
+            })
+            .collect::<Option<String>>()
+            .map(Cow::Owned)
+    }
+
+    /// `bytes` for a person to read: a byte that is no text of this encoding is written `\xE9`.
+    pub(crate) fn shown<'a>(self, bytes: &'a [u8]) -> Cow<'a, str> {
+        self.read(bytes).unwrap_or_else(|| {
+            let mut out = String::new();
+            for chunk in bytes.utf8_chunks() {
+                out.push_str(chunk.valid());
+                out.extend(chunk.invalid().iter().map(|byte| format!("\\x{byte:02X}")));
+            }
+            Cow::Owned(out)
+        })
+    }
 }
 
 /// What the line `name` of a commit's header says, `commit` its bytes from the first one.
@@ -78,7 +108,7 @@ fn line<'a>(commit: &'a [u8], name: &[u8]) -> Option<&'a [u8]> {
 }
 
 /// The encoding a commit names, `commit` its bytes from the first one.
-pub(crate) fn encoding(commit: &[u8]) -> Option<&BStr> {
+fn encoding(commit: &[u8]) -> Option<&BStr> {
     line(commit, b"encoding").map(BStr::new)
 }
 
@@ -95,16 +125,22 @@ pub(crate) fn who(line: &str) -> (&str, &str) {
     (name.trim(), address.trim())
 }
 
+/// The bytes of `commit`, whole.
+fn whole(commit: &git2::Commit<'_>) -> Vec<u8> {
+    [commit.raw_header_bytes(), b"\n", commit.message_raw_bytes()].concat()
+}
+
 /// `bytes` of `commit`, for a new commit to take.
 pub(crate) fn taken(commit: &git2::Commit<'_>, bytes: &[u8]) -> Result<String, GitError> {
-    let name = encoding(commit.raw_header_bytes());
-    read(bytes, name).map(Cow::into_owned).ok_or_else(|| {
+    let text = Letters::of(&whole(commit)).read(bytes);
+    text.map(Cow::into_owned).ok_or_else(|| {
+        let name = encoding(commit.raw_header_bytes());
         GitError(format!(
             "the author or the message of {} is not text in {}, {}: a commit that takes it over would not be what it says. \
              Take its changes alone, with specforge git cherry-pick --no-commit or specforge git revert --no-commit, and \
              commit them with a message of your own",
             &commit.id().to_string()[..7],
-            name.map_or("UTF-8".into(), |name| shown(name, None)),
+            name.map_or("UTF-8".into(), |name| shown(name)),
             match name {
                 Some(_) => "the encoding it names",
                 None => "and it names no other encoding",
@@ -115,7 +151,12 @@ pub(crate) fn taken(commit: &git2::Commit<'_>, bytes: &[u8]) -> Result<String, G
 
 /// `bytes` of `commit`, for a person to read.
 pub(crate) fn told(commit: &git2::Commit<'_>, bytes: &[u8]) -> String {
-    shown(bytes, encoding(commit.raw_header_bytes())).into_owned()
+    Letters::of(&whole(commit)).shown(bytes).into_owned()
+}
+
+/// `bytes` that name no encoding, for a person to read.
+pub(crate) fn shown(bytes: &[u8]) -> Cow<'_, str> {
+    Letters::Utf8.shown(bytes)
 }
 
 /// `bytes` of this repository's own (`what`: a name of the configuration, a message git left): UTF-8, or the encoding
@@ -123,7 +164,8 @@ pub(crate) fn told(commit: &git2::Commit<'_>, bytes: &[u8]) -> String {
 pub(crate) fn own(repo: &gix::Repository, bytes: &[u8], what: &str) -> Result<String, GitError> {
     let config = repo.config_snapshot();
     let coded = config.string("i18n.commitEncoding");
-    let text = read(bytes, None).or_else(|| read(bytes, Some(coded.as_deref()?)));
+    let coded = coded.as_deref().and_then(Letters::known);
+    let text = (Letters::Utf8.read(bytes)).or_else(|| coded?.read(bytes));
     text.map(Cow::into_owned).ok_or_else(|| {
         failed(
             &format!("read {what}"),
@@ -134,7 +176,14 @@ pub(crate) fn own(repo: &gix::Repository, bytes: &[u8], what: &str) -> Result<St
 
 #[cfg(test)]
 mod tests {
-    use super::{read, shown};
+    use super::{Letters, shown};
+
+    /// A commit that says `text`, and names an encoding.
+    fn commit(named: Option<&str>, text: &[u8]) -> Vec<u8> {
+        let named = named.map_or(String::new(), |name| format!("encoding {name}\n"));
+        let header = format!("tree 0\nauthor a <a@x> 0 +0000\n{named}\n");
+        [header.as_bytes(), text].concat()
+    }
 
     #[test]
     fn a_text_is_read_in_the_encoding_it_names() {
@@ -162,14 +211,15 @@ mod tests {
             (Some("x-nobody"), b"R\xe9", None),
             (Some("x-nobody"), b"Re", Some("Re")),
         ] {
-            let read = read(bytes, name.map(Into::into));
+            let read = Letters::of(&commit(name, bytes)).read(bytes);
             assert_eq!(read.as_deref(), text, "{name:?} {bytes:?}");
         }
     }
 
     #[test]
     fn what_cannot_be_read_is_shown_byte_by_byte() {
-        assert_eq!(shown(b"R\xe9sum\xc3\xa9", None), "R\\xE9sumé");
-        assert_eq!(shown(b"R\xe9sum\xe9", Some("latin1".into())), "Résumé");
+        assert_eq!(shown(b"R\xe9sum\xc3\xa9"), "R\\xE9sumé");
+        let commit = commit(Some("latin1"), b"R\xe9sum\xe9");
+        assert_eq!(Letters::of(&commit).shown(b"R\xe9sum\xe9"), "Résumé");
     }
 }

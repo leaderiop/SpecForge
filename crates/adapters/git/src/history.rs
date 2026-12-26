@@ -12,7 +12,7 @@ use specforge_effects::git::{
     BLOB_CAP, GitCommit, GitError, GitLog, GitPerson, LogQuery, PickaxeReads, Sha, is_binary,
 };
 
-use crate::letters::{encoding, shown};
+use crate::letters::Letters;
 use crate::{failed, id};
 
 mod diff;
@@ -231,7 +231,7 @@ pub(crate) fn keeps(
     }
     if let Some(grep) = &filter.grep {
         let message = commit.message_raw().map_err(|e| at(&e))?;
-        if !grep.is_match(shown(message, encoding(&commit.data)).as_bytes()) {
+        if !grep.is_match(Letters::of(&commit.data).shown(message).as_bytes()) {
             return Ok(false);
         }
     }
@@ -459,7 +459,7 @@ fn person(signature: gix::actor::SignatureRef<'_>) -> GitPerson {
 fn commit_of(commit: &gix::Commit<'_>) -> Result<GitCommit, GitError> {
     let at = |e: &dyn std::fmt::Display| failed(&format!("read {}", commit.id), e);
     // read whole, then taken apart, as git does: a letter of two bytes may hold the `<` of an address
-    let text = shown(&commit.data, encoding(&commit.data));
+    let text = Letters::of(&commit.data).shown(&commit.data);
     let said = gix::objs::CommitRefIter::from_bytes(text.as_bytes(), commit.id.kind());
     let message = said.message().map_err(|e| at(&e))?;
     let message = gix::objs::commit::MessageRef::from_bytes(message);

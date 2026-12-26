@@ -85,7 +85,7 @@ pub(crate) fn push<'r>(
     };
     let head_ref = repo.head().map_err(at)?;
     let branch = match head_ref.is_branch() {
-        true => shown(head_ref.shorthand_bytes(), None).into_owned(),
+        true => shown(head_ref.shorthand_bytes()).into_owned(),
         false => "(no branch)".into(),
     };
     let on = format!(
