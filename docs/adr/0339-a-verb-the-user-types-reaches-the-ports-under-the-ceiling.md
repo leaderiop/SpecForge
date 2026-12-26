@@ -451,7 +451,9 @@ Measured beside git 2.54: 40 hooks by 11 forms of a commit, a merge that commits
   -C`. The `encoding` header only claims an encoding: as git, the commit is in it when the whole commit is a text of it,
   and else, where the whole of it is UTF-8, it is UTF-8, whatever the header says. Its author and its message are read in
   the one encoding so found. Bytes that are no text of it are refused there, before the first change: git takes them for
-  Latin-1, which is a guess about somebody's name. `-n` applies such a commit without its text. What only a person reads
+  Latin-1, which is a guess about somebody's name. An encoding that writes its letters in ASCII bytes (ISO-2022, HZ) looks
+  like UTF-8 whatever it says: ISO-2022-JP is read, and a text with such a letter in one that cannot be read here is
+  refused too, while the same header over plain ASCII is taken. `-n` applies such a commit without its text. What only a person reads
   (a log, a stash's label, the draft of a squash or of `-n`) has such a byte as `\xE9`. A name of the configuration and
   a message git left are UTF-8, or in `i18n.commitEncoding`; every commit made here is in UTF-8.
 - **A commit that concludes a cherry-pick** keeps its author; one that concludes it with nothing is refused.

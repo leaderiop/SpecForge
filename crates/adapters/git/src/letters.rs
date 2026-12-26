@@ -22,6 +22,9 @@ const ALSO: [(&[u8], &[u8]); 8] = [
     (b"eucjp", b"euc-jp"),
 ];
 
+/// Names of ISO-2022-JP, and of those that add letters to it: a text without these is one of ISO-2022-JP.
+const JAPANESE: [&[u8]; 3] = [b"iso-2022-jp", b"iso2022-jp", b"cp5022"];
+
 /// How the text of a commit, or another text of this repository, is read.
 #[derive(Clone, Copy)]
 pub(crate) enum Letters {
@@ -29,6 +32,8 @@ pub(crate) enum Letters {
     /// An encoding no commit can be in: only what is ASCII is read.
     Never,
     By(&'static Encoding),
+    /// An encoding nobody here can read, where ASCII bytes may be letters: what has none, as this tells, is read as it is.
+    Apart(fn(&[u8]) -> bool),
     /// ISO-8859's and their like, which the Encoding Standard reads as the Windows page of the same letters.
     Page(&'static Encoding),
 }
@@ -42,7 +47,8 @@ impl Letters {
         if [&b"ascii"[..], b"us-ascii", b"ansi_x3.4-1968"].contains(&label) {
             return None;
         }
-        let encoding = Encoding::for_label(label)?;
+        let japanese = JAPANESE.iter().any(|name| label.starts_with(name));
+        let encoding = Encoding::for_label(if japanese { JAPANESE[0] } else { label })?;
         let windows = [&b"125"[..], b"874"]
             .iter()
             .any(|page| label.contains_str(page));
@@ -60,13 +66,19 @@ impl Letters {
     /// as git, it is the commit's when the whole of it is a text of it, and else the bytes are UTF-8 when they are good
     /// UTF-8. Where they are neither, what the header names tells which part cannot be read.
     pub(crate) fn of(commit: &[u8]) -> Self {
-        let Some(named) = encoding(commit).and_then(Self::known) else {
-            return Letters::Utf8;
-        };
-        let good = |letters: Self| letters.read(commit).is_some();
-        match !matches!(named, Letters::Never) && !good(named) && good(Letters::Utf8) {
-            true => Letters::Utf8,
-            false => named,
+        encoding(commit).map_or(Letters::Utf8, |named| Self::claimed(named, commit))
+    }
+
+    /// Those of `text`, which is said to be in the encoding `named`.
+    fn claimed(named: &BStr, text: &[u8]) -> Self {
+        let good = |letters: &Self| letters.read(text).is_some();
+        match Self::known(named) {
+            Some(Letters::Never) => Letters::Never,
+            Some(known) if good(&known) => known,
+            // ASCII is good UTF-8 whatever its bytes say
+            _ if text.is_ascii() => Letters::Apart(apart(named)),
+            Some(known) if !good(&Letters::Utf8) => known,
+            _ => Letters::Utf8,
         }
     }
 
@@ -77,6 +89,13 @@ impl Letters {
             Letters::Never => {
                 return (bytes.to_str().ok())
                     .filter(|text| text.is_ascii())
+                    .map(Cow::Borrowed);
+            }
+            Letters::Apart(other) => {
+                return bytes
+                    .to_str()
+                    .ok()
+                    .filter(|_| !other(bytes))
                     .map(Cow::Borrowed);
             }
             Letters::By(encoding) => {
@@ -107,6 +126,60 @@ impl Letters {
             Cow::Owned(out)
         })
     }
+}
+
+/// Whether ASCII bytes hold a letter that is not the one they look like, in the encoding `named`. A name nobody knows is asked
+/// for the marks of ISO 2022, which no plain text has.
+fn apart(named: &BStr) -> fn(&[u8]) -> bool {
+    let label = named.trim().to_ascii_lowercase();
+    match &label[..] {
+        [b'h', b'z', ..] => in_hz,
+        b"c99" | b"java" => |text| {
+            let hex =
+                |text: &[u8], n| text.len() >= n && text[..n].iter().all(u8::is_ascii_hexdigit);
+            (text.find_iter(b"\\u").any(|at| hex(&text[at + 2..], 4)))
+                || text.find_iter(b"\\U").any(|at| hex(&text[at + 2..], 8))
+        },
+        // ASCII with letters of one language for some of its signs; `@` is one, but every address has it
+        b"din_66003" => |text| text.find_byteset(NATIONAL).is_some(),
+        name if name.starts_with(b"iso646-") && name != b"iso646-us" => {
+            |text| text.find_byteset(NATIONAL).is_some()
+        }
+        _ => shifted,
+    }
+}
+
+/// The signs of ASCII that ISO 646 leaves to each country.
+const NATIONAL: &[u8] = b"#$[\\]^`{|}~";
+
+/// Whether `text` goes over to other letters as ISO 2022 does: `ESC` and `$`, `.` or `(`, but for `ESC ( B`, the way back to
+/// ASCII, or a shift. A terminal's colours, `ESC [`, are none.
+fn shifted(text: &[u8]) -> bool {
+    text.contains(&0x0e)
+        || (text.split_str(b"\x1b").skip(1)).any(|after| {
+            matches!(after, [b'$' | b'.', ..]) || matches!(after, [b'(', to, ..] if *to != b'B')
+        })
+}
+
+/// Whether `text` is one of HZ and says something else than its bytes: letters of GB 2312 between `~{` and `~}`, or a `~~`.
+fn in_hz(text: &[u8]) -> bool {
+    let (mut rest, mut other) = (text, false);
+    while let Some(at) = rest.find_byte(b'~') {
+        other = true;
+        rest = match &rest[at + 1..] {
+            [b'~' | b'\n', after @ ..] => after,
+            [b'{', after @ ..] => {
+                let letters = |pair: &&[u8]| matches!(pair, [0x21..=0x77, 0x21..=0x7e]);
+                let end = 2 * after.chunks(2).take_while(letters).count();
+                match after[end..].strip_prefix(b"~}") {
+                    Some(after) => after,
+                    None => return false,
+                }
+            }
+            _ => return false,
+        };
+    }
+    other
 }
 
 /// What the line `name` of a commit's header says, `commit` its bytes from the first one.
@@ -141,19 +214,23 @@ fn whole(commit: &git2::Commit<'_>) -> Vec<u8> {
 
 /// `bytes` of `commit`, for a new commit to take.
 pub(crate) fn taken(commit: &git2::Commit<'_>, bytes: &[u8]) -> Result<String, GitError> {
-    let text = Letters::of(&whole(commit)).read(bytes);
+    let letters = Letters::of(&whole(commit));
+    let text = letters.read(bytes);
     text.map(Cow::into_owned).ok_or_else(|| {
         let name = encoding(commit.raw_header_bytes());
+        let name = name.map(|name| shown(name));
+        let why = match (name, letters) {
+            (Some(name), Letters::Apart(_)) => {
+                format!("is in {name}, the encoding it names, which cannot be read here")
+            }
+            (Some(name), _) => format!("is not text in {name}, the encoding it names"),
+            (None, _) => "is not text in UTF-8, and it names no other encoding".into(),
+        };
         GitError(format!(
-            "the author or the message of {} is not text in {}, {}: a commit that takes it over would not be what it says. \
-             Take its changes alone, with specforge git cherry-pick --no-commit or specforge git revert --no-commit, and \
-             commit them with a message of your own",
+            "the author or the message of {} {why}: a commit that takes it over would not be what it says. Take its changes \
+             alone, with specforge git cherry-pick --no-commit or specforge git revert --no-commit, and commit them with a \
+             message of your own",
             &commit.id().to_string()[..7],
-            name.map_or("UTF-8".into(), |name| shown(name)),
-            match name {
-                Some(_) => "the encoding it names",
-                None => "and it names no other encoding",
-            },
         ))
     })
 }
@@ -172,13 +249,17 @@ pub(crate) fn shown(bytes: &[u8]) -> Cow<'_, str> {
 /// git writes this repository's commits in.
 pub(crate) fn own(repo: &gix::Repository, bytes: &[u8], what: &str) -> Result<String, GitError> {
     let config = repo.config_snapshot();
-    let coded = config.string("i18n.commitEncoding");
-    let coded = coded.as_deref().and_then(Letters::known);
-    let text = (Letters::Utf8.read(bytes)).or_else(|| coded?.read(bytes));
+    let named = config.string("i18n.commitEncoding");
+    let named = named.as_deref();
+    let text = match named {
+        // letters may be written in ASCII bytes
+        Some(named) if bytes.is_ascii() => Letters::claimed(named, bytes).read(bytes),
+        _ => (Letters::Utf8.read(bytes)).or_else(|| Letters::known(named?)?.read(bytes)),
+    };
     text.map(Cow::into_owned).ok_or_else(|| {
         failed(
             &format!("read {what}"),
-            &"it is not UTF-8 text, nor text in the encoding i18n.commitEncoding names",
+            &"it is not UTF-8 text, nor text that can be read here in the encoding i18n.commitEncoding names",
         )
     })
 }
@@ -256,6 +337,80 @@ mod tests {
             for text in ["日本語", "plain"] {
                 let read = Letters::of(&commit(Some(name), text.as_bytes())).read(text.as_bytes());
                 assert_eq!(read.as_deref(), Some(text), "{name}");
+            }
+        }
+    }
+
+    /// RR25-02: an encoding may write its letters in ASCII bytes, so a text that is good UTF-8 is not always what it says. What
+    /// has such a letter is read or refused, by every name of the class; what has none is what it looks like.
+    #[test]
+    fn letters_written_in_ascii_bytes_are_read_or_refused() {
+        const KR: &[u8] = b"\x1b$)C\x0eGQ19>n\x0f";
+        const CN: &[u8] = b"\x1b$)A\x0eVPND\x0f";
+        const JP: &[u8] = b"\x1b$BF|K\\\x1b(B";
+        const JP_2: &[u8] = b"R\x1b.A\x1bNisum\x1bNi";
+        const HZ: &[u8] = b"~{VPND~}";
+        let read = |name: &str, bytes: &[u8]| {
+            let commit = commit(Some(name), bytes);
+            let letters = Letters::of(&commit);
+            assert_eq!(letters.read(b"a <a@x>").as_deref(), Some("a <a@x>"));
+            letters.read(bytes).map(std::borrow::Cow::into_owned)
+        };
+        const JPS: [&str; 7] = [
+            "ISO-2022-JP",
+            "csISO2022JP",
+            "ISO2022-JP",
+            "ISO-2022-JP-1",
+            "ISO-2022-JP-2",
+            "ISO-2022-JP-2004",
+            "CP50221",
+        ];
+        for name in JPS {
+            assert_eq!(read(name, JP).as_deref(), Some("日本"), "{name}");
+            assert_eq!(read(name, JP_2), None, "{name}");
+            assert_eq!(read(name, b"\x1b$(OF|K\\\x1b(B"), None, "{name}");
+        }
+        let mut taken = JPS.to_vec();
+        for (names, bytes) in [
+            (&["ISO-2022-KR", "csISO2022KR", "ISO2022-KR"][..], KR),
+            (&["ISO-2022-CN", "ISO-2022-CN-EXT", "iso2022-cn"], CN),
+            (&["CTEXT", "x-nobody"], KR),
+            (&["HZ", "HZ-GB-2312", "hz-gb2312", "HZ8"], HZ),
+            (&["HZ"], b"a~~b"),
+            (&["C99", "JAVA"], b"R\\u00e9"),
+            (&["C99"], b"\\U000000e9"),
+            (&["ISO646-DE", "DIN_66003"], b"[rger"),
+            (&["ISO646-FR"], b"{t{"),
+        ] {
+            for name in names {
+                assert_eq!(read(name, bytes), None, "{name}");
+            }
+            taken.extend(names);
+        }
+        for name in taken {
+            for text in [
+                "plain",
+                "a + b",
+                "c++ +-",
+                "R+AOk-",
+                "中 ~{VPND~}",
+                "é \\u00e9",
+                "é [\x1b[31m",
+            ] {
+                let taken = read(name, text.as_bytes());
+                assert_eq!(taken.as_deref(), Some(text), "{name}");
+            }
+            // signs that begin no letter of an encoding with shifts
+            for text in [
+                "HEAD~1 a~b ~{x",
+                "~{abc~}",
+                "\\n #1",
+                "\x1b[31mred\x1b(B\x1b[m",
+            ] {
+                if !name.starts_with("ISO646") && name != "DIN_66003" {
+                    let taken = read(name, text.as_bytes());
+                    assert_eq!(taken.as_deref(), Some(text), "{name}");
+                }
             }
         }
     }

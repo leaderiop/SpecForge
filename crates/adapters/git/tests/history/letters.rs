@@ -16,7 +16,7 @@ type Said<'a> = (
     Option<(&'a str, &'a str)>,
 );
 
-const SAID: [Said<'_>; 31] = [
+const SAID: [Said<'_>; 39] = [
     (
         Some("ISO-8859-1"),
         b"Ren\xe9 M\xfcller",
@@ -153,6 +153,35 @@ const SAID: [Said<'_>; 31] = [
         "日本語\n".as_bytes(),
         Some(("Résumé", "日本語")),
     ),
+    // letters written in ASCII bytes, and signs that are none
+    (
+        Some("ISO-2022-KR"),
+        b"\x1b$)C\x0eGQ19>n\x0f",
+        b"\x1b$)C\x0eGQ19>n\x0f\n",
+        None,
+    ),
+    (
+        Some("ISO-2022-CN"),
+        b"\x1b$)A\x0eVPND\x0f",
+        b"\x1b$)A\x0eVPND\x0f\n",
+        None,
+    ),
+    (Some("HZ-GB-2312"), b"~{VPND~}", b"~{VPND~}\n", None),
+    (Some("HZ"), b"~{VPND~}", b"~{VPND~}\n", None),
+    (Some("HZ"), b"a", b"fix HEAD~1\n", Some(("a", "fix HEAD~1"))),
+    (
+        Some("ISO2022-JP"),
+        b"\x1b$B>.NS\x1b(B",
+        b"\x1b$BF|K\\\x1b(B\n",
+        Some(("小林", "日本")),
+    ),
+    (
+        Some("ISO-2022-JP"),
+        b"\x1b$(DF|K\\\x1b(B",
+        b"\x1b$(DF|K\\\x1b(B\n",
+        None,
+    ),
+    (Some("C99"), b"Ren\\u00e9", b"R\\u00e9sum\\u00e9\n", None),
     // and what is what its header says
     (
         Some("KOI8-R"),
@@ -184,6 +213,15 @@ const SAID: [Said<'_>; 31] = [
     (None, b"Ren\xe9", b"R\xe9sum\xe9\n", None),
     (Some("x-nobody"), b"Ren\xe9", b"R\xe9sum\xe9\n", None),
 ];
+
+/// `bytes` of a commit nobody can read, as a person is shown them.
+fn shown(bytes: &[u8]) -> String {
+    let byte = |byte: &u8| match byte.is_ascii() {
+        true => char::from(*byte).to_string(),
+        false => format!("\\x{byte:02X}"),
+    };
+    bytes.trim_ascii_end().iter().map(byte).collect()
+}
 
 /// `main` one commit past `side`'s parent, and `side`, a commit that says `said` in bytes of its own.
 fn sided(said: &Said<'_>) -> (tempfile::TempDir, Repo, Sha) {
@@ -263,7 +301,8 @@ fn a_pick_takes_the_letters_or_nothing_moves() {
             }
             None => {
                 let refused = picked.unwrap_err().0;
-                assert!(refused.contains("is not text in"), "{refused}");
+                let why = ["is not text in", "which cannot be read here"];
+                assert!(why.iter().any(|why| refused.contains(why)), "{refused}");
                 assert!(!refused.contains('\u{fffd}'), "{refused}");
                 let after = (repo.sha("HEAD"), Gix::default().status(&place).unwrap());
                 assert_eq!(after, before, "nothing moved");
@@ -272,7 +311,7 @@ fn a_pick_takes_the_letters_or_nothing_moves() {
                 let staged = Gix::default().pick(&place, &side, false, Picking::Staged);
                 staged.unwrap();
                 let draft = std::fs::read_to_string(repo.git_dir().join("MERGE_MSG")).unwrap();
-                assert_eq!(draft, "R\\xE9sum\\xE9\n");
+                assert_eq!(draft, shown(said.2) + "\n");
             }
         }
     }
@@ -340,10 +379,8 @@ fn a_log_a_stash_and_a_squash_say_the_letters() {
         let (_dir, repo, side) = sided(said);
         let place = place(&repo);
         let git = Gix::default();
-        let (who, subject) = said.3.unwrap_or(match said.1.len() {
-            4 => ("Ren\\xE9", "R\\xE9sum\\xE9"),
-            _ => ("Ren\\xE9 M\\xFCller", "R\\xE9sum\\xE9"),
-        });
+        let bytes = (shown(said.1), shown(said.2));
+        let (who, subject) = said.3.unwrap_or((&bytes.0, &bytes.1));
         let query = |grep: Option<&str>| LogQuery {
             tips: vec![side.clone()],
             max: Some(1),
@@ -357,10 +394,15 @@ fn a_log_a_stash_and_a_squash_say_the_letters() {
             (who, subject)
         );
         // what a person greps for is what the log says
-        let grep = subject.replace('\\', "\\\\");
+        let sign = |c: char| match c.is_ascii_punctuation() && !"<>".contains(c) {
+            true => format!("\\{c}"),
+            false => c.to_string(),
+        };
+        let grep: String = subject.chars().map(sign).collect();
         assert_eq!(
             git.log(&place, &query(Some(&grep))).unwrap().commits.len(),
-            1
+            1,
+            "{grep:?}"
         );
         let merging = Merging {
             name: "side".into(),
@@ -418,10 +460,11 @@ fn who_commits_is_read_in_the_encoding_of_the_repository_or_refused() {
     let git = Gix::default();
     let config = repo.git_dir().join("config");
     let plain = std::fs::read(&config).unwrap();
-    let named = |more: &[u8]| {
-        let who = b"\n[user]\n\tname = Ren\xe9\n\temail = r@x\n";
+    let says = |name: &[u8], more: &[u8]| {
+        let who = [b"\n[user]\n\temail = r@x\n\tname = ", name, b"\n"].concat();
         std::fs::write(&config, [&plain, &who[..], more].concat()).unwrap();
     };
+    let named = |more: &[u8]| says(b"Ren\xe9", more);
     let recording = Recording {
         allow_empty: true,
         author_of: None,
@@ -441,4 +484,15 @@ fn who_commits_is_read_in_the_encoding_of_the_repository_or_refused() {
     held.commit("x", &planned).unwrap();
     assert_eq!(head(&repo).0, "René");
     git.stash_push(&place, None, false).unwrap().unwrap();
+    // letters in ASCII bytes are not what they look like
+    let planned = || git.hold_index(&place).unwrap().planned(&recording);
+    says(
+        b"\x1b$B>.NS\x1b(B",
+        b"[i18n]\n\tcommitEncoding = ISO-2022-JP\n",
+    );
+    assert_eq!(planned().unwrap().author.name, "小林");
+    says(b"\"~{VPND~}\"", b"[i18n]\n\tcommitEncoding = HZ\n");
+    assert!(planned().unwrap_err().0.contains("i18n.commitEncoding"));
+    says(b"\"a~b\"", b"[i18n]\n\tcommitEncoding = HZ\n");
+    assert_eq!(planned().unwrap().author.name, "a~b");
 }
