@@ -331,13 +331,13 @@ fn a_broken_project_never_guarded_holds_nobody_s_call() {
         let theirs = at.join(".cursor/hooks.json");
         write(
             &theirs,
-            r#"{"command": "specforge hook gsd.write_guard --host cursor"}"#,
+            r#"{"hooks": [{"command": "specforge hook gsd.write_guard --host cursor"}]}"#,
         );
         asked(SECRET, "README.md", None);
         // Guarded there, by any host's file: it holds the calls on its files.
         write(
             &theirs,
-            r#"{"command": "specforge hook gsd.secret_read_guard --host cursor"}"#,
+            r#"{"hooks": [{"command": "specforge hook gsd.secret_read_guard --host cursor"}]}"#,
         );
         asked(SECRET, "README.md", Some("cannot judge"));
         asked(SPECS, "spec/a.spec", None);
@@ -441,7 +441,7 @@ fn a_hook_that_settings_only_name_guards_nothing() {
     let run = "specforge hook core.spec_guard --host claude-code --event pre_tool";
     let secret = "specforge hook gsd.secret_read_guard --host claude-code --event pre_tool";
     let named = json!({"permissions": {"allow": [format!("Bash({run}:*)"), format!("Bash({secret})")]},
-        "env": {"NOTE": run}, "hooks": {"PreToolUse": []}});
+        "env": {"NOTE": run}, "hooks": {"PreToolUse": [{"matcher": run, "hooks": [{"command": "ls", "if": secret}]}]}});
     let runs = json!({"hooks": {"PreToolUse": [{"matcher": "Write",
         "hooks": [{"type": "command", "command": run}, {"type": "command", "command": secret}]}]}});
     let broken = beside.join("broken");
@@ -487,6 +487,9 @@ fn a_hook_that_settings_only_name_guards_nothing() {
         format!("\u{feff}{runs}"),
         runs.to_string().replace(' ', "\\u0020"),
         format!("// mine\n{runs}"),
+        json!({"hooks": {"PreToolUse": [{"hooks": [{"command": "sh", "args": ["-c", run]}]}]}})
+            .to_string(),
+        json!({"hooks": {"PreToolUse": [{"hooks": [{"command": ["sh", "-c", run]}]}]}}).to_string(),
     ] {
         write(&broken.join(local), &text);
         assert!(denies(&root, "Write", a_write()), "{text}");
@@ -502,7 +505,7 @@ fn the_person_s_own_settings_make_no_project_of_the_folder_above_them() {
     let at = tempfile::tempdir().unwrap();
     let at = std::fs::canonicalize(at.path()).unwrap();
     let (home, link, work) = (at.join("home"), at.join("me"), at.join("work"));
-    let guard = format!("{{\"command\": \"specforge hook {SPECS} --host x\"}}");
+    let guard = format!("{{\"hooks\": [{{\"command\": \"specforge hook {SPECS} --host x\"}}]}}");
     for folder in [&home, &work] {
         write(&folder.join(".claude/settings.json"), &guard);
         write(&folder.join("notes/README.md"), "hello\n");

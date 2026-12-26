@@ -5,13 +5,20 @@ use serde_json::Value;
 use specforge_ops::host::host_json;
 use toml_edit::{DocumentMut, Item};
 
-/// Whether `text`, a file a host runs hooks from, runs a command that holds `line`: one that a `command` member of its
-/// JSON or its TOML says, or any part of a file that is neither, for the host may still read what we cannot.
+/// Where a host's settings hold what it runs. All else in the file is about something else: what is allowed, an environment,
+/// a server.
+const RUN_FROM: [&str; 2] = ["hooks", "statusLine"];
+
+/// Whether `text`, a file a host runs hooks from, runs `line`: a string of its JSON or its TOML that stands where the host
+/// runs from has it, whatever its member is called, or any part of a file that is neither has, for the host may still read
+/// what we cannot.
 pub fn runs(text: &[u8], line: &str) -> bool {
     let text = String::from_utf8_lossy(text);
     let text = text.trim_start_matches('\u{feff}');
     match settings(text) {
-        Some(settings) => said(&settings, line),
+        Some(settings) => (RUN_FROM.iter())
+            .filter_map(|place| settings.get(place))
+            .any(|entries| said(entries, line)),
         None => text.contains(line),
     }
 }
@@ -44,13 +51,18 @@ fn of_toml(item: &Item) -> Value {
     item.as_str().map_or(Value::Null, Value::from)
 }
 
+/// Whether a member of an entry is one the host reads and never runs: what the entry is for, and a comment (`_note`, `//`).
+fn only_read(key: &str) -> bool {
+    ["matcher", "if"].contains(&key) || !key.starts_with(char::is_alphanumeric)
+}
+
 fn said(value: &Value, line: &str) -> bool {
     match value {
-        Value::Object(members) => members.iter().any(|(key, value)| {
-            let command = value.as_str().filter(|_| key.starts_with("command"));
-            command.is_some_and(|command| command.contains(line)) || said(value, line)
-        }),
+        Value::Object(members) => {
+            (members.iter()).any(|(key, value)| !only_read(key) && said(value, line))
+        }
         Value::Array(items) => items.iter().any(|item| said(item, line)),
+        Value::String(text) => text.contains(line),
         _ => false,
     }
 }
@@ -60,21 +72,28 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_line_is_run_where_a_command_says_it_and_only_named_elsewhere() {
+    fn a_line_is_run_where_the_host_runs_from_and_only_named_elsewhere() {
         const LINE: &str = "specforge hook a.b ";
         for (text, run) in [
             (
                 r#"{"hooks": [{"x": {"command": "specforge hook a.b -x"}}]}"#,
                 true,
             ),
-            (r#"{"commandWindows": "specforge hook a.b -x"}"#, true),
             (
-                r#"{"allow": ["Bash(specforge hook a.b -x)"], "command": "ls"}"#,
+                r#"{"hooks": [{"commandWindows": "specforge hook a.b -x"}]}"#,
+                true,
+            ),
+            (
+                r#"{"statusLine": {"command": "specforge hook a.b -x"}}"#,
+                true,
+            ),
+            (
+                r#"{"allow": ["Bash(specforge hook a.b -x)"], "hooks": [{"command": "ls"}]}"#,
                 false,
             ),
             // serde_json's private name for a raw value hides nothing beside it.
             (
-                r#"{"$serde_json::private::RawValue": "1", "command": "specforge hook a.b -x"}"#,
+                r#"{"hooks": {"$serde_json::private::RawValue": "1", "command": "specforge hook a.b -x"}}"#,
                 true,
             ),
             (
@@ -95,5 +114,83 @@ mod tests {
             assert_eq!(runs(text.as_bytes(), LINE), run, "{text}");
         }
         assert!(runs(b"\xff specforge hook a.b -x", LINE), "no text at all");
+    }
+
+    /// Each `entry` of a hook, in JSON, in TOML's tables and in its inline ones.
+    fn wrapped(entry: &str) -> [String; 3] {
+        let value: Value = serde_json::from_str(entry).unwrap();
+        let members = |line: &str| {
+            let members = value.as_object().unwrap().iter();
+            let members: Vec<String> = members.map(|(k, v)| format!("{k:?} = {v}")).collect();
+            members.join(line)
+        };
+        [
+            format!(r#"{{"hooks": {{"PreToolUse": [{{"hooks": [{entry}]}}]}}}}"#),
+            format!(
+                "[[hooks.PreToolUse]]\n[[hooks.PreToolUse.hooks]]\n{}\n",
+                members("\n")
+            ),
+            format!("hooks = [{{ {} }}]\n", members(", ")),
+        ]
+    }
+
+    /// RR24-03: what a handler runs may be a list, stand beside its program, or be a system's own.
+    #[test]
+    fn every_string_of_a_handler_is_run_but_what_it_is_for() {
+        const LINE: &str = "specforge hook a.b ";
+        for (entry, run) in [
+            (r#"{"command": "specforge hook a.b -x"}"#, true),
+            (
+                r#"{"command": ["sh", "-c", "specforge hook a.b -x"]}"#,
+                true,
+            ),
+            (
+                r#"{"command": "sh", "args": ["-c", "specforge hook a.b -x"]}"#,
+                true,
+            ),
+            (r#"{"windows": "specforge hook a.b -x"}"#, true),
+            (r#"{"bash": ["specforge hook a.b -x"]}"#, true),
+            (
+                r#"{"command": ["ls"], "args": ["specforge hook a.c -x"]}"#,
+                false,
+            ),
+            (
+                r#"{"command": "ls", "matcher": "Bash(specforge hook a.b -x)"}"#,
+                false,
+            ),
+            (
+                r#"{"command": "ls", "if": "Bash(specforge hook a.b -x)"}"#,
+                false,
+            ),
+            (
+                r#"{"command": "ls", "_note": "specforge hook a.b -x"}"#,
+                false,
+            ),
+            (
+                r#"{"command": "ls", "//": ["specforge hook a.b -x"]}"#,
+                false,
+            ),
+        ] {
+            for text in wrapped(entry) {
+                assert_eq!(runs(text.as_bytes(), LINE), run, "{text}");
+            }
+        }
+    }
+
+    /// What the file says of anything but its hooks runs none, whatever its member is called.
+    #[test]
+    fn a_line_elsewhere_in_the_settings_is_only_named() {
+        const LINE: &str = "specforge hook a.b ";
+        for text in [
+            r#"{"permissions": {"allow": ["Bash(specforge hook a.b -x)"]}, "hooks": {}}"#,
+            r#"{"env": {"command": "specforge hook a.b -x"}}"#,
+            r#"{"mcpServers": {"x": {"command": "specforge hook a.b -x"}}}"#,
+            r#"{"command": "specforge hook a.b -x"}"#,
+            r#"{"notes": {"hooks": "specforge hook a.b -x"}}"#,
+            "[mcp_servers.x]\ncommand = 'specforge hook a.b -x'\n",
+            "[env]\ncommand = ['specforge hook a.b -x']\n",
+        ] {
+            assert!(!runs(text.as_bytes(), LINE), "{text}");
+        }
     }
 }
