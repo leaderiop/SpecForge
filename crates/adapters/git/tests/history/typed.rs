@@ -5,8 +5,9 @@ use specforge_effects::git::{Git, Staging};
 use specforge_git::Gix;
 use specforge_git::testing::Repo;
 
-use super::door::{MINE, commit, forked, staged};
+use super::door::{MINE, commit, forked, stage, staged};
 use super::place;
+use super::written::folds;
 
 /// `verb` over in a while, or the test ends: a pipe that is opened waits for who writes to it.
 fn ends<T: Send + 'static>(verb: impl FnOnce() -> T + Send + 'static) -> T {
@@ -113,4 +114,202 @@ fn what_is_no_file_is_refused_and_never_opened() {
     });
     let why = alone.unwrap_err();
     assert!(why.0.contains("is no file, link or folder"), "{why}");
+}
+
+/// A name typed in another case is a file of the worktree's by the folders on the way to it, or it is refused: what is typed is
+/// never passed over without a word, alone or with others.
+#[test]
+fn a_name_typed_in_another_case_is_staged_or_refused() {
+    let made = |index: &str, disk: &str| {
+        let (dir, repo) = forked();
+        repo.write(&format!("{index}/x"), "x\n")
+            .write(".gitignore", "*.o\n");
+        for path in [&format!("{index}/x"), ".gitignore"] {
+            stage(&repo, path);
+        }
+        repo.commit("with a folder");
+        for (from, to) in [(index, "between"), ("between", disk)] {
+            std::fs::rename(dir.path().join(from), dir.path().join(to)).unwrap();
+        }
+        for path in ["new", "Sub/deep", "k.o"] {
+            repo.write(&format!("{disk}/{path}"), "new\n");
+        }
+        repo.write("Fresh/Two/two", "new\n")
+            .write("New.txt", "new\n");
+        repo.write("objs/z.o", "new\n").write("a.txt", MINE);
+        std::fs::create_dir(dir.path().join("empty")).unwrap();
+        (dir, repo)
+    };
+    let (_dir, plain) = forked();
+    if !folds(&plain) {
+        return;
+    }
+    // (the folder in the index, on the disk, what is typed, whether forced, what is staged or the name it says)
+    type Row<'r> = (
+        &'r str,
+        &'r str,
+        &'r [&'r str],
+        bool,
+        Result<&'r [&'r str], &'r str>,
+    );
+    let rows: &[Row] = &[
+        (
+            "Docs",
+            "Docs",
+            &["docs/new"],
+            false,
+            Ok(&["Added Docs/new"]),
+        ),
+        (
+            "Docs",
+            "Docs",
+            &["docs/Sub"],
+            false,
+            Ok(&["Added Docs/Sub/deep"]),
+        ),
+        (
+            "Docs",
+            "Docs",
+            &["DOCS/sub/deep"],
+            false,
+            Ok(&["Added Docs/Sub/deep"]),
+        ),
+        ("Docs", "Docs", &["docs/k.o"], true, Ok(&["Added Docs/k.o"])),
+        (
+            "Docs",
+            "Docs",
+            &["fresh/two/two"],
+            false,
+            Ok(&["Added Fresh/Two/two"]),
+        ),
+        (
+            "Docs",
+            "docs",
+            &["Docs/new"],
+            false,
+            Ok(&["Added Docs/new"]),
+        ),
+        (
+            "Docs",
+            "docs",
+            &["docs/new"],
+            false,
+            Ok(&["Added Docs/new"]),
+        ),
+        (
+            "Docs",
+            "docs",
+            &["docs"],
+            false,
+            Ok(&["Added Docs/Sub/deep", "Added Docs/new"]),
+        ),
+        (
+            "Docs",
+            "docs",
+            &["Docs"],
+            false,
+            Ok(&["Added Docs/Sub/deep", "Added Docs/new"]),
+        ),
+        (
+            "Docs",
+            "Docs",
+            &["docs/new", "a.txt"],
+            false,
+            Ok(&["Added Docs/new", "Modified a.txt"]),
+        ),
+        (
+            "Docs",
+            "Docs",
+            &["a.txt", "docs/new"],
+            false,
+            Ok(&["Added Docs/new", "Modified a.txt"]),
+        ),
+        ("Docs", "Docs", &["empty"], false, Ok(&[])),
+        ("Docs", "Docs", &["objs"], false, Ok(&[])),
+        ("Docs", "Docs", &["EMPTY"], false, Err("is empty here")),
+        ("Docs", "Docs", &["docs"], false, Err("is Docs here")),
+        (
+            "Docs",
+            "Docs",
+            &["docs", "a.txt"],
+            false,
+            Err("is Docs here"),
+        ),
+        (
+            "Docs",
+            "Docs",
+            &["docs/NEW"],
+            false,
+            Err("is Docs/new here"),
+        ),
+        (
+            "Docs",
+            "Docs",
+            &["docs/sub"],
+            false,
+            Err("is Docs/Sub here"),
+        ),
+        ("Docs", "Docs", &["fresh"], false, Err("is Fresh here")),
+        ("Docs", "Docs", &["new.txt"], false, Err("is New.txt here")),
+        ("Docs", "Docs", &["A.TXT"], false, Err("is a.txt here")),
+        (
+            "Docs",
+            "Docs",
+            &["docs/x"],
+            false,
+            Err("is Docs/x in the index"),
+        ),
+        (
+            "Docs",
+            "docs",
+            &["docs/x"],
+            false,
+            Err("is Docs/x in the index"),
+        ),
+        ("Docs", "Docs", &["docs/k.o"], false, Err("ignored")),
+    ];
+    for (index, disk, add, force, want) in rows {
+        let (_dir, repo) = made(index, disk);
+        let done = staging(&repo, add, *force).1;
+        let mut staged = staged(&repo);
+        staged.sort();
+        match want {
+            Ok(files) => {
+                done.unwrap_or_else(|why| panic!("{add:?}: {why}"));
+                assert_eq!(staged, *files, "{add:?}");
+            }
+            Err(name) => {
+                let why = done.expect_err(&format!("{add:?} with {staged:?}"));
+                assert!(why.contains(name), "{add:?}: {why}");
+                assert_eq!(staged, [""; 0], "{add:?}");
+            }
+        }
+    }
+}
+
+/// What is to leave the index and is not in it is said, as `git rm` says it, and nothing is staged beside it.
+#[test]
+fn a_path_the_index_has_not_is_not_taken_out_of_it() {
+    let (_dir, repo) = forked();
+    repo.write("a.txt", MINE).write("new", "new\n");
+    let taken = |remove: &str, add: &str| {
+        let staging = Staging {
+            add: vec![add.into()],
+            remove: vec![remove.into()],
+            ..Staging::default()
+        };
+        Gix::default().stage(&place(&repo), &staging)
+    };
+    for other in ["nothing", "A.TXT"] {
+        let why = taken(other, "a.txt").unwrap_err();
+        assert!(why.0.contains("did not match any files"), "{why}");
+        assert_eq!(staged(&repo), [""; 0], "{other}");
+    }
+    taken("new", "new").unwrap();
+    assert_eq!(staged(&repo), [""; 0]);
+    // nor is one whose deletion is staged by now unknown
+    for _ in 0..2 {
+        taken("b.txt", "a.txt").unwrap();
+        assert_eq!(staged(&repo), ["Modified a.txt", "Deleted b.txt"]);
+    }
 }

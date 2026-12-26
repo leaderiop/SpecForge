@@ -52,7 +52,7 @@ fn committed(own: &git2::Repository, tree: git2::Oid, head: &git2::Commit<'_>) {
 }
 
 /// Whether the disk takes two names that differ in case for one, said in the configuration as `git init` does.
-fn folds(repo: &Repo) -> bool {
+pub(super) fn folds(repo: &Repo) -> bool {
     let folds = repo.dir().join("A.TXT").exists();
     repo.config(&format!("[core]\n\tignorecase = {folds}\n"));
     folds
@@ -410,23 +410,6 @@ fn a_name_typed_decomposed_is_the_one_the_index_holds() {
     assert_eq!(read(&dir.path().join(COMPOSED)).as_deref(), Some("one\n"));
     let removed = git.remove(&at, &[TYPED.into()], Removal::default());
     assert_eq!(removed.unwrap(), [COMPOSED]);
-}
-
-/// As git: a name is what the disk spells so, in the case it has there, and another one stages nothing.
-#[test]
-fn a_name_typed_in_another_case_names_no_file() {
-    let (_dir, repo) = forked();
-    if !folds(&repo) {
-        return;
-    }
-    repo.write("docs/new.txt", "new\n");
-    for other in ["DOCS", "docs/NEW.txt", "A.TXT"] {
-        repo.write("a.txt", MINE);
-        stage(&repo, other);
-        assert_eq!(super::door::staged(&repo), [""; 0], "{other}");
-    }
-    stage(&repo, "docs");
-    assert_eq!(super::door::staged(&repo), ["Added docs/new.txt"]);
 }
 
 /// As git, which takes the untracked files off first: a file put back is written by the attributes that are then there.

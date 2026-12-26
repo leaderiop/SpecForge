@@ -74,8 +74,25 @@ pub(crate) fn stage(
         }
         Ok(())
     };
+    let holds = |index: &git2::Index, at: &str| {
+        let mut held = index.iter();
+        held.any(|entry| named(at, gix::path::from_byte_slice(&entry.path)))
+    };
+    let mut unknown = staging.remove.clone();
+    unknown.retain(|at| !holds(&index, at));
+    if !unknown.is_empty() {
+        // one whose deletion is staged by now is out already
+        let head = tree_of(head_commit(repo)?.as_ref())?;
+        unknown.retain(|at| !holds(&head, at));
+    }
     if !staging.add.is_empty() {
         take(&mut index, &staging.add, true)?;
+    }
+    if let Some(at) = unknown.iter().find(|at| !holds(&index, at)) {
+        return Err(GitError(format!(
+            "{} did not match any files git tracks: nothing is taken out of the index",
+            printable(at)
+        )));
     }
     if !staging.remove.is_empty() {
         let removed: Vec<PathBuf> = (index.iter())

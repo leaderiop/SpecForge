@@ -203,3 +203,18 @@ fn commits_made_at_once_lose_none_and_mix_no_message() {
     assert_eq!(made, sorted);
     assert_eq!(left(&repo), [""; 0]);
 }
+
+/// A commit takes in every path it is given, one in another case beside one that is as the disk has it: neither is left out
+/// without a word.
+#[test]
+fn a_commit_takes_in_a_path_typed_in_another_case() {
+    let (project, repo, _) = committed();
+    repo.write("Docs/new", "new\n").write("a.txt", "edited\n");
+    if !repo.dir().join("DOCS").exists() {
+        return;
+    }
+    let paths = ["--add", "docs/new", "--add", "a.txt"];
+    let run = git(&project, &[&["commit", "-m", "x"], &paths[..]].concat()).exits(0);
+    let made: serde_json::Value = serde_json::from_str(&run.stdout).unwrap();
+    assert_eq!(made["files"], serde_json::json!(["Docs/new", "a.txt"]));
+}

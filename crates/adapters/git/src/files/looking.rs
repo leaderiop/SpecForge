@@ -307,8 +307,8 @@ impl Files<'_> {
         Ok(listing.out)
     }
 
-    /// Those of [`Files::loose`] that `path` takes in, as a person typed it. Refused, with why, where nothing is there and
-    /// the index holds nothing at or under it either.
+    /// Those of [`Files::loose`] that `path` takes in, as a person typed it. Where the index holds nothing at or under it, it
+    /// is never passed over in silence: refused, with why, but for a folder that has nothing new.
     pub(crate) fn typed(
         &self,
         path: &[u8],
@@ -327,25 +327,41 @@ impl Files<'_> {
         if holds && held.all(|at| self.left_out(at)) {
             return Err(only_left_out(&String::from_utf8_lossy(path)));
         }
-        let there = self.reached(path)?;
-        if let Reached::Nothing(why) = &there
-            && !holds
-        {
-            return Err(said(why));
+        let mut listing = self.listing(forced, found);
+        let (at, folder) = match self.reached(path)? {
+            Reached::File(at) => (at, false),
+            Reached::Folder(at) => (at, true),
+            Reached::Nothing(_) if holds => return Ok(listing.out),
+            Reached::Nothing(why) => return Err(said(&why)),
+        };
+        let named = |at: &[u8], whose: &str| {
+            let at = String::from_utf8_lossy(at);
+            said(&format!(
+                "is {} {whose}: it is staged by that name",
+                printable(&at)
+            ))
+        };
+        let last = |path: &[u8]| {
+            let path = listed(path, listing.composed);
+            path.rsplit(|byte| *byte == b'/').next().map(<[u8]>::to_vec)
+        };
+        if !holds && last(&at) != last(path) {
+            return Err(named(&at, "here"));
         }
-        if !holds && !forced && self.ignored(path)? {
+        if !holds && !forced && self.ignored(&at)? {
             return Err(said(
                 "is ignored by the repository's ignore rules: it is staged only when forced, as with specforge git commit \
                  --force",
             ));
         }
-        let mut listing = self.listing(forced, found);
-        match there {
-            Reached::Nothing(_) | Reached::Misspelt => {}
-            Reached::File => listing.file(path),
-            Reached::Folder => listing.folder(path)?,
+        match folder {
+            true => listing.folder(&at)?,
+            false => listing.file(&at),
         }
-        Ok(listing.out)
+        match listing.held_as(&at) {
+            Some(held) if !holds && listing.out.is_empty() => Err(named(&held, "in the index")),
+            _ => Ok(listing.out),
+        }
     }
 
     fn listing(&self, forced: bool, found: &BTreeMap<Vec<u8>, bool>) -> Listing<'_, '_> {
@@ -358,41 +374,50 @@ impl Files<'_> {
         }
     }
 
-    /// What the typed `path` comes to on the disk, one name after the other from the top. As git, on a disk that folds case
-    /// it names only what is spelled so there.
+    /// What the typed `path` comes to on the disk, one name after the other from the top. Where the disk folds case, a name is
+    /// the one spelled so there and, for want of one, the one that differs in case alone.
     fn reached(&self, path: &[u8]) -> Result<Reached, GitError> {
-        let whole = self.at(path)?;
-        let Ok(end) = std::fs::symlink_metadata(&whole) else {
+        let Ok(end) = std::fs::symlink_metadata(self.at(path)?) else {
             return Ok(Reached::Nothing("did not match any files".into()));
         };
         let (composed, folds) = (composes(self.repo), self.folds());
-        let slashes = (path.iter().enumerate()).filter(|(_, byte)| **byte == b'/');
-        let mut above: &[u8] = b"";
-        for at in slashes.map(|(at, _)| at).chain([path.len()]) {
-            let part = &path[..at];
-            let name = listed(part, composed);
-            if folds && !(self.below(above)?.iter()).any(|(at, ..)| listed(at, composed) == name) {
-                return Ok(Reached::Misspelt);
+        let folded = |at: &[u8]| String::from_utf8_lossy(&listed(at, composed)).to_lowercase();
+        let mut at: Vec<u8> = Vec::new();
+        for name in path.split(|byte| *byte == b'/') {
+            let mut next = name.to_vec();
+            if !at.is_empty() {
+                let above = self.at(&at)?;
+                if above.is_symlink() {
+                    let path = String::from_utf8_lossy(path);
+                    return Err(GitError(format!(
+                        "{} is beyond a symbolic link: it is no file of this worktree",
+                        printable(&path)
+                    )));
+                }
+                if above.join(".git").symlink_metadata().is_ok() {
+                    let own = String::from_utf8_lossy(&at);
+                    return Ok(Reached::Nothing(format!(
+                        "is in {}, a repository of its own: stage it from there",
+                        printable(&own)
+                    )));
+                }
+                next = [at.as_slice(), b"/", name].concat();
             }
-            if part.len() < path.len() && self.at(part)?.is_symlink() {
-                let path = String::from_utf8_lossy(path);
-                return Err(GitError(format!(
-                    "{} is beyond a symbolic link: it is no file of this worktree",
-                    printable(&path)
-                )));
+            if folds {
+                let there = self.below(&at)?;
+                let exact =
+                    (there.iter()).find(|(at, ..)| listed(at, composed) == listed(&next, composed));
+                let other = || there.iter().find(|(at, ..)| folded(at) == folded(&next));
+                let Some((spelled, ..)) = exact.or_else(other) else {
+                    return Ok(Reached::Nothing("is spelled another way here".into()));
+                };
+                next.clone_from(spelled);
             }
-            if part.len() < path.len() && self.at(part)?.join(".git").symlink_metadata().is_ok() {
-                let own = String::from_utf8_lossy(part);
-                return Ok(Reached::Nothing(format!(
-                    "is in {}, a repository of its own: stage it from there",
-                    printable(&own)
-                )));
-            }
-            above = part;
+            at = next;
         }
         Ok(match end.is_dir() {
-            true => Reached::Folder,
-            false if kept(&end) => Reached::File,
+            true => Reached::Folder(at),
+            false if kept(&end) => Reached::File(at),
             false => Reached::Nothing(NEITHER.into()),
         })
     }
@@ -417,12 +442,10 @@ pub(crate) fn refuse_other(top: &Path, path: &Path) -> Result<(), GitError> {
     }
 }
 
-/// What a typed path comes to.
+/// What a typed path comes to, as the disk spells it.
 enum Reached {
-    File,
-    Folder,
-    /// What is there has its name in another case.
-    Misspelt,
+    File(Vec<u8>),
+    Folder(Vec<u8>),
     /// Nothing to stage, and why.
     Nothing(String),
 }
@@ -474,6 +497,16 @@ struct Listing<'f, 'r> {
 }
 
 impl Listing<'_, '_> {
+    /// The name the index has what is at `path` by, where the disk takes the two for one: a folder, or a file.
+    fn held_as(&self, path: &[u8]) -> Option<Vec<u8>> {
+        let path = listed(path, self.composed);
+        let folder = (self.folded.as_ref()?.folders).get(&path.to_ascii_lowercase());
+        let mut files = self.files.held.keys().chain(&self.files.unmerged);
+        folder
+            .or_else(|| files.find(|held| held.eq_ignore_ascii_case(&path)))
+            .cloned()
+    }
+
     fn file(&mut self, path: &[u8]) {
         let path = listed(path, self.composed);
         let held = self.files.held.contains_key(&path) || self.files.unmerged.contains(&path);
