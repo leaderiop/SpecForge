@@ -58,7 +58,7 @@ impl Files<'_> {
         let written = plan.write.values().filter(|entry| !is_link(entry));
         // the untracked files of a stash, which has no entry for them
         let (tracked, loose): (Vec<_>, Vec<_>) =
-            written.partition(|entry| plan.by_disk || plan.index.contains_key(&entry.path));
+            written.partition(|entry| plan.restoring || plan.index.contains_key(&entry.path));
         let beside = match loose.is_empty() {
             true => Rules::default(),
             false => Rules::of(self, plan, conflicted, true)?,
@@ -319,7 +319,7 @@ impl Rules {
         }
         let mut rules = Rules::default();
         for path in asked {
-            let rule = match plan.by_disk {
+            let rule = match plan.restoring {
                 true => Rule::by_disk(files, plan, &path)?,
                 false => Rule::by_index(files, plan, merged, beside, &path)?,
             };

@@ -21,6 +21,8 @@ mod diffs;
 mod door;
 #[path = "history/embedded.rs"]
 mod embedded;
+#[path = "history/emptied.rs"]
+mod emptied;
 #[path = "history/environment.rs"]
 mod environment;
 #[path = "history/guards.rs"]

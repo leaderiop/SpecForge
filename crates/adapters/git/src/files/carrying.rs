@@ -131,9 +131,15 @@ impl Files<'_> {
             if let Some(why) = files.off(&plan.loose, journal)? {
                 return Err(why);
             }
+            files.emptied(&plan.loose, journal)?;
             if let Some(why) = files.off(&plan.gone, journal)? {
                 // as git: the file stays, as one the index does not hold
                 eprintln!("{why}");
+            }
+            // as git, where names that differ in case are one: what `restore` writes comes into the folder it empties, and
+            // what another verb writes is under a folder of its own name
+            if !plan.restoring {
+                files.emptied(&plan.gone, journal)?;
             }
             for path in plan
                 .write
@@ -158,8 +164,12 @@ impl Files<'_> {
             if let Some(why) = files.off(&unmarked, journal)? {
                 return Err(why);
             }
+            files.emptied(&unmarked, journal)?;
             for one in &made.files {
                 files.placed(one, &plan, journal)?;
+            }
+            if plan.restoring {
+                files.emptied(&plan.gone, journal)?;
             }
             let write = |e: git2::Error| failed("write the index", &e);
             for path in &plan.conflicts {
@@ -186,6 +196,7 @@ impl Files<'_> {
         self.undone(dir.path(), |files, journal| {
             // the files first, as git: one that cannot go before any went leaves everything as it was
             let left = files.off(&plan.gone, journal)?;
+            files.emptied(&plan.gone, journal)?;
             files.indexed(plan)?;
             files.saved()?;
             Ok(left)
@@ -219,11 +230,9 @@ impl Files<'_> {
         crate::racy::write_index(self.repo, &mut self.index)
     }
 
-    /// The files at `paths` off the disk, and the folders that leaves empty but the one this runs in. A repository's folder
-    /// goes only when it is empty, and nothing behind a link is touched. `Err` when the first cannot go, for nothing has
-    /// changed then; `Some` for a later one, which stays.
+    /// The files at `paths` off the disk. A repository's folder goes only when it is empty, and nothing behind a link is
+    /// touched. `Err` when the first cannot go, for nothing has changed then; `Some` for a later one, which stays.
     fn off(&self, paths: &Paths, journal: &mut Journal) -> Result<Option<GitError>, GitError> {
-        let here = std::env::current_dir().and_then(std::fs::canonicalize).ok();
         let (mut any, mut left) = (false, None);
         for path in paths {
             let at = self.at(path)?;
@@ -236,27 +245,33 @@ impl Files<'_> {
                             return Err(why);
                         }
                         left.get_or_insert(why);
-                        continue;
                     }
                 },
-                // as git: the folder of one that is gone already goes too
-                Stands::Nothing => {}
-                Stands::Folder => {
-                    if self.held.get(path).is_some_and(is_link) {
-                        let _ = journal.unmade(&at);
-                    }
-                    continue;
+                Stands::Folder if self.held.get(path).is_some_and(is_link) => {
+                    let _ = journal.unmade(&at);
                 }
-                Stands::Behind(_) => continue,
+                Stands::Folder | Stands::Nothing | Stands::Behind(_) => {}
             }
-            let mut dir = at;
+        }
+        Ok(left)
+    }
+
+    /// The folders the files at `paths` left empty off the disk, but the one this runs in: those of a file that was gone
+    /// already too, as git. Nothing behind a link is touched.
+    fn emptied(&self, paths: &Paths, journal: &mut Journal) -> Result<(), GitError> {
+        let here = std::env::current_dir().and_then(std::fs::canonicalize).ok();
+        for path in paths {
+            if matches!(self.stands(path)?, Stands::Folder | Stands::Behind(_)) {
+                continue;
+            }
+            let mut dir = self.at(path)?;
             while dir.pop()
                 && dir != self.top
                 && Some(&dir) != here.as_ref()
                 && journal.unmade(&dir).is_ok()
             {}
         }
-        Ok(left)
+        Ok(())
     }
 
     /// Nothing at `path` any more, nor above it where a folder goes.

@@ -1,0 +1,205 @@
+//! The folder a file leaves empty, and the file that comes in its place or into it: before the writes or after them, as
+//! git, by the verb. Every repository here is a throwaway one, since these verbs delete files.
+
+use std::path::Path;
+
+use specforge_effects::git::{Git, GitError, Restoring};
+use specforge_git::Gix;
+use specforge_git::testing::Repo;
+
+use super::door::{VERBS, everything, read, side};
+use super::place;
+use super::written::folds;
+
+/// A commit of `a.txt` and `files` on `parent`, made with no file on the disk.
+fn holding(own: &git2::Repository, files: &[&str], text: &str, parent: git2::Oid) -> git2::Oid {
+    let repo = gix::open_opts(own.path(), gix::open::Options::isolated()).unwrap();
+    let mut tree = repo.edit_tree(repo.empty_tree().id).unwrap();
+    for (path, text) in [("a.txt", "a\n")]
+        .into_iter()
+        .chain(files.iter().map(|path| (*path, text)))
+    {
+        let blob = repo.write_blob(text).unwrap().detach();
+        (tree.upsert(path, gix::objs::tree::EntryKind::Blob, blob)).unwrap();
+    }
+    let tree = git2::Oid::from_str(&tree.write().unwrap().to_string()).unwrap();
+    let who = git2::Signature::new("a", "a@x", &git2::Time::new(1_700_000_000, 0)).unwrap();
+    let (tree, parent) = (own.find_tree(tree).unwrap(), own.find_commit(parent));
+    own.commit(None, &who, &who, "by hand", &tree, &[&parent.unwrap()])
+        .unwrap()
+}
+
+/// Every file under `at` but `a.txt`, and every folder with nothing in it, as the disk spells them.
+fn spelled(top: &Path, at: &Path) -> Vec<String> {
+    let mut out = Vec::new();
+    for entry in std::fs::read_dir(at).unwrap() {
+        let path = entry.unwrap().path();
+        let rel = path
+            .strip_prefix(top)
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .to_string();
+        if rel == ".git" || rel == "a.txt" {
+            continue;
+        }
+        if path.is_dir() {
+            let in_it = spelled(top, &path);
+            out.extend(if in_it.is_empty() { vec![rel] } else { in_it });
+        } else {
+            out.push(rel);
+        }
+    }
+    out.sort();
+    out
+}
+
+/// `had` on `main`, `comes` on `side`, and what `verb` needs to bring the second. A hand `deleted` the first, or did not.
+fn replaced(verb: &str, had: &str, comes: &[&str], deleted: bool) -> (tempfile::TempDir, Repo) {
+    let dir = tempfile::tempdir().unwrap();
+    let repo = Repo::init(dir.path());
+    repo.write("a.txt", "a\n").write(had, "ours\n");
+    repo.commit_all("first");
+    folds(&repo);
+    let own = git2::Repository::open(repo.dir()).unwrap();
+    let head = own.head().unwrap().target().unwrap();
+    let other = holding(&own, comes, "theirs\n", head);
+    repo.branch("side", &other.to_string());
+    match verb {
+        "revert HEAD" => {
+            let back = holding(&own, &[had], "ours\n", other);
+            repo.set_ref("refs/heads/main", &back.to_string());
+        }
+        "stash pop" => {
+            let index = holding(&own, &[had], "ours\n", head);
+            let tree = own.find_commit(other).unwrap().tree().unwrap();
+            let parents = [head, index].map(|id| own.find_commit(id).unwrap());
+            let who = parents[0].author();
+            let parents = [&parents[0], &parents[1]];
+            let stash = (own.commit(None, &who, &who, "WIP on main", &tree, &parents)).unwrap();
+            own.reference_ensure_log("refs/stash").unwrap();
+            (own.reference("refs/stash", stash, true, "WIP on main")).unwrap();
+        }
+        _ => {}
+    }
+    if deleted {
+        repo.delete(had);
+    }
+    (dir, repo)
+}
+
+/// The verbs that put another commit's files in the worktree, `git restore`'s two first.
+const PUTTING: [&str; 9] = [
+    "restore -s side .",
+    "restore -s side -S -W .",
+    "reset --hard side",
+    "switch side",
+    "merge side",
+    "cherry-pick side",
+    "cherry-pick -n side",
+    "revert HEAD",
+    "stash pop",
+];
+
+fn put(verb: &str, repo: &Repo) -> Result<(), GitError> {
+    let at = place(repo);
+    let from_side = |both| Restoring {
+        source: Some(side(repo)),
+        staged: both,
+        worktree: both,
+        ..Restoring::default()
+    };
+    match verb {
+        "restore -s side ." => Gix::default().restore(&at, &everything(), &from_side(false)),
+        "restore -s side -S -W ." => Gix::default().restore(&at, &everything(), &from_side(true)),
+        "stash pop" => Gix::default().stash_pop(&at, 0),
+        _ => (VERBS.iter().find(|(name, _)| *name == verb).unwrap().1)(&at, repo),
+    }
+}
+
+/// As git: `restore` takes the folders it leaves empty away once it has written, so what comes under their name in another
+/// case comes into them. Every other verb takes them away first.
+#[test]
+fn an_emptied_folder_goes_before_or_after_the_files_that_come_by_the_verb() {
+    let mut wrong = Vec::new();
+    for (had, comes, by_restore, by_another) in [
+        ("D/x", "d/x", "D/x", "d/x"),
+        ("D/x", "d/y", "D/y", "d/y"),
+        ("D/E/x", "d/e/x", "D/E/x", "d/e/x"),
+        ("D/x", "D", "D", "D"),
+        ("D/E/x", "D", "D", "D"),
+        ("D", "D/x", "D/x", "D/x"),
+        ("D", "d/x", "d/x", "d/x"),
+        ("D/x", "e/x", "e/x", "e/x"),
+    ] {
+        for deleted in [true, false] {
+            for (n, verb) in PUTTING.iter().enumerate() {
+                let (dir, repo) = replaced(verb, had, &[comes], deleted);
+                let done = put(verb, &repo);
+                let folds = repo.dir().join("A.TXT").exists();
+                let right = if n < 2 && folds {
+                    by_restore
+                } else {
+                    by_another
+                };
+                let there = spelled(dir.path(), dir.path());
+                let text = read(&dir.path().join(comes));
+                if done.is_err() || there != [right] || text.as_deref() != Some("theirs\n") {
+                    let state = if deleted { "deleted" } else { "there" };
+                    wrong.push(format!(
+                        "{verb}, {had} {state}, {comes} comes: {there:?} {done:?}"
+                    ));
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "not as git:\n{}", wrong.join("\n"));
+}
+
+/// Wherever the folder goes, a failure in the middle leaves it, and its file, as they were.
+#[cfg(unix)]
+#[test]
+fn a_failure_in_the_middle_leaves_the_folder_that_was_to_go() {
+    use std::os::unix::fs::PermissionsExt;
+    for verb in PUTTING {
+        for deleted in [true, false] {
+            let (dir, repo) = replaced(verb, "D/x", &["d/x", "shut/new"], deleted);
+            let shut = dir.path().join("shut");
+            std::fs::create_dir(&shut).unwrap();
+            let mode =
+                |mode| std::fs::set_permissions(&shut, PermissionsExt::from_mode(mode)).unwrap();
+            mode(0o555);
+            if std::fs::write(shut.join("probe"), "").is_ok() {
+                return; // the superuser writes anywhere
+            }
+            let done = put(verb, &repo);
+            mode(0o755);
+            let why = done.unwrap_err();
+            assert!(why.0.contains("Every file is back"), "{verb}: {why}");
+            let left = if deleted { "D" } else { "D/x" };
+            assert_eq!(spelled(dir.path(), dir.path()), [left, "shut"], "{verb}");
+            let text = read(&dir.path().join("D/x"));
+            assert_eq!(text.as_deref(), (!deleted).then_some("ours\n"), "{verb}");
+        }
+    }
+}
+
+/// The folder of a submodule never checked out is one that is emptied like any other: as git, what it leaves empty goes too.
+#[test]
+fn an_empty_submodule_takes_the_folder_above_it_along() {
+    for verb in PUTTING.iter().take(6) {
+        let (dir, repo) = replaced(verb, "D/x", &["e/x"], false);
+        let head = repo.sha("HEAD");
+        repo.gitlink("libs/sub", &head);
+        let own = git2::Repository::open(repo.dir()).unwrap();
+        let tree = own.index().unwrap().write_tree().unwrap();
+        let (tree, on) = (own.find_tree(tree), own.head().unwrap().peel_to_commit());
+        let (tree, on) = (tree.unwrap(), on.unwrap());
+        let who = on.author();
+        let on = (own.commit(Some("HEAD"), &who, &who, "a submodule", &tree, &[&on])).unwrap();
+        repo.branch("side", &holding(&own, &["e/x"], "theirs\n", on).to_string());
+        std::fs::create_dir_all(dir.path().join("libs/sub")).unwrap();
+        put(verb, &repo).unwrap();
+        assert_eq!(spelled(dir.path(), dir.path()), ["e/x"], "{verb}");
+    }
+}

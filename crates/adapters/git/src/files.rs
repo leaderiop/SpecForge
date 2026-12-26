@@ -264,8 +264,8 @@ struct Plan {
     renamed: Paths,
     /// How libgit2 writes the files those are now.
     renames: Vec<pairs::Renames>,
-    /// Whether the attributes on the disk come before the index's, as for `git restore`.
-    by_disk: bool,
+    /// `git restore`'s: the attributes on the disk come before the index's, and the folders it empties go last.
+    restoring: bool,
 }
 
 impl Plan {

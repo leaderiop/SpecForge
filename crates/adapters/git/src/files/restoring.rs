@@ -43,7 +43,7 @@ impl Files<'_> {
         let mut named = known;
         named.retain(|path| specs.matches(path));
         let mut plan = Plan {
-            by_disk: true,
+            restoring: true,
             ..Plan::default()
         };
         let mut stuck = Paths::new();
