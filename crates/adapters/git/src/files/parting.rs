@@ -30,14 +30,110 @@ fn renamed(path: &[u8], label: &str, taken: &Paths) -> Vec<u8> {
         .expect("the numbers do not run out")
 }
 
+/// The stages of an index, by path.
+type Stages = BTreeMap<Vec<u8>, BTreeMap<i32, git2::IndexEntry>>;
+
+fn stages(index: &git2::Index) -> Stages {
+    let mut at = Stages::new();
+    for entry in index.iter() {
+        let stage = i32::from((entry.flags & STAGES) >> 12);
+        at.entry(entry.path.clone())
+            .or_default()
+            .insert(stage, entry);
+    }
+    at
+}
+
+/// One file of the ancestor that `side` gave another name. A merge of libgit2's makes one conflict of it: what the ancestor
+/// and the other side have stays at the old name, and the side's is at the new one.
+struct Pair {
+    old: Vec<u8>,
+    side: i32,
+}
+
+/// What takes a name of its own: the stages of `path` that go with `side`.
+struct Move {
+    path: Vec<u8>,
+    side: i32,
+    stages: Vec<i32>,
+}
+
+/// Every path of `sides`, and every folder one of them is in.
+fn taken<'p>(sides: impl Iterator<Item = &'p Vec<u8>>) -> Paths {
+    let mut taken = Paths::new();
+    for path in sides {
+        let slashes = (path.iter().enumerate()).filter(|(_, byte)| **byte == b'/');
+        taken.extend(slashes.map(|(at, _)| path[..at].to_vec()));
+        taken.insert(path.clone());
+    }
+    taken
+}
+
+/// Whether a file of `at` stands under `path`. What the ancestor alone has stands nowhere.
+fn below(at: &Stages, path: &[u8]) -> bool {
+    let under = [path, b"/"].concat();
+    (at.range(under.clone()..)
+        .take_while(|(next, _)| next.starts_with(&under)))
+    .any(|(_, sides)| sides.keys().any(|stage| *stage != BASE))
+}
+
+/// The side whose file is at a path another has a folder at.
+fn holder(from: &Entries, path: &[u8], sides: &BTreeMap<i32, git2::IndexEntry>) -> i32 {
+    let ours = match sides.contains_key(&0) {
+        true => from.contains_key(path),
+        false => sides.contains_key(&OURS),
+    };
+    if ours { OURS } else { THEIRS }
+}
+
+/// Of two sides that have two types at `path`, the one that is a plain file moves, and both where neither is.
+fn of_two_types(path: &[u8], sides: &BTreeMap<i32, git2::IndexEntry>) -> Vec<Move> {
+    let kind = |stage: i32| sides.get(&stage).map(|entry| entry.mode & TYPE);
+    let (Some(ours), Some(theirs)) = (kind(OURS), kind(THEIRS)) else {
+        return Vec::new();
+    };
+    let moving: &[i32] = match (ours, theirs) {
+        _ if ours == theirs => &[],
+        (FILE, _) => &[OURS],
+        (_, FILE) => &[THEIRS],
+        _ => &[OURS, THEIRS],
+    };
+    let with = |side: i32| {
+        // the ancestor goes with the side that is what it was, and no side's is nobody's
+        match kind(BASE).is_some() && kind(BASE) == kind(side) {
+            true => vec![side, BASE],
+            false => vec![side],
+        }
+    };
+    (moving.iter())
+        .map(|side| Move {
+            path: path.to_vec(),
+            side: *side,
+            stages: with(*side),
+        })
+        .collect()
+}
+
 impl Files<'_> {
-    /// The name `side` gave the file `path` of `before`, where a merge of libgit2's says it renamed it.
-    fn new_name(
-        &self,
-        before: &Entries,
-        side: &Entries,
-        path: &[u8],
-    ) -> Result<Option<Vec<u8>>, GitError> {
+    /// The files of `before` that a side renamed, as a merge of libgit2's finds them, where `at` has a conflict of one.
+    fn pairs(&self, from: &Entries, labels: &Labels, at: &Stages) -> Result<Vec<Pair>, GitError> {
+        let of_ancestor = |sides: &BTreeMap<i32, _>| sides.contains_key(&BASE);
+        let mut pairs = Vec::new();
+        if !at.values().any(of_ancestor) {
+            return Ok(pairs);
+        }
+        for (side, files) in [(OURS, from), (THEIRS, &labels.other)] {
+            let named = self.new_names(&labels.before, files)?.into_iter();
+            pairs.extend(named.filter_map(|[old, new]| {
+                (at.get(&old).is_some_and(of_ancestor)
+                    && at.get(&new).is_some_and(|sides| sides.contains_key(&side)))
+                .then_some(Pair { old, side })
+            }));
+        }
+        Ok(pairs)
+    }
+
+    fn new_names(&self, before: &Entries, side: &Entries) -> Result<Vec<[Vec<u8>; 2]>, GitError> {
         let failing = |e: git2::Error| failed(&self.what, &e);
         let index = |entries: &Entries| {
             let mut index = git2::Index::new()?;
@@ -53,13 +149,13 @@ impl Files<'_> {
         let mut diff = (self.repo.diff_index_to_index(&old, &new, None)).map_err(failing)?;
         diff.find_similar(Some(git2::DiffFindOptions::new().renames(true)))
             .map_err(failing)?;
-        let name = (diff.deltas())
-            .find(|delta| {
-                delta.status() == git2::Delta::Renamed
-                    && delta.old_file().path_bytes() == Some(path)
+        let renamed = (diff.deltas()).filter(|delta| delta.status() == git2::Delta::Renamed);
+        Ok(renamed
+            .filter_map(|delta| {
+                let (old, new) = (delta.old_file(), delta.new_file());
+                Some([old.path_bytes()?.to_vec(), new.path_bytes()?.to_vec()])
             })
-            .and_then(|delta| delta.new_file().path_bytes().map(<[u8]>::to_vec));
-        Ok(name)
+            .collect())
     }
 
     /// `to`, what a merge makes of `from` (ours), with a file beside the folder, or beside what is no file, that has its
@@ -71,83 +167,44 @@ impl Files<'_> {
         labels: &Labels,
         plan: &mut Plan,
     ) -> Result<(), GitError> {
-        let mut at: BTreeMap<Vec<u8>, BTreeMap<i32, git2::IndexEntry>> = BTreeMap::new();
-        let mut taken: Paths = (from.keys().chain(labels.other.keys()))
-            .chain(labels.before.keys())
-            .cloned()
-            .collect();
-        for entry in to.iter() {
-            let stage = i32::from((entry.flags & STAGES) >> 12);
-            at.entry(entry.path.clone())
-                .or_default()
-                .insert(stage, entry);
-        }
-        taken.extend(at.keys().cloned());
-        let mut folders = Paths::new();
-        for path in &taken {
-            let slashes = (path.iter().enumerate()).filter(|(_, byte)| **byte == b'/');
-            folders.extend(slashes.map(|(at, _)| path[..at].to_vec()));
-        }
-        taken.extend(folders);
-        let below = |path: &[u8]| {
-            let under = [path, b"/"].concat();
-            // what the ancestor alone has stands nowhere
-            (at.range(under.clone()..)
-                .take_while(|(next, _)| next.starts_with(&under)))
-            .any(|(_, sides)| sides.keys().any(|stage| *stage != BASE))
-        };
         let failing = |e: git2::Error| failed(&self.what, &e);
-        let mut moves: Vec<(Vec<u8>, i32, Vec<i32>)> = Vec::new();
-        let mut renamed_away = Vec::new();
+        let mut at = stages(to);
+        let pairs = self.pairs(from, labels, &at)?;
+        let mut taken = taken(
+            (from.keys().chain(labels.other.keys()))
+                .chain(labels.before.keys())
+                .chain(at.keys()),
+        );
+        let (mut moves, mut renamed_away) = (Vec::new(), Vec::new());
         for (path, sides) in &at {
-            let kind = |stage: i32| sides.get(&stage).map(|entry| entry.mode & TYPE);
-            if below(path) {
-                let side = match kind(0) {
-                    Some(_) if from.contains_key(path) => OURS,
-                    Some(_) => THEIRS,
-                    None if kind(OURS).is_some() => OURS,
-                    None => THEIRS,
-                };
-                let its = (path.clone(), side, sides.keys().copied().collect());
-                let (other, stage) = match side {
-                    OURS => (&labels.other, THEIRS),
-                    _ => (from, OURS),
+            if below(&at, path) {
+                let side = holder(from, path, sides);
+                let its = Move {
+                    path: path.clone(),
+                    side,
+                    stages: sides.keys().copied().collect(),
                 };
                 // the other side renamed it: libgit2 merges the two edits under the new name, and nothing stands here
-                let merged = kind(BASE).is_some()
-                    && (self.new_name(&labels.before, other, path)?)
-                        .and_then(|name| at.get(&name))
-                        .is_some_and(|sides| sides.contains_key(&stage));
-                match merged {
+                match pairs
+                    .iter()
+                    .any(|pair| pair.old == *path && pair.side != side)
+                {
                     true => renamed_away.push(its),
                     false => moves.push(its),
                 }
                 continue;
             }
-            let (Some(ours), Some(theirs)) = (kind(OURS), kind(THEIRS)) else {
-                continue;
-            };
-            if ours == theirs {
-                continue;
-            }
-            // the one that is a plain file moves, and both where neither is
-            let moving: &[i32] = match (ours, theirs) {
-                (FILE, _) => &[OURS],
-                (_, FILE) => &[THEIRS],
-                _ => &[OURS, THEIRS],
-            };
-            let base = kind(BASE);
-            for side in moving {
-                let mut stages = vec![*side];
-                // the ancestor goes with the side that is what it was, and no side's is nobody's
-                if base.is_some() && base == kind(*side) {
-                    stages.push(BASE);
-                }
-                moves.push((path.clone(), *side, stages));
-            }
-            if base.is_some_and(|base| base != ours && base != theirs) {
+            let parts = of_two_types(path, sides);
+            // the ancestor is of a third type
+            if !parts.is_empty()
+                && sides.contains_key(&BASE)
+                && [OURS, THEIRS]
+                    .iter()
+                    .all(|side| sides[side].mode & TYPE != sides[&BASE].mode & TYPE)
+            {
                 (to.remove(gix::path::from_byte_slice(path), BASE)).map_err(failing)?;
             }
+            moves.extend(parts);
         }
         let moved = !moves.is_empty();
         match moved {
@@ -155,9 +212,9 @@ impl Files<'_> {
             true => moves.extend(renamed_away),
             false => plan
                 .renamed
-                .extend(renamed_away.into_iter().map(|(path, ..)| path)),
+                .extend(renamed_away.into_iter().map(|its| its.path)),
         }
-        for (path, side, stages) in moves {
+        for Move { path, side, stages } in moves {
             let label = if side == OURS {
                 &labels.ours
             } else {
