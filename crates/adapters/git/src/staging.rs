@@ -164,10 +164,7 @@ pub(crate) fn only(
         }
     }
     let mut taken = tracked;
-    taken.retain(|file| {
-        paths.iter().any(|path| named(path, &at(file)))
-            && !(index.get_path(&at(file), 0).is_some() && worktree.left_out(file))
-    });
+    taken.retain(|file| paths.iter().any(|path| named(path, &at(file))) && !worktree.flagged(file));
     let differs = worktree.unstaged_of(&|path| taken.contains(path))?;
     for (file, path) in taken.iter().map(|file| (file, at(file))) {
         let held = index.get_path(&path, 0);

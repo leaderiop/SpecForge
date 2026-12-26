@@ -118,7 +118,7 @@ pub(super) const VERBS: &[(&str, Verb)] = &[
 ];
 
 /// The flag of `path`'s entry set in the index of `repo`, as `git update-index` sets it.
-fn flag(repo: &Repo, path: &str, skip: bool) {
+pub(super) fn flag(repo: &Repo, path: &str, skip: bool) {
     let own = git2::Repository::open(repo.dir()).unwrap();
     let mut index = own.index().unwrap();
     let mut entry = index.get_path(Path::new(path), 0).unwrap();
@@ -482,7 +482,7 @@ fn a_hard_reset_leaves_the_index_of_its_target() {
 }
 
 /// A sparse checkout of `dir` alone beside the files of the top, its flags as git sets them.
-fn sparse() -> (tempfile::TempDir, Repo) {
+pub(super) fn sparse() -> (tempfile::TempDir, Repo) {
     let dir = tempfile::tempdir().unwrap();
     let repo = Repo::init(dir.path());
     for name in ["top.txt", "dir/one", "out/x", "out/y"] {

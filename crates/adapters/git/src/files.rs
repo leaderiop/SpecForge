@@ -341,9 +341,16 @@ impl<'r> Files<'r> {
         self.cone.as_ref().is_some_and(|cone| !cone.holds(path))
     }
 
-    /// Whether `path` is one git leaves alone whoever names it: outside a sparse checkout, or under `skip-worktree`.
+    /// Whether the entry of `path` says that no file is there: what `git commit -- <path>` and `git restore` leave alone. A
+    /// file that is put back outside a sparse checkout is there.
+    pub(crate) fn flagged(&self, path: &[u8]) -> bool {
+        self.held.get(path).is_some_and(skipped)
+    }
+
+    /// Whether `path` is one `git add` and `git rm` leave alone whoever names it: outside a sparse checkout, whether or not
+    /// a file is there, or [`Files::flagged`].
     pub(crate) fn left_out(&self, path: &[u8]) -> bool {
-        self.outside(path) || self.held.get(path).is_some_and(skipped)
+        self.outside(path) || self.flagged(path)
     }
 
     fn refused(&self, paths: &Paths, why: &str) -> GitError {

@@ -41,6 +41,8 @@ mod racy;
 mod removing;
 #[path = "history/ruled.rs"]
 mod ruled;
+#[path = "history/sparse.rs"]
+mod sparse;
 #[path = "history/spike.rs"]
 mod spike;
 #[path = "history/stashed.rs"]
