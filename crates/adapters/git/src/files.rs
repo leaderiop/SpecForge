@@ -25,6 +25,7 @@ mod fresh;
 mod journal;
 pub(crate) mod looking;
 mod made;
+mod pairs;
 mod parting;
 mod restoring;
 mod stashing;
@@ -255,6 +256,8 @@ struct Plan {
     links: Paths,
     /// Those of them whose file is merged under the name a side gave it: nothing stands at the old one.
     renamed: Paths,
+    /// How libgit2 writes the files those are now.
+    renames: Vec<pairs::Renames>,
     /// Whether the attributes on the disk come before the index's, as for `git restore`.
     by_disk: bool,
 }

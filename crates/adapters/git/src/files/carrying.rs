@@ -91,6 +91,13 @@ impl Files<'_> {
                 ));
             }
         }
+        // a renamed file has a text where it is now, whatever stages it has there
+        for path in plan.renames.iter().flat_map(|own| own.paths().1) {
+            let beside = [&path, b"~".as_slice()].concat();
+            if !(made.files.iter()).any(|one| one.path == path || one.path.starts_with(&beside)) {
+                return Err(self.unwritten(&path));
+            }
+        }
         // libgit2 names some of a conflict's files by itself
         let named = made
             .files

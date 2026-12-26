@@ -96,11 +96,29 @@ impl Files<'_> {
             }));
             rounds.extend(alone.into_iter().rev().map(|entry| (vec![entry], rules)));
         }
+        let mut apart = Paths::new();
+        for (n, own) in plan.renames.iter().enumerate() {
+            let top = dir.path().join(format!("r{n}"));
+            let mut source = own
+                .index(&top.with_extension("own"))
+                .map_err(|e| failed(&self.what, &e))?;
+            let labels = merged.as_ref().map(|(_, labels)| *labels);
+            self.checked_out(&top, &mut source, labels, &rules)?;
+            let found = files.len();
+            self.found(&top, &top, &rules, &mut files)?;
+            for one in &mut files[found..] {
+                if let Some((_, name)) = own.named.as_ref().filter(|(path, _)| *path == one.path) {
+                    one.path.clone_from(name);
+                }
+            }
+            let (old, new) = own.paths();
+            apart.extend(old.into_iter().chain(new));
+        }
         if let Some((merged, labels)) = merged
-            && plan.conflicts.iter().any(|path| !plan.links.contains(path))
+            && (plan.conflicts.difference(&plan.links)).any(|path| !apart.contains(path))
         {
             let top = dir.path().join("c");
-            self.only_conflicts(merged, plan)?;
+            self.only_conflicts(merged, plan, &apart)?;
             self.checked_out(&top, merged, Some(labels), &rules)?;
             let found = files.len();
             self.found(&top, &top, &rules, &mut files)?;
@@ -119,11 +137,19 @@ impl Files<'_> {
         )
     }
 
-    /// `merged` with its conflicts alone, but those of a repository's commit, which no file is.
-    fn only_conflicts(&self, merged: &mut git2::Index, plan: &Plan) -> Result<(), GitError> {
+    /// `merged` with its conflicts alone, but those of a repository's commit, which no file is, and those `apart`, which are
+    /// written.
+    fn only_conflicts(
+        &self,
+        merged: &mut git2::Index,
+        plan: &Plan,
+        apart: &Paths,
+    ) -> Result<(), GitError> {
         let gone: Vec<(Vec<u8>, i32)> = (merged.iter())
             .map(|entry| (i32::from((entry.flags & STAGES) >> 12), entry.path))
-            .filter(|(stage, path)| *stage == 0 || plan.links.contains(path))
+            .filter(|(stage, path)| {
+                *stage == 0 || plan.links.contains(path) || apart.contains(path)
+            })
             .map(|(stage, path)| (path, stage))
             .collect();
         // the last first: each is then taken off the end

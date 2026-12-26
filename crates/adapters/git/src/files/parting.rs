@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 
 use specforge_effects::git::GitError;
 
+use super::pairs::{Renamed, Renames};
 use super::{Entries, Files, Labels, Paths, Plan, STAGES, is_link, unread};
 use crate::failed;
 
@@ -12,12 +13,12 @@ const TYPE: u32 = 0o170_000;
 const FILE: u32 = 0o100_000;
 
 /// The stages of an index: the common ancestor's, ours and theirs.
-const BASE: i32 = 1;
-const OURS: i32 = 2;
-const THEIRS: i32 = 3;
+pub(super) const BASE: i32 = 1;
+pub(super) const OURS: i32 = 2;
+pub(super) const THEIRS: i32 = 3;
 
 /// The flags of an entry at `stage`.
-fn staged_as(stage: i32) -> u16 {
+pub(super) fn staged_as(stage: i32) -> u16 {
     u16::try_from(stage).unwrap_or_default() << 12
 }
 
@@ -31,7 +32,7 @@ fn renamed(path: &[u8], label: &str, taken: &Paths) -> Vec<u8> {
 }
 
 /// The stages of an index, by path.
-type Stages = BTreeMap<Vec<u8>, BTreeMap<i32, git2::IndexEntry>>;
+pub(super) type Stages = BTreeMap<Vec<u8>, BTreeMap<i32, git2::IndexEntry>>;
 
 fn stages(index: &git2::Index) -> Stages {
     let mut at = Stages::new();
@@ -42,13 +43,6 @@ fn stages(index: &git2::Index) -> Stages {
             .insert(stage, entry);
     }
     at
-}
-
-/// One file of the ancestor that `side` gave another name. A merge of libgit2's makes one conflict of it: what the ancestor
-/// and the other side have stays at the old name, and the side's is at the new one.
-struct Pair {
-    old: Vec<u8>,
-    side: i32,
 }
 
 /// What takes a name of its own: the stages of `path` that go with `side`.
@@ -69,12 +63,19 @@ fn taken<'p>(sides: impl Iterator<Item = &'p Vec<u8>>) -> Paths {
     taken
 }
 
-/// Whether a file of `at` stands under `path`. What the ancestor alone has stands nowhere.
-fn below(at: &Stages, path: &[u8]) -> bool {
+/// Whether what `path` has at `stage` is a file there. What the ancestor has stands nowhere, and what a renamed file has at its
+/// old name stands at the new one.
+fn stands(renames: &[Renamed], path: &[u8], stage: i32) -> bool {
+    let kept = |one: &Renamed| one.old() == path && one.went().all(|(side, _)| side != stage);
+    stage != BASE && !renames.iter().any(kept)
+}
+
+/// Whether a file of `at` stands under `path`.
+fn below(at: &Stages, renames: &[Renamed], path: &[u8]) -> bool {
     let under = [path, b"/"].concat();
     (at.range(under.clone()..)
         .take_while(|(next, _)| next.starts_with(&under)))
-    .any(|(_, sides)| sides.keys().any(|stage| *stage != BASE))
+    .any(|(next, sides)| sides.keys().any(|stage| stands(renames, next, *stage)))
 }
 
 /// The side whose file is at a path another has a folder at.
@@ -115,49 +116,6 @@ fn of_two_types(path: &[u8], sides: &BTreeMap<i32, git2::IndexEntry>) -> Vec<Mov
 }
 
 impl Files<'_> {
-    /// The files of `before` that a side renamed, as a merge of libgit2's finds them, where `at` has a conflict of one.
-    fn pairs(&self, from: &Entries, labels: &Labels, at: &Stages) -> Result<Vec<Pair>, GitError> {
-        let of_ancestor = |sides: &BTreeMap<i32, _>| sides.contains_key(&BASE);
-        let mut pairs = Vec::new();
-        if !at.values().any(of_ancestor) {
-            return Ok(pairs);
-        }
-        for (side, files) in [(OURS, from), (THEIRS, &labels.other)] {
-            let named = self.new_names(&labels.before, files)?.into_iter();
-            pairs.extend(named.filter_map(|[old, new]| {
-                (at.get(&old).is_some_and(of_ancestor)
-                    && at.get(&new).is_some_and(|sides| sides.contains_key(&side)))
-                .then_some(Pair { old, side })
-            }));
-        }
-        Ok(pairs)
-    }
-
-    fn new_names(&self, before: &Entries, side: &Entries) -> Result<Vec<[Vec<u8>; 2]>, GitError> {
-        let failing = |e: git2::Error| failed(&self.what, &e);
-        let index = |entries: &Entries| {
-            let mut index = git2::Index::new()?;
-            for entry in entries.values() {
-                index.add(&unread(entry, 0, 0))?;
-            }
-            Ok(index)
-        };
-        let (old, new) = (
-            index(before).map_err(failing)?,
-            index(side).map_err(failing)?,
-        );
-        let mut diff = (self.repo.diff_index_to_index(&old, &new, None)).map_err(failing)?;
-        diff.find_similar(Some(git2::DiffFindOptions::new().renames(true)))
-            .map_err(failing)?;
-        let renamed = (diff.deltas()).filter(|delta| delta.status() == git2::Delta::Renamed);
-        Ok(renamed
-            .filter_map(|delta| {
-                let (old, new) = (delta.old_file(), delta.new_file());
-                Some([old.path_bytes()?.to_vec(), new.path_bytes()?.to_vec()])
-            })
-            .collect())
-    }
-
     /// `to`, what a merge makes of `from` (ours), with a file beside the folder, or beside what is no file, that has its
     /// path. libgit2 leaves the two at one path, and a file and a folder in one index where a name sorts between them.
     pub(super) fn parted(
@@ -169,29 +127,35 @@ impl Files<'_> {
     ) -> Result<(), GitError> {
         let failing = |e: git2::Error| failed(&self.what, &e);
         let mut at = stages(to);
-        let pairs = self.pairs(from, labels, &at)?;
+        let renames = self.renames(to, &at)?;
+        plan.renamed = renames.iter().map(|one| one.old().clone()).collect();
+        let is_new = |path: &Vec<u8>| {
+            renames
+                .iter()
+                .any(|one| one.went().any(|(_, new)| new == path))
+        };
+        // its file goes from the old name, where another may come
+        let left = plan
+            .renamed
+            .iter()
+            .filter(|path| self.held.contains_key(*path) && !is_new(path));
+        plan.gone.extend(left.cloned());
         let mut taken = taken(
             (from.keys().chain(labels.other.keys()))
                 .chain(labels.before.keys())
                 .chain(at.keys()),
         );
-        let (mut moves, mut renamed_away) = (Vec::new(), Vec::new());
+        let mut moves = Vec::new();
         for (path, sides) in &at {
-            if below(&at, path) {
-                let side = holder(from, path, sides);
-                let its = Move {
+            if !sides.keys().any(|stage| stands(&renames, path, *stage)) {
+                continue;
+            }
+            if below(&at, &renames, path) {
+                moves.push(Move {
                     path: path.clone(),
-                    side,
+                    side: holder(from, path, sides),
                     stages: sides.keys().copied().collect(),
-                };
-                // the other side renamed it: libgit2 merges the two edits under the new name, and nothing stands here
-                match pairs
-                    .iter()
-                    .any(|pair| pair.old == *path && pair.side != side)
-                {
-                    true => renamed_away.push(its),
-                    false => moves.push(its),
-                }
+                });
                 continue;
             }
             let parts = of_two_types(path, sides);
@@ -206,14 +170,7 @@ impl Files<'_> {
             }
             moves.extend(parts);
         }
-        let moved = !moves.is_empty();
-        match moved {
-            // the renames go too, below
-            true => moves.extend(renamed_away),
-            false => plan
-                .renamed
-                .extend(renamed_away.into_iter().map(|its| its.path)),
-        }
+        let (asked, mut named) = (stages(to), BTreeMap::new());
         for Move { path, side, stages } in moves {
             let label = if side == OURS {
                 &labels.ours
@@ -222,6 +179,7 @@ impl Files<'_> {
             };
             let name = renamed(&path, label, &taken);
             taken.insert(name.clone());
+            named.insert((path.clone(), side), name.clone());
             for stage in stages {
                 let Some(mut entry) = at.get_mut(&path).and_then(|sides| sides.remove(&stage))
                 else {
@@ -254,7 +212,8 @@ impl Files<'_> {
                 }
             }
         }
-        if moved {
+        if !renames.is_empty() {
+            plan.renames = Renames::of(&renames, &asked, &named);
             // without the renames libgit2 keeps beside its entries, which name the paths they had
             let mut plain = git2::Index::new().map_err(failing)?;
             to.iter()
