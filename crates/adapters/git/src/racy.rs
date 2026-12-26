@@ -9,12 +9,22 @@ use specforge_effects::git::GitError;
 
 use crate::comparing::differing;
 use crate::failed;
-use crate::files::{copied, inside};
+use crate::files::{copied, inside, unmoved};
 
-/// `index` written with git's racy-clean rule kept: an entry staged in or after the second its file was last written
-/// whose file now differs is smudged (size 0) first, so every reader compares that file's content. libgit2 judges this
-/// in nanoseconds, but git and gix compare a stat to the second: a file rewritten to the same size in the second it
-/// was staged would read as unchanged once the index is rewritten a second later.
+/// Whether nothing but the text of its file can tell if `entry` still stands for it: the entry is as new as its index,
+/// written at the second `written`, and the file has the size and the second it was read with. As git: a file of
+/// another size has changed, whatever its text.
+pub(crate) fn racy(repo: &git2::Repository, entry: &git2::IndexEntry, written: i64) -> bool {
+    i64::from(entry.mtime.seconds()) >= written
+        && (repo.workdir().zip(inside(&entry.path).ok()))
+            .and_then(|(top, path)| std::fs::symlink_metadata(top.join(path)).ok())
+            .is_some_and(|meta| unmoved(entry, &meta))
+}
+
+/// `index` written with git's racy-clean rule kept: a [`racy`] entry whose file now differs is smudged (size 0) first,
+/// so every reader compares that file's content. libgit2 judges this in nanoseconds, but git and gix compare a stat to
+/// the second: a file rewritten to the same size in the second it was staged would read as unchanged once the index is
+/// rewritten a second later.
 pub(crate) fn write_index(
     repo: &git2::Repository,
     index: &mut git2::Index,
@@ -69,7 +79,7 @@ pub(crate) fn kept(
     ))
 }
 
-/// Smudge (size 0) each entry of `index` stamped in or after the second `written` whose file differs from it, as git
+/// Smudge (size 0) each entry of `index` that is [`racy`] at the second `written` and whose file differs from it, as git
 /// does before it writes an index; `true` when one was.
 fn smudge_racy(
     repo: &git2::Repository,
@@ -78,7 +88,7 @@ fn smudge_racy(
 ) -> Result<bool, GitError> {
     const STAGE_MASK: u16 = 0x3000;
     const GITLINK: u32 = 0o160000;
-    let racy: Vec<git2::IndexEntry> = index
+    let (racy, told): (Vec<git2::IndexEntry>, Vec<_>) = index
         .iter()
         .filter(|entry| {
             entry.flags & STAGE_MASK == 0
@@ -87,7 +97,14 @@ fn smudge_racy(
                 && inside(&entry.path).is_ok()
                 && i64::from(entry.mtime.seconds()) >= written
         })
-        .collect();
+        .partition(|entry| racy(repo, entry, written));
+    // libgit2 would smudge these as it writes, and an edit of line ends alone would no longer be told. It passes over an
+    // entry put in as a new one, not one put over another: so each goes out first
+    for entry in told {
+        (index.remove(gix::path::from_byte_slice(&entry.path), 0))
+            .and_then(|()| index.add(&entry))
+            .map_err(|e| failed("write the index", &e))?;
+    }
     if racy.is_empty() {
         return Ok(false);
     }

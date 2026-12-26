@@ -7,10 +7,11 @@ use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::files::{ASSUMED, SKIP, STAGES, attributes, copied};
+use crate::racy::racy;
 
-/// Those of `entries` whose file is not as they say, whatever flag they have, and whether there is one. As git, an entry
-/// as new as the second `written`, when the index they are of was, is compared by the text of its file. `links`: a
-/// repository inside the worktree is compared too, by the commit it is at.
+/// Those of `entries` whose file is not as they say, whatever flag they have, and whether there is one. As git, one that
+/// is [`racy`] in an index of the second `written` is compared by the text of its file. `links`: a repository inside the
+/// worktree is compared too, by the commit it is at.
 pub(crate) fn differing(
     repo: &git2::Repository,
     entries: Vec<git2::IndexEntry>,
@@ -48,7 +49,7 @@ pub(crate) fn differing(
             let mut plain = copied(&entry);
             plain.flags &= !ASSUMED;
             plain.flags_extended &= !SKIP;
-            if written.is_some_and(|written| i64::from(entry.mtime.seconds()) >= written) {
+            if written.is_some_and(|written| racy(repo, &entry, written)) {
                 plain.file_size = 0;
             }
             plain.path.clone_from(&name);

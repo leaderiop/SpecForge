@@ -181,11 +181,17 @@ fn unread(entry: &git2::IndexEntry, flags: u16, flags_extended: u16) -> git2::In
     }
 }
 
-/// Whether the file `meta` is of is the one `entry` was read from, by what git compares without opening it.
-fn read_as(entry: &git2::IndexEntry, meta: &std::fs::Metadata) -> bool {
+/// Whether the file `meta` is of has the size and the second `entry` was read with.
+pub(crate) fn unmoved(entry: &git2::IndexEntry, meta: &std::fs::Metadata) -> bool {
     let time = (meta.modified().ok())
         .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
         .and_then(|since| i32::try_from(since.as_secs()).ok());
+    // an index keeps the low half of the size
+    time == Some(entry.mtime.seconds()) && entry.file_size == meta.len() as u32
+}
+
+/// Whether the file `meta` is of is the one `entry` was read from, by what git compares without opening it.
+fn read_as(entry: &git2::IndexEntry, meta: &std::fs::Metadata) -> bool {
     #[cfg(unix)]
     let same = {
         use std::os::unix::fs::MetadataExt as _;
@@ -194,7 +200,7 @@ fn read_as(entry: &git2::IndexEntry, meta: &std::fs::Metadata) -> bool {
     };
     #[cfg(not(unix))]
     let same = true;
-    same && time == Some(entry.mtime.seconds()) && u64::from(entry.file_size) == meta.len()
+    same && unmoved(entry, meta)
 }
 
 /// `entry` with what `meta` says of its file, just written.
