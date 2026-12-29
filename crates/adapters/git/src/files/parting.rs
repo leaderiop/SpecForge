@@ -11,6 +11,7 @@ use crate::failed;
 
 pub(super) const TYPE: u32 = 0o170_000;
 pub(super) const FILE: u32 = 0o100_000;
+pub(super) const LINK: u32 = 0o120_000;
 
 /// The stages of an index: the common ancestor's, ours and theirs.
 pub(super) const BASE: i32 = 1;
@@ -211,10 +212,11 @@ impl Files<'_> {
                 }
             }
         }
-        for one in &renames {
-            let Some((side, new)) = one.now() else {
-                continue;
-            };
+        // each of them has one turn
+        let whole: Vec<_> = (renames.iter())
+            .filter_map(|one| Some((one, one.now()?, one.sides(&asked)?)))
+            .collect();
+        for &(one, (side, new), ref sides) in &whole {
             let moved = |path: &Vec<u8>, side: i32| {
                 let name = named.get(&(path.clone(), side));
                 name.unwrap_or(path).clone()
@@ -222,21 +224,29 @@ impl Files<'_> {
             let mut name = moved(new, side);
             // another file has that name too: each stands beside it, for one alone there would be taken for the merge of both
             let another = (asked.get(new).into_iter().flatten())
-                .find(|(stage, _)| !one.stages().any(|own| own == (new, **stage)))
+                .find(|(stage, _)| {
+                    let at = (new.clone(), **stage);
+                    !one.stages().any(|own| own == (new, **stage)) && !named.contains_key(&at)
+                })
                 .filter(|_| name == *new);
-            if another.is_some() {
-                name = beside(new, side, &taken);
-            }
-            let Some(file) = self.merged_file(one, &asked, &name, labels)? else {
-                continue;
+            // as git, which merges it by the attributes of the name it had, and writes it by those of the one it was to have
+            let (rules, at) = match another {
+                Some(_) => {
+                    name = beside(new, side, &taken);
+                    (one.old(), new)
+                }
+                None => (&name, &name),
             };
+            let file = self.merged_file(sides, rules, at, labels)?;
             taken.insert(name.clone());
-            if let Some((stage, other)) = another {
-                let mut other = unread(other, 0, 0);
-                other.path = beside(new, *stage, &taken);
-                taken.insert(other.path.clone());
+            let its_turn = |stage: i32| {
+                (whole.iter()).any(|(two, ..)| two.stages().any(|own| own == (new, stage)))
+            };
+            if let Some((stage, other)) = another.filter(|(stage, _)| !its_turn(**stage)) {
+                let beside = beside(new, *stage, &taken);
+                taken.insert(beside.clone());
                 plan.settled.insert((new.clone(), *stage));
-                plan.edited.insert(other.path.clone(), other);
+                plan.edited.insert(beside, unread(other, 0, 0));
             }
             let own = one
                 .stages()

@@ -55,11 +55,12 @@ impl Files<'_> {
         let conflicted = merged.as_ref().map(|(merged, _)| &**merged);
         let rules = Rules::of(self, plan, conflicted, false)?;
         let mut files = Vec::new();
-        let written = plan.write.values().filter(|entry| !is_link(entry));
+        // each by the path it goes to, which may not be the one it is written at
+        let written = plan.write.iter().filter(|(_, entry)| !is_link(entry));
         // the untracked files of a stash, which has no entry for them
         let (mut tracked, loose): (Vec<_>, Vec<_>) =
-            written.partition(|entry| plan.restoring || plan.index.contains_key(&entry.path));
-        tracked.extend(plan.edited.values());
+            written.partition(|(path, _)| plan.restoring || plan.index.contains_key(*path));
+        tracked.extend(&plan.edited);
         let beside = match loose.is_empty() {
             true => Rules::default(),
             false => Rules::of(self, plan, conflicted, true)?,
@@ -68,7 +69,7 @@ impl Files<'_> {
         for (written, rules) in [(loose, &beside), (tracked, &rules)] {
             // by themselves, for a file is written by the attributes the index has
             let (first, rest): (Vec<_>, Vec<_>) =
-                (written.into_iter()).partition(|entry| attributes(&entry.path));
+                (written.into_iter()).partition(|(_, entry)| attributes(&entry.path));
             rounds.extend([(rest, rules), (first, rules)]);
         }
         let mut tops = 0..;
@@ -77,7 +78,7 @@ impl Files<'_> {
                 continue;
             }
             let mut source = git2::Index::new().map_err(|e| failed(&self.what, &e))?;
-            for entry in &now {
+            for (_, entry) in &now {
                 if announced(entry) {
                     // git has the empty file built in, so none may be in the store
                     self.repo.blob(b"").map_err(|e| failed(&self.what, &e))?;
@@ -89,17 +90,18 @@ impl Files<'_> {
             let top = dir.path().join(tops.next().unwrap_or(0).to_string());
             self.checked_out(&top, &mut source, None, rules)?;
             let (whole, alone) = apart(&top, now).map_err(|path| self.unwritten(&path))?;
-            files.extend(whole.into_iter().map(|entry| One {
+            files.extend(whole.into_iter().map(|(path, entry)| One {
                 at: top.join(gix::path::from_byte_slice(&entry.path)),
-                path: entry.path.clone(),
+                path: path.clone(),
                 runs: entry.mode & 0o111 != 0,
                 id: Some(entry.id),
             }));
-            rounds.extend(alone.into_iter().rev().map(|entry| (vec![entry], rules)));
+            rounds.extend(alone.into_iter().rev().map(|one| (vec![one], rules)));
         }
         if let Some((merged, labels)) = merged {
             self.only_conflicts(merged, plan)?;
-            if !merged.is_empty() {
+            let sided = |entry: &git2::IndexEntry| (entry.flags & STAGES) >> 12 > 1;
+            if merged.iter().any(|entry| sided(&entry)) {
                 let top = dir.path().join("c");
                 self.checked_out(&top, merged, Some(labels), &rules)?;
                 let found = files.len();
@@ -219,15 +221,20 @@ impl Files<'_> {
 
 /// Those of `entries` that stand under `top` each as a file of its own, and those that do not: two names this disk takes
 /// for one, of which it holds the last. `Err`: one that is not there.
-type Apart<'e> = (Vec<&'e git2::IndexEntry>, Vec<&'e git2::IndexEntry>);
-fn apart<'e>(top: &Path, entries: Vec<&'e git2::IndexEntry>) -> Result<Apart<'e>, Vec<u8>> {
+type Going<'e> = (&'e Vec<u8>, &'e git2::IndexEntry);
+fn apart<'e>(
+    top: &Path,
+    entries: Vec<Going<'e>>,
+) -> Result<(Vec<Going<'e>>, Vec<Going<'e>>), Vec<u8>> {
     let mut of = BTreeMap::<_, Vec<_>>::new();
-    for entry in entries {
+    for (path, entry) in entries {
         let meta = std::fs::symlink_metadata(top.join(gix::path::from_byte_slice(&entry.path)))
             .ok()
             .filter(|meta| !meta.is_dir())
             .ok_or_else(|| entry.path.clone())?;
-        of.entry(one(&entry.path, &meta)).or_default().push(entry);
+        of.entry(one(&entry.path, &meta))
+            .or_default()
+            .push((path, entry));
     }
     let (mut whole, mut alone) = (Vec::new(), Vec::new());
     for group in of.into_values() {
@@ -238,7 +245,7 @@ fn apart<'e>(top: &Path, entries: Vec<&'e git2::IndexEntry>) -> Result<Apart<'e>
     }
     // each comes after those before it in the index, as git writes them
     for list in [&mut whole, &mut alone] {
-        list.sort_by(|a, b| a.path.cmp(&b.path));
+        list.sort_by(|(_, a), (_, b)| a.path.cmp(&b.path));
     }
     Ok((whole, alone))
 }

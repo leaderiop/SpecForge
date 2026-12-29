@@ -262,7 +262,8 @@ struct Plan {
     links: Paths,
     /// Those of them whose file is merged under the name a side gave it: nothing stands at the old one.
     renamed: Paths,
-    /// The file each of those is now, by its name, and what stands beside one that has another's.
+    /// The file each of those is now, by its name, and what stands beside one that has another's: an entry of the path whose
+    /// attributes it is written by.
     edited: Entries,
     /// The stages of conflicts `edited` has the files of, which libgit2 is not to write.
     settled: BTreeSet<(Vec<u8>, i32)>,

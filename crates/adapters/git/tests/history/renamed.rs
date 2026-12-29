@@ -529,6 +529,152 @@ fn a_renamed_file_no_marks_go_in_is_ours_whatever_stands_beside_it() {
     hold(&cases, &VERBS);
 }
 
+/// Two files that get one name, one by each side: each stands once beside that name, merged, and no name holds a text without
+/// what a side did to it. git writes the two in one file with marks in marks.
+#[test]
+fn two_files_that_get_one_name_stand_beside_it_each_once() {
+    let [[f, fo, ft], [g, go, gt]] =
+        ["f", "g"].map(|tag| ["end", "ours", "theirs"].map(|end| text(tag, end)));
+    let (nul, n) = (|text: &String| format!("{text}\0"), text("n", "one"));
+    let (mf, mg) = (marks("f"), marks("g"));
+    let of = |files: &[(&'static str, &String)]| -> Tree {
+        (files.iter())
+            .map(|(path, text)| (*path, (*text).clone()))
+            .collect()
+    };
+    let [fz, foz, ftz] = [&f, &fo, &ft].map(nul);
+    let all = |of: [&String; 3]| of.map(|text| Some(text.clone()));
+    let (fs, gs) = (all([&f, &fo, &ft]), all([&g, &go, &gt]));
+    let gone = |mut of: [Option<String>; 3], side: usize| {
+        of[side] = None;
+        of
+    };
+    // (what it is, f by the ancestor, ours and theirs, g by them, what stands)
+    let rows = [
+        ("no edit", all([&f; 3]), all([&g; 3]), [&f, &g]),
+        (
+            "edited where it is",
+            all([&f, &fo, &f]),
+            all([&g, &g, &gt]),
+            [&fo, &gt],
+        ),
+        (
+            "edited where it was",
+            all([&f, &f, &ft]),
+            all([&g, &go, &g]),
+            [&ft, &go],
+        ),
+        ("edited by both", fs.clone(), gs.clone(), [&mf, &mg]),
+        (
+            "one binary",
+            all([&fz, &foz, &ftz]),
+            gs.clone(),
+            [&foz, &mg],
+        ),
+        (
+            "one removed there",
+            gone(fs.clone(), 2),
+            gs.clone(),
+            [&fo, &mg],
+        ),
+        ("one removed here", fs, gone(gs, 1), [&mf, &gt]),
+    ];
+    let two = |mut both: [String; 2]| -> Tree {
+        both.sort();
+        vec![("z~", both.join(" and "))]
+    };
+    let mut cases: Vec<Case> = (rows.into_iter())
+        .map(|(name, [f, fo, ft], [g, go, gt], after)| {
+            let tree = |files: [(&'static str, Option<String>); 2]| -> Tree {
+                (files.into_iter())
+                    .filter_map(|(path, text)| Some((path, text?)))
+                    .collect()
+            };
+            let ours = tree([("z", fo), ("y", go)]);
+            let theirs = tree([("x", ft), ("z", gt)]);
+            let after = two(after.map(String::clone));
+            (name, tree([("x", f), ("y", g)]), ours, theirs, after)
+        })
+        .collect();
+    #[cfg(unix)]
+    {
+        let (link, far) = ("->to".to_string(), "->far".to_string());
+        let new = |name, base: &[_], ours: &[_], theirs: &[_], after: &[_]| -> Case {
+            (name, of(base), of(ours), of(theirs), of(after))
+        };
+        cases.extend([
+            new(
+                "one a link",
+                &[("x", &link), ("y", &g)],
+                &[("z", &link), ("y", &go)],
+                &[("x", &link), ("z", &gt)],
+                &[("z", &link), ("z~", &mg)],
+            ),
+            new(
+                "one a link, that goes elsewhere there",
+                &[("x", &link), ("y", &g)],
+                &[("z", &link), ("y", &go)],
+                &[("x", &far), ("z", &gt)],
+                &[("z", &far), ("z~", &mg)],
+            ),
+            new(
+                "both links",
+                &[("x", &link), ("y", &far)],
+                &[("z", &link), ("y", &far)],
+                &[("x", &link), ("z", &far)],
+                &[("z~", &format!("{far} and {link}"))],
+            ),
+            new(
+                "a renamed link and their new file",
+                &[("x", &link)],
+                &[("z", &link)],
+                &[("x", &link), ("z", &n)],
+                &[("z", &link), ("z~", &n)],
+            ),
+        ]);
+    }
+    hold(&cases, &VERBS);
+}
+
+/// Such a file is written by the attributes of the name it was to have, whose text it is.
+#[test]
+fn a_file_beside_the_name_it_got_is_written_by_the_attributes_of_that_name() {
+    let rules = (".gitattributes", "z text eol=crlf\n".to_string());
+    let of = |files: &[(&'static str, String)]| -> Tree {
+        std::iter::once(rules.clone())
+            .chain(files.iter().cloned())
+            .collect()
+    };
+    let (f, g, n) = (|end| text("f", end), |end| text("g", end), text("n", "one"));
+    let there = [("x", f("theirs")), ("z", g("theirs"))];
+    for (theirs, base) in [
+        (&there, vec![("x", f("end")), ("y", g("end"))]),
+        (&[("x", f("theirs")), ("z", n)], vec![("x", f("end"))]),
+    ] {
+        let mut ours = vec![("z", f("ours"))];
+        ours.extend((base.len() == 2).then(|| ("y", g("ours"))));
+        let case = ("", of(&base), of(&ours), of(theirs), Vec::new());
+        for verb in VERBS {
+            let (dir, _repo) = together(verb, &case, "");
+            let mut beside = 0;
+            for entry in std::fs::read_dir(dir.path()).unwrap() {
+                let entry = entry.unwrap();
+                if entry.file_name().to_str().unwrap().starts_with("z~") {
+                    let text = std::fs::read_to_string(entry.path()).unwrap();
+                    assert!(text.lines().count() > 3);
+                    assert_eq!(
+                        text.matches('\n').count(),
+                        text.matches("\r\n").count(),
+                        "{verb}"
+                    );
+                    beside += 1;
+                }
+            }
+            assert_eq!(beside, 2, "{verb}");
+        }
+    }
+}
+
 /// The renames a merge finds are bounded by a configuration of its own: a search that asks another one finds others.
 #[test]
 fn the_renames_are_the_ones_the_merge_found() {

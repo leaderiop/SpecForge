@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use specforge_effects::git::GitError;
 
 use super::made::scratch;
-use super::parting::{BASE, FILE, OURS, Stages, THEIRS, TYPE};
+use super::parting::{BASE, FILE, LINK, OURS, Stages, THEIRS, TYPE};
 use super::{Files, Labels, STAGES, copied};
 use crate::failed;
 
@@ -37,6 +37,14 @@ impl Renamed {
         one.then_some((side, new))
     }
 
+    /// The entries of its stages in `at`, where both sides have a file of it, or both a link.
+    pub(super) fn sides<'s>(&self, at: &'s Stages) -> Option<[&'s git2::IndexEntry; 3]> {
+        let mut sides = self.stages().map(|(path, stage)| at.get(path)?.get(&stage));
+        let sides = [sides.next()??, sides.next()??, sides.next()??];
+        let [ours, theirs] = [sides[1], sides[2]].map(|side| side.mode & TYPE);
+        (ours == theirs && [FILE, LINK].contains(&ours)).then_some(sides)
+    }
+
     /// Its stages, each by the name that side has it under.
     pub(super) fn stages(&self) -> impl Iterator<Item = (&Vec<u8>, i32)> {
         self.0.iter().zip([BASE, OURS, THEIRS])
@@ -47,37 +55,34 @@ impl Renamed {
 pub(super) type Said = [Vec<u8>; 2];
 
 impl Files<'_> {
-    /// The file that `one`, whose stages are in `at`, is at `name`, the way git merges it: it runs where the side that changed that
-    /// says so. None where a side has no plain file.
+    /// The file that `sides`, the stages of one, make at `path`, the way git merges it by the attributes of `rules`: it runs where
+    /// the side that changed that says so, and a link goes where the side that changed it does, or ours.
     pub(super) fn merged_file(
         &self,
-        one: &Renamed,
-        at: &Stages,
-        name: &[u8],
+        [base, ours, theirs]: &[&git2::IndexEntry; 3],
+        rules: &[u8],
+        path: &[u8],
         labels: &Labels,
-    ) -> Result<Option<git2::IndexEntry>, GitError> {
-        let mut sides = (one.stages()).map(|(path, stage)| at.get(path)?.get(&stage));
-        let (Some(Some(base)), Some(Some(ours)), Some(Some(theirs))) =
-            (sides.next(), sides.next(), sides.next())
-        else {
-            return Ok(None);
-        };
-        if [ours, theirs].iter().any(|side| side.mode & TYPE != FILE) {
-            return Ok(None);
-        }
+    ) -> Result<git2::IndexEntry, GitError> {
         let mut file = copied(ours);
-        file.path = name.to_vec();
+        file.path = path.to_vec();
         if base.mode == ours.mode {
             file.mode = theirs.mode;
         }
-        if !self.unmarked(name)? {
+        if ours.mode & TYPE == LINK {
+            file.id = if base.id == ours.id {
+                theirs.id
+            } else {
+                ours.id
+            };
+        } else if !self.unmarked(rules)? {
             let said = |label: &str, side: &git2::IndexEntry| {
                 [label.as_bytes(), b":", side.path.as_slice()].concat()
             };
             let said = [said(&labels.ours, ours), said(&labels.theirs, theirs)];
             file.id = self.in_one(Some(base), ours, theirs, Some(said))?;
         }
-        Ok(Some(file))
+        Ok(file)
     }
 
     /// Whether the attributes of `path` say that a merge puts no marks in it.
