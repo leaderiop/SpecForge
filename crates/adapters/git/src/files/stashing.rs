@@ -338,7 +338,9 @@ impl Files<'_> {
 
     /// What will stand where an untracked file at `path` goes, once `plan` is done.
     fn taken(&self, path: &[u8], plan: &super::Plan) -> Result<Option<Vec<u8>>, GitError> {
-        let goes = plan.write.contains_key(path) || plan.conflicts.contains(path);
+        let goes = plan.write.contains_key(path)
+            || plan.edited.contains_key(path)
+            || plan.conflicts.contains(path);
         let at = match self.stands(path)? {
             _ if goes => path.to_vec(),
             Stands::Nothing => return Ok(None),

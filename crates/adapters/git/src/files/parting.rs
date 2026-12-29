@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use specforge_effects::git::GitError;
 
 use super::pairs::Renamed;
-use super::{Entries, Files, Labels, Paths, Plan, STAGES, is_link, unread};
+use super::{Entries, Files, Labels, Paths, Plan, STAGES, Stands, is_link, unread};
 use crate::failed;
 
 pub(super) const TYPE: u32 = 0o170_000;
@@ -21,15 +21,6 @@ pub(super) const THEIRS: i32 = 3;
 /// The flags of an entry at `stage`.
 pub(super) fn staged_as(stage: i32) -> u16 {
     u16::try_from(stage).unwrap_or_default() << 12
-}
-
-/// The name `path` takes for the side `label` names: one no path of `taken` has, as git numbers them.
-fn renamed(path: &[u8], label: &str, taken: &Paths) -> Vec<u8> {
-    let name = [path, b"~", label.replace('/', "_").as_bytes()].concat();
-    let numbered = (0u32..).map(|n| [name.as_slice(), format!("_{n}").as_bytes()].concat());
-    (std::iter::once(name.clone()).chain(numbered))
-        .find(|name| !taken.contains(name))
-        .expect("the numbers do not run out")
 }
 
 /// The stages of an index, by path.
@@ -117,6 +108,24 @@ fn of_two_types(path: &[u8], sides: &BTreeMap<i32, git2::IndexEntry>) -> Vec<Mov
 }
 
 impl Files<'_> {
+    /// The name `path` takes for the side `label` names.
+    fn beside(&self, path: &[u8], label: &str, taken: &Paths) -> Result<Vec<u8>, GitError> {
+        let name = [path, b"~", label.replace('/', "_").as_bytes()].concat();
+        self.unused(name, taken)
+    }
+
+    /// `name`, which nobody gave its file, or the first of its numbers, as git numbers them, that no path of `taken` has and
+    /// nothing on the disk: what is there is the person's, though an ignore rule names it.
+    pub(super) fn unused(&self, name: Vec<u8>, taken: &Paths) -> Result<Vec<u8>, GitError> {
+        let (mut next, mut numbers) = (name.clone(), 0u32..);
+        while taken.contains(&next) || matches!(self.stands(&next)?, Stands::File | Stands::Folder)
+        {
+            let number = numbers.next().expect("the numbers do not run out");
+            next = [name.as_slice(), format!("_{number}").as_bytes()].concat();
+        }
+        Ok(next)
+    }
+
     /// `to`, what a merge makes of `from` (ours), with a file beside the folder, or beside what is no file, that has its
     /// path. libgit2 leaves the two at one path, and a file and a folder in one index where a name sorts between them.
     pub(super) fn parted(
@@ -147,8 +156,8 @@ impl Files<'_> {
                 .chain(at.keys()),
         );
         let beside = |path: &[u8], side: i32, taken: &Paths| match side == OURS {
-            true => renamed(path, &labels.ours, taken),
-            false => renamed(path, &labels.theirs, taken),
+            true => self.beside(path, &labels.ours, taken),
+            false => self.beside(path, &labels.theirs, taken),
         };
         let mut moves = Vec::new();
         for (path, sides) in &at {
@@ -177,7 +186,7 @@ impl Files<'_> {
         }
         let (asked, mut named) = (stages(to), BTreeMap::new());
         for Move { path, side, stages } in moves {
-            let name = beside(&path, side, &taken);
+            let name = beside(&path, side, &taken)?;
             taken.insert(name.clone());
             named.insert((path.clone(), side), name.clone());
             for stage in stages {
@@ -232,7 +241,7 @@ impl Files<'_> {
             // as git, which merges it by the attributes of the name it had, and writes it by those of the one it was to have
             let (rules, at) = match another {
                 Some(_) => {
-                    name = beside(new, side, &taken);
+                    name = beside(new, side, &taken)?;
                     (one.old(), new)
                 }
                 None => (&name, &name),
@@ -243,7 +252,7 @@ impl Files<'_> {
                 (whole.iter()).any(|(two, ..)| two.stages().any(|own| own == (new, stage)))
             };
             if let Some((stage, other)) = another.filter(|(stage, _)| !its_turn(**stage)) {
-                let beside = beside(new, *stage, &taken);
+                let beside = beside(new, *stage, &taken)?;
                 taken.insert(beside.clone());
                 plan.settled.insert((new.clone(), *stage));
                 plan.edited.insert(beside, unread(other, 0, 0));

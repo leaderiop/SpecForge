@@ -33,6 +33,8 @@ mod held;
 mod letters;
 #[path = "history/locked.rs"]
 mod locked;
+#[path = "history/named.rs"]
+mod named;
 #[path = "history/parted.rs"]
 mod parted;
 #[path = "history/picking.rs"]

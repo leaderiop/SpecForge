@@ -109,14 +109,22 @@ impl Files<'_> {
                 return Err(self.one_of_two(path, &over.path));
             }
         }
-        // libgit2 names some of a conflict's files by itself
-        let named = (made.files.iter())
-            .filter(|one| one.id.is_none())
-            .map(|one| &one.path);
-        let named = (named.chain(plan.edited.keys()))
-            .filter(|path| !land.contains(*path))
-            .cloned()
-            .collect();
+        // libgit2 names some of a conflict's files by itself, where it sees none of what is on the disk
+        let mut taken: Paths = made.files.iter().map(|one| one.path.clone()).collect();
+        let made_up = |path: &[u8]| {
+            let side = |of: &Vec<u8>| path.strip_prefix(of.as_slice());
+            (plan.conflicts.iter().filter_map(side)).any(|side| side.starts_with(b"~"))
+        };
+        let mut named: Paths = plan.edited.keys().cloned().collect();
+        for one in made.files.iter_mut().filter(|one| one.id.is_none()) {
+            if !land.contains(&one.path) && made_up(&one.path) {
+                taken.remove(&one.path);
+                one.path = self.unused(std::mem::take(&mut one.path), &taken)?;
+                taken.insert(one.path.clone());
+            }
+            named.insert(one.path.clone());
+        }
+        named.retain(|path| !land.contains(path));
         self.free(&named, &plan)?;
         Ok(Ready { plan, made, sides })
     }

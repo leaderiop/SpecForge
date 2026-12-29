@@ -10,10 +10,10 @@ use specforge_git::testing::Repo;
 
 use super::place;
 
-type Tree = Vec<(&'static str, String)>;
+pub(super) type Tree = Vec<(&'static str, String)>;
 
 /// A text only its own copies are like.
-fn text(tag: &str, end: &str) -> String {
+pub(super) fn text(tag: &str, end: &str) -> String {
     let middle: String = (0..12).map(|n| format!("{tag} line {n}\n")).collect();
     format!("top\n{middle}{end}\n")
 }
@@ -24,7 +24,7 @@ fn marks(tag: &str) -> String {
 }
 
 /// (what it is, the ancestor, ours, theirs, what stands after it: a name of its own is told by its `~` alone)
-type Case = (&'static str, Tree, Tree, Tree, Tree);
+pub(super) type Case = (&'static str, Tree, Tree, Tree, Tree);
 
 fn cases() -> Vec<Case> {
     let (f, fo, ft) = (text("f", "end"), text("f", "ours"), text("f", "theirs"));
@@ -241,7 +241,7 @@ fn holds(repo: &Repo, tree: &Tree) {
     }
 }
 
-const VERBS: [&str; 5] = [
+pub(super) const VERBS: [&str; 5] = [
     "merge",
     "cherry-pick",
     "cherry-pick -n",
@@ -249,11 +249,12 @@ const VERBS: [&str; 5] = [
     "stash pop",
 ];
 
-/// `base`, `ours` and `theirs` brought together by `verb`.
-fn together(
+/// `base`, `ours` and `theirs` brought together by `verb`, after `mine` put what is in no commit.
+pub(super) fn together(
     verb: &str,
     (_, base, ours, theirs, _): &Case,
     config: &str,
+    mine: impl FnOnce(&Repo),
 ) -> (tempfile::TempDir, Repo) {
     let dir = tempfile::tempdir().unwrap();
     let repo = Repo::init(dir.path());
@@ -278,6 +279,7 @@ fn together(
     holds(&repo, ours);
     let ours = Sha::new(repo.commit_all("ours"));
     git.reset(&at, &ours, "main", ResetMode::Hard).unwrap();
+    mine(&repo);
     let side = Sha::new(side);
     let merging = Merging {
         message: "m\n".into(),
@@ -301,7 +303,7 @@ fn hold(cases: &[Case], verbs: &[&str]) {
         for verb in verbs {
             let what = format!("{}, {verb}", case.0);
             let told = std::panic::catch_unwind(|| {
-                let (dir, _repo) = together(verb, case, "");
+                let (dir, _repo) = together(verb, case, "", |_| {});
                 stands(dir.path())
             });
             let mut want: BTreeMap<String, String> = (case.4.iter())
@@ -655,7 +657,7 @@ fn a_file_beside_the_name_it_got_is_written_by_the_attributes_of_that_name() {
         ours.extend((base.len() == 2).then(|| ("y", g("ours"))));
         let case = ("", of(&base), of(&ours), of(theirs), Vec::new());
         for verb in VERBS {
-            let (dir, _repo) = together(verb, &case, "");
+            let (dir, _repo) = together(verb, &case, "", |_| {});
             let mut beside = 0;
             for entry in std::fs::read_dir(dir.path()).unwrap() {
                 let entry = entry.unwrap();
@@ -691,7 +693,7 @@ fn a_renamed_file_has_the_marks_the_style_asks_for() {
             let case: Case = ("", of("f", &f), of(ours, &fo), of(theirs, &ft), Vec::new());
             for verb in VERBS {
                 let what = format!("{style}, {ours} and {theirs}, {verb}");
-                let (dir, _repo) = together(verb, &case, &config);
+                let (dir, _repo) = together(verb, &case, &config, |_| {});
                 let of = |name: &str| std::fs::read_to_string(dir.path().join(name)).unwrap();
                 // the names a label says are the renamed file's
                 let plain = of("g").replace(":f\n", "\n").replace(":g\n", "\n");
@@ -719,7 +721,7 @@ fn attributes_in_conflict_rule_by_the_lines_the_style_leaves() {
     for style in ["merge", "diff3", "zdiff3"] {
         let config = format!("[merge]\n\tconflictstyle = {style}\n");
         for verb in VERBS {
-            let (dir, _repo) = together(verb, &case, &config);
+            let (dir, _repo) = together(verb, &case, &config, |_| {});
             let there = std::fs::read_to_string(dir.path().join("f")).unwrap();
             assert!(there.contains("theirs"), "{style}, {verb}");
             assert_eq!(there.contains('\r'), style != "merge", "{style}, {verb}");
@@ -740,7 +742,7 @@ fn the_renames_are_the_ones_the_merge_found() {
         Vec::new(),
     );
     for verb in VERBS {
-        let (dir, _repo) = together(verb, &case, config);
+        let (dir, _repo) = together(verb, &case, config, |_| {});
         let there = stands(dir.path());
         assert_eq!(there.get("w/in"), Some(&marks("f")), "{verb}");
         assert_eq!(there.len(), 2, "{verb}: {:?}", there.keys());

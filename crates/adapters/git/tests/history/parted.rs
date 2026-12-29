@@ -184,24 +184,22 @@ fn a_stash_brings_its_file_back_beside_the_folder() {
     }
 }
 
-/// As git: the name is one no side has, and a file of the person's at it refuses the merge.
+/// The name is one no side has, as in git, and none the disk has: git refuses the merge for a file of the person's at it, or
+/// writes over one an ignore rule names.
 #[test]
 fn the_name_beside_the_folder_goes_over_nothing() {
-    let (dir, repo) = parted(false, None, FILE, FOLDER);
-    repo.write("n~side", MINE);
-    let theirs = Sha::new(repo.sha("side"));
-    let merging = Merging {
-        name: "side".into(),
-        ..Merging::default()
-    };
-    let refused = Gix::default().merge(&place(&repo), &theirs, &merging);
-    assert!(refused.unwrap_err().0.contains("n~side"));
-    assert_eq!(read(&dir.path().join("n~side")).as_deref(), Some(MINE));
-    assert!(!repo.git_dir().join("MERGE_HEAD").exists());
-    stage(&repo, "n~side");
-    commit(&repo);
-    assert_eq!(merge_side(&repo), ["n~side_0 added_by_them"]);
-    assert_eq!(read(&dir.path().join("n~side")).as_deref(), Some(MINE));
+    for tracked in [false, true] {
+        let (dir, repo) = parted(false, None, FILE, FOLDER);
+        repo.write("n~side", MINE);
+        if tracked {
+            stage(&repo, "n~side");
+            commit(&repo);
+        }
+        assert_eq!(merge_side(&repo), ["n~side_0 added_by_them"]);
+        assert_eq!(read(&dir.path().join("n~side")).as_deref(), Some(MINE));
+        let theirs = read(&dir.path().join("n~side_0"));
+        assert_eq!(theirs.as_deref(), Some("a file\n"));
+    }
 }
 
 /// A name that sorts between the file's and the folder's hides the two from libgit2, which then answers a merge with a
