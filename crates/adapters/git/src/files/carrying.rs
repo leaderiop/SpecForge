@@ -253,13 +253,16 @@ impl Files<'_> {
         crate::racy::write_index(self.repo, &mut self.index)
     }
 
-    /// The files at `paths` off the disk. A repository's folder goes only when it is empty, and nothing behind a link is
-    /// touched. `Err` when the first cannot go, for nothing has changed then; `Some` for a later one, which stays.
+    /// The files at `paths` off the disk. A repository's folder goes only when it is empty, a file in its place stays, and
+    /// nothing behind a link is touched. `Err` when the first cannot go, for nothing has changed then; `Some` for a later one, which stays.
     fn off(&self, paths: &Paths, journal: &mut Journal) -> Result<Option<GitError>, GitError> {
         let (mut any, mut left) = (false, None);
         for path in paths {
             let at = self.at(path)?;
+            let link = self.held.get(path).is_some_and(is_link);
             match self.stands(path)? {
+                // the entry is a repository's commit, and a file is no part of one: it is the person's, as in git
+                Stands::File if link => {}
                 Stands::File => match journal.moved(&at) {
                     Ok(()) => any = true,
                     Err(e) => {
@@ -270,7 +273,7 @@ impl Files<'_> {
                         left.get_or_insert(why);
                     }
                 },
-                Stands::Folder if self.held.get(path).is_some_and(is_link) => {
+                Stands::Folder if link => {
                     let _ = journal.unmade(&at);
                 }
                 Stands::Folder | Stands::Nothing | Stands::Behind(_) => {}

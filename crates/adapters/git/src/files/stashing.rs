@@ -211,12 +211,19 @@ impl Files<'_> {
         if !self.unmerged.is_empty() {
             return Err(self.refused(&self.unmerged, "in conflict: resolve it first"));
         }
-        let changed = self.changed(None)?;
+        let mut changed = self.changed(None)?;
+        // a file in the place of a repository is the person's, and goes with the rest; as in git, it is no change by itself
+        let mut instead = Paths::new();
+        for (path, now) in self.held.iter().filter(|(_, now)| is_link(now)) {
+            let file = changed.remove(path).is_some() && self.stands(path)? == Stands::File;
+            if file && !skipped(now) && now.flags & ASSUMED == 0 {
+                instead.insert(path.clone());
+            }
+        }
         // as git, which looks at no file of a flagged entry, nor at a submodule's folder
         let mut work: Paths = (changed.into_keys())
             .filter(|path| {
-                (self.held.get(path))
-                    .is_none_or(|now| !skipped(now) && now.flags & ASSUMED == 0 && !is_link(now))
+                (self.held.get(path)).is_none_or(|now| !skipped(now) && now.flags & ASSUMED == 0)
             })
             .collect();
         let own = |entry: &&git2::IndexEntry| !is_link(entry) && !announced(entry);
@@ -227,6 +234,7 @@ impl Files<'_> {
         if work.is_empty() && !staged && loose.is_empty() {
             return Ok(None);
         }
+        work.append(&mut instead);
         let mut later = Paths::new();
         for (path, _) in self.held.iter().filter(|(_, entry)| announced(entry)) {
             if self.stands(path)? != Stands::Nothing {

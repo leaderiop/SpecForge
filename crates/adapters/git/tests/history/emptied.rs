@@ -3,11 +3,13 @@
 
 use std::path::Path;
 
-use specforge_effects::git::{Git, GitError, Restoring};
+use specforge_effects::git::{
+    Git, GitError, GitPlace, Merging, Picking, ResetMode, Restoring, Sha, SwitchTo,
+};
 use specforge_git::Gix;
 use specforge_git::testing::Repo;
 
-use super::door::{MINE, VERBS, everything, forked, read, side};
+use super::door::{MINE, VERBS, commit, everything, forked, read, side, stage};
 use super::place;
 use super::written::folds;
 
@@ -277,4 +279,111 @@ fn nothing_goes_over_what_stands_in_a_folder_nobody_may_list() {
         wrong.len(),
         wrong.join("\n")
     );
+}
+
+/// The entry of a repository inside the worktree says nothing of a file that stands in its place: where a verb takes the entry away
+/// and puts nothing there, what is there stays.
+#[cfg(unix)]
+#[test]
+fn what_stands_where_a_repository_was_stays_when_its_entry_goes() {
+    type Verb = (&'static str, fn(&GitPlace, &Sha) -> Result<(), GitError>);
+    const TAKES: &[Verb] = &[
+        ("reset --hard", |at, to| {
+            Gix::default().reset(at, to, "without", ResetMode::Hard)
+        }),
+        ("restore -S -W .", |at, to| {
+            let both = Restoring {
+                source: Some(to.clone()),
+                staged: true,
+                worktree: true,
+                ..Restoring::default()
+            };
+            Gix::default().restore(at, &everything(), &both)
+        }),
+        ("switch", |at, _| {
+            Gix::default().switch(at, "without", SwitchTo::Existing)
+        }),
+        ("merge", |at, to| {
+            let merging = Merging {
+                message: "m\n".into(),
+                name: "without".into(),
+                ..Merging::default()
+            };
+            Gix::default().merge(at, to, &merging).map(drop)
+        }),
+        ("cherry-pick", |at, to| {
+            (Gix::default().pick(at, to, false, Picking::Recorded)).map(drop)
+        }),
+        ("cherry-pick -n", |at, to| {
+            (Gix::default().pick(at, to, false, Picking::Staged)).map(drop)
+        }),
+        ("stash push", |at, _| {
+            Gix::default().stash_push(at, None, false).map(drop)
+        }),
+        ("stash push -u", |at, _| {
+            Gix::default().stash_push(at, None, true).map(drop)
+        }),
+    ];
+    const KINDS: [(&str, &str); 5] = [
+        ("p/s", "a file"),
+        ("p/s", "ignored"),
+        ("p/s", "a link"),
+        ("p/s/in", "in a folder"),
+        ("p/s/in", "ignored"),
+    ];
+    let mut wrong = Vec::new();
+    for (verb, run) in TAKES {
+        for (mine, kind) in KINDS {
+            let (dir, repo) = forked();
+            let (own, at) = (dir.path().join("p/s"), dir.path().join(mine));
+            Repo::init(&own).write("own", "own\n").commit_all("own");
+            stage(&repo, "p/s");
+            commit(&repo);
+            let with = repo.sha("HEAD");
+            std::fs::remove_dir_all(&own).unwrap();
+            repo.stage(&["p/s"]);
+            let without = repo.commit("without");
+            repo.branch("without", &without).branch("main", &with);
+            stage_as(&repo, &with);
+            match kind {
+                "a link" => std::os::unix::fs::symlink(MINE, &at).unwrap(),
+                _ => _ = repo.write(mine, MINE),
+            }
+            if kind == "ignored" {
+                let rules = repo.git_dir().join("info/exclude");
+                std::fs::create_dir_all(rules.parent().unwrap()).unwrap();
+                std::fs::write(rules, "s\nin\n").unwrap();
+            }
+            if verb.starts_with("stash") {
+                repo.write("a.txt", MINE); // the file alone is no change to a stash
+            }
+            let done = run(&place(&repo), &Sha::new(without));
+            let there = read(&at).or_else(|| Some(at.read_link().ok()?.display().to_string()));
+            let stashed = || {
+                let own = git2::Repository::open(repo.dir()).unwrap();
+                let holds = |of: &str| {
+                    let held = own.revparse_single(&format!("{of}:{mine}"));
+                    held.is_ok_and(|it| it.kind() == Some(git2::ObjectType::Blob))
+                };
+                holds("refs/stash") || holds("refs/stash^3")
+            };
+            if there.as_deref() != Some(MINE) && !stashed() {
+                wrong.push(format!("{verb}, {mine}, {kind}: {done:?}"));
+            }
+        }
+    }
+    assert!(
+        wrong.is_empty(),
+        "{} wrong\n{}",
+        wrong.len(),
+        wrong.join("\n")
+    );
+}
+
+/// The index of `repo` as the commit `sha` has it, and no file of the worktree touched.
+#[cfg(unix)]
+fn stage_as(repo: &Repo, sha: &str) {
+    Gix::default()
+        .reset(&place(repo), &Sha::new(sha), "main", ResetMode::Mixed)
+        .unwrap();
 }
