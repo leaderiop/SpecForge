@@ -261,13 +261,14 @@ fn one(path: &[u8], _: &std::fs::Metadata) -> String {
     String::from_utf8_lossy(path).to_lowercase()
 }
 
+/// Whether its owner may run the file `meta` is of.
 #[cfg(unix)]
-fn runs(meta: &std::fs::Metadata) -> bool {
+pub(crate) fn runs(meta: &std::fs::Metadata) -> bool {
     std::os::unix::fs::PermissionsExt::mode(&meta.permissions()) & 0o100 != 0
 }
 
 #[cfg(not(unix))]
-fn runs(_: &std::fs::Metadata) -> bool {
+pub(crate) fn runs(_: &std::fs::Metadata) -> bool {
     false
 }
 

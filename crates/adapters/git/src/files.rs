@@ -32,6 +32,8 @@ mod stashing;
 pub(crate) use carrying::{Way, converted};
 use cone::Cone;
 pub(crate) use fresh::{clone_into, worktree_at, worktree_gone};
+pub(crate) use made::runs;
+pub(crate) use parting::LINK as SYMLINK;
 pub(crate) use stashing::{pop as stash_popped, push as stash_pushed, stashed};
 
 /// The entries of an index or of a tree, by path, but those in conflict.

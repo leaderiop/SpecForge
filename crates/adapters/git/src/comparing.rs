@@ -9,8 +9,7 @@ use std::ffi::OsString;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
-use crate::files::looking::kept;
-use crate::files::{ASSUMED, SKIP, STAGES, attributes, copied, is_link, read_as};
+use crate::files::{ASSUMED, SKIP, STAGES, SYMLINK, attributes, copied, is_link, read_as, runs};
 use crate::racy::racy;
 
 /// Those of `entries` whose file is not as they say, whatever flag they have, and whether there is one. As git, one that
@@ -107,7 +106,7 @@ pub(crate) fn differing(
                     rest.push((other, copied(entry)));
                     continue;
                 }
-                Some(_) => unlisted(repo, &mut asked, name, entry, written),
+                Some(_) => unlisted(repo, &mut asked, name, entry, written, links),
             };
             out.extend(there.map(|there| (entry.path.clone(), there)));
         }
@@ -115,32 +114,70 @@ pub(crate) fn differing(
     Ok(out)
 }
 
-/// Whether the file at `path`, which no listing has, is not as `entry` says, and whether it is there: by what git reads of it
-/// without opening it and, where that differs, by its text, put in the index `beside`. As in git, one nobody may look at is
-/// changed, but for a repository's commit.
+/// Whether the times `entry` was read with are those of the file `meta` is of, as libgit2 compares them: git leaves out what is
+/// below the second, for a disk may not keep it. Where they are not, a text is read that need not be, and nothing is missed.
+fn to_the_nanosecond(entry: &git2::IndexEntry, meta: &std::fs::Metadata) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt as _;
+        i64::from(entry.mtime.nanoseconds()) == meta.mtime_nsec()
+            && i64::from(entry.ctime.nanoseconds()) == meta.ctime_nsec()
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = (entry, meta);
+        true
+    }
+}
+
+/// Whether the file at `path`, which no listing has, is not as `entry` says, and whether it is there: git's own comparison
+/// (`ie_modified`), step by step, for libgit2 has none for one file. Its kind is first, then whether it runs, then its size, and
+/// its text, put in the index `beside`, only where its times or its place are others or it is [`racy`]: a text can be read as the
+/// one it had, by its attributes, though the file is another. One nobody may look at is changed, but for a repository's commit.
 fn unlisted(
     repo: &git2::Repository,
     beside: &mut git2::Index,
     path: &[u8],
     entry: &git2::IndexEntry,
     written: Option<i64>,
+    links: bool,
 ) -> Option<bool> {
     let at = gix::path::from_byte_slice(path);
-    let there = (repo.workdir()).and_then(|top| top.join(at).symlink_metadata().ok());
-    if let Some(meta) = &there {
-        if meta.is_dir() && !is_link(entry) {
-            return Some(false);
-        }
-        if read_as(entry, meta) && !written.is_some_and(|written| racy(repo, entry, written)) {
-            return None;
-        }
+    let Some(meta) = (repo.workdir()).and_then(|top| top.join(at).symlink_metadata().ok()) else {
+        return (!is_link(entry)).then_some(true);
+    };
+    let said = |name: &str| {
+        let config = repo.config();
+        config.is_ok_and(|config| config.get_bool(name).unwrap_or(true))
+    };
+    let text = |beside: &mut git2::Index| {
+        beside.add_path(at).ok()?;
+        beside.get_path(at, 0).map(|now| now.id)
+    };
+    if is_link(entry) {
+        // the commit it is at, whatever its folder is like; one that is at none is as it was
+        let moved =
+            !meta.is_dir() || links && text(beside).is_some_and(|commit| commit != entry.id);
+        return moved.then_some(true);
     }
-    let now = (there.filter(kept).and_then(|_| beside.add_path(at).ok()))
-        .and_then(|()| beside.get_path(at, 0));
-    now.map_or(!is_link(entry), |now| {
-        now.id != entry.id || now.mode != entry.mode
-    })
-    .then_some(true)
+    if meta.is_dir() {
+        return Some(false);
+    }
+    // where the disk says it of no file, the index does
+    let bit = |meta: &std::fs::Metadata| cfg!(not(unix)) || runs(meta) == (entry.mode & 0o100 != 0);
+    let kind = match entry.mode == SYMLINK {
+        true => meta.is_symlink() || meta.is_file() && !said("core.symlinks"),
+        false => meta.is_file() && (bit(&meta) || !said("core.filemode")),
+    };
+    // an index keeps the low half of the size, and none for a file whose text is to be asked
+    let sized = entry.file_size != 0;
+    let resized = sized && entry.file_size != meta.len() as u32;
+    let as_read = || {
+        let racy = || written.is_some_and(|written| racy(repo, entry, written));
+        sized && read_as(entry, &meta) && to_the_nanosecond(entry, &meta) && !racy()
+    };
+    let changed = !kind || resized || !as_read() && text(beside) != Some(entry.id);
+    changed.then_some(true)
 }
 
 /// Whether the disk gives nothing for `path` under `top`, or gives it through a link, behind which no file is this worktree's.

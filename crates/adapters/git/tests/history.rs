@@ -45,6 +45,9 @@ mod removing;
 mod renamed;
 #[path = "history/ruled.rs"]
 mod ruled;
+#[cfg(unix)]
+#[path = "history/shut.rs"]
+mod shut;
 #[path = "history/sparse.rs"]
 mod sparse;
 #[path = "history/spike.rs"]
