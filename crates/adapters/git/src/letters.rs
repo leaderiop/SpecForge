@@ -140,17 +140,31 @@ fn apart(named: &BStr) -> fn(&[u8]) -> bool {
             (text.find_iter(b"\\u").any(|at| hex(&text[at + 2..], 4)))
                 || text.find_iter(b"\\U").any(|at| hex(&text[at + 2..], 8))
         },
-        // ASCII with letters of one language for some of its signs; `@` is one, but every address has it
-        b"din_66003" => |text| text.find_byteset(NATIONAL).is_some(),
-        name if name.starts_with(b"iso646-") && name != b"iso646-us" => {
-            |text| text.find_byteset(NATIONAL).is_some()
-        }
-        _ => shifted,
+        b"ascii" | b"us-ascii" | b"ansi_x3.4-1968" => |_| false,
+        b"din_66003" => national(b"de"),
+        name => name.strip_prefix(b"iso646-").map_or(shifted, national),
     }
 }
 
-/// The signs of ASCII that ISO 646 leaves to each country.
-const NATIONAL: &[u8] = b"#$[\\]^`{|}~";
+/// Whether a text has one of the signs of ASCII that a `set` of ISO 646 has a letter of its country for, and in doubt the sets
+/// like it. `@` is one in many, but every address has it.
+fn national(set: &[u8]) -> fn(&[u8]) -> bool {
+    match set {
+        b"us" => |_| false,
+        b"gb" => |text| text.find_byteset(b"#~").is_some(),
+        b"cn" | b"irv:1983" => |text| text.find_byteset(b"$~").is_some(),
+        b"jp" | b"kr" => |text| text.find_byteset(b"\\~").is_some(),
+        b"de" | b"dk" | b"no" | b"pt" | b"pt2" => |text| text.find_byteset(b"[\\]{|}~").is_some(),
+        b"ca" | b"ca2" | b"es2" | b"jp-ocr-b" | b"yu" => {
+            |text| text.find_byteset(b"[\\]^`{|}~").is_some()
+        }
+        b"es" | b"fr" | b"fr1" | b"it" | b"no2" => {
+            |text| text.find_byteset(b"#[\\]^`{|}~").is_some()
+        }
+        b"cu" | b"hu" | b"se2" => |text| text.find_byteset(b"$[\\]^`{|}~").is_some(),
+        _ => |text| text.find_byteset(b"#$[\\]^`{|}~").is_some(),
+    }
+}
 
 /// Whether `text` goes over to other letters as ISO 2022 does: `ESC` and `$`, `.` or `(`, but for `ESC ( B`, the way back to
 /// ASCII, or a shift. A terminal's colours, `ESC [`, are none.

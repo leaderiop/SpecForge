@@ -359,6 +359,72 @@ fn a_revert_and_a_reused_message_take_the_letters_or_are_refused() {
     }
 }
 
+/// The sets of ISO 646, and the signs of ASCII each has another letter for, `@` not asked: as git's iconv reads them.
+const SETS: [(&str, &str); 29] = [
+    ("ISO646-BASIC:1983", "#$[\\]^`{|}~"),
+    ("ISO646-CA", "[\\]^`{|}~"),
+    ("ISO646-CA2", "[\\]^`{|}~"),
+    ("ISO646-CN", "$~"),
+    ("ISO646-CU", "$[\\^{|}~"),
+    ("ISO646-DE", "[\\]{|}~"),
+    ("DIN_66003", "[\\]{|}~"),
+    ("ISO646-DK", "[\\]{|}"),
+    ("ISO646-ES", "#[\\]{|}"),
+    ("ISO646-ES2", "[\\]^{|}~"),
+    ("ISO646-FR", "#[\\]`{|}~"),
+    ("ISO646-FR1", "#[\\]{|}~"),
+    ("ISO646-GB", "#~"),
+    ("ISO646-HU", "$[\\]`{|}~"),
+    ("ISO646-IRV:1983", "$~"),
+    ("ISO646-IT", "#[\\]`{|}~"),
+    ("ISO646-JP", "\\~"),
+    ("ISO646-JP-OCR-B", "[\\]`~"),
+    ("ISO646-KR", "\\"),
+    ("ISO646-NO", "[\\]{|}~"),
+    ("ISO646-NO2", "#[\\]{|}~"),
+    ("ISO646-PT", "[\\]{|}~"),
+    ("ISO646-PT2", "[\\]{|}~"),
+    ("ISO646-SE2", "$[\\]^`{|}~"),
+    ("ISO646-YU", "[\\]^`{|}~"),
+    // ASCII by its names
+    ("ISO646-US", ""),
+    ("US-ASCII", ""),
+    ("ascii", ""),
+    ("ANSI_X3.4-1968", ""),
+];
+
+/// A sign that a set has another letter for is refused, and `#` and `$`, which half of them leave, are taken where they are left. A
+/// mark of ISO 2022 is no letter of ASCII: the bytes are what git records.
+#[test]
+fn a_sign_is_refused_where_its_set_has_another_letter_for_it() {
+    let (_dir, repo, side) = sided(&(Some("NAMED"), b"a", b"a? b\n", None));
+    let objects = git2::Repository::open(repo.git_dir()).unwrap();
+    let odb = objects.odb().unwrap();
+    let commit = odb.read(side.as_str().parse().unwrap()).unwrap();
+    let commit = String::from_utf8(commit.data().to_vec()).unwrap();
+    let mut wrong = Vec::new();
+    for (named, other) in SETS {
+        let signs = "#$[\\]^`{|}~".chars().map(String::from);
+        let marks = ["\u{1b}(0qq", "\u{1b}$BF", "\u{e}"].map(String::from);
+        for text in signs.chain(marks) {
+            let bytes = commit.replace("NAMED", named).replace("a? b", &text);
+            let sha = odb.write(git2::ObjectType::Commit, bytes.as_bytes());
+            let read = Gix::default().message(&place(&repo), &Sha::new(sha.unwrap().to_string()));
+            let settled = ["#", "$"].contains(&&text[..]) || other.is_empty();
+            let refused = text.chars().any(|sign| other.contains(sign));
+            if refused && read.is_ok() || settled && !refused && read != Ok(format!("{text}\n")) {
+                wrong.push(format!("{named} {text:?}: {}", read.is_ok()));
+            }
+        }
+    }
+    assert!(
+        wrong.is_empty(),
+        "{} wrong\n{}",
+        wrong.len(),
+        wrong.join("\n")
+    );
+}
+
 /// Only the message is taken by a revert: an author nobody can read does not refuse it.
 #[test]
 fn a_revert_needs_the_message_alone() {
