@@ -172,6 +172,8 @@ impl Names {
             there: BTreeMap::new(),
             folded: BTreeMap::new(),
         };
+        #[cfg(test)]
+        tests::READ.with(|read| read.set(read.get() + 1));
         for entry in std::fs::read_dir(dir)? {
             let entry = entry?.file_name();
             let name = listed(entry.as_encoded_bytes(), composed);
@@ -271,3 +273,6 @@ pub(crate) fn listed(path: &[u8], composed: bool) -> Vec<u8> {
         false => path.to_vec(),
     }
 }
+
+#[cfg(test)]
+mod tests;

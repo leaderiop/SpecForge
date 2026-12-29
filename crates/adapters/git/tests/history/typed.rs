@@ -553,39 +553,6 @@ fn a_file_in_a_folder_nobody_may_list_is_put_back_by_its_name() {
     );
 }
 
-/// Many of them in one folder cost what as many cost whose names are the index's: the folder is read once, not for each.
-#[test]
-fn a_folder_the_disk_spells_another_way_is_read_once() {
-    let taken = |disk: &str| {
-        let (dir, repo) = forked();
-        for n in 0..3000 {
-            repo.write(&format!("Docs/{n}"), "ours\n");
-        }
-        repo.commit_all("many");
-        let folds = folds(&repo);
-        repo.config("[core]\n\tignorecase = false\n");
-        for (from, to) in [("Docs", "between"), ("between", disk)] {
-            std::fs::rename(dir.path().join(from), dir.path().join(to)).unwrap();
-        }
-        let every = Staging {
-            all: true,
-            ..Staging::default()
-        };
-        // the quickest of three, whatever else this machine does
-        let once = |_| {
-            let started = std::time::Instant::now();
-            Gix::default().stage(&place(&repo), &every).unwrap();
-            started.elapsed()
-        };
-        let took = (0..3).map(once).min().unwrap();
-        assert!(!folds || staged(&repo).is_empty());
-        (took, folds)
-    };
-    let ((same, folds), (other, _)) = (taken("Docs"), taken("docs"));
-    // for each file it was more than ten times as long
-    assert!(!folds || other < same * 5, "{other:?} against {same:?}");
-}
-
 /// A stash takes the file of such an entry for an untracked one, as git, and then puts it back as the entry has it.
 #[test]
 fn a_stash_leaves_no_entry_without_its_file_where_case_is_said_to_count() {
