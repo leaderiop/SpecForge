@@ -7,7 +7,7 @@ use specforge_effects::git::{Git, GitError, Restoring};
 use specforge_git::Gix;
 use specforge_git::testing::Repo;
 
-use super::door::{VERBS, everything, read, side};
+use super::door::{MINE, VERBS, everything, forked, read, side};
 use super::place;
 use super::written::folds;
 
@@ -202,4 +202,79 @@ fn an_empty_submodule_takes_the_folder_above_it_along() {
         put(verb, &repo).unwrap();
         assert_eq!(spelled(dir.path(), dir.path()), ["e/x"], "{verb}");
     }
+}
+
+/// A folder nobody may list is passed over by the search for untracked files, so what stands in it is in no stash and nobody was told
+/// of it: no verb writes over it. An empty folder is no loss.
+#[cfg(unix)]
+#[test]
+fn nothing_goes_over_what_stands_in_a_folder_nobody_may_list() {
+    use std::os::unix::fs::PermissionsExt as _;
+    // what stands there, the folder that is shut and how, and the file of mine
+    const KINDS: [(&str, &str, u32, &str); 8] = [
+        ("p/f", "p", 0o311, "p/f/x"),
+        ("p/f", "p", 0, "p/f/x"),
+        ("p/f", "p", 0o311, "p/f/x.ign"),
+        ("p/f", "p/f", 0o311, "p/f/x"),
+        ("p/f", "p/f/in", 0o311, "p/f/in/x"),
+        ("p/q/r", "p", 0o311, "p/q/r/x"),
+        ("p/l", "p", 0o311, "p/l/x"),
+        ("p/q", "p", 0o311, "p/q"),
+    ];
+    let shut = |dir: &Path, bits| {
+        std::fs::set_permissions(dir, std::fs::Permissions::from_mode(bits)).unwrap();
+    };
+    let start = |said: bool, over: &str| {
+        let (dir, repo) = forked();
+        repo.write("p/f", "f\n").write("p/q/r", "r\n");
+        std::os::unix::fs::symlink("f", dir.path().join("p/l")).unwrap();
+        repo.write(".gitignore", "*.ign\n").commit_all("with them");
+        repo.config(&format!("[core]\n\tignorecase = {said}\n"));
+        let at = dir.path().join(over);
+        match at.is_dir() {
+            true => std::fs::remove_dir_all(at).unwrap(),
+            false => std::fs::remove_file(at).unwrap(),
+        }
+        (dir, repo)
+    };
+    let mut wrong = Vec::new();
+    for said in [false, true] {
+        for (over, folder, bits, mine) in KINDS {
+            for (verb, run) in VERBS {
+                let (dir, repo) = start(said, over);
+                repo.write(mine, MINE);
+                let folder = dir.path().join(folder);
+                shut(&folder, bits);
+                if std::fs::read_dir(&folder).is_ok() {
+                    return shut(&folder, 0o755); // an administrator lists all
+                }
+                let done = run(&place(&repo), &repo);
+                shut(&folder, 0o755);
+                if read(&dir.path().join(mine)).as_deref() != Some(MINE) {
+                    wrong.push(format!(
+                        "{said}, {mine}, {folder:?} {bits:o}, {verb}: {done:?}"
+                    ));
+                }
+            }
+        }
+        for (verb, run) in VERBS
+            .iter()
+            .filter(|(verb, _)| ["stash push -u", "restore ."].contains(verb))
+        {
+            let (dir, repo) = start(said, "p/f");
+            std::fs::create_dir(dir.path().join("p/f")).unwrap();
+            shut(&dir.path().join("p"), 0o311);
+            let done = run(&place(&repo), &repo);
+            shut(&dir.path().join("p"), 0o755);
+            if done.is_err() || read(&dir.path().join("p/f")).as_deref() != Some("f\n") {
+                wrong.push(format!("{said}, an empty folder, {verb}: {done:?}"));
+            }
+        }
+    }
+    assert!(
+        wrong.is_empty(),
+        "{} wrong\n{}",
+        wrong.len(),
+        wrong.join("\n")
+    );
 }

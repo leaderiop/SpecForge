@@ -35,16 +35,32 @@ impl Files<'_> {
             }
         }
         land.extend(plan.conflicts.difference(&plan.links).cloned());
-        let mut kept = Paths::new();
+        let (mut kept, mut unseen) = (Paths::new(), Paths::new());
         for path in &land {
-            if self.stands(path)? == Stands::Folder && self.repository_under(&self.at(path)?)? {
-                kept.insert(path.clone());
+            let over = match self.stands(path)? {
+                Stands::Nothing | Stands::File => continue,
+                Stands::Folder if self.repository_under(&self.at(path)?)? => {
+                    kept.insert(path.clone());
+                    continue;
+                }
+                Stands::Folder => path.clone(),
+                Stands::Behind(above) => self.path_of(&above),
+            };
+            if self.unseen(&over, &plan)? {
+                unseen.insert(over);
             }
         }
         if !kept.is_empty() {
             return Err(self.refused(
                 &kept,
                 "a repository of its own is there, where this puts a file: move it away first",
+            ));
+        }
+        if !unseen.is_empty() {
+            return Err(self.refused(
+                &unseen,
+                "something else is there, in a folder that cannot be listed, so no commit and no stash has it: move it away \
+                 first, or make the folder one you can list",
             ));
         }
         self.indexed(&plan)?;

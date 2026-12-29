@@ -277,6 +277,30 @@ impl Files<'_> {
         Ok(below)
     }
 
+    /// Whether something that `plan` does not take away stands at `path`, a folder or a file in the place of one, where no search
+    /// came: a folder above it cannot be listed.
+    pub(super) fn unseen(&self, path: &[u8], plan: &Plan) -> Result<bool, GitError> {
+        let shut = |dir: &Path| {
+            std::fs::read_dir(dir).is_err_and(|e| e.kind() == ErrorKind::PermissionDenied)
+        };
+        let at = self.at(path)?;
+        let mut above = (at.ancestors().skip(1)).take_while(|dir| dir.starts_with(self.top));
+        Ok(above.any(shut) && self.stays(path, plan)?)
+    }
+
+    /// Whether a file is at `path` or under it that `plan` does not take away, ignored or not.
+    fn stays(&self, path: &[u8], plan: &Plan) -> Result<bool, GitError> {
+        if !matches!(self.stands(path)?, Stands::Folder) {
+            return Ok(!plan.gone.contains(path));
+        }
+        for (at, ..) in self.below(path)? {
+            if self.stays(&at, plan)? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
     /// Whether a repository of its own is in the folder at `path`, whatever ignores it.
     pub(super) fn repository_under(&self, dir: &Path) -> Result<bool, GitError> {
         let read = |e: std::io::Error| failed(&format!("read {}", dir.display()), &e);
