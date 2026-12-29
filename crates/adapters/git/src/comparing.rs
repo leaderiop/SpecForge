@@ -9,7 +9,8 @@ use std::ffi::OsString;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
-use crate::files::{ASSUMED, SKIP, STAGES, attributes, copied};
+use crate::files::looking::kept;
+use crate::files::{ASSUMED, SKIP, STAGES, attributes, copied, is_link, read_as};
 use crate::racy::racy;
 
 /// Those of `entries` whose file is not as they say, whatever flag they have, and whether there is one. As git, one that
@@ -94,16 +95,61 @@ pub(crate) fn differing(
             else {
                 continue;
             };
-            let there = delta.new_file().exists();
-            // `core.ignorecase` may say that this disk tells two cases apart where it does not: as git, the disk is asked
-            let other = (!there).then(|| disk.name(name)).flatten();
-            match other.filter(|other| other != name) {
-                Some(other) => rest.push((other, copied(entry))),
-                None => _ = out.insert(entry.path.clone(), there),
+            if delta.new_file().exists() {
+                out.insert(entry.path.clone(), true);
+                continue;
             }
+            // libgit2 lists the folders. As git, which lists none for an entry, the disk is asked for its name: `core.ignorecase`
+            // may say that two cases are two names here, and a folder may be one nobody may list
+            let there = match disk.name(name) {
+                None => Some(false),
+                Some(other) if other != *name => {
+                    rest.push((other, copied(entry)));
+                    continue;
+                }
+                Some(_) => unlisted(repo, &mut asked, name, entry, written),
+            };
+            out.extend(there.map(|there| (entry.path.clone(), there)));
         }
     }
     Ok(out)
+}
+
+/// Whether the file at `path`, which no listing has, is not as `entry` says, and whether it is there: by what git reads of it
+/// without opening it and, where that differs, by its text, put in the index `beside`. As in git, one nobody may look at is
+/// changed, but for a repository's commit.
+fn unlisted(
+    repo: &git2::Repository,
+    beside: &mut git2::Index,
+    path: &[u8],
+    entry: &git2::IndexEntry,
+    written: Option<i64>,
+) -> Option<bool> {
+    let at = gix::path::from_byte_slice(path);
+    let there = (repo.workdir()).and_then(|top| top.join(at).symlink_metadata().ok());
+    if let Some(meta) = &there {
+        if meta.is_dir() && !is_link(entry) {
+            return Some(false);
+        }
+        if read_as(entry, meta) && !written.is_some_and(|written| racy(repo, entry, written)) {
+            return None;
+        }
+    }
+    let now = (there.filter(kept).and_then(|_| beside.add_path(at).ok()))
+        .and_then(|()| beside.get_path(at, 0));
+    now.map_or(!is_link(entry), |now| {
+        now.id != entry.id || now.mode != entry.mode
+    })
+    .then_some(true)
+}
+
+/// Whether the disk gives nothing for `path` under `top`, or gives it through a link, behind which no file is this worktree's.
+/// What nobody may look at is there.
+pub(crate) fn absent(top: &Path, path: &Path) -> bool {
+    let through = |folder: &Path| !folder.as_os_str().is_empty() && top.join(folder).is_symlink();
+    let none =
+        |e: std::io::Error| matches!(e.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory);
+    path.ancestors().skip(1).any(through) || top.join(path).symlink_metadata().is_err_and(none)
 }
 
 /// What the disk calls the files of the worktree, each folder read once. For one question: the next may find other names.
@@ -115,13 +161,13 @@ pub(crate) struct Disk<'r> {
 }
 
 /// The names in a folder as they are listed: what each is on the disk, and which it is by its name folded.
-struct Names {
+pub(crate) struct Names {
     there: BTreeMap<Vec<u8>, OsString>,
     folded: BTreeMap<String, Vec<u8>>,
 }
 
 impl Names {
-    fn of(dir: &Path, composed: bool) -> std::io::Result<Self> {
+    pub(crate) fn of(dir: &Path, composed: bool) -> std::io::Result<Self> {
         let mut out = Names {
             there: BTreeMap::new(),
             folded: BTreeMap::new(),
@@ -136,7 +182,7 @@ impl Names {
     }
 
     /// The one spelled as `name` before one in another case.
-    fn spelled(&self, name: &[u8]) -> Option<(&Vec<u8>, &OsString)> {
+    pub(crate) fn spelled(&self, name: &[u8]) -> Option<(&Vec<u8>, &OsString)> {
         self.there.get_key_value(name).or_else(|| {
             self.there
                 .get_key_value(self.folded.get(&folded(name, false))?)
@@ -153,19 +199,27 @@ impl<'r> Disk<'r> {
         }
     }
 
-    /// The name of the file the disk gives for `path`, as it is listed. None where it gives none.
+    /// The name of the file the disk gives for `path`, as it is listed; a name no listing has, as in a folder nobody may list, is
+    /// the one asked for. None where it gives none.
     pub(crate) fn name(&mut self, path: &[u8]) -> Option<Vec<u8>> {
         let mut dir = self.top?.to_path_buf();
-        (dir.join(gix::path::from_byte_slice(path))
-            .symlink_metadata())
-        .ok()?;
+        if absent(&dir, gix::path::from_byte_slice(path)) {
+            return None;
+        }
         let mut at: Vec<Vec<u8>> = Vec::new();
         for name in listed(path, self.composed).split(|byte| *byte == b'/') {
             let names = (self.read.entry(dir.clone()))
                 .or_insert_with(|| Names::of(&dir, self.composed).ok());
-            let (name, entry) = names.as_ref()?.spelled(name)?;
-            dir.push(entry);
-            at.push(name.clone());
+            match names.as_ref().and_then(|names| names.spelled(name)) {
+                Some((name, entry)) => {
+                    dir.push(entry);
+                    at.push(name.clone());
+                }
+                None => {
+                    dir.push(gix::path::from_byte_slice(name));
+                    at.push(name.to_vec());
+                }
+            }
         }
         Some(at.join(&b'/'))
     }

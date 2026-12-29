@@ -4,7 +4,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
 use std::fs::FileType;
-use std::path::Path;
+use std::io::ErrorKind;
+use std::path::{Path, PathBuf};
 
 use specforge_common::remedy::printable;
 use specforge_effects::git::GitError;
@@ -13,7 +14,7 @@ use super::{
     ASSUMED, Entries, Files, Paths, Plan, Stands, alike, announced, copied, is_link, read_as,
     skipped,
 };
-use crate::comparing::{composes, differing, folded, listed};
+use crate::comparing::{Names, composes, differing, listed};
 use crate::failed;
 use crate::write::only_left_out;
 
@@ -260,10 +261,7 @@ impl Files<'_> {
 
     /// What is in the folder at `path` (the top, for none), in order: its path, its name and what it is.
     fn below(&self, path: &[u8]) -> Result<Vec<(Vec<u8>, OsString, FileType)>, GitError> {
-        let dir = match path.is_empty() {
-            true => self.top.to_path_buf(),
-            false => self.at(path)?,
-        };
+        let dir = self.folder(path)?;
         let read = |e: std::io::Error| failed(&format!("read {}", dir.display()), &e);
         let mut below = Vec::new();
         for entry in std::fs::read_dir(&dir).map_err(read)? {
@@ -330,7 +328,7 @@ impl Files<'_> {
             return Err(only_left_out(&String::from_utf8_lossy(path)));
         }
         let mut listing = self.listing(forced, found);
-        let (at, folder) = match self.reached(path, &listing)? {
+        let (at, folder) = match self.reached(path, &listing, holds)? {
             Reached::File(at) => (at, false),
             Reached::Folder(at) => (at, true),
             Reached::Nothing(_) if holds => return Ok(listing.out),
@@ -346,7 +344,7 @@ impl Files<'_> {
         // git finds a last name in a listing of its folder, and every other by the disk
         if !slash && listing.folded.is_none() {
             let above = at.iter().rposition(|byte| *byte == b'/').unwrap_or(0);
-            match self.spelled(&at[..above], &at)? {
+            match self.spelled(&at[..above], &at, holds)? {
                 Some(here) if listed(&here, listing.composed) != listed(&at, listing.composed) => {
                     return match holds {
                         true => Ok(listing.out),
@@ -417,22 +415,37 @@ impl Files<'_> {
     }
 
     /// `path`, in the folder `above`, as the disk spells it: the one spelled so and, for want of one, the one that differs in case
-    /// alone.
-    fn spelled(&self, above: &[u8], path: &[u8]) -> Result<Option<Vec<u8>>, GitError> {
-        let composed = composes(self.repo);
-        let there = self.below(above)?;
-        let exact = (there.iter()).find(|(at, ..)| listed(at, composed) == listed(path, composed));
-        let other = || {
-            there
-                .iter()
-                .find(|(at, ..)| folded(at, composed) == folded(path, composed))
+    /// alone. One the index `holds` is itself in a folder nobody may list, where git asks for no other.
+    fn spelled(&self, above: &[u8], path: &[u8], holds: bool) -> Result<Option<Vec<u8>>, GitError> {
+        let (composed, dir) = (composes(self.repo), self.folder(above)?);
+        let there = match Names::of(&dir, composed) {
+            Ok(there) => there,
+            Err(e) if holds && e.kind() == ErrorKind::PermissionDenied => {
+                return Ok(Some(path.to_vec()));
+            }
+            Err(e) => return Err(failed(&format!("read {}", dir.display()), &e)),
         };
-        Ok(exact.or_else(other).map(|(at, ..)| at.clone()))
+        let from = (path.iter().rposition(|byte| *byte == b'/')).map_or(0, |at| at + 1);
+        let found = there.spelled(&listed(&path[from..], composed));
+        Ok(found.map(|(_, name)| [&path[..from], name.as_encoded_bytes()].concat()))
+    }
+
+    /// The folder at `path`, the top for none.
+    fn folder(&self, path: &[u8]) -> Result<PathBuf, GitError> {
+        match path.is_empty() {
+            true => Ok(self.top.to_path_buf()),
+            false => self.at(path),
+        }
     }
 
     /// What the typed `path` comes to on the disk, one name after the other from the top. Where the disk folds case, a name is
     /// the one [`Files::spelled`] there.
-    fn reached(&self, path: &[u8], listing: &Listing<'_, '_>) -> Result<Reached, GitError> {
+    fn reached(
+        &self,
+        path: &[u8],
+        listing: &Listing<'_, '_>,
+        holds: bool,
+    ) -> Result<Reached, GitError> {
         let Ok(end) = std::fs::symlink_metadata(self.at(path)?) else {
             return Ok(Reached::Nothing("did not match any files".into()));
         };
@@ -459,7 +472,7 @@ impl Files<'_> {
                 next = [at.as_slice(), b"/", name].concat();
             }
             if folds {
-                let Some(spelled) = self.spelled(&at, &next)? else {
+                let Some(spelled) = self.spelled(&at, &next, holds)? else {
                     return Ok(Reached::Nothing("is spelled another way here".into()));
                 };
                 next = spelled;
@@ -477,7 +490,7 @@ impl Files<'_> {
 /// Why a pipe, a socket or a device is not taken in.
 const NEITHER: &str = "is no file, link or folder, and git keeps no other: leave it out";
 
-fn kept(meta: &std::fs::Metadata) -> bool {
+pub(crate) fn kept(meta: &std::fs::Metadata) -> bool {
     meta.is_file() || meta.is_symlink() || meta.is_dir()
 }
 
@@ -652,7 +665,7 @@ impl Listing<'_, '_> {
         // as git, which says so and goes on
         if !path.is_empty()
             && let Err(e) = std::fs::read_dir(self.files.at(path)?)
-            && e.kind() == std::io::ErrorKind::PermissionDenied
+            && e.kind() == ErrorKind::PermissionDenied
         {
             eprintln!(
                 "{} is not read: {e}",

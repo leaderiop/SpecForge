@@ -1,12 +1,13 @@
 //! What a path a person types to stage comes to: the files it takes in, or a refusal that says why there is none. It is never
 //! passed over without a word. Every repository here is a throwaway one.
 
-use specforge_effects::git::{Git, Staging};
+use specforge_effects::git::{Git, Recording, Restoring, Staging};
 use specforge_git::Gix;
 use specforge_git::testing::Repo;
 
 use super::door::{MINE, commit, forked, stage, staged};
 use super::place;
+use super::writes::commit_only;
 use super::written::folds;
 
 /// `verb` over in a while, or the test ends: a pipe that is opened waits for who writes to it.
@@ -395,6 +396,161 @@ fn a_file_in_another_case_is_neither_deleted_nor_a_second_one() {
             }
         }
     }
+}
+
+/// A file the disk gives for its own name is never recorded as deleted, though a folder on the way to it cannot be listed: git
+/// asks for the names it holds, and lists nothing. Where the folder cannot be entered either nobody knows, and the verb says so.
+#[cfg(unix)]
+#[test]
+fn a_file_in_a_folder_nobody_may_list_is_not_a_deleted_one() {
+    use std::os::unix::fs::PermissionsExt as _;
+    const VERBS: [&str; 4] = ["add it", "add -A", "commit -a", "commit -- it"];
+    let mode = |dir: &std::path::Path, bits| {
+        let bits = std::fs::Permissions::from_mode(bits);
+        std::fs::set_permissions(dir.join("p"), bits).unwrap();
+    };
+    let mut wrong = Vec::new();
+    for (said, path) in ["false", "true"]
+        .iter()
+        .flat_map(|said| [(said, "p/held"), (said, "p/q/r")])
+    {
+        for state in [
+            "edited",
+            "touched",
+            "as it was",
+            "gone",
+            "edited, in another case",
+        ] {
+            for (verb, bits) in VERBS.iter().flat_map(|verb| [(verb, 0o311), (verb, 0)]) {
+                let (dir, repo) = forked();
+                repo.write("p/held", "ours\n").write("p/q/r", "ours\n");
+                repo.commit_all("with them");
+                let cased = state.ends_with("case");
+                if cased && !folds(&repo) {
+                    continue;
+                }
+                repo.config(&format!("[core]\n\tignorecase = {said}\n"));
+                let edited = state.starts_with("edited");
+                match state {
+                    "gone" => _ = repo.delete(path),
+                    "touched" => _ = repo.write(path, "ours\n"),
+                    _ if edited => _ = repo.write(path, MINE),
+                    _ => {}
+                }
+                if cased {
+                    let (dir, name) = (dir.path().join(path), path.rsplit('/').next().unwrap());
+                    std::fs::rename(&dir, dir.with_file_name(name.to_uppercase())).unwrap();
+                }
+                mode(dir.path(), bits);
+                if std::fs::read_dir(dir.path().join("p")).is_ok() {
+                    mode(dir.path(), 0o755);
+                    return; // an administrator lists all
+                }
+                let all = Staging {
+                    add: match *verb {
+                        "add it" => vec![path.into()],
+                        "add -A" => vec!["*".into()],
+                        _ => Vec::new(),
+                    },
+                    all: *verb == "commit -a",
+                    ..Staging::default()
+                };
+                let done = match *verb {
+                    "commit -- it" => {
+                        let only = [path.to_string()];
+                        commit_only(&place(&repo), "c\n", &only, &Recording::default()).map(drop)
+                    }
+                    _ => Gix::default().stage(&place(&repo), &all),
+                };
+                mode(dir.path(), 0o755);
+                let index = git2::Index::open(&repo.git_dir().join("index")).unwrap();
+                let blobs = git2::Repository::open(dir.path()).unwrap();
+                let text = |path: &str| {
+                    let entry = index.get_path(std::path::Path::new(path), 0)?;
+                    let blob = blobs.find_blob(entry.id).unwrap();
+                    Some(String::from_utf8(blob.content().to_vec()).unwrap())
+                };
+                let (now, other) = (
+                    text(path),
+                    if path == "p/held" { "p/q/r" } else { "p/held" },
+                );
+                let want = match (bits, state) {
+                    (0, _) => Some("ours\n"),
+                    (_, "gone") => None,
+                    _ if edited => Some(MINE),
+                    _ => Some("ours\n"),
+                };
+                // a commit of a file that is as it was has nothing in it
+                let refused = bits == 0 || *verb == "commit -- it" && want == Some("ours\n");
+                let says = done.as_ref().err().map_or("", |why| why.0.as_str());
+                let named = bits != 0 || says.contains("p/");
+                if now.as_deref() != want
+                    || text(other).is_none()
+                    || done.is_err() != refused
+                    || !named
+                {
+                    wrong.push(format!(
+                        "{said}, {path}, {state}, {verb}, {bits:o}: {now:?} {done:?}"
+                    ));
+                }
+            }
+        }
+    }
+    assert!(
+        wrong.is_empty(),
+        "{} wrong\n{}",
+        wrong.len(),
+        wrong.join("\n")
+    );
+}
+
+/// And is one that a stash takes and a restore writes again, whether the folder can be listed or not.
+#[cfg(unix)]
+#[test]
+fn a_file_in_a_folder_nobody_may_list_is_put_back_by_its_name() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let mut wrong = Vec::new();
+    for said in ["false", "true"] {
+        for path in ["p/held", "p/q/r"] {
+            for verb in ["stash push", "restore it"] {
+                let (dir, repo) = forked();
+                repo.write("p/held", "ours\n").write("p/q/r", "ours\n");
+                repo.commit_all("with them");
+                repo.config(&format!("[core]\n\tignorecase = {said}\n"));
+                repo.write(path, MINE);
+                let mode = |bits| {
+                    let bits = std::fs::Permissions::from_mode(bits);
+                    std::fs::set_permissions(dir.path().join("p"), bits).unwrap();
+                };
+                mode(0o311);
+                let done = match verb {
+                    "stash push" => Gix::default()
+                        .stash_push(&place(&repo), None, false)
+                        .map(drop),
+                    _ => {
+                        Gix::default().restore(&place(&repo), &[path.into()], &Restoring::default())
+                    }
+                };
+                mode(0o755);
+                let now = std::fs::read_to_string(dir.path().join(path)).unwrap();
+                let git = git2::Repository::open(dir.path()).unwrap();
+                let kept = git.revparse_single(&format!("refs/stash:{path}"));
+                let kept = kept
+                    .ok()
+                    .map(|kept| kept.as_blob().unwrap().content().to_vec());
+                let want = (verb == "stash push").then(|| MINE.as_bytes().to_vec());
+                if now != "ours\n" || kept != want || done.is_err() {
+                    wrong.push(format!("{said}, {path}, {verb}: {now:?} {done:?}"));
+                }
+            }
+        }
+    }
+    assert!(
+        wrong.is_empty(),
+        "{} wrong\n{}",
+        wrong.len(),
+        wrong.join("\n")
+    );
 }
 
 /// Many of them in one folder cost what as many cost whose names are the index's: the folder is read once, not for each.

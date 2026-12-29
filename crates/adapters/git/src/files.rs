@@ -191,7 +191,7 @@ pub(crate) fn unmoved(entry: &git2::IndexEntry, meta: &std::fs::Metadata) -> boo
 }
 
 /// Whether the file `meta` is of is the one `entry` was read from, by what git compares without opening it.
-fn read_as(entry: &git2::IndexEntry, meta: &std::fs::Metadata) -> bool {
+pub(crate) fn read_as(entry: &git2::IndexEntry, meta: &std::fs::Metadata) -> bool {
     #[cfg(unix)]
     let same = {
         use std::os::unix::fs::MetadataExt as _;

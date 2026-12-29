@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use specforge_common::remedy::printable;
 use specforge_effects::git::{GitError, GitPlace, Staging};
 
-use crate::comparing::typed;
+use crate::comparing::{absent, typed};
 use crate::failed;
 use crate::files::looking::{refuse_other, repository};
 use crate::files::{
@@ -178,8 +178,7 @@ pub(crate) fn only(
             continue;
         }
         let file = place.toplevel.join(&path);
-        let stands = !beyond(&place.toplevel, &path) && file.symlink_metadata().is_ok();
-        if !stands {
+        if absent(&place.toplevel, &path) {
             index.remove_path(&path).map_err(staged)?;
         } else if file.is_dir() && !file.is_symlink() && !repository(&file) {
             return Err(GitError(format!(
@@ -206,12 +205,6 @@ pub(crate) fn only(
         alone.add(&entry).map_err(at_own)?;
     }
     alone.write().map_err(at_own)
-}
-
-/// Whether a folder on the way to `path` under `top` is a link: what is behind it is no file of this worktree.
-fn beyond(top: &Path, path: &Path) -> bool {
-    (path.ancestors().skip(1))
-        .any(|folder| !folder.as_os_str().is_empty() && top.join(folder).is_symlink())
 }
 
 /// `Err` when the file at `path` under `top` has more than one name (ADR 0146): its content would leave in a commit.

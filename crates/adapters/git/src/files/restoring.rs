@@ -2,6 +2,7 @@
 //! them. What the person has in them is what they asked to lose; what they did not name stays.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::io::ErrorKind;
 use std::path::PathBuf;
 
 use specforge_effects::git::{ConflictSide, GitError, Restoring};
@@ -143,7 +144,7 @@ impl Files<'_> {
     }
 
     /// Those of `paths` the disk has under a name of another case, where it takes the two for one, and git would write
-    /// again: it looks at the ones whose file is no longer the one the index read.
+    /// again: it looks at the ones whose file is no longer the one the index read. A folder nobody may list says nothing of it.
     pub(super) fn misspelt(
         &self,
         paths: &mut dyn Iterator<Item = &git2::IndexEntry>,
@@ -152,7 +153,7 @@ impl Files<'_> {
         if !self.folds() {
             return Ok(out);
         }
-        let mut listed: BTreeMap<PathBuf, BTreeSet<std::ffi::OsString>> = BTreeMap::new();
+        let mut listed: BTreeMap<PathBuf, Option<BTreeSet<_>>> = BTreeMap::new();
         for entry in paths.filter(|entry| !is_link(entry)) {
             let at = self.at(&entry.path)?;
             let (Some(dir), Some(name)) = (at.parent(), at.file_name()) else {
@@ -163,11 +164,16 @@ impl Files<'_> {
             }
             if !listed.contains_key(dir) {
                 let names = std::fs::read_dir(dir)
-                    .and_then(|dir| dir.map(|entry| Ok(entry?.file_name())).collect())
-                    .map_err(|e| failed(&format!("read {}", dir.display()), &e))?;
+                    .and_then(|dir| dir.map(|entry| Ok(entry?.file_name())).collect());
+                let names = match names {
+                    Err(e) if e.kind() == ErrorKind::PermissionDenied => None,
+                    names => {
+                        Some(names.map_err(|e| failed(&format!("read {}", dir.display()), &e))?)
+                    }
+                };
                 listed.insert(dir.to_path_buf(), names);
             }
-            if !listed[dir].contains(name) {
+            if (listed[dir].as_ref()).is_some_and(|names| !names.contains(name)) {
                 out.insert(entry.path.clone());
             }
         }
