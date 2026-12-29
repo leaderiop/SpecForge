@@ -675,6 +675,58 @@ fn a_file_beside_the_name_it_got_is_written_by_the_attributes_of_that_name() {
     }
 }
 
+/// A person's `merge.conflictstyle` is every file's in a conflict: a renamed one has the marks one beside it has that is not.
+#[test]
+fn a_renamed_file_has_the_marks_the_style_asks_for() {
+    let [f, fo, ft] = ["end", "ours", "theirs"].map(|end| text("f", &format!("{end}\nlast")));
+    let of = |renamed: &'static str, text: &String| -> Tree {
+        vec![(renamed, text.clone()), ("n", text.clone())]
+    };
+    for style in ["", "merge", "diff3", "zdiff3"] {
+        let config = match style {
+            "" => String::new(),
+            _ => format!("[merge]\n\tconflictstyle = {style}\n"),
+        };
+        for (ours, theirs) in [("f", "g"), ("g", "f"), ("g", "g")] {
+            let case: Case = ("", of("f", &f), of(ours, &fo), of(theirs, &ft), Vec::new());
+            for verb in VERBS {
+                let what = format!("{style}, {ours} and {theirs}, {verb}");
+                let (dir, _repo) = together(verb, &case, &config);
+                let of = |name: &str| std::fs::read_to_string(dir.path().join(name)).unwrap();
+                // the names a label says are the renamed file's
+                let plain = of("g").replace(":f\n", "\n").replace(":g\n", "\n");
+                assert_eq!(plain, of("n"), "{what}");
+                assert!(plain.contains("<<<<<<<"), "{what}");
+                assert_eq!(plain.contains("|||||||"), style.ends_with('3'), "{what}");
+            }
+        }
+    }
+}
+
+/// Attributes in conflict are read as they are left, as git reads them: with the ancestor's lines where the style has them.
+#[test]
+fn attributes_in_conflict_rule_by_the_lines_the_style_leaves() {
+    let of = |rules: &str, end: &str| -> Tree {
+        vec![(".gitattributes", rules.into()), ("f", text("f", end))]
+    };
+    let case: Case = (
+        "",
+        of("f text eol=crlf\n", "end"),
+        of("f text eol=lf\n", "end"),
+        of("n text\n", "theirs"),
+        Vec::new(),
+    );
+    for style in ["merge", "diff3", "zdiff3"] {
+        let config = format!("[merge]\n\tconflictstyle = {style}\n");
+        for verb in VERBS {
+            let (dir, _repo) = together(verb, &case, &config);
+            let there = std::fs::read_to_string(dir.path().join("f")).unwrap();
+            assert!(there.contains("theirs"), "{style}, {verb}");
+            assert_eq!(there.contains('\r'), style != "merge", "{style}, {verb}");
+        }
+    }
+}
+
 /// The renames a merge finds are bounded by a configuration of its own: a search that asks another one finds others.
 #[test]
 fn the_renames_are_the_ones_the_merge_found() {

@@ -51,8 +51,8 @@ impl Renamed {
     }
 }
 
-/// The labels of the two sides between the marks of a conflict.
-pub(super) type Said = [Vec<u8>; 2];
+/// The labels of the ancestor and of the two sides between the marks of a conflict.
+pub(super) type Said = [Vec<u8>; 3];
 
 impl Files<'_> {
     /// The file that `sides`, the stages of one, make at `path`, the way git merges it by the attributes of `rules`: it runs where
@@ -79,7 +79,12 @@ impl Files<'_> {
             let said = |label: &str, side: &git2::IndexEntry| {
                 [label.as_bytes(), b":", side.path.as_slice()].concat()
             };
-            let said = [said(&labels.ours, ours), said(&labels.theirs, theirs)];
+            let base_said = labels.base.clone().into_bytes();
+            let said = [
+                base_said,
+                said(&labels.ours, ours),
+                said(&labels.theirs, theirs),
+            ];
             file.id = self.in_one(Some(base), ours, theirs, Some(said))?;
         }
         Ok(file)
@@ -98,7 +103,8 @@ impl Files<'_> {
         })
     }
 
-    /// The text the three of one file make: both sides' with their marks, or ours where one of the three is binary.
+    /// The text the three of one file make: both sides' with the marks `merge.conflictstyle` asks for, as libgit2's checkout has
+    /// them, or ours where one of the three is binary.
     pub(super) fn in_one(
         &self,
         base: Option<&git2::IndexEntry>,
@@ -119,10 +125,25 @@ impl Files<'_> {
             input
         });
         let mut options = git2::MergeFileOptions::new();
-        if let Some([ours, theirs]) = said {
-            (options.our_label(ours))
+        if let Some([base, ours, theirs]) = said {
+            (options.ancestor_label(base))
+                .and_then(|options| options.our_label(ours))
                 .and_then(|options| options.their_label(theirs))
                 .map_err(failing)?;
+        }
+        let config = self.repo.config().map_err(failing)?;
+        match config.get_string("merge.conflictstyle") {
+            Err(e) if e.code() == git2::ErrorCode::NotFound => {}
+            Err(e) => return Err(failing(e)),
+            Ok(style) => match style.as_str() {
+                "merge" => {}
+                "diff3" => _ = options.style_diff3(true),
+                "zdiff3" => _ = options.style_zdiff3(true),
+                _ => {
+                    let why = format!("unknown style '{style}' given for 'merge.conflictstyle'");
+                    return Err(failed(&self.what, &why));
+                }
+            },
         }
         let one = git2::merge_file(&base, &own, &other, Some(&mut options)).map_err(failing)?;
         // libgit2 gives a binary file no name, and no text
