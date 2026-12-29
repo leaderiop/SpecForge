@@ -155,6 +155,48 @@ const DOTS: &[Dot] = &[
     ),
     #[cfg(unix)]
     (
+        "one whose HEAD is a link to its branch",
+        |at| headed(at, "refs/heads/main", &[]),
+        true,
+    ),
+    #[cfg(unix)]
+    (
+        "one whose HEAD is a link to a file that names it",
+        |at| headed(at, "other", &[("other", "ref: refs/heads/main\n")]),
+        false,
+    ),
+    #[cfg(unix)]
+    (
+        "one whose HEAD is a link out of refs",
+        |at| headed(at, "./refs/heads/main", &[]),
+        false,
+    ),
+    #[cfg(unix)]
+    (
+        "one whose HEAD is a link to a whole path",
+        |at| {
+            let branch = at.join(".git/refs/heads/main");
+            headed(at, branch.to_str().unwrap(), &[]);
+        },
+        false,
+    ),
+    #[cfg(unix)]
+    (
+        "one whose HEAD is a link to a link",
+        |at| {
+            headed(at, "two", &[]);
+            std::os::unix::fs::symlink("refs/heads/main", at.join(".git/two")).unwrap();
+        },
+        false,
+    ),
+    #[cfg(unix)]
+    (
+        "one whose HEAD is a link to nothing",
+        |at| headed(at, "gone", &[]),
+        false,
+    ),
+    #[cfg(unix)]
+    (
         "a link to nothing",
         |at| std::os::unix::fs::symlink("gone", at.join(".git")).unwrap(),
         false,
@@ -177,6 +219,17 @@ const DOTS: &[Dot] = &[
         false,
     ),
 ];
+
+/// A repository in `at` whose HEAD is a link to `to`, the old form, and `files` in its git directory.
+#[cfg(unix)]
+fn headed(at: &Path, to: &str, files: &[(&str, &str)]) {
+    let git_dir = inner(at).git_dir();
+    for (name, text) in files {
+        std::fs::write(git_dir.join(name), text).unwrap();
+    }
+    std::fs::remove_file(git_dir.join("HEAD")).unwrap();
+    std::os::unix::fs::symlink(to, git_dir.join("HEAD")).unwrap();
+}
 
 #[cfg(unix)]
 fn pipe(at: &Path) {
@@ -300,6 +353,61 @@ fn a_folder_is_a_repository_of_its_own_as_git_answers() {
         wrong.len(),
         wrong.join("\n")
     );
+}
+
+/// Where HEAD is a link to a branch that has no file of its own, packed or without a commit, libgit2 opens no repository: `add`
+/// refuses it by its name, and neither that nor a stash takes a file of it.
+#[cfg(unix)]
+#[test]
+fn a_repository_whose_head_is_a_link_to_no_file_keeps_its_files() {
+    let kinds: [Dot; 3] = [
+        (
+            "packed",
+            |at| {
+                headed(at, "refs/heads/main", &[]);
+                let git_dir = at.join(".git");
+                let of = std::fs::read_to_string(git_dir.join("refs/heads/main")).unwrap();
+                let packed = format!("{} refs/heads/main\n", of.trim_end());
+                std::fs::write(git_dir.join("packed-refs"), packed).unwrap();
+                std::fs::remove_file(git_dir.join("refs/heads/main")).unwrap();
+            },
+            true,
+        ),
+        (
+            "without a commit",
+            |at| headed(at, "refs/heads/nobody", &[]),
+            true,
+        ),
+        (
+            "out of its folder",
+            |at| {
+                headed(at, "refs/heads/nobody", &[]);
+                let away = at.with_file_name(".git").join("of-p");
+                std::fs::rename(at.join(".git"), away).unwrap();
+                std::fs::write(at.join(".git"), "gitdir: ../.git/of-p\n").unwrap();
+            },
+            true,
+        ),
+    ];
+    for kind in &kinds {
+        for add in ["p", "p/", "*", "p/new"] {
+            let (_dir, repo) = with(kind, "nothing");
+            let every = Staging {
+                add: vec![add.into()],
+                ..Staging::default()
+            };
+            let refused = Gix::default().stage(&place(&repo), &every).unwrap_err();
+            assert!(refused.0.contains("a repository of its own"), "{refused:?}");
+            assert_eq!(held(&repo), ["keep"], "{}, {add}", kind.0);
+        }
+        let (dir, repo) = with(kind, "nothing");
+        repo.write("keep", "edited\n");
+        let git = Gix::default();
+        git.stash_push(&place(&repo), None, true).unwrap();
+        for left in ["p/new", "p/own"] {
+            assert!(dir.path().join(left).exists(), "{}, {left}", kind.0);
+        }
+    }
 }
 
 /// One typed in another case, with its slash, is staged by the name it has; one the index has is said by it, where a folder

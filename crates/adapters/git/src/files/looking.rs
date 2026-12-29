@@ -502,7 +502,21 @@ pub(crate) fn repository(dir: &Path) -> bool {
         true => gix::discover::path::from_gitdir_file(&dot).ok(),
         false => Some(dot.clone()),
     };
-    git_dir.is_some_and(|at| is_head(&at.join("HEAD"))) && gix::discover::is_git(&dot).is_ok()
+    git_dir.is_some_and(|at| is_head(&at.join("HEAD")) && stores(&at))
+}
+
+/// Whether the git directory `at`, or the one it shares with others as a worktree's does, has where objects and references are.
+fn stores(at: &Path) -> bool {
+    let common = at.join("commondir");
+    let shared = match is_file(&common) {
+        true => gix::discover::path::from_plain_file(&common).and_then(Result::ok),
+        false => Some(at.to_path_buf()),
+    };
+    shared.is_some_and(|shared| {
+        ["objects", "refs"]
+            .iter()
+            .all(|name| at.join(&shared).join(name).is_dir())
+    })
 }
 
 /// A file, or a link to one: what is neither, a pipe, is never opened.
@@ -510,8 +524,12 @@ fn is_file(at: &Path) -> bool {
     at.metadata().is_ok_and(|meta| meta.is_file())
 }
 
-/// Whether the file at `at` says where a `HEAD` is, a reference or a commit: gix takes any text for one.
+/// Whether the file at `at` says where a `HEAD` is, a reference or a commit: gix takes any text for one. A link does by where it
+/// goes, whether a file is there or not.
 fn is_head(at: &Path) -> bool {
+    if let Ok(to) = std::fs::read_link(at) {
+        return gix::path::into_bstr(to).starts_with(b"refs/");
+    }
     let text = match is_file(at) {
         true => std::fs::read(at).unwrap_or_default(),
         false => return false,
