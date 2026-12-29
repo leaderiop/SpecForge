@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 use specforge_common::remedy::printable;
 use specforge_effects::git::{GitError, GitPlace};
 
-use crate::comparing::{composes, listed};
+use crate::comparing::{composes, folded, on_disk};
 use crate::failed;
 use crate::racy::Stamp;
 
@@ -502,10 +502,15 @@ impl<'r> Files<'r> {
                 let mut changed = self.changed(None)?;
                 let misspelt = self.misspelt(&mut self.held.values())?;
                 changed.extend(misspelt.into_iter().map(|path| (path, true)));
-                // one of them may be the file of an entry that spells its accents another way: it is not there by then
+                // one of them may be the file of an entry that is spelled another way, in its accents or its case: it is not
+                // there by then
                 let composed = composes(self.repo);
-                let twice =
-                    (self.held.keys()).filter(|path| first.contains(&listed(path, composed)));
+                let gone: BTreeSet<_> = first.iter().map(|path| folded(path, composed)).collect();
+                let twice = (self.held.keys())
+                    .filter(|path| gone.contains(&folded(path, composed)))
+                    .filter(|path| {
+                        on_disk(self.repo, path).is_some_and(|here| first.contains(&here))
+                    });
                 changed.extend(twice.map(|path| (path.clone(), true)));
                 changed
             }

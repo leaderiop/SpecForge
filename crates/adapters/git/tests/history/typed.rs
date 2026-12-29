@@ -347,6 +347,147 @@ fn a_name_with_its_slash_is_no_file_s() {
     }
 }
 
+/// An entry in another case than its file is not gone, whatever `core.ignorecase` says: git asks the disk for each, and an
+/// edit is staged by the name of the entry, with no second one.
+#[test]
+fn a_file_in_another_case_is_neither_deleted_nor_a_second_one() {
+    let names = [
+        ("a.txt", "A.txt"),
+        ("dir/one", "Dir/one"),
+        ("\u{c9}t\u{e9}", "\u{e9}t\u{e9}"),
+    ];
+    for said in ["false", "true"] {
+        for ((path, disk), edited) in names
+            .iter()
+            .flat_map(|names| [(names, false), (names, true)])
+        {
+            for all in [false, true] {
+                let (dir, repo) = forked();
+                if !folds(&repo) {
+                    return;
+                }
+                repo.write(path, "ours\n").stage(&[path]);
+                repo.commit("with it");
+                repo.config(&format!("[core]\n\tignorecase = {said}\n"));
+                let (from, to) = (path.split('/').next(), disk.split('/').next());
+                for (from, to) in [(from.unwrap(), "between"), ("between", to.unwrap())] {
+                    std::fs::rename(dir.path().join(from), dir.path().join(to)).unwrap();
+                }
+                if edited {
+                    repo.write(disk, MINE);
+                }
+                let what = Staging {
+                    add: if all {
+                        Vec::new()
+                    } else {
+                        vec![path.to_string()]
+                    },
+                    all,
+                    ..Staging::default()
+                };
+                (Gix::default().stage(&place(&repo), &what)).unwrap();
+                let want = if edited {
+                    format!("Modified {path}")
+                } else {
+                    String::new()
+                };
+                assert_eq!(staged(&repo).concat(), want, "{path}, {said}, all: {all}");
+            }
+        }
+    }
+}
+
+/// A stash takes the file of such an entry for an untracked one, as git, and then puts it back as the entry has it.
+#[test]
+fn a_stash_leaves_no_entry_without_its_file_where_case_is_said_to_count() {
+    let names = [("a.txt", "A.txt"), ("\u{c9}t\u{e9}", "\u{e9}t\u{e9}")];
+    for ((path, disk), edited) in names
+        .iter()
+        .flat_map(|names| [(names, false), (names, true)])
+    {
+        let (dir, repo) = forked();
+        if !folds(&repo) {
+            return;
+        }
+        repo.write(path, "ours\n").stage(&[path]);
+        repo.commit("with it");
+        repo.config("[core]\n\tignorecase = false\n");
+        for (from, to) in [(*path, "between"), ("between", *disk)] {
+            std::fs::rename(dir.path().join(from), dir.path().join(to)).unwrap();
+        }
+        if edited {
+            repo.write(disk, MINE);
+        }
+        let git = Gix::default();
+        let made = git.stash_push(&place(&repo), None, true).unwrap();
+        assert!(made.is_some());
+        let now = std::fs::read(dir.path().join(path));
+        assert_eq!(now.ok().as_deref(), Some(&b"ours\n"[..]), "{path}");
+        assert_eq!(staged(&repo), [""; 0]);
+    }
+}
+
+/// The disk takes two names for one and `core.ignorecase` says it does not: no second entry is made for a file by a last name
+/// typed in another case. As in git, the folders on the way to it are named as they are typed.
+#[test]
+fn a_name_in_another_case_makes_no_second_entry_where_case_is_said_to_count() {
+    let made = |disk: &str| {
+        let (dir, repo) = forked();
+        repo.write("Docs/x", "x\n").stage(&["Docs/x"]);
+        repo.commit("with a folder");
+        for (from, to) in [("Docs", "between"), ("between", disk)] {
+            std::fs::rename(dir.path().join(from), dir.path().join(to)).unwrap();
+        }
+        repo.write(&format!("{disk}/new"), "new\n")
+            .write("New.txt", "new\n")
+            .write("a.txt", MINE);
+        let folds = folds(&repo);
+        repo.config("[core]\n\tignorecase = false\n");
+        (dir, repo, folds)
+    };
+    // (the folder on the disk, what is typed, what is staged or the name it says)
+    type Row<'r> = (&'r str, &'r str, Result<&'r [&'r str], &'r str>);
+    let rows: &[Row] = &[
+        ("Docs", "A.TXT", Err("is a.txt here")),
+        ("Docs", "new.txt", Err("is New.txt here")),
+        ("Docs", "docs", Err("is Docs here")),
+        ("Docs", "Docs/NEW", Err("is Docs/new here")),
+        ("Docs", "Docs/X", Err("is Docs/x here")),
+        ("docs", "DOCS", Err("is docs here")),
+        ("Docs", "a.txt", Ok(&["Modified a.txt"])),
+        ("Docs", "New.txt", Ok(&["Added New.txt"])),
+        ("Docs", "Docs", Ok(&["Added Docs/new"])),
+        ("Docs", "Docs/new", Ok(&["Added Docs/new"])),
+        ("Docs", "docs/new", Ok(&["Added docs/new"])),
+        ("Docs", "docs/", Ok(&["Added docs/new", "Added docs/x"])),
+        ("docs", "docs/new", Ok(&["Added docs/new"])),
+        // a file the disk has by another name than the index is there
+        ("docs", "Docs/x", Ok(&[])),
+        ("docs", "Docs", Ok(&[])),
+        ("docs", "Docs/", Ok(&["Added Docs/new"])),
+    ];
+    for (disk, add, want) in rows {
+        let (_dir, repo, folds) = made(disk);
+        if !folds {
+            return;
+        }
+        let done = staging(&repo, &[*add], false).1;
+        let mut staged = staged(&repo);
+        staged.sort();
+        match want {
+            Ok(files) => {
+                done.unwrap_or_else(|why| panic!("{add}: {why}"));
+                assert_eq!(staged, *files, "{add}");
+            }
+            Err(name) => {
+                let why = done.expect_err(&format!("{add} with {staged:?}"));
+                assert!(why.contains(name), "{add}: {why}");
+                assert_eq!(staged, [""; 0], "{add}");
+            }
+        }
+    }
+}
+
 /// What is to leave the index and is not in it is said, as `git rm` says it, and nothing is staged beside it.
 #[test]
 fn a_path_the_index_has_not_is_not_taken_out_of_it() {

@@ -13,7 +13,7 @@ use super::{
     ASSUMED, Entries, Files, Paths, Plan, Stands, alike, announced, copied, is_link, read_as,
     skipped,
 };
-use crate::comparing::{composes, differing, listed};
+use crate::comparing::{composes, differing, folded, listed};
 use crate::failed;
 use crate::write::only_left_out;
 
@@ -343,6 +343,19 @@ impl Files<'_> {
                 printable(&at)
             ))
         };
+        // git finds a last name in a listing of its folder, and every other by the disk
+        if !slash && listing.folded.is_none() {
+            let above = at.iter().rposition(|byte| *byte == b'/').unwrap_or(0);
+            match self.spelled(&at[..above], &at)? {
+                Some(here) if listed(&here, listing.composed) != listed(&at, listing.composed) => {
+                    return match holds {
+                        true => Ok(listing.out),
+                        false => Err(named(&here, "here")),
+                    };
+                }
+                _ => {}
+            }
+        }
         let last = |path: &[u8]| {
             let path = listed(path, listing.composed);
             path.rsplit(|byte| *byte == b'/').next().map(<[u8]>::to_vec)
@@ -366,6 +379,8 @@ impl Files<'_> {
         }
         match folder {
             true => listing.folder(&at)?,
+            // the index has it by the name typed, whatever the disk calls it
+            false if self.held.contains_key(path) || self.unmerged.contains(path) => {}
             false => listing.file(&at),
         }
         // a folder that has nothing new is no mistake, unless it is one entry
@@ -401,14 +416,27 @@ impl Files<'_> {
         listing
     }
 
+    /// `path`, in the folder `above`, as the disk spells it: the one spelled so and, for want of one, the one that differs in case
+    /// alone.
+    fn spelled(&self, above: &[u8], path: &[u8]) -> Result<Option<Vec<u8>>, GitError> {
+        let composed = composes(self.repo);
+        let there = self.below(above)?;
+        let exact = (there.iter()).find(|(at, ..)| listed(at, composed) == listed(path, composed));
+        let other = || {
+            there
+                .iter()
+                .find(|(at, ..)| folded(at, composed) == folded(path, composed))
+        };
+        Ok(exact.or_else(other).map(|(at, ..)| at.clone()))
+    }
+
     /// What the typed `path` comes to on the disk, one name after the other from the top. Where the disk folds case, a name is
-    /// the one spelled so there and, for want of one, the one that differs in case alone.
+    /// the one [`Files::spelled`] there.
     fn reached(&self, path: &[u8], listing: &Listing<'_, '_>) -> Result<Reached, GitError> {
         let Ok(end) = std::fs::symlink_metadata(self.at(path)?) else {
             return Ok(Reached::Nothing("did not match any files".into()));
         };
-        let (composed, folds) = (composes(self.repo), self.folds());
-        let folded = |at: &[u8]| String::from_utf8_lossy(&listed(at, composed)).to_lowercase();
+        let folds = self.folds();
         let mut at: Vec<u8> = Vec::new();
         for name in path.split(|byte| *byte == b'/') {
             let mut next = name.to_vec();
@@ -431,14 +459,10 @@ impl Files<'_> {
                 next = [at.as_slice(), b"/", name].concat();
             }
             if folds {
-                let there = self.below(&at)?;
-                let exact =
-                    (there.iter()).find(|(at, ..)| listed(at, composed) == listed(&next, composed));
-                let other = || there.iter().find(|(at, ..)| folded(at) == folded(&next));
-                let Some((spelled, ..)) = exact.or_else(other) else {
+                let Some(spelled) = self.spelled(&at, &next)? else {
                     return Ok(Reached::Nothing("is spelled another way here".into()));
                 };
-                next.clone_from(spelled);
+                next = spelled;
             }
             at = next;
         }

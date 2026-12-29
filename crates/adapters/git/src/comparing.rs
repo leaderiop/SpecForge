@@ -84,15 +84,52 @@ pub(crate) fn differing(
             }
             compared = beside.diff_index_to_workdir(Some(&asked), Some(&mut options));
         }
+        rest = later.into_iter().chain(lost).collect();
         for delta in compared?.deltas() {
-            let entry = delta.old_file().path_bytes().and_then(|at| now.get(at));
-            if let Some(entry) = entry {
-                out.insert(entry.path.clone(), delta.new_file().exists());
+            let Some((name, entry)) =
+                (delta.old_file().path_bytes()).and_then(|at| now.get_key_value(at))
+            else {
+                continue;
+            };
+            let there = delta.new_file().exists();
+            // `core.ignorecase` may say that this disk tells two cases apart where it does not: as git, the disk is asked
+            let other = (!there).then(|| on_disk(repo, name)).flatten();
+            match other.filter(|other| other != name) {
+                Some(other) => rest.push((other, copied(entry))),
+                None => _ = out.insert(entry.path.clone(), there),
             }
         }
-        rest = later.into_iter().chain(lost).collect();
     }
     Ok(out)
+}
+
+/// What the disk calls the file it gives for `path` of the worktree, as it is listed: the name spelled so before one in
+/// another case. None where it gives none.
+pub(crate) fn on_disk(repo: &git2::Repository, path: &[u8]) -> Option<Vec<u8>> {
+    let mut dir = repo.workdir()?.to_path_buf();
+    (dir.join(gix::path::from_byte_slice(path))
+        .symlink_metadata())
+    .ok()?;
+    let composed = composes(repo);
+    let mut at: Vec<Vec<u8>> = Vec::new();
+    for name in listed(path, composed).split(|byte| *byte == b'/') {
+        let mut found = None;
+        for entry in std::fs::read_dir(&dir).ok()? {
+            let entry = entry.ok()?.file_name();
+            let one = listed(entry.as_encoded_bytes(), composed);
+            let exact = one == name;
+            if exact || folded(&one, false) == folded(name, false) {
+                found = Some((entry, one));
+            }
+            if exact {
+                break;
+            }
+        }
+        let (entry, one) = found?;
+        dir.push(entry);
+        at.push(one);
+    }
+    Some(at.join(&b'/'))
 }
 
 /// Whether the file at `path` of the worktree is there and may not be read.
@@ -127,6 +164,11 @@ pub(crate) fn composed(text: &str, composed: bool) -> String {
 pub(crate) fn typed(repo: &git2::Repository, paths: &[String]) -> Vec<String> {
     let on = composes(repo);
     paths.iter().map(|path| composed(path, on)).collect()
+}
+
+/// `path` as it is [`listed`], in one case: what a disk that folds case tells it from others by.
+pub(crate) fn folded(path: &[u8], composed: bool) -> String {
+    String::from_utf8_lossy(&listed(path, composed)).to_lowercase()
 }
 
 /// `path` as it is listed, `composed` or as it is.
