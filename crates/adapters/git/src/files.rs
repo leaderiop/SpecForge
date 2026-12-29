@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 use specforge_common::remedy::printable;
 use specforge_effects::git::{GitError, GitPlace};
 
-use crate::comparing::{composes, folded, on_disk};
+use crate::comparing::{Disk, composes, folded};
 use crate::failed;
 use crate::racy::Stamp;
 
@@ -507,11 +507,10 @@ impl<'r> Files<'r> {
                 // there by then
                 let composed = composes(self.repo);
                 let gone: BTreeSet<_> = first.iter().map(|path| folded(path, composed)).collect();
+                let mut disk = Disk::of(self.repo);
                 let twice = (self.held.keys())
                     .filter(|path| gone.contains(&folded(path, composed)))
-                    .filter(|path| {
-                        on_disk(self.repo, path).is_some_and(|here| first.contains(&here))
-                    });
+                    .filter(|path| disk.name(path).is_some_and(|here| first.contains(&here)));
                 changed.extend(twice.map(|path| (path.clone(), true)));
                 changed
             }

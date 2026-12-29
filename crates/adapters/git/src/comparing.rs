@@ -5,7 +5,9 @@
 
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
+use std::ffi::OsString;
 use std::io::ErrorKind;
+use std::path::{Path, PathBuf};
 
 use crate::files::{ASSUMED, SKIP, STAGES, attributes, copied};
 use crate::racy::racy;
@@ -20,7 +22,8 @@ pub(crate) fn differing(
     links: bool,
 ) -> Result<BTreeMap<Vec<u8>, bool>, git2::Error> {
     let mut out = BTreeMap::new();
-    let composed = composes(repo);
+    let mut disk = Disk::of(repo);
+    let composed = disk.composed;
     // a file is compared by its attributes, which are the index's where the disk has none
     let rules: Vec<git2::IndexEntry> = (repo.index()?.iter())
         .filter(|entry| entry.flags & STAGES == 0 && attributes(&entry.path))
@@ -93,7 +96,7 @@ pub(crate) fn differing(
             };
             let there = delta.new_file().exists();
             // `core.ignorecase` may say that this disk tells two cases apart where it does not: as git, the disk is asked
-            let other = (!there).then(|| on_disk(repo, name)).flatten();
+            let other = (!there).then(|| disk.name(name)).flatten();
             match other.filter(|other| other != name) {
                 Some(other) => rest.push((other, copied(entry))),
                 None => _ = out.insert(entry.path.clone(), there),
@@ -103,33 +106,69 @@ pub(crate) fn differing(
     Ok(out)
 }
 
-/// What the disk calls the file it gives for `path` of the worktree, as it is listed: the name spelled so before one in
-/// another case. None where it gives none.
-pub(crate) fn on_disk(repo: &git2::Repository, path: &[u8]) -> Option<Vec<u8>> {
-    let mut dir = repo.workdir()?.to_path_buf();
-    (dir.join(gix::path::from_byte_slice(path))
-        .symlink_metadata())
-    .ok()?;
-    let composed = composes(repo);
-    let mut at: Vec<Vec<u8>> = Vec::new();
-    for name in listed(path, composed).split(|byte| *byte == b'/') {
-        let mut found = None;
-        for entry in std::fs::read_dir(&dir).ok()? {
-            let entry = entry.ok()?.file_name();
-            let one = listed(entry.as_encoded_bytes(), composed);
-            let exact = one == name;
-            if exact || folded(&one, false) == folded(name, false) {
-                found = Some((entry, one));
-            }
-            if exact {
-                break;
-            }
+/// What the disk calls the files of the worktree, each folder read once. For one question: the next may find other names.
+pub(crate) struct Disk<'r> {
+    top: Option<&'r Path>,
+    composed: bool,
+    /// None for a folder that cannot be read.
+    read: BTreeMap<PathBuf, Option<Names>>,
+}
+
+/// The names in a folder as they are listed: what each is on the disk, and which it is by its name folded.
+struct Names {
+    there: BTreeMap<Vec<u8>, OsString>,
+    folded: BTreeMap<String, Vec<u8>>,
+}
+
+impl Names {
+    fn of(dir: &Path, composed: bool) -> std::io::Result<Self> {
+        let mut out = Names {
+            there: BTreeMap::new(),
+            folded: BTreeMap::new(),
+        };
+        for entry in std::fs::read_dir(dir)? {
+            let entry = entry?.file_name();
+            let name = listed(entry.as_encoded_bytes(), composed);
+            out.folded.insert(folded(&name, false), name.clone());
+            out.there.insert(name, entry);
         }
-        let (entry, one) = found?;
-        dir.push(entry);
-        at.push(one);
+        Ok(out)
     }
-    Some(at.join(&b'/'))
+
+    /// The one spelled as `name` before one in another case.
+    fn spelled(&self, name: &[u8]) -> Option<(&Vec<u8>, &OsString)> {
+        self.there.get_key_value(name).or_else(|| {
+            self.there
+                .get_key_value(self.folded.get(&folded(name, false))?)
+        })
+    }
+}
+
+impl<'r> Disk<'r> {
+    pub(crate) fn of(repo: &'r git2::Repository) -> Self {
+        Disk {
+            top: repo.workdir(),
+            composed: composes(repo),
+            read: BTreeMap::new(),
+        }
+    }
+
+    /// The name of the file the disk gives for `path`, as it is listed. None where it gives none.
+    pub(crate) fn name(&mut self, path: &[u8]) -> Option<Vec<u8>> {
+        let mut dir = self.top?.to_path_buf();
+        (dir.join(gix::path::from_byte_slice(path))
+            .symlink_metadata())
+        .ok()?;
+        let mut at: Vec<Vec<u8>> = Vec::new();
+        for name in listed(path, self.composed).split(|byte| *byte == b'/') {
+            let names = (self.read.entry(dir.clone()))
+                .or_insert_with(|| Names::of(&dir, self.composed).ok());
+            let (name, entry) = names.as_ref()?.spelled(name)?;
+            dir.push(entry);
+            at.push(name.clone());
+        }
+        Some(at.join(&b'/'))
+    }
 }
 
 /// Whether the file at `path` of the worktree is there and may not be read.
