@@ -199,6 +199,8 @@ fn summary_lines(value: &serde_json::Value, prefix: &str, out: &mut Vec<String>)
 }
 
 #[cfg(test)]
+mod manifest;
+#[cfg(test)]
 mod solve;
 
 #[cfg(test)]
