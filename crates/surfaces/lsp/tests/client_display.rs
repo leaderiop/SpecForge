@@ -16,6 +16,8 @@
 //! `remedy::printable` writes for each character it changes; `display_table.rs` proves the host against it, and the
 //! client's `node:test` proves `shown` against the same file.
 
+mod caught;
+
 use std::path::{Path, PathBuf};
 
 /// Members whose assigned text a person reads: a tree item's, a quick pick's, the status bar's, an element's.
@@ -580,7 +582,12 @@ fn violations(name: &str, source: &str) -> Vec<String> {
     let api = ["from \"vscode\"", "from 'vscode'", "require(\"vscode\")"]
         .iter()
         .any(|import| source.contains(import));
-    let mut found = sinks(name, source, &code_of(source), 1, api);
+    let code = code_of(source);
+    let mut found = sinks(name, source, &code, 1, api);
+    found.extend(caught::file_errors(&code).into_iter().map(|at| {
+        let line = code[..at].matches('\n').count() + 1;
+        format!("{name}:{line}: a file's error shows its text, which names the file's URI: show its `code`")
+    }));
     let mut from = 0;
     while let Some(open) = source[from..]
         .find(SCRIPT_OPEN)
