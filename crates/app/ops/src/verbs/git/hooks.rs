@@ -5,7 +5,7 @@
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
-use specforge_common::remedy::printable;
+use specforge_common::remedy::{command, printable};
 use specforge_effects::git::{
     Author, Committed, GitPlace, HandedMessage, HeldIndex, Planned, Recording, Sha,
 };
@@ -110,8 +110,9 @@ impl Stops {
                  specforge git reset --hard HEAD"
             ),
             Stops::Checkout => format!(
-                "fix what the {name} hook reports and run it again with specforge git hook run {name}: the verb did its \
-                 work, and fails as git's does"
+                "fix what the {name} hook reports and run it again with {}: the verb did its work, and fails as git's \
+                 does",
+                command("specforge git hook run {}", &[name])
             ),
         }
     }

@@ -21,6 +21,8 @@ mod repos;
 mod roots;
 mod signing;
 mod staging;
+#[cfg(unix)]
+mod suggested;
 mod worktree;
 mod writes;
 

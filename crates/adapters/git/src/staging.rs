@@ -3,10 +3,11 @@
 //! meanwhile, and nobody asked for, refused the staging or ended the process. Here the files asked for are the only ones
 //! read, as in git. A path is a path, never a pattern: the `[1]` of `a[1].txt` is part of its name.
 
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use specforge_common::remedy::printable;
+use specforge_common::remedy::{command, printable};
 use specforge_effects::git::{GitError, GitPlace, Staging};
 
 use crate::comparing::{absent, typed};
@@ -168,7 +169,8 @@ pub(crate) fn only(
     for path in paths {
         if !tracked.iter().any(|file| named(path, &at(file))) {
             return Err(GitError(format!(
-                "{path} did not match any files git tracks: stage a new one first (specforge git add {path})"
+                "{path} did not match any files git tracks: stage a new one first ({})",
+                command("specforge git add {}", &[&operand(path)])
             )));
         }
     }
@@ -220,10 +222,19 @@ fn staged_once(top: &Path, path: &Path) -> Result<(), GitError> {
     let opened = specforge_common::regular::open_any(&file)
         .map_err(|e| failed(&format!("read {}", path.display()), &e))?;
     specforge_common::regular::refuse_if_linked(&opened).map_err(|why| {
-        let path = path.display();
+        let path = path.to_string_lossy();
         GitError(format!(
             "{path}: {why}, so nothing was staged: replace it with a plain copy (copy it to a new name, then move the \
-             copy over it), or leave it out with specforge git add --all --except {path}, then run this again"
+             copy over it), or leave it out with {}, then run this again",
+            command("specforge git add --all --except {}", &[&operand(&path)])
         ))
     })
+}
+
+/// `path` as a command takes it where no `--` stands before it: one that begins with a dash is no option.
+fn operand(path: &str) -> Cow<'_, str> {
+    match path.starts_with('-') {
+        true => format!("./{path}").into(),
+        false => path.into(),
+    }
 }

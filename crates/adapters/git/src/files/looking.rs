@@ -7,7 +7,7 @@ use std::fs::FileType;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
-use specforge_common::remedy::printable;
+use specforge_common::remedy::{command, printable};
 use specforge_effects::git::GitError;
 
 use super::{
@@ -153,8 +153,9 @@ impl Files<'_> {
             };
             let path = String::from_utf8_lossy(path);
             return Err(GitError(format!(
-                "{path} has {what}: remove it with specforge git rm -f -- {path}, or keep the file with specforge git \
-                 rm --cached -- {path}"
+                "{path} has {what}: remove it with {}, or keep the file with {}",
+                command("specforge git rm -f -- {}", &[&path]),
+                command("specforge git rm --cached -- {}", &[&path]),
             )));
         }
         Ok(())

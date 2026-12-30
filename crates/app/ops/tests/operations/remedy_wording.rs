@@ -28,8 +28,9 @@ use syn::visit::Visit;
 const LAYERS: [&str; 7] = [
     "leaf", "kernel", "pipeline", "runtime", "session", "app", "adapters",
 ];
-/// The CLI's subcommands, from `specforge --help`. A new subcommand is not guarded until it is added here.
-const SUBCOMMANDS: [&str; 42] = [
+/// The CLI's subcommands, from `specforge --help`. A new subcommand is not guarded until it is added here. `context`,
+/// `prompt` and `grants` are not yet: their messages write the id an extension declares by hand.
+const SUBCOMMANDS: [&str; 52] = [
     "init",
     "check",
     "export",
@@ -71,6 +72,16 @@ const SUBCOMMANDS: [&str; 42] = [
     "explain",
     "infer-status",
     "extension",
+    "files",
+    "git",
+    "harness",
+    "hook",
+    "http",
+    "install",
+    "run",
+    "settings",
+    "uninstall",
+    "wait",
     "help",
 ];
 const PROGRAMS: [&str; 3] = ["specforge ", "cargo ", "z3 "];
