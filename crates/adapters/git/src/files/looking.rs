@@ -8,7 +8,7 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use specforge_common::remedy::{command, printable};
-use specforge_effects::git::GitError;
+use specforge_effects::git::{GitError, GitPlace};
 
 use super::{
     ASSUMED, Entries, Files, Paths, Plan, Stands, alike, announced, copied, is_link, read_as,
@@ -16,6 +16,7 @@ use super::{
 };
 use crate::comparing::{Names, composes, differing, listed};
 use crate::failed;
+use crate::suggesting::{from_there, typed_again};
 use crate::write::only_left_out;
 
 /// Why a file of the person's refuses the one that would go there.
@@ -126,6 +127,7 @@ impl Files<'_> {
         head: &Entries,
         paths: &Paths,
         cached: bool,
+        place: &GitPlace,
     ) -> Result<(), GitError> {
         let changed = self.changed(Some(paths))?;
         for (path, now) in paths
@@ -152,10 +154,14 @@ impl Files<'_> {
                 _ => "local modifications",
             };
             let path = String::from_utf8_lossy(path);
+            let there = from_there(place, &path);
             return Err(GitError(format!(
                 "{path} has {what}: remove it with {}, or keep the file with {}",
-                command("specforge git rm -f -- {}", &[&path]),
-                command("specforge git rm --cached -- {}", &[&path]),
+                typed_again(place, &command("specforge git rm -f -- {}", &[&there])),
+                typed_again(
+                    place,
+                    &command("specforge git rm --cached -- {}", &[&there])
+                ),
             )));
         }
         Ok(())

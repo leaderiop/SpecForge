@@ -390,6 +390,7 @@ impl FakeGit {
                 common_dir: toplevel.join(".git"),
                 shallow: false,
                 index: None,
+                typed: None,
             }),
             head: Ok(Some(Sha::new(sha))),
             files: Ok(files),

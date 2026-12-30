@@ -7,7 +7,7 @@ use serde::Serialize;
 use specforge_effects::git::{
     DiffQuery, DiffSide, GitBranchRef, GitChange, GitCommit, GitEntry, GitEntryKind, GitError,
     GitFileDiff, GitPlace, GitRemote, GitStatus, GitSubmodule, LOG_MAX, Located, LogQuery,
-    ObjectKind, PickaxeReads, Sha, Tracking, is_binary, within_roots,
+    ObjectKind, PickaxeReads, Sha, Tracking, Typed, is_binary, within_roots,
 };
 
 use super::{USER, Verbs, slashed};
@@ -280,7 +280,13 @@ impl Verbs {
     /// [`Self::place`] for a write: the ceiling lets git be changed (`git` `write`) as well as asked.
     fn place_to_write(&self, question: &str) -> Result<GitPlace, OpError> {
         self.permit_git_write(question)?;
-        let place = self.place(question)?;
+        let place = GitPlace {
+            typed: Some(Typed {
+                folder: self.cwd.clone(),
+                within: self.within.clone(),
+            }),
+            ..self.place(question)?
+        };
         // Before anything runs, a hook included: a repository another user owns runs none of its hooks.
         self.ports()
             .git

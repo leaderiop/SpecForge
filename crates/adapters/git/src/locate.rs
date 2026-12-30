@@ -101,6 +101,7 @@ pub(crate) fn locate_in(dir: &Path, env: Env<'_>) -> Located {
         common_dir: real(repo.common_dir()),
         shallow: repo.is_shallow(),
         index: None,
+        typed: None,
     };
     if let Some(why) = named_elsewhere(dir, Some(&place), env) {
         return Located::Unavailable(why);

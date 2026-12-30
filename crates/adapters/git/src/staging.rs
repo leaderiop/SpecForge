@@ -17,6 +17,7 @@ use crate::files::{
     Files, Paths, Way, announced, assumed, converted, head_commit, is_link, tree_of,
 };
 use crate::racy::write_index;
+use crate::suggesting::{from_there, typed_again};
 use crate::write::only_left_out;
 
 /// Whether the file at `path` is `at`, or under it; `*` is every file's.
@@ -123,7 +124,7 @@ fn as_it_is(
     path: &Path,
 ) -> Result<(), GitError> {
     refuse_other(&place.toplevel, path)?;
-    staged_once(&place.toplevel, path)?;
+    staged_once(place, path)?;
     if let Some(why) = converted(repo, path, Way::In)? {
         return Err(GitError(format!("{why}: stage it with git")));
     }
@@ -168,9 +169,11 @@ pub(crate) fn only(
     let at = |path: &[u8]| gix::path::from_byte_slice(path).to_path_buf();
     for path in paths {
         if !tracked.iter().any(|file| named(path, &at(file))) {
+            let there = from_there(place, path);
+            let add = command("specforge git add {}", &[&operand(&there)]);
             return Err(GitError(format!(
                 "{path} did not match any files git tracks: stage a new one first ({})",
-                command("specforge git add {}", &[&operand(path)])
+                typed_again(place, &add)
             )));
         }
     }
@@ -212,10 +215,10 @@ pub(crate) fn only(
     alone.write().map_err(at_own)
 }
 
-/// `Err` when the file at `path` under `top` has more than one name (ADR 0146): its content would leave in a commit.
+/// `Err` when the file at `path` in `place` has more than one name (ADR 0146): its content would leave in a commit.
 /// A link stages its target's name and a directory (a submodule) nothing of its own, so neither is opened.
-fn staged_once(top: &Path, path: &Path) -> Result<(), GitError> {
-    let file = top.join(path);
+fn staged_once(place: &GitPlace, path: &Path) -> Result<(), GitError> {
+    let file = place.toplevel.join(path);
     if !std::fs::symlink_metadata(&file).is_ok_and(|meta| meta.is_file()) {
         return Ok(());
     }
@@ -223,10 +226,15 @@ fn staged_once(top: &Path, path: &Path) -> Result<(), GitError> {
         .map_err(|e| failed(&format!("read {}", path.display()), &e))?;
     specforge_common::regular::refuse_if_linked(&opened).map_err(|why| {
         let path = path.to_string_lossy();
+        let there = from_there(place, &path);
+        let add = command(
+            "specforge git add --all --except {}",
+            &[&operand(&there)],
+        );
         GitError(format!(
             "{path}: {why}, so nothing was staged: replace it with a plain copy (copy it to a new name, then move the \
              copy over it), or leave it out with {}, then run this again",
-            command("specforge git add --all --except {}", &[&operand(&path)])
+            typed_again(place, &add)
         ))
     })
 }

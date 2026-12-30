@@ -9,6 +9,7 @@ pub(crate) mod run;
 pub(crate) mod wait;
 
 use std::path::PathBuf;
+use std::sync::OnceLock;
 use std::time::Duration;
 
 use specforge_effects::{EffectsMode, Ports};
@@ -166,12 +167,16 @@ impl<R: pick::Rows> VerbArgs<R> {
     }
 }
 
+/// The `--in` of `specforge git`, once its directory is the process's own: as much the process's as that is, and gone
+/// from it.
+static IN_DIR: OnceLock<String> = OnceLock::new();
+
 /// The verbs of the project `project` names, typed in the current directory, through `ports`.
 pub(crate) fn open(project: &crate::project::ProjectArg, ports: &Ports) -> Result<Verbs, OpError> {
     let root = project.root()?;
     let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
     let consent = UserConsent::at_root(&root);
-    Ok(Verbs::open(&root, &cwd, ports, &consent))
+    Ok(Verbs::open(&root, &cwd, ports, &consent).typed_with_in(IN_DIR.get().cloned()))
 }
 
 /// How a verb reports a refusal: the JSON error document on stdout, or with `--pick` `error[CODE]` on stderr, so a

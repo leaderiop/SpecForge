@@ -94,6 +94,7 @@ pub(crate) fn worktree_at(
         common_dir: place.common_dir.clone(),
         shallow: place.shallow,
         index: None,
+        typed: None,
     };
     moving_from(&new, Some(&commit))?;
     logged(
@@ -147,6 +148,7 @@ pub(crate) fn clone_into(source: &GitPlace, into: &Path) -> Result<(), GitError>
         git_dir,
         shallow: false,
         index: None,
+        typed: None,
     };
     filled(&place, &what)?;
     made.into_iter().for_each(Leftover::kept);

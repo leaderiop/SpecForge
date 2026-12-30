@@ -66,6 +66,17 @@ pub struct GitPlace {
     pub shallow: bool,
     /// The index read in place of the git directory's own: a temporary one git hands a hook (`GIT_INDEX_FILE`).
     pub index: Option<PathBuf>,
+    /// Where the verb that asks was typed, for the commands a refusal of it suggests; none where nobody typed one.
+    pub typed: Option<Typed>,
+}
+
+/// Where a verb on a repository was typed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Typed {
+    /// The folder its paths are read from, canonical.
+    pub folder: PathBuf,
+    /// The `--in` that made it that folder, as typed: the shell stands in another, where a command needs it again.
+    pub within: Option<String>,
 }
 
 impl GitPlace {

@@ -192,7 +192,7 @@ fn removed(
     }
     if !removal.force {
         let head = entries(&tree_of(head_commit(repo)?.as_ref())?);
-        worktree.unlost(&head, &removed, removal.cached)?;
+        worktree.unlost(&head, &removed, removal.cached, place)?;
     }
     worktree.removed(&removed, removal.cached)?;
     Ok((removed.iter())

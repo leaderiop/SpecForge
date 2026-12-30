@@ -45,6 +45,7 @@ pub(crate) fn run(
             );
             return Exit::Unjudged;
         }
+        let _ = super::IN_DIR.set(dir.to_string_lossy().into_owned());
     }
     action.run(terminal, ports)
 }

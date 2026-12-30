@@ -36,6 +36,7 @@ use refs::{branch_of, local_branch};
 mod shared;
 mod staging;
 mod status;
+mod suggesting;
 #[cfg(feature = "testing")]
 pub mod testing;
 mod write;
