@@ -5,10 +5,20 @@
 //!
 //! The line is matched as a whole, not at the executable's position: any word that is `specforge` (any case, a path,
 //! `.exe`, even inside `$(…)`) followed anywhere by `<short> <command>` or `<short>:<command>` of a human route is
-//! refused, so a wrapper with options, a shell keyword or a brace cannot hide it. The script a shell is handed (any the
-//! host knows: `crate::shells`) and the argument of `eval` are read the same way. A line that names specforge and cannot
+//! refused, so a wrapper with options, a shell keyword or a brace cannot hide it. A line that names specforge and cannot
 //! be read is refused too. A false positive (`echo specforge t approve`) is the safe direction: the reason tells the
 //! agent to ask the person.
+//!
+//! The texts a line hands on to be run are read the same way, for every shell the host knows (`crate::shells`):
+//! - the word after `eval`;
+//! - anywhere in the line after a shell, the word after any word that starts with one `-` and holds a `c`, whatever else
+//!   it holds: zsh runs the text after `-c2` and `-c-`, and a reader of options that are letters would not see them;
+//! - in the shell's own command, what the commit fact's reader takes for a script (`--command X`, `-C X`, the operand
+//!   after the options). In another command of the line that is another program's: `sh x.sh && git -C ..`;
+//! - after `su`, `runuser` or `fish` in their own command, the text glued to `-c` ([`GLUED`]). The other shells refuse
+//!   such an option, so there it is a text of a script or of a program (`sh x.sh -m"docs: .."`).
+//!
+//! `git commit su -m"chore: .."` is read as su's `-mc` and refused where the text hides specforge.
 //!
 //! shortcut: a script file, a variable, `script(1)` typed by a person on the agent's behalf and a host with no shell
 //! hook are not seen; they are the bound ADR 0301 names. Upgrade when a host can say who typed.
@@ -21,6 +31,11 @@ use crate::shells::{is_shell, program};
 use crate::view::ProjectView;
 
 pub use crate::host::render::HUMAN_GUARD;
+
+/// The programs that run the text in the word of their `-c` (`su -lc'text'`), and the options that may stand before the
+/// `c`: each takes no value and does not keep the text from running, as `-h`, `-V` and fish's `-n` do (util-linux's su(1)
+/// and runuser(1), fish(1)).
+const GLUED: [(&str, &str); 3] = [("su", "flmpPT"), ("runuser", "flmpPT"), ("fish", "ilNP")];
 
 /// What the guard found in a line.
 enum Found {
@@ -37,30 +52,53 @@ fn named(word: &str) -> String {
     name.strip_suffix(".exe").unwrap_or(name).to_string()
 }
 
-/// The texts `words` hand on to be run, each a line of its own: `eval`'s, and what the shells among them may take for a
-/// script, one glued to its option (`su -c'text'`) too.
-fn handed_on(words: &[String]) -> Vec<String> {
-    let evaluated = (words.windows(2))
-        .filter(|pair| named(&pair[0]) == "eval")
-        .map(|pair| pair[1].clone());
-    let shell = words.iter().position(|word| is_shell(&named(word)));
-    let args = shell.map_or(&[][..], |at| &words[at + 1..]);
-    let glued = (args.iter())
-        .filter(|word| !word.starts_with("--"))
-        .filter_map(|word| Some(word.strip_prefix('-')?.split_once('c')?.1.to_string()));
-    evaluated
-        .chain(super::facts::scripts(args))
-        .chain(glued)
-        .collect()
+/// The words after the first of `words` that names such a program.
+fn after(words: &[String], is: impl Fn(&str) -> bool) -> &[String] {
+    let program = words.iter().position(|word| is(&named(word)));
+    program.map_or(&[], |at| &words[at + 1..])
+}
+
+/// What stands before and after the first `c` of an option word: `l` and `text` of `-lc'text'`.
+fn at_c(word: &str) -> Option<(&str, &str)> {
+    let option = word.strip_prefix('-').filter(|o| !o.starts_with('-'))?;
+    option.split_once('c')
+}
+
+/// The texts the commands of a line hand on to be run, each once and a line of its own (the module's doc).
+fn handed_on(commands: &[Vec<String>], words: &[String]) -> Vec<String> {
+    let next = |of: &[String], hands_on: fn(&str) -> bool| -> Vec<String> {
+        (of.windows(2))
+            .filter(|pair| hands_on(&pair[0]))
+            .map(|pair| pair[1].clone())
+            .collect()
+    };
+    let mut texts = next(words, |word| named(word) == "eval");
+    texts.extend(next(after(words, is_shell), |word| at_c(word).is_some()));
+    for command in commands {
+        texts.extend(super::facts::scripts(after(command, is_shell)));
+        for (program, options) in GLUED {
+            let args = after(command, |name| name == program);
+            texts.extend(
+                (args.iter())
+                    .filter_map(|word| at_c(word))
+                    .filter(|(before, _)| before.chars().all(|o| options.contains(o)))
+                    .map(|(_, text)| text.to_string()),
+            );
+        }
+    }
+    let mut seen = std::collections::HashSet::new();
+    texts.retain(|text| seen.insert(text.clone()));
+    texts
 }
 
 /// The human `specforge <short> <command>` that `line` runs, or that it hides from reading.
 fn human_in(view: &ProjectView<'_>, line: &str, depth: u8) -> Option<Found> {
-    let words = match shell::words(line) {
-        Ok(words) => words,
+    let commands = match shell::commands(line) {
+        Ok(commands) => commands,
         Err(_) if line.to_lowercase().contains("specforge") => return Some(Found::Unreadable),
         Err(_) => return None,
     };
+    let words = commands.concat();
     let lower: Vec<String> = words.iter().map(|w| w.to_lowercase()).collect();
     let routes = view.registries().commands().routed();
     for (i, word) in words.iter().enumerate() {
@@ -84,8 +122,7 @@ fn human_in(view: &ProjectView<'_>, line: &str, depth: u8) -> Option<Found> {
     if depth == 3 {
         return None;
     }
-    let texts = handed_on(&words);
-    texts
+    handed_on(&commands, &words)
         .iter()
         .find_map(|text| human_in(view, text, depth + 1))
 }

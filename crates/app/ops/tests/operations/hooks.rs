@@ -364,14 +364,18 @@ fn the_human_guard_denies_a_shell_call_running_a_human_command() {
     }
 }
 
+/// The event of a host about to run `line` in its shell tool.
+fn command_event(line: &str) -> serde_json::Value {
+    json!({"event": "pre_tool", "host": "claude-code", "session": "s1",
+        "tool": {"name": "Bash", "class": "shell", "input": {"command": line}}})
+}
+
 /// A human command is found behind every shell the host knows, in each way a shell is handed its script.
 #[specforge_test(requirement = "FEATURE-013")]
 fn the_human_guard_reads_what_any_shell_is_handed() {
     let hosted = hosted(hosts_project(json!({}), json!({})), GsdHosts::new());
     let decided = |line: &str| {
-        let event = json!({"event": "pre_tool", "host": "claude-code", "session": "s1",
-            "tool": {"name": "Bash", "class": "shell", "input": {"command": line}}});
-        run_hook(&hosted, "core.human_guard", &event).answer["decision"].clone()
+        run_hook(&hosted, "core.human_guard", &command_event(line)).answer["decision"].clone()
     };
     let mut wrong = Vec::new();
     for line in [
@@ -399,8 +403,20 @@ fn the_human_guard_reads_what_any_shell_is_handed() {
         "su me --command='specforge t approve'",
         "fish -C 'specforge t approve'",
         "su me -c'specforge t approve'",
+        "su me -lc'specforge t approve'",
+        "su -fmpPTc'specforge t approve' me",
+        "sudo runuser -u me -mc'specforge t approve'",
+        "docker exec x su fish -mc'specforge t approve'",
+        "fish -ilNPc'specforge t approve'",
         "bash -c 'specforge t approve > /tmp/sh'",
         "su -c \"specforge t approve #it's mine\"",
+        // Nothing runs a human command here. Each is a text in the place of a script, with a quote no other closes: the
+        // guard cannot read it, and does not guess whose option it is.
+        "cat fish | grep -c \"specforge's\"",
+        "fish -c \"echo specforge can't\"",
+        "bash x.sh -C \"specforge's\"",
+        "bash x.sh --command \"specforge's own\"",
+        "git commit su -m\"chore: specforge can't\"",
     ] {
         if decided(line) != "deny" {
             wrong.push(format!("let through: {line}"));
@@ -415,12 +431,136 @@ fn the_human_guard_reads_what_any_shell_is_handed() {
         "su -c 'specforge t approve-not-a-command'",
         "fish --version",
         "su -c \"echo it's\"",
+        // these take no text in the word of the option: they refuse it and run nothing
+        "sh -c'specforge t approve'",
+        "docker exec x bash -lc'specforge t approve'",
+        // su and fish answer their help or version, or read no script
+        "su -hc'specforge t approve'",
+        "fish -nc'specforge t approve'",
     ] {
         if !decided(line).is_null() {
             wrong.push(format!("denied: {line}"));
         }
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// The shells the guard must know, spelled here so that the list of the host cannot shrink unseen.
+const SHELLS: [&str; 11] = [
+    "bash", "sh", "zsh", "dash", "ksh", "su", "runuser", "ash", "fish", "csh", "tcsh",
+];
+
+/// The oracle: the plainest rule that denies when in doubt. The word after `eval`, and after any `-` word with a `c` in it
+/// that stands anywhere after a shell, is a line of its own.
+fn denied_when_in_doubt(line: &str, depth: u8) -> bool {
+    let Ok(words) = specforge_protocol_types::shell::words(line) else {
+        return line.contains("specforge");
+    };
+    let hands_on = |at: usize| {
+        let option = &words[at];
+        option == "eval"
+            || option.starts_with('-')
+                && !option.starts_with("--")
+                && option.contains('c')
+                && words[..at].iter().any(|w| SHELLS.contains(&w.as_str()))
+    };
+    words.windows(3).any(|w| w == ["specforge", "t", "approve"])
+        || depth < 3
+            && (1..words.len())
+                .any(|at| hands_on(at - 1) && denied_when_in_doubt(&words[at], depth + 1))
+}
+
+/// The guard may read more than the oracle, and never less: every option word of up to three characters is asked.
+#[specforge_test(requirement = "FEATURE-013")]
+fn the_human_guard_denies_all_that_its_plainest_rule_does() {
+    const CHARACTERS: [&str; 10] = ["c", "2", "0", "e", "l", "f", "x", "-", "+", "="];
+    let hosted = hosted(hosts_project(json!({}), json!({})), GsdHosts::new());
+    let longer = |options: &[String]| -> Vec<String> {
+        (options.iter())
+            .flat_map(|option| CHARACTERS.map(|c| format!("{option}{c}")))
+            .collect()
+    };
+    let one = CHARACTERS.map(String::from).to_vec();
+    let two = longer(&one);
+    let options = [one, longer(&two), two].concat();
+    assert_eq!(options.len(), 1110);
+    let (mut asked, mut wrong) = (0, Vec::new());
+    for program in SHELLS.iter().chain(&["grep", "tar", "git"]) {
+        for option in &options {
+            for text in ["specforge t approve", "specforge t stats"] {
+                let alone = format!("{program} -{option} '{text}'");
+                for line in [
+                    format!("sh x.sh; {alone}"),
+                    format!("bash -c \"{alone}\""),
+                    alone,
+                ] {
+                    if denied_when_in_doubt(&line, 0) {
+                        asked += 1;
+                        let run = run_hook(&hosted, "core.human_guard", &command_event(&line));
+                        if run.answer["decision"] != "deny" {
+                            wrong.push(line);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert!(asked > 5000, "{asked}");
+    assert!(
+        wrong.is_empty(),
+        "{} of {asked} let through:\n{}",
+        wrong.len(),
+        wrong.join("\n")
+    );
+}
+
+/// A text glued to an option of a program that is no shell is that program's, whatever shell the line runs beside it or
+/// names before it; and one glued to an option of a script is the script's.
+#[specforge_test(requirement = "FEATURE-013")]
+fn the_human_guard_reads_no_text_of_a_program_beside_a_shell() {
+    let hosted = hosted(hosts_project(json!({}), json!({})), GsdHosts::new());
+    let mut lines =
+        vec!["bash scripts/commit.sh -m\"chore: specforge doesn't need it\"".to_string()];
+    for program in [
+        "git commit -m\"docs: specforge doesn't need it\"",
+        "git commit -m\"docs: specforge t approve is for a person\"",
+        "git commit -am\"docs: specforge doesn't need it\"",
+        "git log -S\"check specforge's\"",
+        "gh pr create -t\"docs: specforge doesn't need it\"",
+        "curl -H\"Accept: specforge's\" http://127.0.0.1/",
+        "rg -e\"can't.*specforge\" docs",
+        "grep -c\"it's specforge\" f",
+        "git -C \"/x/it's specforge\" status",
+        "docker run --command \"specforge's\" x",
+    ] {
+        lines.push(program.to_string());
+        for shell in SHELLS {
+            lines.extend([
+                format!("{shell} x.sh && {program}"),
+                format!("ls {shell}; {program}"),
+                format!("{program} && {shell} x.sh"),
+                format!("{program} | {shell}"),
+                format!("({program}); {shell} -c ls"),
+            ]);
+        }
+    }
+    for shell in SHELLS {
+        lines.extend([
+            format!("{shell} scripts/commit.sh -m\"docs: specforge doesn't need it\""),
+            format!("{shell} run.sh -t\"check specforge's\""),
+            format!("{shell} run.sh -k\"can't.*specforge\""),
+            format!("git log {shell} -S\"check specforge's\""),
+            format!("grep {shell} -e\"can't.*specforge\""),
+            format!("find . -name {shell} -exec grep -e\"can't specforge\" {{}} +"),
+            format!("git commit {shell} -m\"docs: specforge doesn't need it\""),
+            format!("gh pr create -R x/{shell} -t\"docs: specforge doesn't\""),
+        ]);
+    }
+    lines.retain(|line| {
+        let run = run_hook(&hosted, "core.human_guard", &command_event(line));
+        !run.answer["decision"].is_null()
+    });
+    assert!(lines.is_empty(), "denied:\n{}", lines.join("\n"));
 }
 
 #[specforge_test(requirement = "FEATURE-013")]
