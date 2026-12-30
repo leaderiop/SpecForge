@@ -364,6 +364,65 @@ fn the_human_guard_denies_a_shell_call_running_a_human_command() {
     }
 }
 
+/// A human command is found behind every shell the host knows, in each way a shell is handed its script.
+#[specforge_test(requirement = "FEATURE-013")]
+fn the_human_guard_reads_what_any_shell_is_handed() {
+    let hosted = hosted(hosts_project(json!({}), json!({})), GsdHosts::new());
+    let decided = |line: &str| {
+        let event = json!({"event": "pre_tool", "host": "claude-code", "session": "s1",
+            "tool": {"name": "Bash", "class": "shell", "input": {"command": line}}});
+        run_hook(&hosted, "core.human_guard", &event).answer["decision"].clone()
+    };
+    let mut wrong = Vec::new();
+    for line in [
+        "bash -c 'specforge t approve'",
+        "zsh -c 'specforge t approve'",
+        "fish -c 'specforge t approve --by me'",
+        "csh -c 'specforge t approve'",
+        "tcsh -c 'specforge t approve'",
+        "ash -c 'specforge t approve'",
+        "su -c 'specforge t approve'",
+        "su me -c 'specforge t approve'",
+        "su - me -c 'cd x && specforge t:approve'",
+        "su -c 'specforge t approve' me",
+        "runuser -u me -c 'specforge t approve'",
+        "/usr/local/bin/fish -c 'specforge t approve'",
+        "/BIN/TCSH -c 'specforge t approve'",
+        "SU me -c 'specforge t approve'",
+        "bash.exe -c 'specforge t approve'",
+        "bash -c \"fish -c 'specforge t approve'\"",
+        "fish -c \"su me -c 'specforge t approve'\"",
+        "eval \"su me -c 'specforge t approve'\"",
+        "git status; su me -c 'specforge t approve'",
+        // the other ways these shells are handed a script
+        "su me --command 'specforge t approve'",
+        "su me --command='specforge t approve'",
+        "fish -C 'specforge t approve'",
+        "su me -c'specforge t approve'",
+        "bash -c 'specforge t approve > /tmp/sh'",
+        "su -c \"specforge t approve #it's mine\"",
+    ] {
+        if decided(line) != "deny" {
+            wrong.push(format!("let through: {line}"));
+        }
+    }
+    for line in [
+        "su -c ls",
+        "fish -c \"git status\"",
+        "su me -c 'specforge t stats'",
+        "tcsh -c 'echo specforge'",
+        "runuser -u me -c 'git commit -m approve'",
+        "su -c 'specforge t approve-not-a-command'",
+        "fish --version",
+        "su -c \"echo it's\"",
+    ] {
+        if !decided(line).is_null() {
+            wrong.push(format!("denied: {line}"));
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
 #[specforge_test(requirement = "FEATURE-013")]
 fn a_hook_that_reads_git_is_told_the_head() {
     use specforge_effects::git::{GitPlace, Located};

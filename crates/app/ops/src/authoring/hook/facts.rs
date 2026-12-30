@@ -236,6 +236,11 @@ fn commit_of_words(words: &[String], depth: usize) -> Option<CommitFact> {
     }
 }
 
+/// The scripts a shell's words after its name can hand it, as the secret guard reads them: what the human guard reads too.
+pub(super) fn scripts(args: &[String]) -> Vec<String> {
+    shell_scripts(args)
+}
+
 /// Whether `name` is `--cleanup` or a prefix of it git accepts (at least `--cl`).
 fn cleanup_name(name: &str) -> bool {
     name.len() >= 4 && "--cleanup".starts_with(name)

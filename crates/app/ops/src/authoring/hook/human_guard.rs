@@ -5,9 +5,10 @@
 //!
 //! The line is matched as a whole, not at the executable's position: any word that is `specforge` (any case, a path,
 //! `.exe`, even inside `$(…)`) followed anywhere by `<short> <command>` or `<short>:<command>` of a human route is
-//! refused, so a wrapper with options, a shell keyword or a brace cannot hide it. A `-c` argument of a shell and the
-//! argument of `eval` are read the same way. A line that names specforge and cannot be read is refused too. A false
-//! positive (`echo specforge t approve`) is the safe direction: the reason tells the agent to ask the person.
+//! refused, so a wrapper with options, a shell keyword or a brace cannot hide it. The script a shell is handed (any the
+//! host knows: `crate::shells`) and the argument of `eval` are read the same way. A line that names specforge and cannot
+//! be read is refused too. A false positive (`echo specforge t approve`) is the safe direction: the reason tells the
+//! agent to ask the person.
 //!
 //! shortcut: a script file, a variable, `script(1)` typed by a person on the agent's behalf and a host with no shell
 //! hook are not seen; they are the bound ADR 0301 names. Upgrade when a host can say who typed.
@@ -16,11 +17,10 @@ use specforge_protocol_types::{Decision, OnFailure, shell};
 
 use super::Outcome;
 use crate::host::{HookAnswer, HostHookEvent};
+use crate::shells::{is_shell, program};
 use crate::view::ProjectView;
 
 pub use crate::host::render::HUMAN_GUARD;
-
-const SHELLS: [&str; 5] = ["sh", "bash", "zsh", "dash", "ksh"];
 
 /// What the guard found in a line.
 enum Found {
@@ -28,16 +28,30 @@ enum Found {
     Unreadable,
 }
 
-/// The word as a program name: its last `/` segment, lowercased, without `.exe` and without the quoting or
+/// The [`program`] `word` names, read looser than a command's: past a `\`, without `.exe` and without the quoting or
 /// substitution characters glued to it (`specforge)`, `` specforge` ``).
-fn program(word: &str) -> String {
-    let name = word
-        .rsplit(['/', '\\'])
-        .next()
-        .unwrap_or(word)
-        .to_lowercase();
+fn named(word: &str) -> String {
+    let name = program(word);
+    let name = name.rsplit('\\').next().unwrap_or_default();
     let name = name.trim_matches(|c: char| !c.is_alphanumeric());
     name.strip_suffix(".exe").unwrap_or(name).to_string()
+}
+
+/// The texts `words` hand on to be run, each a line of its own: `eval`'s, and what the shells among them may take for a
+/// script, one glued to its option (`su -c'text'`) too.
+fn handed_on(words: &[String]) -> Vec<String> {
+    let evaluated = (words.windows(2))
+        .filter(|pair| named(&pair[0]) == "eval")
+        .map(|pair| pair[1].clone());
+    let shell = words.iter().position(|word| is_shell(&named(word)));
+    let args = shell.map_or(&[][..], |at| &words[at + 1..]);
+    let glued = (args.iter())
+        .filter(|word| !word.starts_with("--"))
+        .filter_map(|word| Some(word.strip_prefix('-')?.split_once('c')?.1.to_string()));
+    evaluated
+        .chain(super::facts::scripts(args))
+        .chain(glued)
+        .collect()
 }
 
 /// The human `specforge <short> <command>` that `line` runs, or that it hides from reading.
@@ -50,7 +64,7 @@ fn human_in(view: &ProjectView<'_>, line: &str, depth: u8) -> Option<Found> {
     let lower: Vec<String> = words.iter().map(|w| w.to_lowercase()).collect();
     let routes = view.registries().commands().routed();
     for (i, word) in words.iter().enumerate() {
-        if program(word) == "specforge" {
+        if named(word) == "specforge" {
             let hit = routes.iter().filter(|r| r.declaration().human).find(|r| {
                 let (short, cli) = (r.short().to_lowercase(), r.cli_name().to_lowercase());
                 let joined = format!("{short}:{cli}");
@@ -66,21 +80,14 @@ fn human_in(view: &ProjectView<'_>, line: &str, depth: u8) -> Option<Found> {
                 )));
             }
         }
-        // The text a shell is handed with `-c`, and `eval`'s: read once more.
-        let runs_text = i > 0
-            && depth < 3
-            && (program(&words[i - 1]) == "eval"
-                || (words[i - 1].starts_with('-')
-                    && !words[i - 1].starts_with("--")
-                    && words[i - 1].contains('c')
-                    && words[..i - 1]
-                        .iter()
-                        .any(|w| SHELLS.contains(&program(w).as_str()))));
-        if runs_text && let Some(found) = human_in(view, word, depth + 1) {
-            return Some(found);
-        }
     }
-    None
+    if depth == 3 {
+        return None;
+    }
+    let texts = handed_on(&words);
+    texts
+        .iter()
+        .find_map(|text| human_in(view, text, depth + 1))
 }
 
 /// Its answer to `event`. A project that cannot say what it declares (`unsaid`: why) cannot say which commands are a
