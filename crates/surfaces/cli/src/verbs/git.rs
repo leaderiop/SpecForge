@@ -1,6 +1,7 @@
 //! `specforge git` (ADR 0339): the `Git` port for people and agents, in process, on the repository the project is in:
 //! reads, and writes under the ceiling's `git` `write`.
 
+use specforge_common::remedy::{command, operand};
 use specforge_effects::Ports;
 use specforge_effects::git::DiffStatus;
 use specforge_ops::OpError;
@@ -28,11 +29,13 @@ pub(crate) fn run(
         let at = match held {
             Ok(at) => at,
             Err(error) => {
-                let error = error.with_suggestion(format!(
-                    "run it from that directory's own project: cd {} && specforge git {}",
-                    shown(&dir.to_string_lossy()),
-                    shown(&without_in().join(" "))
-                ));
+                let dir = dir.to_string_lossy();
+                let mut line = command("cd {} && specforge git", &[&operand(&dir)]).to_string();
+                for word in without_in() {
+                    line += &command(" {}", &[&word]).to_string();
+                }
+                let error = error
+                    .with_suggestion(format!("run it from that directory's own project: {line}"));
                 return super::refusal(crate::outcome::OutputFormat::Human, true)
                     .report(terminal, &error);
             }

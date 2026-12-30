@@ -3,11 +3,10 @@
 //! meanwhile, and nobody asked for, refused the staging or ended the process. Here the files asked for are the only ones
 //! read, as in git. A path is a path, never a pattern: the `[1]` of `a[1].txt` is part of its name.
 
-use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use specforge_common::remedy::{command, printable};
+use specforge_common::remedy::{command, operand, printable};
 use specforge_effects::git::{GitError, GitPlace, Staging};
 
 use crate::comparing::{absent, typed};
@@ -237,12 +236,4 @@ fn staged_once(place: &GitPlace, path: &Path) -> Result<(), GitError> {
             typed_again(place, &add)
         ))
     })
-}
-
-/// `path` as a command takes it where no `--` stands before it: one that begins with a dash is no option.
-fn operand(path: &str) -> Cow<'_, str> {
-    match path.starts_with('-') {
-        true => format!("./{path}").into(),
-        false => path.into(),
-    }
 }

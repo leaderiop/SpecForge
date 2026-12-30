@@ -167,6 +167,14 @@ pub fn command(template: &'static str, values: &[&str]) -> Escaped {
     Escaped(out)
 }
 
+/// `path` as a command takes it where no `--` stands before it: one that begins with a dash is no option.
+pub fn operand(path: &str) -> Cow<'_, str> {
+    match path.starts_with('-') {
+        true => format!("./{path}").into(),
+        false => path.into(),
+    }
+}
+
 /// `text` with each credential it holds masked on its raw text (`https://‹masked›@host`, a token as `‹masked›`), then each
 /// control character (`char::is_control`: C0, DEL, C1) and each bidirectional control or line separator (U+061C,
 /// U+200E, U+200F, U+2028, U+2029, U+202A-U+202E, U+2066-U+2069) written as its escape (`\n`, `\u{1b}`); the text

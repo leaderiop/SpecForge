@@ -291,6 +291,67 @@ fn a_command_acts_on_the_file_its_refusal_names_from_any_folder() {
     );
 }
 
+/// The line a refused `--in` prints, run by a shell where it was typed, does in that folder what was typed: the folder and
+/// each argument are one word.
+#[test]
+fn a_refused_in_prints_the_line_that_does_it_from_that_folder() {
+    let mut wrong = Vec::new();
+    let files = ["$(touch made)", "c d", "x"];
+    let names = NAMES
+        .iter()
+        .chain(&["other", "a b; $(touch made)", "&&", "~"]);
+    // the folder beside the project, and a link to it in the project, whose roots do not hold where it leads
+    for (name, linked) in names.flat_map(|name| [(name, false), (name, true)]) {
+        let around = tempfile::tempdir().unwrap();
+        let there = around.path().join(name);
+        let repo = Repo::init(&there);
+        repo.write("specforge.json", r#"{"name":"there","version":"0.1.0"}"#);
+        repo.write(".gitignore", ".specforge/\n").commit_all("one");
+        for file in files {
+            repo.write(file, "one\n");
+        }
+        let here = around.path().join("here");
+        let (project, _, _) = committed();
+        std::fs::create_dir(&here).unwrap();
+        std::fs::copy(there.join("specforge.json"), here.join("specforge.json")).unwrap();
+        let dir = match linked {
+            true => name.to_string(),
+            false => format!("../{name}"),
+        };
+        if linked {
+            std::os::unix::fs::symlink(&there, here.join(name)).unwrap();
+        }
+        let shell = Cli::on(&project).in_dir(&here);
+        let within = format!("--in={dir}");
+        let typed = ["git", &within, "add", "--"];
+        let said = shell.bare(&[&typed, &files[..]].concat()).exits(1).stderr;
+        let line = said
+            .lines()
+            .find_map(|line| line.split_once("own project: "));
+        let (_, line) = line.unwrap_or_else(|| panic!("{said}"));
+        let run = shell.line(line);
+        let now = staged(&project, &repo);
+        let ran = here.join("made").exists() || there.join("made").exists();
+        if run.code != 0 || now != files || ran {
+            let code = run.code;
+            wrong.push(format!(
+                "`{line}` exits {code}, stages {now:?}, runs a name: {ran}"
+            ));
+        }
+        if *name == "other" {
+            let said = shell.bare(&["git", &within, "add", "x"]).exits(1).stderr;
+            let plain = format!("own project: cd {dir} && specforge git add x\n");
+            assert!(said.contains(&plain), "{said}");
+        }
+    }
+    assert!(
+        wrong.is_empty(),
+        "{} wrong:\n{}",
+        wrong.len(),
+        wrong.join("\n")
+    );
+}
+
 /// A line break in a name starts no line of its own, in the command as beside it. Such a name is shown and not read back.
 #[test]
 fn a_name_with_a_line_break_is_one_line_and_one_word() {
