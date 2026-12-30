@@ -6,6 +6,7 @@
 
 use std::path::{Path, PathBuf};
 
+use specforge_common::remedy::printable;
 use specforge_effects::git::{
     Committed, GitError, GitPlace, HeldIndex, Planned, Recording, Staging,
 };
@@ -171,7 +172,7 @@ impl Held {
     pub(crate) fn install(self) -> Result<(), GitError> {
         if let Some(why) = self.install_with(|index| index.write())? {
             // The operation landed: the port has no channel to a verb's answer, and the person running it reads stderr.
-            eprintln!("{why}");
+            eprintln!("{}", printable(&why));
         }
         Ok(())
     }

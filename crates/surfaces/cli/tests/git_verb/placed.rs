@@ -142,3 +142,34 @@ fn a_file_a_verb_writes_takes_the_modes_of_the_umask() {
         }
     }
 }
+
+/// A file that cannot go is said on stderr and stays, as in git: one line, whatever the name of the file holds.
+#[test]
+fn a_file_that_stays_is_said_in_one_line_that_acts_on_no_terminal() {
+    const KEY: &str = "sk-21f575e1710302d99b29fac9c2b7d266";
+    let (project, repo, first) = committed();
+    let name = format!("shut/x\u{1b}[31m\u{202e}\nerror: {KEY}");
+    repo.write("b.txt", "b\n").write(&name, "x\n");
+    repo.commit_all("more");
+    repo.branch("side", &first);
+    let shut = repo.dir().join("shut");
+    let mode = |mode| std::fs::set_permissions(&shut, Permissions::from_mode(mode)).unwrap();
+    mode(0o555);
+    if std::fs::write(shut.join("probe"), "").is_ok() {
+        return; // the superuser writes anywhere
+    }
+    let run = git(&project, &["switch", "side"]);
+    mode(0o755);
+    let run = run.exits(0);
+    assert!(repo.dir().join(&name).is_file() && !repo.dir().join("b.txt").exists());
+    let said = run.stderr.trim_end_matches('\n');
+    assert!(
+        said.contains(r"shut/x\u{1b}[31m\u{202e}\nerror: "),
+        "{said:?}"
+    );
+    assert!(!said.contains(|c: char| c.is_control()), "{said:?}");
+    assert!(
+        !said.contains(KEY) && !said.contains('\u{202e}'),
+        "{said:?}"
+    );
+}

@@ -139,8 +139,11 @@ fn as_it_is(
     // no file of it.
     if own {
         eprintln!(
-            "{} is a repository of its own: only the commit it is at is staged, not its files",
-            printable(&path.display().to_string())
+            "{}",
+            printable(&format!(
+                "{} is a repository of its own: only the commit it is at is staged, not its files",
+                path.display()
+            ))
         );
     }
     Ok(())

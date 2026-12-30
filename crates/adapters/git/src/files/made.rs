@@ -387,10 +387,8 @@ impl Files<'_> {
         match std::fs::read(&at) {
             Ok(text) => Ok(Some(text)),
             Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => {
-                eprintln!(
-                    "{} is not read: {e}",
-                    printable(&String::from_utf8_lossy(path))
-                );
+                let path = String::from_utf8_lossy(path);
+                eprintln!("{}", printable(&format!("{path} is not read: {e}")));
                 Ok(None)
             }
             Err(e) => Err(failed("read the attributes", &e)),

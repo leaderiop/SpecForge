@@ -157,7 +157,7 @@ impl Files<'_> {
             files.emptied(&plan.loose, journal)?;
             if let Some(why) = files.off(&plan.gone, journal)? {
                 // as git: the file stays, as one the index does not hold
-                eprintln!("{why}");
+                eprintln!("{}", printable(&why.0));
             }
             // as git, where names that differ in case are one: what `restore` writes comes into the folder it empties, and
             // what another verb writes is under a folder of its own name

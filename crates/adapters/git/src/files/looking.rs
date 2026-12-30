@@ -691,10 +691,8 @@ impl Listing<'_, '_> {
             && let Err(e) = std::fs::read_dir(self.files.at(path)?)
             && e.kind() == ErrorKind::PermissionDenied
         {
-            eprintln!(
-                "{} is not read: {e}",
-                printable(&String::from_utf8_lossy(path))
-            );
+            let path = String::from_utf8_lossy(path);
+            eprintln!("{}", printable(&format!("{path} is not read: {e}")));
             return Ok(());
         }
         for (at, name, kind) in self.files.below(path)? {

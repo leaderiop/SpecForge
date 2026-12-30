@@ -14,6 +14,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
+use specforge_common::remedy::printable;
 use specforge_protocol_types::Operation;
 use specforge_wasm::runtime::{ExtensionSettings, LoadError, WasmCallResult, WasmRuntime};
 use specforge_wasm::sandbox::Limits;
@@ -367,8 +368,11 @@ impl ComponentRuntime {
             && let Err(e) = enable_compile_cache(&mut config, dir)
         {
             eprintln!(
-                "warning: wasm compile cache disabled ({}: {e})",
-                dir.display()
+                "{}",
+                printable(&format!(
+                    "warning: wasm compile cache disabled ({}: {e})",
+                    dir.display()
+                ))
             );
         }
         let engine = Engine::new(&config).expect("engine initializes");
@@ -385,9 +389,12 @@ impl ComponentRuntime {
             Ok(None) => runtime,
             Err(value) => {
                 eprintln!(
-                    "warning: {WORK_BUDGET_ENV}='{}' is not a positive number of \
-                     instructions; it is ignored",
-                    specforge_common::remedy::printable(&value.to_string_lossy())
+                    "{}",
+                    printable(&format!(
+                        "warning: {WORK_BUDGET_ENV}='{}' is not a positive number of \
+                         instructions; it is ignored",
+                        value.to_string_lossy()
+                    ))
                 );
                 runtime
             }

@@ -16,10 +16,13 @@
 //!   `json!` value's `to_string`), which leave C1 and the bidirectional controls raw: `remedy::json_document` is the
 //!   safe serializer; and no source writes a `serde_json::Value` by its `Display` (`v.to_string()`, `{v}`, a `{}` given
 //!   `v`), serde's own text, whichever door then writes it.
+//!
+//! The other crates have no `Terminal`: what they print by themselves is held by `other_crates`.
 
 mod clippy_escapes;
 mod declared_values;
 mod lexed;
+mod other_crates;
 mod outside_json;
 mod value_display;
 
@@ -279,6 +282,21 @@ const STDIO: &[&str] = &[
     "error.exit()",
 ];
 
+/// Each place `code` names the process's stdio ([`STDIO`]). A longer name (`eprintln!` holds `println!`) or a method of a
+/// value (a captured run's `.stdout()`) is none.
+fn stdio_uses(code: &str) -> Vec<(usize, &'static str)> {
+    let mut found = Vec::new();
+    for token in STDIO {
+        for (at, _) in code.match_indices(token) {
+            let before = code[..at].chars().next_back();
+            if !before.is_some_and(|c| c.is_alphanumeric() || c == '_' || c == '.') {
+                found.push((at, *token));
+            }
+        }
+    }
+    found
+}
+
 /// serde_json's own writers of JSON text, which leave C1 and the bidirectional controls raw.
 const SERDE_TEXT: &[&str] = &[
     "serde_json::to_string",
@@ -310,19 +328,11 @@ fn violations(name: &str, source: &str) -> Vec<String> {
     let mut found = Vec::new();
     let output = OUTPUT.contains(&name);
     if name != OUTPUT[0] {
-        for token in STDIO {
-            for (at, _) in code.match_indices(token) {
-                // A longer name (`eprintln!` holds `println!`) or a method of a value (a captured run's
-                // `.stdout()`) is no stdio of the process.
-                let before = code[..at].chars().next_back();
-                let longer = before.is_some_and(|c| c.is_alphanumeric() || c == '_' || c == '.');
-                if !longer {
-                    found.push(format!(
-                        "{name}:{}: `{token}` outside the terminal",
-                        line_of(at)
-                    ));
-                }
-            }
+        for (at, token) in stdio_uses(&code) {
+            found.push(format!(
+                "{name}:{}: `{token}` outside the terminal",
+                line_of(at)
+            ));
         }
     }
     if !output {
