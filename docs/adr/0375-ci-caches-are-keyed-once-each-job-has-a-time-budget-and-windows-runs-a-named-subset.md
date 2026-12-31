@@ -15,8 +15,9 @@ place of `gsd-crates`: `gsd-native`, and `gsd-cli`, which cli 1/2 saves and cli 
 D3 amended by [ADR 0396](0396-gsd-core-1-24-0-is-re-ported-and-re-vendored.md): the `ci` job's timeout is 40 minutes
 again; the gsd shard runs in three parts (`native`, `cli 1/2`, `cli 2/2`) with budgets of 540 s, 1,440 s and 1,680 s,
 estimated from one cold local run each, scaled to CI. They are not this D3's reading yet: the first CI run of the
-three parts owes it, and replaces each estimate by its cold wall time times 1.25 (D6): read for the two cli parts, at
-1,980 s and 1,740 s, and still owed for `native`.
+three parts owes it, and replaces each estimate by its cold wall time times 1.25 (D6). Three cold runs have
+read them: both cli parts are at the cap, 2,100 s, and `native` keeps 540 s. By the same three runs lint, which took
+1,216 s with `published-schemas`, has 1,560 s, and `effect-plane` on macOS, 1,197 s, has 1,500 s, its cap.
 
 D4 amended (2026-12-31): the Windows subset also runs the collector machine's runner tests, which the Windows leg of
 `effect-plane` ran. With no cache that leg took 1,608 s of its 1,500 s (CI on `6bf6dee44`), 921 s of them building

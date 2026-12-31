@@ -38,7 +38,7 @@ jobs:
         include:
           - shard: lint
             checks: rustfmt,clippy,doctests,audit,published-schemas
-            budget: 1440
+            budget: 1560
             cache: lint
           # The @gsd workspace in three parts, each on a runner of its own beside lint and specs (ADR 0396): the
           # check reads the part from GATE_GSD_PART and the partition of the cli binaries from GATE_TEST_PARTITION.
@@ -47,9 +47,8 @@ jobs:
           # (`cache-restore-only`): one saver per key (ADR 0375 D1). Each shared-key names what it holds, the
           # workspace crates too: rust-cache never saves over a key it restored whole, so a key once saved without
           # them would never gain them.
-          # The two cli budgets are ADR 0375 D3's reading of the first CI run of the parts, cold (ADR 0396 D6). native failed
-          # its lint there, so its budget is still the local estimate: both clippy runs and every test binary but the cli
-          # ones, no wasm, no specforge.
+          # The budgets are ADR 0375 D3's reading of the parts' first three CI runs, all cold (ADR 0396 D6): the two cli parts
+          # are at the job's cap. native: both clippy runs and every test binary but the cli ones, no wasm, no specforge.
           - shard: gsd
             part: native
             checks: gsd
@@ -61,23 +60,23 @@ jobs:
               gsd -> target/gsd
           # cli: the three wasm, specforge on the source wasm of @gsd/core and @gsd/import (ADR 0395) and one half of
           # the cli binaries by nextest's count partition. `target/gsd-source` (the suite's specforge) is a profile
-          # directory of `. -> target`, so these paths already cache it. 1,555 s x 1.25 = 1,944 s -> 1,980.
+          # directory of `. -> target`, so these paths already cache it. 1,671 s x 1.25 = 2,089 s -> 2,100.
           - shard: gsd
             part: cli
             partition: 1/2
             checks: gsd
-            budget: 1980
+            budget: 2100
             cache: gsd-cli
             report: junit-gsd-cli-1
             workspaces: |
               . -> target
               gsd -> target/gsd
-          # The other half, on the key cli 1/2 saves. 1,365 s x 1.25 = 1,706 s -> 1,740.
+          # The other half, on the key cli 1/2 saves. 2,024 s x 1.25 is past the cap -> 2,100.
           - shard: gsd
             part: cli
             partition: 2/2
             checks: gsd
-            budget: 1740
+            budget: 2100
             cache: gsd-cli
             cache-restore-only: true
             report: junit-gsd-cli-2
@@ -328,7 +327,7 @@ jobs:
           - os: windows-latest
             budget: 1500
           - os: macos-latest
-            budget: 1380
+            budget: 1500
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     env:

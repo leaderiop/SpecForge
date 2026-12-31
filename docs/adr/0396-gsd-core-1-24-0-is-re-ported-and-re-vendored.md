@@ -278,8 +278,12 @@ That run is CI 52921946946 (2026-12-31, on `e097dc688`), every cache cold. cli 1
 its estimate; cli 2/2 took 1,365 s. Times 1.25, up to a minute, their budgets are now 1,980 s and 1,740 s, under the
 same cap of 2,100 s. native stopped at a lint after 80 s, so its 540 s is still the estimate, and the next run owes its
 reading. The same run took the specs shard to 2,074 s of 2,040 s: `published-schemas` built the tests of `specforge-ops`
-there for two tests of two seconds. The lint shard, 400 s of its 1,440 s, runs that check now, and no budget of the two
-changes.
+there for two tests of two seconds. The lint shard, 400 s of its 1,440 s, runs that check now.
+
+The next two runs, CI 52944881534 and 52949303292, cold too, were slower on the same tests: cli 1/2 took 1,058 s and
+1,671 s, cli 2/2 1,553 s and 2,024 s. By the slowest of the three both are at the cap, 2,100 s. native took 243 s and
+252 s, so its reading is owed no more; it keeps 540 s, above the formula's 360 s, for runners vary by more than a quarter.
+cli 2/2 is 76 s under its cap at its slowest: once more past it, the cli tests are cut in three.
 
 The caches are weighed, not measured. ADR 0375 put main's steady state at about 7.63 GB of its 10 GB reading of the
 cap with one gsd key, before ADR 0395 added the source binary's tree to it; the split saves two (`gsd-native` and
